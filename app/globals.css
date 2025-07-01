@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --primary-blue: #4f46e5;
+    --primary-dark: #3730a3;
+    --primary-light: #eef2ff;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --error: #ef4444;
+    --gray-900: #111827;
+    --gray-700: #374151;
+    --gray-500: #6b7280;
+    --gray-300: #d1d5db;
+    --gray-100: #f3f4f6;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition-colors duration-200;
+  }
+
+  .btn-secondary {
+    @apply bg-white hover:bg-gray-50 text-gray-700 font-medium py-3 px-6 rounded-lg border border-gray-300 transition-colors duration-200;
+  }
+
+  .card {
+    @apply bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200;
+  }
+
+  .status-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  /* Quote Status Colors */
+  .status-awaiting-quote {
+    @apply bg-orange-100 text-orange-800;
+  }
+
+  .status-quote-ready {
+    @apply bg-blue-100 text-blue-800;
+  }
+
+  .status-quote-accepted {
+    @apply bg-green-100 text-green-800;
+  }
+
+  /* Order Status Colors */
+  .status-awaiting-pickup {
+    @apply bg-orange-100 text-orange-800;
+  }
+
+  .status-in-transit {
+    @apply bg-purple-100 text-purple-800;
+  }
+
+  .status-delivered {
+    @apply bg-green-100 text-green-800;
+  }
+
+  /* Payment Status Colors */
+  .status-paid {
+    @apply bg-green-100 text-green-800;
+  }
+
+  .status-unpaid {
+    @apply bg-orange-100 text-orange-800;
+  }
+
+  .status-overdue {
+    @apply bg-red-100 text-red-800;
+  }
+
+  .status-processing {
+    @apply bg-blue-100 text-blue-800;
+  }
+}

@@ -1,0 +1,2338 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
+import DashboardLayout from "@/components/layout/dashboard-layout"
+import {
+  MapPin,
+  Car,
+  CheckCircle,
+  ArrowLeft,
+  ArrowRight,
+  Plus,
+  Trash2,
+  Info,
+  Truck,
+  Shield,
+  Upload,
+  X,
+  FileText,
+  Download,
+  Edit,
+  Loader2,
+  ImageIcon,
+  Clock,
+  DollarSign,
+  Calendar,
+} from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+
+// Types
+interface Vehicle {
+  id: string
+  vin?: string
+  year?: string
+  make?: string
+  model?: string
+  condition: "running" | "non-running" | ""
+  transportType: "open" | "enclosed" | ""
+  releaseForm?: File | null
+}
+
+interface StandardFormData {
+  pickupAddress: string
+  pickupContactName: string
+  pickupContactPhone: string
+  pickupInstructions: string
+  deliveryAddress: string
+  deliveryContactName: string
+  deliveryContactPhone: string
+  useRegisteredAddress: boolean
+  vehicles: Vehicle[]
+  specialInstructions: string
+  expeditedService: boolean
+  insuranceRequired: boolean
+  agreeToTerms: boolean
+}
+
+interface UploadedFile {
+  id: string
+  file: File
+  name: string
+  size: string
+  type: string
+}
+
+interface ExtractedData {
+  id: string
+  fileName: string
+  vehicle: {
+    vin: string
+    year: string
+    make: string
+    model: string
+  }
+  pickup: {
+    address: string
+    contact: string
+    phone: string
+  }
+  delivery?: {
+    address: string
+    contact: string
+    phone: string
+  }
+}
+
+interface QuoteGroup {
+  id: string
+  pickupLocation: string
+  deliveryLocation: string
+  vehicles: Array<{
+    vin: string
+    year: string
+    make: string
+    model: string
+  }>
+  estimatedPrice: number
+  quoteNumber: string
+}
+
+// Constants
+const carMakes = [
+  "Acura",
+  "Audi",
+  "BMW",
+  "Buick",
+  "Cadillac",
+  "Chevrolet",
+  "Chrysler",
+  "Dodge",
+  "Ford",
+  "GMC",
+  "Honda",
+  "Hyundai",
+  "Infiniti",
+  "Jeep",
+  "Kia",
+  "Lexus",
+  "Lincoln",
+  "Mazda",
+  "Mercedes-Benz",
+  "Mitsubishi",
+  "Nissan",
+  "Ram",
+  "Subaru",
+  "Tesla",
+  "Toyota",
+  "Volkswagen",
+  "Volvo",
+]
+
+const years = Array.from({ length: 25 }, (_, i) => (2024 - i).toString())
+
+const initialStandardFormData: StandardFormData = {
+  pickupAddress: "",
+  pickupContactName: "",
+  pickupContactPhone: "",
+  deliveryAddress: "",
+  deliveryContactName: "",
+  deliveryContactPhone: "",
+  deliveryInstructions: "",
+  useRegisteredAddress: false,
+  vehicles: [
+    {
+      id: "1",
+      vin: "",
+      year: "",
+      make: "",
+      model: "",
+      condition: "",
+      transportType: "",
+      releaseForm: null,
+    },
+  ],
+  specialInstructions: "",
+  expeditedService: false,
+  insuranceRequired: false,
+  agreeToTerms: false,
+}
+
+export default function QuoteRequestPage() {
+  // Main state
+  const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
+
+  // Standard Quote state
+  const [currentStep, setCurrentStep] = useState(1)
+  const [standardFormData, setStandardFormData] = useState<StandardFormData>(initialStandardFormData)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSubmitted, setIsSubmitted] = useState(false)
+  const [quoteRequestId, setQuoteRequestId] = useState("")
+
+  // Bulk Upload state
+  const [bulkPhase, setBulkPhase] = useState<"upload" | "processing" | "review" | "summary" | "quotes">("upload")
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([])
+  const [extractedData, setExtractedData] = useState<ExtractedData[]>([])
+  const [useRegisteredAddressForBulk, setUseRegisteredAddressForBulk] = useState(true)
+  const [generatedQuotes, setGeneratedQuotes] = useState<QuoteGroup[]>([])
+  const [processingStep, setProcessingStep] = useState(0)
+
+  // Enhanced Bulk Upload state for delivery options
+  const [vehicleDeliveryOptions, setVehicleDeliveryOptions] = useState<
+    Record<
+      string,
+      {
+        useRegisteredAddress: boolean
+        customAddress?: {
+          street: string
+          city: string
+          state: string
+          zip: string
+          contactName: string
+          phone: string
+        }
+      }
+    >
+  >({})
+  const [quoteGroups, setQuoteGroups] = useState<
+    Array<{
+      id: string
+      pickupLocation: string
+      deliveryLocation: string
+      vehicleIds: string[]
+      estimatedPrice: number
+    }>
+  >([])
+
+  // Add these state variables after the existing state declarations
+  const [editingVehicle, setEditingVehicle] = useState<string | null>(null)
+  const [showAddressBook, setShowAddressBook] = useState<string | null>(null)
+  const [showAddCustomAddress, setShowAddCustomAddress] = useState<string | null>(null)
+  const [isBookingOrder, setIsBookingOrder] = useState<string | null>(null)
+  const [isRequestingQuote, setIsRequestingQuote] = useState<string | null>(null)
+  const [showBookingConfirmation, setShowBookingConfirmation] = useState<string | null>(null)
+  const [showQuoteRequestConfirmation, setShowQuoteRequestConfirmation] = useState<string | null>(null)
+  const [savedAddresses] = useState([
+    {
+      id: "1",
+      name: "Main Dealership",
+      address: "456 Oak Street, Toronto, ON M5V 2T6",
+      contact: "John Smith",
+      phone: "(416) 555-0123",
+    },
+    {
+      id: "2",
+      name: "Secondary Location",
+      address: "789 Pine Ave, Vancouver, BC V6B 1A1",
+      contact: "Jane Doe",
+      phone: "(604) 555-0456",
+    },
+    {
+      id: "3",
+      name: "Warehouse",
+      address: "321 Maple St, Calgary, AB T2P 1J9",
+      contact: "Bob Wilson",
+      phone: "(403) 555-0789",
+    },
+  ])
+
+  const steps = [
+    { number: 1, title: "Route Details", icon: MapPin },
+    { number: 2, title: "Vehicle Info", icon: Car },
+    { number: 3, title: "Additional Info", icon: Info },
+    { number: 4, title: "Review & Submit", icon: CheckCircle },
+  ]
+
+  const processingSteps = [
+    "Scanning documents",
+    "Extracting vehicle details",
+    "Identifying pickup locations",
+    "Grouping by proximity",
+  ]
+
+  // Standard Quote Functions
+  const validateStep = (step: number): boolean => {
+    const newErrors: Record<string, string> = {}
+
+    switch (step) {
+      case 1:
+        if (!standardFormData.pickupAddress) newErrors.pickupAddress = "Pickup address is required"
+        if (!standardFormData.deliveryAddress) newErrors.deliveryAddress = "Delivery address is required"
+        break
+
+      case 2:
+        standardFormData.vehicles.forEach((vehicle, index) => {
+          if (!vehicle.vin) newErrors[`vehicle_${index}_vin`] = "VIN is required"
+          if (!vehicle.year) newErrors[`vehicle_${index}_year`] = "Year is required"
+          if (!vehicle.make) newErrors[`vehicle_${index}_make`] = "Make is required"
+          if (!vehicle.model) newErrors[`vehicle_${index}_model`] = "Model is required"
+          if (!vehicle.condition) newErrors[`vehicle_${index}_condition`] = "Vehicle condition is required"
+          if (!vehicle.transportType) newErrors[`vehicle_${index}_transportType`] = "Transport type is required"
+        })
+        break
+
+      case 4:
+        if (!standardFormData.agreeToTerms) newErrors.agreeToTerms = "You must agree to the terms of service"
+        break
+    }
+
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  const nextStep = () => {
+    if (validateStep(currentStep)) {
+      setCurrentStep(currentStep + 1)
+    }
+  }
+
+  const prevStep = () => {
+    setCurrentStep(currentStep - 1)
+    setErrors({})
+  }
+
+  const goToStep = (step: number) => {
+    if (step < currentStep || validateStep(currentStep)) {
+      setCurrentStep(step)
+    }
+  }
+
+  const updateStandardFormData = (field: string, value: any) => {
+    setStandardFormData((prev) => ({ ...prev, [field]: value }))
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: "" }))
+    }
+  }
+
+  const updateVehicle = (index: number, field: string, value: any) => {
+    const updatedVehicles = [...standardFormData.vehicles]
+    updatedVehicles[index] = { ...updatedVehicles[index], [field]: value }
+    setStandardFormData((prev) => ({ ...prev, vehicles: updatedVehicles }))
+
+    const errorKey = `vehicle_${index}_${field}`
+    if (errors[errorKey]) {
+      setErrors((prev) => ({ ...prev, [errorKey]: "" }))
+    }
+  }
+
+  const addVehicle = () => {
+    const newVehicle: Vehicle = {
+      id: Date.now().toString(),
+      vin: "",
+      year: "",
+      make: "",
+      model: "",
+      condition: "",
+      transportType: "",
+      releaseForm: null,
+    }
+    setStandardFormData((prev) => ({ ...prev, vehicles: [...prev.vehicles, newVehicle] }))
+  }
+
+  const removeVehicle = (index: number) => {
+    if (standardFormData.vehicles.length > 1) {
+      const updatedVehicles = standardFormData.vehicles.filter((_, i) => i !== index)
+      setStandardFormData((prev) => ({ ...prev, vehicles: updatedVehicles }))
+    }
+  }
+
+  const handleVinLookup = async (index: number) => {
+    const vehicle = standardFormData.vehicles[index]
+    if (!vehicle.vin || vehicle.vin.length !== 17) return
+
+    // Simulate VIN lookup API call
+    const mockData = {
+      year: "2023",
+      make: "Honda",
+      model: "Civic",
+    }
+
+    updateVehicle(index, "year", mockData.year)
+    updateVehicle(index, "make", mockData.make)
+    updateVehicle(index, "model", mockData.model)
+  }
+
+  const handleUseRegisteredAddress = (checked: boolean) => {
+    updateStandardFormData("useRegisteredAddress", checked)
+
+    if (checked) {
+      updateStandardFormData("deliveryAddress", "456 Oak Street, Toronto, ON M5V 2T6")
+      updateStandardFormData("deliveryContactName", "John Smith")
+      updateStandardFormData("deliveryContactPhone", "(416) 555-0123")
+    } else {
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+    }
+  }
+
+  const handleStandardSubmit = async () => {
+    if (!validateStep(4)) return
+
+    setIsSubmitting(true)
+
+    setTimeout(() => {
+      const newQuoteId = `QR-2025-${String(Math.floor(Math.random() * 999999)).padStart(6, "0")}`
+      setQuoteRequestId(newQuoteId)
+      setIsSubmitting(false)
+      setIsSubmitted(true)
+
+      setTimeout(() => {
+        window.location.href = "/orders"
+      }, 3000)
+    }, 2000)
+  }
+
+  // Bulk Upload Functions
+  const handleFileUpload = (files: FileList | null) => {
+    if (!files) return
+
+    const newFiles: UploadedFile[] = Array.from(files).map((file) => ({
+      id: Date.now().toString() + Math.random(),
+      file,
+      name: file.name,
+      size: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
+      type: file.type.includes("pdf") ? "pdf" : "image",
+    }))
+
+    setUploadedFiles((prev) => [...prev, ...newFiles])
+  }
+
+  const removeUploadedFile = (id: string) => {
+    setUploadedFiles((prev) => prev.filter((file) => file.id !== id))
+  }
+
+  const handleProcessReleaseforms = async () => {
+    setBulkPhase("processing")
+    setProcessingStep(0)
+
+    // Simulate processing steps
+    for (let i = 0; i < processingSteps.length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      setProcessingStep(i + 1)
+    }
+
+    // Generate mock extracted data
+    const mockExtractedData: ExtractedData[] = uploadedFiles.map((file, index) => ({
+      id: file.id,
+      fileName: file.name,
+      vehicle: {
+        vin: `1HGBH41JXMN${String(109186 + index).padStart(6, "0")}`,
+        year: "2023",
+        make: ["Honda", "Toyota", "Ford", "Chevrolet"][index % 4],
+        model: ["Civic", "Camry", "F-150", "Silverado"][index % 4],
+      },
+      pickup: {
+        address: [
+          "123 Auction Way, Toronto, ON M5V 3A8",
+          "456 Dealer Blvd, Montreal, QC H3B 2Y7",
+          "789 Auto Plaza, Vancouver, BC V6B 1A1",
+        ][index % 3],
+        contact: "Auction House",
+        phone: "(555) 123-4567",
+      },
+    }))
+
+    setExtractedData(mockExtractedData)
+    setBulkPhase("review")
+  }
+
+  const handleGenerateQuotes = async () => {
+    setBulkPhase("summary")
+
+    // Group by pickup + delivery location combinations
+    const groups = extractedData.reduce(
+      (acc, data) => {
+        const deliveryOption = vehicleDeliveryOptions[data.id] || { useRegisteredAddress: true }
+        const deliveryLocation = deliveryOption.useRegisteredAddress
+          ? "Smith Auto Dealership, 456 Oak Street, Toronto, ON M5V 2T6"
+          : deliveryOption.customAddress?.street
+            ? `${deliveryOption.customAddress.street}, ${deliveryOption.customAddress.city}, ${deliveryOption.customAddress.state} ${deliveryOption.customAddress.zip}`
+            : "Custom Address"
+
+        const groupKey = `${data.pickup.address}|${deliveryLocation}`
+
+        if (!acc[groupKey]) {
+          acc[groupKey] = {
+            pickup: data.pickup.address,
+            delivery: deliveryLocation,
+            vehicles: [],
+            data: [],
+          }
+        }
+
+        acc[groupKey].vehicles.push(data.vehicle)
+        acc[groupKey].data.push(data)
+        return acc
+      },
+      {} as Record<string, { pickup: string; delivery: string; vehicles: any[]; data: ExtractedData[] }>,
+    )
+
+    const quotes: QuoteGroup[] = Object.entries(groups).map(([key, group], index) => ({
+      id: `QG-2025-${String(index + 1).padStart(3, "0")}`,
+      pickupLocation: group.pickup,
+      deliveryLocation: group.delivery,
+      vehicles: group.vehicles,
+      estimatedPrice: group.vehicles.length * 1200 + Math.floor(Math.random() * 500),
+      quoteNumber: `Q-2025-${String(Math.floor(Math.random() * 999999)).padStart(6, "0")}`,
+    }))
+
+    setGeneratedQuotes(quotes)
+  }
+
+  const resetBulkUpload = () => {
+    setBulkPhase("upload")
+    setUploadedFiles([])
+    setExtractedData([])
+    setGeneratedQuotes([])
+    setProcessingStep(0)
+  }
+
+  // Add these handler functions after the existing functions
+  const handleEditVehicle = (dataId: string) => {
+    setEditingVehicle(dataId)
+  }
+
+  const handleShowAddressBook = (dataId: string) => {
+    setShowAddressBook(dataId)
+  }
+
+  const handleSelectAddress = (dataId: string, address: any) => {
+    setVehicleDeliveryOptions((prev) => ({
+      ...prev,
+      [dataId]: {
+        useRegisteredAddress: false,
+        customAddress: {
+          street: address.address.split(",")[0],
+          city: address.address.split(",")[1]?.trim() || "",
+          state: address.address.split(",")[2]?.trim() || "",
+          zip: address.address.split(",")[3]?.trim() || "",
+          contactName: address.contact,
+          phone: address.phone,
+        },
+      },
+    }))
+    setShowAddressBook(null)
+  }
+
+  const handleShowAddCustomAddress = (dataId: string) => {
+    setShowAddCustomAddress(dataId)
+  }
+
+  const handleBookNow = async (quoteId: string, price: number) => {
+    setIsBookingOrder(quoteId)
+
+    // Simulate API call
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+
+    setIsBookingOrder(null)
+    setShowBookingConfirmation(quoteId)
+
+    // Auto-hide confirmation after 3 seconds
+    setTimeout(() => {
+      setShowBookingConfirmation(null)
+    }, 3000)
+  }
+
+  const handleRequestNewQuote = async (quoteId: string) => {
+    setIsRequestingQuote(quoteId)
+
+    // Simulate API call
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+
+    setIsRequestingQuote(null)
+    setShowQuoteRequestConfirmation(quoteId)
+
+    // Auto-hide confirmation after 3 seconds
+    setTimeout(() => {
+      setShowQuoteRequestConfirmation(null)
+    }, 3000)
+  }
+
+  const handleViewInQuotesSection = () => {
+    window.location.href = "/quotes"
+  }
+
+  const handleUploadMoreFiles = () => {
+    resetBulkUpload()
+  }
+
+  const handleGoToDashboard = () => {
+    window.location.href = "/dashboard"
+  }
+
+  // Success state for standard quote
+  if (isSubmitted && activeTab === "standard") {
+    return (
+      <DashboardLayout>
+        <div className="min-h-[60vh] flex items-center justify-center">
+          <Card className="card max-w-md w-full text-center">
+            <CardContent className="p-8">
+              <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                <CheckCircle className="h-8 w-8 text-green-600" />
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Quote Request Submitted!</h2>
+              <p className="text-gray-600 mb-4">
+                Your quote request has been successfully submitted with ID: <strong>{quoteRequestId}</strong>
+              </p>
+              <p className="text-sm text-gray-500 mb-6">
+                We'll send quotes to your email within 2 hours. You'll be redirected to your orders page shortly.
+              </p>
+              <Button onClick={() => (window.location.href = "/orders")} className="btn-primary">
+                View My Orders
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="max-w-6xl mx-auto space-y-8">
+        {/* Header */}
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-gray-900">Request Transport Quotes</h1>
+          <p className="text-gray-600 mt-2">Choose your preferred method to request vehicle transport quotes</p>
+        </div>
+
+        {/* Tab Selector */}
+        <Card className="card">
+          <CardContent className="p-6">
+            <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
+              <button
+                onClick={() => setActiveTab("standard")}
+                className={`flex-1 py-3 px-4 rounded-md text-sm font-medium transition-colors ${
+                  activeTab === "standard" ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                <div className="flex items-center justify-center space-x-2">
+                  <Car className="h-4 w-4" />
+                  <span>Standard Quote</span>
+                </div>
+              </button>
+              <button
+                onClick={() => setActiveTab("bulk")}
+                className={`flex-1 py-3 px-4 rounded-md text-sm font-medium transition-colors ${
+                  activeTab === "bulk" ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                <div className="flex items-center justify-center space-x-2">
+                  <Upload className="h-4 w-4" />
+                  <span>Bulk Upload</span>
+                </div>
+              </button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Standard Quote Tab */}
+        {activeTab === "standard" && (
+          <>
+            {/* Progress Indicator */}
+            <Card className="card">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  {steps.map((step, index) => {
+                    const Icon = step.icon
+                    const isActive = currentStep === step.number
+                    const isCompleted = currentStep > step.number
+                    const isClickable = currentStep > step.number
+
+                    return (
+                      <div key={step.number} className="flex items-center flex-1">
+                        <div
+                          className={`flex items-center cursor-pointer ${isClickable ? "hover:opacity-80" : ""}`}
+                          onClick={() => isClickable && goToStep(step.number)}
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${
+                              isCompleted
+                                ? "bg-green-600 border-green-600 text-white"
+                                : isActive
+                                  ? "bg-blue-600 border-blue-600 text-white"
+                                  : "bg-white border-gray-300 text-gray-400"
+                            }`}
+                          >
+                            {isCompleted ? <CheckCircle className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+                          </div>
+                          <div className="ml-3">
+                            <p
+                              className={`text-sm font-medium ${
+                                isActive ? "text-blue-600" : isCompleted ? "text-green-600" : "text-gray-400"
+                              }`}
+                            >
+                              Step {step.number}
+                            </p>
+                            <p
+                              className={`text-xs ${
+                                isActive ? "text-blue-600" : isCompleted ? "text-green-600" : "text-gray-400"
+                              }`}
+                            >
+                              {step.title}
+                            </p>
+                          </div>
+                        </div>
+                        {index < steps.length - 1 && (
+                          <div
+                            className={`flex-1 h-0.5 mx-4 ${currentStep > step.number ? "bg-green-600" : "bg-gray-300"}`}
+                          />
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Step Content */}
+            <Card className="card">
+              <CardContent className="p-8">
+                {/* Step 1 - Route Information */}
+                {currentStep === 1 && (
+                  <div className="space-y-6">
+                    <div className="text-center mb-8">
+                      <h2 className="text-2xl font-bold text-gray-900">Route & Contact Details</h2>
+                      <p className="text-gray-600 mt-2">Tell us your pickup and delivery locations</p>
+                    </div>
+
+                    {/* Pickup Information */}
+                    <div className="border border-gray-200 rounded-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                        <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center mr-2">
+                          <span className="text-green-600 text-sm font-bold">P</span>
+                        </div>
+                        Pickup Information
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="md:col-span-2">
+                          <Label htmlFor="pickupAddress" className="text-sm font-medium text-gray-700">
+                            Pickup Address *
+                          </Label>
+                          <Input
+                            id="pickupAddress"
+                            placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
+                            value={standardFormData.pickupAddress}
+                            onChange={(e) => updateStandardFormData("pickupAddress", e.target.value)}
+                            className={`mt-1 ${errors.pickupAddress ? "border-red-500" : ""}`}
+                          />
+                          {errors.pickupAddress && <p className="text-red-500 text-xs mt-1">{errors.pickupAddress}</p>}
+                        </div>
+
+                        <div>
+                          <Label htmlFor="pickupContactName" className="text-sm font-medium text-gray-700">
+                            Contact Person
+                          </Label>
+                          <Input
+                            id="pickupContactName"
+                            placeholder="Contact name"
+                            value={standardFormData.pickupContactName}
+                            onChange={(e) => updateStandardFormData("pickupContactName", e.target.value)}
+                            className="mt-1"
+                          />
+                        </div>
+
+                        <div>
+                          <Label htmlFor="pickupContactPhone" className="text-sm font-medium text-gray-700">
+                            Contact Phone
+                          </Label>
+                          <Input
+                            id="pickupContactPhone"
+                            placeholder="(xxx) xxx-xxxx"
+                            value={standardFormData.pickupContactPhone}
+                            onChange={(e) => updateStandardFormData("pickupContactPhone", e.target.value)}
+                            className="mt-1"
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <Label htmlFor="pickupInstructions" className="text-sm font-medium text-gray-700">
+                            Pickup Instructions (Optional)
+                          </Label>
+                          <Textarea
+                            id="pickupInstructions"
+                            placeholder="Any special instructions for pickup..."
+                            value={standardFormData.pickupInstructions}
+                            onChange={(e) => updateStandardFormData("pickupInstructions", e.target.value)}
+                            className="mt-1"
+                            rows={2}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Delivery Information */}
+                    <div className="border border-gray-200 rounded-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                        <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center mr-2">
+                          <span className="text-blue-600 text-sm font-bold">D</span>
+                        </div>
+                        Delivery Information
+                      </h3>
+
+                      <div className="mb-4">
+                        <div className="flex items-center space-x-2">
+                          <Checkbox
+                            id="useRegisteredAddress"
+                            checked={standardFormData.useRegisteredAddress}
+                            onCheckedChange={handleUseRegisteredAddress}
+                          />
+                          <Label htmlFor="useRegisteredAddress" className="text-sm text-gray-700">
+                            Use my registered address
+                          </Label>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Auto-fill delivery details from your account profile
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="md:col-span-2">
+                          <Label htmlFor="deliveryAddress" className="text-sm font-medium text-gray-700">
+                            Delivery Address *
+                          </Label>
+                          <Input
+                            id="deliveryAddress"
+                            placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
+                            value={standardFormData.deliveryAddress}
+                            onChange={(e) => updateStandardFormData("deliveryAddress", e.target.value)}
+                            className={`mt-1 ${errors.deliveryAddress ? "border-red-500" : ""}`}
+                            disabled={standardFormData.useRegisteredAddress}
+                          />
+                          {errors.deliveryAddress && (
+                            <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <Label htmlFor="deliveryContactName" className="text-sm font-medium text-gray-700">
+                            Contact Person
+                          </Label>
+                          <Input
+                            id="deliveryContactName"
+                            placeholder="Contact name"
+                            value={standardFormData.deliveryContactName}
+                            onChange={(e) => updateStandardFormData("deliveryContactName", e.target.value)}
+                            className="mt-1"
+                            disabled={standardFormData.useRegisteredAddress}
+                          />
+                        </div>
+
+                        <div>
+                          <Label htmlFor="deliveryContactPhone" className="text-sm font-medium text-gray-700">
+                            Contact Phone
+                          </Label>
+                          <Input
+                            id="deliveryContactPhone"
+                            placeholder="(xxx) xxx-xxxx"
+                            value={standardFormData.deliveryContactPhone}
+                            onChange={(e) => updateStandardFormData("deliveryContactPhone", e.target.value)}
+                            className="mt-1"
+                            disabled={standardFormData.useRegisteredAddress}
+                          />
+                        </div>
+
+                        <div className="md:col-span-2">
+                          <Label htmlFor="deliveryInstructions" className="text-sm font-medium text-gray-700">
+                            Delivery Instructions (Optional)
+                          </Label>
+                          <Textarea
+                            id="deliveryInstructions"
+                            placeholder="Any special instructions for delivery..."
+                            value={standardFormData.deliveryInstructions}
+                            onChange={(e) => updateStandardFormData("deliveryInstructions", e.target.value)}
+                            className="mt-1"
+                            rows={2}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2 - Vehicle Details */}
+                {currentStep === 2 && (
+                  <div className="space-y-6">
+                    <div className="text-center mb-8">
+                      <h2 className="text-2xl font-bold text-gray-900">Vehicle Information</h2>
+                      <p className="text-gray-600 mt-2">Provide details for accurate quotes</p>
+                    </div>
+
+                    {standardFormData.vehicles.map((vehicle, index) => (
+                      <Card key={vehicle.id} className="border border-gray-200">
+                        <CardHeader className="flex flex-row items-center justify-between">
+                          <CardTitle className="text-lg">Vehicle {index + 1}</CardTitle>
+                          {standardFormData.vehicles.length > 1 && (
+                            <Button variant="ghost" size="sm" onClick={() => removeVehicle(index)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div>
+                            <Label className="text-sm font-medium text-gray-700">VIN Number *</Label>
+                            <div className="flex gap-2 mt-1">
+                              <Input
+                                placeholder="17-character VIN"
+                                value={vehicle.vin}
+                                onChange={(e) => updateVehicle(index, "vin", e.target.value)}
+                                className={`flex-1 ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
+                                maxLength={17}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => handleVinLookup(index)}
+                                disabled={!vehicle.vin || vehicle.vin.length !== 17}
+                                className="px-4"
+                              >
+                                Lookup
+                              </Button>
+                            </div>
+                            {errors[`vehicle_${index}_vin`] && (
+                              <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_vin`]}</p>
+                            )}
+                            <p className="text-xs text-gray-500 mt-1">
+                              <Info className="h-3 w-3 inline mr-1" />
+                              Enter VIN and click Lookup to auto-fill vehicle details
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                              <Label className="text-sm font-medium text-gray-700">Year *</Label>
+                              <Select
+                                value={vehicle.year}
+                                onValueChange={(value) => updateVehicle(index, "year", value)}
+                              >
+                                <SelectTrigger
+                                  className={`mt-1 ${errors[`vehicle_${index}_year`] ? "border-red-500" : ""}`}
+                                >
+                                  <SelectValue placeholder="Select year" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {years.map((year) => (
+                                    <SelectItem key={year} value={year}>
+                                      {year}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              {errors[`vehicle_${index}_year`] && (
+                                <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_year`]}</p>
+                              )}
+                            </div>
+
+                            <div>
+                              <Label className="text-sm font-medium text-gray-700">Make *</Label>
+                              <Select
+                                value={vehicle.make}
+                                onValueChange={(value) => updateVehicle(index, "make", value)}
+                              >
+                                <SelectTrigger
+                                  className={`mt-1 ${errors[`vehicle_${index}_make`] ? "border-red-500" : ""}`}
+                                >
+                                  <SelectValue placeholder="Select make" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {carMakes.map((make) => (
+                                    <SelectItem key={make} value={make}>
+                                      {make}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              {errors[`vehicle_${index}_make`] && (
+                                <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_make`]}</p>
+                              )}
+                            </div>
+
+                            <div>
+                              <Label className="text-sm font-medium text-gray-700">Model *</Label>
+                              <Input
+                                placeholder="e.g., Civic, Camry, X5"
+                                value={vehicle.model}
+                                onChange={(e) => updateVehicle(index, "model", e.target.value)}
+                                className={`mt-1 ${errors[`vehicle_${index}_model`] ? "border-red-500" : ""}`}
+                              />
+                              {errors[`vehicle_${index}_model`] && (
+                                <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_model`]}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                              <Label className="text-sm font-medium text-gray-700 mb-3 block">
+                                Vehicle Condition *
+                              </Label>
+                              <RadioGroup
+                                value={vehicle.condition}
+                                onValueChange={(value) => updateVehicle(index, "condition", value)}
+                              >
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="running" id={`running-${index}`} />
+                                  <Label htmlFor={`running-${index}`}>Running</Label>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="non-running" id={`non-running-${index}`} />
+                                  <Label htmlFor={`non-running-${index}`}>Non-Running</Label>
+                                </div>
+                              </RadioGroup>
+                              {errors[`vehicle_${index}_condition`] && (
+                                <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_condition`]}</p>
+                              )}
+                            </div>
+
+                            <div>
+                              <Label className="text-sm font-medium text-gray-700 mb-3 block">Transport Type *</Label>
+                              <RadioGroup
+                                value={vehicle.transportType}
+                                onValueChange={(value) => updateVehicle(index, "transportType", value)}
+                              >
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="open" id={`open-${index}`} />
+                                  <Label htmlFor={`open-${index}`}>
+                                    <div className="flex items-center">
+                                      <Truck className="h-4 w-4 mr-2" />
+                                      Open Transport
+                                    </div>
+                                  </Label>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                  <RadioGroupItem value="enclosed" id={`enclosed-${index}`} />
+                                  <Label htmlFor={`enclosed-${index}`}>
+                                    <div className="flex items-center">
+                                      <Shield className="h-4 w-4 mr-2" />
+                                      Enclosed Transport
+                                    </div>
+                                  </Label>
+                                </div>
+                              </RadioGroup>
+                              <p className="text-xs text-gray-500 mt-1">
+                                Open is more affordable, Enclosed for luxury/classic cars
+                              </p>
+                              {errors[`vehicle_${index}_transportType`] && (
+                                <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_transportType`]}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div>
+                            <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                              Release Form (Optional)
+                            </Label>
+                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-gray-400 transition-colors">
+                              <input
+                                type="file"
+                                id={`releaseForm-${index}`}
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0]
+                                  if (file) {
+                                    updateVehicle(index, "releaseForm", file)
+                                  }
+                                }}
+                              />
+                              <label
+                                htmlFor={`releaseForm-${index}`}
+                                className="cursor-pointer flex flex-col items-center space-y-2"
+                              >
+                                <Upload className="h-8 w-8 text-gray-400" />
+                                <span className="text-sm text-gray-600">
+                                  {vehicle.releaseForm ? vehicle.releaseForm.name : "Click to upload release form"}
+                                </span>
+                                <span className="text-xs text-gray-500">PDF, JPG, PNG up to 10MB</span>
+                              </label>
+                            </div>
+                            {vehicle.releaseForm && (
+                              <div className="mt-2 flex items-center justify-between bg-gray-50 p-2 rounded">
+                                <span className="text-sm text-gray-700">{vehicle.releaseForm.name}</span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => updateVehicle(index, "releaseForm", null)}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+
+                    <Button variant="outline" onClick={addVehicle} className="w-full bg-transparent">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Another Vehicle
+                    </Button>
+                  </div>
+                )}
+
+                {/* Step 3 - Additional Information */}
+                {currentStep === 3 && (
+                  <div className="space-y-6">
+                    <div className="text-center mb-8">
+                      <h2 className="text-2xl font-bold text-gray-900">Additional Information</h2>
+                      <p className="text-gray-600 mt-2">Help us provide the best service for your needs</p>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div>
+                        <Label htmlFor="specialInstructions" className="text-sm font-medium text-gray-700">
+                          Special Instructions (Optional)
+                        </Label>
+                        <Textarea
+                          id="specialInstructions"
+                          placeholder="Any special handling requirements, delivery preferences, or other important details..."
+                          value={standardFormData.specialInstructions}
+                          onChange={(e) => updateStandardFormData("specialInstructions", e.target.value)}
+                          className="mt-1"
+                          rows={4}
+                        />
+                      </div>
+
+                      <div className="space-y-4">
+                        <h3 className="text-lg font-semibold text-gray-900">Service Options</h3>
+
+                        <div className="flex items-start space-x-3">
+                          <Checkbox
+                            id="expeditedService"
+                            checked={standardFormData.expeditedService}
+                            onCheckedChange={(checked) => updateStandardFormData("expeditedService", checked)}
+                          />
+                          <div>
+                            <Label htmlFor="expeditedService" className="text-sm font-medium text-gray-700">
+                              Expedited Service
+                            </Label>
+                            <p className="text-xs text-gray-500 mt-1">
+                              Priority handling for faster pickup and delivery (additional cost applies)
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-start space-x-3">
+                          <Checkbox
+                            id="insuranceRequired"
+                            checked={standardFormData.insuranceRequired}
+                            onCheckedChange={(checked) => updateStandardFormData("insuranceRequired", checked)}
+                          />
+                          <div>
+                            <Label htmlFor="insuranceRequired" className="text-sm font-medium text-gray-700">
+                              Additional Insurance Coverage
+                            </Label>
+                            <p className="text-xs text-gray-500 mt-1">
+                              Enhanced insurance coverage beyond standard protection (recommended for high-value
+                              vehicles)
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex items-start space-x-3">
+                          <Info className="h-5 w-5 text-blue-600 mt-0.5" />
+                          <div>
+                            <h4 className="text-sm font-medium text-blue-900">Quote Processing</h4>
+                            <p className="text-sm text-blue-700 mt-1">
+                              We'll review your request and send competitive quotes from our network of verified
+                              carriers within 2-4 hours. You'll receive quotes via email and can review them in your
+                              dashboard.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 4 - Review & Submit */}
+                {currentStep === 4 && (
+                  <div className="space-y-6">
+                    <div className="text-center mb-8">
+                      <h2 className="text-2xl font-bold text-gray-900">Review Your Quote Request</h2>
+                      <p className="text-gray-600 mt-2">Please verify all information before submitting</p>
+                    </div>
+
+                    <div className="space-y-6">
+                      {/* Route Summary */}
+                      <Card className="border border-gray-200">
+                        <CardHeader className="flex flex-row items-center justify-between">
+                          <CardTitle className="text-lg">Route Information</CardTitle>
+                          <Button variant="ghost" size="sm" onClick={() => goToStep(1)}>
+                            Edit
+                          </Button>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="flex items-center text-gray-600">
+                            <MapPin className="h-4 w-4 mr-2" />
+                            {standardFormData.pickupAddress} → {standardFormData.deliveryAddress}
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                            <div>
+                              <p className="font-medium text-gray-900">Pickup Contact:</p>
+                              <p className="text-gray-600">{standardFormData.pickupContactName || "Not specified"}</p>
+                              <p className="text-gray-600">{standardFormData.pickupContactPhone || "Not specified"}</p>
+                            </div>
+                            <div>
+                              <p className="font-medium text-gray-900">Delivery Contact:</p>
+                              <p className="text-gray-600">{standardFormData.deliveryContactName || "Not specified"}</p>
+                              <p className="text-gray-600">
+                                {standardFormData.deliveryContactPhone || "Not specified"}
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Vehicle Summary */}
+                      <Card className="border border-gray-200">
+                        <CardHeader className="flex flex-row items-center justify-between">
+                          <CardTitle className="text-lg">Vehicle Information</CardTitle>
+                          <Button variant="ghost" size="sm" onClick={() => goToStep(2)}>
+                            Edit
+                          </Button>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                          {standardFormData.vehicles.map((vehicle, index) => (
+                            <div key={vehicle.id} className="border-l-4 border-blue-500 pl-4">
+                              <p className="font-medium text-gray-900">
+                                Vehicle {index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
+                              </p>
+                              <p className="text-sm text-gray-600">
+                                VIN: {vehicle.vin} • Condition: {vehicle.condition} • Transport: {vehicle.transportType}
+                              </p>
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+
+                      {/* Additional Information */}
+                      {(standardFormData.specialInstructions ||
+                        standardFormData.expeditedService ||
+                        standardFormData.insuranceRequired) && (
+                        <Card className="border border-gray-200">
+                          <CardHeader className="flex flex-row items-center justify-between">
+                            <CardTitle className="text-lg">Additional Information</CardTitle>
+                            <Button variant="ghost" size="sm" onClick={() => goToStep(3)}>
+                              Edit
+                            </Button>
+                          </CardHeader>
+                          <CardContent className="space-y-3">
+                            {standardFormData.specialInstructions && (
+                              <div>
+                                <p className="font-medium text-gray-900">Special Instructions:</p>
+                                <p className="text-sm text-gray-600">{standardFormData.specialInstructions}</p>
+                              </div>
+                            )}
+                            {standardFormData.expeditedService && (
+                              <div className="flex items-center text-sm text-gray-600">
+                                <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                                Expedited Service Requested
+                              </div>
+                            )}
+                            {standardFormData.insuranceRequired && (
+                              <div className="flex items-center text-sm text-gray-600">
+                                <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                                Additional Insurance Coverage Requested
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+
+                    {/* Terms & Conditions */}
+                    <div className="border-t pt-6">
+                      <div className="flex items-start space-x-2">
+                        <Checkbox
+                          id="agreeToTerms"
+                          checked={standardFormData.agreeToTerms}
+                          onCheckedChange={(checked) => updateStandardFormData("agreeToTerms", checked)}
+                        />
+                        <div>
+                          <Label htmlFor="agreeToTerms" className="text-sm text-gray-700">
+                            I agree to Central Fleet's Terms of Service and Privacy Policy
+                          </Label>
+                          <p className="text-xs text-gray-500 mt-1">
+                            By submitting, you'll receive quotes within 2-4 hours and agree to our service terms
+                          </p>
+                        </div>
+                      </div>
+                      {errors.agreeToTerms && <p className="text-red-500 text-xs mt-1">{errors.agreeToTerms}</p>}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Navigation Buttons */}
+            <div className="flex justify-between">
+              <Button
+                variant="outline"
+                onClick={prevStep}
+                disabled={currentStep === 1}
+                className="flex items-center bg-transparent"
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Previous
+              </Button>
+
+              {currentStep < 4 ? (
+                <Button onClick={nextStep} className="bg-blue-600 hover:bg-blue-700 text-white flex items-center">
+                  Next
+                  <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleStandardSubmit}
+                  disabled={isSubmitting}
+                  className="bg-blue-600 hover:bg-blue-700 text-white flex items-center min-w-[200px]"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    "Submit Quote Request"
+                  )}
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Bulk Upload Tab */}
+        {activeTab === "bulk" && (
+          <div className="space-y-6">
+            {/* Upload Phase */}
+            {bulkPhase === "upload" && (
+              <>
+                {/* Hero Section */}
+                <Card className="card">
+                  <CardContent className="p-8 text-center">
+                    <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                      <Upload className="h-8 w-8 text-blue-600" />
+                    </div>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
+                    <p className="text-gray-600 max-w-2xl mx-auto">
+                      Upload multiple release forms and let our AI extract vehicle details, pickup locations, and
+                      contact information to generate optimized transport quotes.
+                    </p>
+                  </CardContent>
+                </Card>
+
+                {/* Upload Area */}
+                <Card className="card">
+                  <CardContent className="p-8">
+                    <div
+                      className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 transition-colors cursor-pointer"
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        handleFileUpload(e.dataTransfer.files)
+                      }}
+                      onDragOver={(e) => e.preventDefault()}
+                      onClick={() => document.getElementById("bulk-file-upload")?.click()}
+                    >
+                      <input
+                        type="file"
+                        id="bulk-file-upload"
+                        multiple
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className="hidden"
+                        onChange={(e) => handleFileUpload(e.target.files)}
+                      />
+                      <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                      <h3 className="text-lg font-medium text-gray-900 mb-2">
+                        Drop release forms here or click to upload
+                      </h3>
+                      <p className="text-gray-500 mb-4">Support PDF, JPG, PNG files • Up to 50 files</p>
+                      <Button variant="outline" className="mx-auto bg-transparent">
+                        Choose Files
+                      </Button>
+                    </div>
+
+                    {/* File List */}
+                    {uploadedFiles.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-medium text-gray-900 mb-3">
+                          Uploaded Files ({uploadedFiles.length})
+                        </h4>
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                          {uploadedFiles.map((file) => (
+                            <div key={file.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                              <div className="flex items-center space-x-3">
+                                {file.type === "pdf" ? (
+                                  <FileText className="h-5 w-5 text-red-500" />
+                                ) : (
+                                  <ImageIcon className="h-5 w-5 text-blue-500" />
+                                )}
+                                <div>
+                                  <p className="text-sm font-medium text-gray-900">{file.name}</p>
+                                  <p className="text-xs text-gray-500">{file.size}</p>
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="sm" onClick={() => removeUploadedFile(file.id)}>
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Info Box */}
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
+                      <div className="flex items-start space-x-3">
+                        <Info className="h-5 w-5 text-blue-600 mt-0.5" />
+                        <div>
+                          <h4 className="text-sm font-medium text-blue-900">AI Processing Features</h4>
+                          <ul className="text-sm text-blue-700 mt-1 space-y-1">
+                            <li>• Automatically extracts vehicle details (VIN, year, make, model)</li>
+                            <li>• Identifies pickup locations and contact information</li>
+                            <li>• Groups vehicles by proximity for optimized routing</li>
+                            <li>• Generates separate quotes for each logical group</li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Process Button */}
+                    <div className="mt-6 text-center">
+                      <Button
+                        onClick={handleProcessReleaseforms}
+                        disabled={uploadedFiles.length === 0}
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-8"
+                      >
+                        Process Release Forms ({uploadedFiles.length})
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+
+            {/* Processing Phase */}
+            {bulkPhase === "processing" && (
+              <Card className="card">
+                <CardContent className="p-12 text-center">
+                  <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-6 flex items-center justify-center">
+                    <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Processing Release Forms</h2>
+
+                  <div className="space-y-4 max-w-md mx-auto">
+                    {processingSteps.map((step, index) => (
+                      <div key={index} className="flex items-center space-x-3">
+                        <div
+                          className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                            index < processingStep
+                              ? "bg-green-600 text-white"
+                              : index === processingStep
+                                ? "bg-blue-600 text-white"
+                                : "bg-gray-200 text-gray-400"
+                          }`}
+                        >
+                          {index < processingStep ? (
+                            <CheckCircle className="h-4 w-4" />
+                          ) : index === processingStep ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <span className="text-xs">{index + 1}</span>
+                          )}
+                        </div>
+                        <span className={`text-sm ${index <= processingStep ? "text-gray-900" : "text-gray-400"}`}>
+                          {step}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Review Phase */}
+            {bulkPhase === "review" && (
+              <>
+                <Card className="card">
+                  <CardContent className="p-6">
+                    <h2 className="text-2xl font-bold text-gray-900 mb-6">
+                      Review Extracted Data & Set Delivery Options
+                    </h2>
+
+                    <div className="space-y-6 mb-8">
+                      {extractedData.map((data) => {
+                        const deliveryOption = vehicleDeliveryOptions[data.id] || { useRegisteredAddress: true }
+
+                        return (
+                          <Card key={data.id} className="border border-gray-200">
+                            <CardContent className="p-6">
+                              <div className="flex items-start justify-between mb-4">
+                                <div className="flex items-center space-x-2">
+                                  <FileText className="h-4 w-4 text-gray-500" />
+                                  <span className="text-sm font-medium text-gray-900">{data.fileName}</span>
+                                </div>
+                                <Button variant="ghost" size="sm" onClick={() => handleEditVehicle(data.id)}>
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                              </div>
+
+                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                {/* Vehicle & Pickup Info */}
+                                <div className="space-y-4">
+                                  <div>
+                                    <p className="font-medium text-gray-700 mb-1">Vehicle Details</p>
+                                    <p className="text-gray-900 font-medium">
+                                      {data.vehicle.year} {data.vehicle.make} {data.vehicle.model}
+                                    </p>
+                                    <p className="text-xs text-gray-500">VIN: {data.vehicle.vin}</p>
+                                  </div>
+
+                                  <div>
+                                    <p className="font-medium text-gray-700 mb-1">Pickup Location</p>
+                                    <p className="text-gray-600 text-sm">{data.pickup.address}</p>
+                                    <p className="text-xs text-gray-500">
+                                      {data.pickup.contact} • {data.pickup.phone}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {/* Delivery Options */}
+                                <div className="space-y-4">
+                                  <div>
+                                    <p className="font-medium text-gray-700 mb-3">Delivery Options</p>
+                                    <RadioGroup
+                                      value={deliveryOption.useRegisteredAddress ? "registered" : "custom"}
+                                      onValueChange={(value) => {
+                                        setVehicleDeliveryOptions((prev) => ({
+                                          ...prev,
+                                          [data.id]: {
+                                            ...prev[data.id],
+                                            useRegisteredAddress: value === "registered",
+                                          },
+                                        }))
+                                      }}
+                                    >
+                                      <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="registered" id={`registered-${data.id}`} />
+                                        <Label htmlFor={`registered-${data.id}`} className="text-sm">
+                                          Use my registered address
+                                        </Label>
+                                      </div>
+                                      <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="custom" id={`custom-${data.id}`} />
+                                        <Label htmlFor={`custom-${data.id}`} className="text-sm">
+                                          Deliver to different address
+                                        </Label>
+                                      </div>
+                                    </RadioGroup>
+                                  </div>
+
+                                  {/* Registered Address Display */}
+                                  {deliveryOption.useRegisteredAddress && (
+                                    <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
+                                      <p className="font-medium text-blue-900 text-sm">Smith Auto Dealership</p>
+                                      <p className="text-blue-700 text-sm">456 Oak Street, Toronto, ON M5V 2T6</p>
+                                      <p className="text-blue-600 text-xs">John Smith • (416) 555-0123</p>
+                                    </div>
+                                  )}
+
+                                  {/* Custom Address Form */}
+                                  {!deliveryOption.useRegisteredAddress && (
+                                    <div className="space-y-3">
+                                      <div className="grid grid-cols-1 gap-3">
+                                        <Input
+                                          placeholder="Street Address"
+                                          value={deliveryOption.customAddress?.street || ""}
+                                          onChange={(e) => {
+                                            setVehicleDeliveryOptions((prev) => ({
+                                              ...prev,
+                                              [data.id]: {
+                                                ...prev[data.id],
+                                                customAddress: {
+                                                  ...prev[data.id]?.customAddress,
+                                                  street: e.target.value,
+                                                },
+                                              },
+                                            }))
+                                          }}
+                                          className="text-sm"
+                                        />
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <Input
+                                            placeholder="City"
+                                            value={deliveryOption.customAddress?.city || ""}
+                                            onChange={(e) => {
+                                              setVehicleDeliveryOptions((prev) => ({
+                                                ...prev,
+                                                [data.id]: {
+                                                  ...prev[data.id],
+                                                  customAddress: {
+                                                    ...prev[data.id]?.customAddress,
+                                                    city: e.target.value,
+                                                  },
+                                                },
+                                              }))
+                                            }}
+                                            className="text-sm"
+                                          />
+                                          <Input
+                                            placeholder="State/Province"
+                                            value={deliveryOption.customAddress?.state || ""}
+                                            onChange={(e) => {
+                                              setVehicleDeliveryOptions((prev) => ({
+                                                ...prev,
+                                                [data.id]: {
+                                                  ...prev[data.id],
+                                                  customAddress: {
+                                                    ...prev[data.id]?.customAddress,
+                                                    state: e.target.value,
+                                                  },
+                                                },
+                                              }))
+                                            }}
+                                            className="text-sm"
+                                          />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <Input
+                                            placeholder="ZIP/Postal Code"
+                                            value={deliveryOption.customAddress?.zip || ""}
+                                            onChange={(e) => {
+                                              setVehicleDeliveryOptions((prev) => ({
+                                                ...prev,
+                                                [data.id]: {
+                                                  ...prev[data.id],
+                                                  customAddress: {
+                                                    ...prev[data.id]?.customAddress,
+                                                    zip: e.target.value,
+                                                  },
+                                                },
+                                              }))
+                                            }}
+                                            className="text-sm"
+                                          />
+                                          <Input
+                                            placeholder="Contact Name"
+                                            value={deliveryOption.customAddress?.contactName || ""}
+                                            onChange={(e) => {
+                                              setVehicleDeliveryOptions((prev) => ({
+                                                ...prev,
+                                                [data.id]: {
+                                                  ...prev[data.id],
+                                                  customAddress: {
+                                                    ...prev[data.id]?.customAddress,
+                                                    contactName: e.target.value,
+                                                  },
+                                                },
+                                              }))
+                                            }}
+                                            className="text-sm"
+                                          />
+                                        </div>
+                                        <Input
+                                          placeholder="Contact Phone"
+                                          value={deliveryOption.customAddress?.phone || ""}
+                                          onChange={(e) => {
+                                            setVehicleDeliveryOptions((prev) => ({
+                                              ...prev,
+                                              [data.id]: {
+                                                ...prev[data.id],
+                                                customAddress: {
+                                                  ...prev[data.id]?.customAddress,
+                                                  phone: e.target.value,
+                                                },
+                                              },
+                                            }))
+                                          }}
+                                          className="text-sm"
+                                        />
+                                      </div>
+
+                                      <div className="flex space-x-2">
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="text-xs bg-transparent"
+                                          onClick={() => handleShowAddCustomAddress(data.id)}
+                                        >
+                                          <Plus className="h-3 w-3 mr-1" />
+                                          Add Custom Address
+                                        </Button>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="text-xs bg-transparent"
+                                          onClick={() => handleShowAddressBook(data.id)}
+                                        >
+                                          Address Book
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </CardContent>
+                            {editingVehicle === data.id && (
+                              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                                <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto">
+                                  <h3 className="text-lg font-semibold mb-4">Edit Extracted Data</h3>
+                                  <div className="space-y-6">
+                                    {/* Vehicle Details Section */}
+                                    <div>
+                                      <h4 className="text-md font-medium text-gray-900 mb-3">Vehicle Details</h4>
+                                      <div className="space-y-3">
+                                        <div>
+                                          <Label className="text-sm font-medium">VIN Number</Label>
+                                          <Input
+                                            value={data.vehicle.vin}
+                                            onChange={(e) => {
+                                              const updatedData = { vehicle: { ...data.vehicle, vin: e.target.value } }
+                                              setExtractedData((prev) =>
+                                                prev.map((item) =>
+                                                  item.id === data.id ? { ...item, ...updatedData } : item,
+                                                ),
+                                              )
+                                            }}
+                                            maxLength={17}
+                                            placeholder="17-character VIN"
+                                          />
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2">
+                                          <div>
+                                            <Label className="text-sm font-medium">Year</Label>
+                                            <Input
+                                              value={data.vehicle.year}
+                                              onChange={(e) => {
+                                                const updatedData = {
+                                                  vehicle: { ...data.vehicle, year: e.target.value },
+                                                }
+                                                setExtractedData((prev) =>
+                                                  prev.map((item) =>
+                                                    item.id === data.id ? { ...item, ...updatedData } : item,
+                                                  ),
+                                                )
+                                              }}
+                                              placeholder="Year"
+                                            />
+                                          </div>
+                                          <div>
+                                            <Label className="text-sm font-medium">Make</Label>
+                                            <Input
+                                              value={data.vehicle.make}
+                                              onChange={(e) => {
+                                                const updatedData = {
+                                                  vehicle: { ...data.vehicle, make: e.target.value },
+                                                }
+                                                setExtractedData((prev) =>
+                                                  prev.map((item) =>
+                                                    item.id === data.id ? { ...item, ...updatedData } : item,
+                                                  ),
+                                                )
+                                              }}
+                                              placeholder="Make"
+                                            />
+                                          </div>
+                                          <div>
+                                            <Label className="text-sm font-medium">Model</Label>
+                                            <Input
+                                              value={data.vehicle.model}
+                                              onChange={(e) => {
+                                                const updatedData = {
+                                                  vehicle: { ...data.vehicle, model: e.target.value },
+                                                }
+                                                setExtractedData((prev) =>
+                                                  prev.map((item) =>
+                                                    item.id === data.id ? { ...item, ...updatedData } : item,
+                                                  ),
+                                                )
+                                              }}
+                                              placeholder="Model"
+                                            />
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* Pickup Location Section */}
+                                    <div>
+                                      <h4 className="text-md font-medium text-gray-900 mb-3">Pickup Location</h4>
+                                      <div className="space-y-3">
+                                        <div>
+                                          <Label className="text-sm font-medium">Address</Label>
+                                          <Textarea
+                                            value={data.pickup.address}
+                                            onChange={(e) => {
+                                              const updatedData = {
+                                                pickup: { ...data.pickup, address: e.target.value },
+                                              }
+                                              setExtractedData((prev) =>
+                                                prev.map((item) =>
+                                                  item.id === data.id ? { ...item, ...updatedData } : item,
+                                                ),
+                                              )
+                                            }}
+                                            placeholder="Full pickup address"
+                                            rows={2}
+                                          />
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <div>
+                                            <Label className="text-sm font-medium">Contact Name</Label>
+                                            <Input
+                                              value={data.pickup.contact}
+                                              onChange={(e) => {
+                                                const updatedData = {
+                                                  pickup: { ...data.pickup, contact: e.target.value },
+                                                }
+                                                setExtractedData((prev) =>
+                                                  prev.map((item) =>
+                                                    item.id === data.id ? { ...item, ...updatedData } : item,
+                                                  ),
+                                                )
+                                              }}
+                                              placeholder="Contact person"
+                                            />
+                                          </div>
+                                          <div>
+                                            <Label className="text-sm font-medium">Phone Number</Label>
+                                            <Input
+                                              value={data.pickup.phone}
+                                              onChange={(e) => {
+                                                const updatedData = {
+                                                  pickup: { ...data.pickup, phone: e.target.value },
+                                                }
+                                                setExtractedData((prev) =>
+                                                  prev.map((item) =>
+                                                    item.id === data.id ? { ...item, ...updatedData } : item,
+                                                  ),
+                                                )
+                                              }}
+                                              placeholder="Phone number"
+                                            />
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* File Information */}
+                                    <div className="bg-gray-50 p-3 rounded-lg">
+                                      <p className="text-sm font-medium text-gray-700">Source Document</p>
+                                      <p className="text-sm text-gray-600">{data.fileName}</p>
+                                    </div>
+                                  </div>
+                                  <div className="flex justify-end space-x-2 mt-6">
+                                    <Button variant="outline" onClick={() => setEditingVehicle(null)}>
+                                      Cancel
+                                    </Button>
+                                    <Button
+                                      onClick={() => setEditingVehicle(null)}
+                                      className="bg-blue-600 hover:bg-blue-700 text-white"
+                                    >
+                                      Save Changes
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                            {showAddressBook === data.id && (
+                              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                                <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+                                  <h3 className="text-lg font-semibold mb-4">Select Saved Address</h3>
+                                  <div className="space-y-3 max-h-60 overflow-y-auto">
+                                    {savedAddresses.map((address) => (
+                                      <div
+                                        key={address.id}
+                                        className="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                                        onClick={() => handleSelectAddress(data.id, address)}
+                                      >
+                                        <p className="font-medium text-sm">{address.name}</p>
+                                        <p className="text-sm text-gray-600">{address.address}</p>
+                                        <p className="text-xs text-gray-500">
+                                          {address.contact} • {address.phone}
+                                        </p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <div className="flex justify-end mt-4">
+                                    <Button variant="outline" onClick={() => setShowAddressBook(null)}>
+                                      Cancel
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </Card>
+                        )
+                      })}
+                    </div>
+
+                    {/* Smart Grouping Preview */}
+                    <Card className="border border-blue-200 bg-blue-50 mb-6">
+                      <CardContent className="p-6">
+                        <h3 className="text-lg font-semibold text-blue-900 mb-4 flex items-center">
+                          <Info className="h-5 w-5 mr-2" />
+                          Quote Grouping Preview
+                        </h3>
+
+                        {(() => {
+                          // Calculate groupings based on pickup + delivery combinations
+                          const groups = extractedData.reduce(
+                            (acc, data) => {
+                              const deliveryOption = vehicleDeliveryOptions[data.id] || { useRegisteredAddress: true }
+                              const deliveryKey = deliveryOption.useRegisteredAddress
+                                ? "Smith Auto Dealership, Toronto, ON"
+                                : deliveryOption.customAddress?.street
+                                  ? `${deliveryOption.customAddress.street}, ${deliveryOption.customAddress.city}`
+                                  : "Custom Address (Incomplete)"
+
+                              const groupKey = `${data.pickup.address}|${deliveryKey}`
+
+                              if (!acc[groupKey]) {
+                                acc[groupKey] = {
+                                  pickup: data.pickup.address,
+                                  delivery: deliveryKey,
+                                  vehicles: [],
+                                }
+                              }
+
+                              acc[groupKey].vehicles.push(
+                                `${data.vehicle.year} ${data.vehicle.make} ${data.vehicle.model}`,
+                              )
+                              return acc
+                            },
+                            {} as Record<string, { pickup: string; delivery: string; vehicles: string[] }>,
+                          )
+
+                          const groupCount = Object.keys(groups).length
+
+                          return (
+                            <div className="space-y-4">
+                              <p className="text-blue-800 font-medium">
+                                This will create <span className="font-bold">{groupCount}</span> separate quote
+                                {groupCount !== 1 ? "s" : ""} based on your delivery preferences:
+                              </p>
+
+                              <div className="space-y-3">
+                                {Object.entries(groups).map(([key, group], index) => (
+                                  <div key={key} className="bg-white border border-blue-200 rounded-lg p-4">
+                                    <div className="flex items-start justify-between mb-2">
+                                      <h4 className="font-medium text-gray-900">
+                                        Quote #{index + 1}: {group.pickup.split(",")[0]} →{" "}
+                                        {group.delivery.split(",")[0]}
+                                      </h4>
+                                      <Badge variant="secondary" className="text-xs">
+                                        {group.vehicles.length} vehicle{group.vehicles.length !== 1 ? "s" : ""}
+                                      </Badge>
+                                    </div>
+                                    <div className="text-sm text-gray-600 mb-2">
+                                      <MapPin className="h-4 w-4 inline mr-1" />
+                                      {group.pickup} → {group.delivery}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1">
+                                      {group.vehicles.map((vehicle, vIndex) => (
+                                        <Badge key={vIndex} variant="outline" className="text-xs">
+                                          {vehicle}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )
+                        })()}
+                      </CardContent>
+                    </Card>
+
+                    <div className="text-center">
+                      <Button onClick={handleGenerateQuotes} className="bg-blue-600 hover:bg-blue-700 text-white px-8">
+                        Generate Quotes
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+
+            {/* Summary Phase */}
+            {bulkPhase === "summary" && (
+              <>
+                <Card className="card">
+                  <CardContent className="p-6">
+                    <h2 className="text-2xl font-bold text-gray-900 mb-6">Quote Summary & Booking Options</h2>
+                    <p className="text-gray-600 mb-8">Review available quotes and processing status</p>
+
+                    {/* Summary Statistics Box */}
+                    <Card className="border border-blue-200 bg-blue-50 mb-8">
+                      <CardContent className="p-6">
+                        <h3 className="text-lg font-semibold text-blue-900 mb-4 flex items-center">
+                          <Info className="h-5 w-5 mr-2" />
+                          Summary: {generatedQuotes.length + 1} transport requests processed
+                        </h3>
+                        <div className="space-y-2 text-blue-800">
+                          <p className="flex items-center">
+                            <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                            {generatedQuotes.length} quotes ready for booking ($
+                            {generatedQuotes.reduce((sum, q) => sum + q.estimatedPrice, 0).toLocaleString()} total)
+                          </p>
+                          <p className="flex items-center">
+                            <Clock className="h-4 w-4 mr-2 text-blue-600" />1 quote being processed
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Quote Cards - Same spacing as review step */}
+                    <div className="space-y-6 mb-8">
+                      {/* Available Quote Cards */}
+                      {generatedQuotes.map((quote, index) => (
+                        <Card key={quote.id} className="border border-gray-200">
+                          <CardContent className="p-6">
+                            <div className="flex items-start justify-between mb-4">
+                              <div className="flex items-center space-x-2">
+                                <CheckCircle className="h-5 w-5 text-green-600" />
+                                <span className="text-sm font-medium text-green-800">
+                                  Quote Available - Ready to Book
+                                </span>
+                              </div>
+                              <Button variant="ghost" size="sm">
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                              {/* Quote Details */}
+                              <div className="space-y-4">
+                                <div>
+                                  <p className="font-medium text-gray-700 mb-1">
+                                    Quote #{index + 1}: {quote.pickupLocation.split(",")[0]} →{" "}
+                                    {quote.deliveryLocation.split(",")[0]}
+                                  </p>
+                                  <p className="text-gray-900 font-medium">
+                                    {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
+                                  </p>
+                                  <p className="text-xs text-gray-500">ID: {quote.quoteNumber}</p>
+                                </div>
+
+                                <div>
+                                  <p className="font-medium text-gray-700 mb-1">Route Details</p>
+                                  <div className="text-gray-600 text-sm mb-2">
+                                    <div className="flex items-center mb-1">
+                                      <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+                                      <span className="text-xs">{quote.pickupLocation}</span>
+                                    </div>
+                                    <div className="flex items-center">
+                                      <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+                                      <span className="text-xs">{quote.deliveryLocation}</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    {quote.vehicles.map((vehicle, vIndex) => (
+                                      <Badge key={vIndex} variant="outline" className="text-xs">
+                                        {vehicle.year} {vehicle.make} {vehicle.model}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Quote Actions */}
+                              <div className="space-y-4">
+                                <div>
+                                  <p className="font-medium text-gray-700 mb-3">Quote Information</p>
+                                  <div className="bg-green-50 border border-green-200 p-3 rounded-lg">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <span className="font-medium text-green-900 text-lg flex items-center">
+                                        <DollarSign className="h-4 w-4 mr-1 text-green-600" />$
+                                        {quote.estimatedPrice.toLocaleString()} CAD
+                                      </span>
+                                      <Badge className="bg-green-100 text-green-800">Ready</Badge>
+                                    </div>
+                                    <p className="text-green-700 text-sm mb-1 flex items-center">
+                                      <Calendar className="h-4 w-4 mr-1 text-gray-500" />
+                                      Valid until: July 30, 2025
+                                    </p>
+                                    <p className="text-green-600 text-xs flex items-center">
+                                      <CheckCircle className="h-4 w-4 mr-1 text-blue-600" />
+                                      Based on previous accepted quote
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                  <Button
+                                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                                    onClick={() => handleBookNow(quote.id, quote.estimatedPrice)}
+                                    disabled={isBookingOrder === quote.id}
+                                  >
+                                    {isBookingOrder === quote.id ? (
+                                      <>
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        Booking...
+                                      </>
+                                    ) : (
+                                      `Book Now - $${quote.estimatedPrice.toLocaleString()}`
+                                    )}
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                                    onClick={() => handleRequestNewQuote(quote.id)}
+                                    disabled={isRequestingQuote === quote.id}
+                                  >
+                                    {isRequestingQuote === quote.id ? (
+                                      <>
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        Requesting...
+                                      </>
+                                    ) : (
+                                      "Request New Quote"
+                                    )}
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+
+                      {/* Processing Quote Card */}
+                      <Card className="border border-gray-200">
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between mb-4">
+                            <div className="flex items-center space-x-2">
+                              <Clock className="h-5 w-5 text-blue-600" />
+                              <span className="text-sm font-medium text-blue-800">Processing Your Quote</span>
+                            </div>
+                            <Button variant="ghost" size="sm">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </div>
+
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            {/* Processing Details */}
+                            <div className="space-y-4">
+                              <div>
+                                <p className="font-medium text-gray-700 mb-1">
+                                  Quote #3: Montreal Depot → Custom Address
+                                </p>
+                                <p className="text-gray-900 font-medium">1 vehicle</p>
+                                <p className="text-xs text-gray-500">ID: Q-2025-789012</p>
+                              </div>
+
+                              <div>
+                                <p className="font-medium text-gray-700 mb-1">Route Details</p>
+                                <div className="text-gray-600 text-sm mb-2">
+                                  <div className="flex items-center mb-1">
+                                    <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>
+                                    <span className="text-xs">456 Dealer Blvd, Montreal, QC H3B 2Y7</span>
+                                  </div>
+                                  <div className="flex items-center">
+                                    <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+                                    <span className="text-xs">[Custom Address]</span>
+                                  </div>
+                                </div>
+                                <Badge variant="outline" className="text-xs">
+                                  2023 Toyota Camry
+                                </Badge>
+                              </div>
+                            </div>
+
+                            {/* Processing Status */}
+                            <div className="space-y-4">
+                              <div>
+                                <p className="font-medium text-gray-700 mb-3">Processing Status</p>
+                                <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
+                                  <div className="space-y-2">
+                                    <p className="text-blue-900 text-sm font-medium flex items-center">
+                                      <FileText className="h-4 w-4 mr-1 text-blue-600" />
+                                      Status: Quote being prepared
+                                    </p>
+                                    <p className="text-blue-700 text-sm flex items-center">
+                                      <Clock className="h-4 w-4 mr-1 text-gray-500" />
+                                      Estimate: 1-2 hours
+                                    </p>
+                                    <p className="text-blue-600 text-xs flex items-center">
+                                      <Info className="h-4 w-4 mr-1 text-blue-600" />
+                                      You'll be notified when ready
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="space-y-3">
+                                <Button
+                                  variant="outline"
+                                  className="w-full border-blue-300 text-blue-700 hover:bg-blue-100 bg-transparent"
+                                  onClick={handleViewInQuotesSection}
+                                >
+                                  View in Quotes Section
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    {/* Bottom Actions - Same positioning as review step */}
+                    <div className="text-center">
+                      <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                        <Button variant="outline" onClick={handleUploadMoreFiles} className="px-8 bg-transparent">
+                          <Upload className="h-4 w-4 mr-2" />
+                          Upload More Files
+                        </Button>
+                        <Button onClick={handleGoToDashboard} className="bg-blue-600 hover:bg-blue-700 text-white px-8">
+                          Go to Dashboard
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+            {/* Quotes Generated Phase */}
+            {bulkPhase === "quotes" && (
+              <>
+                <Card className="card">
+                  <CardContent className="p-8 text-center">
+                    <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                      <Truck className="h-8 w-8 text-green-600" />
+                    </div>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-2">Optimized Quotes Generated</h2>
+                    <p className="text-gray-600">
+                      We've created {generatedQuotes.length} route-optimized quote
+                      {generatedQuotes.length !== 1 ? "s" : ""} based on your delivery preferences
+                    </p>
+                  </CardContent>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {generatedQuotes.map((quote, index) => (
+                      <Card key={quote.id} className="border border-gray-200">
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between mb-4">
+                            <div>
+                              <h3 className="text-lg font-semibold text-gray-900">
+                                Quote #{index + 1}: {quote.pickupLocation.split(",")[0]} →
+                                {quote.deliveryLocation.split(",")[0]}
+                              </h3>
+                              <p className="text-sm text-gray-600">
+                                {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
+                              </p>
+                              <p className="text-xs text-gray-500 mt-1">ID: {quote.quoteNumber}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-2xl font-bold text-green-600">
+                                ${quote.estimatedPrice.toLocaleString()}
+                              </p>
+                              <p className="text-xs text-gray-500">Route Optimized</p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-3 mb-4">
+                            <div>
+                              <p className="text-sm font-medium text-gray-700">Complete Route</p>
+                              <div className="bg-gray-50 p-3 rounded-lg">
+                                <div className="flex items-start text-sm text-gray-600">
+                                  <div className="flex-shrink-0 w-4 h-4 bg-green-500 rounded-full mt-0.5 mr-2"></div>
+                                  <div className="flex-1">
+                                    <p className="font-medium text-gray-900">Pickup</p>
+                                    <p className="text-xs">{quote.pickupLocation}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-center py-2">
+                                  <div className="w-px h-6 bg-gray-300"></div>
+                                </div>
+                                <div className="flex items-start text-sm text-gray-600">
+                                  <div className="flex-shrink-0 w-4 h-4 bg-blue-500 rounded-full mt-0.5 mr-2"></div>
+                                  <div className="flex-1">
+                                    <p className="font-medium text-gray-900">Delivery</p>
+                                    <p className="text-xs">{quote.deliveryLocation}</p>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div>
+                              <p className="text-sm font-medium text-gray-700 mb-2">Vehicles on this Route</p>
+                              <div className="flex flex-wrap gap-1">
+                                {quote.vehicles.map((vehicle, vIndex) => (
+                                  <Badge key={vIndex} variant="secondary" className="text-xs">
+                                    {vehicle.year} {vehicle.make} {vehicle.model}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex space-x-2">
+                            <Button className="flex-1 bg-green-600 hover:bg-green-700 text-white">Accept Quote</Button>
+                            <Button variant="outline" size="sm">
+                              <Download className="h-4 w-4" />
+                            </Button>
+                            <Button variant="outline" size="sm">
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+
+                  <div className="text-center mt-8">
+                    <Button onClick={resetBulkUpload} variant="outline" className="px-8 bg-transparent">
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload More Release Forms
+                    </Button>
+                  </div>
+                </Card>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {/* Booking Confirmation Modal */}
+      {showBookingConfirmation && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 text-center">
+            <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+              <CheckCircle className="h-8 w-8 text-green-600" />
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Order Booked Successfully!</h3>
+            <p className="text-gray-600 mb-4">
+              Your transport order has been confirmed. You'll receive pickup details within 24 hours.
+            </p>
+            <Button onClick={() => setShowBookingConfirmation(null)}>Close</Button>
+          </div>
+        </div>
+      )}
+
+      {/* Quote Request Confirmation Modal */}
+      {showQuoteRequestConfirmation && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 text-center">
+            <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+              <FileText className="h-8 w-8 text-blue-600" />
+            </div>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">New Quote Requested!</h3>
+            <p className="text-gray-600 mb-4">We'll send you updated quotes within 2-4 hours.</p>
+            <Button onClick={() => setShowQuoteRequestConfirmation(null)}>Close</Button>
+          </div>
+        </div>
+      )}
+    </DashboardLayout>
+  )
+}
