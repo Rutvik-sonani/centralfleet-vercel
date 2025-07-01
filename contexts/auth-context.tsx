@@ -20,6 +20,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
   logout: () => void
   updateUser: (userData: Partial<User>) => void
+  refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -47,7 +48,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const storedToken = localStorage.getItem("central-fleet-token")
 
         if (storedUser && storedToken) {
-          // Validate token (in real app, this would be an API call)
+          // Try to refresh user data from database to get latest info
+          try {
+            const response = await fetch('/api/profile/me', {
+              method: 'GET',
+              credentials: 'include',
+            })
+
+            if (response.ok) {
+              const data = await response.json()
+              if (data.success && data.user) {
+                setUser(data.user)
+                localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+                return
+              }
+            }
+          } catch (refreshError) {
+            console.log("Could not refresh user data, using stored data")
+          }
+
+          // Fallback to stored user data if refresh fails
           const userData = JSON.parse(storedUser)
           setUser(userData)
         }
@@ -68,21 +88,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       setIsLoading(true)
 
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      })
 
-      // Mock authentication logic
-      if (email === "john.smith@dealership.com" && password === "password123") {
-        const token = `mock-jwt-token-${Date.now()}`
+      const data = await response.json()
 
+      if (response.ok && data.success) {
         // Store user and token
-        localStorage.setItem("central-fleet-user", JSON.stringify(mockUser))
-        localStorage.setItem("central-fleet-token", token)
+        localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+        localStorage.setItem("central-fleet-token", data.token)
 
-        setUser(mockUser)
+        setUser(data.user)
         return { success: true }
       } else {
-        return { success: false, error: "Invalid email or password" }
+        return { success: false, error: data.error || "Login failed" }
       }
     } catch (error) {
       return { success: false, error: "Login failed. Please try again." }
@@ -106,6 +130,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const refreshUser = async () => {
+    try {
+      setIsLoading(true)
+      
+      const response = await fetch('/api/profile/me', {
+        method: 'GET',
+        credentials: 'include', // Include cookies
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.user) {
+          setUser(data.user)
+          localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+        }
+      }
+    } catch (error) {
+      console.error('Failed to refresh user:', error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   const value: AuthContextType = {
     user,
     isLoading,
@@ -113,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     logout,
     updateUser,
+    refreshUser,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

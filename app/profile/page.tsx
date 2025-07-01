@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -8,24 +8,36 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/dashboard-layout"
-import { User, Building, Bell, Shield, CreditCard, Save, Edit } from "lucide-react"
+import { User, Building, Bell, Shield, CreditCard, Save, Edit, Loader2 } from "lucide-react"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table"
+import { useAuth } from "@/contexts/auth-context"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 export default function ProfilePage() {
+  const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth()
   const [activeSection, setActiveSection] = useState("personal")
   const [isEditing, setIsEditing] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [success, setSuccess] = useState("")
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: ""
+  })
+  const [passwordLoading, setPasswordLoading] = useState(false)
   const [formData, setFormData] = useState({
-    firstName: "John",
-    lastName: "Smith",
-    email: "john.smith@smithauto.com",
-    phone: "(416) 555-0123",
-    company: "Smith Auto Dealership",
-    address: "123 Main Street",
-    city: "Toronto",
-    province: "ON",
-    postalCode: "M5V 3A8",
-    businessType: "auto_dealer",
-    taxId: "123456789",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    company: "",
+    address: "",
+    city: "",
+    province: "",
+    postalCode: "",
+    businessType: "customer",
+    taxId: "",
     // Notification preferences
     emailQuoteUpdates: true,
     emailOrderUpdates: true,
@@ -37,14 +49,117 @@ export default function ProfilePage() {
     smsEmergency: true,
   })
 
+  // Load user data when component mounts or user changes
+  useEffect(() => {
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        email: user.email || "",
+        company: user.company || "",
+      }))
+    }
+  }, [user])
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      window.location.href = "/login"
+    }
+  }, [isAuthenticated, authLoading])
+
   const handleInputChange = (field: string, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
-  const handleSave = () => {
-    // Save logic would go here
-    setIsEditing(false)
-    console.log("Saving profile data:", formData)
+  const handleSave = async () => {
+    setIsLoading(true)
+    setError("")
+    setSuccess("")
+
+    try {
+      const response = await fetch('/api/profile/update', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          company: formData.company,
+          phone: formData.phone,
+          address: formData.address,
+          city: formData.city,
+          province: formData.province,
+          postalCode: formData.postalCode,
+          businessType: formData.businessType,
+          taxId: formData.taxId,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        setSuccess("Profile updated successfully!")
+        setIsEditing(false)
+        // Refresh user data from database
+        await refreshUser()
+      } else {
+        setError(data.error || "Failed to update profile")
+      }
+    } catch (err) {
+      setError("An unexpected error occurred")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handlePasswordChange = async () => {
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setError("New passwords do not match")
+      return
+    }
+
+    if (passwordData.newPassword.length < 6) {
+      setError("New password must be at least 6 characters long")
+      return
+    }
+
+    setPasswordLoading(true)
+    setError("")
+    setSuccess("")
+
+    try {
+      const response = await fetch('/api/profile/change-password', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        setSuccess("Password changed successfully!")
+        setPasswordData({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: ""
+        })
+        setIsEditing(false)
+      } else {
+        setError(data.error || "Failed to change password")
+      }
+    } catch (err) {
+      setError("An unexpected error occurred")
+    } finally {
+      setPasswordLoading(false)
+    }
   }
 
   const sections = [
@@ -61,9 +176,34 @@ export default function ProfilePage() {
     { id: 3, date: "2022-11-15", amount: "$150.00", status: "Paid" },
   ]
 
+  if (authLoading) {
+    return (
+      <DashboardLayout currentPage="profile">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-blue-600" />
+            <p className="text-gray-600">Loading profile...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
   return (
     <DashboardLayout currentPage="profile">
       <div className="space-y-6">
+        {/* Alerts */}
+        {error && (
+          <Alert className="border-red-200 bg-red-50">
+            <AlertDescription className="text-red-700">{error}</AlertDescription>
+          </Alert>
+        )}
+        {success && (
+          <Alert className="border-green-200 bg-green-50">
+            <AlertDescription className="text-green-700">{success}</AlertDescription>
+          </Alert>
+        )}
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -76,9 +216,18 @@ export default function ProfilePage() {
                 <Button variant="outline" onClick={() => setIsEditing(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white">
-                  <Save className="h-4 w-4 mr-2" />
-                  Save Changes
+                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isLoading}>
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Changes
+                    </>
+                  )}
                 </Button>
               </>
             ) : (
@@ -423,16 +572,52 @@ export default function ProfilePage() {
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="currentPassword">Current Password</Label>
-                      <Input id="currentPassword" type="password" disabled={!isEditing} />
+                      <Input 
+                        id="currentPassword" 
+                        type="password" 
+                        value={passwordData.currentPassword}
+                        onChange={(e) => setPasswordData(prev => ({...prev, currentPassword: e.target.value}))}
+                        disabled={!isEditing} 
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="newPassword">New Password</Label>
-                      <Input id="newPassword" type="password" disabled={!isEditing} />
+                      <Input 
+                        id="newPassword" 
+                        type="password" 
+                        value={passwordData.newPassword}
+                        onChange={(e) => setPasswordData(prev => ({...prev, newPassword: e.target.value}))}
+                        disabled={!isEditing} 
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                      <Input id="confirmPassword" type="password" disabled={!isEditing} />
+                      <Input 
+                        id="confirmPassword" 
+                        type="password" 
+                        value={passwordData.confirmPassword}
+                        onChange={(e) => setPasswordData(prev => ({...prev, confirmPassword: e.target.value}))}
+                        disabled={!isEditing} 
+                      />
                     </div>
+                    {isEditing && (
+                      <div className="pt-4">
+                        <Button 
+                          onClick={handlePasswordChange}
+                          className="bg-red-600 hover:bg-red-700 text-white"
+                          disabled={passwordLoading}
+                        >
+                          {passwordLoading ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Changing Password...
+                            </>
+                          ) : (
+                            "Change Password"
+                          )}
+                        </Button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between mt-4">

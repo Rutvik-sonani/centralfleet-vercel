@@ -50,7 +50,7 @@ export default function LoginPage() {
   }
 
   const handleDemoLogin = () => {
-    setEmail("john.smith@dealership.com")
+    setEmail("yirof17735@iridales.com")
     setPassword("password123")
   }
 
@@ -88,31 +88,6 @@ export default function LoginPage() {
         {/* Login Form */}
         <Card className="card">
           <CardContent className="p-8">
-            {/* Demo Credentials Banner */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-              <div className="flex items-start space-x-3">
-                <div className="bg-blue-100 p-1 rounded-full">
-                  <AlertCircle className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-sm font-medium text-blue-900">Demo Credentials</h4>
-                  <p className="text-sm text-blue-700 mt-1">
-                    Email: john.smith@dealership.com
-                    <br />
-                    Password: password123
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDemoLogin}
-                    className="mt-2 text-blue-700 border-blue-300 hover:bg-blue-100"
-                  >
-                    Use Demo Credentials
-                  </Button>
-                </div>
-              </div>
-            </div>
 
             {error && (
               <Alert className="mb-6 border-red-200 bg-red-50">
