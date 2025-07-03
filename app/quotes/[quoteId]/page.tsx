@@ -28,6 +28,7 @@ import {
   Phone,
   Mail,
 } from "lucide-react"
+import GoogleMapsRoute from "@/components/ui/google-maps-route"
 
 interface Quote {
   id: string
@@ -154,6 +155,45 @@ const sampleQuoteData: Record<string, Quote> = {
     requestDate: "2025-01-08",
     responseDate: "2025-01-09",
   },
+  "QTE-20250703-0018": {
+    id: "QTE-20250703-0018",
+    route: {
+      from: "New York, NY",
+      to: "New York, NY",
+      pickup: {
+        address: "123 William St, New York",
+        date: "2025-07-05",
+        contact: "Michael Johnson",
+        phone: "(212) 555-0123",
+      },
+      delivery: {
+        address: "233 Broadway, New York",
+        date: "2025-07-06",
+        contact: "Sarah Davis",
+        phone: "(212) 555-0456",
+      },
+    },
+    vehicles: [
+      {
+        id: "1",
+        year: "2021",
+        make: "Tesla",
+        model: "Model 3",
+        vin: "5YJ3E1EA5JF123456",
+        condition: "running",
+        transportType: "enclosed",
+      },
+    ],
+    pricing: {
+      pricePerVehicle: 450,
+      totalPrice: 450,
+      validUntil: "2025-07-10",
+    },
+    status: "quote_sent",
+    statusLabel: "Quote Ready",
+    requestDate: "2025-07-03",
+    responseDate: "2025-07-03",
+  },
 }
 
 const getStatusColor = (status: string) => {
@@ -194,13 +234,23 @@ export default function QuoteDetailsPage() {
           setQuote(transformedQuote)
         } else {
           // Fallback to sample data if quote not found in API
+          console.log("🔍 Quote not found in API, using sample data for:", quoteId)
           const quoteData = sampleQuoteData[quoteId]
+          console.log("📄 Sample quote data:", quoteData)
+          if (quoteData) {
+            console.log("📍 Quote addresses - Pickup:", quoteData.route.pickup.address, "Delivery:", quoteData.route.delivery.address)
+          }
           setQuote(quoteData || null)
         }
       } catch (error) {
         console.error('Failed to fetch quote:', error)
         // Fallback to sample data on error
+        console.log("🔍 Error fallback - using sample data for:", quoteId)
         const quoteData = sampleQuoteData[quoteId]
+        console.log("📄 Error fallback quote data:", quoteData)
+        if (quoteData) {
+          console.log("📍 Error fallback addresses - Pickup:", quoteData.route.pickup.address, "Delivery:", quoteData.route.delivery.address)
+        }
         setQuote(quoteData || null)
       } finally {
         setIsLoading(false)
@@ -763,6 +813,26 @@ export default function QuoteDetailsPage() {
                       Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
                     </div>
                   </div>
+                </div>
+
+                {/* Google Maps Route Visualization */}
+                <div className="mt-6">
+                  {/* Debug info */}
+                  {process.env.NODE_ENV === 'development' && (
+                    <div className="mb-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-xs space-y-1">
+                      <div><strong>Debug:</strong> Pickup: "{quote.route.pickup.address}" | Delivery: "{quote.route.delivery.address}"</div>
+                      <div><strong>Quote ID:</strong> {quote.id}</div>
+                      <div><strong>Address Types:</strong> {typeof quote.route.pickup.address} / {typeof quote.route.delivery.address}</div>
+                      <div><strong>Address Lengths:</strong> {quote.route.pickup.address?.length || 0} / {quote.route.delivery.address?.length || 0}</div>
+                      <div className="text-blue-600">Check browser console for enhancement logs (lines starting with 📍, 🔧, ✅)</div>
+                    </div>
+                  )}
+                  <GoogleMapsRoute
+                    pickupAddress={quote.route.pickup.address || "123 Main St, Toronto, ON, Canada"}
+                    deliveryAddress={quote.route.delivery.address || "456 Oak Ave, Vancouver, BC, Canada"}
+                    height="450px"
+                    className="w-full"
+                  />
                 </div>
               </CardContent>
             </Card>

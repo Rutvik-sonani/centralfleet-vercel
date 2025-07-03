@@ -7,6 +7,9 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('user_id')
     const status = searchParams.get('status')
     const summary = searchParams.get('summary')
+    const limit = searchParams.get('limit')
+    const offset = searchParams.get('offset')
+    const search = searchParams.get('search')
     
     if (!userId) {
       return NextResponse.json(
@@ -31,11 +34,20 @@ export async function GET(request: NextRequest) {
       })
     }
     
-    const orders = await getOrdersByUserId(userIdNum, status || undefined)
+    // Parse pagination parameters
+    const limitNum = limit ? parseInt(limit) : undefined
+    const offsetNum = offset ? parseInt(offset) : undefined
+    
+    const result = await getOrdersByUserId(userIdNum, status || undefined, {
+      limit: limitNum,
+      offset: offsetNum,
+      search: search || undefined
+    })
     
     return NextResponse.json({
       success: true,
-      orders
+      orders: result.orders,
+      total: result.total
     })
   } catch (error) {
     console.error('Get orders error:', error)

@@ -238,6 +238,57 @@ export async function updateInvoiceStatus(
       data: updateData
     })
 
+    // Create notification for invoice status change
+    try {
+      const invoiceForNotification = await getInvoiceById(invoiceId)
+      if (invoiceForNotification) {
+        const { createPaymentNotification, createReminderNotification, createSystemNotification } = await import('../notifications')
+        
+        const statusMessages = {
+          'paid': `Payment for invoice ${invoiceForNotification.invoiceId} has been received and processed`,
+          'processing': `Payment for invoice ${invoiceForNotification.invoiceId} is being processed`,
+          'overdue': `Invoice ${invoiceForNotification.invoiceId} is now overdue. Please make payment as soon as possible`,
+          'cancelled': `Invoice ${invoiceForNotification.invoiceId} has been cancelled`
+        }
+        
+        const isImportant = ['paid', 'overdue'].includes(status.toLowerCase())
+        
+        if (status.toLowerCase() === 'paid') {
+          await createPaymentNotification(
+            invoiceForNotification.userId,
+            invoiceForNotification.orderId?.toString() || '',
+            invoiceForNotification.invoiceId,
+            'Payment Received',
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages],
+            isImportant
+          )
+        } else if (status.toLowerCase() === 'overdue') {
+          await createReminderNotification(
+            invoiceForNotification.userId,
+            'Payment Overdue',
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages],
+            undefined,
+            invoiceForNotification.invoiceId,
+            isImportant
+          )
+        } else {
+          // For other status changes, create a system notification
+          await createSystemNotification(
+            invoiceForNotification.userId,
+            'Invoice Update',
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
+            `Invoice ${invoiceForNotification.invoiceId} status has been updated to ${status}`,
+            `/invoices/${invoiceForNotification.invoiceId}`,
+            isImportant
+          )
+        }
+        
+        console.log(`✅ Notification created for invoice ${invoiceForNotification.invoiceId} status: ${status}`)
+      }
+    } catch (notifError) {
+      console.error('Error creating invoice status notification:', notifError)
+    }
+
     return await getInvoiceById(invoiceId)
   } catch (error) {
     console.error('Error updating invoice status:', error)
@@ -250,15 +301,15 @@ export async function bulkUpdateInvoiceStatus(
   status: string
 ): Promise<number> {
   try {
-    const result = await prisma.invoice.updateMany({
-      where: { id: { in: invoiceIds } },
-      data: { 
-        status: status.toUpperCase() as any,
-        ...(status === 'paid' ? { paidDate: new Date() } : {})
-      }
-    })
+    // Update invoices individually to trigger notifications
+    let updatedCount = 0
+    
+    for (const invoiceId of invoiceIds) {
+      const updated = await updateInvoiceStatus(invoiceId, status)
+      if (updated) updatedCount++
+    }
 
-    return result.count
+    return updatedCount
   } catch (error) {
     console.error('Error bulk updating invoice status:', error)
     return 0

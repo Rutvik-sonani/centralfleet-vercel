@@ -203,7 +203,15 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
   }
 }
 
-export async function getOrdersByUserId(userId: number, status?: string): Promise<Order[]> {
+export async function getOrdersByUserId(
+  userId: number, 
+  status?: string,
+  options?: {
+    limit?: number
+    offset?: number
+    search?: string
+  }
+): Promise<{ orders: Order[]; total: number }> {
   try {
     const whereClause: Prisma.OrderWhereInput = {
       userId
@@ -212,6 +220,24 @@ export async function getOrdersByUserId(userId: number, status?: string): Promis
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
     }
+    
+    // Add search functionality
+    if (options?.search) {
+      whereClause.OR = [
+        { orderId: { contains: options.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: options.search, mode: 'insensitive' } },
+        { carrierName: { contains: options.search, mode: 'insensitive' } },
+        { quote: { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } } },
+        { quote: { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } } },
+        { quote: { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } } },
+        { vehicle: { vin: { contains: options.search, mode: 'insensitive' } } },
+        { vehicle: { make: { contains: options.search, mode: 'insensitive' } } },
+        { vehicle: { model: { contains: options.search, mode: 'insensitive' } } }
+      ]
+    }
+    
+    // Get total count for pagination
+    const total = await prisma.order.count({ where: whereClause })
     
     const orders = await prisma.order.findMany({
       where: whereClause,
@@ -226,13 +252,18 @@ export async function getOrdersByUserId(userId: number, status?: string): Promis
       },
       orderBy: {
         createdAt: 'desc'
-      }
+      },
+      take: options?.limit,
+      skip: options?.offset
     })
     
-    return orders.map(transformOrder)
+    return {
+      orders: orders.map(transformOrder),
+      total
+    }
   } catch (error) {
     console.error('Error getting orders by user ID:', error)
-    return []
+    return { orders: [], total: 0 }
   }
 }
 
@@ -368,6 +399,50 @@ export async function updateOrderStatus(
         console.log('Invoice automatically created for delivered order:', id)
       } catch (error) {
         console.error('Error creating automatic invoice for order:', id, error)
+      }
+    }
+
+    // Create notification for order status change
+    if (data.status) {
+      try {
+        const orderForNotification = await getOrderById(id)
+        if (orderForNotification) {
+          const { createOrderUpdateNotification, createDeliveryNotification } = await import('./notifications')
+          
+          const statusMessages = {
+            'confirmed': 'Your order has been confirmed and is being prepared for pickup',
+            'in_transit': 'Your vehicle is now in transit to the destination',
+            'delivered': 'Your vehicle has been successfully delivered',
+            'cancelled': 'Your order has been cancelled. Please contact us for more information'
+          }
+          
+          const isImportant = ['delivered', 'cancelled'].includes(data.status.toLowerCase())
+          const title = data.status.toLowerCase() === 'delivered' ? 'Order Delivered' : 'Order Update'
+          const message = statusMessages[data.status.toLowerCase() as keyof typeof statusMessages] || 
+                         `Your order ${orderForNotification.orderId} status has been updated to ${data.status}`
+          
+          if (data.status.toLowerCase() === 'delivered') {
+            await createDeliveryNotification(
+              orderForNotification.userId,
+              orderForNotification.orderId,
+              title,
+              message,
+              isImportant
+            )
+          } else {
+            await createOrderUpdateNotification(
+              orderForNotification.userId,
+              orderForNotification.orderId,
+              title,
+              message,
+              isImportant
+            )
+          }
+          
+          console.log(`✅ Notification created for order ${orderForNotification.orderId} status: ${data.status}`)
+        }
+      } catch (notifError) {
+        console.error('Error creating order status notification:', notifError)
       }
     }
     

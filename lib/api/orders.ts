@@ -65,7 +65,15 @@ export interface Order {
   }
 }
 
-export async function getOrders(userId: number, status?: string): Promise<Order[]> {
+export async function getOrders(
+  userId: number, 
+  status?: string,
+  options?: {
+    limit?: number
+    offset?: number
+    search?: string
+  }
+): Promise<{ orders: Order[]; total: number }> {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString()
@@ -75,6 +83,18 @@ export async function getOrders(userId: number, status?: string): Promise<Order[
       params.append('status', status)
     }
     
+    if (options?.limit) {
+      params.append('limit', options.limit.toString())
+    }
+    
+    if (options?.offset) {
+      params.append('offset', options.offset.toString())
+    }
+    
+    if (options?.search) {
+      params.append('search', options.search)
+    }
+    
     const response = await fetch(`/api/orders?${params}`)
     const result = await response.json()
     
@@ -82,10 +102,13 @@ export async function getOrders(userId: number, status?: string): Promise<Order[
       throw new Error(result.error || 'Failed to fetch orders')
     }
     
-    return result.orders || []
+    return {
+      orders: result.orders || [],
+      total: result.total || result.orders?.length || 0
+    }
   } catch (error) {
     console.error('Error fetching orders:', error)
-    return []
+    return { orders: [], total: 0 }
   }
 }
 

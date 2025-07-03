@@ -283,6 +283,42 @@ export async function updateQuoteStatus(
       
       return updatedQuote
     })
+
+    // Create notification for status change (outside transaction to avoid issues)
+    try {
+      const quote = result
+      const { createQuoteNotification } = await import('../notifications')
+      
+      if (status === 'accepted') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Accepted',
+          `Your quote ${quote.quoteId} has been accepted and orders are being processed`,
+          true
+        )
+      } else if (status === 'rejected') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Rejected',
+          `Your quote ${quote.quoteId} has been rejected. Please contact us for more information`,
+          false
+        )
+      } else if (status === 'sent') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Available',
+          `Your quote ${quote.quoteId} is ready for review`,
+          true
+        )
+      }
+      
+      console.log(`✅ Notification created for quote ${quote.quoteId} status: ${status}`)
+    } catch (notifError) {
+      console.error('Error creating quote status notification:', notifError)
+    }
     
     const transformed = transformQuote(result)
     

@@ -19,6 +19,10 @@ import {
   CheckCircle,
   Shield,
   Clock,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
@@ -155,6 +159,11 @@ export default function OrdersPage() {
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null)
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false)
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalOrders, setTotalOrders] = useState(0)
+  const itemsPerPage = 10
 
   // Load orders data
   const loadData = async () => {
@@ -162,16 +171,22 @@ export default function OrdersPage() {
       setLoading(false)
       setOrders([])
       setSummary(null)
+      setTotalOrders(0)
       return
     }
     setLoading(true)
     try {
-      const [ordersData, summaryData] = await Promise.all([
-        getOrders(user.id, statusFilter !== "all" ? statusFilter : undefined),
+      const [ordersResult, summaryData] = await Promise.all([
+        getOrders(user.id, statusFilter !== "all" ? statusFilter : undefined, {
+          limit: itemsPerPage,
+          offset: (currentPage - 1) * itemsPerPage,
+          search: searchTerm
+        }),
         getOrderSummary(user.id)
       ])
       
-      setOrders(ordersData)
+      setOrders(ordersResult.orders)
+      setTotalOrders(ordersResult.total)
       setSummary(summaryData)
     } catch (error) {
       console.error("Error loading orders:", error)
@@ -184,61 +199,46 @@ export default function OrdersPage() {
     if (!isAuthLoading) {
       loadData()
     }
-  }, [statusFilter, user, isAuthLoading])
+  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
 
-  // Enhanced search and filtering with useMemo for performance
-  const filteredOrders = useMemo(() => {
-    let filtered = orders
-
-    // Apply search filter
-    if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase()
-      filtered = filtered.filter((order) => {
-        const vehicle = order.vehicle || order.quote?.vehicles?.[0]
-        const searchableText = [
-          order.id,
-          order.order_id,
-          order.orderId,
-          vehicle?.vin,
-          vehicle?.year,
-          vehicle?.make,
-          vehicle?.model,
-          vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : '',
-          order.quote?.pickupCity,
-          order.quote?.pickupState,
-          order.quote?.deliveryCity,
-          order.quote?.deliveryState,
-          order.status,
-          order.tracking_number,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-
-        return searchableText.includes(searchLower)
-      })
-    }
-
-    // Apply status filter
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((order) => order.status === statusFilter)
-    }
-
-    return filtered
-  }, [orders, searchTerm, statusFilter])
+  // Pagination calculations
+  const totalPages = Math.ceil(totalOrders / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const displayedOrders = orders // API handles pagination
 
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
+    setCurrentPage(1) // Reset to first page when searching
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
+    setCurrentPage(1) // Reset to first page when filtering
   }
 
   const clearSearch = () => {
     setSearchTerm("")
     setStatusFilter("all")
+    setCurrentPage(1) // Reset to first page when clearing
+  }
+
+  // Pagination handlers
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+  }
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
   }
 
   useEffect(() => {
@@ -440,9 +440,10 @@ export default function OrdersPage() {
             {/* Filter Summary */}
             {(searchTerm || statusFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
-                Showing {filteredOrders.length} of {orders.length} orders
+                Showing {Math.min(itemsPerPage, totalOrders)} of {totalOrders} orders
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                {totalPages > 1 && ` (Page ${currentPage} of ${totalPages})`}
               </div>
             )}
           </CardContent>
@@ -452,7 +453,7 @@ export default function OrdersPage() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Orders ({filteredOrders.length})</span>
+              <span>Orders ({totalOrders})</span>
               <Button variant="outline" size="sm">
                 <Filter className="h-4 w-4 mr-2" />
                 More Filters
@@ -493,7 +494,7 @@ export default function OrdersPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredOrders.map((order) => (
+                    displayedOrders.map((order) => (
                       <tr
                         key={order.id}
                         className="hover:bg-gray-50 cursor-pointer h-16"
@@ -591,8 +592,95 @@ export default function OrdersPage() {
           </CardContent>
         </Card>
 
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <Card className="card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-gray-700">
+                  Showing {startIndex + 1} to {Math.min(endIndex, totalOrders)} of {totalOrders} results
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  {/* First Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(1)}
+                    disabled={currentPage === 1}
+                    className="p-2"
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Previous Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePreviousPage}
+                    disabled={currentPage === 1}
+                    className="p-2"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Page Numbers */}
+                  <div className="flex items-center space-x-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNumber;
+                      if (totalPages <= 5) {
+                        pageNumber = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNumber = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNumber = totalPages - 4 + i;
+                      } else {
+                        pageNumber = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNumber}
+                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNumber)}
+                          className="min-w-[40px]"
+                        >
+                          {pageNumber}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Next Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                    className="p-2"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Last Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="p-2"
+                  >
+                    <ChevronsRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Empty State */}
-        {filteredOrders.length === 0 && (
+        {!loading && totalOrders === 0 && (
           <Card className="card">
             <CardContent className="text-center py-12">
               <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />

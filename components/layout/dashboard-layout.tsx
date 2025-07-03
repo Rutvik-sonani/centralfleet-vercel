@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Truck,
@@ -10,16 +10,19 @@ import {
   Package,
   FileText,
   User,
-  Phone,
+  Bell,
   LogOut,
   Menu,
   X,
   ChevronDown,
   BarChart3,
+  Phone,
 } from "lucide-react"
 import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
 import ProtectedRoute from "@/components/auth/protected-route"
+import NotificationsModal from "@/components/modals/notifications-modal"
+import { fetchNotifications } from "@/lib/api-client"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -30,6 +33,8 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const { user, logout } = useAuth()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
+  const [notificationCount, setNotificationCount] = useState(0)
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -44,6 +49,24 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
       logout()
     }
   }
+
+  // Load notification count
+  useEffect(() => {
+    const loadNotificationCount = async () => {
+      try {
+        const result = await fetchNotifications({ status: 'unread' })
+        if (result.success) {
+          setNotificationCount(result.data?.length || 0)
+        }
+      } catch (error) {
+        console.error('Failed to load notification count:', error)
+      }
+    }
+
+    if (user) {
+      loadNotificationCount()
+    }
+  }, [user])
 
   return (
     <ProtectedRoute>
@@ -85,10 +108,19 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
 
               {/* Right side */}
               <div className="flex items-center space-x-4">
-                <div className="hidden sm:flex items-center text-sm text-gray-600">
-                  <Phone className="h-4 w-4 mr-1" />
-                  (514) 556-3597
-                </div>
+                {/* Notification Button */}
+                <button
+                  onClick={() => setIsNotificationModalOpen(true)}
+                  className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-full transition-colors"
+                  title="View Notifications"
+                >
+                  <Bell className="h-5 w-5" />
+                  {notificationCount > 0 && (
+                    <span className="absolute -top-1 -right-1 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white bg-red-600 rounded-full min-w-[18px]">
+                      {notificationCount > 99 ? '99+' : notificationCount}
+                    </span>
+                  )}
+                </button>
 
                 {/* User Menu */}
                 <div className="relative">
@@ -190,6 +222,12 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
         {/* Main Content */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
       </div>
+
+      {/* Notification Modal */}
+      <NotificationsModal 
+        isOpen={isNotificationModalOpen} 
+        onClose={() => setIsNotificationModalOpen(false)} 
+      />
     </ProtectedRoute>
   )
 }

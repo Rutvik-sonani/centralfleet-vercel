@@ -79,7 +79,15 @@ export interface InvoiceLineItem {
   created_at: string
 }
 
-export async function getInvoices(userId: number, status?: string): Promise<Invoice[]> {
+export async function getInvoices(
+  userId: number, 
+  status?: string,
+  options?: {
+    limit?: number
+    offset?: number
+    search?: string
+  }
+): Promise<{ invoices: Invoice[]; total: number }> {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString()
@@ -89,6 +97,18 @@ export async function getInvoices(userId: number, status?: string): Promise<Invo
       params.append('status', status)
     }
     
+    if (options?.limit) {
+      params.append('limit', options.limit.toString())
+    }
+    
+    if (options?.offset) {
+      params.append('offset', options.offset.toString())
+    }
+    
+    if (options?.search) {
+      params.append('search', options.search)
+    }
+    
     const response = await fetch(`/api/invoices?${params}`)
     const result = await response.json()
     
@@ -96,10 +116,13 @@ export async function getInvoices(userId: number, status?: string): Promise<Invo
       throw new Error(result.error || 'Failed to fetch invoices')
     }
     
-    return result.invoices || []
+    return {
+      invoices: result.invoices || [],
+      total: result.total || result.invoices?.length || 0
+    }
   } catch (error) {
     console.error('Error fetching invoices:', error)
-    return []
+    return { invoices: [], total: 0 }
   }
 }
 

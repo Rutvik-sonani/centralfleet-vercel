@@ -280,6 +280,45 @@ export async function updateOrderStatus(
         }
       }
     })
+
+    // Create notification for order status change
+    try {
+      const { createOrderUpdateNotification, createDeliveryNotification } = await import('../notifications')
+      
+      const statusMessages = {
+        'confirmed': 'Your order has been confirmed and is being prepared for pickup',
+        'in_transit': 'Your vehicle is now in transit to the destination',
+        'delivered': 'Your vehicle has been successfully delivered',
+        'cancelled': 'Your order has been cancelled. Please contact us for more information'
+      }
+      
+      const isImportant = ['delivered', 'cancelled'].includes(status.toLowerCase())
+      const title = status.toLowerCase() === 'delivered' ? 'Order Delivered' : 'Order Update'
+      const message = statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
+                     `Your order ${updatedOrder.orderId} status has been updated to ${status}`
+      
+      if (status.toLowerCase() === 'delivered') {
+        await createDeliveryNotification(
+          updatedOrder.userId,
+          updatedOrder.orderId,
+          title,
+          message,
+          isImportant
+        )
+      } else {
+        await createOrderUpdateNotification(
+          updatedOrder.userId,
+          updatedOrder.orderId,
+          title,
+          message,
+          isImportant
+        )
+      }
+      
+      console.log(`✅ Notification created for order ${updatedOrder.orderId} status: ${status}`)
+    } catch (notifError) {
+      console.error('Error creating order status notification:', notifError)
+    }
     
     const transformed = transformOrder(updatedOrder)
     
@@ -319,18 +358,15 @@ export async function bulkUpdateOrderStatus(
   if (orderIds.length === 0) return 0
   
   try {
-    const result = await prisma.order.updateMany({
-      where: {
-        id: {
-          in: orderIds
-        }
-      },
-      data: {
-        status: status.toUpperCase() as any
-      }
-    })
+    // Update orders individually to trigger notifications
+    let updatedCount = 0
     
-    return result.count
+    for (const orderId of orderIds) {
+      const updated = await updateOrderStatus(orderId, status)
+      if (updated) updatedCount++
+    }
+    
+    return updatedCount
   } catch (error) {
     console.error('Error bulk updating orders:', error)
     return 0

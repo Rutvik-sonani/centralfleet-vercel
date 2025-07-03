@@ -4,10 +4,11 @@ import { getOrderById } from '@/lib/orders'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const orderId = parseInt(params.id)
+    const { id } = await params
+    const orderId = parseInt(id)
     if (isNaN(orderId)) {
       return NextResponse.json(
         { error: 'Invalid order ID' },
@@ -39,10 +40,11 @@ export async function GET(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const orderId = parseInt(params.id)
+    const { id } = await params
+    const orderId = parseInt(id)
     if (isNaN(orderId)) {
       return NextResponse.json(
         { error: 'Invalid order ID' },
@@ -111,10 +113,11 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const orderId = parseInt(params.id)
+    const { id } = await params
+    const orderId = parseInt(id)
     if (isNaN(orderId)) {
       return NextResponse.json(
         { error: 'Invalid order ID' },

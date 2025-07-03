@@ -2,114 +2,3146 @@
 > my-v0-project@0.1.0 dev
 > next dev
 
- ⚠ Port 3000 is in use, trying 3001 instead.
- ⚠ Port 3001 is in use, trying 3002 instead.
- ⚠ Port 3002 is in use, trying 3003 instead.
- ⚠ Port 3003 is in use, trying 3004 instead.
    ▲ Next.js 15.2.4
-   - Local:        http://localhost:3004
-   - Network:      http://192.168.1.16:3004
+   - Local:        http://localhost:3000
+   - Network:      http://192.168.1.16:3000
    - Environments: .env
 
  ✓ Starting...
- ✓ Ready in 1285ms
- ○ Compiling /api/quotes/[id] ...
- ✓ Compiled /api/quotes/[id] in 771ms (362 modules)
-Orders already exist for quote 1, checking if invoices need to be created
-No invoices found for existing orders, creating invoices now...
-Skipping order ORD-20250702-0001 - no vehicle found
- PATCH /api/quotes/1 200 in 1132ms
- ✓ Compiled /api/orders in 124ms (366 modules)
- GET /api/orders?user_id=1 200 in 154ms
- ✓ Compiled in 77ms (90 modules)
-Orders already exist for quote 1, checking if invoices need to be created
-No invoices found for existing orders, creating invoices now...
-Using quote vehicle 1 for legacy order ORD-20250702-0001
-Creating invoice INV-20250703-0001 for existing order ORD-20250702-0001 - $199.5
-✅ Invoice created successfully: INV-20250703-0001 for $216.86
- PATCH /api/quotes/1 200 in 47ms
- ✓ Compiled /api/invoices in 52ms (368 modules)
- GET /api/invoices?user_id=1 200 in 80ms
- GET /api/invoices?user_id=1&summary=true 200 in 43ms
- GET /api/invoices?user_id=1 200 in 9ms
- ○ Compiling /invoices ...
- ✓ Compiled /invoices in 1807ms (1012 modules)
- GET /invoices 200 in 1976ms
- ✓ Compiled in 243ms (461 modules)
- ✓ Compiled in 454ms (461 modules)
- ✓ Compiled /invoices/[invoiceId] in 439ms (910 modules)
- GET /invoices/INV-20250703-0001 200 in 802ms
- ✓ Compiled /api/invoices/[id] in 115ms (929 modules)
- GET /api/invoices/INV-20250703-0001 200 in 451ms
- ✓ Compiled in 503ms (468 modules)
- ✓ Compiled in 287ms (468 modules)
- ✓ Compiled in 192ms (468 modules)
- ✓ Compiled in 263ms (468 modules)
- ✓ Compiled in 174ms (468 modules)
- ✓ Compiled in 176ms (468 modules)
- ✓ Compiled in 173ms (468 modules)
- ✓ Compiled in 369ms (468 modules)
-<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename '/Users/reshmasanghariyat/Desktop/test-ui/central-fleet/.next/cache/webpack/client-development/13.pack.gz_' -> '/Users/reshmasanghariyat/Desktop/test-ui/central-fleet/.next/cache/webpack/client-development/13.pack.gz'
- ✓ Compiled in 193ms (468 modules)
- ✓ Compiled /api/analytics in 297ms (539 modules)
- GET /api/analytics?dateRange=1year&userId=1 200 in 349ms
+ ✓ Ready in 1460ms
+ ○ Compiling /api/notifications ...
+ ✓ Compiled /api/notifications in 687ms (362 modules)
+ POST /api/notifications?user_id=1 200 in 1020ms
+ ○ Compiling /dashboard ...
+ ✓ Compiled /dashboard in 1637ms (1079 modules)
+ GET /dashboard 200 in 1818ms
+ GET /dashboard 200 in 73ms
+ ✓ Compiled in 192ms (485 modules)
+ ✓ Compiled /quotes in 419ms (1085 modules)
+ GET /quotes 200 in 472ms
+ ✓ Compiled /api/quotes in 182ms (1175 modules)
+ GET /api/quotes?user_id=10 200 in 266ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ ✓ Compiled /admin/quotes/[id] in 319ms (1220 modules)
+ GET /admin/quotes/20 200 in 634ms
+ ✓ Compiled /api/admin/quotes/[id] in 271ms (1228 modules)
+ GET /api/profile/me 200 in 330ms
+ GET /api/admin/quotes/20 200 in 527ms
+ PATCH /api/admin/quotes/20 200 in 9ms
+ GET /quotes 200 in 95ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10 200 in 22ms
+ GET /dashboard 200 in 18ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10&summary=true 200 in 13ms
+ ✓ Compiled /api/invoices in 299ms (1234 modules)
+ GET /api/invoices?user_id=10&summary=true 200 in 313ms
+ GET /api/profile/me 200 in 319ms
+ GET /api/orders?user_id=10&summary=true 200 in 329ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/quotes?user_id=10&status=sent 200 in 19ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 11ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 11ms
+ GET /api/invoices?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10 200 in 13ms
+ GET /api/quotes?user_id=10&status=sent 200 in 13ms
+ GET /api/notifications?user_id=10&limit=4 200 in 9ms
+ GET /api/notifications?user_id=1 200 in 11ms
+ ✓ Compiled /api/quotes/[id] in 172ms (1236 modules)
+✅ Notification created for quote QTE-20250702-0001 status: sent
+ PATCH /api/quotes/1 200 in 405ms
+ GET /api/notifications?user_id=1 200 in 5ms
+ ✓ Compiled /api/orders/[id] in 168ms (1118 modules)
+✅ Notification created for order ORD-20250702-0001 status: confirmed
+ PATCH /api/orders/1 200 in 414ms
+ ✓ Compiled /api/invoices/[id] in 138ms (1120 modules)
+✅ Notification created for invoice INV-20250703-0001 status: paid
+ PATCH /api/invoices/1 200 in 361ms
+ GET /api/notifications?user_id=1 200 in 4ms
+ ✓ Compiled /_not-found in 150ms (1121 modules)
+ PATCH /api/notifications/2 404 in 197ms
+ ✓ Compiled in 187ms (518 modules)
+ GET /dashboard 200 in 54ms
+ GET /admin/quotes/20 200 in 62ms
+ GET /admin/quotes/20 200 in 41ms
+ ✓ Compiled in 207ms (1121 modules)
+ GET /admin/quotes/20 200 in 43ms
+ ✓ Compiled /api/notifications/[id] in 101ms (1123 modules)
+ PATCH /api/notifications/2 200 in 319ms
+ DELETE /api/notifications/1 200 in 5ms
+ GET /api/notifications?user_id=1 200 in 5ms
+ GET /dashboard 200 in 94ms
+ ✓ Compiled /api/profile/me in 103ms (618 modules)
+ GET /api/profile/me 200 in 125ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 5ms
+ ✓ Compiled /api/orders in 60ms (708 modules)
+ ✓ Compiled (712 modules)
+ GET /api/quotes?user_id=10&summary=true 200 in 189ms
+ GET /api/orders?user_id=10&summary=true 200 in 187ms
+ GET /api/profile/me 200 in 193ms
+ GET /api/profile/me 200 in 8ms
+ ✓ Compiled /api/invoices in 97ms (714 modules)
+ GET /api/quotes?user_id=10&status=sent 200 in 176ms
+ GET /api/invoices?user_id=10&summary=true 200 in 188ms
+ GET /api/profile/me 200 in 185ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 4ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 48ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 12ms
+ ✓ Compiled /api/admin/quotes/[id] in 80ms (717 modules)
+ PATCH /api/admin/quotes/20 200 in 104ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ PATCH /api/admin/quotes/20 200 in 6ms
+ GET /dashboard 200 in 94ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 29ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 20ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ GET /api/notifications?user_id=10&limit=4 200 in 17ms
+ GET /api/quotes?user_id=10&status=sent 200 in 18ms
+ GET /api/orders?user_id=10 200 in 22ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ ✓ Compiled /admin/invoices in 458ms (1244 modules)
+ GET /admin/invoices 200 in 490ms
+ ✓ Compiled /api/admin/invoices in 126ms (1247 modules)
+ GET /api/admin/invoices?stats=true 200 in 155ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 160ms
+ GET /api/admin/invoices?stats=true 200 in 5ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 7ms
+ GET /admin/orders/ORD-20250703-0023 404 in 12ms
+ GET /admin/orders/ORD-20250703-0023 404 in 28ms
+ GET /api/profile/me 200 in 24ms
+ GET /admin/invoices 200 in 66ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 26ms
+ GET /api/profile/me 200 in 26ms
+ GET /api/admin/invoices?stats=true 200 in 29ms
+ PATCH /api/admin/invoices 200 in 7ms
+ GET /api/admin/invoices?stats=true 200 in 8ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 11ms
+ ✓ Compiled /admin/invoices/[id] in 371ms (1264 modules)
+ GET /admin/invoices/INV-20250703-0016 200 in 620ms
+ ✓ Compiled /api/invoices/[id] in 151ms (744 modules)
+ GET /api/invoices/INV-20250703-0016 200 in 180ms
+ GET /api/invoices/INV-20250703-0016 200 in 5ms
+ GET /dashboard 200 in 96ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 36ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 41ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/invoices?user_id=10&summary=true 200 in 22ms
+ GET /api/orders?user_id=10 200 in 24ms
+ GET /api/notifications?user_id=10&limit=4 200 in 25ms
+ GET /api/quotes?user_id=10&status=sent 200 in 26ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ ○ Compiling /admin/orders ...
+ ✓ Compiled /admin/orders in 507ms (1308 modules)
+ GET /admin/orders 200 in 547ms
+ ✓ Compiled /api/admin/orders in 142ms (1311 modules)
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 172ms
+ GET /api/admin/orders?stats=true 200 in 173ms
+ GET /api/admin/orders?stats=true 200 in 7ms
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 10ms
+ PATCH /api/admin/orders 200 in 7ms
+ GET /api/admin/orders?stats=true 200 in 108ms
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 109ms
+ GET /admin/orders 200 in 117ms
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 25ms
+ GET /api/admin/orders?stats=true 200 in 34ms
+ GET /api/profile/me 200 in 39ms
+ GET /dashboard 200 in 55ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 27ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/quotes?user_id=10&summary=true 200 in 37ms
+ GET /api/orders?user_id=10&summary=true 200 in 21ms
+ GET /api/invoices?user_id=10&summary=true 200 in 10ms
+ GET /api/quotes?user_id=10&status=sent 200 in 11ms
+ GET /api/orders?user_id=10 200 in 17ms
+ GET /api/notifications?user_id=10&limit=4 200 in 18ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ ✓ Compiled in 447ms (1190 modules)
+ GET /admin/orders 200 in 78ms
+ GET /dashboard 200 in 79ms
+ GET /dashboard 200 in 69ms
+ ✓ Compiled /api/profile/me in 109ms (657 modules)
+ GET /api/profile/me 200 in 160ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 5ms
+ ✓ Compiled /api/orders in 80ms (750 modules)
+ ✓ Compiled (754 modules)
+ GET /api/orders?user_id=10&summary=true 200 in 275ms
+ GET /api/quotes?user_id=10&summary=true 200 in 275ms
+ GET /api/profile/me 200 in 280ms
+ GET /api/profile/me 200 in 2ms
+ ✓ Compiled /api/invoices in 163ms (756 modules)
+ GET /api/quotes?user_id=10&status=sent 200 in 268ms
+ GET /api/invoices?user_id=10&summary=true 200 in 277ms
+ GET /api/profile/me 200 in 277ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/orders?user_id=10 200 in 10ms
+ ✓ Compiled /api/notifications in 72ms (758 modules)
+ GET /api/notifications?user_id=10&limit=4 200 in 89ms
+ ✓ Compiled /invoices in 431ms (1314 modules)
+ GET /invoices?status=unpaid 200 in 519ms
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /api/profile/me 200 in 20ms
+ GET /api/invoices?user_id=10 200 in 27ms
+ GET /api/invoices?user_id=10&summary=true 200 in 32ms
+ GET /dashboard 200 in 57ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 28ms
+ GET /api/profile/me 200 in 31ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/invoices?user_id=10&summary=true 200 in 15ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/quotes?user_id=10&status=sent 200 in 14ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 6ms
+ GET /invoices?status=unpaid 200 in 27ms
+ GET /api/invoices?user_id=10 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ ✓ Compiled in 126ms (559 modules)
+ GET /admin/orders 200 in 22ms
+ GET /invoices?status=unpaid 200 in 25ms
+ ✓ Compiled /orders in 148ms (1318 modules)
+ GET /orders 200 in 184ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 3ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /dashboard 200 in 17ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 24ms
+ GET /api/profile/me 200 in 24ms
+ GET /api/orders?user_id=10&summary=true 200 in 25ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10&summary=true 200 in 15ms
+ GET /api/orders?user_id=10&summary=true 200 in 16ms
+ GET /api/invoices?user_id=10&summary=true 200 in 17ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 2ms
+ ✓ Compiled in 233ms (563 modules)
+ GET /dashboard 200 in 34ms
+ GET /admin/orders 200 in 33ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10 200 in 14ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10 200 in 12ms
+ GET /dashboard 200 in 9ms
+ GET /api/profile/me 200 in 16ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/invoices?user_id=10&summary=true 200 in 10ms
+ GET /api/quotes?user_id=10&status=sent 200 in 11ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ ✓ Compiled in 103ms (563 modules)
+ GET /dashboard 200 in 10ms
+ GET /admin/orders 200 in 10ms
+ ✓ Compiled in 93ms (563 modules)
+ GET /dashboard 200 in 11ms
+ GET /admin/orders 200 in 10ms
+ ✓ Compiled /api/admin/quotes/[id] in 237ms (766 modules)
+ GET /dashboard 200 in 58ms
+ GET /admin/orders 200 in 61ms
+✅ Notification created for quote QTE-20250702-0001 status: rejected
+ PATCH /api/admin/quotes/1 200 in 309ms
+ GET /api/notifications?user_id=1 200 in 7ms
+ ✓ Compiled /api/admin/orders/[id] in 322ms (1214 modules)
+Error: Route "/api/admin/orders/[id]" used `params.id`. `params` should be awaited before using its properties. Learn more: https://nextjs.org/docs/messages/sync-dynamic-apis
+    at PATCH (app/api/admin/orders/[id]/route.ts:45:36)
+  43 | ) {
+  44 |   try {
+> 45 |     const orderId = parseInt(params.id)
+     |                                    ^
+  46 |     if (isNaN(orderId)) {
+  47 |       return NextResponse.json(
+  48 |         { error: 'Invalid order ID' },
+✅ Notification created for order ORD-20250702-0001 status: delivered
+ PATCH /api/admin/orders/1 200 in 646ms
+ ✓ Compiled in 174ms (1228 modules)
+ GET /admin/orders 200 in 62ms
+ GET /dashboard 200 in 68ms
+ ✓ Compiled /api/admin/orders in 64ms (667 modules)
+ GET /admin/orders 200 in 48ms
+✅ Notification created for order ORD-20250703-0024 status: delivered
+ PATCH /api/admin/orders 200 in 122ms
+ GET /dashboard 200 in 51ms
+ GET /api/admin/orders?stats=true 200 in 17ms
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 20ms
+ ✓ Compiled in 240ms (1230 modules)
+ GET /dashboard 200 in 42ms
+ GET /admin/orders 200 in 43ms
+ GET /dashboard 200 in 92ms
+ ✓ Compiled /api/profile/me in 222ms (672 modules)
+ GET /api/profile/me 200 in 248ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ ✓ Compiled /api/invoices in 213ms (762 modules)
+ ✓ Compiled (766 modules)
+ GET /api/quotes?user_id=10&summary=true 200 in 457ms
+ GET /api/orders?user_id=10&summary=true 200 in 458ms
+ GET /api/invoices?user_id=10&summary=true 200 in 454ms
+ GET /api/profile/me 200 in 461ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 9ms
+ ✓ Compiled /api/notifications in 80ms (768 modules)
+ GET /api/notifications?user_id=10&limit=4 200 in 103ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ PATCH /api/notifications?user_id=10 200 in 4ms
+ ✓ Compiled in 187ms (1331 modules)
+ GET /admin/orders 200 in 60ms
+ GET /dashboard 200 in 61ms
+ GET /dashboard 200 in 70ms
+ GET /api/profile/me 200 in 20ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 19ms
+ GET /api/quotes?user_id=10&summary=true 200 in 24ms
+ GET /api/profile/me 200 in 26ms
+ GET /api/orders?user_id=10&summary=true 200 in 30ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/invoices?user_id=10&summary=true 200 in 15ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ GET /dashboard 200 in 34ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 30ms
+ GET /api/invoices?user_id=10&summary=true 200 in 30ms
+ GET /api/profile/me 200 in 30ms
+ GET /api/quotes?user_id=10&status=sent 200 in 31ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ ✓ Compiled /profile in 458ms (1337 modules)
+ GET /profile 200 in 554ms
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /api/profile/me 200 in 27ms
+ GET /api/profile/me 200 in 10ms
+ GET /dashboard 200 in 42ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/quotes?user_id=10&summary=true 200 in 37ms
+ GET /api/invoices?user_id=10&summary=true 200 in 35ms
+ GET /api/orders?user_id=10&summary=true 200 in 39ms
+ GET /api/profile/me 200 in 40ms
+ GET /api/quotes?user_id=10&status=sent 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ ○ Compiling /quotes/[quoteId] ...
+ ✓ Compiled /quotes/[quoteId] in 679ms (1715 modules)
+ GET /quotes/QTE-20250703-0015 200 in 1005ms
+ ✓ Compiled /api/quotes/[id] in 191ms (978 modules)
+ GET /api/quotes/QTE-20250703-0015 200 in 218ms
+ GET /api/quotes/QTE-20250703-0015 200 in 3ms
+ GET /api/profile/me 200 in 21ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 24ms
+ GET /api/profile/me 200 in 25ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent 200 in 8ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/orders?user_id=10 200 in 14ms
+ ✓ Compiled /quotes in 374ms (987 modules)
+ GET /quotes 200 in 419ms
+ GET /api/quotes?user_id=10 200 in 20ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ GET /quotes/QTE-20250703-0015 200 in 10ms
+ GET /api/quotes/QTE-20250703-0015 200 in 17ms
+ GET /api/quotes/QTE-20250703-0015 200 in 9ms
+Orders already exist for quote 20, checking if invoices need to be created
+Invoices already exist for quote 20, skipping invoice creation
+✅ Notification created for quote QTE-20250703-0015 status: accepted
+ PATCH /api/quotes/QTE-20250703-0015 200 in 15ms
+ GET /orders 200 in 15ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /dashboard 200 in 16ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/quotes?user_id=10&status=sent 200 in 9ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/orders?user_id=10 200 in 5ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ PATCH /api/notifications?user_id=10 200 in 3ms
+ GET /quotes/QTE-20250703-0015 200 in 113ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes/QTE-20250703-0015 200 in 12ms
+ GET /dashboard 200 in 52ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/quotes?user_id=10&summary=true 200 in 21ms
+ GET /api/quotes?user_id=10&status=sent 200 in 28ms
+ GET /api/orders?user_id=10&summary=true 200 in 38ms
+ GET /api/invoices?user_id=10&summary=true 200 in 30ms
+ GET /api/profile/me 200 in 31ms
+ GET /api/orders?user_id=10 200 in 36ms
+ GET /api/notifications?user_id=10&limit=4 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 3ms
+ ○ Compiling /orders/[orderId] ...
+ ✓ Compiled /orders/[orderId] in 515ms (1703 modules)
+ GET /orders/ORD-20250703-0024 200 in 870ms
+ GET /api/profile/me 200 in 43ms
+ ✓ Compiled /api/orders/[id] in 236ms (963 modules)
+ GET /api/orders/ORD-20250703-0024 200 in 271ms
+ GET /dashboard 200 in 71ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 18ms
+ GET /api/quotes?user_id=10&summary=true 200 in 38ms
+ GET /api/orders?user_id=10&summary=true 200 in 36ms
+ GET /api/profile/me 200 in 31ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ ✓ Compiled /invoices in 107ms (976 modules)
+ GET /invoices 200 in 135ms
+ GET /api/invoices?user_id=10&summary=true 200 in 29ms
+ GET /api/invoices?user_id=10 200 in 32ms
+ GET /api/invoices?user_id=10 200 in 17ms
+ GET /api/invoices?user_id=10&summary=true 200 in 36ms
+ GET /api/notifications?user_id=1 200 in 9ms
+ ✓ Compiled /admin/invoices/[id] in 143ms (978 modules)
+ GET /admin/invoices/INV-20250703-0016 200 in 196ms
+ ✓ Compiled /api/invoices/[id] in 230ms (980 modules)
+ GET /api/invoices/INV-20250703-0016 200 in 265ms
+ GET /api/invoices/INV-20250703-0016 200 in 4ms
+ ✓ Compiled /admin/invoices in 437ms (986 modules)
+ GET /admin/invoices 200 in 488ms
+ ✓ Compiled /api/admin/invoices in 280ms (989 modules)
+ GET /api/admin/invoices?stats=true 200 in 320ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 327ms
+ GET /admin/invoices 200 in 66ms
+ GET /invoices 200 in 67ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 38ms
+ GET /api/admin/invoices?stats=true 200 in 74ms
+ GET /admin/invoices/INV-20250703-0012 200 in 9ms
+ GET /api/invoices/INV-20250703-0012 200 in 19ms
+ GET /api/invoices/INV-20250703-0012 200 in 10ms
+✅ Notification created for invoice INV-20250703-0012 status: overdue
+ PATCH /api/invoices/INV-20250703-0012 200 in 13ms
+ GET /invoices 200 in 70ms
+ GET /api/profile/me 200 in 23ms
+ GET /api/invoices?user_id=10 200 in 23ms
+ GET /api/invoices?user_id=10&summary=true 200 in 30ms
+ GET /dashboard 200 in 16ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/quotes?user_id=10&summary=true 200 in 21ms
+ GET /api/profile/me 200 in 23ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 8ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /invoices 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ GET /api/invoices?user_id=10 200 in 15ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/invoices?user_id=10 200 in 13ms
+ ✓ Compiled /invoices/[invoiceId] in 397ms (1517 modules)
+ GET /invoices/INV-20250703-0016 200 in 633ms
+ GET /api/invoices/INV-20250703-0016 200 in 12ms
+ GET /api/invoices/INV-20250703-0016 200 in 7ms
+ GET /api/invoices?user_id=10 200 in 40ms
+ GET /api/invoices?user_id=10&summary=true 200 in 40ms
+ GET /api/invoices?user_id=10&summary=true 200 in 29ms
+ GET /api/invoices?user_id=10 200 in 34ms
+ GET /invoices/INV-20250703-0012 200 in 12ms
+ GET /api/invoices/INV-20250703-0012 200 in 19ms
+ GET /api/invoices/INV-20250703-0012 200 in 10ms
+ GET /api/invoices?user_id=10 200 in 17ms
+ GET /api/invoices?user_id=10&summary=true 200 in 18ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10 200 in 12ms
+ ✓ Compiled /orders in 235ms (780 modules)
+ GET /orders 200 in 274ms
+ GET /api/orders?user_id=10&summary=true 200 in 11ms
+ GET /api/orders?user_id=10 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /invoices 200 in 16ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ GET /api/invoices?user_id=10 200 in 15ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10 200 in 10ms
+ ✓ Compiled /quotes in 95ms (764 modules)
+ GET /quotes 200 in 147ms
+ GET /api/quotes?user_id=10 200 in 24ms
+ GET /api/quotes?user_id=10 200 in 5ms
+ GET /dashboard 200 in 14ms
+ GET /api/profile/me 200 in 19ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&limit=4 200 in 9ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 8ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10 200 in 9ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10 200 in 3ms
+ GET /dashboard 200 in 95ms
+ GET /api/profile/me 200 in 93ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 24ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10&status=sent 200 in 16ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/orders?user_id=10 200 in 17ms
+ GET /quotes 200 in 15ms
+ GET /api/quotes?user_id=10 200 in 6ms
+ GET /api/quotes?user_id=10 200 in 5ms
  ○ Compiling /analytics ...
- ✓ Compiled /analytics in 1125ms (1924 modules)
- GET /analytics 200 in 1336ms
- ✓ Compiled /api/orders in 259ms (87 modules)
- GET /api/orders?user_id=1 200 in 328ms
- ✓ Compiled in 264ms (956 modules)
- ✓ Compiled /_not-found in 289ms (1312 modules)
- GET /api/orders?user_id=1 404 in 396ms
- GET /api/orders?user_id=1 200 in 13ms
- ✓ Compiled in 638ms (942 modules)
- ✓ Compiled in 336ms (956 modules)
- ✓ Compiled in 279ms (956 modules)
- ✓ Compiled in 190ms (956 modules)
- ✓ Compiled in 150ms (956 modules)
- ✓ Compiled in 139ms (956 modules)
- ✓ Compiled in 123ms (956 modules)
- ✓ Compiled in 159ms (956 modules)
- ✓ Compiled in 136ms (956 modules)
- ✓ Compiled in 147ms (956 modules)
- ✓ Compiled in 145ms (956 modules)
- ✓ Compiled in 267ms (956 modules)
- ✓ Compiled in 157ms (956 modules)
- ✓ Compiled in 141ms (956 modules)
- ✓ Compiled in 149ms (956 modules)
- ✓ Compiled in 141ms (956 modules)
- ✓ Compiled /api/notifications in 301ms (1028 modules)
-Error getting notifications by user ID: TypeError: Cannot read properties of undefined (reading 'findMany')
-    at getNotificationsByUserId (lib/notifications.ts:116:52)
-    at GET (app/api/notifications/route.ts:28:57)
-  114 |     }
-  115 |     
-> 116 |     const notifications = await prisma.notification.findMany({
-      |                                                    ^
-  117 |       where: whereClause,
-  118 |       orderBy: {
-  119 |         createdAt: 'desc'
- GET /api/notifications?user_id=1 200 in 367ms
-Error getting notifications by user ID: TypeError: Cannot read properties of undefined (reading 'findMany')
-    at getNotificationsByUserId (lib/notifications.ts:116:52)
-    at GET (app/api/notifications/route.ts:28:57)
-  114 |     }
-  115 |     
-> 116 |     const notifications = await prisma.notification.findMany({
-      |                                                    ^
-  117 |       where: whereClause,
-  118 |       orderBy: {
-  119 |         createdAt: 'desc'
- GET /api/notifications?user_id=1 200 in 26ms
-Create notification error: TypeError: Cannot read properties of undefined (reading 'findFirst')
-    at generateNotificationId (lib/notifications.ts:43:53)
-    at createNotification (lib/notifications.ts:64:31)
-    at POST (app/api/notifications/route.ts:78:50)
-  41 |   
-  42 |   // Find the highest notification number for today
-> 43 |   const lastNotification = await prisma.notification.findFirst({
-     |                                                     ^
-  44 |     where: {
-  45 |       notificationId: {
-  46 |         startsWith: `NOT-${today}-`
- POST /api/notifications?user_id=1 500 in 23ms
+ ✓ Compiled /analytics in 1219ms (2424 modules)
+ GET /analytics 200 in 1276ms
+ ✓ Compiled /api/analytics in 186ms (2426 modules)
+ GET /api/analytics?dateRange=1year&userId=1 200 in 213ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 6ms
+ GET /invoices 200 in 28ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/invoices?user_id=10 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 4ms
+ GET /api/invoices?user_id=10 200 in 7ms
+ GET /quotes 200 in 41ms
+ GET /api/quotes?user_id=10 200 in 31ms
+ GET /api/quotes?user_id=10 200 in 15ms
+ GET /orders 200 in 19ms
+ GET /api/orders?user_id=10 200 in 14ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10 200 in 9ms
+ ✓ Compiled in 609ms (1955 modules)
+ GET /orders 200 in 47ms
+ GET /admin/invoices/INV-20250703-0012 200 in 48ms
+ ✓ Compiled in 236ms (1844 modules)
+ GET /orders 200 in 75ms
+ GET /admin/invoices/INV-20250703-0012 200 in 78ms
+ ✓ Compiled /api/orders in 99ms (650 modules)
+ GET /api/orders?user_id=10 200 in 157ms
+ GET /api/orders?user_id=10&summary=true 200 in 161ms
+ ✓ Compiled in 318ms (1865 modules)
+ GET /orders 200 in 53ms
+ GET /admin/invoices/INV-20250703-0012 200 in 58ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ ReferenceError: filteredOrders is not defined
+    at OrdersPage (app/orders/page.tsx:429:29)
+  427 |           <CardHeader>
+  428 |             <CardTitle className="flex items-center justify-between">
+> 429 |               <span>Orders ({filteredOrders.length})</span>
+      |                             ^
+  430 |               <Button variant="outline" size="sm">
+  431 |                 <Filter className="h-4 w-4 mr-2" />
+  432 |                 More Filters {
+  digest: '3809269989'
+}
+ GET /orders 200 in 93ms
+ ✓ Compiled /api/profile/me in 269ms (655 modules)
+ GET /api/profile/me 200 in 296ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 335ms (1870 modules)
+ ⨯ ReferenceError: filteredOrders is not defined
+    at OrdersPage (app/orders/page.tsx:449:29)
+  447 |           <CardHeader>
+  448 |             <CardTitle className="flex items-center justify-between">
+> 449 |               <span>Orders ({filteredOrders.length})</span>
+      |                             ^
+  450 |               <Button variant="outline" size="sm">
+  451 |                 <Filter className="h-4 w-4 mr-2" />
+  452 |                 More Filters {
+  digest: '3809269989'
+}
+ GET /orders 200 in 229ms
+ GET /admin/invoices/INV-20250703-0012 200 in 98ms
+ GET /api/profile/me 200 in 14ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 227ms (1870 modules)
+ ⨯ ReferenceError: filteredOrders is not defined
+    at OrdersPage (app/orders/page.tsx:450:29)
+  448 |           <CardHeader>
+  449 |             <CardTitle className="flex items-center justify-between">
+> 450 |               <span>Orders ({filteredOrders.length})</span>
+      |                             ^
+  451 |               <Button variant="outline" size="sm">
+  452 |                 <Filter className="h-4 w-4 mr-2" />
+  453 |                 More Filters {
+  digest: '3809269989'
+}
+ GET /orders 200 in 84ms
+ GET /admin/invoices/INV-20250703-0012 200 in 76ms
+ GET /api/profile/me 200 in 21ms
+ ✓ Compiled in 384ms (1870 modules)
+ ⨯ ReferenceError: filteredOrders is not defined
+    at OrdersPage (app/orders/page.tsx:590:9)
+  588 |
+  589 |         {/* Empty State */}
+> 590 |         {filteredOrders.length === 0 && (
+      |         ^
+  591 |           <Card className="card">
+  592 |             <CardContent className="text-center py-12">
+  593 |               <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" /> {
+  digest: '3809269989'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /orders 200 in 100ms
+ GET /admin/invoices/INV-20250703-0012 200 in 99ms
+ GET /api/profile/me 200 in 20ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 246ms (1870 modules)
+ ⨯ ReferenceError: filteredOrders is not defined
+    at OrdersPage (app/orders/page.tsx:590:9)
+  588 |
+  589 |         {/* Empty State */}
+> 590 |         {filteredOrders.length === 0 && (
+      |         ^
+  591 |           <Card className="card">
+  592 |             <CardContent className="text-center py-12">
+  593 |               <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" /> {
+  digest: '3809269989'
+}
+ GET /orders 200 in 100ms
+ GET /admin/invoices/INV-20250703-0012 200 in 96ms
+ GET /api/profile/me 200 in 14ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 232ms (1870 modules)
+ GET /orders 200 in 154ms
+ GET /admin/invoices/INV-20250703-0012 200 in 109ms
+ GET /api/profile/me 200 in 21ms
+ GET /api/orders?user_id=10 200 in 27ms
+ GET /api/orders?user_id=10&summary=true 200 in 29ms
+ ✓ Compiled in 600ms (1874 modules)
+ GET /orders 200 in 53ms
+ GET /admin/invoices/INV-20250703-0012 200 in 53ms
+ GET /api/orders?user_id=10&summary=true 200 in 17ms
+ GET /api/orders?user_id=10&status=pending 200 in 22ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ ✓ Compiled in 471ms (1874 modules)
+ GET /orders 200 in 77ms
+ GET /admin/invoices/INV-20250703-0012 200 in 70ms
+ GET /orders 200 in 71ms
+ GET /api/profile/me 200 in 32ms
+ GET /api/orders?user_id=10&summary=true 200 in 16ms
+ GET /api/orders?user_id=10 200 in 18ms
+ GET /orders 200 in 42ms
+ GET /api/profile/me 200 in 99ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10 200 in 12ms
+ GET /orders 200 in 37ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10 200 in 10ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 492ms (1874 modules)
+ ✓ Compiled in 0ms (657 modules)
+ ✓ Compiled in 0ms (657 modules)
+ ✓ Compiled in 0ms (657 modules)
+ GET /orders 200 in 475ms
+ GET /admin/invoices/INV-20250703-0012 200 in 398ms
+ GET /api/profile/me 200 in 19ms
+ GET /api/orders?user_id=10&limit=10 200 in 24ms
+ GET /api/orders?user_id=10&summary=true 200 in 25ms
+ ✓ Compiled in 367ms (1874 modules)
+ GET /orders 200 in 46ms
+ GET /admin/invoices/INV-20250703-0012 200 in 47ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10&offset=10 200 in 24ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&offset=20 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&offset=10 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ ✓ Compiled in 355ms (1874 modules)
+ GET /orders 200 in 55ms
+ GET /admin/invoices/INV-20250703-0012 200 in 50ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10 200 in 16ms
+ GET /orders 200 in 46ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10&limit=10&search=d 200 in 15ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&search=ds 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&search=dsf 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&search=dsfs 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsd 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsds 200 in 14ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsdsd 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsdsdf 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsdsd 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsds 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&search=dsfsd 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10&limit=10&search=dsfs 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&search=dsf 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&search=ds 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&search=d 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&search=f 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&search=fa 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&search=fah 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&search=fahi 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10&search=fahim 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /orders 200 in 30ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/orders?user_id=10&limit=10 200 in 21ms
+ GET /api/orders?user_id=10&summary=true 200 in 23ms
+ GET /orders 200 in 30ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10&offset=10 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&offset=20 200 in 7ms
+ GET /orders 200 in 43ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 629ms (1864 modules)
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 691ms
+ GET /orders 200 in 65ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 23ms
+ GET /api/profile/me 200 in 20ms
+ GET /api/orders?user_id=10&limit=10 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 15ms
+ ✓ Compiled in 476ms (1848 modules)
+ GET /orders 200 in 110ms
+ GET /admin/invoices/INV-20250703-0012 200 in 103ms
+ GET /orders 200 in 66ms
+ ✓ Compiled /_not-found in 262ms (1852 modules)
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 318ms
+ GET /admin/invoices/INV-20250703-0012 200 in 16ms
+ ✓ Compiled /api/profile/me in 120ms (651 modules)
+ GET /api/profile/me 200 in 184ms
+ ✓ Compiled /api/orders in 191ms (658 modules)
+ GET /api/orders?user_id=10&limit=10 200 in 238ms
+ GET /api/orders?user_id=10&summary=true 200 in 240ms
+ GET /orders 200 in 82ms
+ GET /admin/invoices/INV-20250703-0012 200 in 82ms
+ GET /api/orders?user_id=10&summary=true 200 in 18ms
+ GET /api/orders?user_id=10&status=pending&limit=10 200 in 20ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ ✓ Compiled in 403ms (1878 modules)
+ GET /orders 200 in 56ms
+ GET /admin/invoices/INV-20250703-0012 200 in 58ms
+ GET /orders 200 in 82ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 25ms
+ GET /api/profile/me 200 in 26ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&limit=10 200 in 26ms
+ GET /api/orders?user_id=10&limit=10 200 in 5ms
+ GET /api/orders?user_id=10&status=pending&limit=10 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&status=in_transit&limit=10 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&status=delivered&limit=10 200 in 10ms
+ GET /quotes 200 in 40ms
+ ✓ Compiled /api/quotes in 261ms (748 modules)
+ GET /api/quotes?user_id=10 200 in 330ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ GET /orders 200 in 28ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10 200 in 15ms
+ GET /api/orders?user_id=10&limit=10 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&status=pending&limit=10 200 in 15ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&limit=10 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&status=pending&limit=10 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&status=in_transit&limit=10 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ GET /invoices 200 in 20ms
+ ✓ Compiled /api/invoices in 293ms (654 modules)
+ GET /api/invoices?user_id=10&summary=true 200 in 351ms
+ GET /api/invoices?user_id=10 200 in 355ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10 200 in 11ms
+ ✓ Compiled in 422ms (1871 modules)
+ ✓ Compiled /api/invoices/[id] in 167ms (656 modules)
+ GET /api/invoices/INV-20250703-0012 200 in 331ms
+ GET /invoices 200 in 329ms
+ GET /admin/invoices/INV-20250703-0012 200 in 327ms
+ ✓ Compiled in 219ms (1870 modules)
+ GET /invoices 200 in 54ms
+ GET /admin/invoices/INV-20250703-0012 200 in 53ms
+ ○ Compiling /analytics ...
+ ✓ Compiled /analytics in 706ms (1114 modules)
+ GET /analytics 200 in 783ms
+ ✓ Compiled /api/analytics in 122ms (1116 modules)
+ GET /api/analytics?dateRange=1year&userId=1 200 in 145ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 7ms
+ GET /invoices 200 in 22ms
+ GET /api/invoices?user_id=10 200 in 16ms
+ GET /api/invoices?user_id=10&summary=true 200 in 17ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/invoices?user_id=10 200 in 15ms
+ GET /invoices 200 in 85ms
+ ✓ Compiled /api/profile/me in 368ms (1115 modules)
+ GET /api/profile/me 200 in 401ms
+ GET /api/invoices?user_id=10 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ ✓ Compiled /admin/orders in 415ms (1141 modules)
+ GET /admin/orders 200 in 455ms
+ ✓ Compiled /api/admin/orders in 222ms (1144 modules)
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 269ms
+ GET /api/admin/orders?stats=true 200 in 268ms
+ GET /api/admin/orders?stats=true 200 in 8ms
+ GET /api/admin/orders?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 13ms
+ GET /api/invoices/INV-20250703-0012 200 in 18ms
+ GET /api/invoices/INV-20250703-0012 200 in 7ms
+ ○ Compiling /admin/quotes ...
+ ✓ Compiled /admin/quotes in 758ms (2362 modules)
+ GET /admin/quotes 200 in 807ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /invoices 200 in 90ms
+ ✓ Compiled /api/admin/quotes in 278ms (2365 modules)
+ GET /api/admin/quotes?stats=true 200 in 312ms
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 323ms
+ GET /api/admin/quotes?stats=true 200 in 9ms
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 15ms
+ GET /api/profile/me 200 in 41ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10 200 in 10ms
+ ✓ Compiled in 458ms (2379 modules)
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /invoices 200 in 104ms
+ GET /admin/quotes 200 in 106ms
+ GET /api/profile/me 200 in 22ms
+ GET /api/invoices?user_id=10 200 in 18ms
+ GET /api/invoices?user_id=10&summary=true 200 in 18ms
+ GET /invoices 200 in 35ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/invoices?user_id=10 200 in 24ms
+ GET /api/invoices?user_id=10&summary=true 200 in 29ms
+ ✓ Compiled in 668ms (2369 modules)
+ GET /admin/quotes 200 in 112ms
+ GET /invoices 200 in 110ms
+ GET /api/profile/me 200 in 29ms
+ GET /api/invoices?user_id=10&summary=true 200 in 12ms
+ GET /api/invoices?user_id=10 200 in 16ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 296ms (2367 modules)
+ ✓ Compiled in 0ms (1145 modules)
+ ✓ Compiled in 0ms (1145 modules)
+ ✓ Compiled in 0ms (1145 modules)
+ GET /invoices 200 in 448ms
+ GET /admin/quotes 200 in 519ms
+ GET /api/profile/me 200 in 22ms
+ GET /api/invoices?user_id=10&summary=true 200 in 20ms
+ GET /api/invoices?user_id=10 200 in 24ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ✓ Compiled in 411ms (2367 modules)
+ ✓ Compiled in 1ms (1145 modules)
+ ✓ Compiled in 0ms (1145 modules)
+ ✓ Compiled in 1ms (1145 modules)
+ GET /invoices 200 in 483ms
+ GET /admin/quotes 200 in 468ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/invoices?user_id=10&limit=10 200 in 25ms
+ GET /api/invoices?user_id=10&summary=true 200 in 27ms
+ ✓ Compiled /orders in 463ms (1130 modules)
+ GET /orders 200 in 520ms
+ ✓ Compiled /api/orders in 218ms (1133 modules)
+ GET /api/orders?user_id=10&summary=true 200 in 261ms
+ GET /api/orders?user_id=10&limit=10 200 in 265ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&limit=10 200 in 17ms
+ GET /quotes 200 in 32ms
+ ✓ Compiled /api/quotes in 310ms (1220 modules)
+ GET /api/quotes?user_id=10 200 in 383ms
+ GET /api/quotes?user_id=10 200 in 6ms
+ ○ Compiling /quotes/[quoteId] ...
+ ⨯ ./app/invoices/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (335:10)
+|         summaryData
+|     ]);
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/invoices/page.tsx
+ ⨯ ./app/invoices/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (335:10)
+|         summaryData
+|     ]);
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/invoices/page.tsx
+ GET /quotes/QTE-20250703-0014 500 in 3827ms
+ GET /admin/quotes 500 in 871ms
+ GET /quotes/QTE-20250703-0014 500 in 14ms
+ GET /admin/quotes 500 in 15ms
+ GET /quotes/QTE-20250703-0014 500 in 12ms
+ GET /admin/quotes 500 in 10ms
+ GET /quotes/QTE-20250703-0014 500 in 17ms
+ GET /quotes/QTE-20250703-0014 500 in 5ms
+ GET /quotes/QTE-20250703-0014 500 in 6ms
+ GET /admin/quotes 500 in 6ms
+ ✓ Compiled /_not-found in 1050ms (2961 modules)
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /_next/static/webpack/a684d152a56c087e.webpack.hot-update.json 404 in 884ms
+ GET /quotes/QTE-20250703-0014 200 in 15ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /admin/quotes 200 in 21ms
+ GET /_next/static/webpack/a684d152a56c087e.webpack.hot-update.json 404 in 251ms
+ GET /admin/quotes 200 in 324ms
+ GET /quotes/QTE-20250703-0014 200 in 348ms
+ GET /api/profile/me 200 in 40ms
+ ✓ Compiled /api/admin/quotes in 498ms (1496 modules)
+ ✓ Compiled (1499 modules)
+ GET /api/quotes/QTE-20250703-0014 200 in 825ms
+ GET /api/admin/quotes?stats=true 200 in 817ms
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 822ms
+ GET /api/profile/me 200 in 824ms
+ ✓ Compiled /admin/quotes/[id] in 415ms (1499 modules)
+ GET /admin/quotes/19 200 in 450ms
+ ✓ Compiled /api/admin/quotes/[id] in 145ms (1501 modules)
+ GET /api/admin/quotes/19 200 in 171ms
+ GET /api/admin/quotes/19 200 in 4ms
+ ✓ Compiled in 448ms (2968 modules)
+ GET /admin/quotes/19 200 in 128ms
+ GET /quotes/QTE-20250703-0014 200 in 142ms
+✅ Notification created for quote QTE-20250703-0014 status: sent
+ PATCH /api/admin/quotes/19 200 in 18ms
+ ✓ Compiled /dashboard in 421ms (1512 modules)
+ GET /dashboard 200 in 449ms
+ GET /api/profile/me 200 in 16ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 28ms
+ GET /api/profile/me 200 in 28ms
+ GET /api/orders?user_id=10&summary=true 200 in 33ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 11ms
+ GET /api/profile/me 200 in 8ms
+ ✓ Compiled /api/notifications in 154ms (1514 modules)
+ GET /api/quotes?user_id=10&summary=true 200 in 322ms
+ GET /api/notifications?user_id=10&limit=4 200 in 331ms
+ GET /api/profile/me 200 in 330ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/invoices?user_id=10&summary=true 200 in 15ms
+ GET /api/notifications?user_id=10&limit=4 200 in 16ms
+ GET /api/quotes?user_id=10&status=sent 200 in 17ms
+ GET /api/orders?user_id=10 200 in 19ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ PATCH /api/notifications?user_id=10 200 in 3ms
+ GET /quotes/QTE-20250703-0014 200 in 113ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes/QTE-20250703-0014 200 in 20ms
+ ✓ Compiled in 301ms (2521 modules)
+ GET /admin/quotes/19 200 in 49ms
+ GET /quotes/QTE-20250703-0014 200 in 53ms
+Orders already exist for quote 19, checking if invoices need to be created
+Invoices already exist for quote 19, skipping invoice creation
+✅ Notification created for quote QTE-20250703-0014 status: accepted
+ PATCH /api/quotes/QTE-20250703-0014 200 in 23ms
+ GET /orders 200 in 23ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10&limit=10 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 9ms
+ GET /invoices 200 in 16ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&limit=10 200 in 11ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&limit=10 200 in 5ms
+ ✓ Compiled in 355ms (2521 modules)
+ GET /invoices 200 in 40ms
+ GET /admin/quotes/19 200 in 44ms
+ ✓ Compiled in 349ms (2521 modules)
+ GET /invoices 200 in 60ms
+ GET /admin/quotes/19 200 in 61ms
+ GET /invoices 200 in 61ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/invoices?user_id=10&summary=true 200 in 30ms
+ GET /api/invoices?user_id=10&limit=10 200 in 35ms
+ GET /quotes 200 in 29ms
+ GET /api/quotes?user_id=10 200 in 13ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ ○ Compiling /quote-request ...
+ ✓ Compiled /quote-request in 616ms (2529 modules)
+ GET /quote-request 200 in 767ms
+ GET /api/profile/me 200 in 22ms
+ ✓ Compiled in 671ms (2523 modules)
+ GET /quote-request 200 in 43ms
+ GET /admin/quotes/19 200 in 43ms
+API: Extracted userId from token: 10
+API: Creating quote with data: {
+  "pickup_address": "Juhapura,ahmedabad",
+  "pickup_city": "Juhapura",
+  "pickup_state": "ahmedabad",
+  "pickup_zip": "00000",
+  "pickup_contact_name": "Fahim Sanghariyat",
+  "pickup_contact_phone": "09558406886",
+  "delivery_address": "456 Oak Street",
+  "delivery_city": "456 Oak Street",
+  "delivery_state": "Toronto",
+  "delivery_zip": "ON M5V 2T6",
+  "delivery_contact_name": "John Smith",
+  "delivery_contact_phone": "(416) 555-0123",
+  "vehicles": [
+    {
+      "vin": "21312312132321312",
+      "year": 2023,
+      "make": "Audi",
+      "model": "21",
+      "condition": "running",
+      "transport_type": "enclosed"
+    },
+    {
+      "vin": "sjhdfajhsjdahsjdh",
+      "year": 2022,
+      "make": "Audi",
+      "model": "ss",
+      "condition": "non-running",
+      "transport_type": "open"
+    },
+    {
+      "vin": "dsfsdjfsdfjhsdhfj",
+      "year": 2021,
+      "make": "Cadillac",
+      "model": "xx",
+      "condition": "running",
+      "transport_type": "enclosed"
+    },
+    {
+      "vin": "sdfsjdhfkhsdfhjks",
+      "year": 2022,
+      "make": "Dodge",
+      "model": "dd",
+      "condition": "non-running",
+      "transport_type": "open"
+    }
+  ],
+  "user_id": 10
+}
+DB: Starting quote creation transaction
+DB: Generating quote ID
+DB: Generated quote ID: QTE-20250703-0016
+DB: Creating quote with data: {
+  quoteId: 'QTE-20250703-0016',
+  userId: 10,
+  pickupCity: 'Juhapura',
+  pickupState: 'ahmedabad',
+  deliveryCity: '456 Oak Street',
+  deliveryState: 'Toronto'
+}
+DB: Quote created successfully with ID: 21
+DB: Creating 4 vehicles
+DB: Creating vehicle: {
+  quoteId: 21,
+  year: 2023,
+  make: 'Audi',
+  model: '21',
+  condition: 'running',
+  transportType: 'enclosed'
+}
+DB: Creating vehicle: {
+  quoteId: 21,
+  year: 2022,
+  make: 'Audi',
+  model: 'ss',
+  condition: 'non-running',
+  transportType: 'open'
+}
+DB: Creating vehicle: {
+  quoteId: 21,
+  year: 2021,
+  make: 'Cadillac',
+  model: 'xx',
+  condition: 'running',
+  transportType: 'enclosed'
+}
+DB: Creating vehicle: {
+  quoteId: 21,
+  year: 2022,
+  make: 'Dodge',
+  model: 'dd',
+  condition: 'non-running',
+  transportType: 'open'
+}
+DB: All vehicles created successfully
+DB: Transaction completed successfully
+API: Quote created successfully: QTE-20250703-0016
+ POST /api/quotes 200 in 39ms
+ GET /quotes 200 in 25ms
+ GET /api/quotes?user_id=10 200 in 8ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ GET /dashboard 200 in 18ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/quotes?user_id=10&status=sent 200 in 15ms
+ GET /api/invoices?user_id=10&summary=true 200 in 23ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ GET /api/orders?user_id=10 200 in 14ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 2ms
+ GET /api/orders?user_id=10 200 in 13ms
+ GET /api/quotes?user_id=10 200 in 10ms
+ GET /api/quotes?user_id=10 200 in 9ms
+ ✓ Compiled /admin/quotes in 299ms (865 modules)
+ GET /admin/quotes 200 in 356ms
+ ✓ Compiled /api/admin/quotes in 134ms (868 modules)
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 157ms
+ GET /api/admin/quotes?stats=true 200 in 160ms
+ GET /api/admin/quotes?stats=true 200 in 4ms
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 11ms
+ GET /admin/quotes/21 200 in 19ms
+ ✓ Compiled /api/admin/quotes/[id] in 115ms (870 modules)
+ GET /api/admin/quotes/21 200 in 140ms
+ GET /api/admin/quotes/21 200 in 5ms
+ PATCH /api/admin/quotes/21 200 in 13ms
+✅ Notification created for quote QTE-20250703-0016 status: sent
+ PATCH /api/admin/quotes/21 200 in 9ms
+ GET /dashboard 200 in 22ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 20ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/orders?user_id=10&summary=true 200 in 23ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/invoices?user_id=10&summary=true 200 in 18ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 8ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ PATCH /api/notifications?user_id=10 200 in 6ms
+ ✓ Compiled /quotes/[quoteId] in 149ms (1056 modules)
+ GET /quotes/QTE-20250703-0016 200 in 258ms
+ GET /api/profile/me 200 in 15ms
+ ✓ Compiled /api/quotes/[id] in 457ms (1039 modules)
+ GET /api/quotes/QTE-20250703-0016 200 in 494ms
+Processing quote acceptance for quote QTE-20250703-0016 with 4 vehicles
+Creating order ORD-20250703-0025 for vehicle 26 (2023 Audi 21)
+Order created successfully: ORD-20250703-0025 for vehicleId: 26
+Creating order ORD-20250703-0026 for vehicle 27 (2022 Audi ss)
+Order created successfully: ORD-20250703-0026 for vehicleId: 27
+Creating order ORD-20250703-0027 for vehicle 28 (2021 Cadillac xx)
+Order created successfully: ORD-20250703-0027 for vehicleId: 28
+Creating order ORD-20250703-0028 for vehicle 29 (2022 Dodge dd)
+Order created successfully: ORD-20250703-0028 for vehicleId: 29
+Created 4 individual orders for 4 vehicles
+Creating invoices for 4 orders...
+Creating invoice INV-20250703-0017 for order ORD-20250703-0025 - $200
+Invoice created successfully: INV-20250703-0017 for $217.40
+Creating invoice INV-20250703-0019 for order ORD-20250703-0026 - $200
+Invoice created successfully: INV-20250703-0019 for $217.40
+Creating invoice INV-20250703-0022 for order ORD-20250703-0027 - $200
+Invoice created successfully: INV-20250703-0022 for $217.40
+Creating invoice INV-20250703-0026 for order ORD-20250703-0028 - $200
+Invoice created successfully: INV-20250703-0026 for $217.40
+Created 4 individual invoices for 4 orders
+✅ Notification created for quote QTE-20250703-0016 status: accepted
+ PATCH /api/quotes/QTE-20250703-0016 200 in 23ms
+ ✓ Compiled /orders in 429ms (1055 modules)
+ GET /orders 200 in 457ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10 200 in 7ms
+ ✓ Compiled /invoices in 235ms (1067 modules)
+ GET /invoices 200 in 291ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&limit=10 200 in 12ms
+ GET /api/invoices?user_id=10&summary=true 200 in 3ms
+ GET /api/invoices?user_id=10&limit=10 200 in 4ms
+ GET /orders 200 in 19ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&limit=10 200 in 16ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 9ms
+ GET /quotes 200 in 23ms
+ GET /api/quotes?user_id=10 200 in 14ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ GET /orders 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 14ms
+ GET /api/orders?user_id=10&summary=true 200 in 14ms
+ GET /api/orders?user_id=10&summary=true 200 in 4ms
+ GET /api/orders?user_id=10&limit=10 200 in 7ms
+ ✓ Compiled /orders/[orderId] in 330ms (1059 modules)
+ GET /orders/ORD-20250703-0028 200 in 364ms
+ ✓ Compiled /api/orders/[id] in 150ms (1061 modules)
+ GET /api/orders/ORD-20250703-0028 200 in 183ms
+ GET /admin/quotes/21 200 in 78ms
+ GET /orders/ORD-20250703-0028 200 in 87ms
+ GET /api/orders/ORD-20250703-0028 200 in 77ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&limit=10 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 12ms
+ GET /orders/ORD-20250703-0028 200 in 10ms
+ GET /api/orders/ORD-20250703-0028 200 in 10ms
+ GET /api/orders/ORD-20250703-0028 200 in 8ms
+ GET /quotes/QTE-20250703-0016 200 in 25ms
+ GET /api/quotes/QTE-20250703-0016 200 in 13ms
+ GET /api/quotes/QTE-20250703-0016 200 in 8ms
+ GET /invoices 200 in 16ms
+ GET /api/invoices?user_id=10&limit=10 200 in 19ms
+ GET /api/invoices?user_id=10&summary=true 200 in 20ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&limit=10 200 in 15ms
+ GET /api/invoices?user_id=10&status=unpaid&limit=10 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/quotes/QTE-20250703-0016 200 in 13ms
+ GET /api/quotes/QTE-20250703-0016 200 in 4ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&limit=10 200 in 13ms
+ GET /api/invoices?user_id=10&summary=true 200 in 10ms
+ GET /api/invoices?user_id=10&limit=10 200 in 9ms
+ GET /api/invoices?user_id=10&status=processing&limit=10 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10&limit=10 200 in 8ms
+ GET /dashboard 200 in 16ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 13ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 12ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10&summary=true 200 in 10ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 4ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /quotes 200 in 22ms
+ GET /api/quotes?user_id=10 200 in 19ms
+ GET /api/quotes?user_id=10 200 in 8ms
+ GET /dashboard 200 in 57ms
+ GET /api/profile/me 200 in 75ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/quotes?user_id=10&summary=true 200 in 27ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/orders?user_id=10&summary=true 200 in 23ms
+ GET /api/profile/me 200 in 22ms
+ GET /api/invoices?user_id=10&summary=true 200 in 26ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/quotes?user_id=10&status=sent 200 in 16ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/orders?user_id=10 200 in 19ms
+ GET /api/profile/me 200 in 16ms
+ GET /api/notifications?user_id=10&limit=4 200 in 18ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ GET /api/quotes?user_id=10&status=sent 200 in 14ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/orders?user_id=10 200 in 19ms
+ GET /api/notifications?user_id=10&limit=4 200 in 6ms
+ GET /orders 200 in 16ms
+ GET /api/orders?user_id=10&summary=true 200 in 11ms
+ GET /api/orders?user_id=10&limit=10 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 11ms
+ ✓ Compiled in 751ms (2497 modules)
+ GET /orders 200 in 80ms
+ GET /admin/quotes/21 200 in 78ms
+ GET /quotes 200 in 26ms
+ GET /api/quotes?user_id=10 200 in 27ms
+ GET /api/quotes?user_id=10 200 in 4ms
+ GET /quotes 200 in 89ms
+ GET /api/profile/me 200 in 16ms
+ GET /api/quotes?user_id=10 200 in 18ms
+ GET /quotes 200 in 42ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10 200 in 5ms
+ GET /quotes 200 in 45ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10 200 in 7ms
+ GET /orders 200 in 14ms
+ GET /api/orders?user_id=10&limit=10 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 15ms
+ GET /api/orders?user_id=10&summary=true 200 in 3ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ ✓ Compiled in 483ms (2491 modules)
+ GET /orders 200 in 52ms
+ GET /admin/quotes/21 200 in 52ms
+ GET /quotes 200 in 28ms
+ GET /api/quotes?user_id=10 200 in 25ms
+ GET /api/quotes?user_id=10 200 in 7ms
+ GET /api/quotes?user_id=10&status=requested 200 in 12ms
+ GET /api/quotes?user_id=10&status=sent 200 in 8ms
+ GET /api/quotes?user_id=10&status=accepted 200 in 9ms
+ GET /api/quotes?user_id=10&status=rejected 200 in 7ms
+ GET /api/quotes?user_id=10 200 in 9ms
+ GET /quotes/QT-2025-001234 200 in 26ms
+ ✓ Compiled /api/quotes/[id] in 135ms (1017 modules)
+ GET /api/quotes/QT-2025-001234 400 in 160ms
+ GET /api/quotes/QT-2025-001234 400 in 2ms
+ GET /api/quotes?user_id=10 200 in 20ms
+ GET /api/quotes?user_id=10 200 in 6ms
+ ✓ Compiled in 366ms (2489 modules)
+ GET /quotes/QT-2025-001235 200 in 198ms
+ GET /admin/quotes/21 200 in 42ms
+ GET /quotes/QT-2025-001235 200 in 45ms
+ GET /api/quotes/QT-2025-001235 400 in 18ms
+ GET /api/quotes/QT-2025-001235 400 in 6ms
+ GET /api/quotes?user_id=10 200 in 25ms
+ GET /api/quotes?user_id=10 200 in 9ms
+ GET /quotes 200 in 79ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/quotes?user_id=10 200 in 7ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 978ms (2479 modules)
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 1025ms
+ GET /quotes 200 in 78ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 29ms
+ GET /api/profile/me 200 in 21ms
+ GET /api/quotes?user_id=10 200 in 31ms
+ ✓ Compiled in 581ms (2489 modules)
+ GET /admin/quotes/21 200 in 54ms
+ GET /quotes 200 in 59ms
+ ✓ Compiled in 283ms (2489 modules)
+ GET /admin/quotes/21 200 in 51ms
+ GET /quotes 200 in 60ms
+ GET /api/quotes?user_id=10 200 in 30ms
+ ✓ Compiled in 310ms (2489 modules)
+ GET /admin/quotes/21 200 in 55ms
+ GET /quotes 200 in 59ms
+ ⨯ ./app/quotes/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (287:10)
+|         window.location.href = "/quote-request";
+|     };
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/quotes/page.tsx
+ GET /quotes 500 in 17ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 15ms
+ ⨯ ./app/quotes/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (287:10)
+|         window.location.href = "/quote-request";
+|     };
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/quotes/page.tsx
+ ⨯ ./app/quotes/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (287:10)
+|         window.location.href = "/quote-request";
+|     };
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/quotes/page.tsx
+ ⨯ ./app/quotes/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (287:10)
+|         window.location.href = "/quote-request";
+|     };
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/quotes/page.tsx
+ ⨯ ./app/quotes/page.tsx
+Module parse failed: Identifier 'handleSearch' has already been declared (287:10)
+|         window.location.href = "/quote-request";
+|     };
+>     const handleSearch = (term)=>{
+|         setSearchTerm(term);
+|     };
+
+Import trace for requested module:
+./app/quotes/page.tsx
+ GET /quotes 500 in 8ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 27ms
+ GET /quotes 500 in 5ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 15ms
+ GET /quotes 500 in 6ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 37ms
+ GET /quotes 500 in 9ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 21ms
+ GET /quotes 500 in 17ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 18ms
+ ⨯ ./app/quotes/page.tsx
+Module parse failed: Identifier 'clearSearch' has already been declared (298:10)
+|         return mapping[uiStatus] || uiStatus;
+|     };
+>     const clearSearch = ()=>{
+|         setSearchTerm("");
+|         setStatusFilter("all");
+
+Import trace for requested module:
+./app/quotes/page.tsx
+ ✓ Compiled in 1564ms (2375 modules)
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /_next/static/webpack/a684d152a56c087e.webpack.hot-update.json 404 in 913ms
+ GET /admin/quotes/21 200 in 144ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 72ms
+ GET /quotes 200 in 243ms
+ ○ Compiling /api/profile/me ...
+ ✓ Compiled /api/profile/me in 570ms (919 modules)
+ GET /api/profile/me 200 in 634ms
+ ✓ Compiled /api/quotes in 147ms (1012 modules)
+ GET /api/quotes?user_id=10&limit=10 200 in 228ms
+ GET /api/quotes?user_id=10&limit=10&offset=10 200 in 16ms
+ GET /api/quotes?user_id=10&limit=10 200 in 9ms
+ GET /api/quotes?user_id=10&status=requested&limit=10 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent&limit=10 200 in 6ms
+ GET /api/quotes?user_id=10&status=accepted&limit=10 200 in 10ms
+ GET /api/quotes?user_id=10&status=rejected&limit=10 200 in 7ms
+ GET /api/quotes?user_id=10&limit=10 200 in 9ms
+ GET /orders 200 in 38ms
+ ✓ Compiled /api/orders in 448ms (1016 modules)
+ GET /api/orders?user_id=10&summary=true 200 in 485ms
+ GET /api/orders?user_id=10&limit=10 200 in 489ms
+ GET /api/orders?user_id=10&summary=true 200 in 3ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ ✓ Compiled in 1107ms (2371 modules)
+ GET /orders 200 in 157ms
+ GET /admin/quotes/21 200 in 155ms
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ ReferenceError: Phone is not defined
+    at DashboardLayout (components/layout/dashboard-layout.tsx:90:19)
+  88 |               <div className="flex items-center space-x-4">
+  89 |                 <div className="hidden sm:flex items-center text-sm text-gray-600">
+> 90 |                   <Phone className="h-4 w-4 mr-1" />
+     |                   ^
+  91 |                   (514) 556-3597
+  92 |                 </div>
+  93 | {
+  digest: '750674694'
+}
+ GET /orders 200 in 150ms
+ ✓ Compiled /api/profile/me in 146ms (918 modules)
+ GET /api/profile/me 200 in 207ms
+ ⨯ ReferenceError: Phone is not defined
+    at DashboardLayout (components/layout/dashboard-layout.tsx:90:19)
+  88 |               <div className="flex items-center space-x-4">
+  89 |                 <div className="hidden sm:flex items-center text-sm text-gray-600">
+> 90 |                   <Phone className="h-4 w-4 mr-1" />
+     |                   ^
+  91 |                   (514) 556-3597
+  92 |                 </div>
+  93 | {
+  digest: '750674694'
+}
+ GET /orders 200 in 121ms
+ GET /api/profile/me 200 in 15ms
+ ⨯ ReferenceError: Phone is not defined
+    at DashboardLayout (components/layout/dashboard-layout.tsx:90:19)
+  88 |               <div className="flex items-center space-x-4">
+  89 |                 <div className="hidden sm:flex items-center text-sm text-gray-600">
+> 90 |                   <Phone className="h-4 w-4 mr-1" />
+     |                   ^
+  91 |                   (514) 556-3597
+  92 |                 </div>
+  93 | {
+  digest: '750674694'
+}
+ GET /orders 200 in 31ms
+ GET /api/profile/me 200 in 6ms
+ ⨯ ReferenceError: Phone is not defined
+    at DashboardLayout (components/layout/dashboard-layout.tsx:90:19)
+  88 |               <div className="flex items-center space-x-4">
+  89 |                 <div className="hidden sm:flex items-center text-sm text-gray-600">
+> 90 |                   <Phone className="h-4 w-4 mr-1" />
+     |                   ^
+  91 |                   (514) 556-3597
+  92 |                 </div>
+  93 | {
+  digest: '750674694'
+}
+ GET /orders 200 in 41ms
+ GET /api/profile/me 200 in 7ms
+ ⨯ ReferenceError: Phone is not defined
+    at DashboardLayout (components/layout/dashboard-layout.tsx:90:19)
+  88 |               <div className="flex items-center space-x-4">
+  89 |                 <div className="hidden sm:flex items-center text-sm text-gray-600">
+> 90 |                   <Phone className="h-4 w-4 mr-1" />
+     |                   ^
+  91 |                   (514) 556-3597
+  92 |                 </div>
+  93 | {
+  digest: '750674694'
+}
+ GET /orders 200 in 51ms
+ GET /api/profile/me 200 in 97ms
+ ✓ Compiled in 914ms (2390 modules)
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /orders 200 in 174ms
+ GET /admin/quotes/21 200 in 181ms
+ GET /orders 200 in 57ms
+ GET /api/profile/me 200 in 25ms
+ ✓ Compiled /api/orders in 112ms (925 modules)
+ GET /api/orders?user_id=10&limit=10 200 in 141ms
+ GET /api/orders?user_id=10&summary=true 200 in 145ms
+ GET /admin/quotes/21 200 in 84ms
+ GET /api/profile/me 200 in 46ms
+ ✓ Compiled /api/admin/quotes/[id] in 438ms (929 modules)
+ GET /api/admin/quotes/21 200 in 492ms
+ GET /orders 200 in 54ms
+ GET /admin/quotes/21 200 in 55ms
+ ✓ Compiled in 288ms (2401 modules)
+ GET /orders 200 in 40ms
+ GET /admin/quotes/21 200 in 44ms
+ GET /orders 200 in 48ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/orders?user_id=10&limit=10 200 in 26ms
+ GET /api/orders?user_id=10&summary=true 200 in 27ms
+ ✓ Compiled in 547ms (2401 modules)
+ GET /orders 200 in 49ms
+ GET /admin/quotes/21 200 in 49ms
+ GET /orders 200 in 48ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10 200 in 29ms
+ ⨯ ./components/layout/dashboard-layout.tsx:24:1
+Module not found: Can't resolve '@/components/modals/notification-modal'
+  22 | import { useAuth } from "@/contexts/auth-context"
+  23 | import ProtectedRoute from "@/components/auth/protected-route"
+> 24 | import NotificationModal from "@/components/modals/notification-modal"
+     | ^
+  25 |
+  26 | interface DashboardLayoutProps {
+  27 |   children: React.ReactNode
+
+https://nextjs.org/docs/messages/module-not-found
+ GET /orders 500 in 13ms
+ GET /orders 500 in 6ms
+ ✓ Compiled in 336ms (2401 modules)
+ ⨯ ReferenceError: NotificationModal is not defined
+    at DashboardLayout (components/layout/dashboard-layout.tsx:208:7)
+  206 |
+  207 |       {/* Notification Modal */}
+> 208 |       <NotificationModal 
+      |       ^
+  209 |         isOpen={isNotificationModalOpen} 
+  210 |         onClose={() => setIsNotificationModalOpen(false)} 
+  211 |       /> {
+  digest: '930855743'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /orders 200 in 453ms
+ ○ Compiling /_not-found ...
+ GET /admin/quotes/21 200 in 503ms
+ ✓ Compiled /_not-found in 949ms (2391 modules)
+ GET /api/profile/me 200 in 55ms
+ ✓ Compiled in 289ms (2405 modules)
+ GET /admin/quotes/21 200 in 97ms
+ GET /orders 200 in 101ms
+ GET /api/profile/me 200 in 19ms
+ GET /api/orders?user_id=10&summary=true 200 in 25ms
+ GET /api/orders?user_id=10&limit=10 200 in 30ms
+ GET /api/profile/me 200 in 4ms
+ ✓ Compiled /api/notifications in 111ms (932 modules)
+ GET /api/notifications?user_id=10 200 in 130ms
+ GET /orders 200 in 78ms
+ GET /api/profile/me 200 in 18ms
+ GET /api/orders?user_id=10&limit=10 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10 200 in 9ms
+ ✓ Compiled in 325ms (2403 modules)
+ GET /admin/quotes/21 200 in 38ms
+ GET /orders 200 in 44ms
+ ✓ Compiled in 287ms (2403 modules)
+ GET /orders 200 in 88ms
+ GET /admin/quotes/21 200 in 86ms
+ GET /api/profile/me 200 in 151ms
+ GET /api/notifications?user_id=10&status=unread 200 in 20ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ PATCH /api/notifications?user_id=10 200 in 8ms
+ GET /orders 200 in 51ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 17ms
+ GET /api/orders?user_id=10&limit=10 200 in 30ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10 200 in 11ms
+ GET /api/orders?user_id=10&limit=10&offset=10 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10&offset=20 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&limit=10 200 in 9ms
+ GET /quotes 200 in 29ms
+ GET /api/profile/me 200 in 35ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 16ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 8ms
+ ✓ Compiled /api/quotes in 497ms (1017 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 668ms
+ GET /api/quotes?user_id=10&limit=10 200 in 682ms
+ GET /api/profile/me 200 in 675ms
+ GET /api/quotes?user_id=10&limit=10 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /orders 200 in 31ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 17ms
+ GET /api/orders?user_id=10&limit=10 200 in 20ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&limit=10 200 in 17ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&status=in_transit&limit=10 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&status=pending&limit=10 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 11ms
+ ✓ Compiled /invoices in 351ms (1029 modules)
+ GET /invoices 200 in 422ms
+ ✓ Compiled /api/invoices in 134ms (1031 modules)
+ GET /api/profile/me 200 in 441ms
+ GET /api/invoices?user_id=10&limit=10 200 in 456ms
+ GET /api/invoices?user_id=10&summary=true 200 in 457ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/notifications?user_id=10&status=unread 200 in 23ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/invoices?user_id=10&limit=10 200 in 15ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/invoices?user_id=10&status=unpaid&limit=10 200 in 11ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10&status=paid&limit=10 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/invoices?user_id=10&status=overdue&limit=10 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&status=unpaid&limit=10 200 in 12ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10&limit=10 200 in 12ms
+ GET /dashboard 200 in 19ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 20ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 1ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10&status=sent 200 in 11ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ ○ Compiling /analytics ...
+ ✓ Compiled /analytics in 1199ms (1306 modules)
+ GET /analytics 200 in 1273ms
+ GET /api/profile/me 200 in 20ms
+ ✓ Compiled /api/analytics in 140ms (1308 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 266ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 294ms
+ GET /api/profile/me 200 in 275ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /api/analytics?dateRange=30days&userId=1 200 in 11ms
+ GET /invoices 200 in 30ms
+ GET /api/profile/me 200 in 57ms
+ GET /api/invoices?user_id=10&limit=10 200 in 58ms
+ GET /api/invoices?user_id=10&summary=true 200 in 57ms
+ GET /api/notifications?user_id=10&status=unread 200 in 12ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/invoices?user_id=10&limit=10 200 in 20ms
+ GET /api/invoices?user_id=10&summary=true 200 in 21ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /dashboard 200 in 26ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes?user_id=10&summary=true 200 in 28ms
+ GET /api/profile/me 200 in 23ms
+ GET /api/orders?user_id=10&summary=true 200 in 30ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 8ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&limit=4 200 in 13ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/quotes?user_id=10&status=sent 200 in 13ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&limit=4 200 in 2ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /quotes 200 in 108ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&limit=10 200 in 15ms
+ GET /api/notifications?user_id=10&status=unread 200 in 15ms
+ GET /dashboard 200 in 29ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 27ms
+ GET /api/orders?user_id=10&summary=true 200 in 31ms
+ GET /api/quotes?user_id=10&status=sent 200 in 25ms
+ GET /api/invoices?user_id=10&summary=true 200 in 39ms
+ GET /api/orders?user_id=10 200 in 36ms
+ GET /api/profile/me 200 in 29ms
+ GET /api/notifications?user_id=10&limit=4 200 in 31ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ ○ Compiling /quote-request ...
+ ✓ Compiled /quote-request in 714ms (1326 modules)
+ GET /quote-request 200 in 884ms
+ GET /api/profile/me 200 in 28ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+   Reload env: .env
+ ✓ Compiled in 1223ms (2636 modules)
+ GET /quote-request 200 in 114ms
+ GET /admin/quotes/21 200 in 106ms
+ ✓ Compiled in 689ms (2650 modules)
+ GET /quote-request 200 in 57ms
+ GET /admin/quotes/21 200 in 56ms
+ ✓ Compiled in 229ms (1472 modules)
+ GET /quote-request 200 in 18ms
+ GET /admin/quotes/21 200 in 18ms
+ ✓ Compiled in 146ms (1472 modules)
+   Reload env: .env.local
+ GET /quote-request 200 in 101ms
+ GET /admin/quotes/21 200 in 111ms
+ ✓ Compiled in 6.5s (2659 modules)
+ GET /quote-request 200 in 93ms
+ GET /admin/quotes/21 200 in 90ms
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /admin/quotes/21 200 in 144ms
+ GET /quote-request 200 in 218ms
+ ○ Compiling /api/admin/quotes/[id] ...
+ ✓ Compiled /api/admin/quotes/[id] in 735ms (1197 modules)
+ ✓ Compiled (1204 modules)
+ GET /api/profile/me 200 in 1173ms
+ GET /api/admin/quotes/21 200 in 1084ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ ✓ Compiled /api/notifications in 159ms (1206 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 185ms
+ ✓ Compiled /quotes in 178ms (1223 modules)
+ GET /quotes 200 in 231ms
+ GET /api/profile/me 200 in 18ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ ✓ Compiled /api/quotes in 187ms (1312 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 359ms
+ GET /api/quotes?user_id=10&limit=10 200 in 367ms
+ GET /api/profile/me 200 in 365ms
+ GET /api/quotes?user_id=10&limit=10 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ ✓ Compiled /orders in 293ms (1321 modules)
+ GET /orders 200 in 334ms
+ GET /api/profile/me 200 in 21ms
+ ✓ Compiled /api/orders in 149ms (1325 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 265ms
+ GET /api/profile/me 200 in 278ms
+ GET /api/orders?user_id=10&summary=true 200 in 302ms
+ GET /api/orders?user_id=10&limit=10 200 in 306ms
+ GET /api/orders?user_id=10&summary=true 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 5ms
+ ✓ Compiled in 615ms (2797 modules)
+ GET /orders 200 in 47ms
+ GET /admin/quotes/21 200 in 49ms
+ GET /invoices 200 in 22ms
+ GET /api/profile/me 200 in 24ms
+ ✓ Compiled /api/invoices in 248ms (1327 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 413ms
+ GET /api/invoices?user_id=10&summary=true 200 in 445ms
+ GET /api/invoices?user_id=10&limit=10 200 in 447ms
+ GET /api/profile/me 200 in 422ms
+ GET /api/invoices?user_id=10&summary=true 200 in 3ms
+ GET /api/invoices?user_id=10&limit=10 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /orders 200 in 17ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/orders?user_id=10&limit=10 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/orders?user_id=10&limit=10 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /quote-request 200 in 93ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ ✓ Compiled in 332ms (2342 modules)
+ GET /quote-request 200 in 45ms
+ GET /admin/quotes/21 200 in 48ms
+ ✓ Compiled in 481ms (2342 modules)
+ GET /quote-request 200 in 41ms
+ GET /admin/quotes/21 200 in 41ms
+ ✓ Compiled in 166ms (1474 modules)
+   Reload env: .env
+ GET /quote-request 200 in 96ms
+ GET /admin/quotes/21 200 in 99ms
+ ✓ Compiled in 382ms (2328 modules)
+ GET /admin/quotes/21 200 in 33ms
+ GET /quote-request 200 in 87ms
+ GET /api/profile/me 200 in 20ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /dashboard 200 in 20ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 28ms
+ GET /api/profile/me 200 in 23ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/quotes?user_id=10&status=sent 200 in 9ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 9ms
+ GET /api/quotes?user_id=10&status=sent 200 in 10ms
+ GET /api/orders?user_id=10 200 in 12ms
+ GET /quotes 200 in 27ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/quotes?user_id=10&limit=10 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/quotes?user_id=10&limit=10 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /orders 200 in 17ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 4ms
+ GET /api/orders?user_id=10&limit=10 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/orders?user_id=10&limit=10 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /invoices 200 in 24ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&limit=10 200 in 10ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/invoices?user_id=10&limit=10 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ ✓ Compiled /analytics in 249ms (1326 modules)
+ GET /analytics 200 in 289ms
+ GET /api/profile/me 200 in 20ms
+ ✓ Compiled /api/analytics in 401ms (1328 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 517ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 549ms
+ GET /api/profile/me 200 in 525ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /api/profile/me 200 in 5ms
+ PATCH /api/notifications?user_id=10 200 in 5ms
+ GET /orders 200 in 22ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 14ms
+ GET /api/orders?user_id=10&limit=10 200 in 18ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 16ms
+ GET /api/orders?user_id=10&summary=true 200 in 15ms
+ GET /api/orders?user_id=10&limit=10 200 in 16ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /invoices 200 in 16ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/invoices?user_id=10&summary=true 200 in 18ms
+ GET /api/invoices?user_id=10&limit=10 200 in 24ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/notifications?user_id=10&status=unread 200 in 16ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/invoices?user_id=10&limit=10 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /quotes 200 in 25ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&limit=10 200 in 29ms
+ GET /api/profile/me 200 in 25ms
+ GET /api/notifications?user_id=10&status=unread 200 in 11ms
+ GET /api/quotes?user_id=10&limit=10 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /dashboard 200 in 15ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&status=sent 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/orders?user_id=10 200 in 11ms
+ GET /api/notifications?user_id=10&limit=4 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/quotes?user_id=10&status=sent 200 in 10ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&limit=4 200 in 2ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /orders 200 in 84ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&limit=10 200 in 17ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /invoices 200 in 11ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/invoices?user_id=10&limit=10 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/invoices?user_id=10&limit=10 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /analytics 200 in 13ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 12ms
+ GET /quotes 200 in 10ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/quotes?user_id=10&limit=10 200 in 6ms
+ GET /api/quotes?user_id=10&limit=10 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /dashboard 200 in 6ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 3ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&status=sent 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/quotes?user_id=10&status=sent 200 in 11ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 2ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /quotes 200 in 11ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10&limit=10 200 in 16ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/quotes?user_id=10&limit=10 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/quotes?user_id=10&limit=10&offset=10 200 in 5ms
+ GET /api/quotes?user_id=10&limit=10 200 in 5ms
+ GET /dashboard 200 in 5ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 10ms
+ GET /api/notifications?user_id=10&limit=4 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/invoices?user_id=10&summary=true 200 in 9ms
+ GET /api/quotes?user_id=10&status=sent 200 in 10ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/orders?user_id=10 200 in 11ms
+ GET /api/notifications?user_id=10&limit=4 200 in 4ms
+ GET /quotes 200 in 15ms
+ GET /api/quotes?user_id=10&limit=10 200 in 15ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&limit=10 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /orders 200 in 5ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 14ms
+ GET /api/orders?user_id=10&limit=10 200 in 17ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 11ms
+ GET /api/orders?user_id=10&summary=true 200 in 14ms
+ GET /api/orders?user_id=10&limit=10 200 in 16ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /invoices 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ GET /api/invoices?user_id=10&limit=10 200 in 16ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/notifications?user_id=10&status=unread 200 in 14ms
+ GET /api/invoices?user_id=10&summary=true 200 in 16ms
+ GET /api/invoices?user_id=10&limit=10 200 in 14ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /analytics 200 in 11ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 21ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 10ms
+ GET /quotes 200 in 15ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&limit=10 200 in 16ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/quotes?user_id=10&limit=10 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /quote-request 200 in 52ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/notifications?user_id=10&status=unread 200 in 18ms
+API: Extracted userId from token: 10
+API: Creating quote with data: {
+  "pickup_address": "123 William St, New York",
+  "pickup_city": "New York",
+  "pickup_state": "NY 10038",
+  "pickup_zip": "USA",
+  "pickup_contact_name": "Fahim Sanghariyat",
+  "pickup_contact_phone": "09558406886",
+  "delivery_address": "123",
+  "delivery_city": "To be confirmed",
+  "delivery_state": "To be confirmed",
+  "delivery_zip": "00000",
+  "delivery_contact_name": "Fahim Sanghariyat",
+  "delivery_contact_phone": "09558406886",
+  "vehicles": [
+    {
+      "vin": "xxxxxxxxxxxxxxxxx",
+      "year": 2022,
+      "make": "BMW",
+      "model": "xx",
+      "condition": "running",
+      "transport_type": "enclosed"
+    }
+  ],
+  "user_id": 10
+}
+DB: Starting quote creation transaction
+DB: Generating quote ID
+DB: Generated quote ID: QTE-20250703-0017
+DB: Creating quote with data: {
+  quoteId: 'QTE-20250703-0017',
+  userId: 10,
+  pickupCity: 'New York',
+  pickupState: 'NY 10038',
+  deliveryCity: 'To be confirmed',
+  deliveryState: 'To be confirmed'
+}
+DB: Quote created successfully with ID: 22
+DB: Creating 1 vehicles
+DB: Creating vehicle: {
+  quoteId: 22,
+  year: 2022,
+  make: 'BMW',
+  model: 'xx',
+  condition: 'running',
+  transportType: 'enclosed'
+}
+DB: All vehicles created successfully
+DB: Transaction completed successfully
+API: Quote created successfully: QTE-20250703-0017
+ POST /api/quotes 200 in 18ms
+ GET /quotes 200 in 22ms
+ GET /api/profile/me 200 in 34ms
+ GET /api/profile/me 200 in 22ms
+ GET /api/notifications?user_id=10&status=unread 200 in 28ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&limit=10 200 in 10ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/quotes?user_id=10&limit=10 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /quotes 200 in 46ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&limit=10 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 12ms
+ ○ Compiling /admin/quotes ...
+ ✓ Compiled /admin/quotes in 554ms (1338 modules)
+ GET /admin/quotes 200 in 591ms
+ ✓ Compiled /api/admin/quotes in 266ms (1341 modules)
+ GET /api/admin/quotes?stats=true 200 in 300ms
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 305ms
+ GET /api/admin/quotes?stats=true 200 in 3ms
+ GET /api/admin/quotes?limit=20&offset=0&sort_by=created_at&sort_order=desc 200 in 4ms
+ GET /admin/quotes/22 200 in 29ms
+ ✓ Compiled /api/admin/quotes/[id] in 198ms (1343 modules)
+ GET /api/admin/quotes/22 200 in 248ms
+ GET /api/admin/quotes/22 200 in 33ms
+ ○ Compiling /quotes/[quoteId] ...
+ ✓ Compiled /quotes/[quoteId] in 661ms (1052 modules)
+ GET /quotes/QTE-20250703-0017 200 in 698ms
+ GET /api/profile/me 200 in 25ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 8ms
+ ✓ Compiled /api/quotes/[id] in 153ms (1054 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 394ms
+ GET /api/quotes/QTE-20250703-0017 200 in 405ms
+ GET /api/profile/me 200 in 402ms
+ GET /api/quotes/QTE-20250703-0017 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ PATCH /api/admin/quotes/22 200 in 18ms
+✅ Notification created for quote QTE-20250703-0017 status: sent
+ PATCH /api/admin/quotes/22 200 in 12ms
+ GET /quotes/QTE-20250703-0017 200 in 143ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/quotes/QTE-20250703-0017 200 in 11ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ PATCH /api/notifications?user_id=10 200 in 2ms
+ GET /quotes/QTE-20250703-0017 200 in 46ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes/QTE-20250703-0017 200 in 12ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+Processing quote acceptance for quote QTE-20250703-0017 with 1 vehicles
+Creating order ORD-20250703-0029 for vehicle 30 (2022 BMW xx)
+Order created successfully: ORD-20250703-0029 for vehicleId: 30
+Created 1 individual orders for 1 vehicles
+Creating invoices for 1 orders...
+Creating invoice INV-20250703-0027 for order ORD-20250703-0029 - $100
+Invoice created successfully: INV-20250703-0027 for $108.70
+Created 1 individual invoices for 1 orders
+✅ Notification created for quote QTE-20250703-0017 status: accepted
+ PATCH /api/quotes/QTE-20250703-0017 200 in 15ms
+ ✓ Compiled /orders in 140ms (1051 modules)
+ GET /orders 200 in 168ms
+ GET /api/profile/me 200 in 14ms
+ ✓ Compiled /api/orders in 181ms (1055 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 346ms
+ GET /api/orders?user_id=10&summary=true 200 in 369ms
+ GET /api/orders?user_id=10&limit=10 200 in 372ms
+ GET /api/orders?user_id=10&summary=true 200 in 3ms
+ GET /api/profile/me 200 in 353ms
+ GET /api/orders?user_id=10&limit=10 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ PATCH /api/notifications?user_id=10 200 in 4ms
+ GET /quotes/QTE-20250703-0017 200 in 129ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes/QTE-20250703-0017 200 in 23ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /orders 200 in 15ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10&summary=true 200 in 5ms
+ GET /api/orders?user_id=10&limit=10 200 in 8ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 11ms
+ GET /api/orders?user_id=10&limit=10 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ ✓ Compiled /analytics in 405ms (1505 modules)
+ GET /analytics 200 in 455ms
+ GET /api/profile/me 200 in 20ms
+ ✓ Compiled /api/analytics in 292ms (1507 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 421ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 449ms
+ GET /api/profile/me 200 in 426ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ ✓ Compiled /invoices in 245ms (1522 modules)
+ GET /invoices 200 in 300ms
+ GET /api/profile/me 200 in 20ms
+ ✓ Compiled /api/invoices in 141ms (1524 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 274ms
+ GET /api/invoices?user_id=10&limit=10 200 in 305ms
+ GET /api/invoices?user_id=10&summary=true 200 in 306ms
+ GET /api/profile/me 200 in 287ms
+ GET /api/invoices?user_id=10&summary=true 200 in 3ms
+ GET /api/invoices?user_id=10&limit=10 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ ✓ Compiled /invoices/[invoiceId] in 179ms (1428 modules)
+ GET /invoices/INV-20250703-0027 200 in 255ms
+ GET /api/profile/me 200 in 29ms
+ ✓ Compiled /api/invoices/[id] in 138ms (1430 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 280ms
+ GET /api/invoices/INV-20250703-0027 200 in 316ms
+ GET /api/profile/me 200 in 288ms
+ GET /api/invoices/INV-20250703-0027 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ ✓ Compiled /orders/[orderId] in 372ms (1436 modules)
+ GET /orders/ORD-20250703-0029 200 in 411ms
+ GET /api/profile/me 200 in 25ms
+ ✓ Compiled /api/orders/[id] in 151ms (1438 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 308ms
+ GET /api/orders/ORD-20250703-0029 200 in 339ms
+ GET /api/profile/me 200 in 317ms
+ GET /api/orders/ORD-20250703-0029 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /quotes 200 in 47ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ ✓ Compiled /api/quotes in 338ms (1504 modules)
+ GET /api/profile/me 200 in 550ms
+ GET /api/quotes?user_id=10&limit=10 200 in 551ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&limit=10 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 16ms
+ GET /api/orders/ORD-20250703-0029 200 in 14ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/orders/ORD-20250703-0029 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /quotes 200 in 41ms
+ GET /api/quotes?user_id=10&limit=10 200 in 12ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&limit=10 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /quotes/QTE-20250703-0017 200 in 18ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes/QTE-20250703-0017 200 in 17ms
+ GET /api/profile/me 200 in 16ms
+ GET /api/notifications?user_id=10&status=unread 200 in 14ms
+ GET /api/quotes/QTE-20250703-0017 200 in 15ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /orders 200 in 18ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/orders?user_id=10&limit=10 200 in 20ms
+ GET /api/orders?user_id=10&summary=true 200 in 22ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&limit=10 200 in 12ms
+ GET /quotes 200 in 16ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/quotes?user_id=10&limit=10 200 in 15ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/quotes?user_id=10&limit=10 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/quotes?user_id=10&status=requested&limit=10 200 in 7ms
+ GET /api/quotes?user_id=10&status=sent&limit=10 200 in 4ms
+ GET /api/quotes?user_id=10&status=accepted&limit=10 200 in 6ms
+ GET /orders 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/profile/me 200 in 21ms
+ GET /api/orders?user_id=10&limit=10 200 in 22ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /api/orders?user_id=10&limit=10 200 in 12ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /invoices 200 in 17ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/invoices?user_id=10&summary=true 200 in 24ms
+ GET /api/invoices?user_id=10&limit=10 200 in 25ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/invoices?user_id=10&limit=10 200 in 17ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /analytics 200 in 16ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 19ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ ○ Compiling /dashboard ...
+ ✓ Compiled /dashboard in 650ms (1496 modules)
+ GET /dashboard 200 in 719ms
+ GET /api/profile/me 200 in 20ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 20ms
+ GET /api/profile/me 200 in 24ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10 200 in 11ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 9ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/quotes?user_id=10&summary=true 200 in 13ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 20ms
+ GET /api/invoices?user_id=10&summary=true 200 in 4ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 4ms
+ GET /quotes 200 in 24ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/quotes?user_id=10&limit=10 200 in 16ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /api/quotes?user_id=10&limit=10 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /orders 200 in 13ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10 200 in 15ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 14ms
+ GET /api/orders?user_id=10&limit=10 200 in 20ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /invoices 200 in 16ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/invoices?user_id=10&summary=true 200 in 15ms
+ GET /api/invoices?user_id=10&limit=10 200 in 18ms
+ GET /api/profile/me 200 in 18ms
+ GET /api/notifications?user_id=10&status=unread 200 in 13ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/invoices?user_id=10&limit=10 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /quotes 200 in 14ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&limit=10 200 in 15ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/quotes?user_id=10&limit=10 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /dashboard 200 in 6ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 12ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/quotes?user_id=10&summary=true 200 in 12ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/notifications?user_id=10&limit=4 200 in 4ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&summary=true 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 4ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/quotes?user_id=10&status=sent 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 7ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /orders 200 in 6ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/orders?user_id=10&limit=10 200 in 16ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/orders?user_id=10&summary=true 200 in 12ms
+ GET /api/notifications?user_id=10&status=unread 200 in 16ms
+ GET /api/orders?user_id=10&limit=10 200 in 14ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /invoices 200 in 6ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 14ms
+ GET /api/invoices?user_id=10&limit=10 200 in 16ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/invoices?user_id=10&summary=true 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 13ms
+ GET /api/invoices?user_id=10&limit=10 200 in 16ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /dashboard 200 in 5ms
+ GET /api/profile/me 200 in 12ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/quotes?user_id=10&status=sent 200 in 9ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/orders?user_id=10 200 in 9ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 5ms
+ GET /api/invoices?user_id=10&summary=true 200 in 7ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent 200 in 9ms
+ GET /api/orders?user_id=10 200 in 11ms
+ GET /api/notifications?user_id=10&limit=4 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10 200 in 3ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/notifications?user_id=10&type=quote 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&type=quote&status=unread 200 in 3ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/notifications?user_id=10 200 in 5ms
+ GET /admin/quotes/22 200 in 86ms
+ GET /api/profile/me 200 in 19ms
+ ✓ Compiled /api/admin/quotes/[id] in 157ms (1309 modules)
+ GET /api/admin/quotes/22 200 in 180ms
+ ✓ Compiled /admin/invoices in 297ms (1319 modules)
+ GET /admin/invoices 200 in 324ms
+ ✓ Compiled /api/admin/invoices in 290ms (1322 modules)
+ GET /api/admin/invoices?stats=true 200 in 328ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 331ms
+ GET /admin/invoices 200 in 47ms
+ GET /dashboard 200 in 48ms
+ GET /api/admin/invoices?stats=true 200 in 14ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 20ms
+ GET /api/admin/invoices?stats=true 200 in 7ms
+ GET /api/admin/invoices?start_date=2025-06-30T18%3A30%3A00.000Z&limit=20&offset=0 200 in 8ms
+ GET /api/admin/invoices?start_date=2025-06-30T18%3A30%3A00.000Z&end_date=2025-07-02T18%3A30%3A00.000Z&limit=20&offset=0 200 in 7ms
+ GET /api/admin/invoices?stats=true 200 in 8ms
+ GET /admin/invoices 200 in 60ms
+ GET /api/admin/invoices?limit=20&offset=0 200 in 25ms
+ GET /api/admin/invoices?stats=true 200 in 27ms
+ GET /api/profile/me 200 in 31ms
+ ✓ Compiled /admin/invoices/[id] in 247ms (1330 modules)
+ GET /admin/invoices/INV-20250703-0027 200 in 295ms
+ ✓ Compiled /api/invoices/[id] in 310ms (1332 modules)
+ GET /api/invoices/INV-20250703-0027 200 in 338ms
+ GET /api/invoices/INV-20250703-0027 200 in 5ms
+✅ Notification created for invoice INV-20250703-0027 status: paid
+ PATCH /api/invoices/INV-20250703-0027 200 in 14ms
+ GET /dashboard 200 in 73ms
+ GET /api/profile/me 200 in 13ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 37ms
+ GET /api/profile/me 200 in 45ms
+ GET /api/invoices?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 15ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/quotes?user_id=10&status=sent 200 in 14ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10 200 in 12ms
+ GET /api/notifications?user_id=10&limit=4 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10 200 in 6ms
+ GET /api/profile/me 200 in 3ms
+ PATCH /api/notifications?user_id=10 200 in 4ms
+ ✓ Compiled /invoices/[invoiceId] in 229ms (1311 modules)
+ GET /invoices/INV-20250703-0027 200 in 335ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/invoices/INV-20250703-0027 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 16ms
+ ✓ Compiled /orders in 115ms (851 modules)
+ GET /orders 200 in 144ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 8ms
+ GET /api/orders?user_id=10&limit=10 200 in 11ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 13ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /api/orders?user_id=10&limit=10 200 in 12ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ ✓ Compiled /quotes in 107ms (869 modules)
+ GET /quotes 200 in 148ms
+ GET /api/profile/me 200 in 17ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/quotes?user_id=10&limit=10 200 in 18ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/quotes?user_id=10&limit=10 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /dashboard 200 in 9ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/quotes?user_id=10&summary=true 200 in 4ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 10ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/invoices?user_id=10&summary=true 200 in 8ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&summary=true 200 in 6ms
+ GET /api/invoices?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&summary=true 200 in 7ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes?user_id=10&status=sent 200 in 7ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/notifications?user_id=10&limit=4 200 in 4ms
+ ✓ Compiled /orders/[orderId] in 175ms (861 modules)
+ GET /orders/ORD-20250703-0029 200 in 228ms
+ GET /api/profile/me 200 in 21ms
+ ✓ Compiled /api/orders/[id] in 138ms (863 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 367ms
+ GET /api/orders/ORD-20250703-0029 200 in 393ms
+ GET /api/orders/ORD-20250703-0029 200 in 3ms
+ GET /api/profile/me 200 in 376ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ ✓ Compiled /quotes/[quoteId] in 396ms (1037 modules)
+ GET /quotes/QTE-20250703-0017 200 in 508ms
+ GET /api/profile/me 200 in 26ms
+ GET /api/profile/me 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 10ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/profile/me 200 in 8ms
+ ✓ Compiled /api/quotes/[id] in 164ms (1039 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 414ms
+ GET /api/quotes/QTE-20250703-0017 200 in 424ms
+ GET /api/quotes/QTE-20250703-0017 200 in 3ms
+ GET /api/profile/me 200 in 422ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10 200 in 3ms
+ GET /api/profile/me 200 in 6ms
+ PATCH /api/notifications?user_id=10 200 in 4ms
+ GET /quotes/QTE-20250703-0017 200 in 112ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes/QTE-20250703-0017 200 in 10ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /dashboard 200 in 22ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 32ms
+ GET /api/quotes?user_id=10&summary=true 200 in 26ms
+ GET /api/profile/me 200 in 29ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10&summary=true 200 in 9ms
+ GET /api/profile/me 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 11ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/quotes?user_id=10&status=sent 200 in 6ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 12ms
+ GET /api/notifications?user_id=10&limit=4 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 2ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/quotes?user_id=10&summary=true 200 in 10ms
+ GET /api/invoices?user_id=10&summary=true 200 in 10ms
+ GET /api/orders?user_id=10&summary=true 200 in 11ms
+ GET /api/quotes?user_id=10&status=sent 200 in 10ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/orders?user_id=10 200 in 8ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /orders?status=delivered 200 in 42ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/orders?user_id=10&summary=true 200 in 6ms
+ GET /api/orders?user_id=10&status=delivered&limit=10 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /dashboard 200 in 31ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/quotes?user_id=10&summary=true 200 in 13ms
+ GET /api/orders?user_id=10&summary=true 200 in 26ms
+ GET /api/invoices?user_id=10&summary=true 200 in 30ms
+ GET /api/profile/me 200 in 30ms
+ GET /api/quotes?user_id=10&status=sent 200 in 28ms
+ GET /api/orders?user_id=10 200 in 30ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&limit=4 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /quotes 200 in 21ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 2ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&limit=10 200 in 7ms
+ GET /api/profile/me 200 in 3ms
+ GET /api/quotes?user_id=10&limit=10 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ ○ Compiling /analytics ...
+ ✓ Compiled /analytics in 813ms (1489 modules)
+ GET /analytics 200 in 895ms
+ GET /api/profile/me 200 in 28ms
+ ✓ Compiled /api/analytics in 315ms (1491 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 430ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 472ms
+ GET /api/profile/me 200 in 442ms
+ GET /api/analytics?dateRange=1year&userId=1 200 in 6ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /quotes 200 in 51ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/quotes?user_id=10&limit=10 200 in 33ms
+ GET /api/profile/me 200 in 26ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/quotes?user_id=10&limit=10 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /quotes/QTE-20250703-0017 200 in 18ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 5ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes/QTE-20250703-0017 200 in 9ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/quotes/QTE-20250703-0017 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ ✓ Compiled in 314ms (1474 modules)
+ GET /admin/invoices/INV-20250703-0027 200 in 67ms
+ GET /quotes/QTE-20250703-0017 200 in 70ms
+ ✓ Compiled in 797ms (2371 modules)
+ ✓ Compiled /api/quotes/[id] in 95ms (916 modules)
+ ✓ Compiled (922 modules)
+ GET /quotes/QTE-20250703-0017 200 in 413ms
+ GET /api/quotes/QTE-20250703-0017 200 in 431ms
+ GET /api/profile/me 200 in 433ms
+ GET /admin/invoices/INV-20250703-0027 200 in 457ms
+ GET /quotes/QTE-20250703-0017 200 in 658ms
+ GET /api/profile/me 200 in 11ms
+ GET /api/quotes/QTE-20250703-0017 200 in 10ms
+ GET /api/profile/me 200 in 4ms
+ ✓ Compiled /api/notifications in 279ms (924 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 314ms
+ ✓ Compiled in 845ms (2405 modules)
+ ✓ Compiled in 0ms (928 modules)
+ ✓ Compiled in 0ms (928 modules)
+ ✓ Compiled in 0ms (928 modules)
+ GET /api/quotes/QTE-20250703-0017 200 in 625ms
+ GET /api/profile/me 200 in 670ms
+ ✓ Compiled in 1ms (928 modules)
+ GET /admin/invoices/INV-20250703-0027 200 in 439ms
+ GET /quotes/QTE-20250703-0017 200 in 534ms
+ GET /api/notifications?user_id=10&status=unread 200 in 320ms
+ GET /quotes 200 in 20ms
+ GET /api/profile/me 200 in 29ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 11ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ GET /api/profile/me 200 in 4ms
+ ✓ Compiled /api/quotes in 366ms (1017 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 529ms
+ GET /api/quotes?user_id=10&limit=10 200 in 540ms
+ GET /api/profile/me 200 in 536ms
+ GET /api/quotes?user_id=10&limit=10 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 4ms
+ ✓ Compiled /quote-request in 292ms (1038 modules)
+ GET /quote-request 200 in 430ms
+ GET /api/profile/me 200 in 22ms
+ GET /api/profile/me 200 in 14ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+API: Extracted userId from token: 10
+API: Creating quote with data: {
+  "pickup_address": "123 William St, New York",
+  "pickup_city": "New York",
+  "pickup_state": "NY 10038",
+  "pickup_zip": "USA",
+  "pickup_contact_name": "2sss",
+  "pickup_contact_phone": "12312312312312",
+  "delivery_address": "233 Broadway, New York",
+  "delivery_city": "New York",
+  "delivery_state": "NY 10279",
+  "delivery_zip": "USA",
+  "delivery_contact_name": "fahim",
+  "delivery_contact_phone": "123123",
+  "vehicles": [
+    {
+      "vin": "xxxxxxxxxxxxxxxxx",
+      "year": 2024,
+      "make": "BMW",
+      "model": "xxx",
+      "condition": "running",
+      "transport_type": "enclosed"
+    }
+  ],
+  "user_id": 10
+}
+DB: Starting quote creation transaction
+DB: Generating quote ID
+DB: Generated quote ID: QTE-20250703-0018
+DB: Creating quote with data: {
+  quoteId: 'QTE-20250703-0018',
+  userId: 10,
+  pickupCity: 'New York',
+  pickupState: 'NY 10038',
+  deliveryCity: 'New York',
+  deliveryState: 'NY 10279'
+}
+DB: Quote created successfully with ID: 23
+DB: Creating 1 vehicles
+DB: Creating vehicle: {
+  quoteId: 23,
+  year: 2024,
+  make: 'BMW',
+  model: 'xxx',
+  condition: 'running',
+  transportType: 'enclosed'
+}
+DB: All vehicles created successfully
+DB: Transaction completed successfully
+API: Quote created successfully: QTE-20250703-0018
+ POST /api/quotes 200 in 49ms
+ GET /quotes 200 in 29ms
+ GET /api/profile/me 200 in 39ms
+ GET /api/profile/me 200 in 15ms
+ GET /api/notifications?user_id=10&status=unread 200 in 14ms
+ GET /api/notifications?user_id=10&status=unread 200 in 14ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes?user_id=10&limit=10 200 in 7ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/quotes?user_id=10&limit=10 200 in 7ms
+ GET /api/notifications?user_id=10&status=unread 200 in 3ms
+ GET /quotes/QTE-20250703-0018 200 in 16ms
+ GET /api/profile/me 200 in 7ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 8ms
+ GET /api/notifications?user_id=10&status=unread 200 in 6ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/quotes/QTE-20250703-0018 200 in 10ms
+ GET /api/profile/me 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 9ms
+ GET /api/quotes/QTE-20250703-0018 200 in 9ms
+ GET /api/notifications?user_id=10&status=unread 200 in 7ms
+ GET /quotes/QTE-20250703-0018 200 in 67ms
+ GET /api/profile/me 200 in 8ms
+ GET /api/quotes/QTE-20250703-0018 200 in 15ms
+ GET /api/profile/me 200 in 5ms
+ GET /api/notifications?user_id=10&status=unread 200 in 33ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 1269ms (2507 modules)
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 1348ms
+ GET /admin/invoices/INV-20250703-0027 200 in 53ms
+ GET /quotes/QTE-20250703-0018 200 in 55ms
+ GET /quotes/QTE-20250703-0018 200 in 96ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 28ms
+ GET /api/profile/me 200 in 19ms
+ GET /api/quotes/QTE-20250703-0018 200 in 11ms
+ GET /api/profile/me 200 in 4ms
+ GET /api/notifications?user_id=10&status=unread 200 in 11ms
+ ✓ Compiled in 209ms (1480 modules)
+ GET /admin/invoices/INV-20250703-0027 200 in 32ms
+ GET /quotes/QTE-20250703-0018 200 in 37ms
+ ⚠ Found a change in next.config.mjs. Restarting the server to apply the changes...
+   ▲ Next.js 15.2.4
+   - Local:        http://localhost:3000
+   - Network:      http://192.168.1.16:3000
+   - Environments: .env.local, .env
+
+ ✓ Starting...
+ ✓ Ready in 1627ms
+ ○ Compiling /quotes/[quoteId] ...
+ ✓ Compiled /quotes/[quoteId] in 3.8s (1431 modules)
+ ✓ Compiled in 250ms (667 modules)
+ ✓ Compiled in 107ms (667 modules)
+ GET /quotes/QTE-20250703-0018 200 in 4417ms
+ ○ Compiling /_not-found ...
+ ✓ Compiled /_not-found in 686ms (1412 modules)
+ GET /.well-known/appspecific/com.chrome.devtools.json 404 in 671ms
+ ○ Compiling /api/quotes/[id] ...
+ ✓ Compiled /api/quotes/[id] in 617ms (1440 modules)
+ GET /api/profile/me 200 in 728ms
+ GET /api/profile/me 200 in 11ms
+ ✓ Compiled /api/notifications in 102ms (1442 modules)
+ GET /api/notifications?user_id=10&status=unread 200 in 139ms
+ GET /api/quotes/QTE-20250703-0018 200 in 872ms
+[?25h

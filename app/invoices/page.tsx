@@ -22,6 +22,10 @@ import {
   Filter,
   Loader2,
   Eye,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react"
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
@@ -154,98 +158,92 @@ export default function InvoicesPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [summaryData, setSummaryData] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalInvoices, setTotalInvoices] = useState(0)
+  const itemsPerPage = 10
 
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
   
-  // Load invoices on component mount
+  // Load invoices data
+  const loadData = async () => {
+    if (!user?.id) {
+      setIsLoading(false)
+      setInvoices([])
+      setSummaryData(null)
+      setTotalInvoices(0)
+      return
+    }
+    setIsLoading(true)
+    try {
+      setError(null)
+      
+      const [invoicesResult, summaryData] = await Promise.all([
+        getInvoices(user.id, statusFilter !== "all" ? statusFilter : undefined, {
+          limit: itemsPerPage,
+          offset: (currentPage - 1) * itemsPerPage,
+          search: searchTerm
+        }),
+        getInvoiceSummary(user.id)
+      ])
+      
+      setInvoices(invoicesResult.invoices)
+      setTotalInvoices(invoicesResult.total)
+      setSummaryData(summaryData)
+    } catch (err) {
+      console.error('Error loading invoices:', err)
+      setError('Failed to load invoices. Please try again.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
   useEffect(() => {
-    const loadInvoices = async () => {
-      if (!user?.id) {
-        setIsLoading(false)
-        setInvoices([])
-        setSummaryData(null)
-        return
-      }
-      try {
-        setIsLoading(true)
-        setError(null)
-        
-        // Load invoices and summary data
-        const [invoicesData, summary] = await Promise.all([
-          getInvoices(user.id),
-          getInvoiceSummary(user.id)
-        ])
-        
-        setInvoices(invoicesData)
-        setSummaryData(summary)
-      } catch (err) {
-        console.error('Error loading invoices:', err)
-        setError('Failed to load invoices. Please try again.')
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    
     if (!isAuthLoading) {
-      loadInvoices()
+      loadData()
     }
-  }, [user, isAuthLoading])
+  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
 
-  // Enhanced search and filtering with useMemo for performance
-  const filteredInvoices = useMemo(() => {
-    const displayInvoices = invoices.map(formatInvoiceForDisplay)
-    let filtered = displayInvoices
+  // Pagination calculations
+  const totalPages = Math.ceil(totalInvoices / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const displayedInvoices = invoices.map(formatInvoiceForDisplay) // API handles pagination and filtering
 
-    // Apply search filter
-    if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase()
-      filtered = filtered.filter((invoice) => {
-        const searchableText = [
-          invoice.id,
-          invoice.orderId,
-          invoice.vehicleVin,
-          invoice.vehicleInfo,
-          invoice.route,
-          invoice.statusLabel,
-          invoice.amount.toString(),
-        ]
-          .join(" ")
-          .toLowerCase()
+  const handleSearch = (term: string) => {
+    setSearchTerm(term)
+    setCurrentPage(1) // Reset to first page when searching
+  }
 
-        return searchableText.includes(searchLower)
-      })
+  const handleStatusFilter = (status: string) => {
+    setStatusFilter(status)
+    setCurrentPage(1) // Reset to first page when filtering
+  }
+
+  const clearSearch = () => {
+    setSearchTerm("")
+    setStatusFilter("all")
+    setCurrentPage(1) // Reset to first page when clearing
+  }
+
+  // Pagination handlers
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+  }
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
     }
+  }
 
-    // Apply status filter
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((invoice) => invoice.status === statusFilter)
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
     }
-
-    // Apply date range filter
-    if (dateRange.from || dateRange.to) {
-      filtered = filtered.filter((invoice) => {
-        const invoiceDate = new Date(invoice.issuedDate)
-        invoiceDate.setHours(0, 0, 0, 0)
-
-        if (dateRange.from) {
-          const fromDate = new Date(dateRange.from)
-          fromDate.setHours(0, 0, 0, 0)
-          if (invoiceDate < fromDate) return false
-        }
-
-        if (dateRange.to) {
-          const toDate = new Date(dateRange.to)
-          toDate.setHours(23, 59, 59, 999)
-          if (invoiceDate > toDate) return false
-        }
-
-        return true
-      })
-    }
-
-    return filtered
-  }, [invoices, searchTerm, statusFilter, dateRange])
+  }
 
   // Calculate status counts for tabs
   const statusCounts = useMemo(() => {
@@ -291,21 +289,21 @@ export default function InvoicesPage() {
     }
     
     // Fallback to calculated stats from filtered results
-    const totalOutstanding = filteredInvoices
+    const totalOutstanding = displayedInvoices
       .filter((inv) => inv.status === "unpaid" || inv.status === "overdue")
       .reduce((sum, inv) => sum + inv.amount, 0)
 
-    const paidThisMonth = filteredInvoices
+    const paidThisMonth = displayedInvoices
       .filter((inv) => inv.status === "paid")
       .reduce((sum, inv) => sum + inv.amount, 0)
 
-    const overdueAmount = filteredInvoices
+    const overdueAmount = displayedInvoices
       .filter((inv) => inv.status === "overdue")
       .reduce((sum, inv) => sum + inv.amount, 0)
 
-    const overdueCount = filteredInvoices.filter((inv) => inv.status === "overdue").length
-    const unpaidCount = filteredInvoices.filter((inv) => inv.status === "unpaid" || inv.status === "overdue").length
-    const paidCount = filteredInvoices.filter((inv) => inv.status === "paid").length
+    const overdueCount = displayedInvoices.filter((inv) => inv.status === "overdue").length
+    const unpaidCount = displayedInvoices.filter((inv) => inv.status === "unpaid" || inv.status === "overdue").length
+    const paidCount = displayedInvoices.filter((inv) => inv.status === "paid").length
 
     return [
       {
@@ -333,21 +331,14 @@ export default function InvoicesPage() {
         bgColor: "bg-red-50",
       },
     ]
-  }, [filteredInvoices, summaryData])
-
-  const handleSearch = (term: string) => {
-    setSearchTerm(term)
-  }
-
-  const handleStatusFilter = (status: string) => {
-    setStatusFilter(status)
-  }
+  }, [displayedInvoices, summaryData])
 
   const clearFilters = () => {
     setSearchTerm("")
     setStatusFilter("all")
     setDateRange({ from: undefined, to: undefined })
     setSelectedDatePreset("")
+    setCurrentPage(1) // Reset to first page when clearing filters
   }
 
   const handleInvoiceClick = (invoiceId: string) => {
@@ -570,7 +561,7 @@ export default function InvoicesPage() {
             {/* Filter Summary */}
             {(searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to) && (
               <div className="mt-3 text-sm text-gray-600">
-                Showing {filteredInvoices.length} of {invoices.length} invoices
+                Showing {Math.min(itemsPerPage, totalInvoices)} of {totalInvoices} invoices
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
                 {(dateRange.from || dateRange.to) && ` in selected date range`}
@@ -583,7 +574,7 @@ export default function InvoicesPage() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Invoices ({filteredInvoices.length})</span>
+              <span>Invoices ({totalInvoices})</span>
               <Dialog open={isDateRangeModalOpen} onOpenChange={setIsDateRangeModalOpen}>
                 <DialogTrigger asChild>
                   <Button variant="outline" size="sm" onClick={openDateRangeModal}>
@@ -691,7 +682,7 @@ export default function InvoicesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {filteredInvoices.map((invoice) => (
+                  {displayedInvoices.map((invoice) => (
                     <tr key={invoice.id} className="hover:bg-gray-50">
                       <td className="py-4 px-6">
                         <div>
@@ -791,7 +782,7 @@ export default function InvoicesPage() {
         </Card>
 
         {/* Empty State */}
-        {filteredInvoices.length === 0 && (
+        {displayedInvoices.length === 0 && (
           <Card className="card">
             <CardContent className="text-center py-12">
               <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -813,13 +804,100 @@ export default function InvoicesPage() {
         </>
         )}
 
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <Card className="card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-gray-700">
+                  Showing {startIndex + 1} to {Math.min(endIndex, totalInvoices)} of {totalInvoices} results
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  {/* First Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(1)}
+                    disabled={currentPage === 1}
+                    className="p-2"
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Previous Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePreviousPage}
+                    disabled={currentPage === 1}
+                    className="p-2"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Page Numbers */}
+                  <div className="flex items-center space-x-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNumber;
+                      if (totalPages <= 5) {
+                        pageNumber = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNumber = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNumber = totalPages - 4 + i;
+                      } else {
+                        pageNumber = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNumber}
+                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNumber)}
+                          className="min-w-[40px]"
+                        >
+                          {pageNumber}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Next Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                    className="p-2"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Last Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="p-2"
+                  >
+                    <ChevronsRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Bulk Actions Footer */}
-        {filteredInvoices.length > 0 && (
+        {displayedInvoices.length > 0 && (
           <Card className="card">
             <CardContent className="p-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm text-gray-600 mb-3 sm:mb-0">
-                  Showing {filteredInvoices.length} of {invoices.length} invoices
+                  Showing {Math.min(itemsPerPage, totalInvoices)} of {totalInvoices} invoices
                   {(dateRange.from || dateRange.to) && <span className="ml-2 text-blue-600">• Date filtered</span>}
                 </div>
                 <div className="flex space-x-3">

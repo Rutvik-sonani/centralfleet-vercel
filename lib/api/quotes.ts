@@ -217,11 +217,32 @@ export async function createQuote(data: QuoteFormData): Promise<Quote | null> {
   }
 }
 
-export async function getQuotes(userId: number, status?: string): Promise<Quote[]> {
+export async function getQuotes(
+  userId: number, 
+  status?: string,
+  options?: {
+    limit?: number
+    offset?: number
+    search?: string
+  }
+): Promise<{ quotes: Quote[]; total: number }> {
   try {
     const params = new URLSearchParams({ user_id: userId.toString() })
+    
     if (status && status !== 'all') {
       params.append('status', status)
+    }
+    
+    if (options?.limit) {
+      params.append('limit', options.limit.toString())
+    }
+    
+    if (options?.offset) {
+      params.append('offset', options.offset.toString())
+    }
+    
+    if (options?.search) {
+      params.append('search', options.search)
     }
     
     const response = await fetch(`/api/quotes?${params}`)
@@ -229,13 +250,16 @@ export async function getQuotes(userId: number, status?: string): Promise<Quote[
     
     if (!response.ok) {
       console.error('Failed to get quotes:', result.error)
-      return []
+      return { quotes: [], total: 0 }
     }
     
-    return result.quotes
+    return {
+      quotes: result.quotes || [],
+      total: result.total || result.quotes?.length || 0
+    }
   } catch (error) {
     console.error('Error getting quotes:', error)
-    return []
+    return { quotes: [], total: 0 }
   }
 }
 

@@ -188,7 +188,15 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
   }
 }
 
-export async function getInvoicesByUserId(userId: number, status?: string): Promise<Invoice[]> {
+export async function getInvoicesByUserId(
+  userId: number, 
+  status?: string,
+  options?: {
+    limit?: number
+    offset?: number
+    search?: string
+  }
+): Promise<{ invoices: Invoice[]; total: number }> {
   try {
     const whereClause: Prisma.InvoiceWhereInput = {
       userId
@@ -197,6 +205,25 @@ export async function getInvoicesByUserId(userId: number, status?: string): Prom
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
     }
+    
+    // Add search functionality
+    if (options?.search) {
+      whereClause.OR = [
+        { invoiceId: { contains: options.search, mode: 'insensitive' } },
+        { paymentMethod: { contains: options.search, mode: 'insensitive' } },
+        { paymentReference: { contains: options.search, mode: 'insensitive' } },
+        { order: { orderId: { contains: options.search, mode: 'insensitive' } } },
+        { order: { vehicle: { vin: { contains: options.search, mode: 'insensitive' } } } },
+        { order: { vehicle: { make: { contains: options.search, mode: 'insensitive' } } } },
+        { order: { vehicle: { model: { contains: options.search, mode: 'insensitive' } } } },
+        { order: { quote: { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } } } },
+        { order: { quote: { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } } } },
+        { order: { quote: { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } } } }
+      ]
+    }
+    
+    // Get total count for pagination
+    const total = await prisma.invoice.count({ where: whereClause })
     
     const invoices = await prisma.invoice.findMany({
       where: whereClause,
@@ -215,13 +242,18 @@ export async function getInvoicesByUserId(userId: number, status?: string): Prom
       },
       orderBy: {
         createdAt: 'desc'
-      }
+      },
+      take: options?.limit,
+      skip: options?.offset
     })
     
-    return invoices.map(transformInvoice)
+    return {
+      invoices: invoices.map(transformInvoice),
+      total
+    }
   } catch (error) {
     console.error('Error getting invoices by user ID:', error)
-    return []
+    return { invoices: [], total: 0 }
   }
 }
 
@@ -338,6 +370,58 @@ export async function updateInvoiceStatus(
       where: { id },
       data: updateData
     })
+
+    // Create notification for invoice status change
+    try {
+      const invoiceForNotification = await getInvoiceById(id)
+      if (invoiceForNotification) {
+        const { createPaymentNotification, createReminderNotification } = await import('./notifications')
+        
+        const statusMessages = {
+          'paid': `Payment for invoice ${invoiceForNotification.invoiceId} has been received and processed`,
+          'processing': `Payment for invoice ${invoiceForNotification.invoiceId} is being processed`,
+          'overdue': `Invoice ${invoiceForNotification.invoiceId} is now overdue. Please make payment as soon as possible`,
+          'cancelled': `Invoice ${invoiceForNotification.invoiceId} has been cancelled`
+        }
+        
+        const isImportant = ['paid', 'overdue'].includes(status.toLowerCase())
+        
+        if (status.toLowerCase() === 'paid') {
+          await createPaymentNotification(
+            invoiceForNotification.userId,
+            invoiceForNotification.orderId?.toString() || '',
+            invoiceForNotification.invoiceId,
+            'Payment Received',
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages],
+            isImportant
+          )
+        } else if (status.toLowerCase() === 'overdue') {
+          await createReminderNotification(
+            invoiceForNotification.userId,
+            'Payment Overdue',
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages],
+            undefined,
+            invoiceForNotification.invoiceId,
+            isImportant
+          )
+        } else {
+          // For other status changes, create a system notification
+          const { createSystemNotification } = await import('./notifications')
+          await createSystemNotification(
+            invoiceForNotification.userId,
+            'Invoice Update',
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
+            `Invoice ${invoiceForNotification.invoiceId} status has been updated to ${status}`,
+            `/invoices/${invoiceForNotification.invoiceId}`,
+            isImportant
+          )
+        }
+        
+        console.log(`✅ Notification created for invoice ${invoiceForNotification.invoiceId} status: ${status}`)
+      }
+    } catch (notifError) {
+      console.error('Error creating invoice status notification:', notifError)
+    }
     
     return await getInvoiceById(id)
   } catch (error) {

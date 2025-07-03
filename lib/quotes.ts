@@ -174,7 +174,15 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
   }
 }
 
-export async function getQuotesByUserId(userId: number, status?: string): Promise<Quote[]> {
+export async function getQuotesByUserId(
+  userId: number, 
+  status?: string,
+  options?: {
+    limit?: number
+    offset?: number
+    search?: string
+  }
+): Promise<{ quotes: Quote[]; total: number }> {
   try {
     const whereClause: Prisma.QuoteWhereInput = {
       userId
@@ -184,6 +192,25 @@ export async function getQuotesByUserId(userId: number, status?: string): Promis
       whereClause.status = status.toUpperCase() as any
     }
     
+    // Add search functionality
+    if (options?.search) {
+      whereClause.OR = [
+        { quoteId: { contains: options.search, mode: 'insensitive' } },
+        { pickupAddress: { contains: options.search, mode: 'insensitive' } },
+        { pickupCity: { contains: options.search, mode: 'insensitive' } },
+        { pickupState: { contains: options.search, mode: 'insensitive' } },
+        { deliveryAddress: { contains: options.search, mode: 'insensitive' } },
+        { deliveryCity: { contains: options.search, mode: 'insensitive' } },
+        { deliveryState: { contains: options.search, mode: 'insensitive' } },
+        { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } },
+        { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } },
+        { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } }
+      ]
+    }
+    
+    // Get total count for pagination
+    const total = await prisma.quote.count({ where: whereClause })
+    
     const quotes = await prisma.quote.findMany({
       where: whereClause,
       include: {
@@ -192,13 +219,18 @@ export async function getQuotesByUserId(userId: number, status?: string): Promis
       },
       orderBy: {
         createdAt: 'desc'
-      }
+      },
+      take: options?.limit,
+      skip: options?.offset
     })
     
-    return quotes.map(transformQuote)
+    return {
+      quotes: quotes.map(transformQuote),
+      total
+    }
   } catch (error) {
     console.error('Error getting quotes by user ID:', error)
-    return []
+    return { quotes: [], total: 0 }
   }
 }
 
@@ -569,6 +601,42 @@ export async function updateQuoteStatus(
       
       return updatedQuote
     })
+
+    // Create notification for status change (outside transaction to avoid issues)
+    try {
+      const quote = result
+      const { createQuoteNotification, createOrderUpdateNotification } = await import('./notifications')
+      
+      if (status === 'accepted') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Accepted',
+          `Your quote ${quote.quoteId} has been accepted and orders are being processed`,
+          true
+        )
+      } else if (status === 'rejected') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Rejected',
+          `Your quote ${quote.quoteId} has been rejected. Please contact us for more information`,
+          false
+        )
+      } else if (status === 'sent') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Available',
+          `Your quote ${quote.quoteId} is ready for review`,
+          true
+        )
+      }
+      
+      console.log(`✅ Notification created for quote ${quote.quoteId} status: ${status}`)
+    } catch (notifError) {
+      console.error('Error creating quote status notification:', notifError)
+    }
     
     return await getQuoteById(id)
   } catch (error) {

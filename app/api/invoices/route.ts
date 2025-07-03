@@ -7,6 +7,9 @@ export async function GET(request: NextRequest) {
     const userIdParam = searchParams.get('user_id')
     const status = searchParams.get('status')
     const summary = searchParams.get('summary')
+    const limit = searchParams.get('limit')
+    const offset = searchParams.get('offset')
+    const search = searchParams.get('search')
 
     if (!userIdParam) {
       return NextResponse.json(
@@ -32,12 +35,21 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    // Get invoices
-    const invoices = await getInvoicesByUserId(userIdNum, status || undefined)
+    // Parse pagination parameters
+    const limitNum = limit ? parseInt(limit) : undefined
+    const offsetNum = offset ? parseInt(offset) : undefined
+
+    // Get invoices with pagination
+    const result = await getInvoicesByUserId(userIdNum, status || undefined, {
+      limit: limitNum,
+      offset: offsetNum,
+      search: search || undefined
+    })
 
     return NextResponse.json({
       success: true,
-      invoices
+      invoices: result.invoices,
+      total: result.total
     })
   } catch (error) {
     console.error('Get invoices error:', error)

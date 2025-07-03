@@ -21,6 +21,10 @@ import {
   DollarSign,
   FileText,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
@@ -253,52 +257,88 @@ export default function QuotesPage() {
   const [statusFilter, setStatusFilter] = useState("all")
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalQuotes, setTotalQuotes] = useState(0)
+  const itemsPerPage = 10
+  
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
 
-  // Load quotes from API
+  // Load quotes data
+  const loadData = async () => {
+    if (!user?.id) {
+      setLoading(false)
+      setQuotes([])
+      setTotalQuotes(0)
+      return
+    }
+    setLoading(true)
+    try {
+      const result = await getQuotes(user.id, mapUIStatusToBackend(statusFilter), {
+        limit: itemsPerPage,
+        offset: (currentPage - 1) * itemsPerPage,
+        search: searchTerm
+      })
+      
+      const transformedQuotes = result.quotes.map(transformQuoteForUI)
+      setQuotes(transformedQuotes)
+      setTotalQuotes(result.total)
+    } catch (error) {
+      console.error('Failed to load quotes:', error)
+      // Fallback to sample data on error
+      setQuotes(sampleQuotes)
+      setTotalQuotes(sampleQuotes.length)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
-    const loadQuotes = async () => {
-      if (!user?.id) {
-        setLoading(false)
-        setQuotes([])
-        return
-      }
-      try {
-        setLoading(true)
-        const backendQuotes = await getQuotes(user.id, mapUIStatusToBackend(statusFilter))
-        const transformedQuotes = backendQuotes.map(transformQuoteForUI)
-        setQuotes(transformedQuotes)
-      } catch (error) {
-        console.error('Failed to load quotes:', error)
-        // Fallback to sample data on error
-        setQuotes(sampleQuotes)
-      } finally {
-        setLoading(false)
-      }
-    }
-
     if (!isAuthLoading) {
-      loadQuotes()
+      loadData()
     }
-  }, [statusFilter, user, isAuthLoading])
+  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
 
-  const filteredQuotes = quotes.filter((quote) => {
-    const matchesSearch =
-      searchTerm === "" ||
-      quote.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      quote.route.from.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      quote.route.to.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      quote.vehicles.some(
-        (v) =>
-          `${v.year} ${v.make} ${v.model}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          v.vin.toLowerCase().includes(searchTerm.toLowerCase()),
-      )
+  // Pagination calculations
+  const totalPages = Math.ceil(totalQuotes / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const displayedQuotes = quotes // API handles pagination and filtering
 
-    const matchesStatus = statusFilter === "all" || quote.status === statusFilter
+  const handleSearch = (term: string) => {
+    setSearchTerm(term)
+    setCurrentPage(1) // Reset to first page when searching
+  }
 
-    return matchesSearch && matchesStatus
-  })
+  const handleStatusFilter = (status: string) => {
+    setStatusFilter(status)
+    setCurrentPage(1) // Reset to first page when filtering
+  }
+
+  const clearSearch = () => {
+    setSearchTerm("")
+    setStatusFilter("all")
+    setCurrentPage(1) // Reset to first page when clearing
+  }
+
+  // Pagination handlers
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+  }
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
+  }
 
   const handleViewQuote = (quote: Quote) => {
     router.push(`/quotes/${quote.id}`)
@@ -306,14 +346,6 @@ export default function QuotesPage() {
 
   const handleRequestNewQuote = () => {
     window.location.href = "/quote-request"
-  }
-
-  const handleSearch = (term: string) => {
-    setSearchTerm(term)
-  }
-
-  const handleStatusFilter = (status: string) => {
-    setStatusFilter(status)
   }
 
   // Map frontend status to backend status for API calls
@@ -326,11 +358,6 @@ export default function QuotesPage() {
       'quote_rejected': 'rejected'
     }
     return mapping[uiStatus] || uiStatus
-  }
-
-  const clearSearch = () => {
-    setSearchTerm("")
-    setStatusFilter("all")
   }
 
   const getStatusColor = (status: string) => {
@@ -528,7 +555,7 @@ export default function QuotesPage() {
             {/* Filter Summary */}
             {(searchTerm || statusFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
-                Showing {filteredQuotes.length} of {quotes.length} quotes
+                Showing {Math.min(itemsPerPage, totalQuotes)} of {totalQuotes} quotes
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
               </div>
@@ -540,7 +567,7 @@ export default function QuotesPage() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Quotes ({filteredQuotes.length})</span>
+              <span>Quotes ({totalQuotes})</span>
               <Button variant="outline" size="sm">
                 <Filter className="h-4 w-4 mr-2" />
                 More Filters
@@ -617,7 +644,7 @@ export default function QuotesPage() {
                         </td>
                       </tr>
                     ))
-                  ) : filteredQuotes.map((quote) => (
+                  ) : displayedQuotes.map((quote) => (
                     <tr
                       key={quote.id}
                       className="hover:bg-gray-50 cursor-pointer h-16"
@@ -701,7 +728,7 @@ export default function QuotesPage() {
                       </td>
                     </tr>
                   ))}
-                  {!loading && filteredQuotes.length === 0 && quotes.length > 0 && (
+                  {!loading && displayedQuotes.length === 0 && quotes.length > 0 && (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-gray-500">
                         No quotes match your current filters
@@ -738,6 +765,93 @@ export default function QuotesPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <Card className="card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-gray-700">
+                  Showing {startIndex + 1} to {Math.min(endIndex, totalQuotes)} of {totalQuotes} results
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  {/* First Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(1)}
+                    disabled={currentPage === 1}
+                    className="p-2"
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Previous Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePreviousPage}
+                    disabled={currentPage === 1}
+                    className="p-2"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Page Numbers */}
+                  <div className="flex items-center space-x-1">
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNumber;
+                      if (totalPages <= 5) {
+                        pageNumber = i + 1;
+                      } else if (currentPage <= 3) {
+                        pageNumber = i + 1;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNumber = totalPages - 4 + i;
+                      } else {
+                        pageNumber = currentPage - 2 + i;
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNumber}
+                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNumber)}
+                          className="min-w-[40px]"
+                        >
+                          {pageNumber}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Next Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                    className="p-2"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  
+                  {/* Last Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="p-2"
+                  >
+                    <ChevronsRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Quote Details Modal */}

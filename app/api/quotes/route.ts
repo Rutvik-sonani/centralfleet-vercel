@@ -111,6 +111,9 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('user_id')
     const status = searchParams.get('status')
     const summary = searchParams.get('summary')
+    const limit = searchParams.get('limit')
+    const offset = searchParams.get('offset')
+    const search = searchParams.get('search')
     
     if (!userId) {
       return NextResponse.json(
@@ -135,11 +138,20 @@ export async function GET(request: NextRequest) {
       })
     }
     
-    const quotes = await getQuotesByUserId(userIdNum, status || undefined)
+    // Parse pagination parameters
+    const limitNum = limit ? parseInt(limit) : undefined
+    const offsetNum = offset ? parseInt(offset) : undefined
+    
+    const result = await getQuotesByUserId(userIdNum, status || undefined, {
+      limit: limitNum,
+      offset: offsetNum,
+      search: search || undefined
+    })
     
     return NextResponse.json({
       success: true,
-      quotes
+      quotes: result.quotes,
+      total: result.total
     })
   } catch (error) {
     console.error('Get quotes error:', error)

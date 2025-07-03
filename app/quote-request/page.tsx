@@ -36,6 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createQuote } from "@/lib/api/quotes"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 
 // Types
 interface Vehicle {
@@ -829,17 +830,15 @@ export default function QuoteRequestPage() {
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="md:col-span-2">
-                          <Label htmlFor="pickupAddress" className="text-sm font-medium text-gray-700">
-                            Pickup Address *
-                          </Label>
-                          <Input
+                          <GoogleMapsAutocomplete
                             id="pickupAddress"
+                            label="Pickup Address"
                             placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
                             value={standardFormData.pickupAddress}
-                            onChange={(e) => updateStandardFormData("pickupAddress", e.target.value)}
-                            className={`mt-1 ${errors.pickupAddress ? "border-red-500" : ""}`}
+                            onChange={(value) => updateStandardFormData("pickupAddress", value)}
+                            error={errors.pickupAddress}
+                            required={true}
                           />
-                          {errors.pickupAddress && <p className="text-red-500 text-xs mt-1">{errors.pickupAddress}</p>}
                         </div>
 
                         <div>
@@ -911,20 +910,16 @@ export default function QuoteRequestPage() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="md:col-span-2">
-                          <Label htmlFor="deliveryAddress" className="text-sm font-medium text-gray-700">
-                            Delivery Address *
-                          </Label>
-                          <Input
+                          <GoogleMapsAutocomplete
                             id="deliveryAddress"
+                            label="Delivery Address"
                             placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
                             value={standardFormData.deliveryAddress}
-                            onChange={(e) => updateStandardFormData("deliveryAddress", e.target.value)}
-                            className={`mt-1 ${errors.deliveryAddress ? "border-red-500" : ""}`}
+                            onChange={(value) => updateStandardFormData("deliveryAddress", value)}
+                            error={errors.deliveryAddress}
                             disabled={standardFormData.useRegisteredAddress}
+                            required={true}
                           />
-                          {errors.deliveryAddress && (
-                            <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress}</p>
-                          )}
                         </div>
 
                         <div>
