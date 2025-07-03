@@ -33,6 +33,9 @@ import {
   Calendar,
 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { createQuote } from "@/lib/api/quotes"
+import { useRouter } from "next/navigation"
+import { useAuth } from "@/contexts/auth-context"
 
 // Types
 interface Vehicle {
@@ -166,6 +169,9 @@ const initialStandardFormData: StandardFormData = {
 }
 
 export default function QuoteRequestPage() {
+  const router = useRouter()
+  const { user, isLoading: isAuthLoading } = useAuth()
+  
   // Main state
   const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
 
@@ -374,21 +380,129 @@ export default function QuoteRequestPage() {
     }
   }
 
+  // Helper function to parse address into components
+  const parseAddress = (fullAddress: string) => {
+    // More robust address parsing with better fallbacks
+    const parts = fullAddress.split(',').map(part => part.trim())
+    
+    // Try different parsing strategies
+    if (parts.length >= 3) {
+      // Look for patterns like "City, State ZIP" or "City, State, ZIP"
+      const lastPart = parts[parts.length - 1]
+      const secondLastPart = parts[parts.length - 2]
+      
+      // Check if last part looks like a ZIP code (numbers/letters)
+      const zipMatch = lastPart.match(/[\w\d\s-]+$/)
+      if (zipMatch) {
+        const zip = zipMatch[0].trim()
+        const state = secondLastPart || 'Unknown'
+        const city = parts.length >= 3 ? parts[parts.length - 3] : (parts.length >= 2 ? parts[0] : 'Unknown')
+        const address = parts.slice(0, -2).join(', ') || fullAddress
+        
+        return { 
+          address: address || fullAddress, 
+          city: city || 'Unknown', 
+          state: state || 'Unknown', 
+          zip: zip || '00000' 
+        }
+      }
+    }
+    
+    // If we have at least 2 parts, try simpler parsing
+    if (parts.length >= 2) {
+      const city = parts[0] || 'Unknown'
+      const state = parts[1] || 'Unknown'
+      const zip = parts[2] || '00000'
+      
+      return {
+        address: fullAddress,
+        city,
+        state,
+        zip
+      }
+    }
+    
+    // Final fallback - use the address as-is with generic location info
+    return {
+      address: fullAddress,
+      city: 'To be confirmed',
+      state: 'To be confirmed', 
+      zip: '00000'
+    }
+  }
+
   const handleStandardSubmit = async () => {
     if (!validateStep(4)) return
+    if (!user?.id) {
+      setErrors({ submit: 'User not logged in. Please log in to create a quote.' });
+      return;
+    }
 
     setIsSubmitting(true)
 
-    setTimeout(() => {
-      const newQuoteId = `QR-2025-${String(Math.floor(Math.random() * 999999)).padStart(6, "0")}`
-      setQuoteRequestId(newQuoteId)
-      setIsSubmitting(false)
-      setIsSubmitted(true)
+    try {
+      // Parse addresses - with better fallbacks for international addresses
+      const pickup = parseAddress(standardFormData.pickupAddress)
+      const delivery = parseAddress(standardFormData.deliveryAddress)
+      
+      // For debugging: log the parsed addresses
+      console.log('Parsed pickup address:', pickup)
+      console.log('Parsed delivery address:', delivery)
 
-      setTimeout(() => {
-        window.location.href = "/orders"
-      }, 3000)
-    }, 2000)
+      // Transform form data to API format
+      const quoteData = {
+        pickup_address: pickup.address,
+        pickup_city: pickup.city,
+        pickup_state: pickup.state,
+        pickup_zip: pickup.zip,
+        pickup_contact_name: standardFormData.pickupContactName || undefined,
+        pickup_contact_phone: standardFormData.pickupContactPhone || undefined,
+        
+        delivery_address: delivery.address,
+        delivery_city: delivery.city,
+        delivery_state: delivery.state,
+        delivery_zip: delivery.zip,
+        delivery_contact_name: standardFormData.deliveryContactName || undefined,
+        delivery_contact_phone: standardFormData.deliveryContactPhone || undefined,
+        
+        special_instructions: standardFormData.specialInstructions || undefined,
+        
+        vehicles: standardFormData.vehicles
+          .filter(v => v.year && v.make && v.model) // Only include complete vehicles
+          .map(v => ({
+            vin: v.vin || undefined,
+            year: parseInt(v.year!),
+            make: v.make!,
+            model: v.model!,
+            condition: v.condition as 'running' | 'non-running',
+            transport_type: v.transportType as 'open' | 'enclosed'
+          }))
+      }
+
+      // Debug: Log the data being sent
+      console.log('Creating quote with data:', quoteData)
+      
+      const result = await createQuote(quoteData)
+      
+      if (result) {
+        setQuoteRequestId(result.quote_id)
+        setIsSubmitted(true)
+        
+        // Navigate to quotes page after showing success message
+        setTimeout(() => {
+          router.push('/quotes')
+        }, 3000)
+      } else {
+        // Handle API error
+        console.error('Quote creation failed - no result returned')
+        setErrors({ submit: 'Failed to create quote. Please check all required fields and try again.' })
+      }
+    } catch (error) {
+      console.error('Error creating quote:', error)
+      setErrors({ submit: `Error creating quote: ${error.message || 'Please try again.'}` })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   // Bulk Upload Functions

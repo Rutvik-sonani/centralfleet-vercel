@@ -1,0 +1,442 @@
+import { prisma } from '../prisma'
+import { Prisma } from '@prisma/client'
+import { Invoice, getInvoiceById } from '../invoices'
+
+export interface AdminInvoiceFilters {
+  status?: string
+  search?: string
+  start_date?: string
+  end_date?: string
+  limit?: number
+  offset?: number
+  sort_by?: string
+  sort_order?: string
+}
+
+export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise<{ invoices: Invoice[], total: number }> {
+  try {
+    const {
+      status,
+      search,
+      start_date,
+      end_date,
+      limit = 20,
+      offset = 0,
+      sort_by = 'created_at',
+      sort_order = 'desc'
+    } = filters
+
+    // Build where clause
+    const whereClause: Prisma.InvoiceWhereInput = {}
+
+    // Status filter
+    if (status && status !== 'all') {
+      whereClause.status = status.toUpperCase() as any
+    }
+
+    // Date range filter
+    if (start_date || end_date) {
+      whereClause.issueDate = {}
+      if (start_date) {
+        whereClause.issueDate.gte = new Date(start_date)
+      }
+      if (end_date) {
+        whereClause.issueDate.lte = new Date(end_date)
+      }
+    }
+
+    // Search filter
+    if (search) {
+      whereClause.OR = [
+        { invoiceId: { contains: search, mode: 'insensitive' } },
+        { order: { orderId: { contains: search, mode: 'insensitive' } } },
+        { user: { firstName: { contains: search, mode: 'insensitive' } } },
+        { user: { lastName: { contains: search, mode: 'insensitive' } } },
+        { user: { email: { contains: search, mode: 'insensitive' } } },
+        { user: { company: { contains: search, mode: 'insensitive' } } },
+        { paymentReference: { contains: search, mode: 'insensitive' } }
+      ]
+    }
+
+    // Build order by clause
+    const orderBy: Prisma.InvoiceOrderByWithRelationInput = {}
+    switch (sort_by) {
+      case 'invoice_id':
+        orderBy.invoiceId = sort_order as 'asc' | 'desc'
+        break
+      case 'status':
+        orderBy.status = sort_order as 'asc' | 'desc'
+        break
+      case 'issue_date':
+        orderBy.issueDate = sort_order as 'asc' | 'desc'
+        break
+      case 'due_date':
+        orderBy.dueDate = sort_order as 'asc' | 'desc'
+        break
+      case 'total_amount':
+        orderBy.totalAmount = sort_order as 'asc' | 'desc'
+        break
+      default:
+        orderBy.createdAt = sort_order as 'asc' | 'desc'
+    }
+
+    // Get invoices and total count
+    const [invoices, total] = await Promise.all([
+      prisma.invoice.findMany({
+        where: whereClause,
+        include: {
+          lineItems: true,
+          order: {
+            include: {
+              quote: {
+                include: {
+                  vehicles: true
+                }
+              }
+            }
+          },
+          user: true
+        },
+        orderBy,
+        take: limit,
+        skip: offset
+      }),
+      prisma.invoice.count({ where: whereClause })
+    ])
+
+    return {
+      invoices: invoices.map((invoice: any) => {
+        const transformed = transformInvoiceLocal(invoice)
+        // Add customer information
+        transformed.customer = {
+          id: invoice.user.id,
+          first_name: invoice.user.firstName,
+          last_name: invoice.user.lastName,
+          email: invoice.user.email,
+          company: invoice.user.company
+        }
+        return transformed
+      }),
+      total
+    }
+  } catch (error) {
+    console.error('Error getting all invoices:', error)
+    return { invoices: [], total: 0 }
+  }
+}
+
+export async function getInvoiceStats() {
+  try {
+    const [
+      totalInvoices,
+      unpaidInvoices,
+      paidInvoices,
+      overdueInvoices,
+      processingInvoices,
+      cancelledInvoices,
+      thisMonthInvoices,
+      totalRevenueResult,
+      unpaidAmountResult,
+      thisMonthRevenueResult
+    ] = await Promise.all([
+      prisma.invoice.count(),
+      prisma.invoice.count({ where: { status: 'UNPAID' } }),
+      prisma.invoice.count({ where: { status: 'PAID' } }),
+      prisma.invoice.count({ where: { status: 'OVERDUE' } }),
+      prisma.invoice.count({ where: { status: 'PROCESSING' } }),
+      prisma.invoice.count({ where: { status: 'CANCELLED' } }),
+      prisma.invoice.count({
+        where: {
+          createdAt: {
+            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+          }
+        }
+      }),
+      prisma.invoice.aggregate({
+        _sum: { totalAmount: true }
+      }),
+      prisma.invoice.aggregate({
+        where: { status: { in: ['UNPAID', 'OVERDUE'] } },
+        _sum: { totalAmount: true }
+      }),
+      prisma.invoice.aggregate({
+        where: {
+          status: 'PAID',
+          paidDate: {
+            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+          }
+        },
+        _sum: { totalAmount: true }
+      })
+    ])
+
+    // Calculate collection rate
+    const collectionRate = totalInvoices > 0 ? Math.round((paidInvoices / totalInvoices) * 100) : 0
+
+    return {
+      total_invoices: totalInvoices,
+      unpaid_invoices: unpaidInvoices,
+      paid_invoices: paidInvoices,
+      overdue_invoices: overdueInvoices,
+      processing_invoices: processingInvoices,
+      cancelled_invoices: cancelledInvoices,
+      invoices_this_month: thisMonthInvoices,
+      total_revenue: totalRevenueResult._sum.totalAmount || 0,
+      unpaid_amount: unpaidAmountResult._sum.totalAmount || 0,
+      this_month_revenue: thisMonthRevenueResult._sum.totalAmount || 0,
+      collection_rate: collectionRate
+    }
+  } catch (error) {
+    console.error('Error getting invoice stats:', error)
+    return {
+      total_invoices: 0,
+      unpaid_invoices: 0,
+      paid_invoices: 0,
+      overdue_invoices: 0,
+      processing_invoices: 0,
+      cancelled_invoices: 0,
+      invoices_this_month: 0,
+      total_revenue: 0,
+      unpaid_amount: 0,
+      this_month_revenue: 0,
+      collection_rate: 0
+    }
+  }
+}
+
+export async function updateInvoiceStatus(
+  invoiceId: number,
+  status: string,
+  paymentData?: {
+    payment_method?: string
+    payment_reference?: string
+    paid_date?: string
+  }
+): Promise<Invoice | null> {
+  try {
+    const updateData: Prisma.InvoiceUpdateInput = {
+      status: status.toUpperCase() as any
+    }
+
+    // Add payment data if provided
+    if (paymentData) {
+      if (paymentData.payment_method) {
+        updateData.paymentMethod = paymentData.payment_method
+      }
+      if (paymentData.payment_reference) {
+        updateData.paymentReference = paymentData.payment_reference
+      }
+      if (paymentData.paid_date) {
+        updateData.paidDate = new Date(paymentData.paid_date)
+      } else if (status === 'paid') {
+        updateData.paidDate = new Date()
+      }
+    }
+
+    const updatedInvoice = await prisma.invoice.update({
+      where: { id: invoiceId },
+      data: updateData
+    })
+
+    return await getInvoiceById(invoiceId)
+  } catch (error) {
+    console.error('Error updating invoice status:', error)
+    return null
+  }
+}
+
+export async function bulkUpdateInvoiceStatus(
+  invoiceIds: number[],
+  status: string
+): Promise<number> {
+  try {
+    const result = await prisma.invoice.updateMany({
+      where: { id: { in: invoiceIds } },
+      data: { 
+        status: status.toUpperCase() as any,
+        ...(status === 'paid' ? { paidDate: new Date() } : {})
+      }
+    })
+
+    return result.count
+  } catch (error) {
+    console.error('Error bulk updating invoice status:', error)
+    return 0
+  }
+}
+
+export async function deleteInvoice(invoiceId: number): Promise<boolean> {
+  try {
+    await prisma.invoice.delete({
+      where: { id: invoiceId }
+    })
+    return true
+  } catch (error) {
+    console.error('Error deleting invoice:', error)
+    return false
+  }
+}
+
+export async function markOverdueInvoices(): Promise<number> {
+  try {
+    const today = new Date()
+    
+    const result = await prisma.invoice.updateMany({
+      where: {
+        status: 'UNPAID',
+        dueDate: {
+          lt: today
+        }
+      },
+      data: {
+        status: 'OVERDUE'
+      }
+    })
+
+    console.log(`Marked ${result.count} invoices as overdue`)
+    return result.count
+  } catch (error) {
+    console.error('Error marking overdue invoices:', error)
+    return 0
+  }
+}
+
+export async function getRevenueAnalytics(startDate: Date, endDate: Date) {
+  try {
+    const analytics = await prisma.invoice.groupBy({
+      by: ['status'],
+      where: {
+        issueDate: {
+          gte: startDate,
+          lte: endDate
+        }
+      },
+      _sum: {
+        totalAmount: true
+      },
+      _count: {
+        id: true
+      }
+    })
+
+    const result = {
+      total_revenue: 0,
+      paid_revenue: 0,
+      unpaid_revenue: 0,
+      overdue_revenue: 0,
+      total_count: 0,
+      paid_count: 0,
+      unpaid_count: 0,
+      overdue_count: 0
+    }
+
+    analytics.forEach(item => {
+      const amount = Number(item._sum.totalAmount || 0)
+      const count = item._count.id
+
+      result.total_revenue += amount
+      result.total_count += count
+
+      switch (item.status) {
+        case 'PAID':
+          result.paid_revenue = amount
+          result.paid_count = count
+          break
+        case 'UNPAID':
+          result.unpaid_revenue = amount
+          result.unpaid_count = count
+          break
+        case 'OVERDUE':
+          result.overdue_revenue = amount
+          result.overdue_count = count
+          break
+      }
+    })
+
+    return result
+  } catch (error) {
+    console.error('Error getting revenue analytics:', error)
+    return {
+      total_revenue: 0,
+      paid_revenue: 0,
+      unpaid_revenue: 0,
+      overdue_revenue: 0,
+      total_count: 0,
+      paid_count: 0,
+      unpaid_count: 0,
+      overdue_count: 0
+    }
+  }
+}
+
+// Helper function to export invoices data
+export async function exportInvoicesData(filters: AdminInvoiceFilters = {}) {
+  try {
+    const { invoices } = await getAllInvoices({ ...filters, limit: 10000, offset: 0 })
+    
+    return invoices.map(invoice => ({
+      invoice_id: invoice.invoiceId,
+      order_id: invoice.order?.orderId || '',
+      customer_name: invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : '',
+      customer_company: invoice.customer?.company || '',
+      customer_email: invoice.customer?.email || '',
+      status: invoice.status,
+      issue_date: invoice.issue_date,
+      due_date: invoice.due_date,
+      paid_date: invoice.paid_date || '',
+      subtotal: invoice.subtotal,
+      tax_rate: invoice.tax_rate,
+      tax_amount: invoice.tax_amount,
+      total_amount: invoice.total_amount,
+      payment_method: invoice.payment_method || '',
+      payment_reference: invoice.payment_reference || '',
+      created_at: invoice.created_at
+    }))
+  } catch (error) {
+    console.error('Error exporting invoices data:', error)
+    return []
+  }
+}
+
+// Helper function to transform Prisma invoice to legacy format (local copy)
+function transformInvoiceLocal(invoice: any): Invoice {
+  return {
+    ...invoice,
+    invoice_id: invoice.invoiceId,
+    order_id: invoice.orderId,
+    user_id: invoice.userId,
+    status: invoice.status.toLowerCase(),
+    issue_date: invoice.issueDate.toISOString(),
+    due_date: invoice.dueDate.toISOString(),
+    paid_date: invoice.paidDate?.toISOString(),
+    subtotal: invoice.subtotal.toNumber(),
+    tax_rate: invoice.taxRate.toNumber(),
+    tax_amount: invoice.taxAmount.toNumber(),
+    total_amount: invoice.totalAmount.toNumber(),
+    payment_method: invoice.paymentMethod,
+    payment_reference: invoice.paymentReference,
+    created_at: invoice.createdAt.toISOString(),
+    updated_at: invoice.updatedAt.toISOString(),
+    lineItems: invoice.lineItems?.map(transformInvoiceLineItemLocal),
+    order: invoice.order ? {
+      ...invoice.order,
+      order_id: invoice.order.orderId,
+      quote_id: invoice.order.quoteId,
+      user_id: invoice.order.userId,
+      status: invoice.order.status.toLowerCase(),
+      created_at: invoice.order.createdAt.toISOString(),
+      updated_at: invoice.order.updatedAt.toISOString()
+    } : undefined
+  }
+}
+
+// Helper function to transform Prisma invoice line item to legacy format (local copy)
+function transformInvoiceLineItemLocal(lineItem: any) {
+  return {
+    ...lineItem,
+    invoice_id: lineItem.invoiceId,
+    unit_price: lineItem.unitPrice.toNumber(),
+    total_price: lineItem.totalPrice.toNumber(),
+    created_at: lineItem.createdAt.toISOString()
+  }
+}

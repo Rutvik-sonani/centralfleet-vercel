@@ -1,0 +1,115 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getQuoteById, getQuoteByQuoteId, updateQuoteStatus } from '@/lib/quotes'
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const { id } = params
+    
+    let quote
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (id.startsWith('QTE-')) {
+      quote = await getQuoteByQuoteId(id)
+    } else {
+      const numericId = parseInt(id)
+      if (isNaN(numericId)) {
+        return NextResponse.json(
+          { error: 'Invalid quote ID' },
+          { status: 400 }
+        )
+      }
+      quote = await getQuoteById(numericId)
+    }
+    
+    if (!quote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
+    }
+    
+    return NextResponse.json({
+      success: true,
+      quote
+    })
+  } catch (error) {
+    console.error('Get quote error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const { id } = params
+    const data = await request.json()
+    
+    let numericId: number
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (id.startsWith('QTE-')) {
+      // First, get the quote to find its numeric ID
+      const quote = await getQuoteByQuoteId(id)
+      if (!quote) {
+        return NextResponse.json(
+          { error: 'Quote not found' },
+          { status: 404 }
+        )
+      }
+      numericId = quote.id
+    } else {
+      numericId = parseInt(id)
+      if (isNaN(numericId)) {
+        return NextResponse.json(
+          { error: 'Invalid quote ID' },
+          { status: 400 }
+        )
+      }
+    }
+    
+    const { status, pricing } = data
+    
+    if (!status) {
+      return NextResponse.json(
+        { error: 'Status is required' },
+        { status: 400 }
+      )
+    }
+    
+    const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+    if (!validStatuses.includes(status)) {
+      return NextResponse.json(
+        { error: 'Invalid status' },
+        { status: 400 }
+      )
+    }
+    
+    const updatedQuote = await updateQuoteStatus(numericId, status, pricing)
+    
+    if (!updatedQuote) {
+      return NextResponse.json(
+        { error: 'Failed to update quote or quote not found' },
+        { status: 404 }
+      )
+    }
+    
+    return NextResponse.json({
+      success: true,
+      quote: updatedQuote
+    })
+  } catch (error) {
+    console.error('Update quote error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}

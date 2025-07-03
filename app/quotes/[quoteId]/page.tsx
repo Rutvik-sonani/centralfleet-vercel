@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { getQuote, transformQuoteForUI, acceptQuote, rejectQuote } from "@/lib/api/quotes"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -176,15 +179,32 @@ export default function QuoteDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
+  const [showPDFPreview, setShowPDFPreview] = useState(false)
+  const [pdfProgress, setPdfProgress] = useState(0)
+  const [showSuccessToast, setShowSuccessToast] = useState(false)
 
   useEffect(() => {
-    // Simulate API call
     const fetchQuote = async () => {
       setIsLoading(true)
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      const quoteData = sampleQuoteData[quoteId]
-      setQuote(quoteData || null)
-      setIsLoading(false)
+      try {
+        const backendQuote = await getQuote(quoteId)
+        if (backendQuote) {
+          const transformedQuote = transformQuoteForUI(backendQuote)
+          setQuote(transformedQuote)
+        } else {
+          // Fallback to sample data if quote not found in API
+          const quoteData = sampleQuoteData[quoteId]
+          setQuote(quoteData || null)
+        }
+      } catch (error) {
+        console.error('Failed to fetch quote:', error)
+        // Fallback to sample data on error
+        const quoteData = sampleQuoteData[quoteId]
+        setQuote(quoteData || null)
+      } finally {
+        setIsLoading(false)
+      }
     }
 
     fetchQuote()
@@ -196,21 +216,276 @@ export default function QuoteDetailsPage() {
 
   const handleAcceptQuote = async () => {
     setIsAcceptingQuote(true)
-    setTimeout(() => {
+    try {
+      const result = await acceptQuote(quoteId)
+      if (result) {
+        alert("Quote accepted! Individual orders have been created for each vehicle.")
+        router.push("/orders")
+      } else {
+        alert("Failed to accept quote. Please try again.")
+      }
+    } catch (error) {
+      console.error('Error accepting quote:', error)
+      alert("Failed to accept quote. Please try again.")
+    } finally {
       setIsAcceptingQuote(false)
-      alert("Quote accepted! Individual orders have been created for each vehicle.")
-      router.push("/orders")
-    }, 2000)
+    }
   }
 
   const handleDeclineQuote = async () => {
     setIsDecliningQuote(true)
-    setTimeout(() => {
+    try {
+      const result = await rejectQuote(quoteId)
+      if (result) {
+        alert("Quote declined. We'll work on getting you a better offer.")
+        router.push("/quotes")
+      } else {
+        alert("Failed to decline quote. Please try again.")
+      }
+    } catch (error) {
+      console.error('Error declining quote:', error)
+      alert("Failed to decline quote. Please try again.")
+    } finally {
       setIsDecliningQuote(false)
-      alert("Quote declined. We'll work on getting you a better offer.")
-      router.push("/quotes")
-    }, 1000)
+    }
   }
+
+  const handleDownloadPDF = async () => {
+    if (!quote) return;
+
+    setIsGeneratingPDF(true);
+    setPdfProgress(0);
+
+    try {
+      // Simulate progress for better UX
+      const progressInterval = setInterval(() => {
+        setPdfProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + 10;
+        });
+      }, 100);
+
+      await new Promise(resolve => setTimeout(resolve, 300)); // Brief delay for UX
+
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.width;
+      const pageHeight = doc.internal.pageSize.height;
+      let y = 20;
+
+      // Colors
+      const primaryColor = [37, 99, 235]; // Blue-600
+      const grayColor = [107, 114, 128]; // Gray-500
+      const lightGrayColor = [243, 244, 246]; // Gray-100
+
+      // Professional Header with Company Branding
+      doc.setFillColor(...primaryColor);
+      doc.rect(0, 0, pageWidth, 35, 'F');
+      
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(24);
+      doc.setFont('helvetica', 'bold');
+      doc.text('TRANSPORT QUOTE', 15, 20);
+      
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Quote #${quote.id}`, 15, 28);
+      
+      // Company Logo Area (placeholder)
+      doc.setFillColor(255, 255, 255);
+      doc.rect(pageWidth - 65, 8, 50, 20, 'F');
+      doc.setTextColor(...primaryColor);
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Central Fleet', pageWidth - 62, 18);
+      doc.setFontSize(8);
+      doc.text('PROFESSIONAL TRANSPORT', pageWidth - 62, 22);
+
+      y = 50;
+
+      // Quote Information Box
+      doc.setFillColor(...lightGrayColor);
+      doc.rect(15, y, pageWidth - 30, 25, 'F');
+      doc.setDrawColor(...grayColor);
+      doc.rect(15, y, pageWidth - 30, 25, 'S');
+
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Quote Details', 20, y + 8);
+      
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Issue Date: ${new Date().toLocaleDateString()}`, 20, y + 15);
+      doc.text(`Status: ${quote.statusLabel}`, 20, y + 20);
+      
+      if (quote.pricing?.validUntil) {
+        doc.text(`Valid Until: ${quote.pricing.validUntil}`, 120, y + 15);
+      }
+      doc.text(`Vehicles: ${quote.vehicles.length}`, 120, y + 20);
+
+      y += 35;
+
+      // Route Section with Visual Enhancement
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...primaryColor);
+      doc.text('ROUTE INFORMATION', 15, y);
+      y += 8;
+
+      // Pickup Section
+      doc.setFillColor(34, 197, 94); // Green
+      doc.rect(15, y, 4, 35, 'F');
+      
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text('PICKUP LOCATION', 25, y + 8);
+      
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(quote.route.pickup.address, 25, y + 15);
+      doc.text(`Contact: ${quote.route.pickup.contact}`, 25, y + 22);
+      doc.text(`Phone: ${quote.route.pickup.phone}`, 25, y + 29);
+
+      y += 45;
+
+      // Delivery Section  
+      doc.setFillColor(239, 68, 68); // Red
+      doc.rect(15, y, 4, 35, 'F');
+      
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text('DELIVERY LOCATION', 25, y + 8);
+      
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(quote.route.delivery.address, 25, y + 15);
+      doc.text(`Contact: ${quote.route.delivery.contact}`, 25, y + 22);
+      doc.text(`Phone: ${quote.route.delivery.phone}`, 25, y + 29);
+
+      y += 50;
+
+      // Enhanced Vehicle Table
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...primaryColor);
+      doc.text('VEHICLE DETAILS', 15, y);
+      y += 10;
+
+      const tableColumns = ["#", "Year", "Make", "Model", "VIN", "Condition", "Transport"];
+      const tableRows = quote.vehicles.map((vehicle, index) => [
+        (index + 1).toString(),
+        vehicle.year,
+        vehicle.make,
+        vehicle.model,
+        vehicle.vin,
+        vehicle.condition.toUpperCase(),
+        vehicle.transportType.toUpperCase()
+      ]);
+
+      autoTable(doc, {
+        head: [tableColumns],
+        body: tableRows,
+        startY: y,
+        theme: 'grid',
+        headStyles: { 
+          fillColor: primaryColor,
+          textColor: [255, 255, 255],
+          fontSize: 9,
+          fontStyle: 'bold'
+        },
+        bodyStyles: { 
+          fontSize: 8,
+          textColor: [0, 0, 0]
+        },
+        alternateRowStyles: { 
+          fillColor: lightGrayColor 
+        },
+        columnStyles: {
+          0: { cellWidth: 15, halign: 'center' },
+          1: { cellWidth: 20, halign: 'center' },
+          2: { cellWidth: 25 },
+          3: { cellWidth: 25 },
+          4: { cellWidth: 45, fontSize: 7 },
+          5: { cellWidth: 25, halign: 'center' },
+          6: { cellWidth: 25, halign: 'center' }
+        }
+      });
+
+      y = (doc as any).lastAutoTable.finalY + 20;
+
+      // Enhanced Pricing Section
+      if (quote.pricing) {
+        // Pricing Box
+        doc.setFillColor(...lightGrayColor);
+        doc.rect(pageWidth - 85, y, 70, 45, 'F');
+        doc.setDrawColor(...primaryColor);
+        doc.setLineWidth(1);
+        doc.rect(pageWidth - 85, y, 70, 45, 'S');
+
+        doc.setTextColor(...primaryColor);
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.text('PRICING SUMMARY', pageWidth - 80, y + 10);
+
+        doc.setTextColor(0, 0, 0);
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        
+        // Price per vehicle
+        doc.text('Price per Vehicle:', pageWidth - 80, y + 20);
+        doc.text(`$${quote.pricing.pricePerVehicle.toLocaleString()}`, pageWidth - 25, y + 20, { align: 'right' });
+
+        // Total with emphasis
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('TOTAL AMOUNT:', pageWidth - 80, y + 30);
+        doc.setTextColor(...primaryColor);
+        doc.setFontSize(14);
+        doc.text(`$${quote.pricing.totalPrice.toLocaleString()}`, pageWidth - 25, y + 30, { align: 'right' });
+
+        doc.setTextColor(0, 0, 0);
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`Valid until: ${quote.pricing.validUntil}`, pageWidth - 80, y + 38);
+      }
+
+      // Professional Footer
+      doc.setFillColor(...primaryColor);
+      doc.rect(0, pageHeight - 25, pageWidth, 25, 'F');
+      
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Central Fleet Transportation Services', 15, pageHeight - 15);
+      doc.text('📧 contact@centralfleet.com | 📞 (555) 123-4567', 15, pageHeight - 8);
+      
+      doc.text('Thank you for choosing Central Fleet!', pageWidth - 15, pageHeight - 15, { align: 'right' });
+      doc.text('This quote is subject to terms and conditions.', pageWidth - 15, pageHeight - 8, { align: 'right' });
+
+      clearInterval(progressInterval);
+      setPdfProgress(100);
+
+      // Small delay to show 100% completion
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      doc.save(`Central-Fleet-Quote-${quote.id}.pdf`);
+
+      // Show success notification
+      setShowSuccessToast(true);
+      setTimeout(() => setShowSuccessToast(false), 4000);
+
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      alert('Failed to generate PDF. Please try again.');
+    } finally {
+      setIsGeneratingPDF(false);
+      setPdfProgress(0);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -292,9 +567,28 @@ export default function QuoteDetailsPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
               </Button>
-              <Button variant="outline">
-                <Download className="h-4 w-4 mr-2" />
-                Download PDF
+              <Button 
+                variant="outline" 
+                onClick={handleDownloadPDF}
+                disabled={isGeneratingPDF}
+                className="relative overflow-hidden"
+              >
+                {isGeneratingPDF ? (
+                  <>
+                    <div className="absolute inset-0 bg-blue-600 transition-all duration-300" 
+                         style={{ width: `${pdfProgress}%` }}>
+                    </div>
+                    <div className="relative flex items-center">
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                      Generating PDF... {pdfProgress}%
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 mr-2" />
+                    Download PDF
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -611,9 +905,23 @@ export default function QuoteDetailsPage() {
                 </Button>
 
                 {quote.status !== "quote_requested" && (
-                  <Button variant="outline" className="w-full justify-start bg-transparent">
-                    <Download className="h-4 w-4 mr-2" />
-                    Download Quote
+                  <Button 
+                    variant="outline" 
+                    className="w-full justify-start bg-transparent"
+                    onClick={handleDownloadPDF}
+                    disabled={isGeneratingPDF}
+                  >
+                    {isGeneratingPDF ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-400 border-t-transparent mr-2"></div>
+                        Generating PDF...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-4 w-4 mr-2" />
+                        Download Quote
+                      </>
+                    )}
                   </Button>
                 )}
 
@@ -658,6 +966,17 @@ export default function QuoteDetailsPage() {
             )}
           </div>
         </div>
+
+        {/* Success Toast Notification */}
+        {showSuccessToast && (
+          <div className="fixed bottom-4 right-4 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg z-50 flex items-center">
+            <CheckCircle className="h-5 w-5 mr-2" />
+            <div>
+              <p className="font-medium">PDF Generated Successfully!</p>
+              <p className="text-sm text-green-100">Your quote has been downloaded</p>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   )

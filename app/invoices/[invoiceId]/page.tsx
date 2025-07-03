@@ -21,9 +21,11 @@ import {
   AlertTriangle,
   MessageCircle,
   Eye,
+  Loader2,
 } from "lucide-react"
+import { getInvoiceById, Invoice as ApiInvoice } from "@/lib/api/invoices"
 
-interface Invoice {
+interface DisplayInvoice {
   id: string
   number: string
   status: "paid" | "unpaid" | "overdue" | "processing"
@@ -83,75 +85,98 @@ interface Invoice {
   terms: string[]
 }
 
-// Sample data
-const sampleInvoiceData: Record<string, Invoice> = {
-  "INV-2025-001234": {
-    id: "INV-2025-001234",
-    number: "INV-2025-001234",
-    status: "paid",
-    statusLabel: "Paid",
-    issueDate: "March 25, 2025",
-    dueDate: "April 15, 2025",
-    paidDate: "March 28, 2025",
-    amount: 1250.0,
-    subtotal: 1150.0,
-    tax: 100.0,
-    taxRate: 8.7,
+// Helper function to transform API data to display format
+const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
+  const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
+    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
+    : 'Vehicle Info N/A'
+  
+  const route = apiInvoice.order?.quote 
+    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    : 'Route N/A'
+  
+  return {
+    id: apiInvoice.invoice_id,
+    number: apiInvoice.invoice_id,
+    status: apiInvoice.status as any,
+    statusLabel: apiInvoice.status.charAt(0).toUpperCase() + apiInvoice.status.slice(1),
+    issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    dueDate: new Date(apiInvoice.due_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    paidDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }) : undefined,
+    amount: apiInvoice.total_amount,
+    subtotal: apiInvoice.subtotal,
+    tax: apiInvoice.tax_amount,
+    taxRate: apiInvoice.tax_rate,
     order: {
-      id: "CF-2025-001234",
-      status: "delivered",
-      vehicle: "2023 Honda Civic",
-      route: "Toronto, ON → Vancouver, BC",
+      id: apiInvoice.order?.order_id || 'N/A',
+      status: apiInvoice.order?.status || 'N/A',
+      vehicle: vehicleInfo,
+      route: route,
     },
-    lineItems: [
+    lineItems: apiInvoice.lineItems?.map(item => ({
+      description: item.description,
+      details: `Quantity: ${item.quantity}`,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      total: item.total_price,
+    })) || [
       {
-        description: "Vehicle Transport Service",
-        details: "2023 Honda Civic - Open Transport",
+        description: 'Vehicle Transport Service',
+        details: vehicleInfo,
         quantity: 1,
-        unitPrice: 1150.0,
-        total: 1150.0,
-      },
+        unitPrice: apiInvoice.subtotal,
+        total: apiInvoice.subtotal,
+      }
     ],
     customer: {
-      name: "John Smith",
-      email: "john.smith@dealership.com",
-      phone: "(416) 555-0123",
-      company: "Smith Auto Dealership",
+      name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 'N/A',
+      email: apiInvoice.customer?.email || 'N/A',
+      phone: 'N/A', // Not available in current schema
+      company: apiInvoice.customer?.company || 'N/A',
       billingAddress: {
-        street: "123 Business Ave",
-        city: "Toronto",
-        province: "ON",
-        postalCode: "M5V 3A8",
-        country: "Canada",
+        street: 'N/A', // Not available in current schema
+        city: 'N/A',
+        province: 'N/A',
+        postalCode: 'N/A',
+        country: 'Canada',
       },
     },
     company: {
-      name: "Central Fleet Transport",
+      name: 'Central Fleet Transport',
       address: {
-        street: "456 Transport Way",
-        city: "Montreal",
-        province: "QC",
-        postalCode: "H3B 2Y7",
-        country: "Canada",
+        street: '456 Transport Way',
+        city: 'Montreal',
+        province: 'QC',
+        postalCode: 'H3B 2Y7',
+        country: 'Canada',
       },
-      phone: "(514) 556-3597",
-      email: "billing@centralfleet.ca",
-      taxId: "123456789 RT0001",
+      phone: '(514) 556-3597',
+      email: 'billing@centralfleet.ca',
+      taxId: '123456789 RT0001',
     },
-    payment: {
-      method: "Credit Card",
-      reference: "ch_3N2K8L2eZvKYlo2C0123456789",
-      processedDate: "March 28, 2025",
-      amount: 1250.0,
-    },
+    payment: apiInvoice.payment_method ? {
+      method: apiInvoice.payment_method,
+      reference: apiInvoice.payment_reference || 'N/A',
+      processedDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
+        month: 'long', day: 'numeric', year: 'numeric' 
+      }) : 'N/A',
+      amount: apiInvoice.total_amount,
+    } : undefined,
     terms: [
-      "Payment is due within 30 days of invoice date",
-      "Late payments may incur additional fees",
-      "All services are subject to our Terms of Service",
-      "Insurance coverage: $100,000 per vehicle",
+      'Payment is due within 30 days of invoice date',
+      'Late payments may incur additional fees',
+      'All services are subject to our Terms of Service',
+      'Insurance coverage: $100,000 per vehicle',
     ],
-  },
+  }
 }
+
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -172,16 +197,30 @@ export default function InvoiceDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const invoiceId = params.invoiceId as string
-  const [invoice, setInvoice] = useState<Invoice | null>(null)
+  const [invoice, setInvoice] = useState<DisplayInvoice | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const fetchInvoice = async () => {
-      setIsLoading(true)
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      const invoiceData = sampleInvoiceData[invoiceId]
-      setInvoice(invoiceData || null)
-      setIsLoading(false)
+      try {
+        setIsLoading(true)
+        setError(null)
+        
+        const apiInvoice = await getInvoiceById(invoiceId)
+        if (apiInvoice) {
+          const displayInvoice = transformInvoiceForDisplay(apiInvoice)
+          setInvoice(displayInvoice)
+        } else {
+          setInvoice(null)
+        }
+      } catch (err) {
+        console.error('Error fetching invoice:', err)
+        setError('Failed to load invoice. Please try again.')
+        setInvoice(null)
+      } finally {
+        setIsLoading(false)
+      }
     }
 
     fetchInvoice()
@@ -209,20 +248,45 @@ export default function InvoiceDetailsPage() {
     return (
       <DashboardLayout currentPage="invoices">
         <div className="space-y-6">
-          <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
-            <div className="h-32 bg-gray-200 rounded mb-6"></div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-4">
-                <div className="h-48 bg-gray-200 rounded"></div>
-                <div className="h-32 bg-gray-200 rounded"></div>
+          <Card className="card">
+            <CardContent className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mr-3" />
+              <span className="text-gray-600">Loading invoice details...</span>
+            </CardContent>
+          </Card>
+        </div>
+      </DashboardLayout>
+    )
+  }
+  
+  if (error) {
+    return (
+      <DashboardLayout currentPage="invoices">
+        <div className="space-y-6">
+          <Breadcrumbs
+            items={[
+              { label: "Invoices", href: "/invoices" },
+              { label: invoiceId, href: `/invoices/${invoiceId}` },
+            ]}
+          />
+          <Card className="card">
+            <CardContent className="flex items-center justify-center py-12">
+              <AlertTriangle className="h-8 w-8 text-red-600 mr-3" />
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Invoice</h3>
+                <p className="text-gray-500 mb-4">{error}</p>
+                <div className="flex gap-3 justify-center">
+                  <Button onClick={() => window.location.reload()} variant="outline">
+                    Retry
+                  </Button>
+                  <Button onClick={handleBack} variant="outline">
+                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    Back to Invoices
+                  </Button>
+                </div>
               </div>
-              <div className="space-y-4">
-                <div className="h-32 bg-gray-200 rounded"></div>
-                <div className="h-24 bg-gray-200 rounded"></div>
-              </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         </div>
       </DashboardLayout>
     )
@@ -238,14 +302,17 @@ export default function InvoiceDetailsPage() {
               { label: invoiceId, href: `/invoices/${invoiceId}` },
             ]}
           />
-          <div className="text-center py-12">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">Invoice Not Found</h1>
-            <p className="text-gray-600 mb-6">The invoice you're looking for doesn't exist or has been removed.</p>
-            <Button onClick={handleBack} variant="outline">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Invoices
-            </Button>
-          </div>
+          <Card className="card">
+            <CardContent className="text-center py-12">
+              <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h1 className="text-2xl font-bold text-gray-900 mb-4">Invoice Not Found</h1>
+              <p className="text-gray-600 mb-6">The invoice you're looking for doesn't exist or has been removed.</p>
+              <Button onClick={handleBack} variant="outline">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Invoices
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </DashboardLayout>
     )

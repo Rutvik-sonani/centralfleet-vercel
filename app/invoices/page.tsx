@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -20,95 +20,42 @@ import {
   Clock,
   CreditCard,
   Filter,
+  Loader2,
 } from "lucide-react"
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
 import PaymentModal from "@/components/modals/payment-modal"
 import { useRouter } from "next/navigation"
+import { getInvoices, getInvoiceSummary, Invoice } from "@/lib/api/invoices"
+import { useAuth } from "@/contexts/auth-context"
 
-// Sample invoices data with more comprehensive data
-const invoices = [
-  {
-    id: "INV-2025-001236",
-    orderId: "CF-2025-001236",
-    vehicleVin: "123458",
-    vehicleInfo: "2023 Ford F-150",
-    route: "Halifax, NS → Toronto, ON",
-    amount: 1850.0,
-    dueDate: "2025-04-15",
-    issuedDate: "2025-03-16",
-    status: "unpaid",
-    statusLabel: "Unpaid",
-    orderStatus: "awaiting_pickup",
-  },
-  {
-    id: "INV-2025-001238",
-    orderId: "CF-2025-001238",
-    vehicleVin: "123460",
-    vehicleInfo: "2024 Tesla Model 3",
-    route: "Ottawa, ON → Saskatoon, SK",
-    amount: 1650.0,
-    dueDate: "2025-04-12",
-    issuedDate: "2025-03-12",
-    status: "paid",
-    statusLabel: "Paid",
-    paidDate: "2025-03-15",
-    orderStatus: "in_transit",
-  },
-  {
-    id: "INV-2025-001239",
-    orderId: "CF-2025-001239",
-    vehicleVin: "123461",
-    vehicleInfo: "2023 Mercedes C-Class",
-    route: "Victoria, BC → Montreal, QC",
-    amount: 2100.0,
-    dueDate: "2025-04-10",
-    issuedDate: "2025-03-10",
-    status: "unpaid",
-    statusLabel: "Unpaid",
-    orderStatus: "delivered",
-  },
-  {
-    id: "INV-2025-001234",
-    orderId: "CF-2025-001234",
-    vehicleVin: "123456",
-    vehicleInfo: "2023 Honda Civic",
-    route: "Toronto, ON → Vancouver, BC",
-    amount: 1250.0,
-    dueDate: "2025-04-15",
-    issuedDate: "2025-03-25",
-    status: "paid",
-    statusLabel: "Paid",
-    paidDate: "2025-03-28",
-    orderStatus: "delivered",
-  },
-  {
-    id: "INV-2025-001240",
-    orderId: "CF-2025-001240",
-    vehicleVin: "123462",
-    vehicleInfo: "2022 BMW X5",
-    route: "Calgary, AB → Winnipeg, MB",
-    amount: 1750.0,
-    dueDate: "2025-03-20",
-    issuedDate: "2025-02-18",
-    status: "overdue",
-    statusLabel: "Overdue",
-    orderStatus: "delivered",
-  },
-  {
-    id: "INV-2025-001241",
-    orderId: "CF-2025-001241",
-    vehicleVin: "123463",
-    vehicleInfo: "2024 Audi Q7",
-    route: "Vancouver, BC → Edmonton, AB",
-    amount: 1950.0,
-    dueDate: "2025-04-25",
-    issuedDate: "2025-03-28",
-    status: "processing",
-    statusLabel: "Processing",
-    orderStatus: "awaiting_pickup",
-  },
-]
+// Helper function to format invoice data for display
+const formatInvoiceForDisplay = (invoice: Invoice) => {
+  const vehicleInfo = invoice.order?.quote?.vehicles?.[0] 
+    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
+    : 'Vehicle Info N/A'
+  
+  const route = invoice.order?.quote 
+    ? `${invoice.order.quote.pickupCity}, ${invoice.order.quote.pickupState} → ${invoice.order.quote.deliveryCity}, ${invoice.order.quote.deliveryState}`
+    : 'Route N/A'
+  
+  const vehicleVin = invoice.order?.quote?.vehicles?.[0]?.vin?.slice(-6) || 'N/A'
+  
+  return {
+    id: invoice.invoice_id,
+    orderId: invoice.order?.order_id || 'N/A',
+    vehicleVin,
+    vehicleInfo,
+    route,
+    amount: invoice.total_amount,
+    dueDate: invoice.due_date,
+    issuedDate: invoice.issue_date,
+    status: invoice.status,
+    statusLabel: invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1),
+    paidDate: invoice.paid_date,
+    orderStatus: invoice.order?.status || 'N/A',
+  }
+}
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -200,12 +147,54 @@ export default function InvoicesPage() {
   const [selectedPaymentInvoice, setSelectedPaymentInvoice] = useState<{ id: string; amount: number } | null>(null)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
+  
+  // API state
+  const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [summaryData, setSummaryData] = useState<any>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const router = useRouter()
+  const { user, isLoading: isAuthLoading } = useAuth()
+  
+  // Load invoices on component mount
+  useEffect(() => {
+    const loadInvoices = async () => {
+      if (!user?.id) {
+        setIsLoading(false)
+        setInvoices([])
+        setSummaryData(null)
+        return
+      }
+      try {
+        setIsLoading(true)
+        setError(null)
+        
+        // Load invoices and summary data
+        const [invoicesData, summary] = await Promise.all([
+          getInvoices(user.id),
+          getInvoiceSummary(user.id)
+        ])
+        
+        setInvoices(invoicesData)
+        setSummaryData(summary)
+      } catch (err) {
+        console.error('Error loading invoices:', err)
+        setError('Failed to load invoices. Please try again.')
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    
+    if (!isAuthLoading) {
+      loadInvoices()
+    }
+  }, [user, isAuthLoading])
 
   // Enhanced search and filtering with useMemo for performance
   const filteredInvoices = useMemo(() => {
-    let filtered = invoices
+    const displayInvoices = invoices.map(formatInvoiceForDisplay)
+    let filtered = displayInvoices
 
     // Apply search filter
     if (searchTerm.trim()) {
@@ -266,10 +255,41 @@ export default function InvoicesPage() {
       overdue: invoices.filter((inv) => inv.status === "overdue").length,
       processing: invoices.filter((inv) => inv.status === "processing").length,
     }
-  }, [])
+  }, [invoices])
 
-  // Calculate summary stats based on filtered results
+  // Calculate summary stats based on API data or filtered results
   const summaryStats = useMemo(() => {
+    if (summaryData) {
+      // Use API summary data when available
+      return [
+        {
+          title: "Total Outstanding",
+          value: `$${(summaryData.unpaid_amount + (summaryData.overdue_amount || 0)).toLocaleString()}`,
+          subValue: `${summaryData.unpaid_invoices + (summaryData.overdue_invoices || 0)} invoices due`,
+          icon: DollarSign,
+          color: "text-red-600",
+          bgColor: "bg-red-50",
+        },
+        {
+          title: "Total Amount",
+          value: `$${summaryData.total_amount.toLocaleString()}`,
+          subValue: `${summaryData.total_invoices} invoices`,
+          icon: CheckCircle,
+          color: "text-green-600",
+          bgColor: "bg-green-50",
+        },
+        {
+          title: "Overdue Invoices",
+          value: `$${(summaryData.overdue_amount || 0).toLocaleString()}`,
+          subValue: `${summaryData.overdue_invoices || 0} invoice${(summaryData.overdue_invoices || 0) !== 1 ? "s" : ""}`,
+          icon: AlertTriangle,
+          color: "text-red-600",
+          bgColor: "bg-red-50",
+        },
+      ]
+    }
+    
+    // Fallback to calculated stats from filtered results
     const totalOutstanding = filteredInvoices
       .filter((inv) => inv.status === "unpaid" || inv.status === "overdue")
       .reduce((sum, inv) => sum + inv.amount, 0)
@@ -312,7 +332,7 @@ export default function InvoicesPage() {
         bgColor: "bg-red-50",
       },
     ]
-  }, [filteredInvoices])
+  }, [filteredInvoices, summaryData])
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
@@ -425,7 +445,39 @@ export default function InvoicesPage() {
   return (
     <DashboardLayout currentPage="invoices">
       <div className="space-y-6">
-        {/* Page Header */}
+        {/* Loading State */}
+        {isLoading && (
+          <Card className="card">
+            <CardContent className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mr-3" />
+              <span className="text-gray-600">Loading invoices...</span>
+            </CardContent>
+          </Card>
+        )}
+        
+        {/* Error State */}
+        {error && (
+          <Card className="card">
+            <CardContent className="flex items-center justify-center py-12">
+              <AlertTriangle className="h-8 w-8 text-red-600 mr-3" />
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Invoices</h3>
+                <p className="text-gray-500 mb-4">{error}</p>
+                <Button 
+                  onClick={() => window.location.reload()} 
+                  variant="outline"
+                >
+                  Retry
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        
+        {/* Main Content - Only show when not loading and no error */}
+        {!isLoading && !error && (
+          <>
+            {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Invoices & Billing</h1>
@@ -748,6 +800,8 @@ export default function InvoicesPage() {
               )}
             </CardContent>
           </Card>
+        )}
+        </>
         )}
 
         {/* Bulk Actions Footer */}

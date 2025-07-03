@@ -1,0 +1,525 @@
+import { prisma } from './prisma'
+import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem } from '@prisma/client'
+
+export interface Invoice extends PrismaInvoice {
+  lineItems?: InvoiceLineItem[]
+  order?: {
+    id: number
+    orderId: string
+    quoteId: number
+    status: string
+    quote?: {
+      id: number
+      quoteId: string
+      pickupAddress: string
+      pickupCity: string
+      pickupState: string
+      deliveryAddress: string
+      deliveryCity: string
+      deliveryState: string
+      totalPrice?: number
+      vehicles?: Array<{
+        id: number
+        year: number
+        make: string
+        model: string
+        vin?: string
+        condition: string
+        transportType: string
+      }>
+    }
+  }
+  customer?: {
+    id: number
+    first_name: string
+    last_name: string
+    email: string
+    company: string
+  }
+  user?: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+    company: string
+  }
+}
+
+export interface InvoiceLineItem extends PrismaInvoiceLineItem {}
+
+export interface CreateInvoiceData {
+  order_id: number
+  user_id: number
+  issue_date?: string
+  due_date?: string
+  subtotal: number
+  tax_rate: number
+  tax_amount: number
+  total_amount: number
+  terms?: string
+  notes?: string
+  line_items: {
+    description: string
+    details?: string
+    quantity: number
+    unit_price: number
+    total_price: number
+  }[]
+}
+
+// Helper function to generate unique invoice ID
+async function generateInvoiceId(): Promise<string> {
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  
+  // Find the highest invoice number for today
+  const lastInvoice = await prisma.invoice.findFirst({
+    where: {
+      invoiceId: {
+        startsWith: `INV-${today}-`
+      }
+    },
+    orderBy: {
+      invoiceId: 'desc'
+    }
+  })
+  
+  let counter = 1
+  if (lastInvoice) {
+    const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
+    counter = lastNumber + 1
+  }
+  
+  return `INV-${today}-${counter.toString().padStart(4, '0')}`
+}
+
+export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | null> {
+  try {
+    console.log('DB: Starting invoice creation transaction')
+    
+    const result = await prisma.$transaction(async (tx) => {
+      // Generate unique invoice ID
+      console.log('DB: Generating invoice ID')
+      const invoiceId = await generateInvoiceId()
+      console.log('DB: Generated invoice ID:', invoiceId)
+      
+      // Set dates
+      const issueDate = data.issue_date ? new Date(data.issue_date) : new Date()
+      const dueDate = data.due_date ? new Date(data.due_date) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days from now
+      
+      // Create invoice
+      console.log('DB: Creating invoice with data:', {
+        invoiceId,
+        orderId: data.order_id,
+        userId: data.user_id,
+        subtotal: data.subtotal,
+        totalAmount: data.total_amount
+      })
+      
+      const invoice = await tx.invoice.create({
+        data: {
+          invoiceId,
+          orderId: data.order_id,
+          userId: data.user_id,
+          issueDate,
+          dueDate,
+          subtotal: data.subtotal,
+          taxRate: data.tax_rate,
+          taxAmount: data.tax_amount,
+          totalAmount: data.total_amount,
+          terms: data.terms,
+          notes: data.notes
+        }
+      })
+      
+      console.log('DB: Invoice created successfully with ID:', invoice.id)
+      
+      // Create line items
+      console.log('DB: Creating', data.line_items.length, 'line items')
+      const lineItems = await Promise.all(
+        data.line_items.map(item => {
+          console.log('DB: Creating line item:', {
+            invoiceId: invoice.id,
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unit_price,
+            totalPrice: item.total_price
+          })
+          
+          return tx.invoiceLineItem.create({
+            data: {
+              invoiceId: invoice.id,
+              description: item.description,
+              details: item.details,
+              quantity: item.quantity,
+              unitPrice: item.unit_price,
+              totalPrice: item.total_price
+            }
+          })
+        })
+      )
+      
+      console.log('DB: All line items created successfully')
+      
+      return { invoice, lineItems }
+    })
+    
+    console.log('DB: Transaction completed successfully')
+    
+    // Fetch the complete invoice with relations
+    const completeInvoice = await getInvoiceById(result.invoice.id)
+    return completeInvoice
+  } catch (error) {
+    console.error('Error creating invoice:', error)
+    console.error('Error details:', error.message)
+    if (error.stack) {
+      console.error('Error stack:', error.stack)
+    }
+    return null
+  }
+}
+
+export async function getInvoicesByUserId(userId: number, status?: string): Promise<Invoice[]> {
+  try {
+    const whereClause: Prisma.InvoiceWhereInput = {
+      userId
+    }
+    
+    if (status && status !== 'all') {
+      whereClause.status = status.toUpperCase() as any
+    }
+    
+    const invoices = await prisma.invoice.findMany({
+      where: whereClause,
+      include: {
+        lineItems: true,
+        order: {
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            }
+          }
+        }
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    })
+    
+    return invoices.map(transformInvoice)
+  } catch (error) {
+    console.error('Error getting invoices by user ID:', error)
+    return []
+  }
+}
+
+export async function getInvoiceById(id: number): Promise<Invoice | null> {
+  try {
+    const invoice = await prisma.invoice.findUnique({
+      where: { id },
+      include: {
+        lineItems: true,
+        order: {
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            }
+          }
+        },
+        user: true
+      }
+    })
+    
+    if (!invoice) return null
+    
+    const transformedInvoice = transformInvoice(invoice)
+    
+    // Add customer information for backward compatibility
+    transformedInvoice.customer = {
+      id: invoice.user.id,
+      first_name: invoice.user.firstName,
+      last_name: invoice.user.lastName,
+      email: invoice.user.email,
+      company: invoice.user.company
+    }
+    
+    return transformedInvoice
+  } catch (error) {
+    console.error('Error getting invoice by ID:', error)
+    return null
+  }
+}
+
+export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice | null> {
+  try {
+    const invoice = await prisma.invoice.findUnique({
+      where: { invoiceId },
+      include: {
+        lineItems: true,
+        order: {
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            }
+          }
+        },
+        user: true
+      }
+    })
+    
+    if (!invoice) return null
+    
+    const transformedInvoice = transformInvoice(invoice)
+    
+    // Add customer information for backward compatibility
+    transformedInvoice.customer = {
+      id: invoice.user.id,
+      first_name: invoice.user.firstName,
+      last_name: invoice.user.lastName,
+      email: invoice.user.email,
+      company: invoice.user.company
+    }
+    
+    return transformedInvoice
+  } catch (error) {
+    console.error('Error getting invoice by invoice ID:', error)
+    return null
+  }
+}
+
+export async function updateInvoiceStatus(
+  id: number, 
+  status: 'unpaid' | 'paid' | 'overdue' | 'processing' | 'cancelled',
+  paymentData?: { 
+    payment_method?: string
+    payment_reference?: string
+    paid_date?: string
+  }
+): Promise<Invoice | null> {
+  try {
+    const updateData: Prisma.InvoiceUpdateInput = {
+      status: status.toUpperCase() as any
+    }
+    
+    // Add payment data if provided
+    if (paymentData) {
+      if (paymentData.payment_method) {
+        updateData.paymentMethod = paymentData.payment_method
+      }
+      if (paymentData.payment_reference) {
+        updateData.paymentReference = paymentData.payment_reference
+      }
+      if (paymentData.paid_date) {
+        updateData.paidDate = new Date(paymentData.paid_date)
+      } else if (status === 'paid') {
+        updateData.paidDate = new Date()
+      }
+    }
+    
+    const updatedInvoice = await prisma.invoice.update({
+      where: { id },
+      data: updateData
+    })
+    
+    return await getInvoiceById(id)
+  } catch (error) {
+    console.error('Error updating invoice status:', error)
+    return null
+  }
+}
+
+export async function getInvoiceSummary(userId: number) {
+  try {
+    const [
+      totalInvoices,
+      unpaidInvoices,
+      paidInvoices,
+      overdueInvoices,
+      processingInvoices,
+      totalAmountResult,
+      unpaidAmountResult
+    ] = await Promise.all([
+      prisma.invoice.count({
+        where: { userId }
+      }),
+      prisma.invoice.count({
+        where: { userId, status: 'UNPAID' }
+      }),
+      prisma.invoice.count({
+        where: { userId, status: 'PAID' }
+      }),
+      prisma.invoice.count({
+        where: { userId, status: 'OVERDUE' }
+      }),
+      prisma.invoice.count({
+        where: { userId, status: 'PROCESSING' }
+      }),
+      prisma.invoice.aggregate({
+        where: { userId },
+        _sum: {
+          totalAmount: true
+        }
+      }),
+      prisma.invoice.aggregate({
+        where: { 
+          userId,
+          status: {
+            in: ['UNPAID', 'OVERDUE']
+          }
+        },
+        _sum: {
+          totalAmount: true
+        }
+      })
+    ])
+    
+    return {
+      total_invoices: totalInvoices,
+      unpaid_invoices: unpaidInvoices,
+      paid_invoices: paidInvoices,
+      overdue_invoices: overdueInvoices,
+      processing_invoices: processingInvoices,
+      total_amount: totalAmountResult._sum.totalAmount || 0,
+      unpaid_amount: unpaidAmountResult._sum.totalAmount || 0
+    }
+  } catch (error) {
+    console.error('Error getting invoice summary:', error)
+    return {
+      total_invoices: 0,
+      unpaid_invoices: 0,
+      paid_invoices: 0,
+      overdue_invoices: 0,
+      processing_invoices: 0,
+      total_amount: 0,
+      unpaid_amount: 0
+    }
+  }
+}
+
+// Helper function to automatically create invoice when order is delivered
+export async function createInvoiceForOrder(orderId: number): Promise<Invoice | null> {
+  try {
+    // Get the order with quote information
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        quote: {
+          include: {
+            vehicles: true
+          }
+        },
+        user: true
+      }
+    })
+    
+    if (!order || !order.quote) {
+      console.error('Order or quote not found for invoice creation')
+      return null
+    }
+    
+    // Check if invoice already exists for this order
+    const existingInvoice = await prisma.invoice.findFirst({
+      where: { orderId }
+    })
+    
+    if (existingInvoice) {
+      console.log('Invoice already exists for order:', orderId)
+      return await getInvoiceById(existingInvoice.id)
+    }
+    
+    // Calculate amounts
+    const subtotal = order.quote.totalPrice ? Number(order.quote.totalPrice) : 0
+    const taxRate = 8.7 // Default tax rate - can be configurable
+    const taxAmount = (subtotal * taxRate) / 100
+    const totalAmount = subtotal + taxAmount
+    
+    // Create line items based on the quote
+    const lineItems = []
+    
+    // Main transport service line item
+    if (order.quote.vehicles && order.quote.vehicles.length > 0) {
+      const vehicle = order.quote.vehicles[0]
+      lineItems.push({
+        description: 'Vehicle Transport Service',
+        details: `${vehicle.year} ${vehicle.make} ${vehicle.model} - ${vehicle.transportType} Transport`,
+        quantity: 1,
+        unit_price: subtotal,
+        total_price: subtotal
+      })
+    } else {
+      lineItems.push({
+        description: 'Vehicle Transport Service',
+        details: `Transport from ${order.quote.pickupCity}, ${order.quote.pickupState} to ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
+        quantity: 1,
+        unit_price: subtotal,
+        total_price: subtotal
+      })
+    }
+    
+    // Create the invoice
+    const invoiceData: CreateInvoiceData = {
+      order_id: orderId,
+      user_id: order.userId,
+      subtotal,
+      tax_rate: taxRate,
+      tax_amount: taxAmount,
+      total_amount: totalAmount,
+      terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
+      notes: `Invoice automatically generated for completed order ${order.orderId}`,
+      line_items: lineItems
+    }
+    
+    return await createInvoice(invoiceData)
+  } catch (error) {
+    console.error('Error creating invoice for order:', error)
+    return null
+  }
+}
+
+// Helper function to transform Prisma invoice to legacy format
+function transformInvoice(invoice: any): Invoice {
+  return {
+    ...invoice,
+    invoice_id: invoice.invoiceId,
+    order_id: invoice.orderId,
+    user_id: invoice.userId,
+    status: invoice.status.toLowerCase(),
+    issue_date: invoice.issueDate.toISOString(),
+    due_date: invoice.dueDate.toISOString(),
+    paid_date: invoice.paidDate?.toISOString(),
+    subtotal: invoice.subtotal.toNumber(),
+    tax_rate: invoice.taxRate.toNumber(),
+    tax_amount: invoice.taxAmount.toNumber(),
+    total_amount: invoice.totalAmount.toNumber(),
+    payment_method: invoice.paymentMethod,
+    payment_reference: invoice.paymentReference,
+    created_at: invoice.createdAt.toISOString(),
+    updated_at: invoice.updatedAt.toISOString(),
+    lineItems: invoice.lineItems?.map(transformInvoiceLineItem),
+    order: invoice.order ? {
+      ...invoice.order,
+      order_id: invoice.order.orderId,
+      quote_id: invoice.order.quoteId,
+      user_id: invoice.order.userId,
+      status: invoice.order.status.toLowerCase(),
+      created_at: invoice.order.createdAt.toISOString(),
+      updated_at: invoice.order.updatedAt.toISOString()
+    } : undefined
+  }
+}
+
+// Helper function to transform Prisma invoice line item to legacy format
+function transformInvoiceLineItem(lineItem: any): InvoiceLineItem {
+  return {
+    ...lineItem,
+    invoice_id: lineItem.invoiceId,
+    unit_price: lineItem.unitPrice.toNumber(),
+    total_price: lineItem.totalPrice.toNumber(),
+    created_at: lineItem.createdAt.toISOString()
+  }
+}

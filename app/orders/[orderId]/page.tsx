@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
+import { getOrderById } from "@/lib/api/orders"
 import {
   ArrowLeft,
   MapPin,
@@ -24,119 +25,69 @@ import {
   Paperclip,
   Upload,
   ImageIcon,
+  Loader2,
 } from "lucide-react"
 
 interface Order {
-  id: string
-  vehicle: {
-    year: string
-    make: string
-    model: string
-    vin: string
-    condition?: string
-    transportType?: string
+  id: number
+  order_id: string
+  quote_id: number
+  user_id: number
+  status: string
+  carrier_name?: string
+  carrier_contact?: string
+  carrier_phone?: string
+  carrier_email?: string
+  tracking_number?: string
+  estimated_pickup_date?: string
+  actual_pickup_date?: string
+  estimated_delivery_date?: string
+  actual_delivery_date?: string
+  created_at: string
+  updated_at: string
+  quote?: {
+    id: number
+    quoteId: string
+    pickupAddress: string
+    pickupCity: string
+    pickupState: string
+    deliveryAddress: string
+    deliveryCity: string
+    deliveryState: string
+    totalPrice?: number
+    pickupContactName?: string
+    pickupContactPhone?: string
+    deliveryContactName?: string
+    deliveryContactPhone?: string
+    vehicles?: Array<{
+      id: number
+      year: number
+      make: string
+      model: string
+      vin?: string
+      condition: string
+      transportType: string
+    }>
   }
-  route: {
-    from: string
-    to: string
-    pickup?: {
-      address: string
-      date: string
-      contact: string
-      phone: string
-    }
-    delivery?: {
-      address: string
-      date: string
-      contact: string
-      phone: string
-    }
+  customer?: {
+    id: number
+    first_name: string
+    last_name: string
+    email: string
+    company: string
   }
-  status: "awaiting_pickup" | "in_transit" | "delivered" | "cancelled"
-  statusLabel: string
-  amount: string
-  requestDate: string
-  pickupDate: string | null
-  deliveryDate: string | null
-  invoice?: {
-    id: string
-    number: string
-    paymentStatus: string
-  }
-  carrier?: {
-    name: string
-    transportType: string
-    insurance: string
-  }
-  timeline?: Array<{
-    step: string
-    completed: boolean
-    date: string | null
-    time: string | null
-    current?: boolean
-  }>
 }
 
-// Sample data
-const sampleOrderData: Record<string, Order> = {
-  "CF-2025-001236": {
-    id: "CF-2025-001236",
-    vehicle: {
-      year: "2023",
-      make: "Ford",
-      model: "F-150",
-      vin: "3HGCV1F36PA123458",
-      condition: "Running",
-      transportType: "Open Transport",
-    },
-    route: {
-      from: "Halifax, NS",
-      to: "Toronto, ON",
-      pickup: {
-        address: "1234 Spring Garden Road, Halifax, NS B3J 1A6",
-        date: "March 24, 2025",
-        contact: "Mike Atlantic",
-        phone: "(902) 555-1234",
-      },
-      delivery: {
-        address: "567 Bay Street, Toronto, ON M5G 2C2",
-        date: "March 28, 2025",
-        contact: "Lisa Central",
-        phone: "(416) 555-0567",
-      },
-    },
-    status: "awaiting_pickup",
-    statusLabel: "Awaiting Pickup",
-    amount: "$1,850.00",
-    requestDate: "2025-03-16",
-    pickupDate: "2025-03-24",
-    deliveryDate: "2025-03-28",
-    carrier: {
-      name: "Professional Carrier #247",
-      transportType: "Open Transport",
-      insurance: "Fully Insured - $100,000",
-    },
-    timeline: [
-      { step: "Order Received", completed: true, date: "March 16, 2025", time: "3:45 PM" },
-      { step: "Awaiting Pickup", completed: true, date: "March 20, 2025", time: "11:30 AM", current: true },
-      { step: "In Transit", completed: false, date: null, time: null },
-      { step: "Delivered", completed: false, date: null, time: null },
-    ],
-    invoice: {
-      id: "INV-2025-001236",
-      number: "INV-2025-001236",
-      paymentStatus: "unpaid",
-    },
-  },
-}
 
 const getStatusColor = (status: string) => {
-  switch (status) {
+  switch (status.toLowerCase()) {
     case "delivered":
       return "bg-green-100 text-green-800"
     case "in_transit":
       return "bg-purple-100 text-purple-800"
-    case "awaiting_pickup":
+    case "confirmed":
+      return "bg-blue-100 text-blue-800"
+    case "pending":
       return "bg-orange-100 text-orange-800"
     case "cancelled":
       return "bg-red-100 text-red-800"
@@ -155,6 +106,46 @@ const getDateLabel = (status: string, isPickup: boolean) => {
   }
 }
 
+const generateTimeline = (order: Order) => {
+  const timeline = [
+    {
+      step: "Order Received",
+      completed: true,
+      date: new Date(order.created_at).toLocaleDateString(),
+      time: new Date(order.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      current: false
+    },
+    {
+      step: "Order Confirmed",
+      completed: order.status !== 'pending',
+      date: order.status !== 'pending' ? new Date(order.updated_at).toLocaleDateString() : null,
+      time: order.status !== 'pending' ? new Date(order.updated_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      current: order.status === 'confirmed'
+    },
+    {
+      step: "In Transit",
+      completed: ['in_transit', 'delivered'].includes(order.status),
+      date: order.actual_pickup_date ? new Date(order.actual_pickup_date).toLocaleDateString() : null,
+      time: order.actual_pickup_date ? new Date(order.actual_pickup_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      current: order.status === 'in_transit'
+    },
+    {
+      step: "Delivered",
+      completed: order.status === 'delivered',
+      date: order.actual_delivery_date ? new Date(order.actual_delivery_date).toLocaleDateString() : null,
+      time: order.actual_delivery_date ? new Date(order.actual_delivery_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      current: order.status === 'delivered'
+    }
+  ]
+  
+  return timeline
+}
+
+const formatCurrency = (amount?: number) => {
+  if (!amount) return "Quote pending"
+  return `$${amount.toLocaleString()}`
+}
+
 export default function OrderDetailsPage() {
   const params = useParams()
   const router = useRouter()
@@ -165,10 +156,15 @@ export default function OrderDetailsPage() {
   useEffect(() => {
     const fetchOrder = async () => {
       setIsLoading(true)
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      const orderData = sampleOrderData[orderId]
-      setOrder(orderData || null)
-      setIsLoading(false)
+      try {
+        const orderData = await getOrderById(orderId)
+        setOrder(orderData)
+      } catch (error) {
+        console.error('Error fetching order:', error)
+        setOrder(null)
+      } finally {
+        setIsLoading(false)
+      }
     }
 
     fetchOrder()
@@ -178,20 +174,14 @@ export default function OrderDetailsPage() {
     router.push("/orders")
   }
 
-  const handleViewInvoice = () => {
-    if (order?.invoice) {
-      router.push(`/invoices/${order.invoice.id}`)
-    }
-  }
-
   const handleTrackShipment = () => {
     if (order?.status === "in_transit") {
       alert(
-        `🚛 Tracking Order ${order.id}\n\nCurrent Status: In Transit\nLast Update: Vehicle picked up from ${order.route.from}\nNext Update: Estimated arrival in ${order.route.to}`,
+        `🚛 Tracking Order ${order.order_id}\n\nCurrent Status: In Transit\nPickup: ${order.quote?.pickupCity}, ${order.quote?.pickupState}\nDelivery: ${order.quote?.deliveryCity}, ${order.quote?.deliveryState}${order.tracking_number ? `\nTracking: ${order.tracking_number}` : ''}`,
       )
     } else {
       alert(
-        `📋 Order Status: ${order?.statusLabel}\n\nReal-time GPS tracking will be available when shipment is in transit.`,
+        `📋 Order Status: ${order?.status.charAt(0).toUpperCase() + order?.status.slice(1)}\n\nReal-time GPS tracking will be available when shipment is in transit.`,
       )
     }
   }
@@ -250,7 +240,7 @@ export default function OrderDetailsPage() {
         <Breadcrumbs
           items={[
             { label: "Orders", href: "/orders" },
-            { label: order.id, href: `/orders/${order.id}` },
+            { label: order.order_id, href: `/orders/${order.order_id}` },
           ]}
         />
 
@@ -259,15 +249,20 @@ export default function OrderDetailsPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900">{order.id}</h1>
-                <Badge className={`${getStatusColor(order.status)} text-sm px-3 py-1`}>{order.statusLabel}</Badge>
+                <h1 className="text-2xl font-bold text-gray-900">{order.order_id}</h1>
+                <Badge className={`${getStatusColor(order.status)} text-sm px-3 py-1`}>
+                  {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                </Badge>
               </div>
               <p className="text-lg text-gray-700 mb-1">
-                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                {order.quote?.vehicles?.[0] ? 
+                  `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}` :
+                  'Vehicle information not available'
+                }
               </p>
               <p className="text-sm text-gray-500">
-                Order Date: {order.requestDate}
-                {order.deliveryDate && ` • Delivered: ${order.deliveryDate}`}
+                Order Date: {new Date(order.created_at).toLocaleDateString()}
+                {order.actual_delivery_date && ` • Delivered: ${new Date(order.actual_delivery_date).toLocaleDateString()}`}
               </p>
             </div>
             <div className="flex gap-3">
@@ -275,9 +270,12 @@ export default function OrderDetailsPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Orders
               </Button>
-              <Button onClick={() => router.push(`/orders/${order.id}`)} className="bg-blue-600 hover:bg-blue-700">
-                <Eye className="h-4 w-4 mr-2" />
-                View Order Details
+              <Button 
+                onClick={() => alert('Order tracking feature coming soon!')} 
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Truck className="h-4 w-4 mr-2" />
+                Track Shipment
               </Button>
             </div>
           </div>
@@ -294,7 +292,7 @@ export default function OrderDetailsPage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {order.timeline?.map((step, index, steps) => (
+                  {generateTimeline(order).map((step, index, steps) => (
                     <div key={step.step} className="flex items-start">
                       <div className="flex flex-col items-center mr-4">
                         <div
@@ -331,6 +329,21 @@ export default function OrderDetailsPage() {
                     </div>
                   ))}
                 </div>
+                {/* Tracking Number */}
+                {order.tracking_number && (
+                  <div className="mt-6 p-4 bg-blue-50 rounded-lg border">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-medium text-blue-900">Tracking Number</h4>
+                        <p className="text-sm text-blue-700 font-mono">{order.tracking_number}</p>
+                      </div>
+                      <Button size="sm" variant="outline">
+                        <Truck className="h-4 w-4 mr-2" />
+                        Track
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -343,26 +356,30 @@ export default function OrderDetailsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                    <p className="text-lg font-semibold text-gray-900">
-                      {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
-                    </p>
+                {order.quote?.vehicles?.[0] ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                      <p className="text-lg font-semibold text-gray-900">
+                        {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">VIN</p>
+                      <p className="text-sm text-gray-900 font-mono">{order.quote.vehicles[0].vin || 'Not provided'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Condition</p>
+                      <p className="text-sm text-gray-900 capitalize">{order.quote.vehicles[0].condition.replace('_', ' ')}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                      <p className="text-sm text-gray-900 capitalize">{order.quote.vehicles[0].transportType}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">VIN</p>
-                    <p className="text-sm text-gray-900 font-mono">{order.vehicle.vin}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Condition</p>
-                    <p className="text-sm text-gray-900">{order.vehicle.condition}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Transport Type</p>
-                    <p className="text-sm text-gray-900">{order.vehicle.transportType}</p>
-                  </div>
-                </div>
+                ) : (
+                  <p className="text-gray-500">Vehicle information not available</p>
+                )}
               </CardContent>
             </Card>
 
@@ -377,31 +394,53 @@ export default function OrderDetailsPage() {
               <CardContent className="space-y-6">
                 <div className="border-l-4 border-green-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                  <p className="text-sm text-gray-600 mb-2">{order.route.pickup?.address}</p>
+                  <p className="text-sm text-gray-600 mb-2">
+                    {order.quote?.pickupAddress}<br/>
+                    {order.quote?.pickupCity}, {order.quote?.pickupState}
+                  </p>
                   <div className="space-y-1">
                     <div className="flex items-center text-sm text-gray-500">
                       <Calendar className="h-4 w-4 mr-2" />
-                      {getDateLabel(order.status, true)}: {order.route.pickup?.date}
+                      {getDateLabel(order.status, true)}: {
+                        order.actual_pickup_date 
+                          ? new Date(order.actual_pickup_date).toLocaleDateString()
+                          : order.estimated_pickup_date 
+                            ? new Date(order.estimated_pickup_date).toLocaleDateString()
+                            : 'To be scheduled'
+                      }
                     </div>
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Phone className="h-4 w-4 mr-2" />
-                      Contact: {order.route.pickup?.contact} - {order.route.pickup?.phone}
-                    </div>
+                    {order.quote?.pickupContactName && (
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Phone className="h-4 w-4 mr-2" />
+                        Contact: {order.quote.pickupContactName} - {order.quote.pickupContactPhone}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="border-l-4 border-blue-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                  <p className="text-sm text-gray-600 mb-2">{order.route.delivery?.address}</p>
+                  <p className="text-sm text-gray-600 mb-2">
+                    {order.quote?.deliveryAddress}<br/>
+                    {order.quote?.deliveryCity}, {order.quote?.deliveryState}
+                  </p>
                   <div className="space-y-1">
                     <div className="flex items-center text-sm text-gray-500">
                       <Calendar className="h-4 w-4 mr-2" />
-                      {getDateLabel(order.status, false)}: {order.route.delivery?.date}
+                      {getDateLabel(order.status, false)}: {
+                        order.actual_delivery_date 
+                          ? new Date(order.actual_delivery_date).toLocaleDateString()
+                          : order.estimated_delivery_date 
+                            ? new Date(order.estimated_delivery_date).toLocaleDateString()
+                            : 'To be scheduled'
+                      }
                     </div>
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Phone className="h-4 w-4 mr-2" />
-                      Contact: {order.route.delivery?.contact} - {order.route.delivery?.phone}
-                    </div>
+                    {order.quote?.deliveryContactName && (
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Phone className="h-4 w-4 mr-2" />
+                        Contact: {order.quote.deliveryContactName} - {order.quote.deliveryContactPhone}
+                      </div>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -468,58 +507,92 @@ export default function OrderDetailsPage() {
                 <div className="space-y-3">
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Order ID:</span>
-                    <span className="text-sm font-medium">{order.id}</span>
+                    <span className="text-sm font-medium">{order.order_id}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-sm text-gray-500">Quote ID:</span>
+                    <span className="text-sm font-medium">{order.quote?.quoteId}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{order.amount}</span>
+                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Status:</span>
-                    <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-1`}>{order.statusLabel}</Badge>
+                    <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-1`}>
+                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                    </Badge>
                   </div>
-                  {order.pickupDate && (
+                  {(order.actual_pickup_date || order.estimated_pickup_date) && (
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">{getDateLabel(order.status, true)}:</span>
-                      <span className="text-sm text-gray-900">{order.pickupDate}</span>
+                      <span className="text-sm text-gray-900">
+                        {order.actual_pickup_date 
+                          ? new Date(order.actual_pickup_date).toLocaleDateString()
+                          : order.estimated_pickup_date 
+                            ? new Date(order.estimated_pickup_date).toLocaleDateString()
+                            : 'To be scheduled'
+                        }
+                      </span>
                     </div>
                   )}
-                  {order.deliveryDate && (
+                  {(order.actual_delivery_date || order.estimated_delivery_date) && (
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">{getDateLabel(order.status, false)}:</span>
-                      <span className="text-sm text-gray-900">{order.deliveryDate}</span>
+                      <span className="text-sm text-gray-900">
+                        {order.actual_delivery_date 
+                          ? new Date(order.actual_delivery_date).toLocaleDateString()
+                          : order.estimated_delivery_date 
+                            ? new Date(order.estimated_delivery_date).toLocaleDateString()
+                            : 'To be scheduled'
+                        }
+                      </span>
                     </div>
                   )}
                 </div>
               </CardContent>
             </Card>
 
-            {/* Invoice Information */}
-            {order.invoice && (
+            {/* Carrier Information */}
+            {order.carrier_name && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
-                    <CreditCard className="h-5 w-5 mr-2" />
-                    Invoice Information
+                    <Truck className="h-5 w-5 mr-2" />
+                    Carrier Information
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">Invoice ID:</span>
-                      <span className="text-sm font-medium">{order.invoice.number}</span>
+                      <span className="text-sm text-gray-500">Carrier:</span>
+                      <span className="text-sm font-medium">{order.carrier_name}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">Payment Status:</span>
-                      <Badge className="text-xs px-2 py-1 bg-orange-100 text-orange-800">
-                        {order.invoice.paymentStatus}
-                      </Badge>
-                    </div>
+                    {order.carrier_contact && (
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-500">Contact:</span>
+                        <span className="text-sm text-gray-900">{order.carrier_contact}</span>
+                      </div>
+                    )}
+                    {order.carrier_phone && (
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-500">Phone:</span>
+                        <span className="text-sm text-gray-900">{order.carrier_phone}</span>
+                      </div>
+                    )}
+                    {order.carrier_email && (
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-500">Email:</span>
+                        <span className="text-sm text-gray-900">{order.carrier_email}</span>
+                      </div>
+                    )}
                   </div>
-                  <Button onClick={handleViewInvoice} variant="outline" className="w-full mt-4 bg-transparent">
-                    <Eye className="h-4 w-4 mr-2" />
-                    View Invoice Details
-                  </Button>
+                  {order.carrier_phone && (
+                    <Button variant="outline" className="w-full mt-4 bg-transparent">
+                      <Phone className="h-4 w-4 mr-2" />
+                      Contact Carrier
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -530,6 +603,22 @@ export default function OrderDetailsPage() {
                 <CardTitle>Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start bg-transparent"
+                  onClick={handleTrackShipment}
+                >
+                  <Truck className="h-4 w-4 mr-2" />
+                  Track Shipment
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start bg-transparent"
+                  onClick={() => router.push(`/quotes/${order.quote?.quoteId}`)}
+                >
+                  <FileText className="h-4 w-4 mr-2" />
+                  View Original Quote
+                </Button>
                 <Button variant="outline" className="w-full justify-start bg-transparent">
                   <Download className="h-4 w-4 mr-2" />
                   Download Documents
@@ -538,16 +627,6 @@ export default function OrderDetailsPage() {
                   <MessageCircle className="h-4 w-4 mr-2" />
                   Contact Support
                 </Button>
-                <Button variant="outline" className="w-full justify-start bg-transparent">
-                  <FileText className="h-4 w-4 mr-2" />
-                  View Order History
-                </Button>
-                {order.status === "in_transit" && (
-                  <Button variant="outline" className="w-full justify-start bg-transparent">
-                    <Truck className="h-4 w-4 mr-2" />
-                    Contact Carrier
-                  </Button>
-                )}
               </CardContent>
             </Card>
           </div>

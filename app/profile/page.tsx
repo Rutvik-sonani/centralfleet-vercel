@@ -49,18 +49,35 @@ export default function ProfilePage() {
     smsEmergency: true,
   })
 
-  // Load user data when component mounts or user changes
+  // Load user data from database when component mounts
   useEffect(() => {
-    if (user) {
-      setFormData(prev => ({
-        ...prev,
-        firstName: user.firstName || "",
-        lastName: user.lastName || "",
-        email: user.email || "",
-        company: user.company || "",
-      }))
+    const loadUserProfile = async () => {
+      if (isAuthenticated && !authLoading) {
+        try {
+          const response = await fetch('/api/profile/me', {
+            credentials: 'include'
+          })
+          
+          if (response.ok) {
+            const data = await response.json()
+            if (data.success && data.user) {
+              setFormData(prev => ({
+                ...prev,
+                firstName: data.user.firstName || "",
+                lastName: data.user.lastName || "",
+                email: data.user.email || "",
+                company: data.user.company || "",
+              }))
+            }
+          }
+        } catch (error) {
+          console.error('Error loading user profile:', error)
+        }
+      }
     }
-  }, [user])
+    
+    loadUserProfile()
+  }, [isAuthenticated, authLoading])
 
   // Redirect to login if not authenticated
   useEffect(() => {

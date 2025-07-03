@@ -1,0 +1,475 @@
+import { prisma } from '../prisma'
+import { Prisma } from '@prisma/client'
+import { Quote, QuoteVehicle, QuoteAttachment } from '../quotes'
+
+export interface AdminQuoteFilters {
+  status?: string
+  user_id?: number
+  date_range?: {
+    start: string
+    end: string
+  }
+  search?: string
+  sort_by?: 'created_at' | 'updated_at' | 'total_price' | 'quote_id'
+  sort_order?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export interface QuoteStats {
+  total_quotes: number
+  pending_quotes: number
+  sent_quotes: number
+  accepted_quotes: number
+  rejected_quotes: number
+  total_revenue: number
+  avg_quote_value: number
+  quotes_this_month: number
+  revenue_this_month: number
+}
+
+export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
+  quotes: Quote[]
+  total: number
+}> {
+  try {
+    // Build where clause
+    const whereClause: Prisma.QuoteWhereInput = {}
+    
+    if (filters.status) {
+      whereClause.status = filters.status.toUpperCase() as any
+    }
+    
+    if (filters.user_id) {
+      whereClause.userId = filters.user_id
+    }
+    
+    if (filters.date_range) {
+      whereClause.createdAt = {
+        gte: new Date(filters.date_range.start),
+        lte: new Date(filters.date_range.end)
+      }
+    }
+    
+    if (filters.search) {
+      whereClause.OR = [
+        { quoteId: { contains: filters.search, mode: 'insensitive' } },
+        { user: { firstName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { lastName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { email: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { company: { contains: filters.search, mode: 'insensitive' } } },
+        { pickupCity: { contains: filters.search, mode: 'insensitive' } },
+        { deliveryCity: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    }
+    
+    // Build order by clause
+    const orderBy: Prisma.QuoteOrderByWithRelationInput = {}
+    const sortBy = filters.sort_by || 'created_at'
+    const sortOrder = filters.sort_order || 'desc'
+    
+    switch (sortBy) {
+      case 'created_at':
+        orderBy.createdAt = sortOrder
+        break
+      case 'updated_at':
+        orderBy.updatedAt = sortOrder
+        break
+      case 'total_price':
+        orderBy.totalPrice = sortOrder
+        break
+      case 'quote_id':
+        orderBy.quoteId = sortOrder
+        break
+      default:
+        orderBy.createdAt = sortOrder
+    }
+    
+    // Get total count
+    const total = await prisma.quote.count({ where: whereClause })
+    
+    // Get quotes with pagination
+    const quotes = await prisma.quote.findMany({
+      where: whereClause,
+      include: {
+        user: true,
+        vehicles: true,
+        attachments: true
+      },
+      orderBy,
+      take: filters.limit,
+      skip: filters.offset
+    })
+    
+    // Transform quotes to legacy format
+    const transformedQuotes = quotes.map(quote => {
+      const transformed = transformQuote(quote)
+      
+      // Add customer information
+      transformed.customer = {
+        id: quote.user.id,
+        first_name: quote.user.firstName,
+        last_name: quote.user.lastName,
+        email: quote.user.email,
+        company: quote.user.company
+      }
+      
+      return transformed
+    })
+    
+    return { quotes: transformedQuotes, total }
+  } catch (error) {
+    console.error('Error getting all quotes:', error)
+    return { quotes: [], total: 0 }
+  }
+}
+
+export async function getQuoteStats(): Promise<QuoteStats> {
+  try {
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+    
+    const [
+      totalQuotes,
+      pendingQuotes,
+      sentQuotes,
+      acceptedQuotes,
+      rejectedQuotes,
+      totalRevenueResult,
+      avgQuoteValueResult,
+      quotesThisMonth,
+      revenueThisMonthResult
+    ] = await Promise.all([
+      prisma.quote.count(),
+      prisma.quote.count({ where: { status: 'REQUESTED' } }),
+      prisma.quote.count({ where: { status: 'SENT' } }),
+      prisma.quote.count({ where: { status: 'ACCEPTED' } }),
+      prisma.quote.count({ where: { status: 'REJECTED' } }),
+      prisma.quote.aggregate({
+        _sum: { totalPrice: true }
+      }),
+      prisma.quote.aggregate({
+        _avg: { totalPrice: true }
+      }),
+      prisma.quote.count({
+        where: {
+          createdAt: { gte: startOfMonth }
+        }
+      }),
+      prisma.quote.aggregate({
+        where: {
+          createdAt: { gte: startOfMonth }
+        },
+        _sum: { totalPrice: true }
+      })
+    ])
+    
+    return {
+      total_quotes: totalQuotes,
+      pending_quotes: pendingQuotes,
+      sent_quotes: sentQuotes,
+      accepted_quotes: acceptedQuotes,
+      rejected_quotes: rejectedQuotes,
+      total_revenue: Number(totalRevenueResult._sum.totalPrice || 0),
+      avg_quote_value: Number(avgQuoteValueResult._avg.totalPrice || 0),
+      quotes_this_month: quotesThisMonth,
+      revenue_this_month: Number(revenueThisMonthResult._sum.totalPrice || 0)
+    }
+  } catch (error) {
+    console.error('Error getting quote stats:', error)
+    return {
+      total_quotes: 0,
+      pending_quotes: 0,
+      sent_quotes: 0,
+      accepted_quotes: 0,
+      rejected_quotes: 0,
+      total_revenue: 0,
+      avg_quote_value: 0,
+      quotes_this_month: 0,
+      revenue_this_month: 0
+    }
+  }
+}
+
+export async function updateQuotePricing(
+  quoteId: number,
+  pricing: {
+    price_per_vehicle: number
+    total_price: number
+    valid_until: string
+  }
+): Promise<Quote | null> {
+  try {
+    const updatedQuote = await prisma.quote.update({
+      where: { id: quoteId },
+      data: {
+        pricePerVehicle: pricing.price_per_vehicle,
+        totalPrice: pricing.total_price,
+        validUntil: new Date(pricing.valid_until)
+      },
+      include: {
+        user: true,
+        vehicles: true,
+        attachments: true
+      }
+    })
+    
+    const transformed = transformQuote(updatedQuote)
+    
+    // Add customer information
+    transformed.customer = {
+      id: updatedQuote.user.id,
+      first_name: updatedQuote.user.firstName,
+      last_name: updatedQuote.user.lastName,
+      email: updatedQuote.user.email,
+      company: updatedQuote.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating quote pricing:', error)
+    return null
+  }
+}
+
+export async function updateQuoteStatus(
+  quoteId: number,
+  status: 'requested' | 'sent' | 'accepted' | 'rejected',
+  adminNotes?: string
+): Promise<Quote | null> {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      // Prepare update data
+      const updateData: Prisma.QuoteUpdateInput = {
+        status: status.toUpperCase() as any
+      }
+      
+      // Add timestamp for status change
+      if (status === 'sent') {
+        updateData.sentAt = new Date()
+      } else if (status === 'accepted' || status === 'rejected') {
+        updateData.respondedAt = new Date()
+      }
+      
+      // Add admin notes if provided
+      if (adminNotes) {
+        updateData.internalNotes = adminNotes
+      }
+      
+      // Update the quote
+      const updatedQuote = await tx.quote.update({
+        where: { id: quoteId },
+        data: updateData,
+        include: {
+          user: true,
+          vehicles: true,
+          attachments: true
+        }
+      })
+      
+      // If quote is accepted, create an order
+      if (status === 'accepted') {
+        const orderId = await generateOrderId()
+        
+        await tx.order.create({
+          data: {
+            orderId,
+            quoteId: updatedQuote.id,
+            userId: updatedQuote.userId
+          }
+        })
+      }
+      
+      return updatedQuote
+    })
+    
+    const transformed = transformQuote(result)
+    
+    // Add customer information
+    transformed.customer = {
+      id: result.user.id,
+      first_name: result.user.firstName,
+      last_name: result.user.lastName,
+      email: result.user.email,
+      company: result.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating quote status:', error)
+    return null
+  }
+}
+
+export async function deleteQuote(quoteId: number): Promise<boolean> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Delete related records first (Prisma handles this with cascade, but being explicit)
+      await tx.quoteAttachment.deleteMany({ where: { quoteId } })
+      await tx.quoteVehicle.deleteMany({ where: { quoteId } })
+      await tx.order.deleteMany({ where: { quoteId } })
+      
+      // Delete the quote
+      await tx.quote.delete({ where: { id: quoteId } })
+    })
+    
+    return true
+  } catch (error) {
+    console.error('Error deleting quote:', error)
+    return false
+  }
+}
+
+export async function bulkUpdateQuoteStatus(
+  quoteIds: number[],
+  status: 'requested' | 'sent' | 'accepted' | 'rejected',
+  adminNotes?: string
+): Promise<number> {
+  if (quoteIds.length === 0) return 0
+  
+  try {
+    let updatedCount = 0
+    
+    // Process each quote individually to ensure proper transaction handling
+    for (const quoteId of quoteIds) {
+      const updated = await updateQuoteStatus(quoteId, status, adminNotes)
+      if (updated) updatedCount++
+    }
+    
+    return updatedCount
+  } catch (error) {
+    console.error('Error bulk updating quotes:', error)
+    return 0
+  }
+}
+
+export async function getQuotesByDateRange(
+  startDate: string,
+  endDate: string
+): Promise<Quote[]> {
+  try {
+    const quotes = await prisma.quote.findMany({
+      where: {
+        createdAt: {
+          gte: new Date(startDate),
+          lte: new Date(endDate)
+        }
+      },
+      include: {
+        user: true,
+        vehicles: true,
+        attachments: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    })
+    
+    return quotes.map(quote => {
+      const transformed = transformQuote(quote)
+      
+      // Add customer information
+      transformed.customer = {
+        id: quote.user.id,
+        first_name: quote.user.firstName,
+        last_name: quote.user.lastName,
+        email: quote.user.email,
+        company: quote.user.company
+      }
+      
+      return transformed
+    })
+  } catch (error) {
+    console.error('Error getting quotes by date range:', error)
+    return []
+  }
+}
+
+// Helper function to generate unique order ID
+async function generateOrderId(): Promise<string> {
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  
+  // Find the highest order number for today
+  const lastOrder = await prisma.order.findFirst({
+    where: {
+      orderId: {
+        startsWith: `ORD-${today}-`
+      }
+    },
+    orderBy: {
+      orderId: 'desc'
+    }
+  })
+  
+  let counter = 1
+  if (lastOrder) {
+    const lastNumber = parseInt(lastOrder.orderId.slice(-4))
+    counter = lastNumber + 1
+  }
+  
+  return `ORD-${today}-${counter.toString().padStart(4, '0')}`
+}
+
+// Helper function to transform Prisma quote to legacy format
+function transformQuote(quote: any): Quote {
+  return {
+    ...quote,
+    quote_id: quote.quoteId,
+    user_id: quote.userId,
+    status: quote.status.toLowerCase(),
+    pickup_address: quote.pickupAddress,
+    pickup_city: quote.pickupCity,
+    pickup_state: quote.pickupState,
+    pickup_zip: quote.pickupZip,
+    pickup_date: quote.pickupDate?.toISOString(),
+    pickup_contact_name: quote.pickupContactName,
+    pickup_contact_phone: quote.pickupContactPhone,
+    pickup_contact_email: quote.pickupContactEmail,
+    delivery_address: quote.deliveryAddress,
+    delivery_city: quote.deliveryCity,
+    delivery_state: quote.deliveryState,
+    delivery_zip: quote.deliveryZip,
+    delivery_date: quote.deliveryDate?.toISOString(),
+    delivery_contact_name: quote.deliveryContactName,
+    delivery_contact_phone: quote.deliveryContactPhone,
+    delivery_contact_email: quote.deliveryContactEmail,
+    price_per_vehicle: quote.pricePerVehicle?.toNumber(),
+    total_price: quote.totalPrice?.toNumber(),
+    valid_until: quote.validUntil?.toISOString(),
+    special_instructions: quote.specialInstructions,
+    internal_notes: quote.internalNotes,
+    requested_at: quote.requestedAt.toISOString(),
+    sent_at: quote.sentAt?.toISOString(),
+    responded_at: quote.respondedAt?.toISOString(),
+    created_at: quote.createdAt.toISOString(),
+    updated_at: quote.updatedAt.toISOString(),
+    vehicles: quote.vehicles?.map(transformQuoteVehicle),
+    attachments: quote.attachments?.map(transformQuoteAttachment)
+  }
+}
+
+// Helper function to transform Prisma quote vehicle to legacy format
+function transformQuoteVehicle(vehicle: any): QuoteVehicle {
+  return {
+    ...vehicle,
+    quote_id: vehicle.quoteId,
+    condition: vehicle.condition.toLowerCase(),
+    transport_type: vehicle.transportType.toLowerCase(),
+    created_at: vehicle.createdAt.toISOString()
+  }
+}
+
+// Helper function to transform Prisma quote attachment to legacy format
+function transformQuoteAttachment(attachment: any): QuoteAttachment {
+  return {
+    ...attachment,
+    quote_id: attachment.quoteId,
+    file_name: attachment.fileName,
+    file_path: attachment.filePath,
+    file_size: attachment.fileSize,
+    file_type: attachment.fileType,
+    uploaded_by: attachment.uploadedBy,
+    created_at: attachment.createdAt.toISOString()
+  }
+}

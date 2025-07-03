@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +23,8 @@ import {
   CheckCircle,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
+import { useAuth } from "@/contexts/auth-context"
 
 interface Quote {
   id: string
@@ -66,7 +68,9 @@ interface Quote {
   generatedOrderIds?: string[]
 }
 
-// Sample data
+
+
+// Sample data (fallback)
 const sampleQuotes: Quote[] = [
   {
     id: "QT-2025-001234",
@@ -243,12 +247,41 @@ const sampleQuotes: Quote[] = [
 ]
 
 export default function QuotesPage() {
-  const [quotes] = useState<Quote[]>(sampleQuotes)
+  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const router = useRouter()
+  const { user, isLoading: isAuthLoading } = useAuth()
+
+  // Load quotes from API
+  useEffect(() => {
+    const loadQuotes = async () => {
+      if (!user?.id) {
+        setLoading(false)
+        setQuotes([])
+        return
+      }
+      try {
+        setLoading(true)
+        const backendQuotes = await getQuotes(user.id, mapUIStatusToBackend(statusFilter))
+        const transformedQuotes = backendQuotes.map(transformQuoteForUI)
+        setQuotes(transformedQuotes)
+      } catch (error) {
+        console.error('Failed to load quotes:', error)
+        // Fallback to sample data on error
+        setQuotes(sampleQuotes)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    if (!isAuthLoading) {
+      loadQuotes()
+    }
+  }, [statusFilter, user, isAuthLoading])
 
   const filteredQuotes = quotes.filter((quote) => {
     const matchesSearch =
@@ -283,6 +316,18 @@ export default function QuotesPage() {
     setStatusFilter(status)
   }
 
+  // Map frontend status to backend status for API calls
+  const mapUIStatusToBackend = (uiStatus: string): string | undefined => {
+    if (uiStatus === 'all') return undefined
+    const mapping: Record<string, string> = {
+      'quote_requested': 'requested',
+      'quote_sent': 'sent',
+      'quote_accepted': 'accepted',
+      'quote_rejected': 'rejected'
+    }
+    return mapping[uiStatus] || uiStatus
+  }
+
   const clearSearch = () => {
     setSearchTerm("")
     setStatusFilter("all")
@@ -300,6 +345,29 @@ export default function QuotesPage() {
         return "bg-red-100 text-red-800"
       default:
         return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const formatDateTime = (dateString: string) => {
+    try {
+      // If the dateString is just a date (YYYY-MM-DD), add a default time
+      const date = dateString.includes('T') ? new Date(dateString) : new Date(dateString + 'T12:00:00')
+      
+      if (isNaN(date.getTime())) {
+        return dateString // Return original if invalid
+      }
+      
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      const hours = date.getHours()
+      const minutes = String(date.getMinutes()).padStart(2, '0')
+      const period = hours >= 12 ? 'PM' : 'AM'
+      const displayHours = hours % 12 || 12
+      
+      return `${year}-${month}-${day} ${displayHours}:${minutes} ${period}`
+    } catch (error) {
+      return dateString // Return original if formatting fails
     }
   }
 
@@ -484,7 +552,7 @@ export default function QuotesPage() {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider w-48">
                       Quote Details
                     </th>
                     <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -506,7 +574,50 @@ export default function QuotesPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredQuotes.map((quote) => (
+                  {loading ? (
+                    // Loading skeleton rows
+                    Array.from({ length: 3 }).map((_, index) => (
+                      <tr key={`loading-${index}`} className="h-16">
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-4 bg-gray-200 rounded w-24 mb-2"></div>
+                            <div className="h-3 bg-gray-200 rounded w-20"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-4 bg-gray-200 rounded w-32 mb-2"></div>
+                            <div className="h-3 bg-gray-200 rounded w-28"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-4 bg-gray-200 rounded w-36"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-6 bg-gray-200 rounded w-16"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-4 bg-gray-200 rounded w-20"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-4 bg-gray-200 rounded w-16"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-8 bg-gray-200 rounded w-16"></div>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : filteredQuotes.map((quote) => (
                     <tr
                       key={quote.id}
                       className="hover:bg-gray-50 cursor-pointer h-16"
@@ -514,12 +625,12 @@ export default function QuotesPage() {
                     >
                       <td className="py-3 px-6">
                         <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]">
+                          <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight whitespace-nowrap">
                             {quote.id}
                           </p>
                           <div className="flex items-center text-xs text-gray-400 leading-tight">
                             <Calendar className="h-3 w-3 mr-1" />
-                            {quote.requestDate}
+                            {formatDateTime(quote.requestDate)}
                           </div>
                         </div>
                       </td>
@@ -590,11 +701,18 @@ export default function QuotesPage() {
                       </td>
                     </tr>
                   ))}
+                  {!loading && filteredQuotes.length === 0 && quotes.length > 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-gray-500">
+                        No quotes match your current filters
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
 
-            {filteredQuotes.length === 0 && (
+            {!loading && quotes.length === 0 && (
               <div className="text-center py-12">
                 <div className="text-gray-400 mb-4">
                   <Package className="h-12 w-12 mx-auto" />

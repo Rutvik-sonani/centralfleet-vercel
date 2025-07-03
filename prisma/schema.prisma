@@ -1,0 +1,253 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique @db.VarChar(255)
+  passwordHash  String   @map("password_hash") @db.VarChar(255)
+  firstName     String   @map("first_name") @db.VarChar(100)
+  lastName      String   @map("last_name") @db.VarChar(100)
+  company       String   @db.VarChar(255)
+  role          Role     @default(CUSTOMER)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  quotes        Quote[]
+  orders        Order[]
+  invoices      Invoice[]
+  attachments   QuoteAttachment[]
+
+  @@map("users")
+}
+
+model Quote {
+  id                      Int       @id @default(autoincrement())
+  quoteId                 String    @unique @map("quote_id") @db.VarChar(20)
+  userId                  Int       @map("user_id")
+  status                  QuoteStatus @default(REQUESTED)
+  
+  // Route information
+  pickupAddress           String    @map("pickup_address")
+  pickupCity              String    @map("pickup_city") @db.VarChar(100)
+  pickupState             String    @map("pickup_state") @db.VarChar(50)
+  pickupZip               String    @map("pickup_zip") @db.VarChar(20)
+  pickupDate              DateTime? @map("pickup_date") @db.Date
+  pickupContactName       String?   @map("pickup_contact_name") @db.VarChar(100)
+  pickupContactPhone      String?   @map("pickup_contact_phone") @db.VarChar(20)
+  pickupContactEmail      String?   @map("pickup_contact_email") @db.VarChar(255)
+  
+  deliveryAddress         String    @map("delivery_address")
+  deliveryCity            String    @map("delivery_city") @db.VarChar(100)
+  deliveryState           String    @map("delivery_state") @db.VarChar(50)
+  deliveryZip             String    @map("delivery_zip") @db.VarChar(20)
+  deliveryDate            DateTime? @map("delivery_date") @db.Date
+  deliveryContactName     String?   @map("delivery_contact_name") @db.VarChar(100)
+  deliveryContactPhone    String?   @map("delivery_contact_phone") @db.VarChar(20)
+  deliveryContactEmail    String?   @map("delivery_contact_email") @db.VarChar(255)
+  
+  // Pricing
+  pricePerVehicle         Decimal?  @map("price_per_vehicle") @db.Decimal(10, 2)
+  totalPrice              Decimal?  @map("total_price") @db.Decimal(10, 2)
+  validUntil              DateTime? @map("valid_until") @db.Date
+  
+  // Special instructions and notes
+  specialInstructions     String?   @map("special_instructions")
+  internalNotes           String?   @map("internal_notes")
+  
+  // Status tracking
+  requestedAt             DateTime  @default(now()) @map("requested_at")
+  sentAt                  DateTime? @map("sent_at")
+  respondedAt             DateTime? @map("responded_at")
+  
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicles                QuoteVehicle[]
+  attachments             QuoteAttachment[]
+  orders                  Order[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([quoteId])
+  @@map("quotes")
+}
+
+model QuoteVehicle {
+  id            Int           @id @default(autoincrement())
+  quoteId       Int           @map("quote_id")
+  vin           String?       @db.VarChar(17)
+  year          Int
+  make          String        @db.VarChar(50)
+  model         String        @db.VarChar(50)
+  condition     VehicleCondition @default(RUNNING)
+  transportType TransportType @map("transport_type") @default(OPEN)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  // Relations
+  quote         Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+  @@map("quote_vehicles")
+}
+
+model QuoteAttachment {
+  id          Int      @id @default(autoincrement())
+  quoteId     Int      @map("quote_id")
+  fileName    String   @map("file_name") @db.VarChar(255)
+  filePath    String   @map("file_path") @db.VarChar(500)
+  fileSize    Int?     @map("file_size")
+  fileType    String?  @map("file_type") @db.VarChar(100)
+  uploadedBy  Int      @map("uploaded_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  quote       Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  uploader    User     @relation(fields: [uploadedBy], references: [id])
+
+  @@index([quoteId])
+  @@map("quote_attachments")
+}
+
+model Order {
+  id                      Int         @id @default(autoincrement())
+  orderId                 String      @unique @map("order_id") @db.VarChar(20)
+  quoteId                 Int         @map("quote_id")
+  userId                  Int         @map("user_id")
+  status                  OrderStatus @default(PENDING)
+  
+  // Carrier information
+  carrierName             String?     @map("carrier_name") @db.VarChar(255)
+  carrierContact          String?     @map("carrier_contact") @db.VarChar(100)
+  carrierPhone            String?     @map("carrier_phone") @db.VarChar(20)
+  carrierEmail            String?     @map("carrier_email") @db.VarChar(255)
+  
+  // Tracking
+  trackingNumber          String?     @map("tracking_number") @db.VarChar(100)
+  estimatedPickupDate     DateTime?   @map("estimated_pickup_date") @db.Date
+  actualPickupDate        DateTime?   @map("actual_pickup_date") @db.Date
+  estimatedDeliveryDate   DateTime?   @map("estimated_delivery_date") @db.Date
+  actualDeliveryDate      DateTime?   @map("actual_delivery_date") @db.Date
+  
+  createdAt               DateTime    @default(now()) @map("created_at")
+  updatedAt               DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  quote                   Quote       @relation(fields: [quoteId], references: [id])
+  user                    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices                Invoice[]
+
+  @@index([quoteId])
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+}
+
+model Invoice {
+  id                      Int           @id @default(autoincrement())
+  invoiceId               String        @unique @map("invoice_id") @db.VarChar(20)
+  orderId                 Int           @map("order_id")
+  userId                  Int           @map("user_id")
+  status                  InvoiceStatus @default(UNPAID)
+  
+  // Invoice details
+  issueDate               DateTime      @map("issue_date") @db.Date
+  dueDate                 DateTime      @map("due_date") @db.Date
+  paidDate                DateTime?     @map("paid_date") @db.Date
+  
+  // Amounts
+  subtotal                Decimal       @db.Decimal(10, 2)
+  taxRate                 Decimal       @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount               Decimal       @map("tax_amount") @db.Decimal(10, 2)
+  totalAmount             Decimal       @map("total_amount") @db.Decimal(10, 2)
+  
+  // Payment information
+  paymentMethod           String?       @map("payment_method") @db.VarChar(50)
+  paymentReference        String?       @map("payment_reference") @db.VarChar(255)
+  
+  // Terms and notes
+  terms                   String?       @db.Text
+  notes                   String?       @db.Text
+  
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  order                   Order         @relation(fields: [orderId], references: [id])
+  user                    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lineItems               InvoiceLineItem[]
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+  @@index([issueDate])
+  @@index([dueDate])
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id                      Int      @id @default(autoincrement())
+  invoiceId               Int      @map("invoice_id")
+  description             String   @db.VarChar(255)
+  details                 String?  @db.Text
+  quantity                Int      @default(1)
+  unitPrice               Decimal  @map("unit_price") @db.Decimal(10, 2)
+  totalPrice              Decimal  @map("total_price") @db.Decimal(10, 2)
+  
+  createdAt               DateTime @default(now()) @map("created_at")
+
+  // Relations
+  invoice                 Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_line_items")
+}
+
+enum Role {
+  CUSTOMER @map("customer")
+  ADMIN    @map("admin")
+}
+
+enum QuoteStatus {
+  REQUESTED @map("requested")
+  SENT      @map("sent")
+  ACCEPTED  @map("accepted")
+  REJECTED  @map("rejected")
+}
+
+enum VehicleCondition {
+  RUNNING     @map("running")
+  NON_RUNNING @map("non-running")
+}
+
+enum TransportType {
+  OPEN     @map("open")
+  ENCLOSED @map("enclosed")
+}
+
+enum OrderStatus {
+  PENDING    @map("pending")
+  CONFIRMED  @map("confirmed")
+  IN_TRANSIT @map("in_transit")
+  DELIVERED  @map("delivered")
+  CANCELLED  @map("cancelled")
+}
+
+enum InvoiceStatus {
+  UNPAID      @map("unpaid")
+  PAID        @map("paid")
+  OVERDUE     @map("overdue")
+  PROCESSING  @map("processing")
+  CANCELLED   @map("cancelled")
+}

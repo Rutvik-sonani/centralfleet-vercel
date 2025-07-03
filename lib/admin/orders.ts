@@ -1,0 +1,418 @@
+import { prisma } from '../prisma'
+import { Prisma } from '@prisma/client'
+import { Order } from '../orders'
+
+export interface AdminOrderFilters {
+  status?: string
+  user_id?: number
+  date_range?: {
+    start: string
+    end: string
+  }
+  search?: string
+  sort_by?: 'created_at' | 'updated_at' | 'order_id' | 'status'
+  sort_order?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export interface OrderStats {
+  total_orders: number
+  pending_orders: number
+  confirmed_orders: number
+  in_transit_orders: number
+  delivered_orders: number
+  cancelled_orders: number
+  orders_this_month: number
+  delivery_rate: number
+}
+
+export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
+  orders: Order[]
+  total: number
+}> {
+  try {
+    // Build where clause
+    const whereClause: Prisma.OrderWhereInput = {}
+    
+    if (filters.status) {
+      whereClause.status = filters.status.toUpperCase() as any
+    }
+    
+    if (filters.user_id) {
+      whereClause.userId = filters.user_id
+    }
+    
+    if (filters.date_range) {
+      whereClause.createdAt = {
+        gte: new Date(filters.date_range.start),
+        lte: new Date(filters.date_range.end)
+      }
+    }
+    
+    if (filters.search) {
+      whereClause.OR = [
+        { orderId: { contains: filters.search, mode: 'insensitive' } },
+        { user: { firstName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { lastName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { email: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { company: { contains: filters.search, mode: 'insensitive' } } },
+        { carrierName: { contains: filters.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    }
+    
+    // Build order by clause
+    const orderBy: Prisma.OrderOrderByWithRelationInput = {}
+    const sortBy = filters.sort_by || 'created_at'
+    const sortOrder = filters.sort_order || 'desc'
+    
+    switch (sortBy) {
+      case 'created_at':
+        orderBy.createdAt = sortOrder
+        break
+      case 'updated_at':
+        orderBy.updatedAt = sortOrder
+        break
+      case 'order_id':
+        orderBy.orderId = sortOrder
+        break
+      case 'status':
+        orderBy.status = sortOrder
+        break
+      default:
+        orderBy.createdAt = sortOrder
+    }
+    
+    // Get total count
+    const total = await prisma.order.count({ where: whereClause })
+    
+    // Get orders with pagination
+    const orders = await prisma.order.findMany({
+      where: whereClause,
+      include: {
+        user: true,
+        quote: {
+          include: {
+            vehicles: true
+          }
+        }
+      },
+      orderBy,
+      take: filters.limit,
+      skip: filters.offset
+    })
+    
+    // Transform orders to legacy format
+    const transformedOrders = orders.map(order => {
+      const transformed = transformOrder(order)
+      
+      // Add customer information
+      transformed.customer = {
+        id: order.user.id,
+        first_name: order.user.firstName,
+        last_name: order.user.lastName,
+        email: order.user.email,
+        company: order.user.company
+      }
+      
+      return transformed
+    })
+    
+    return { orders: transformedOrders, total }
+  } catch (error) {
+    console.error('Error getting all orders:', error)
+    return { orders: [], total: 0 }
+  }
+}
+
+export async function getOrderStats(): Promise<OrderStats> {
+  try {
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+    
+    const [
+      totalOrders,
+      pendingOrders,
+      confirmedOrders,
+      inTransitOrders,
+      deliveredOrders,
+      cancelledOrders,
+      ordersThisMonth,
+      deliveredOrdersCount
+    ] = await Promise.all([
+      prisma.order.count(),
+      prisma.order.count({ where: { status: 'PENDING' } }),
+      prisma.order.count({ where: { status: 'CONFIRMED' } }),
+      prisma.order.count({ where: { status: 'IN_TRANSIT' } }),
+      prisma.order.count({ where: { status: 'DELIVERED' } }),
+      prisma.order.count({ where: { status: 'CANCELLED' } }),
+      prisma.order.count({
+        where: {
+          createdAt: { gte: startOfMonth }
+        }
+      }),
+      prisma.order.count({
+        where: {
+          status: 'DELIVERED',
+          createdAt: { gte: startOfMonth }
+        }
+      })
+    ])
+    
+    const deliveryRate = ordersThisMonth > 0 ? Math.round((deliveredOrdersCount / ordersThisMonth) * 100) : 0
+    
+    return {
+      total_orders: totalOrders,
+      pending_orders: pendingOrders,
+      confirmed_orders: confirmedOrders,
+      in_transit_orders: inTransitOrders,
+      delivered_orders: deliveredOrders,
+      cancelled_orders: cancelledOrders,
+      orders_this_month: ordersThisMonth,
+      delivery_rate: deliveryRate
+    }
+  } catch (error) {
+    console.error('Error getting order stats:', error)
+    return {
+      total_orders: 0,
+      pending_orders: 0,
+      confirmed_orders: 0,
+      in_transit_orders: 0,
+      delivered_orders: 0,
+      cancelled_orders: 0,
+      orders_this_month: 0,
+      delivery_rate: 0
+    }
+  }
+}
+
+export async function updateOrderCarrier(
+  orderId: number,
+  carrierData: {
+    carrier_name: string
+    carrier_contact?: string
+    carrier_phone?: string
+    carrier_email?: string
+  }
+): Promise<Order | null> {
+  try {
+    const updatedOrder = await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        carrierName: carrierData.carrier_name,
+        carrierContact: carrierData.carrier_contact,
+        carrierPhone: carrierData.carrier_phone,
+        carrierEmail: carrierData.carrier_email
+      },
+      include: {
+        user: true,
+        quote: {
+          include: {
+            vehicles: true
+          }
+        }
+      }
+    })
+    
+    const transformed = transformOrder(updatedOrder)
+    
+    // Add customer information
+    transformed.customer = {
+      id: updatedOrder.user.id,
+      first_name: updatedOrder.user.firstName,
+      last_name: updatedOrder.user.lastName,
+      email: updatedOrder.user.email,
+      company: updatedOrder.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating order carrier:', error)
+    return null
+  }
+}
+
+export async function updateOrderStatus(
+  orderId: number,
+  status: 'pending' | 'confirmed' | 'in_transit' | 'delivered' | 'cancelled',
+  trackingData?: {
+    tracking_number?: string
+    estimated_pickup_date?: string
+    actual_pickup_date?: string
+    estimated_delivery_date?: string
+    actual_delivery_date?: string
+  }
+): Promise<Order | null> {
+  try {
+    const updateData: Prisma.OrderUpdateInput = {
+      status: status.toUpperCase() as any
+    }
+    
+    if (trackingData) {
+      if (trackingData.tracking_number !== undefined) {
+        updateData.trackingNumber = trackingData.tracking_number
+      }
+      if (trackingData.estimated_pickup_date !== undefined) {
+        updateData.estimatedPickupDate = trackingData.estimated_pickup_date ? new Date(trackingData.estimated_pickup_date) : null
+      }
+      if (trackingData.actual_pickup_date !== undefined) {
+        updateData.actualPickupDate = trackingData.actual_pickup_date ? new Date(trackingData.actual_pickup_date) : null
+      }
+      if (trackingData.estimated_delivery_date !== undefined) {
+        updateData.estimatedDeliveryDate = trackingData.estimated_delivery_date ? new Date(trackingData.estimated_delivery_date) : null
+      }
+      if (trackingData.actual_delivery_date !== undefined) {
+        updateData.actualDeliveryDate = trackingData.actual_delivery_date ? new Date(trackingData.actual_delivery_date) : null
+      }
+    }
+    
+    const updatedOrder = await prisma.order.update({
+      where: { id: orderId },
+      data: updateData,
+      include: {
+        user: true,
+        quote: {
+          include: {
+            vehicles: true
+          }
+        }
+      }
+    })
+    
+    const transformed = transformOrder(updatedOrder)
+    
+    // Add customer information
+    transformed.customer = {
+      id: updatedOrder.user.id,
+      first_name: updatedOrder.user.firstName,
+      last_name: updatedOrder.user.lastName,
+      email: updatedOrder.user.email,
+      company: updatedOrder.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating order status:', error)
+    return null
+  }
+}
+
+export async function deleteOrder(orderId: number): Promise<boolean> {
+  try {
+    await prisma.order.delete({
+      where: { id: orderId }
+    })
+    
+    return true
+  } catch (error) {
+    console.error('Error deleting order:', error)
+    return false
+  }
+}
+
+export async function bulkUpdateOrderStatus(
+  orderIds: number[],
+  status: 'pending' | 'confirmed' | 'in_transit' | 'delivered' | 'cancelled'
+): Promise<number> {
+  if (orderIds.length === 0) return 0
+  
+  try {
+    const result = await prisma.order.updateMany({
+      where: {
+        id: {
+          in: orderIds
+        }
+      },
+      data: {
+        status: status.toUpperCase() as any
+      }
+    })
+    
+    return result.count
+  } catch (error) {
+    console.error('Error bulk updating orders:', error)
+    return 0
+  }
+}
+
+export async function getOrdersByDateRange(
+  startDate: string,
+  endDate: string
+): Promise<Order[]> {
+  try {
+    const orders = await prisma.order.findMany({
+      where: {
+        createdAt: {
+          gte: new Date(startDate),
+          lte: new Date(endDate)
+        }
+      },
+      include: {
+        user: true,
+        quote: {
+          include: {
+            vehicles: true
+          }
+        }
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    })
+    
+    return orders.map(order => {
+      const transformed = transformOrder(order)
+      
+      // Add customer information
+      transformed.customer = {
+        id: order.user.id,
+        first_name: order.user.firstName,
+        last_name: order.user.lastName,
+        email: order.user.email,
+        company: order.user.company
+      }
+      
+      return transformed
+    })
+  } catch (error) {
+    console.error('Error getting orders by date range:', error)
+    return []
+  }
+}
+
+// Helper function to transform Prisma order to legacy format
+function transformOrder(order: any): Order {
+  return {
+    ...order,
+    order_id: order.orderId,
+    quote_id: order.quoteId,
+    user_id: order.userId,
+    status: order.status.toLowerCase(),
+    carrier_name: order.carrierName,
+    carrier_contact: order.carrierContact,
+    carrier_phone: order.carrierPhone,
+    carrier_email: order.carrierEmail,
+    tracking_number: order.trackingNumber,
+    estimated_pickup_date: order.estimatedPickupDate?.toISOString(),
+    actual_pickup_date: order.actualPickupDate?.toISOString(),
+    estimated_delivery_date: order.estimatedDeliveryDate?.toISOString(),
+    actual_delivery_date: order.actualDeliveryDate?.toISOString(),
+    created_at: order.createdAt.toISOString(),
+    updated_at: order.updatedAt.toISOString(),
+    quote: order.quote ? {
+      ...order.quote,
+      vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
+    } : undefined
+  }
+}
+
+// Helper function to transform quote vehicle for consistency
+function transformQuoteVehicle(vehicle: any) {
+  return {
+    ...vehicle,
+    condition: vehicle.condition.toLowerCase(),
+    transportType: vehicle.transportType.toLowerCase()
+  }
+}

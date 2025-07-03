@@ -1,0 +1,289 @@
+// Frontend API utility functions for invoices
+export interface Invoice {
+  id: number
+  invoice_id: string
+  order_id: number
+  user_id: number
+  status: string
+  issue_date: string
+  due_date: string
+  paid_date?: string
+  subtotal: number
+  tax_rate: number
+  tax_amount: number
+  total_amount: number
+  payment_method?: string
+  payment_reference?: string
+  created_at: string
+  updated_at: string
+  lineItems?: InvoiceLineItem[]
+  order?: any
+  customer?: any
+}
+
+export interface InvoiceLineItem {
+  id: number
+  invoice_id: number
+  description: string
+  quantity: number
+  unit_price: number
+  total_price: number
+  created_at: string
+}
+
+export async function getInvoices(userId: number, status?: string): Promise<Invoice[]> {
+  try {
+    const params = new URLSearchParams({
+      user_id: userId.toString()
+    })
+    
+    if (status) {
+      params.append('status', status)
+    }
+    
+    const response = await fetch(`/api/invoices?${params}`)
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to fetch invoices')
+    }
+    
+    return result.invoices || []
+  } catch (error) {
+    console.error('Error fetching invoices:', error)
+    return []
+  }
+}
+
+export async function getInvoiceSummary(userId: number) {
+  try {
+    const params = new URLSearchParams({
+      user_id: userId.toString(),
+      summary: 'true'
+    })
+    
+    const response = await fetch(`/api/invoices?${params}`)
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to fetch invoice summary')
+    }
+    
+    return result.summary
+  } catch (error) {
+    console.error('Error fetching invoice summary:', error)
+    return {
+      total_invoices: 0,
+      unpaid_invoices: 0,
+      paid_invoices: 0,
+      overdue_invoices: 0,
+      total_amount: 0,
+      unpaid_amount: 0,
+      overdue_amount: 0
+    }
+  }
+}
+
+export async function getInvoiceById(invoiceId: string): Promise<Invoice | null> {
+  try {
+    const response = await fetch(`/api/invoices/${invoiceId}`)
+    const result = await response.json()
+    
+    if (!response.ok) {
+      if (response.status === 404) {
+        return null
+      }
+      throw new Error(result.error || 'Failed to fetch invoice')
+    }
+    
+    return result.invoice
+  } catch (error) {
+    console.error('Error fetching invoice:', error)
+    return null
+  }
+}
+
+export async function updateInvoiceStatus(
+  invoiceId: string,
+  updateData: {
+    status?: string
+    payment_data?: {
+      payment_method?: string
+      payment_reference?: string
+      paid_date?: string
+    }
+  }
+): Promise<Invoice | null> {
+  try {
+    const response = await fetch(`/api/invoices/${invoiceId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(updateData)
+    })
+    
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to update invoice')
+    }
+    
+    return result.invoice
+  } catch (error) {
+    console.error('Error updating invoice:', error)
+    return null
+  }
+}
+
+// Admin-specific functions
+export async function getAllInvoices(filters?: {
+  status?: string
+  search?: string
+  start_date?: string
+  end_date?: string
+  limit?: number
+  offset?: number
+  sort_by?: string
+  sort_order?: string
+}): Promise<{ invoices: Invoice[]; total: number }> {
+  try {
+    const params = new URLSearchParams()
+    
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') {
+          params.append(key, value.toString())
+        }
+      })
+    }
+    
+    const response = await fetch(`/api/admin/invoices?${params}`)
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to fetch invoices')
+    }
+    
+    return {
+      invoices: result.invoices || [],
+      total: result.total || 0
+    }
+  } catch (error) {
+    console.error('Error fetching all invoices:', error)
+    return { invoices: [], total: 0 }
+  }
+}
+
+export async function getInvoiceStats() {
+  try {
+    const response = await fetch('/api/admin/invoices?stats=true')
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to fetch invoice stats')
+    }
+    
+    return result.stats
+  } catch (error) {
+    console.error('Error fetching invoice stats:', error)
+    return {
+      total_invoices: 0,
+      unpaid_invoices: 0,
+      paid_invoices: 0,
+      overdue_invoices: 0,
+      processing_invoices: 0,
+      cancelled_invoices: 0,
+      invoices_this_month: 0,
+      total_revenue: 0,
+      unpaid_amount: 0,
+      this_month_revenue: 0,
+      collection_rate: 0
+    }
+  }
+}
+
+export async function bulkUpdateInvoiceStatus(
+  invoiceIds: number[],
+  status: string
+): Promise<{ success: boolean; updated_count: number }> {
+  try {
+    const response = await fetch('/api/admin/invoices', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: 'bulk_update_status',
+        invoice_ids: invoiceIds,
+        status
+      })
+    })
+    
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to bulk update invoices')
+    }
+    
+    return {
+      success: result.success,
+      updated_count: result.updated_count
+    }
+  } catch (error) {
+    console.error('Error bulk updating invoices:', error)
+    return { success: false, updated_count: 0 }
+  }
+}
+
+export async function exportInvoicesData(filters?: {
+  status?: string
+  search?: string
+  start_date?: string
+  end_date?: string
+}): Promise<any[]> {
+  try {
+    const params = new URLSearchParams({
+      export: 'true'
+    })
+    
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== '') {
+          params.append(key, value.toString())
+        }
+      })
+    }
+    
+    const response = await fetch(`/api/admin/invoices?${params}`)
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to export invoices')
+    }
+    
+    return result.data || []
+  } catch (error) {
+    console.error('Error exporting invoices:', error)
+    return []
+  }
+}
+
+export async function markOverdueInvoices(): Promise<{ success: boolean; count: number }> {
+  try {
+    const response = await fetch('/api/admin/invoices?mark_overdue=true')
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to mark overdue invoices')
+    }
+    
+    return {
+      success: result.success,
+      count: result.count || 0
+    }
+  } catch (error) {
+    console.error('Error marking overdue invoices:', error)
+    return { success: false, count: 0 }
+  }
+}

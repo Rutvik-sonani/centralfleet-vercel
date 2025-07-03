@@ -22,115 +22,22 @@ import {
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import NotificationsModal from "@/components/modals/notifications-modal"
 import { useRouter } from "next/navigation"
+import { useAuth } from "@/contexts/auth-context"
+import { 
+  fetchDashboardStats, 
+  fetchRecentQuotes, 
+  fetchRecentOrders,
+  acceptQuote,
+  rejectQuote
+} from "@/lib/api-client"
 
-// Sample data
-const stats = [
-  {
-    title: "Active Shipments",
-    value: "12",
-    subValue: "$18,750",
-    icon: Package,
-    color: "text-blue-600",
-    bgColor: "bg-blue-50",
-  },
-  {
-    title: "Delivered This Month",
-    value: "28",
-    subValue: "+15% vs last month",
-    icon: CheckCircle,
-    color: "text-green-600",
-    bgColor: "bg-green-50",
-  },
-  {
-    title: "Pending Quotes",
-    value: "5",
-    subValue: "Awaiting approval",
-    icon: Clock,
-    color: "text-orange-600",
-    bgColor: "bg-orange-50",
-  },
-  {
-    title: "Outstanding Invoices",
-    value: "$4,250",
-    subValue: "3 invoices due",
-    icon: DollarSign,
-    color: "text-red-600",
-    bgColor: "bg-red-50",
-  },
-]
-
-const recentOrders = [
-  {
-    id: "CF-2025-001236",
-    vehicle: "2023 Ford F-150",
-    vin: "123458",
-    route: "Halifax, NS → Toronto, ON",
-    status: "awaiting_pickup",
-    statusLabel: "Awaiting Pickup",
-    date: "2025-03-16",
-    amount: "$1,850.00",
-  },
-  {
-    id: "CF-2025-001238",
-    vehicle: "2024 Tesla Model 3",
-    vin: "123460",
-    route: "Ottawa, ON → Saskatoon, SK",
-    status: "in_transit",
-    statusLabel: "In Transit",
-    date: "2025-03-12",
-    amount: "$1,650.00",
-  },
-  {
-    id: "CF-2025-001239",
-    vehicle: "2023 Mercedes C-Class",
-    vin: "123461",
-    route: "Victoria, BC → Montreal, QC",
-    status: "delivered",
-    statusLabel: "Delivered",
-    date: "2025-03-10",
-    amount: "$2,100.00",
-  },
-  {
-    id: "CF-2025-001234",
-    vehicle: "2023 Honda Civic",
-    vin: "123456",
-    route: "Toronto, ON → Vancouver, BC",
-    status: "delivered",
-    statusLabel: "Delivered",
-    date: "2025-03-15",
-    amount: "$1,250.00",
-  },
-]
-
-const recentQuotes = [
-  {
-    id: "Q2025-001",
-    vehicle: "2024 Honda Accord",
-    vin: "109186",
-    route: { from: "Toronto, ON", to: "Montreal, QC" },
-    amount: 1250.0,
-    expiresIn: "2 days",
-    urgent: false,
-  },
-  {
-    id: "Q2025-002",
-    vehicle: "2023 Toyota Camry",
-    vin: "298765",
-    route: { from: "Vancouver, BC", to: "Calgary, AB" },
-    amount: 975.0,
-    expiresIn: "6 hours",
-    urgent: true,
-  },
-  {
-    id: "Q2025-003",
-    vehicle: "2023 BMW 3 Series",
-    vin: "445521",
-    route: { from: "Halifax, NS", to: "Ottawa, ON" },
-    amount: 1850.0,
-    expiresIn: "1 day",
-    urgent: false,
-  },
-]
+// Icon mapping for dynamic stats
+const iconMap = {
+  Package,
+  CheckCircle,
+  Clock,
+  DollarSign,
+}
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -182,6 +89,7 @@ const handleStatCardClick = (cardType: string) => {
 }
 
 export default function DashboardPage() {
+  const { user } = useAuth()
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false)
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false)
@@ -189,35 +97,60 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [quotes, setQuotes] = useState(recentQuotes)
+  const [quotes, setQuotes] = useState<any[]>([])
+  const [orders, setOrders] = useState<any[]>([])
+  const [stats, setStats] = useState<any[]>([])
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [processingQuotes, setProcessingQuotes] = useState<Set<string>>(new Set())
 
   const router = useRouter()
 
-  // Simulate loading data
+  // Load dashboard data
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        setIsLoading(true)
-        setError(null)
-        // Simulate API call
-        await new Promise((resolve) => setTimeout(resolve, 1000))
-        setIsLoading(false)
-      } catch (err) {
-        setError("Failed to load dashboard data. Please try again.")
-        setIsLoading(false)
-      }
-    }
-
-    loadData()
+    loadDashboardData()
   }, [])
+
+  const loadDashboardData = async () => {
+    try {
+      setIsLoading(true)
+      setError(null)
+
+      // Fetch all dashboard data in parallel
+      const [statsResult, quotesResult, ordersResult] = await Promise.all([
+        fetchDashboardStats(),
+        fetchRecentQuotes(3),
+        fetchRecentOrders(4)
+      ])
+
+      if (statsResult.success) {
+        setStats(statsResult.data || [])
+      }
+
+      if (quotesResult.success) {
+        setQuotes(quotesResult.data || [])
+      }
+
+      if (ordersResult.success) {
+        setOrders(ordersResult.data || [])
+      }
+
+      // Show error if any critical data failed to load
+      if (!statsResult.success && !quotesResult.success && !ordersResult.success) {
+        setError("Failed to load dashboard data. Please try again.")
+      }
+
+      setIsLoading(false)
+    } catch (err) {
+      console.error('Dashboard loading error:', err)
+      setError("Failed to load dashboard data. Please try again.")
+      setIsLoading(false)
+    }
+  }
 
   const handleRefresh = async () => {
     try {
       setIsRefreshing(true)
-      setError(null)
-      // Simulate API refresh
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await loadDashboardData()
       setIsRefreshing(false)
     } catch (err) {
       setError("Failed to refresh data. Please try again.")
@@ -245,15 +178,71 @@ export default function DashboardPage() {
     }
   }
 
-  const handleAcceptQuote = (quoteId: string) => {
-    setQuotes(quotes.filter((q) => q.id !== quoteId))
-    setToastMessage("Quote accepted!")
+  const handleAcceptQuote = async (quoteId: string) => {
+    // Add quote to processing set
+    setProcessingQuotes(prev => new Set(prev).add(quoteId))
+    
+    try {
+      const result = await acceptQuote(quoteId)
+      
+      if (result.success) {
+        // Remove the accepted quote from the list
+        setQuotes(quotes.filter((q) => q.id !== quoteId))
+        setToastMessage("Quote accepted successfully!")
+        
+        // Refresh dashboard data to update stats
+        setTimeout(() => {
+          loadDashboardData()
+        }, 1000)
+      } else {
+        setToastMessage(`Failed to accept quote: ${result.error}`)
+      }
+    } catch (error) {
+      console.error('Error accepting quote:', error)
+      setToastMessage("Failed to accept quote. Please try again.")
+    } finally {
+      // Remove quote from processing set
+      setProcessingQuotes(prev => {
+        const newSet = new Set(prev)
+        newSet.delete(quoteId)
+        return newSet
+      })
+    }
+    
     setTimeout(() => setToastMessage(null), 3000)
   }
 
-  const handleRejectQuote = (quoteId: string) => {
-    setQuotes(quotes.filter((q) => q.id !== quoteId))
-    setToastMessage("Quote declined")
+  const handleRejectQuote = async (quoteId: string) => {
+    // Add quote to processing set
+    setProcessingQuotes(prev => new Set(prev).add(quoteId))
+    
+    try {
+      const result = await rejectQuote(quoteId)
+      
+      if (result.success) {
+        // Remove the rejected quote from the list
+        setQuotes(quotes.filter((q) => q.id !== quoteId))
+        setToastMessage("Quote rejected")
+        
+        // Refresh dashboard data to update stats
+        setTimeout(() => {
+          loadDashboardData()
+        }, 1000)
+      } else {
+        setToastMessage(`Failed to reject quote: ${result.error}`)
+      }
+    } catch (error) {
+      console.error('Error rejecting quote:', error)
+      setToastMessage("Failed to reject quote. Please try again.")
+    } finally {
+      // Remove quote from processing set
+      setProcessingQuotes(prev => {
+        const newSet = new Set(prev)
+        newSet.delete(quoteId)
+        return newSet
+      })
+    }
+    
     setTimeout(() => setToastMessage(null), 3000)
   }
 
@@ -368,7 +357,7 @@ export default function DashboardPage() {
         {/* Welcome Section */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Welcome back, John!</h1>
+            <h1 className="text-2xl font-bold text-gray-900">Welcome back, {user?.firstName || 'User'}!</h1>
             <p className="text-gray-600 mt-1">Here's what's happening with your shipments today.</p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
@@ -392,7 +381,7 @@ export default function DashboardPage() {
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {stats.map((stat, index) => {
-            const Icon = stat.icon
+            const IconComponent = iconMap[stat.icon as keyof typeof iconMap] || Package
             const cardTypes = ["active", "delivered", "quotes", "invoices"]
             return (
               <Card
@@ -408,7 +397,7 @@ export default function DashboardPage() {
                       <p className="text-sm text-gray-500 mt-1">{stat.subValue}</p>
                     </div>
                     <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                      <Icon className={`h-6 w-6 ${stat.color}`} />
+                      <IconComponent className={`h-6 w-6 ${stat.color}`} />
                     </div>
                   </div>
                 </CardContent>
@@ -490,11 +479,31 @@ export default function DashboardPage() {
                                 size="sm"
                                 className="bg-green-600 hover:bg-green-700 text-white"
                                 onClick={() => handleAcceptQuote(quote.id)}
+                                disabled={processingQuotes.has(quote.id)}
                               >
-                                Accept
+                                {processingQuotes.has(quote.id) ? (
+                                  <>
+                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                    Accept
+                                  </>
+                                ) : (
+                                  'Accept'
+                                )}
                               </Button>
-                              <Button variant="outline" size="sm" onClick={() => handleRejectQuote(quote.id)}>
-                                Reject
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => handleRejectQuote(quote.id)}
+                                disabled={processingQuotes.has(quote.id)}
+                              >
+                                {processingQuotes.has(quote.id) ? (
+                                  <>
+                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                    Reject
+                                  </>
+                                ) : (
+                                  'Reject'
+                                )}
                               </Button>
                               <Button
                                 variant="ghost"
@@ -548,37 +557,49 @@ export default function DashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
-                        {recentOrders.map((order) => (
-                          <tr
-                            key={order.id}
-                            className="hover:bg-gray-50 cursor-pointer"
-                            onClick={() => router.push(`/orders/${order.id}`)}
-                          >
-                            <td className="py-4 px-6">
-                              <div>
-                                <p className="text-sm font-medium text-blue-600">{order.id}</p>
-                                <p className="text-xs text-gray-500">VIN: ...{order.vin}</p>
+                        {orders.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-12 text-center">
+                              <div className="bg-gray-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                                <Package className="h-8 w-8 text-gray-400" />
                               </div>
-                            </td>
-                            <td className="py-4 px-6">
-                              <p className="text-sm font-medium text-gray-900">{order.vehicle}</p>
-                            </td>
-                            <td className="py-4 px-6">
-                              <div className="flex items-center text-sm text-gray-600">
-                                <MapPin className="h-3 w-3 mr-1" />
-                                {order.route}
-                              </div>
-                            </td>
-                            <td className="py-4 px-6">
-                              <Badge className={`status-badge ${getStatusColor(order.status)}`}>
-                                {order.statusLabel}
-                              </Badge>
-                            </td>
-                            <td className="py-4 px-6">
-                              <p className="text-sm font-medium text-gray-900">{order.amount}</p>
+                              <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
+                              <p className="text-gray-500">Start by requesting a quote</p>
                             </td>
                           </tr>
-                        ))}
+                        ) : (
+                          orders.map((order) => (
+                            <tr
+                              key={order.id}
+                              className="hover:bg-gray-50 cursor-pointer"
+                              onClick={() => router.push(`/orders/${order.id}`)}
+                            >
+                              <td className="py-4 px-6">
+                                <div>
+                                  <p className="text-sm font-medium text-blue-600">{order.id}</p>
+                                  <p className="text-xs text-gray-500">VIN: ...{order.vin}</p>
+                                </div>
+                              </td>
+                              <td className="py-4 px-6">
+                                <p className="text-sm font-medium text-gray-900">{order.vehicle}</p>
+                              </td>
+                              <td className="py-4 px-6">
+                                <div className="flex items-center text-sm text-gray-600">
+                                  <MapPin className="h-3 w-3 mr-1" />
+                                  {order.route}
+                                </div>
+                              </td>
+                              <td className="py-4 px-6">
+                                <Badge className={`status-badge ${getStatusColor(order.status)}`}>
+                                  {order.statusLabel}
+                                </Badge>
+                              </td>
+                              <td className="py-4 px-6">
+                                <p className="text-sm font-medium text-gray-900">{order.amount}</p>
+                              </td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>

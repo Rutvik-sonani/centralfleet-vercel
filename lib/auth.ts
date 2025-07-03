@@ -1,5 +1,7 @@
+import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import pool from './db'
+
+const prisma = new PrismaClient()
 
 export interface User {
   id: string
@@ -26,14 +28,24 @@ export async function createUser(userData: {
   const hashedPassword = await bcrypt.hash(password, 10)
   
   try {
-    const result = await pool.query(
-      `INSERT INTO users (email, password_hash, first_name, last_name, company, role)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, email, first_name as "firstName", last_name as "lastName", company, role, created_at, updated_at`,
-      [email, hashedPassword, firstName, lastName, company, role]
-    )
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash: hashedPassword,
+        firstName,
+        lastName,
+        company,
+        role: role === 'admin' ? 'ADMIN' : 'CUSTOMER',
+      },
+    })
     
-    return result.rows[0]
+    return {
+      ...user,
+      id: user.id.toString(),
+      password_hash: user.passwordHash,
+      created_at: user.createdAt,
+      updated_at: user.updatedAt,
+    }
   } catch (error) {
     console.error('Error creating user:', error)
     return null
@@ -42,24 +54,27 @@ export async function createUser(userData: {
 
 export async function authenticateUser(email: string, password: string): Promise<User | null> {
   try {
-    const result = await pool.query(
-      `SELECT id, email, password_hash, first_name as "firstName", last_name as "lastName", company, role, created_at, updated_at
-       FROM users WHERE email = $1`,
-      [email]
-    )
+    const user = await prisma.user.findUnique({
+      where: { email },
+    })
     
-    if (result.rows.length === 0) {
+    if (!user) {
       return null
     }
     
-    const user = result.rows[0]
-    const isValid = await bcrypt.compare(password, user.password_hash)
+    const isValid = await bcrypt.compare(password, user.passwordHash)
     
     if (!isValid) {
       return null
     }
     
-    return user
+    return {
+      ...user,
+      id: user.id.toString(),
+      password_hash: user.passwordHash,
+      created_at: user.createdAt,
+      updated_at: user.updatedAt,
+    }
   } catch (error) {
     console.error('Error authenticating user:', error)
     return null
@@ -68,13 +83,21 @@ export async function authenticateUser(email: string, password: string): Promise
 
 export async function getUserByEmail(email: string): Promise<User | null> {
   try {
-    const result = await pool.query(
-      `SELECT id, email, first_name as "firstName", last_name as "lastName", company, role, created_at, updated_at
-       FROM users WHERE email = $1`,
-      [email]
-    )
+    const user = await prisma.user.findUnique({
+      where: { email },
+    })
     
-    return result.rows[0] || null
+    if (!user) {
+      return null
+    }
+    
+    return {
+      ...user,
+      id: user.id.toString(),
+      password_hash: user.passwordHash,
+      created_at: user.createdAt,
+      updated_at: user.updatedAt,
+    }
   } catch (error) {
     console.error('Error getting user by email:', error)
     return null
