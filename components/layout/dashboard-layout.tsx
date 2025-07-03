@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/auth-context"
 import ProtectedRoute from "@/components/auth/protected-route"
 import NotificationsModal from "@/components/modals/notifications-modal"
 import { fetchNotifications } from "@/lib/api-client"
+import Chatbot from "@/components/ui/chatbot"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -35,6 +36,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
   const [notificationCount, setNotificationCount] = useState(0)
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false)
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -227,6 +229,12 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
       <NotificationsModal 
         isOpen={isNotificationModalOpen} 
         onClose={() => setIsNotificationModalOpen(false)} 
+      />
+
+      {/* Global Chatbot */}
+      <Chatbot
+        isOpen={isChatbotOpen}
+        onToggle={() => setIsChatbotOpen(!isChatbotOpen)}
       />
     </ProtectedRoute>
   )

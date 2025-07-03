@@ -969,9 +969,20 @@ export default function QuoteDetailsPage() {
                 <CardTitle>Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start bg-transparent">
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Contact Support
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start bg-transparent hover:bg-blue-50 hover:border-blue-200"
+                  onClick={() => {
+                    // The global chatbot will be opened from the floating button
+                    // This button provides additional access point in the quick actions
+                    const chatButton = document.querySelector('[title="Open Chat Support"]') as HTMLButtonElement
+                    if (chatButton) {
+                      chatButton.click()
+                    }
+                  }}
+                >
+                  <MessageCircle className="h-4 w-4 mr-2 text-blue-600" />
+                  Chat Support
                 </Button>
 
                 {quote.status !== "quote_requested" && (
