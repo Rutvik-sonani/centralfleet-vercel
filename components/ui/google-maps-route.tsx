@@ -29,6 +29,8 @@ export default function GoogleMapsRoute({
   const [isLoading, setIsLoading] = useState(true)
   const [routeInfo, setRouteInfo] = useState<RouteInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const initializationRef = useRef<boolean>(false)
+  const abortControllerRef = useRef<AbortController | null>(null)
 
   // Haversine formula to calculate distance between two points
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -107,12 +109,25 @@ export default function GoogleMapsRoute({
       }
     }
 
-    console.log(`📍 Address enhancement: "${address}" → "${enhanced}"`)
+    if (enhanced !== address) {
+      console.log(`📍 Address enhanced: "${address}" → "${enhanced}"`)
+    }
     return enhanced
   }
 
   useEffect(() => {
     const initializeMap = async () => {
+      // Prevent multiple simultaneous initializations
+      if (initializationRef.current) {
+        console.log("⏸️ GoogleMapsRoute: Already initializing, skipping...")
+        return
+      }
+
+      initializationRef.current = true
+      
+      // Create abort controller for this initialization
+      abortControllerRef.current = new AbortController()
+      
       try {
         console.log("🗺️ GoogleMapsRoute: Starting initialization")
         console.log("📍 Pickup Address:", pickupAddress)
@@ -136,6 +151,13 @@ export default function GoogleMapsRoute({
 
         setIsLoading(true)
         await loadGoogleMaps()
+        
+        // Check if component was unmounted during async operation
+        if (abortControllerRef.current?.signal.aborted) {
+          console.log("🛑 GoogleMapsRoute: Initialization aborted")
+          return
+        }
+        
         console.log("✅ GoogleMapsRoute: Google Maps loaded")
         setIsLoaded(true)
         setIsLoading(false)
@@ -144,6 +166,13 @@ export default function GoogleMapsRoute({
         
         // Small delay to ensure DOM is ready
         await new Promise(resolve => setTimeout(resolve, 100))
+        
+        // Check abort again after delay
+        if (abortControllerRef.current?.signal.aborted) {
+          console.log("🛑 GoogleMapsRoute: Initialization aborted after delay")
+          return
+        }
+        
         console.log("🔍 After delay, checking mapRef.current again:", !!mapRef.current)
         
         if (mapRef.current) {
@@ -154,13 +183,7 @@ export default function GoogleMapsRoute({
             center: { lat: 39.8283, lng: -98.5795 }, // Center of USA
             mapTypeId: google.maps.MapTypeId.ROADMAP,
             mapId: "DEMO_MAP_ID", // Required for Advanced Markers
-            styles: [
-              {
-                featureType: "poi",
-                elementType: "labels",
-                stylers: [{ visibility: "off" }]
-              }
-            ]
+            // Note: styles are controlled via Google Cloud Console when mapId is present
           })
 
           console.log("✅ Map instance created successfully")
@@ -170,23 +193,15 @@ export default function GoogleMapsRoute({
           const geocoder = new google.maps.Geocoder()
 
           // Enhance addresses for better geocoding
-          console.log("🔧 About to enhance addresses...")
           const enhancedPickupAddress = enhanceAddress(pickupAddress)
           const enhancedDeliveryAddress = enhanceAddress(deliveryAddress)
-          console.log("✅ Address enhancement complete:")
-          console.log("   Pickup:", pickupAddress, "→", enhancedPickupAddress)
-          console.log("   Delivery:", deliveryAddress, "→", enhancedDeliveryAddress)
 
           // Geocode addresses and show route
           try {
-            console.log("🔍 Starting geocoding for enhanced addresses...")
             const [pickupResult, deliveryResult] = await Promise.all([
               geocodeAddress(geocoder, enhancedPickupAddress),
               geocodeAddress(geocoder, enhancedDeliveryAddress)
             ])
-
-            console.log("📍 Pickup geocoding result:", pickupResult)
-            console.log("📍 Delivery geocoding result:", deliveryResult)
 
             if (pickupResult && deliveryResult) {
               console.log("✅ Both addresses geocoded successfully")
@@ -372,9 +387,13 @@ export default function GoogleMapsRoute({
           setError("Map container not found - please refresh the page")
         }
       } catch (error) {
-        console.error("Error loading Google Maps:", error)
-        setError("Failed to load Google Maps")
-        setIsLoading(false)
+        if (!abortControllerRef.current?.signal.aborted) {
+          console.error("Error loading Google Maps:", error)
+          setError("Failed to load Google Maps")
+          setIsLoading(false)
+        }
+      } finally {
+        initializationRef.current = false
       }
     }
 
@@ -384,6 +403,16 @@ export default function GoogleMapsRoute({
     } else {
       console.log("⏳ Waiting for addresses:", { pickupAddress, deliveryAddress })
       setIsLoading(false)
+      initializationRef.current = false
+    }
+
+    // Cleanup function
+    return () => {
+      console.log("🧹 GoogleMapsRoute: Cleaning up...")
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort()
+      }
+      initializationRef.current = false
     }
   }, [pickupAddress, deliveryAddress])
 
@@ -392,20 +421,12 @@ export default function GoogleMapsRoute({
     address: string
   ): Promise<google.maps.GeocoderResult | null> => {
     return new Promise((resolve) => {
-      console.log(`🔍 Geocoding address: "${address}"`)
       geocoder.geocode({ address }, (results, status) => {
-        console.log(`📍 Geocoding status for "${address}":`, status)
-        
         if (status === google.maps.GeocoderStatus.OK && results?.[0]) {
-          console.log(`✅ Geocoding successful for "${address}":`, results[0])
+          console.log(`✅ Geocoded: "${address}"`)
           resolve(results[0])
         } else {
-          console.error(`❌ Geocoding failed for "${address}":`, {
-            status,
-            statusText: getGeocodingStatusText(status),
-            results,
-            address
-          })
+          console.error(`❌ Geocoding failed for "${address}": ${getGeocodingStatusText(status)}`)
           resolve(null)
         }
       })
