@@ -2,8 +2,11 @@
 export interface Invoice {
   id: number
   invoice_id: string
+  invoiceId: string
   order_id: number
+  orderId: number
   user_id: number
+  userId: number
   status: string
   issue_date: string
   due_date: string
@@ -14,11 +17,56 @@ export interface Invoice {
   total_amount: number
   payment_method?: string
   payment_reference?: string
+  terms?: string
+  notes?: string
   created_at: string
   updated_at: string
+  createdAt?: string
+  updatedAt?: string
   lineItems?: InvoiceLineItem[]
-  order?: any
-  customer?: any
+  order?: {
+    id: number
+    orderId: string
+    quoteId: number
+    vehicleId?: number
+    status: string
+    vehicle?: {
+      id: number
+      year: number
+      make: string
+      model: string
+      vin?: string
+      condition: string
+      transportType: string
+    }
+    quote?: {
+      id: number
+      quoteId: string
+      pickupAddress: string
+      pickupCity: string
+      pickupState: string
+      deliveryAddress: string
+      deliveryCity: string
+      deliveryState: string
+      totalPrice?: number
+      vehicles?: Array<{
+        id: number
+        year: number
+        make: string
+        model: string
+        vin?: string
+        condition: string
+        transportType: string
+      }>
+    }
+  }
+  customer?: {
+    id: number
+    first_name: string
+    last_name: string
+    email: string
+    company: string
+  }
 }
 
 export interface InvoiceLineItem {

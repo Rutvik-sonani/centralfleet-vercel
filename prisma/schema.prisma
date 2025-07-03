@@ -26,6 +26,7 @@ model User {
   orders        Order[]
   invoices      Invoice[]
   attachments   QuoteAttachment[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -97,6 +98,7 @@ model QuoteVehicle {
 
   // Relations
   quote         Quote         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  orders        Order[]       // One vehicle can have multiple orders
 
   @@index([quoteId])
   @@map("quote_vehicles")
@@ -125,6 +127,7 @@ model Order {
   orderId                 String      @unique @map("order_id") @db.VarChar(20)
   quoteId                 Int         @map("quote_id")
   userId                  Int         @map("user_id")
+  vehicleId               Int?        @map("vehicle_id") // Track which specific vehicle this order is for
   status                  OrderStatus @default(PENDING)
   
   // Carrier information
@@ -146,10 +149,12 @@ model Order {
   // Relations
   quote                   Quote       @relation(fields: [quoteId], references: [id])
   user                    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle                 QuoteVehicle? @relation(fields: [vehicleId], references: [id])
   invoices                Invoice[]
 
   @@index([quoteId])
   @@index([userId])
+  @@index([vehicleId])
   @@index([status])
   @@map("orders")
 }
@@ -250,4 +255,39 @@ enum InvoiceStatus {
   OVERDUE     @map("overdue")
   PROCESSING  @map("processing")
   CANCELLED   @map("cancelled")
+}
+
+model Notification {
+  id                      Int              @id @default(autoincrement())
+  notificationId          String           @unique @map("notification_id") @db.VarChar(20)
+  userId                  Int              @map("user_id")
+  type                    NotificationType
+  title                   String           @db.VarChar(255)
+  message                 String           @db.Text
+  isRead                  Boolean          @map("is_read") @default(false)
+  isImportant             Boolean          @map("is_important") @default(false)
+  relatedOrderId          String?          @map("related_order_id") @db.VarChar(20)
+  relatedInvoiceId        String?          @map("related_invoice_id") @db.VarChar(20)
+  actionUrl               String?          @map("action_url") @db.VarChar(500)
+  
+  createdAt               DateTime         @default(now()) @map("created_at")
+  updatedAt               DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  user                    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+enum NotificationType {
+  ORDER_UPDATE @map("order_update")
+  PAYMENT      @map("payment")
+  QUOTE        @map("quote")
+  DELIVERY     @map("delivery")
+  SYSTEM       @map("system")
+  REMINDER     @map("reminder")
 }

@@ -1,0 +1,115 @@
+
+> my-v0-project@0.1.0 dev
+> next dev
+
+ ⚠ Port 3000 is in use, trying 3001 instead.
+ ⚠ Port 3001 is in use, trying 3002 instead.
+ ⚠ Port 3002 is in use, trying 3003 instead.
+ ⚠ Port 3003 is in use, trying 3004 instead.
+   ▲ Next.js 15.2.4
+   - Local:        http://localhost:3004
+   - Network:      http://192.168.1.16:3004
+   - Environments: .env
+
+ ✓ Starting...
+ ✓ Ready in 1285ms
+ ○ Compiling /api/quotes/[id] ...
+ ✓ Compiled /api/quotes/[id] in 771ms (362 modules)
+Orders already exist for quote 1, checking if invoices need to be created
+No invoices found for existing orders, creating invoices now...
+Skipping order ORD-20250702-0001 - no vehicle found
+ PATCH /api/quotes/1 200 in 1132ms
+ ✓ Compiled /api/orders in 124ms (366 modules)
+ GET /api/orders?user_id=1 200 in 154ms
+ ✓ Compiled in 77ms (90 modules)
+Orders already exist for quote 1, checking if invoices need to be created
+No invoices found for existing orders, creating invoices now...
+Using quote vehicle 1 for legacy order ORD-20250702-0001
+Creating invoice INV-20250703-0001 for existing order ORD-20250702-0001 - $199.5
+✅ Invoice created successfully: INV-20250703-0001 for $216.86
+ PATCH /api/quotes/1 200 in 47ms
+ ✓ Compiled /api/invoices in 52ms (368 modules)
+ GET /api/invoices?user_id=1 200 in 80ms
+ GET /api/invoices?user_id=1&summary=true 200 in 43ms
+ GET /api/invoices?user_id=1 200 in 9ms
+ ○ Compiling /invoices ...
+ ✓ Compiled /invoices in 1807ms (1012 modules)
+ GET /invoices 200 in 1976ms
+ ✓ Compiled in 243ms (461 modules)
+ ✓ Compiled in 454ms (461 modules)
+ ✓ Compiled /invoices/[invoiceId] in 439ms (910 modules)
+ GET /invoices/INV-20250703-0001 200 in 802ms
+ ✓ Compiled /api/invoices/[id] in 115ms (929 modules)
+ GET /api/invoices/INV-20250703-0001 200 in 451ms
+ ✓ Compiled in 503ms (468 modules)
+ ✓ Compiled in 287ms (468 modules)
+ ✓ Compiled in 192ms (468 modules)
+ ✓ Compiled in 263ms (468 modules)
+ ✓ Compiled in 174ms (468 modules)
+ ✓ Compiled in 176ms (468 modules)
+ ✓ Compiled in 173ms (468 modules)
+ ✓ Compiled in 369ms (468 modules)
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename '/Users/reshmasanghariyat/Desktop/test-ui/central-fleet/.next/cache/webpack/client-development/13.pack.gz_' -> '/Users/reshmasanghariyat/Desktop/test-ui/central-fleet/.next/cache/webpack/client-development/13.pack.gz'
+ ✓ Compiled in 193ms (468 modules)
+ ✓ Compiled /api/analytics in 297ms (539 modules)
+ GET /api/analytics?dateRange=1year&userId=1 200 in 349ms
+ ○ Compiling /analytics ...
+ ✓ Compiled /analytics in 1125ms (1924 modules)
+ GET /analytics 200 in 1336ms
+ ✓ Compiled /api/orders in 259ms (87 modules)
+ GET /api/orders?user_id=1 200 in 328ms
+ ✓ Compiled in 264ms (956 modules)
+ ✓ Compiled /_not-found in 289ms (1312 modules)
+ GET /api/orders?user_id=1 404 in 396ms
+ GET /api/orders?user_id=1 200 in 13ms
+ ✓ Compiled in 638ms (942 modules)
+ ✓ Compiled in 336ms (956 modules)
+ ✓ Compiled in 279ms (956 modules)
+ ✓ Compiled in 190ms (956 modules)
+ ✓ Compiled in 150ms (956 modules)
+ ✓ Compiled in 139ms (956 modules)
+ ✓ Compiled in 123ms (956 modules)
+ ✓ Compiled in 159ms (956 modules)
+ ✓ Compiled in 136ms (956 modules)
+ ✓ Compiled in 147ms (956 modules)
+ ✓ Compiled in 145ms (956 modules)
+ ✓ Compiled in 267ms (956 modules)
+ ✓ Compiled in 157ms (956 modules)
+ ✓ Compiled in 141ms (956 modules)
+ ✓ Compiled in 149ms (956 modules)
+ ✓ Compiled in 141ms (956 modules)
+ ✓ Compiled /api/notifications in 301ms (1028 modules)
+Error getting notifications by user ID: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at getNotificationsByUserId (lib/notifications.ts:116:52)
+    at GET (app/api/notifications/route.ts:28:57)
+  114 |     }
+  115 |     
+> 116 |     const notifications = await prisma.notification.findMany({
+      |                                                    ^
+  117 |       where: whereClause,
+  118 |       orderBy: {
+  119 |         createdAt: 'desc'
+ GET /api/notifications?user_id=1 200 in 367ms
+Error getting notifications by user ID: TypeError: Cannot read properties of undefined (reading 'findMany')
+    at getNotificationsByUserId (lib/notifications.ts:116:52)
+    at GET (app/api/notifications/route.ts:28:57)
+  114 |     }
+  115 |     
+> 116 |     const notifications = await prisma.notification.findMany({
+      |                                                    ^
+  117 |       where: whereClause,
+  118 |       orderBy: {
+  119 |         createdAt: 'desc'
+ GET /api/notifications?user_id=1 200 in 26ms
+Create notification error: TypeError: Cannot read properties of undefined (reading 'findFirst')
+    at generateNotificationId (lib/notifications.ts:43:53)
+    at createNotification (lib/notifications.ts:64:31)
+    at POST (app/api/notifications/route.ts:78:50)
+  41 |   
+  42 |   // Find the highest notification number for today
+> 43 |   const lastNotification = await prisma.notification.findFirst({
+     |                                                     ^
+  44 |     where: {
+  45 |       notificationId: {
+  46 |         startsWith: `NOT-${today}-`
+ POST /api/notifications?user_id=1 500 in 23ms

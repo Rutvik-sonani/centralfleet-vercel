@@ -31,8 +31,13 @@ import {
 interface Order {
   id: number
   order_id: string
+  orderId: string
   quote_id: number
+  quoteId?: number
   user_id: number
+  userId?: number
+  vehicle_id?: number
+  vehicleId?: number
   status: string
   carrier_name?: string
   carrier_contact?: string
@@ -45,6 +50,8 @@ interface Order {
   actual_delivery_date?: string
   created_at: string
   updated_at: string
+  createdAt?: string
+  updatedAt?: string
   quote?: {
     id: number
     quoteId: string
@@ -68,6 +75,15 @@ interface Order {
       condition: string
       transportType: string
     }>
+  }
+  vehicle?: {
+    id: number
+    year: number
+    make: string
+    model: string
+    vin?: string
+    condition: string
+    transportType: string
   }
   customer?: {
     id: number
@@ -255,9 +271,11 @@ export default function OrderDetailsPage() {
                 </Badge>
               </div>
               <p className="text-lg text-gray-700 mb-1">
-                {order.quote?.vehicles?.[0] ? 
-                  `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}` :
-                  'Vehicle information not available'
+                {order.vehicle ? 
+                  `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}` :
+                  order.quote?.vehicles?.[0] ? 
+                    `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}` :
+                    'Vehicle information not available'
                 }
               </p>
               <p className="text-sm text-gray-500">
@@ -356,30 +374,33 @@ export default function OrderDetailsPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {order.quote?.vehicles?.[0] ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                      <p className="text-lg font-semibold text-gray-900">
-                        {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
-                      </p>
+                {(() => {
+                  const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+                  return vehicle ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                        <p className="text-lg font-semibold text-gray-900">
+                          {vehicle.year} {vehicle.make} {vehicle.model}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">VIN</p>
+                        <p className="text-sm text-gray-900 font-mono">{vehicle.vin || 'Not provided'}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Condition</p>
+                        <p className="text-sm text-gray-900 capitalize">{vehicle.condition.replace('_', ' ')}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                        <p className="text-sm text-gray-900 capitalize">{vehicle.transportType}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-500">VIN</p>
-                      <p className="text-sm text-gray-900 font-mono">{order.quote.vehicles[0].vin || 'Not provided'}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-500">Condition</p>
-                      <p className="text-sm text-gray-900 capitalize">{order.quote.vehicles[0].condition.replace('_', ' ')}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-500">Transport Type</p>
-                      <p className="text-sm text-gray-900 capitalize">{order.quote.vehicles[0].transportType}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-gray-500">Vehicle information not available</p>
-                )}
+                  ) : (
+                    <p className="text-gray-500">Vehicle information not available</p>
+                  )
+                })()}
               </CardContent>
             </Card>
 

@@ -2,6 +2,8 @@ import { prisma } from './prisma'
 import { Prisma, Order as PrismaOrder } from '@prisma/client'
 
 export interface Order extends PrismaOrder {
+  vehicle_id?: number
+  vehicle?: QuoteVehicle // The specific vehicle for this order
   quote?: {
     id: number
     quoteId: string
@@ -45,6 +47,7 @@ export interface QuoteVehicle {
 export interface CreateOrderData {
   quote_id: number
   user_id: number
+  vehicle_id?: number // Track which specific vehicle this order is for
   carrier_name?: string
   carrier_contact?: string
   carrier_phone?: string
@@ -91,6 +94,64 @@ async function generateOrderId(): Promise<string> {
   return `ORD-${today}-${counter.toString().padStart(4, '0')}`
 }
 
+// Function to create multiple orders for each vehicle in a quote
+export async function createOrdersForQuote(quoteId: number, userId: number): Promise<Order[]> {
+  try {
+    console.log('DB: Starting creation of multiple orders for quote:', quoteId)
+    
+    const result = await prisma.$transaction(async (tx) => {
+      // Get the quote with vehicles
+      const quote = await tx.quote.findUnique({
+        where: { id: quoteId },
+        include: {
+          vehicles: true
+        }
+      })
+      
+      if (!quote || !quote.vehicles) {
+        throw new Error('Quote not found or has no vehicles')
+      }
+      
+      console.log(`DB: Creating orders for ${quote.vehicles.length} vehicles`)
+      
+      // Create one order per vehicle
+      const orders = await Promise.all(
+        quote.vehicles.map(async (vehicle) => {
+          const orderId = await generateOrderId()
+          
+          console.log(`DB: Creating order ${orderId} for vehicle ${vehicle.id} (${vehicle.year} ${vehicle.make} ${vehicle.model})`)
+          
+          return tx.order.create({
+            data: {
+              orderId,
+              quoteId: quote.id,
+              userId: userId,
+              vehicleId: vehicle.id
+            }
+          })
+        })
+      )
+      
+      console.log(`DB: Successfully created ${orders.length} orders`)
+      return orders
+    })
+    
+    // Fetch the complete orders with relations
+    const completeOrders = await Promise.all(
+      result.map(order => getOrderById(order.id))
+    )
+    
+    return completeOrders.filter(order => order !== null) as Order[]
+  } catch (error) {
+    console.error('Error creating orders for quote:', error)
+    console.error('Error details:', error.message)
+    if (error.stack) {
+      console.error('Error stack:', error.stack)
+    }
+    return []
+  }
+}
+
 export async function createOrder(data: CreateOrderData): Promise<Order | null> {
   try {
     console.log('DB: Starting order creation transaction')
@@ -113,6 +174,7 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
           orderId,
           quoteId: data.quote_id,
           userId: data.user_id,
+          vehicleId: data.vehicle_id,
           carrierName: data.carrier_name,
           carrierContact: data.carrier_contact,
           carrierPhone: data.carrier_phone,
@@ -159,6 +221,7 @@ export async function getOrdersByUserId(userId: number, status?: string): Promis
             vehicles: true
           }
         },
+        vehicle: true, // Include the specific vehicle for this order
         user: true
       },
       orderBy: {
@@ -183,6 +246,7 @@ export async function getOrderById(id: number): Promise<Order | null> {
             vehicles: true
           }
         },
+        vehicle: true, // Include the specific vehicle for this order
         user: true
       }
     })
@@ -217,6 +281,7 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
             vehicles: true
           }
         },
+        vehicle: true, // Include the specific vehicle for this order
         user: true
       }
     })
@@ -362,6 +427,7 @@ function transformOrder(order: any): Order {
     order_id: order.orderId,
     quote_id: order.quoteId,
     user_id: order.userId,
+    vehicle_id: order.vehicleId,
     status: order.status.toLowerCase(),
     carrier_name: order.carrierName,
     carrier_contact: order.carrierContact,
@@ -374,6 +440,7 @@ function transformOrder(order: any): Order {
     actual_delivery_date: order.actualDeliveryDate?.toISOString(),
     created_at: order.createdAt.toISOString(),
     updated_at: order.updatedAt.toISOString(),
+    vehicle: order.vehicle ? transformQuoteVehicle(order.vehicle) : undefined, // Include specific vehicle
     quote: order.quote ? {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)

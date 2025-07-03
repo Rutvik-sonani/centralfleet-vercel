@@ -4,18 +4,27 @@ import { getQuoteById } from '@/lib/quotes'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const quoteId = parseInt(params.id)
-    if (isNaN(quoteId)) {
-      return NextResponse.json(
-        { error: 'Invalid quote ID' },
-        { status: 400 }
-      )
-    }
+    const { id } = await params
     
-    const quote = await getQuoteById(quoteId)
+    let quote
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (id.startsWith('QTE-')) {
+      const { getQuoteByQuoteId } = await import('@/lib/quotes')
+      quote = await getQuoteByQuoteId(id)
+    } else {
+      const quoteId = parseInt(id)
+      if (isNaN(quoteId)) {
+        return NextResponse.json(
+          { error: 'Invalid quote ID' },
+          { status: 400 }
+        )
+      }
+      quote = await getQuoteById(quoteId)
+    }
     
     if (!quote) {
       return NextResponse.json(
@@ -39,15 +48,33 @@ export async function GET(
 
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const quoteId = parseInt(params.id)
-    if (isNaN(quoteId)) {
-      return NextResponse.json(
-        { error: 'Invalid quote ID' },
-        { status: 400 }
-      )
+    const { id } = await params
+    
+    let numericId: number
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (id.startsWith('QTE-')) {
+      // First, get the quote to find its numeric ID
+      const { getQuoteByQuoteId } = await import('@/lib/quotes')
+      const quote = await getQuoteByQuoteId(id)
+      if (!quote) {
+        return NextResponse.json(
+          { error: 'Quote not found' },
+          { status: 404 }
+        )
+      }
+      numericId = quote.id
+    } else {
+      numericId = parseInt(id)
+      if (isNaN(numericId)) {
+        return NextResponse.json(
+          { error: 'Invalid quote ID' },
+          { status: 400 }
+        )
+      }
     }
     
     const data = await request.json()
@@ -55,7 +82,32 @@ export async function PATCH(
     
     let updatedQuote = null
     
-    if (action === 'update_status') {
+    // Handle simple quote acceptance from client (no action specified)
+    if (!action && status) {
+      console.log('Admin route: Processing quote acceptance:', { id, numericId, status })
+      
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+      if (!validStatuses.includes(status)) {
+        return NextResponse.json(
+          { error: 'Invalid status' },
+          { status: 400 }
+        )
+      }
+      
+      try {
+        // Use the main quotes lib function which creates orders for accepted quotes
+        const { updateQuoteStatus: mainUpdateQuoteStatus } = await import('@/lib/quotes')
+        console.log('Admin route: Calling updateQuoteStatus with:', { numericId, status, pricing })
+        updatedQuote = await mainUpdateQuoteStatus(numericId, status, pricing)
+        console.log('Admin route: updateQuoteStatus result:', updatedQuote ? 'success' : 'failed')
+      } catch (error) {
+        console.error('Admin route: Error in updateQuoteStatus:', error)
+        return NextResponse.json(
+          { error: `Internal server error: ${error.message}` },
+          { status: 500 }
+        )
+      }
+    } else if (action === 'update_status') {
       if (!status) {
         return NextResponse.json(
           { error: 'Status is required' },
@@ -71,7 +123,7 @@ export async function PATCH(
         )
       }
       
-      updatedQuote = await updateQuoteStatus(quoteId, status, admin_notes)
+      updatedQuote = await updateQuoteStatus(numericId, status, admin_notes)
     } else if (action === 'update_pricing') {
       if (!pricing || !pricing.price_per_vehicle || !pricing.total_price || !pricing.valid_until) {
         return NextResponse.json(
@@ -80,7 +132,7 @@ export async function PATCH(
         )
       }
       
-      updatedQuote = await updateQuotePricing(quoteId, pricing)
+      updatedQuote = await updateQuotePricing(numericId, pricing)
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },
@@ -111,18 +163,36 @@ export async function PATCH(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const quoteId = parseInt(params.id)
-    if (isNaN(quoteId)) {
-      return NextResponse.json(
-        { error: 'Invalid quote ID' },
-        { status: 400 }
-      )
+    const { id } = await params
+    
+    let numericId: number
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (id.startsWith('QTE-')) {
+      // First, get the quote to find its numeric ID
+      const { getQuoteByQuoteId } = await import('@/lib/quotes')
+      const quote = await getQuoteByQuoteId(id)
+      if (!quote) {
+        return NextResponse.json(
+          { error: 'Quote not found' },
+          { status: 404 }
+        )
+      }
+      numericId = quote.id
+    } else {
+      numericId = parseInt(id)
+      if (isNaN(numericId)) {
+        return NextResponse.json(
+          { error: 'Invalid quote ID' },
+          { status: 400 }
+        )
+      }
     }
     
-    const deleted = await deleteQuote(quoteId)
+    const deleted = await deleteQuote(numericId)
     
     if (!deleted) {
       return NextResponse.json(

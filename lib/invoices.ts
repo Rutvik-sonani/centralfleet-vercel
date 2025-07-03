@@ -7,7 +7,17 @@ export interface Invoice extends PrismaInvoice {
     id: number
     orderId: string
     quoteId: number
+    vehicleId?: number
     status: string
+    vehicle?: {
+      id: number
+      year: number
+      make: string
+      model: string
+      vin?: string
+      condition: string
+      transportType: string
+    }
     quote?: {
       id: number
       quoteId: string
@@ -194,6 +204,7 @@ export async function getInvoicesByUserId(userId: number, status?: string): Prom
         lineItems: true,
         order: {
           include: {
+            vehicle: true, // Include the specific vehicle for this order
             quote: {
               include: {
                 vehicles: true
@@ -222,6 +233,7 @@ export async function getInvoiceById(id: number): Promise<Invoice | null> {
         lineItems: true,
         order: {
           include: {
+            vehicle: true, // Include the specific vehicle for this order
             quote: {
               include: {
                 vehicles: true
@@ -261,6 +273,7 @@ export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice 
         lineItems: true,
         order: {
           include: {
+            vehicle: true, // Include the specific vehicle for this order
             quote: {
               include: {
                 vehicles: true
@@ -404,7 +417,7 @@ export async function getInvoiceSummary(userId: number) {
 // Helper function to automatically create invoice when order is delivered
 export async function createInvoiceForOrder(orderId: number): Promise<Invoice | null> {
   try {
-    // Get the order with quote information
+    // Get the order with quote and vehicle information
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: {
@@ -413,6 +426,7 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
             vehicles: true
           }
         },
+        vehicle: true, // Include the specific vehicle for this order
         user: true
       }
     })
@@ -432,21 +446,33 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       return await getInvoiceById(existingInvoice.id)
     }
     
-    // Calculate amounts
-    const subtotal = order.quote.totalPrice ? Number(order.quote.totalPrice) : 0
+    // Calculate amounts - for individual vehicle orders, we need to calculate per-vehicle pricing
+    let subtotal = 0
+    const vehicleSpecific = order.vehicle || order.quote.vehicles?.[0] // Get the specific vehicle or fallback
+    
+    if (order.quote.totalPrice && order.quote.vehicles && order.quote.vehicles.length > 0) {
+      // Calculate per-vehicle price based on total quote price
+      const pricePerVehicle = Number(order.quote.totalPrice) / order.quote.vehicles.length
+      subtotal = pricePerVehicle
+    } else if (order.quote.pricePerVehicle) {
+      // Use per-vehicle price if available
+      subtotal = Number(order.quote.pricePerVehicle)
+    } else {
+      console.warn('No pricing information available for order:', orderId)
+      subtotal = 1000 // Default fallback price
+    }
+    
     const taxRate = 8.7 // Default tax rate - can be configurable
     const taxAmount = (subtotal * taxRate) / 100
     const totalAmount = subtotal + taxAmount
     
-    // Create line items based on the quote
+    // Create line items based on the specific vehicle for this order
     const lineItems = []
     
-    // Main transport service line item
-    if (order.quote.vehicles && order.quote.vehicles.length > 0) {
-      const vehicle = order.quote.vehicles[0]
+    if (vehicleSpecific) {
       lineItems.push({
         description: 'Vehicle Transport Service',
-        details: `${vehicle.year} ${vehicle.make} ${vehicle.model} - ${vehicle.transportType} Transport`,
+        details: `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model} - ${vehicleSpecific.transportType} Transport${vehicleSpecific.vin ? ` (VIN: ${vehicleSpecific.vin})` : ''}`,
         quantity: 1,
         unit_price: subtotal,
         total_price: subtotal
@@ -461,6 +487,8 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       })
     }
     
+    console.log(`Creating invoice for order ${order.orderId} with vehicle-specific pricing: $${subtotal}`)
+    
     // Create the invoice
     const invoiceData: CreateInvoiceData = {
       order_id: orderId,
@@ -470,7 +498,7 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       tax_amount: taxAmount,
       total_amount: totalAmount,
       terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
-      notes: `Invoice automatically generated for completed order ${order.orderId}`,
+      notes: `Invoice automatically generated for completed order ${order.orderId}${vehicleSpecific ? ` - ${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : ''}`,
       line_items: lineItems
     }
     
@@ -506,9 +534,15 @@ function transformInvoice(invoice: any): Invoice {
       order_id: invoice.order.orderId,
       quote_id: invoice.order.quoteId,
       user_id: invoice.order.userId,
+      vehicle_id: invoice.order.vehicleId,
       status: invoice.order.status.toLowerCase(),
       created_at: invoice.order.createdAt.toISOString(),
-      updated_at: invoice.order.updatedAt.toISOString()
+      updated_at: invoice.order.updatedAt.toISOString(),
+      vehicle: invoice.order.vehicle ? {
+        ...invoice.order.vehicle,
+        condition: invoice.order.vehicle.condition.toLowerCase(),
+        transportType: invoice.order.vehicle.transportType.toLowerCase()
+      } : undefined
     } : undefined
   }
 }

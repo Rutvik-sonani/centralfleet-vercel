@@ -2,8 +2,13 @@
 export interface Order {
   id: number
   order_id: string
+  orderId: string
   quote_id: number
+  quoteId?: number
   user_id: number
+  userId?: number
+  vehicle_id?: number
+  vehicleId?: number
   status: string
   carrier_name?: string
   carrier_contact?: string
@@ -16,8 +21,48 @@ export interface Order {
   actual_delivery_date?: string
   created_at: string
   updated_at: string
-  quote?: any
-  customer?: any
+  createdAt?: string
+  updatedAt?: string
+  quote?: {
+    id: number
+    quoteId: string
+    pickupAddress: string
+    pickupCity: string
+    pickupState: string
+    deliveryAddress: string
+    deliveryCity: string
+    deliveryState: string
+    totalPrice?: number
+    pickupContactName?: string
+    pickupContactPhone?: string
+    deliveryContactName?: string
+    deliveryContactPhone?: string
+    vehicles?: Array<{
+      id: number
+      year: number
+      make: string
+      model: string
+      vin?: string
+      condition: string
+      transportType: string
+    }>
+  }
+  vehicle?: {
+    id: number
+    year: number
+    make: string
+    model: string
+    vin?: string
+    condition: string
+    transportType: string
+  }
+  customer?: {
+    id: number
+    first_name: string
+    last_name: string
+    email: string
+    company: string
+  }
 }
 
 export async function getOrders(userId: number, status?: string): Promise<Order[]> {

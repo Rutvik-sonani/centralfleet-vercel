@@ -18,6 +18,7 @@ import {
   Loader2,
   RefreshCw,
   FileText,
+  Bell,
 } from "lucide-react"
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import NotificationsModal from "@/components/modals/notifications-modal"
@@ -28,7 +29,8 @@ import {
   fetchRecentQuotes, 
   fetchRecentOrders,
   acceptQuote,
-  rejectQuote
+  rejectQuote,
+  fetchNotifications
 } from "@/lib/api-client"
 
 // Icon mapping for dynamic stats
@@ -88,6 +90,60 @@ const handleStatCardClick = (cardType: string) => {
   }
 }
 
+const getNotificationIcon = (type: string) => {
+  switch (type) {
+    case "payment":
+      return DollarSign
+    case "delivery":
+      return CheckCircle
+    case "order_update":
+      return Package
+    case "quote":
+      return FileText
+    case "reminder":
+      return Calendar
+    case "system":
+      return TrendingUp
+    default:
+      return CheckCircle
+  }
+}
+
+const getNotificationColor = (type: string) => {
+  switch (type) {
+    case "payment":
+      return "bg-green-100 text-green-600"
+    case "delivery":
+      return "bg-green-100 text-green-600"
+    case "order_update":
+      return "bg-blue-100 text-blue-600"
+    case "quote":
+      return "bg-purple-100 text-purple-600"
+    case "reminder":
+      return "bg-orange-100 text-orange-600"
+    case "system":
+      return "bg-gray-100 text-gray-600"
+    default:
+      return "bg-blue-100 text-blue-600"
+  }
+}
+
+const formatTimestamp = (timestamp: string) => {
+  const date = new Date(timestamp)
+  const now = new Date()
+  const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
+
+  if (diffInHours < 1) {
+    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60))
+    return `${diffInMinutes} minute${diffInMinutes === 1 ? '' : 's'} ago`
+  } else if (diffInHours < 24) {
+    return `${diffInHours} hour${diffInHours === 1 ? '' : 's'} ago`
+  } else {
+    const diffInDays = Math.floor(diffInHours / 24)
+    return `${diffInDays} day${diffInDays === 1 ? '' : 's'} ago`
+  }
+}
+
 export default function DashboardPage() {
   const { user } = useAuth()
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
@@ -100,6 +156,7 @@ export default function DashboardPage() {
   const [quotes, setQuotes] = useState<any[]>([])
   const [orders, setOrders] = useState<any[]>([])
   const [stats, setStats] = useState<any[]>([])
+  const [notifications, setNotifications] = useState<any[]>([])
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [processingQuotes, setProcessingQuotes] = useState<Set<string>>(new Set())
 
@@ -116,10 +173,11 @@ export default function DashboardPage() {
       setError(null)
 
       // Fetch all dashboard data in parallel
-      const [statsResult, quotesResult, ordersResult] = await Promise.all([
+      const [statsResult, quotesResult, ordersResult, notificationsResult] = await Promise.all([
         fetchDashboardStats(),
         fetchRecentQuotes(3),
-        fetchRecentOrders(4)
+        fetchRecentOrders(4),
+        fetchNotifications({ limit: 4 })
       ])
 
       if (statsResult.success) {
@@ -132,6 +190,13 @@ export default function DashboardPage() {
 
       if (ordersResult.success) {
         setOrders(ordersResult.data || [])
+      }
+
+      if (notificationsResult.success) {
+        setNotifications(notificationsResult.data || [])
+        // Update notification count based on unread notifications
+        const unreadCount = (notificationsResult.data || []).filter((n: any) => !n.isRead).length
+        setNotificationCount(unreadCount)
       }
 
       // Show error if any critical data failed to load
@@ -614,49 +679,36 @@ export default function DashboardPage() {
                   <CardTitle className="text-lg font-semibold">Recent Updates</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex items-start space-x-3">
-                    <div className="bg-green-100 p-2 rounded-full">
-                      <CheckCircle className="h-4 w-4 text-green-600" />
+                  {notifications.length === 0 ? (
+                    <div className="text-center py-8">
+                      <div className="bg-gray-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                        <Bell className="h-8 w-8 text-gray-400" />
+                      </div>
+                      <h3 className="text-lg font-medium text-gray-900 mb-2">No recent updates</h3>
+                      <p className="text-gray-500">You're all caught up!</p>
                     </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900">Payment Received</p>
-                      <p className="text-xs text-gray-500">Payment for Order CF-2025-001234 processed</p>
-                      <p className="text-xs text-gray-400 mt-1">1 hour ago</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-3">
-                    <div className="bg-green-100 p-2 rounded-full">
-                      <CheckCircle className="h-4 w-4 text-green-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900">Order Delivered</p>
-                      <p className="text-xs text-gray-500">CF-2025-001235 delivered to Calgary</p>
-                      <p className="text-xs text-gray-400 mt-1">2 hours ago</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-3">
-                    <div className="bg-orange-100 p-2 rounded-full">
-                      <Calendar className="h-4 w-4 text-orange-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900">Payment Reminder</p>
-                      <p className="text-xs text-gray-500">Invoice INV-2025-001235 due in 3 days</p>
-                      <p className="text-xs text-gray-400 mt-1">1 day ago</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-3">
-                    <div className="bg-blue-100 p-2 rounded-full">
-                      <TrendingUp className="h-4 w-4 text-blue-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-900">Quote Approved</p>
-                      <p className="text-xs text-gray-500">CF-2025-001238 ready for pickup</p>
-                      <p className="text-xs text-gray-400 mt-1">5 hours ago</p>
-                    </div>
-                  </div>
+                  ) : (
+                    notifications.map((notification) => {
+                      const Icon = getNotificationIcon(notification.type)
+                      const colorClasses = getNotificationColor(notification.type)
+                      
+                      return (
+                        <div key={notification.id} className="flex items-start space-x-3">
+                          <div className={`p-2 rounded-full ${colorClasses}`}>
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-900">{notification.title}</p>
+                            <p className="text-xs text-gray-500">{notification.message}</p>
+                            <p className="text-xs text-gray-400 mt-1">{formatTimestamp(notification.createdAt)}</p>
+                          </div>
+                          {!notification.isRead && (
+                            <div className="w-2 h-2 bg-blue-600 rounded-full mt-2"></div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
 
                   <Button
                     variant="outline"

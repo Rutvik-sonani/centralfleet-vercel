@@ -30,8 +30,13 @@ import { useAuth } from "@/contexts/auth-context"
 interface Order {
   id: number
   order_id: string
+  orderId: string
   quote_id: number
+  quoteId?: number
   user_id: number
+  userId?: number
+  vehicle_id?: number
+  vehicleId?: number
   status: string
   carrier_name?: string
   carrier_contact?: string
@@ -44,6 +49,8 @@ interface Order {
   actual_delivery_date?: string
   created_at: string
   updated_at: string
+  createdAt?: string
+  updatedAt?: string
   quote?: {
     id: number
     quoteId: string
@@ -63,6 +70,15 @@ interface Order {
       condition: string
       transportType: string
     }>
+  }
+  vehicle?: {
+    id: number
+    year: number
+    make: string
+    model: string
+    vin?: string
+    condition: string
+    transportType: string
   }
   customer?: {
     id: number
@@ -178,14 +194,16 @@ export default function OrdersPage() {
     if (searchTerm.trim()) {
       const searchLower = searchTerm.toLowerCase()
       filtered = filtered.filter((order) => {
+        const vehicle = order.vehicle || order.quote?.vehicles?.[0]
         const searchableText = [
           order.id,
           order.order_id,
-          order.quote?.vehicles?.[0]?.vin,
-          order.quote?.vehicles?.[0]?.year,
-          order.quote?.vehicles?.[0]?.make,
-          order.quote?.vehicles?.[0]?.model,
-          order.quote?.vehicles?.[0] ? `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}` : '',
+          order.orderId,
+          vehicle?.vin,
+          vehicle?.year,
+          vehicle?.make,
+          vehicle?.model,
+          vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : '',
           order.quote?.pickupCity,
           order.quote?.pickupState,
           order.quote?.deliveryCity,
@@ -500,18 +518,21 @@ export default function OrdersPage() {
                         </td>
                         <td className="py-3 px-6">
                           <div className="space-y-0.5">
-                            {order.quote?.vehicles?.[0] ? (
-                              <>
-                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
-                                  {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
-                                </p>
-                                <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
-                                  VIN: {order.quote.vehicles[0].vin || "N/A"}
-                                </p>
-                              </>
-                            ) : (
-                              <p className="text-sm text-gray-500">Vehicle info not available</p>
-                            )}
+                            {(() => {
+                              const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+                              return vehicle ? (
+                                <>
+                                  <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
+                                    {vehicle.year} {vehicle.make} {vehicle.model}
+                                  </p>
+                                  <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
+                                    VIN: {vehicle.vin || "N/A"}
+                                  </p>
+                                </>
+                              ) : (
+                                <p className="text-sm text-gray-500">Vehicle info not available</p>
+                              )
+                            })()}
                           </div>
                         </td>
                         <td className="py-3 px-6">

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +21,12 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react"
+import { 
+  fetchNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
+  deleteNotification
+} from "@/lib/api-client"
 
 interface Notification {
   id: string
@@ -187,11 +193,56 @@ const formatTimestamp = (timestamp: string) => {
 }
 
 export default function NotificationsModal({ isOpen, onClose, onNotificationClick }: NotificationsModalProps) {
-  const [notifications, setNotifications] = useState<Notification[]>(sampleNotifications)
+  const [notifications, setNotifications] = useState<Notification[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [typeFilter, setTypeFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Load notifications when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      loadNotifications()
+    }
+  }, [isOpen, typeFilter, statusFilter, searchTerm])
+
+  const loadNotifications = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const result = await fetchNotifications({
+        type: typeFilter !== "all" ? typeFilter : undefined,
+        status: statusFilter !== "all" ? statusFilter : undefined,
+        search: searchTerm || undefined
+      })
+      
+      if (result.success) {
+        // Transform API data to match component interface
+        const transformedNotifications = (result.data || []).map((n: any) => ({
+          id: n.id.toString(),
+          type: n.type,
+          title: n.title,
+          message: n.message,
+          timestamp: n.createdAt,
+          isRead: n.isRead,
+          isImportant: n.isImportant,
+          relatedOrderId: n.relatedOrderId,
+          relatedInvoiceId: n.relatedInvoiceId,
+          actionUrl: n.actionUrl
+        }))
+        setNotifications(transformedNotifications)
+      } else {
+        setError(result.error || 'Failed to load notifications')
+      }
+    } catch (err) {
+      setError('Failed to load notifications')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   // Filter notifications based on search and filters
   const filteredNotifications = notifications.filter((notification) => {
@@ -212,9 +263,16 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
 
   const unreadCount = notifications.filter((n) => !n.isRead).length
 
-  const handleNotificationClick = (notification: Notification) => {
-    // Mark as read
-    setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)))
+  const handleNotificationClick = async (notification: Notification) => {
+    // Mark as read if not already read
+    if (!notification.isRead) {
+      try {
+        await markNotificationAsRead(parseInt(notification.id), true)
+        setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)))
+      } catch (error) {
+        console.error('Failed to mark notification as read:', error)
+      }
+    }
 
     if (onNotificationClick) {
       onNotificationClick(notification)
@@ -227,20 +285,40 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
     }
   }
 
-  const handleMarkAsRead = (notificationId: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)))
+  const handleMarkAsRead = async (notificationId: string) => {
+    try {
+      await markNotificationAsRead(parseInt(notificationId), true)
+      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)))
+    } catch (error) {
+      console.error('Failed to mark notification as read:', error)
+    }
   }
 
-  const handleMarkAsUnread = (notificationId: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: false } : n)))
+  const handleMarkAsUnread = async (notificationId: string) => {
+    try {
+      await markNotificationAsRead(parseInt(notificationId), false)
+      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: false } : n)))
+    } catch (error) {
+      console.error('Failed to mark notification as unread:', error)
+    }
   }
 
-  const handleDeleteNotification = (notificationId: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
+  const handleDeleteNotification = async (notificationId: string) => {
+    try {
+      await deleteNotification(parseInt(notificationId))
+      setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
+    } catch (error) {
+      console.error('Failed to delete notification:', error)
+    }
   }
 
-  const handleMarkAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+  const handleMarkAllAsRead = async () => {
+    try {
+      await markAllNotificationsAsRead()
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+    } catch (error) {
+      console.error('Failed to mark all notifications as read:', error)
+    }
   }
 
   const handleBulkDelete = () => {

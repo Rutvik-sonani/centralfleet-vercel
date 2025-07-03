@@ -180,6 +180,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
 
 const getStatusColor = (status: string) => {
   switch (status) {
+    // Invoice statuses
     case "paid":
       return "bg-green-100 text-green-800"
     case "unpaid":
@@ -188,6 +189,17 @@ const getStatusColor = (status: string) => {
       return "bg-red-100 text-red-800"
     case "processing":
       return "bg-blue-100 text-blue-800"
+    // Order statuses
+    case "pending":
+      return "bg-gray-100 text-gray-800"
+    case "confirmed":
+      return "bg-blue-100 text-blue-800"
+    case "in_transit":
+      return "bg-yellow-100 text-yellow-800"
+    case "delivered":
+      return "bg-green-100 text-green-800"
+    case "cancelled":
+      return "bg-red-100 text-red-800"
     default:
       return "bg-gray-100 text-gray-800"
   }
@@ -242,6 +254,29 @@ export default function InvoiceDetailsPage() {
 
   const handlePayNow = () => {
     alert("Payment integration coming soon!")
+  }
+
+  const handlePaymentMethod = (method: string) => {
+    const paymentInfo = {
+      'stripe': {
+        name: 'Stripe (Credit/Debit Card)',
+        description: 'Pay instantly with your credit or debit card. Secure payment processing by Stripe.',
+        processing: 'Instant processing'
+      },
+      'check': {
+        name: 'Check Payment',
+        description: 'Mail a check to our office address. Please include invoice number in memo.',
+        processing: '5-7 business days'
+      },
+      'bank_transfer': {
+        name: 'Bank Transfer (ACH)',
+        description: 'Direct bank transfer. Contact us for banking details.',
+        processing: '1-3 business days'
+      }
+    }
+    
+    const info = paymentInfo[method as keyof typeof paymentInfo]
+    alert(`Payment Method: ${info.name}\n\n${info.description}\n\nProcessing Time: ${info.processing}\n\nInvoice: ${invoice?.number}\nAmount: $${invoice?.amount.toLocaleString()}\n\n🚧 Integration coming soon!`)
   }
 
   if (isLoading) {
@@ -444,7 +479,9 @@ export default function InvoiceDetailsPage() {
                         {invoice.order.id}
                       </p>
                     </div>
-                    <Badge className="bg-green-100 text-green-800">Delivered</Badge>
+                    <Badge className={`${getStatusColor(invoice.order.status)} text-sm px-3 py-1`}>
+                      {invoice.order.status.charAt(0).toUpperCase() + invoice.order.status.slice(1).replace('_', ' ')}
+                    </Badge>
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Vehicle</p>
@@ -633,10 +670,47 @@ export default function InvoiceDetailsPage() {
                 </Button>
 
                 {invoice.status !== "paid" && (
-                  <Button onClick={handlePayNow} className="w-full bg-green-600 hover:bg-green-700">
-                    <CreditCard className="h-4 w-4 mr-2" />
-                    Pay Now - Coming Soon
-                  </Button>
+                  <div className="space-y-3">
+                    <div className="text-center">
+                      <p className="text-sm font-medium text-gray-700 mb-1">Payment Methods</p>
+                      <p className="text-lg font-bold text-green-600">${invoice.amount.toLocaleString()}</p>
+                    </div>
+                    
+                    <Button 
+                      onClick={() => handlePaymentMethod('stripe')} 
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between"
+                    >
+                      <div className="flex items-center">
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        <span>Pay with Stripe</span>
+                      </div>
+                      <span className="text-xs">Instant</span>
+                    </Button>
+                    
+                    <Button 
+                      onClick={() => handlePaymentMethod('check')} 
+                      variant="outline" 
+                      className="w-full justify-between hover:bg-gray-50"
+                    >
+                      <div className="flex items-center">
+                        <FileText className="h-4 w-4 mr-2" />
+                        <span>Pay by Check</span>
+                      </div>
+                      <span className="text-xs text-gray-500">5-7 days</span>
+                    </Button>
+                    
+                    <Button 
+                      onClick={() => handlePaymentMethod('bank_transfer')} 
+                      variant="outline" 
+                      className="w-full justify-between hover:bg-gray-50"
+                    >
+                      <div className="flex items-center">
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        <span>Bank Transfer</span>
+                      </div>
+                      <span className="text-xs text-gray-500">1-3 days</span>
+                    </Button>
+                  </div>
                 )}
 
                 <Button variant="outline" className="w-full justify-start">

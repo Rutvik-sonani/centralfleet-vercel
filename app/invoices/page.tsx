@@ -21,6 +21,7 @@ import {
   CreditCard,
   Filter,
   Loader2,
+  Eye,
 } from "lucide-react"
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
@@ -244,7 +245,7 @@ export default function InvoicesPage() {
     }
 
     return filtered
-  }, [searchTerm, statusFilter, dateRange])
+  }, [invoices, searchTerm, statusFilter, dateRange])
 
   // Calculate status counts for tabs
   const statusCounts = useMemo(() => {
@@ -752,6 +753,14 @@ export default function InvoicesPage() {
                       </td>
                       <td className="py-4 px-6">
                         <div className="flex items-center space-x-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="View Invoice Details"
+                            onClick={() => router.push(`/invoices/${invoice.id}`)}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"

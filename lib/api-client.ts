@@ -222,16 +222,33 @@ export async function fetchRecentOrders(limit: number = 5): Promise<ApiResponse<
     }
     
     // Take only the first 'limit' orders and format them for the UI
-    const recentOrders = (data.orders || []).slice(0, limit).map((order: any) => ({
-      id: order.order_id,
-      vehicle: `${order.quote?.vehicles?.[0]?.year} ${order.quote?.vehicles?.[0]?.make} ${order.quote?.vehicles?.[0]?.model}`,
-      vin: order.quote?.vehicles?.[0]?.vin?.slice(-6) || 'N/A',
-      route: `${order.quote?.pickup_city}, ${order.quote?.pickup_state} → ${order.quote?.delivery_city}, ${order.quote?.delivery_state}`,
-      status: order.status,
-      statusLabel: formatOrderStatus(order.status),
-      date: order.created_at ? new Date(order.created_at).toISOString().split('T')[0] : '',
-      amount: order.quote?.total_price ? `$${order.quote.total_price}` : 'N/A'
-    }))
+    const recentOrders = (data.orders || []).slice(0, limit).map((order: any) => {
+      // Get vehicle info from either the individual vehicle field or the quote vehicles array
+      const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+      const vehicleDisplay = vehicle 
+        ? `${vehicle.year || ''} ${vehicle.make || ''} ${vehicle.model || ''}`.trim()
+        : 'Vehicle info not available'
+      
+      // Get route info from quote or use placeholder
+      const route = order.quote 
+        ? `${order.quote.pickupCity || order.quote.pickup_city || 'Unknown'}, ${order.quote.pickupState || order.quote.pickup_state || ''} → ${order.quote.deliveryCity || order.quote.delivery_city || 'Unknown'}, ${order.quote.deliveryState || order.quote.delivery_state || ''}`
+        : 'Route info not available'
+      
+      // Get amount from quote or order
+      const amount = order.quote?.totalPrice || order.quote?.total_price || order.totalAmount || order.amount
+      const amountDisplay = amount ? `$${amount}` : 'N/A'
+      
+      return {
+        id: order.order_id,
+        vehicle: vehicleDisplay,
+        vin: vehicle?.vin?.slice(-6) || 'N/A',
+        route: route,
+        status: order.status,
+        statusLabel: formatOrderStatus(order.status),
+        date: order.created_at ? new Date(order.created_at).toISOString().split('T')[0] : '',
+        amount: amountDisplay
+      }
+    })
     
     return { success: true, data: recentOrders }
   } catch (error) {
@@ -265,6 +282,168 @@ export async function fetchInvoicesSummary(): Promise<ApiResponse<any>> {
     return { success: true, data: data.summary }
   } catch (error) {
     console.error('Error fetching invoices summary:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
+// Notifications API functions
+export async function fetchNotifications(filters: {
+  type?: string
+  status?: string
+  limit?: number
+  search?: string
+} = {}): Promise<ApiResponse<any[]>> {
+  try {
+    const email = getUserEmailFromToken()
+    if (!email) {
+      return { success: false, error: 'Authentication failed' }
+    }
+
+    const userId = await getUserIdFromEmail(email)
+    if (!userId) {
+      return { success: false, error: 'Failed to get user information' }
+    }
+
+    const params = new URLSearchParams({ user_id: userId.toString() })
+    if (filters.type) params.append('type', filters.type)
+    if (filters.status) params.append('status', filters.status)
+    if (filters.limit) params.append('limit', filters.limit.toString())
+    if (filters.search) params.append('search', filters.search)
+
+    const response = await fetch(`/api/notifications?${params}`, {
+      credentials: 'include'
+    })
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to fetch notifications' }
+    }
+    
+    return { success: true, data: data.notifications || [] }
+  } catch (error) {
+    console.error('Error fetching notifications:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
+export async function markNotificationAsRead(notificationId: number, isRead: boolean = true): Promise<ApiResponse<any>> {
+  try {
+    const email = getUserEmailFromToken()
+    if (!email) {
+      return { success: false, error: 'Authentication failed' }
+    }
+
+    const userId = await getUserIdFromEmail(email)
+    if (!userId) {
+      return { success: false, error: 'Failed to get user information' }
+    }
+
+    const response = await fetch(`/api/notifications?user_id=${userId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ notificationId, isRead })
+    })
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to update notification' }
+    }
+    
+    return { success: true, data: data.notification }
+  } catch (error) {
+    console.error('Error updating notification:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
+export async function markAllNotificationsAsRead(): Promise<ApiResponse<any>> {
+  try {
+    const email = getUserEmailFromToken()
+    if (!email) {
+      return { success: false, error: 'Authentication failed' }
+    }
+
+    const userId = await getUserIdFromEmail(email)
+    if (!userId) {
+      return { success: false, error: 'Failed to get user information' }
+    }
+
+    const response = await fetch(`/api/notifications?user_id=${userId}&action=mark_all_read`, {
+      method: 'PATCH',
+      credentials: 'include'
+    })
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to mark all notifications as read' }
+    }
+    
+    return { success: true, data }
+  } catch (error) {
+    console.error('Error marking all notifications as read:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
+export async function deleteNotification(notificationId: number): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`/api/notifications?id=${notificationId}`, {
+      method: 'DELETE',
+      credentials: 'include'
+    })
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to delete notification' }
+    }
+    
+    return { success: true, data }
+  } catch (error) {
+    console.error('Error deleting notification:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
+export async function createNotification(notificationData: {
+  type: string
+  title: string
+  message: string
+  isImportant?: boolean
+  relatedOrderId?: string
+  relatedInvoiceId?: string
+  actionUrl?: string
+}): Promise<ApiResponse<any>> {
+  try {
+    const email = getUserEmailFromToken()
+    if (!email) {
+      return { success: false, error: 'Authentication failed' }
+    }
+
+    const userId = await getUserIdFromEmail(email)
+    if (!userId) {
+      return { success: false, error: 'Failed to get user information' }
+    }
+
+    const response = await fetch(`/api/notifications?user_id=${userId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify(notificationData)
+    })
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to create notification' }
+    }
+    
+    return { success: true, data: data.notification }
+  } catch (error) {
+    console.error('Error creating notification:', error)
     return { success: false, error: 'Network error' }
   }
 }
