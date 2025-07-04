@@ -25,7 +25,7 @@ export async function getAuth() {
   }
 
   try {
-    const decoded = jwt.decode(token) as { userId: string };
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default-secret') as { userId: string };
     const userId = parseInt(decoded.userId, 10);
 
     let user = null;
@@ -33,10 +33,6 @@ export async function getAuth() {
       user = await prisma.user.findUnique({
         where: { id: userId },
       });
-    }
-
-    if (!user) {
-      user = await prisma.user.findFirst();
     }
 
     if (!user) {

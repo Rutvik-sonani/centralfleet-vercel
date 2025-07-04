@@ -1,49 +1,58 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createQuote, getQuotesByUserId, getQuoteSummary } from '@/lib/quotes'
-import { getUserByEmail } from '@/lib/auth'
+import { getAuth } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
+    console.log('API: Quote creation request received')
     const data = await request.json()
+    console.log('API: Request data:', JSON.stringify(data, null, 2))
 
-    // Get auth token from cookies
-    const authToken = request.cookies.get('auth-token')?.value
+    // Get authenticated user
+    console.log('API: Getting authentication...')
+    const { user } = await getAuth()
+    console.log('API: Auth result:', user ? { id: user.id, email: user.email } : 'No user')
 
-    if (!authToken) {
+    if (!user) {
+      console.log('API: Authentication failed - no user')
       return NextResponse.json(
         { error: 'Authentication required' },
         { status: 401 }
       )
     }
 
-    let userId: number
-    try {
-      const payload = JSON.parse(atob(authToken.split('.')[1]))
-      const jwtUserId = payload.userId
-      const email = payload.email
-      
-      if (!jwtUserId || !email) {
-        throw new Error('Missing userId or email in token')
-      }
-      
-      // Look up user by email to get the integer ID
-      const user = await getUserByEmail(email)
-      if (!user) {
-        throw new Error('User not found')
-      }
-      
-      userId = parseInt(user.id)
-      if (isNaN(userId)) {
-        throw new Error('Invalid user ID')
-      }
-    } catch (jwtError) {
-      console.error('JWT Error:', jwtError)
+    const userId = parseInt(user.id)
+    if (isNaN(userId)) {
+      console.log('API: Invalid user ID:', user.id)
       return NextResponse.json(
-        { error: 'Invalid authentication token' },
+        { error: 'Invalid user ID' },
         { status: 401 }
       )
     }
+    console.log('API: User authenticated successfully, userId:', userId)
 
+    // Normalize and validate data
+    const normalizedData = { ...data }
+    
+    // Fix pickup state and zip if they're in wrong format
+    if (normalizedData.pickup_state && normalizedData.pickup_state.includes(' ')) {
+      const parts = normalizedData.pickup_state.split(' ')
+      normalizedData.pickup_state = parts[0] // Take first part as state
+      if (parts.length > 1 && normalizedData.pickup_zip === 'USA') {
+        normalizedData.pickup_zip = parts[1] // Take second part as zip
+      }
+    }
+    
+    // Fix delivery zip if it's "USA"
+    if (normalizedData.delivery_zip === 'USA') {
+      normalizedData.delivery_zip = '00000' // Default zip for international or unknown
+    }
+    
+    // Fix pickup zip if it's "USA"
+    if (normalizedData.pickup_zip === 'USA') {
+      normalizedData.pickup_zip = '00000' // Default zip for international or unknown
+    }
+    
     // Validate required fields
     const requiredFields = [
       'pickup_address', 'pickup_city', 'pickup_state', 'pickup_zip',
@@ -51,7 +60,7 @@ export async function POST(request: NextRequest) {
     ]
     
     for (const field of requiredFields) {
-      if (!data[field]) {
+      if (!normalizedData[field]) {
         return NextResponse.json(
           { error: `${field} is required` },
           { status: 400 }
@@ -60,7 +69,7 @@ export async function POST(request: NextRequest) {
     }
     
     // Validate vehicles array
-    if (!Array.isArray(data.vehicles) || data.vehicles.length === 0) {
+    if (!Array.isArray(normalizedData.vehicles) || normalizedData.vehicles.length === 0) {
       return NextResponse.json(
         { error: 'At least one vehicle is required' },
         { status: 400 }
@@ -68,7 +77,7 @@ export async function POST(request: NextRequest) {
     }
     
     // Validate each vehicle
-    for (const vehicle of data.vehicles) {
+    for (const vehicle of normalizedData.vehicles) {
       if (!vehicle.year || !vehicle.make || !vehicle.model) {
         return NextResponse.json(
           { error: 'Vehicle year, make, and model are required' },
@@ -78,9 +87,9 @@ export async function POST(request: NextRequest) {
     }
     
     console.log('API: Extracted userId from token:', userId)
-    console.log('API: Creating quote with data:', JSON.stringify({ ...data, user_id: userId }, null, 2))
+    console.log('API: Creating quote with normalized data:', JSON.stringify({ ...normalizedData, user_id: userId }, null, 2))
     
-    const quote = await createQuote({ ...data, user_id: userId })
+    const quote = await createQuote({ ...normalizedData, user_id: userId })
     
     if (!quote) {
       console.error('API: Quote creation returned null')

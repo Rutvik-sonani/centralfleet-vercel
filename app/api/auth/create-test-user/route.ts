@@ -5,7 +5,7 @@ export async function POST(request: NextRequest) {
   try {
     // Create test user that matches your JWT token
     const user = await createUser({
-      email: 'yirof17735@iridales.com',
+      email: 'fahim@gmail.com',
       password: 'password123',
       firstName: 'Fahim',
       lastName: 'San',

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateUser } from '@/lib/auth'
+import jwt from 'jsonwebtoken'
 
 export async function POST(request: NextRequest) {
   try {
@@ -30,11 +31,28 @@ export async function POST(request: NextRequest) {
       role: user.role
     }
 
-    return NextResponse.json({
+    // Generate proper JWT token
+    const token = jwt.sign(
+      { userId: user.id },
+      process.env.JWT_SECRET || 'default-secret',
+      { expiresIn: '7d' }
+    )
+
+    // Set the token as an HTTP-only cookie
+    const response = NextResponse.json({
       success: true,
       user: userResponse,
-      token: `mock-jwt-token-${Date.now()}`
+      token
     })
+
+    response.cookies.set('auth-token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 // 7 days
+    })
+
+    return response
   } catch (error) {
     console.error('Login error:', error)
     return NextResponse.json(
