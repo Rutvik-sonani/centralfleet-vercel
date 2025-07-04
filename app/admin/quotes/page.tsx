@@ -272,7 +272,7 @@ export default function AdminQuotesPage() {
   const totalPages = Math.ceil(totalQuotes / itemsPerPage)
 
   return (
-    <AdminLayout currentPage="quotes">
+    <AdminLayout>
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -424,68 +424,69 @@ export default function AdminQuotesPage() {
               </div>
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="p-0 overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full"
+                     style={{ minWidth: '900px' }}>
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="w-8 py-3 px-6">
+                    <th className="w-8 py-2 px-2">
                       <Checkbox 
                         checked={selectedQuotes.length === quotes.length && quotes.length > 0}
                         onCheckedChange={handleSelectAll}
                       />
                     </th>
-                    <th className="text-left py-3 px-6">
+                    <th className="text-left py-2 px-2" style={{ width: '120px' }}>
                       <Button 
                         variant="ghost" 
                         size="sm" 
                         onClick={() => toggleSort('quote_id')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700"
+                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
                       >
                         Quote ID
                         <SortIcon field="quote_id" />
                       </Button>
                     </th>
-                    <th className="text-left py-3 px-6">
+                    <th className="text-left py-2 px-2" style={{ width: '150px' }}>
                       <Button 
                         variant="ghost" 
                         size="sm" 
                         onClick={() => toggleSort('created_at')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700"
+                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
                       >
                         Customer
                         <SortIcon field="created_at" />
                       </Button>
                     </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '200px' }}>
                       Route
                     </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '80px' }}>
                       Vehicles
                     </th>
-                    <th className="text-left py-3 px-6">
+                    <th className="text-left py-2 px-2" style={{ width: '100px' }}>
                       <Button 
                         variant="ghost" 
                         size="sm" 
                         onClick={() => toggleSort('status')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700"
+                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
                       >
                         Status
                         <SortIcon field="status" />
                       </Button>
                     </th>
-                    <th className="text-left py-3 px-6">
+                    <th className="text-left py-2 px-2" style={{ width: '90px' }}>
                       <Button 
                         variant="ghost" 
                         size="sm" 
                         onClick={() => toggleSort('total_price')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700"
+                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
                       >
                         Amount
                         <SortIcon field="total_price" />
                       </Button>
                     </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '80px' }}>
                       Actions
                     </th>
                   </tr>
@@ -493,44 +494,44 @@ export default function AdminQuotesPage() {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {loading ? (
                     Array.from({ length: 5 }).map((_, index) => (
-                      <tr key={`loading-${index}`} className="h-16">
-                        <td className="py-3 px-6">
+                      <tr key={`loading-${index}`} className="h-12">
+                        <td className="py-2 px-2">
                           <div className="animate-pulse h-4 w-4 bg-gray-200 rounded"></div>
                         </td>
-                        <td className="py-3 px-6">
+                        <td className="py-2 px-2">
+                          <div className="animate-pulse h-4 bg-gray-200 rounded w-20"></div>
+                        </td>
+                        <td className="py-2 px-2">
                           <div className="animate-pulse h-4 bg-gray-200 rounded w-24"></div>
                         </td>
-                        <td className="py-3 px-6">
+                        <td className="py-2 px-2">
                           <div className="animate-pulse h-4 bg-gray-200 rounded w-32"></div>
                         </td>
-                        <td className="py-3 px-6">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-40"></div>
+                        <td className="py-2 px-2">
+                          <div className="animate-pulse h-4 bg-gray-200 rounded w-12"></div>
                         </td>
-                        <td className="py-3 px-6">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-16"></div>
+                        <td className="py-2 px-2">
+                          <div className="animate-pulse h-6 bg-gray-200 rounded w-16"></div>
                         </td>
-                        <td className="py-3 px-6">
-                          <div className="animate-pulse h-6 bg-gray-200 rounded w-20"></div>
+                        <td className="py-2 px-2">
+                          <div className="animate-pulse h-4 bg-gray-200 rounded w-12"></div>
                         </td>
-                        <td className="py-3 px-6">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-16"></div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="animate-pulse h-8 bg-gray-200 rounded w-24"></div>
+                        <td className="py-2 px-2">
+                          <div className="animate-pulse h-6 bg-gray-200 rounded w-12"></div>
                         </td>
                       </tr>
                     ))
                   ) : quotes.map((quote) => (
                     <tr key={quote.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-6">
+                      <td className="py-2 px-2">
                         <Checkbox 
                           checked={selectedQuotes.includes(quote.id)}
                           onCheckedChange={() => handleSelectQuote(quote.id)}
                         />
                       </td>
-                      <td className="py-3 px-6">
-                        <div>
-                          <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
+                      <td className="py-2 px-2">
+                        <div className="max-w-[120px]">
+                          <p className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer truncate">
                             {quote.quote_id}
                           </p>
                           <p className="text-xs text-gray-500">
@@ -538,72 +539,64 @@ export default function AdminQuotesPage() {
                           </p>
                         </div>
                       </td>
-                      <td className="py-3 px-6">
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">
+                      <td className="py-2 px-2">
+                        <div className="max-w-[150px]">
+                          <p className="text-xs font-medium text-gray-900 truncate">
                             {quote.customer?.first_name} {quote.customer?.last_name}
                           </p>
-                          <div className="flex items-center space-x-2 text-xs text-gray-500">
-                            <Mail className="h-3 w-3" />
-                            <span>{quote.customer?.email}</span>
-                          </div>
-                          <div className="flex items-center space-x-2 text-xs text-gray-500">
-                            <Building className="h-3 w-3" />
-                            <span>{quote.customer?.company}</span>
-                          </div>
+                          <p className="text-xs text-gray-500 truncate">{quote.customer?.email}</p>
+                          {quote.customer?.company && (
+                            <p className="text-xs text-gray-500 truncate">{quote.customer?.company}</p>
+                          )}
                         </div>
                       </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-1">
-                          <div className="flex items-center text-sm text-gray-600">
+                      <td className="py-2 px-2">
+                        <div className="max-w-[200px]">
+                          <div className="flex items-center text-xs text-gray-600">
                             <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate max-w-[200px]">
+                            <span className="truncate">
                               {quote.pickup_city}, {quote.pickup_state} → {quote.delivery_city}, {quote.delivery_state}
                             </span>
                           </div>
                           {quote.pickup_contact_name && (
-                            <div className="flex items-center text-xs text-gray-500">
-                              <User className="h-3 w-3 mr-1" />
-                              <span>{quote.pickup_contact_name}</span>
-                            </div>
+                            <p className="text-xs text-gray-500 truncate mt-1">{quote.pickup_contact_name}</p>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center text-sm text-gray-900">
-                          <Car className="h-4 w-4 mr-1 text-gray-400" />
-                          {quote.vehicles?.length || 0} vehicle{(quote.vehicles?.length || 0) !== 1 ? 's' : ''}
+                      <td className="py-2 px-2">
+                        <div className="text-xs text-gray-900 text-center">
+                          {quote.vehicles?.length || 0}
                         </div>
                       </td>
-                      <td className="py-3 px-6">
-                        <Badge className={`${getStatusColor(quote.status)} flex items-center space-x-1`}>
-                          {getStatusIcon(quote.status)}
+                      <td className="py-2 px-2">
+                        <Badge className={`${getStatusColor(quote.status)} text-xs px-2 py-1`}>
                           <span className="capitalize">{quote.status}</span>
                         </Badge>
                       </td>
-                      <td className="py-3 px-6">
-                        <div className="text-sm text-gray-900">
+                      <td className="py-2 px-2">
+                        <div className="text-xs text-gray-900 truncate">
                           {formatCurrency(quote.total_price)}
                         </div>
                       </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center space-x-2">
+                      <td className="py-2 px-2">
+                        <div className="flex items-center justify-center space-x-1">
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => router.push(`/admin/quotes/${quote.id}`)}
                             title="View Details"
+                            className="h-6 w-6 p-0"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-3 w-3" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDeleteQuote(quote.id)}
                             title="Delete Quote"
-                            className="text-red-600 hover:text-red-800"
+                            className="text-red-600 hover:text-red-800 h-6 w-6 p-0"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
                       </td>
@@ -615,7 +608,7 @@ export default function AdminQuotesPage() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200">
+              <div className="flex items-center justify-between px-3 py-3 border-t border-gray-200">
                 <div className="text-sm text-gray-700">
                   Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalQuotes)} of {totalQuotes} quotes
                 </div>

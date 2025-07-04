@@ -357,6 +357,315 @@ export async function deleteQuote(quoteId: number): Promise<boolean> {
   }
 }
 
+export async function updateQuoteRoute(
+  quoteId: number,
+  route: {
+    pickup_address: string
+    pickup_city: string
+    pickup_state: string
+    pickup_zip: string
+    pickup_contact_name?: string
+    pickup_contact_phone?: string
+    delivery_address: string
+    delivery_city: string
+    delivery_state: string
+    delivery_zip: string
+    delivery_contact_name?: string
+    delivery_contact_phone?: string
+  }
+): Promise<Quote | null> {
+  try {
+    const updatedQuote = await prisma.quote.update({
+      where: { id: quoteId },
+      data: {
+        pickupAddress: route.pickup_address,
+        pickupCity: route.pickup_city,
+        pickupState: route.pickup_state,
+        pickupZip: route.pickup_zip,
+        pickupContactName: route.pickup_contact_name || null,
+        pickupContactPhone: route.pickup_contact_phone || null,
+        deliveryAddress: route.delivery_address,
+        deliveryCity: route.delivery_city,
+        deliveryState: route.delivery_state,
+        deliveryZip: route.delivery_zip,
+        deliveryContactName: route.delivery_contact_name || null,
+        deliveryContactPhone: route.delivery_contact_phone || null,
+        updatedAt: new Date()
+      },
+      include: {
+        user: true,
+        vehicles: true,
+        attachments: true
+      }
+    })
+    
+    const transformed = transformQuote(updatedQuote)
+    
+    // Add customer information
+    transformed.customer = {
+      id: updatedQuote.user.id,
+      first_name: updatedQuote.user.firstName,
+      last_name: updatedQuote.user.lastName,
+      email: updatedQuote.user.email,
+      company: updatedQuote.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating quote route:', error)
+    return null
+  }
+}
+
+export async function updateQuoteInstructions(
+  quoteId: number,
+  specialInstructions: string
+): Promise<Quote | null> {
+  try {
+    const updatedQuote = await prisma.quote.update({
+      where: { id: quoteId },
+      data: {
+        specialInstructions: specialInstructions || null,
+        updatedAt: new Date()
+      },
+      include: {
+        user: true,
+        vehicles: true,
+        attachments: true
+      }
+    })
+    
+    const transformed = transformQuote(updatedQuote)
+    
+    // Add customer information
+    transformed.customer = {
+      id: updatedQuote.user.id,
+      first_name: updatedQuote.user.firstName,
+      last_name: updatedQuote.user.lastName,
+      email: updatedQuote.user.email,
+      company: updatedQuote.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating quote instructions:', error)
+    return null
+  }
+}
+
+export async function updateQuoteFull(
+  quoteId: number,
+  quote: {
+    status: 'requested' | 'sent' | 'accepted' | 'rejected'
+    price_per_vehicle?: number | null
+    total_price?: number | null
+    valid_until?: string | null
+    internal_notes?: string
+    pickup_address: string
+    pickup_city: string
+    pickup_state: string
+    pickup_zip: string
+    pickup_contact_name?: string
+    pickup_contact_phone?: string
+    delivery_address: string
+    delivery_city: string
+    delivery_state: string
+    delivery_zip: string
+    delivery_contact_name?: string
+    delivery_contact_phone?: string
+    special_instructions?: string
+  }
+): Promise<Quote | null> {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      // Prepare update data
+      const updateData: Prisma.QuoteUpdateInput = {
+        status: quote.status.toUpperCase() as any,
+        pricePerVehicle: quote.price_per_vehicle,
+        totalPrice: quote.total_price,
+        validUntil: quote.valid_until ? new Date(quote.valid_until) : null,
+        internalNotes: quote.internal_notes || null,
+        pickupAddress: quote.pickup_address,
+        pickupCity: quote.pickup_city,
+        pickupState: quote.pickup_state,
+        pickupZip: quote.pickup_zip,
+        pickupContactName: quote.pickup_contact_name || null,
+        pickupContactPhone: quote.pickup_contact_phone || null,
+        deliveryAddress: quote.delivery_address,
+        deliveryCity: quote.delivery_city,
+        deliveryState: quote.delivery_state,
+        deliveryZip: quote.delivery_zip,
+        deliveryContactName: quote.delivery_contact_name || null,
+        deliveryContactPhone: quote.delivery_contact_phone || null,
+        specialInstructions: quote.special_instructions || null,
+        updatedAt: new Date()
+      }
+      
+      // Add timestamp for status change
+      if (quote.status === 'sent') {
+        updateData.sentAt = new Date()
+      } else if (quote.status === 'accepted' || quote.status === 'rejected') {
+        updateData.respondedAt = new Date()
+      }
+      
+      // Update the quote
+      const updatedQuote = await tx.quote.update({
+        where: { id: quoteId },
+        data: updateData,
+        include: {
+          user: true,
+          vehicles: true,
+          attachments: true
+        }
+      })
+      
+      // If quote is accepted, create an order (if not already exists)
+      if (quote.status === 'accepted') {
+        const existingOrder = await tx.order.findFirst({
+          where: { quoteId: updatedQuote.id }
+        })
+        
+        if (!existingOrder) {
+          const orderId = await generateOrderId()
+          
+          await tx.order.create({
+            data: {
+              orderId,
+              quoteId: updatedQuote.id,
+              userId: updatedQuote.userId
+            }
+          })
+        }
+      }
+      
+      return updatedQuote
+    })
+
+    // Create notification for status change (outside transaction to avoid issues)
+    try {
+      const quoteResult = result
+      const { createQuoteNotification } = await import('../notifications')
+      
+      if (quote.status === 'accepted') {
+        await createQuoteNotification(
+          quoteResult.userId,
+          quoteResult.quoteId,
+          'Quote Accepted',
+          `Your quote ${quoteResult.quoteId} has been accepted and orders are being processed`,
+          true
+        )
+      } else if (quote.status === 'rejected') {
+        await createQuoteNotification(
+          quoteResult.userId,
+          quoteResult.quoteId,
+          'Quote Rejected',
+          `Your quote ${quoteResult.quoteId} has been rejected. Please contact us for more information`,
+          false
+        )
+      } else if (quote.status === 'sent') {
+        await createQuoteNotification(
+          quoteResult.userId,
+          quoteResult.quoteId,
+          'Quote Available',
+          `Your quote ${quoteResult.quoteId} is ready for review`,
+          true
+        )
+      }
+      
+      console.log(`✅ Notification created for quote ${quoteResult.quoteId} status: ${quote.status}`)
+    } catch (notifError) {
+      console.error('Error creating quote status notification:', notifError)
+    }
+    
+    const transformed = transformQuote(result)
+    
+    // Add customer information
+    transformed.customer = {
+      id: result.user.id,
+      first_name: result.user.firstName,
+      last_name: result.user.lastName,
+      email: result.user.email,
+      company: result.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating quote (full):', error)
+    return null
+  }
+}
+
+export async function updateQuoteVehicles(
+  quoteId: number,
+  vehicles: Array<{
+    id?: number
+    year: number
+    make: string
+    model: string
+    vin?: string
+    condition: string
+    transport_type: string
+    color?: string
+    plate_number?: string
+    notes?: string
+  }>
+): Promise<Quote | null> {
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      // Delete existing vehicles for this quote
+      await tx.quoteVehicle.deleteMany({
+        where: { quoteId }
+      })
+      
+      // Add new vehicles (only using fields that exist in the schema)
+      const vehicleData = vehicles.map(vehicle => ({
+        quoteId,
+        year: vehicle.year,
+        make: vehicle.make,
+        model: vehicle.model,
+        vin: vehicle.vin || null,
+        condition: vehicle.condition.toUpperCase() as any,
+        transportType: vehicle.transport_type.toUpperCase() as any
+      }))
+      
+      console.log('Creating vehicles with data:', vehicleData)
+      
+      await tx.quoteVehicle.createMany({
+        data: vehicleData
+      })
+      
+      // Update quote timestamp
+      const updatedQuote = await tx.quote.update({
+        where: { id: quoteId },
+        data: { updatedAt: new Date() },
+        include: {
+          user: true,
+          vehicles: true,
+          attachments: true
+        }
+      })
+      
+      return updatedQuote
+    })
+    
+    const transformed = transformQuote(result)
+    
+    // Add customer information
+    transformed.customer = {
+      id: result.user.id,
+      first_name: result.user.firstName,
+      last_name: result.user.lastName,
+      email: result.user.email,
+      company: result.user.company
+    }
+    
+    return transformed
+  } catch (error) {
+    console.error('Error updating quote vehicles:', error)
+    return null
+  }
+}
+
 export async function bulkUpdateQuoteStatus(
   quoteIds: number[],
   status: 'requested' | 'sent' | 'accepted' | 'rejected',

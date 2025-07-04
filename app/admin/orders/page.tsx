@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import DashboardLayout from "@/components/layout/dashboard-layout"
+import AdminLayout from "@/components/layout/admin-layout"
 import {
   Search,
   Filter,
@@ -254,21 +254,21 @@ export default function AdminOrdersPage() {
 
   if (loading && orders.length === 0) {
     return (
-      <DashboardLayout currentPage="admin">
+      <AdminLayout>
         <div className="flex items-center justify-center h-64">
           <Loader2 className="h-8 w-8 animate-spin" />
         </div>
-      </DashboardLayout>
+      </AdminLayout>
     )
   }
 
   return (
-    <DashboardLayout currentPage="admin">
+    <AdminLayout>
       <div className="space-y-6">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Order Management</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Orders Management</h1>
             <p className="text-gray-600 mt-1">Manage all transport orders and track shipments</p>
           </div>
           <div className="flex items-center space-x-2 mt-4 sm:mt-0">
@@ -727,6 +727,6 @@ export default function AdminOrdersPage() {
           </Card>
         )}
       </div>
-    </DashboardLayout>
+    </AdminLayout>
   )
 }

@@ -159,12 +159,12 @@ export default function AdminLayout({ children, currentPage }: AdminLayoutProps)
       <div className="flex">
         {/* Sidebar */}
         <aside className={`
-          fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0
+          fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out lg:translate-x-0
           ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
         `}>
-          <div className="flex flex-col h-full pt-16 lg:pt-0">
+          <div className="flex flex-col h-full pt-16">
             {/* Navigation */}
-            <nav className="flex-1 p-4 space-y-2">
+            <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
               <div className="mb-6">
                 <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
                   Administration
@@ -232,7 +232,7 @@ export default function AdminLayout({ children, currentPage }: AdminLayoutProps)
         )}
 
         {/* Main Content */}
-        <main className="flex-1 lg:ml-0">
+        <main className="flex-1 lg:ml-64">
           <div className="p-6">
             {children}
           </div>

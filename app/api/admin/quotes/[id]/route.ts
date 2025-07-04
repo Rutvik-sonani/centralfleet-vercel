@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { updateQuoteStatus, updateQuotePricing, deleteQuote } from '@/lib/admin/quotes'
+import { 
+  updateQuoteStatus, 
+  updateQuotePricing, 
+  updateQuoteRoute,
+  updateQuoteInstructions,
+  updateQuoteFull,
+  deleteQuote 
+} from '@/lib/admin/quotes'
 import { getQuoteById } from '@/lib/quotes'
 
 export async function GET(
@@ -78,9 +85,10 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, pricing, admin_notes } = data
+    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles } = data
     
     let updatedQuote = null
+    let message = 'Quote updated successfully'
     
     // Handle simple quote acceptance from client (no action specified)
     if (!action && status) {
@@ -100,6 +108,7 @@ export async function PATCH(
         console.log('Admin route: Calling updateQuoteStatus with:', { numericId, status, pricing })
         updatedQuote = await mainUpdateQuoteStatus(numericId, status, pricing)
         console.log('Admin route: updateQuoteStatus result:', updatedQuote ? 'success' : 'failed')
+        message = 'Quote status updated successfully'
       } catch (error) {
         console.error('Admin route: Error in updateQuoteStatus:', error)
         return NextResponse.json(
@@ -124,15 +133,107 @@ export async function PATCH(
       }
       
       updatedQuote = await updateQuoteStatus(numericId, status, admin_notes)
+      message = 'Quote status updated successfully'
     } else if (action === 'update_pricing') {
-      if (!pricing || !pricing.price_per_vehicle || !pricing.total_price || !pricing.valid_until) {
+      if (!pricing || (!pricing.price_per_vehicle && !pricing.total_price && !pricing.valid_until)) {
         return NextResponse.json(
-          { error: 'Complete pricing information is required' },
+          { error: 'At least one pricing field is required' },
           { status: 400 }
         )
       }
       
       updatedQuote = await updateQuotePricing(numericId, pricing)
+      message = 'Quote pricing updated successfully'
+    } else if (action === 'update_route') {
+      if (!route) {
+        return NextResponse.json(
+          { error: 'Route information is required' },
+          { status: 400 }
+        )
+      }
+      
+      // Validate required route fields
+      const requiredFields = ['pickup_address', 'pickup_city', 'pickup_state', 'pickup_zip', 
+                             'delivery_address', 'delivery_city', 'delivery_state', 'delivery_zip']
+      
+      for (const field of requiredFields) {
+        if (!route[field]) {
+          return NextResponse.json(
+            { error: `${field} is required` },
+            { status: 400 }
+          )
+        }
+      }
+      
+      updatedQuote = await updateQuoteRoute(numericId, route)
+      message = 'Quote route updated successfully'
+    } else if (action === 'update_instructions') {
+      updatedQuote = await updateQuoteInstructions(numericId, special_instructions || '')
+      message = 'Special instructions updated successfully'
+    } else if (action === 'full_update') {
+      if (!quote) {
+        return NextResponse.json(
+          { error: 'Quote data is required' },
+          { status: 400 }
+        )
+      }
+      
+      // Validate required fields
+      const requiredFields = ['status', 'pickup_address', 'pickup_city', 'pickup_state', 'pickup_zip', 
+                             'delivery_address', 'delivery_city', 'delivery_state', 'delivery_zip']
+      
+      for (const field of requiredFields) {
+        if (!quote[field]) {
+          return NextResponse.json(
+            { error: `${field} is required` },
+            { status: 400 }
+          )
+        }
+      }
+      
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+      if (!validStatuses.includes(quote.status)) {
+        return NextResponse.json(
+          { error: 'Invalid status' },
+          { status: 400 }
+        )
+      }
+      
+      updatedQuote = await updateQuoteFull(numericId, quote)
+      message = 'Quote updated successfully'
+    } else if (action === 'update_vehicles') {
+      console.log('Update vehicles action triggered for quote:', numericId)
+      console.log('Vehicles data received:', vehicles)
+      
+      if (!vehicles || !Array.isArray(vehicles)) {
+        console.error('Invalid vehicles data:', vehicles)
+        return NextResponse.json(
+          { error: 'Vehicles array is required' },
+          { status: 400 }
+        )
+      }
+      
+      if (vehicles.length === 0) {
+        console.error('No vehicles provided')
+        return NextResponse.json(
+          { error: 'At least one vehicle is required' },
+          { status: 400 }
+        )
+      }
+      
+      try {
+        const { updateQuoteVehicles } = await import('@/lib/admin/quotes')
+        console.log('Calling updateQuoteVehicles...')
+        updatedQuote = await updateQuoteVehicles(numericId, vehicles)
+        console.log('Update result:', updatedQuote ? 'success' : 'failed')
+        message = 'Vehicles updated successfully'
+      } catch (vehicleUpdateError) {
+        console.error('Vehicle update error:', vehicleUpdateError)
+        return NextResponse.json(
+          { error: `Failed to update vehicles: ${vehicleUpdateError.message}` },
+          { status: 500 }
+        )
+      }
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },
@@ -150,7 +251,7 @@ export async function PATCH(
     return NextResponse.json({
       success: true,
       quote: updatedQuote,
-      message: `Quote ${action.replace('_', ' ')} successfully`
+      message: message
     })
   } catch (error) {
     console.error('Admin update quote error:', error)
