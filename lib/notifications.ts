@@ -32,6 +32,7 @@ export interface NotificationFilters {
   type?: string
   status?: string
   limit?: number
+  offset?: number
   search?: string
 }
 
@@ -84,7 +85,7 @@ export async function createNotification(data: CreateNotificationData): Promise<
 export async function getNotificationsByUserId(
   userId: number, 
   filters: NotificationFilters = {}
-): Promise<Notification[]> {
+): Promise<{ notifications: Notification[], total: number }> {
   try {
     const whereClause: Prisma.NotificationWhereInput = {
       userId
@@ -113,18 +114,27 @@ export async function getNotificationsByUserId(
       ]
     }
     
+    // Get total count for pagination
+    const total = await prisma.notification.count({
+      where: whereClause
+    })
+    
     const notifications = await prisma.notification.findMany({
       where: whereClause,
       orderBy: {
         createdAt: 'desc'
       },
-      take: filters.limit || undefined
+      take: filters.limit || undefined,
+      skip: filters.offset || undefined
     })
     
-    return notifications.map(transformNotification)
+    return {
+      notifications: notifications.map(transformNotification),
+      total
+    }
   } catch (error) {
     console.error('Error getting notifications by user ID:', error)
-    return []
+    return { notifications: [], total: 0 }
   }
 }
 

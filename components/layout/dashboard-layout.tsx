@@ -62,6 +62,8 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
         }
       } catch (error) {
         console.error('Failed to load notification count:', error)
+        // Set to 0 on error to avoid showing incorrect counts
+        setNotificationCount(0)
       }
     }
 

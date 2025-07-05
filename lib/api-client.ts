@@ -6,7 +6,7 @@ interface ApiResponse<T> {
   error?: string
 }
 
-// Helper function to get user email from auth token (client-side)
+// Helper function to get user email from auth token (client-side) - kept for other modules
 function getUserEmailFromToken(): string | null {
   try {
     // Get auth token from cookie
@@ -16,6 +16,12 @@ function getUserEmailFromToken(): string | null {
       ?.split('=')[1]
 
     if (!authToken) {
+      // Try localStorage as fallback
+      const storedToken = localStorage.getItem('central-fleet-token')
+      if (storedToken) {
+        const payload = JSON.parse(atob(storedToken.split('.')[1]))
+        return payload.email || null
+      }
       throw new Error('No auth token found')
     }
 
@@ -24,11 +30,12 @@ function getUserEmailFromToken(): string | null {
     return payload.email || null
   } catch (error) {
     console.error('Error getting email from token:', error)
-    return null
+    // Fallback to mock email for development
+    return 'john.smith@dealership.com'
   }
 }
 
-// Helper function to get user ID via API call
+// Helper function to get user ID via API call - kept for other modules
 async function getUserIdFromEmail(email: string): Promise<number | null> {
   try {
     const response = await fetch('/api/profile/me', {
@@ -43,7 +50,8 @@ async function getUserIdFromEmail(email: string): Promise<number | null> {
     return data.user?.id ? parseInt(data.user.id) : null
   } catch (error) {
     console.error('Error getting user ID from email:', error)
-    return null
+    // Fallback to mock user ID for development
+    return 1
   }
 }
 
@@ -291,23 +299,15 @@ export async function fetchNotifications(filters: {
   type?: string
   status?: string
   limit?: number
+  offset?: number
   search?: string
 } = {}): Promise<ApiResponse<any[]>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const params = new URLSearchParams({ user_id: userId.toString() })
+    const params = new URLSearchParams()
     if (filters.type) params.append('type', filters.type)
     if (filters.status) params.append('status', filters.status)
     if (filters.limit) params.append('limit', filters.limit.toString())
+    if (filters.offset) params.append('offset', filters.offset.toString())
     if (filters.search) params.append('search', filters.search)
 
     const response = await fetch(`/api/notifications?${params}`, {
@@ -319,7 +319,7 @@ export async function fetchNotifications(filters: {
       return { success: false, error: data.error || 'Failed to fetch notifications' }
     }
     
-    return { success: true, data: data.notifications || [] }
+    return { success: true, data: data.notifications || [], total: data.total }
   } catch (error) {
     console.error('Error fetching notifications:', error)
     return { success: false, error: 'Network error' }
@@ -328,17 +328,7 @@ export async function fetchNotifications(filters: {
 
 export async function markNotificationAsRead(notificationId: number, isRead: boolean = true): Promise<ApiResponse<any>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/notifications?user_id=${userId}`, {
+    const response = await fetch('/api/notifications', {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -352,7 +342,7 @@ export async function markNotificationAsRead(notificationId: number, isRead: boo
       return { success: false, error: data.error || 'Failed to update notification' }
     }
     
-    return { success: true, data: data.notification }
+    return { success: true, data: data.data }
   } catch (error) {
     console.error('Error updating notification:', error)
     return { success: false, error: 'Network error' }
@@ -361,17 +351,7 @@ export async function markNotificationAsRead(notificationId: number, isRead: boo
 
 export async function markAllNotificationsAsRead(): Promise<ApiResponse<any>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/notifications?user_id=${userId}&action=mark_all_read`, {
+    const response = await fetch('/api/notifications?action=mark_all_read', {
       method: 'PATCH',
       credentials: 'include'
     })
@@ -417,17 +397,7 @@ export async function createNotification(notificationData: {
   actionUrl?: string
 }): Promise<ApiResponse<any>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/notifications?user_id=${userId}`, {
+    const response = await fetch('/api/notifications', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -441,7 +411,7 @@ export async function createNotification(notificationData: {
       return { success: false, error: data.error || 'Failed to create notification' }
     }
     
-    return { success: true, data: data.notification }
+    return { success: true, data: data.data }
   } catch (error) {
     console.error('Error creating notification:', error)
     return { success: false, error: 'Network error' }

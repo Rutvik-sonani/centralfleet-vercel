@@ -1,40 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getNotificationsByUserId, createNotification, markNotificationAsRead, deleteNotification, markAllNotificationsAsRead } from '@/lib/notifications'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    const userId = parseInt(user.id)
+    if (isNaN(userId)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 401 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('user_id')
     const type = searchParams.get('type')
     const status = searchParams.get('status')
     const limit = searchParams.get('limit')
+    const offset = searchParams.get('offset')
     const search = searchParams.get('search')
     
-    if (!userId) {
-      return NextResponse.json(
-        { error: 'user_id is required' },
-        { status: 400 }
-      )
-    }
+    // Parse pagination parameters
+    const limitNum = limit ? parseInt(limit) : undefined
+    const offsetNum = offset ? parseInt(offset) : undefined
     
-    const userIdNum = parseInt(userId)
-    if (isNaN(userIdNum)) {
-      return NextResponse.json(
-        { error: 'Invalid user_id' },
-        { status: 400 }
-      )
-    }
-    
-    const notifications = await getNotificationsByUserId(userIdNum, {
+    const result = await getNotificationsByUserId(userId, {
       type,
       status,
-      limit: limit ? parseInt(limit) : undefined,
+      limit: limitNum,
+      offset: offsetNum,
       search
     })
     
     return NextResponse.json({
       success: true,
-      notifications
+      notifications: result.notifications || result,
+      total: result.total || (Array.isArray(result) ? result.length : 0)
     })
   } catch (error) {
     console.error('Get notifications error:', error)
@@ -47,21 +56,20 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('user_id')
-    
-    if (!userId) {
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
       return NextResponse.json(
-        { error: 'user_id is required' },
-        { status: 400 }
+        { error: 'Authentication required' },
+        { status: 401 }
       )
     }
-    
-    const userIdNum = parseInt(userId)
-    if (isNaN(userIdNum)) {
+
+    const userId = parseInt(user.id)
+    if (isNaN(userId)) {
       return NextResponse.json(
-        { error: 'Invalid user_id' },
-        { status: 400 }
+        { error: 'Invalid user ID' },
+        { status: 401 }
       )
     }
     
@@ -76,7 +84,7 @@ export async function POST(request: NextRequest) {
     }
     
     const notification = await createNotification({
-      userId: userIdNum,
+      userId,
       type,
       title,
       message,
@@ -88,7 +96,7 @@ export async function POST(request: NextRequest) {
     
     return NextResponse.json({
       success: true,
-      notification
+      data: notification
     })
   } catch (error) {
     console.error('Create notification error:', error)
@@ -101,27 +109,28 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    const userId = parseInt(user.id)
+    if (isNaN(userId)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 401 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
     const action = searchParams.get('action')
-    const userId = searchParams.get('user_id')
-    
-    if (!userId) {
-      return NextResponse.json(
-        { error: 'user_id is required' },
-        { status: 400 }
-      )
-    }
-    
-    const userIdNum = parseInt(userId)
-    if (isNaN(userIdNum)) {
-      return NextResponse.json(
-        { error: 'Invalid user_id' },
-        { status: 400 }
-      )
-    }
     
     if (action === 'mark_all_read') {
-      await markAllNotificationsAsRead(userIdNum)
+      await markAllNotificationsAsRead(userId)
       return NextResponse.json({ success: true })
     }
     
@@ -139,7 +148,7 @@ export async function PATCH(request: NextRequest) {
     
     return NextResponse.json({
       success: true,
-      notification
+      data: notification
     })
   } catch (error) {
     console.error('Update notification error:', error)

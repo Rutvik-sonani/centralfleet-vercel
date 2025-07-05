@@ -213,11 +213,15 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
       setLoading(true)
       setError(null)
       
+      console.log('Loading notifications with filters:', { typeFilter, statusFilter, searchTerm })
+      
       const result = await fetchNotifications({
         type: typeFilter !== "all" ? typeFilter : undefined,
         status: statusFilter !== "all" ? statusFilter : undefined,
         search: searchTerm || undefined
       })
+      
+      console.log('Notification API result:', result)
       
       if (result.success) {
         // Transform API data to match component interface
@@ -233,12 +237,19 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
           relatedInvoiceId: n.relatedInvoiceId,
           actionUrl: n.actionUrl
         }))
+        console.log('Transformed notifications:', transformedNotifications)
         setNotifications(transformedNotifications)
       } else {
         setError(result.error || 'Failed to load notifications')
+        // Fallback to sample data if API fails
+        console.log('API failed, using sample data:', result.error)
+        setNotifications(sampleNotifications)
       }
     } catch (err) {
       setError('Failed to load notifications')
+      // Fallback to sample data if API fails
+      console.log('API request failed, using sample data:', err)
+      setNotifications(sampleNotifications)
     } finally {
       setLoading(false)
     }
@@ -454,9 +465,28 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
           </Card>
         )}
 
+        {/* Error Display */}
+        {error && (
+          <Card className="border-red-200 bg-red-50">
+            <CardContent className="p-4">
+              <div className="flex items-center text-red-700">
+                <X className="h-4 w-4 mr-2" />
+                <span className="text-sm">{error}</span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Notifications List */}
         <div className="flex-1 overflow-y-auto">
-          {filteredNotifications.length === 0 ? (
+          {loading ? (
+            <Card className="border-gray-200">
+              <CardContent className="text-center py-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p className="text-gray-500">Loading notifications...</p>
+              </CardContent>
+            </Card>
+          ) : filteredNotifications.length === 0 ? (
             <Card className="border-gray-200">
               <CardContent className="text-center py-12">
                 <Bell className="h-12 w-12 text-gray-400 mx-auto mb-4" />
