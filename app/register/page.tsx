@@ -10,10 +10,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Truck, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 
 export default function RegisterPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
+  const router = useRouter()
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -28,13 +30,16 @@ export default function RegisterPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
+  const [redirected, setRedirected] = useState(false)
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      window.location.href = "/dashboard"
+    if (isAuthenticated && !authLoading && !redirected) {
+      console.log('RegisterPage: User is authenticated, redirecting to dashboard')
+      setRedirected(true)
+      router.replace("/dashboard")
     }
-  }, [isAuthenticated, authLoading])
+  }, [isAuthenticated, authLoading, redirected, router])
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))

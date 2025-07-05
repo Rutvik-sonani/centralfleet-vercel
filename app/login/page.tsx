@@ -11,23 +11,28 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Truck, Phone, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 
 export default function LoginPage() {
   const { login, isAuthenticated, isLoading: authLoading } = useAuth()
+  const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [rememberMe, setRememberMe] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [redirected, setRedirected] = useState(false)
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      window.location.href = "/dashboard"
+    if (isAuthenticated && !authLoading && !redirected) {
+      console.log('LoginPage: User is authenticated, redirecting to dashboard')
+      setRedirected(true)
+      router.replace("/dashboard")
     }
-  }, [isAuthenticated, authLoading])
+  }, [isAuthenticated, authLoading, redirected, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

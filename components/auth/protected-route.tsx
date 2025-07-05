@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { Card, CardContent } from "@/components/ui/card"
 import { Loader2, Shield } from "lucide-react"
@@ -14,24 +15,16 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading } = useAuth()
-  const [shouldRedirect, setShouldRedirect] = useState(false)
+  const router = useRouter()
+  const [redirected, setRedirected] = useState(false)
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      // Delay redirect to show loading state briefly
-      const timer = setTimeout(() => {
-        setShouldRedirect(true)
-      }, 1000)
-
-      return () => clearTimeout(timer)
+    if (!isLoading && !isAuthenticated && !redirected) {
+      console.log('ProtectedRoute: Redirecting to login (not authenticated)')
+      setRedirected(true)
+      router.replace("/login")
     }
-  }, [isLoading, isAuthenticated])
-
-  useEffect(() => {
-    if (shouldRedirect) {
-      window.location.href = "/login"
-    }
-  }, [shouldRedirect])
+  }, [isLoading, isAuthenticated, redirected, router])
 
   if (isLoading) {
     return (

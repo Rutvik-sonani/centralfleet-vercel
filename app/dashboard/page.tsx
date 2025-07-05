@@ -199,6 +199,20 @@ export default function DashboardPage() {
         setNotificationCount(unreadCount)
       }
 
+      // Check for authentication errors specifically
+      const authErrors = [statsResult, quotesResult, ordersResult, notificationsResult]
+        .filter(result => !result.success && result.error?.includes('Authentication'))
+      
+      if (authErrors.length > 0) {
+        console.log('Dashboard: Authentication errors detected, clearing session')
+        setError("Session expired. Please log in again.")
+        // Clear auth data and redirect
+        localStorage.removeItem("central-fleet-user")
+        localStorage.removeItem("central-fleet-token")
+        // Let the auth context handle the redirect
+        return
+      }
+      
       // Show error if any critical data failed to load
       if (!statsResult.success && !quotesResult.success && !ordersResult.success) {
         setError("Failed to load dashboard data. Please try again.")

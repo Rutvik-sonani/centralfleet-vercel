@@ -24,6 +24,9 @@ import {
   Loader2,
 } from "lucide-react"
 import { getInvoiceById, Invoice as ApiInvoice } from "@/lib/api/invoices"
+import StripePayment from "@/components/payments/stripe-payment"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { generateInvoicePDF } from "@/lib/pdf-generator"
 
 interface DisplayInvoice {
   id: string
@@ -212,6 +215,12 @@ export default function InvoiceDetailsPage() {
   const [invoice, setInvoice] = useState<DisplayInvoice | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+
+  // Debug effect to track modal state
+  useEffect(() => {
+    console.log('Payment modal state changed to:', isPaymentModalOpen)
+  }, [isPaymentModalOpen])
 
   useEffect(() => {
     const fetchInvoice = async () => {
@@ -249,7 +258,9 @@ export default function InvoiceDetailsPage() {
   }
 
   const handleDownloadPDF = () => {
-    alert(`📄 Invoice PDF downloaded for ${invoiceId}`)
+    if (invoice) {
+      generateInvoicePDF(invoice)
+    }
   }
 
   const handlePayNow = () => {
@@ -257,12 +268,14 @@ export default function InvoiceDetailsPage() {
   }
 
   const handlePaymentMethod = (method: string) => {
+    console.log('Payment method clicked:', method)
+    if (method === 'stripe') {
+      console.log('Opening Stripe payment modal')
+      setIsPaymentModalOpen(true)
+      return
+    }
+
     const paymentInfo = {
-      'stripe': {
-        name: 'Stripe (Credit/Debit Card)',
-        description: 'Pay instantly with your credit or debit card. Secure payment processing by Stripe.',
-        processing: 'Instant processing'
-      },
       'check': {
         name: 'Check Payment',
         description: 'Mail a check to our office address. Please include invoice number in memo.',
@@ -276,7 +289,19 @@ export default function InvoiceDetailsPage() {
     }
     
     const info = paymentInfo[method as keyof typeof paymentInfo]
-    alert(`Payment Method: ${info.name}\n\n${info.description}\n\nProcessing Time: ${info.processing}\n\nInvoice: ${invoice?.number}\nAmount: $${invoice?.amount.toLocaleString()}\n\n🚧 Integration coming soon!`)
+    if (info) {
+      alert(`Payment Method: ${info.name}\n\n${info.description}\n\nProcessing Time: ${info.processing}\n\nInvoice: ${invoice?.number}\nAmount: $${invoice?.amount.toLocaleString()}\n\n🚧 Integration coming soon!`)
+    }
+  }
+
+  const handlePaymentSuccess = () => {
+    setIsPaymentModalOpen(false)
+    // Refresh the invoice data to show updated status
+    window.location.reload()
+  }
+
+  const handlePaymentCancel = () => {
+    setIsPaymentModalOpen(false)
   }
 
   if (isLoading) {
@@ -677,7 +702,10 @@ export default function InvoiceDetailsPage() {
                     </div>
                     
                     <Button 
-                      onClick={() => handlePaymentMethod('stripe')} 
+                      onClick={() => {
+                        console.log('Stripe button clicked!')
+                        handlePaymentMethod('stripe')
+                      }} 
                       className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between"
                     >
                       <div className="flex items-center">
@@ -731,6 +759,30 @@ export default function InvoiceDetailsPage() {
             </Card>
           </div>
         </div>
+
+        {/* Stripe Payment Modal */}
+        <Dialog open={isPaymentModalOpen} onOpenChange={(open) => {
+          console.log('Dialog open state changed to:', open)
+          setIsPaymentModalOpen(open)
+        }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Pay Invoice {invoice?.number}</DialogTitle>
+              <DialogDescription>
+                Complete your payment securely using Stripe. Your payment information is encrypted and secure.
+              </DialogDescription>
+            </DialogHeader>
+            {invoice && (
+              <StripePayment
+                invoiceId={invoice.number}
+                amount={invoice.amount}
+                currency="CAD"
+                onSuccess={handlePaymentSuccess}
+                onCancel={handlePaymentCancel}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   )

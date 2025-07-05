@@ -22,7 +22,7 @@ function getUserEmailFromToken(): string | null {
         const payload = JSON.parse(atob(storedToken.split('.')[1]))
         return payload.email || null
       }
-      throw new Error('No auth token found')
+      return null
     }
 
     // Decode JWT payload
@@ -30,8 +30,7 @@ function getUserEmailFromToken(): string | null {
     return payload.email || null
   } catch (error) {
     console.error('Error getting email from token:', error)
-    // Fallback to mock email for development
-    return 'john.smith@dealership.com'
+    return null
   }
 }
 
@@ -43,15 +42,15 @@ async function getUserIdFromEmail(email: string): Promise<number | null> {
     })
     
     if (!response.ok) {
-      throw new Error('Failed to get user profile')
+      console.error('Failed to get user profile - authentication required')
+      return null
     }
     
     const data = await response.json()
     return data.user?.id ? parseInt(data.user.id) : null
   } catch (error) {
     console.error('Error getting user ID from email:', error)
-    // Fallback to mock user ID for development
-    return 1
+    return null
   }
 }
 

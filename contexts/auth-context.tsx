@@ -42,41 +42,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Check for existing session on mount
   useEffect(() => {
     const checkAuth = async () => {
+      console.log('AuthContext: Starting auth check...')
       try {
-        // Check localStorage for existing session
+        // First, try to validate session with server (this checks HTTP-only cookies)
+        try {
+          console.log('AuthContext: Checking server session...')
+          const response = await fetch('/api/profile/me', {
+            method: 'GET',
+            credentials: 'include',
+          })
+
+          if (response.ok) {
+            const data = await response.json()
+            if (data.success && data.user) {
+              // Server session is valid, use fresh data
+              console.log('AuthContext: Server session valid, user authenticated:', data.user.email)
+              setUser(data.user)
+              localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+              setIsLoading(false)
+              return
+            }
+          } else {
+            console.log('AuthContext: Server session check failed with status:', response.status)
+          }
+        } catch (serverError) {
+          console.log("AuthContext: Server session check failed:", serverError)
+        }
+
+        // If server session failed, check localStorage for fallback
         const storedUser = localStorage.getItem("central-fleet-user")
         const storedToken = localStorage.getItem("central-fleet-token")
 
         if (storedUser && storedToken) {
-          // Try to refresh user data from database to get latest info
-          try {
-            const response = await fetch('/api/profile/me', {
-              method: 'GET',
-              credentials: 'include',
-            })
-
-            if (response.ok) {
-              const data = await response.json()
-              if (data.success && data.user) {
-                setUser(data.user)
-                localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
-                return
-              }
-            }
-          } catch (refreshError) {
-            console.log("Could not refresh user data, using stored data")
-          }
-
-          // Fallback to stored user data if refresh fails
+          console.log("AuthContext: Using stored user data as fallback")
           const userData = JSON.parse(storedUser)
           setUser(userData)
+        } else {
+          console.log("AuthContext: No valid session found, user not authenticated")
+          setUser(null)
         }
       } catch (error) {
-        console.error("Auth check failed:", error)
+        console.error("AuthContext: Auth check failed:", error)
         // Clear invalid data
         localStorage.removeItem("central-fleet-user")
         localStorage.removeItem("central-fleet-token")
+        setUser(null)
       } finally {
+        console.log('AuthContext: Auth check complete, setting loading to false')
         setIsLoading(false)
       }
     }
@@ -86,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
+      console.log('AuthContext: Starting login for:', email)
       setIsLoading(true)
 
       const response = await fetch('/api/auth/login', {
@@ -93,12 +106,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include', // Important for cookies
         body: JSON.stringify({ email, password }),
       })
 
       const data = await response.json()
 
       if (response.ok && data.success) {
+        console.log('AuthContext: Login successful for user:', data.user.email)
         // Store user and token
         localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
         localStorage.setItem("central-fleet-token", data.token)
@@ -106,9 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user)
         return { success: true }
       } else {
+        console.log('AuthContext: Login failed:', data.error)
         return { success: false, error: data.error || "Login failed" }
       }
     } catch (error) {
+      console.error('AuthContext: Login error:', error)
       return { success: false, error: "Login failed. Please try again." }
     } finally {
       setIsLoading(false)
@@ -116,10 +133,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = () => {
+    console.log('AuthContext: Logging out user')
     localStorage.removeItem("central-fleet-user")
     localStorage.removeItem("central-fleet-token")
     setUser(null)
-    window.location.href = "/login"
+    // Don't redirect here - let the component handle it
   }
 
   const updateUser = (userData: Partial<User>) => {

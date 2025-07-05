@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fix Authentication - Central Fleet</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f9fafb;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        .button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+            width: 100%;
+        }
+        .button:hover {
+            background: #2563eb;
+        }
+        .success {
+            background: #10b981;
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        .error {
+            background: #ef4444;
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        .credentials {
+            background: #f3f4f6;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+            font-family: monospace;
+        }
+        .status {
+            margin: 15px 0;
+            padding: 10px;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔧 Fix Dashboard Authentication</h1>
+        <p>If you're seeing "Failed to load dashboard data" errors, this tool will fix your authentication.</p>
+        
+        <div id="status"></div>
+        
+        <h3>Available Test Accounts:</h3>
+        <div class="credentials">
+            <strong>Admin Account:</strong><br>
+            Email: admin@centralfleet.com<br>
+            Password: admin123
+        </div>
+        
+        <div class="credentials">
+            <strong>Test User Account:</strong><br>
+            Email: yirof17735@iridales.com<br>
+            Password: password123
+        </div>
+        
+        <button class="button" onclick="fixAuth('admin@centralfleet.com', 'admin123')">
+            🔑 Login as Admin
+        </button>
+        
+        <button class="button" onclick="fixAuth('yirof17735@iridales.com', 'password123')">
+            👤 Login as Test User
+        </button>
+        
+        <button class="button" onclick="createTestUsers()">
+            👥 Create Missing Test Users
+        </button>
+        
+        <hr style="margin: 30px 0;">
+        
+        <h3>Manual Login:</h3>
+        <input type="email" id="email" placeholder="Email" style="width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px;">
+        <input type="password" id="password" placeholder="Password" style="width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px;">
+        <button class="button" onclick="customLogin()">🚀 Login</button>
+    </div>
+
+    <script>
+        function setStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        async function createTestUsers() {
+            setStatus('📝 Creating test users...', 'info');
+            
+            try {
+                const response = await fetch('/api/auth/create-multiple-users', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                console.log('Create users response:', data);
+                
+                if (data.success) {
+                    setStatus('✅ Test users created successfully!', 'success');
+                } else {
+                    setStatus('ℹ️ Users already exist or creation completed', 'info');
+                }
+            } catch (error) {
+                setStatus('❌ Failed to create users: ' + error.message, 'error');
+            }
+        }
+
+        async function fixAuth(email, password) {
+            setStatus(`🔑 Logging in as ${email}...`, 'info');
+            
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                console.log('Login response:', data);
+                
+                if (data.success) {
+                    // Store user data in localStorage for client-side auth
+                    localStorage.setItem('central-fleet-user', JSON.stringify(data.user));
+                    localStorage.setItem('central-fleet-token', data.token);
+                    
+                    setStatus(`✅ Successfully logged in as ${data.user.firstName} ${data.user.lastName}!`, 'success');
+                    
+                    setTimeout(() => {
+                        setStatus('🔄 Redirecting to dashboard...', 'info');
+                        window.location.href = '/dashboard';
+                    }, 2000);
+                } else {
+                    setStatus('❌ Login failed: ' + (data.error || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                setStatus('❌ Login failed: ' + error.message, 'error');
+            }
+        }
+
+        async function customLogin() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            if (!email || !password) {
+                setStatus('❌ Please enter both email and password', 'error');
+                return;
+            }
+            
+            await fixAuth(email, password);
+        }
+
+        // Check current auth status
+        window.onload = async function() {
+            try {
+                const response = await fetch('/api/profile/me', {
+                    credentials: 'include'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) {
+                        setStatus(`ℹ️ Already authenticated as ${data.user.firstName} ${data.user.lastName}`, 'success');
+                    }
+                } else {
+                    setStatus('❌ Not authenticated - please login below', 'error');
+                }
+            } catch (error) {
+                setStatus('❌ Auth check failed - please login below', 'error');
+            }
+        };
+    </script>
+</body>
+</html>

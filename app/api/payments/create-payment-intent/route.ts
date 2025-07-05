@@ -1,0 +1,82 @@
+import { NextRequest, NextResponse } from 'next/server'
+import stripe, { formatAmountForStripe } from '@/lib/stripe'
+import { getAuth } from '@/lib/auth'
+import { getInvoiceByInvoiceId } from '@/lib/invoices'
+
+export async function POST(request: NextRequest) {
+  try {
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    const body = await request.json()
+    const { invoiceId } = body
+
+    if (!invoiceId) {
+      return NextResponse.json(
+        { error: 'Invoice ID is required' },
+        { status: 400 }
+      )
+    }
+
+    // Get invoice details
+    const invoice = await getInvoiceByInvoiceId(invoiceId)
+    if (!invoice) {
+      return NextResponse.json(
+        { error: 'Invoice not found' },
+        { status: 404 }
+      )
+    }
+
+    // Verify the invoice belongs to the authenticated user
+    if (invoice.userId !== parseInt(user.id)) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
+
+    // Check if invoice is already paid
+    if (invoice.status === 'paid') {
+      return NextResponse.json(
+        { error: 'Invoice has already been paid' },
+        { status: 400 }
+      )
+    }
+
+    // Create payment intent with Stripe
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: formatAmountForStripe(invoice.totalAmount),
+      currency: 'cad', // Canadian dollars
+      metadata: {
+        invoiceId: invoice.invoiceId,
+        userId: user.id,
+        customerEmail: user.email,
+      },
+      description: `Payment for Invoice ${invoice.invoiceId}`,
+      receipt_email: user.email,
+    })
+
+    return NextResponse.json({
+      success: true,
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id,
+      amount: invoice.totalAmount,
+      currency: 'CAD',
+      invoiceId: invoice.invoiceId,
+    })
+  } catch (error) {
+    console.error('Error creating payment intent:', error)
+    console.error('Error details:', error instanceof Error ? error.message : 'Unknown error')
+    console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace')
+    return NextResponse.json(
+      { error: `Internal server error: ${error instanceof Error ? error.message : 'Unknown error'}` },
+      { status: 500 }
+    )
+  }
+}
