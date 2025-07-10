@@ -45,10 +45,7 @@ export default function DebugAuthPage() {
         <pre>{JSON.stringify(localStorage, null, 2)}</pre>
       </div>
 
-      <div style={{ background: '#f0fff0', padding: '15px', margin: '10px 0', borderRadius: '5px' }}>
-        <h3>Cookies:</h3>
-        <p>{document.cookie || 'No cookies found'}</p>
-      </div>
+     
 
       <div style={{ margin: '20px 0' }}>
         <button onClick={() => window.location.reload()}>🔄 Refresh</button>
