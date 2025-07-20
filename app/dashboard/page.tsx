@@ -32,6 +32,8 @@ import {
   rejectQuote,
   fetchNotifications
 } from "@/lib/api-client"
+import { MobileContainer, TouchTarget, MobileScrollArea, MobileListItem, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
+import RouteMap from "@/components/ui/route-map"
 
 // Icon mapping for dynamic stats
 const iconMap = {
@@ -146,6 +148,7 @@ const formatTimestamp = (timestamp: string) => {
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { isMobile } = useMobileOptimizations()
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false)
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false)

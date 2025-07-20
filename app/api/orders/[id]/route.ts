@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrderById, getOrderByOrderId, updateOrderStatus } from '@/lib/orders'
+import { getOrderById, getOrderByOrderId, updateOrderStatus, getOrderWithEnhancedDetails } from '@/lib/orders'
 
 export async function GET(
   request: NextRequest,
@@ -7,12 +7,18 @@ export async function GET(
 ) {
   try {
     const { id } = await params
+    const { searchParams } = new URL(request.url)
+    const enhanced = searchParams.get('enhanced') === 'true'
     
     let order
     
     // Check if id is an order_id string (starts with ORD-) or numeric id
     if (id.startsWith('ORD-')) {
-      order = await getOrderByOrderId(id)
+      if (enhanced) {
+        order = await getOrderWithEnhancedDetails(id, 'orderId')
+      } else {
+        order = await getOrderByOrderId(id)
+      }
     } else {
       const numericId = parseInt(id)
       if (isNaN(numericId)) {
@@ -21,7 +27,11 @@ export async function GET(
           { status: 400 }
         )
       }
-      order = await getOrderById(numericId)
+      if (enhanced) {
+        order = await getOrderWithEnhancedDetails(numericId, 'id')
+      } else {
+        order = await getOrderById(numericId)
+      }
     }
     
     if (!order) {

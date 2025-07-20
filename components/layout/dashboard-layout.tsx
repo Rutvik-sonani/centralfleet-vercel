@@ -17,6 +17,9 @@ import {
   ChevronDown,
   BarChart3,
   Phone,
+  Search,
+  Settings,
+  HelpCircle,
 } from "lucide-react"
 import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
@@ -24,6 +27,23 @@ import ProtectedRoute from "@/components/auth/protected-route"
 import NotificationsModal from "@/components/modals/notifications-modal"
 import { fetchNotifications } from "@/lib/api-client"
 import Chatbot from "@/components/ui/chatbot"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { Input } from "@/components/ui/input"
+import { MobileContainer, TouchTarget, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -32,17 +52,25 @@ interface DashboardLayoutProps {
 
 export default function DashboardLayout({ children, currentPage = "dashboard" }: DashboardLayoutProps) {
   const { user, logout } = useAuth()
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
   const [notificationCount, setNotificationCount] = useState(0)
   const [isChatbotOpen, setIsChatbotOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+  const { isMobile } = useMobileOptimizations()
+
+  // Mock data for counts - in real app, these would come from API/context
+  const navigationCounts = {
+    quotes: 12,
+    orders: 8,
+    invoices: 5,
+  }
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
-    { name: "Quotes", href: "/quotes", icon: FileText, id: "quotes" },
-    { name: "Orders", href: "/orders", icon: Package, id: "orders" },
-    { name: "Invoices", href: "/invoices", icon: FileText, id: "invoices" },
+    { name: "Quotes", href: "/quotes", icon: FileText, id: "quotes", count: navigationCounts.quotes },
+    { name: "Orders", href: "/orders", icon: Package, id: "orders", count: navigationCounts.orders },
+    { name: "Invoices", href: "/invoices", icon: FileText, id: "invoices", count: navigationCounts.invoices },
     { name: "Analytics", href: "/analytics", icon: BarChart3, id: "analytics" },
   ]
 
@@ -62,7 +90,6 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
         }
       } catch (error) {
         console.error('Failed to load notification count:', error)
-        // Set to 0 on error to avoid showing incorrect counts
         setNotificationCount(0)
       }
     }
@@ -74,170 +101,222 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50">
-        {/* Header */}
-        <header className="bg-white border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex justify-between items-center h-16">
-              {/* Logo */}
-              <div className="flex items-center">
-                <div className="bg-blue-600 p-2 rounded-lg">
-                  <Truck className="h-6 w-6 text-white" />
+      <div className="min-h-screen bg-gray-50 flex">
+        {/* Custom Fixed Sidebar - New_design Architecture */}
+        <div className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 lg:w-72 transition-all duration-300 ease-out">
+          <div className="flex flex-col flex-grow bg-white border-r border-gray-200 shadow-sm">
+            {/* Logo Section - Pixel Perfect */}
+            <div className="flex items-center flex-shrink-0 px-6 py-8 transition-all duration-300">
+              <div className="relative">
+                <div className="bg-blue-600 p-3 rounded-lg shadow-sm transition-all duration-300">
+                  <Truck className="h-6 w-6 text-white transition-all duration-300" />
                 </div>
-                <div className="ml-3">
-                  <h1 className="text-xl font-bold text-gray-900">Central Fleet</h1>
-                  <p className="text-xs text-gray-500">Customer Portal</p>
-                </div>
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-sm"></div>
               </div>
+              <div className="ml-4 transition-all duration-300">
+                <h1 className="text-xl font-bold text-gray-900">Central Fleet</h1>
+                <p className="text-sm text-gray-500">Customer Portal</p>
+              </div>
+            </div>
 
-              {/* Desktop Navigation */}
-              <nav className="hidden md:flex space-x-8">
-                {navigation.map((item) => {
-                  const Icon = item.icon
-                  const isActive = currentPage === item.id
-                  return (
+            {/* Navigation - Custom Implementation */}
+            <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
+              {navigation.map((item) => {
+                const Icon = item.icon
+                const isActive = currentPage === item.id
+                return (
+                  <div key={item.name} className="relative group">
                     <Link
-                      key={item.name}
                       href={item.href}
-                      className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                        isActive ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+                      className={`group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200 relative ${
+                        isActive
+                          ? "bg-blue-50 text-blue-700 shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-sm"
                       }`}
                     >
-                      <Icon className="h-4 w-4 mr-2" />
-                      {item.name}
-                    </Link>
-                  )
-                })}
-              </nav>
-
-              {/* Right side */}
-              <div className="flex items-center space-x-4">
-                {/* Notification Button */}
-                <button
-                  onClick={() => setIsNotificationModalOpen(true)}
-                  className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-full transition-colors"
-                  title="View Notifications"
-                >
-                  <Bell className="h-5 w-5" />
-                  {notificationCount > 0 && (
-                    <span className="absolute -top-1 -right-1 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white bg-red-600 rounded-full min-w-[18px]">
-                      {notificationCount > 99 ? '99+' : notificationCount}
-                    </span>
-                  )}
-                </button>
-
-                {/* User Menu */}
-                <div className="relative">
-                  <button
-                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                    className="flex items-center space-x-2 text-sm bg-white rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 p-2 hover:bg-gray-50"
-                  >
-                    <div className="hidden sm:block text-right">
-                      <p className="text-sm font-medium text-gray-900">
-                        {user?.firstName} {user?.lastName}
-                      </p>
-                      <p className="text-xs text-gray-500">{user?.company}</p>
-                    </div>
-                    <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                      <span className="text-blue-600 font-medium text-sm">
-                        {user?.firstName?.[0]}
-                        {user?.lastName?.[0]}
-                      </span>
-                    </div>
-                    <ChevronDown className="h-4 w-4 text-gray-400" />
-                  </button>
-
-                  {/* User Dropdown */}
-                  {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 border border-gray-200">
-                      <div className="px-4 py-2 border-b border-gray-100">
-                        <p className="text-sm font-medium text-gray-900">
-                          {user?.firstName} {user?.lastName}
-                        </p>
-                        <p className="text-xs text-gray-500">{user?.email}</p>
+                      <div className="relative">
+                        <Icon
+                          className={`flex-shrink-0 h-5 w-5 transition-colors duration-200 ${
+                            isActive ? "text-blue-600" : "text-gray-400 group-hover:text-gray-600"
+                          }`}
+                        />
                       </div>
-                      <Link
-                        href="/profile"
-                        className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                        onClick={() => setIsUserMenuOpen(false)}
-                      >
-                        <User className="h-4 w-4 inline mr-2" />
-                        Profile Settings
-                      </Link>
-                      <button
-                        onClick={handleLogout}
-                        className="block w-full text-left px-4 py-2 text-sm text-red-700 hover:bg-red-50"
-                      >
-                        <LogOut className="h-4 w-4 inline mr-2" />
-                        Sign Out
-                      </button>
-                    </div>
-                  )}
-                </div>
+                      <div className="ml-4 flex-1 flex items-center justify-between">
+                        <span>{item.name}</span>
+                        {item.count && (
+                          <span
+                            className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-colors duration-200 ${
+                              isActive ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                      </div>
+                    </Link>
+                  </div>
+                )
+              })}
+            </nav>
 
-                {/* Mobile menu button */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="md:hidden"
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            {/* Bottom Section - Pixel Perfect */}
+            <div className="flex-shrink-0 p-4 space-y-2">
+              <div className="relative group">
+                <Link
+                  href="/profile"
+                  className="group flex items-center px-4 py-3 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-sm rounded-lg transition-all duration-200"
                 >
-                  {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-                </Button>
+                  <Settings className="flex-shrink-0 h-5 w-5 text-gray-400 group-hover:text-gray-600 transition-colors duration-200" />
+                  <span className="ml-4">Settings</span>
+                </Link>
+              </div>
+
+              <div className="relative group">
+                <Link
+                  href="/help"
+                  className="group flex items-center px-4 py-3 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-sm rounded-lg transition-all duration-200"
+                >
+                  <HelpCircle className="flex-shrink-0 h-5 w-5 text-gray-400 group-hover:text-gray-600 transition-colors duration-200" />
+                  <span className="ml-4">Help & Support</span>
+                </Link>
+              </div>
+
+              {/* Contact Info - Pixel Perfect */}
+              <div className="bg-gray-50 rounded-lg p-4 mt-3 transition-all duration-300">
+                <div className="flex items-center">
+                  <div className="bg-green-100 p-2 rounded-lg mr-3">
+                    <Phone className="h-4 w-4 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 font-medium">24/7 Support</p>
+                    <p className="text-sm font-bold text-gray-900">(514) 556-3597</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Mobile Navigation */}
-          {isMobileMenuOpen && (
-            <div className="md:hidden border-t border-gray-200">
-              <div className="px-2 pt-2 pb-3 space-y-1">
-                {navigation.map((item) => {
-                  const Icon = item.icon
-                  const isActive = currentPage === item.id
-                  return (
-                    <Link
-                      key={item.name}
-                      href={item.href}
-                      className={`flex items-center px-3 py-2 rounded-md text-base font-medium ${
-                        isActive ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
-                      }`}
-                      onClick={() => setIsMobileMenuOpen(false)}
+        {/* Main Content Area - New_design Layout */}
+        <div className="flex-1 flex flex-col lg:ml-72 transition-all duration-300 ease-out">
+          {/* Top Header - Pixel Perfect */}
+          <header className="bg-white border-b border-gray-200 shadow-sm">
+            <div className="px-6 py-4 lg:px-8">
+              <div className="flex justify-between items-center">
+                {/* Mobile menu button */}
+                <div className="flex items-center lg:hidden">
+                  <Button variant="ghost" size="sm">
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </div>
+
+                {/* Search Bar - Pixel Perfect */}
+                <div className="flex-1 max-w-2xl mx-4 lg:mx-0">
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <Search className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search orders, quotes, invoices..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    />
+                    {searchQuery && (
+                      <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
+                        <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Header Actions - Pixel Perfect */}
+                <div className="flex items-center space-x-3">
+                  {/* Notifications */}
+                  <Button variant="ghost" size="sm" className="relative" onClick={() => setIsNotificationModalOpen(true)}>
+                    <Bell className="h-5 w-5 text-gray-600" />
+                    {notificationCount > 0 && (
+                      <span className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full"></span>
+                    )}
+                  </Button>
+
+                  {/* User Menu - Pixel Perfect */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                      className="flex items-center space-x-3 text-sm bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 p-2 hover:bg-gray-50 transition-colors border border-gray-200"
                     >
-                      <Icon className="h-5 w-5 mr-3" />
-                      {item.name}
-                    </Link>
-                  )
-                })}
-                <div className="border-t border-gray-200 pt-2 mt-2">
-                  <button
-                    onClick={handleLogout}
-                    className="flex items-center w-full px-3 py-2 rounded-md text-base font-medium text-red-700 hover:bg-red-50"
-                  >
-                    <LogOut className="h-5 w-5 mr-3" />
-                    Sign Out
-                  </button>
+                      <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                        <span className="text-white font-bold text-sm">
+                          {user?.firstName?.[0]}
+                          {user?.lastName?.[0]}
+                        </span>
+                      </div>
+                      <div className="hidden sm:block text-left">
+                        <p className="text-sm font-medium text-gray-900">
+                          {user?.firstName} {user?.lastName}
+                        </p>
+                        <p className="text-xs text-gray-500">{user?.company}</p>
+                      </div>
+                      <ChevronDown className="h-4 w-4 text-gray-400" />
+                    </button>
+
+                    {/* User Dropdown */}
+                    {isUserMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg border border-gray-200 shadow-lg py-2 z-50">
+                        <div className="px-4 py-3 border-b border-gray-100">
+                          <p className="text-sm font-medium text-gray-900">
+                            {user?.firstName} {user?.lastName}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">{user?.email}</p>
+                          <p className="text-xs text-blue-600 font-medium">{user?.company}</p>
+                        </div>
+                        <Link
+                          href="/profile"
+                          className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 font-medium"
+                          onClick={() => setIsUserMenuOpen(false)}
+                        >
+                          <User className="h-4 w-4 mr-3 text-gray-400" />
+                          Profile Settings
+                        </Link>
+                        <button
+                          onClick={handleLogout}
+                          className="flex items-center w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50 font-medium"
+                        >
+                          <LogOut className="h-4 w-4 mr-3" />
+                          Sign Out
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          )}
-        </header>
+          </header>
 
-        {/* Main Content */}
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
+          {/* Main Content */}
+          <main className="flex-1 px-6 py-8 lg:px-8 overflow-y-auto bg-gray-50">
+            <div className="w-full space-y-8">
+              {children}
+            </div>
+          </main>
+        </div>
+
+        {/* Notification Modal */}
+        <NotificationsModal 
+          isOpen={isNotificationModalOpen} 
+          onClose={() => setIsNotificationModalOpen(false)} 
+        />
+
+        {/* Global Chatbot */}
+        <Chatbot
+          isOpen={isChatbotOpen}
+          onToggle={() => setIsChatbotOpen(!isChatbotOpen)}
+        />
       </div>
-
-      {/* Notification Modal */}
-      <NotificationsModal 
-        isOpen={isNotificationModalOpen} 
-        onClose={() => setIsNotificationModalOpen(false)} 
-      />
-
-      {/* Global Chatbot */}
-      <Chatbot
-        isOpen={isChatbotOpen}
-        onToggle={() => setIsChatbotOpen(!isChatbotOpen)}
-      />
     </ProtectedRoute>
   )
 }

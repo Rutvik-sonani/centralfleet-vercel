@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(touch:*)",
+      "mcp__magic__21st_magic_component_builder"
+    ],
+    "deny": []
+  }
+}

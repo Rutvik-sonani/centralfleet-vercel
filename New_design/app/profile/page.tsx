@@ -1,0 +1,536 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import DashboardLayout from "@/components/layout/dashboard-layout"
+import { User, Building, Bell, Shield, CreditCard, Save, Edit } from "lucide-react"
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table"
+
+export default function ProfilePage() {
+  const [activeSection, setActiveSection] = useState("personal")
+  const [isEditing, setIsEditing] = useState(false)
+  const [formData, setFormData] = useState({
+    firstName: "John",
+    lastName: "Smith",
+    email: "john.smith@smithauto.com",
+    phone: "(416) 555-0123",
+    company: "Smith Auto Dealership",
+    address: "123 Main Street",
+    city: "Toronto",
+    province: "ON",
+    postalCode: "M5V 3A8",
+    businessType: "auto_dealer",
+    taxId: "123456789",
+    // Notification preferences
+    emailQuoteUpdates: true,
+    emailOrderUpdates: true,
+    emailInvoiceNotices: true,
+    emailQuoteExpiration: true,
+    smsCriticalUpdates: true,
+    smsQuoteExpiration: true,
+    smsPaymentOverdue: true,
+    smsEmergency: true,
+  })
+
+  const handleInputChange = (field: string, value: string | boolean) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const handleSave = () => {
+    // Save logic would go here
+    setIsEditing(false)
+    console.log("Saving profile data:", formData)
+  }
+
+  const sections = [
+    { id: "personal", label: "Personal Info", icon: User },
+    { id: "company", label: "Company Info", icon: Building },
+    { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "security", label: "Security", icon: Shield },
+    { id: "billing", label: "Billing", icon: CreditCard },
+  ]
+
+  const billingHistory = [
+    { id: 1, date: "2023-01-15", amount: "$150.00", status: "Paid" },
+    { id: 2, date: "2022-12-15", amount: "$150.00", status: "Paid" },
+    { id: 3, date: "2022-11-15", amount: "$150.00", status: "Paid" },
+  ]
+
+  return (
+    <DashboardLayout currentPage="profile">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Profile Settings</h1>
+            <p className="text-gray-600 mt-1">Manage your account information and preferences</p>
+          </div>
+          <div className="mt-4 sm:mt-0 flex space-x-3">
+            {isEditing ? (
+              <>
+                <Button variant="outline" onClick={() => setIsEditing(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white">
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Changes
+                </Button>
+              </>
+            ) : (
+              <Button onClick={() => setIsEditing(true)} className="bg-blue-600 hover:bg-blue-700 text-white">
+                <Edit className="h-4 w-4 mr-2" />
+                Edit Profile
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Sidebar Navigation */}
+          <div className="lg:col-span-1">
+            <Card className="card">
+              <CardContent className="p-0">
+                <nav className="space-y-1">
+                  {sections.map((section) => {
+                    const Icon = section.icon
+                    return (
+                      <button
+                        key={section.id}
+                        onClick={() => setActiveSection(section.id)}
+                        className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-none first:rounded-t-lg last:rounded-b-lg transition-colors ${
+                          activeSection === section.id
+                            ? "bg-blue-50 text-blue-700 border-r-2 border-blue-600"
+                            : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 mr-3" />
+                        {section.label}
+                      </button>
+                    )
+                  })}
+                </nav>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Main Content */}
+          <div className="lg:col-span-3">
+            {/* Personal Information */}
+            {activeSection === "personal" && (
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <User className="h-5 w-5 mr-2" />
+                    Personal Information
+                  </CardTitle>
+                  <CardDescription>Update your personal details and contact information</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="firstName">First Name</Label>
+                      <Input
+                        id="firstName"
+                        value={formData.firstName}
+                        onChange={(e) => handleInputChange("firstName", e.target.value)}
+                        disabled={!isEditing}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="lastName">Last Name</Label>
+                      <Input
+                        id="lastName"
+                        value={formData.lastName}
+                        onChange={(e) => handleInputChange("lastName", e.target.value)}
+                        disabled={!isEditing}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email Address</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange("email", e.target.value)}
+                      disabled={!isEditing}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number</Label>
+                    <Input
+                      id="phone"
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange("phone", e.target.value)}
+                      disabled={!isEditing}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label htmlFor="city">City</Label>
+                      <Input
+                        id="city"
+                        value={formData.city}
+                        onChange={(e) => handleInputChange("city", e.target.value)}
+                        disabled={!isEditing}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="province">Province</Label>
+                      <Select
+                        value={formData.province}
+                        onValueChange={(value) => handleInputChange("province", value)}
+                        disabled={!isEditing}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="AB">Alberta</SelectItem>
+                          <SelectItem value="BC">British Columbia</SelectItem>
+                          <SelectItem value="MB">Manitoba</SelectItem>
+                          <SelectItem value="NB">New Brunswick</SelectItem>
+                          <SelectItem value="NL">Newfoundland and Labrador</SelectItem>
+                          <SelectItem value="NS">Nova Scotia</SelectItem>
+                          <SelectItem value="ON">Ontario</SelectItem>
+                          <SelectItem value="PE">Prince Edward Island</SelectItem>
+                          <SelectItem value="QC">Quebec</SelectItem>
+                          <SelectItem value="SK">Saskatchewan</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Company Information */}
+            {activeSection === "company" && (
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Building className="h-5 w-5 mr-2" />
+                    Company Information
+                  </CardTitle>
+                  <CardDescription>Manage your business details and billing information</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="company">Company Name</Label>
+                    <Input
+                      id="company"
+                      value={formData.company}
+                      onChange={(e) => handleInputChange("company", e.target.value)}
+                      disabled={!isEditing}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="businessType">Business Type</Label>
+                    <Select
+                      value={formData.businessType}
+                      onValueChange={(value) => handleInputChange("businessType", value)}
+                      disabled={!isEditing}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto_dealer">Auto Dealer</SelectItem>
+                        <SelectItem value="rental_company">Rental Company</SelectItem>
+                        <SelectItem value="fleet_manager">Fleet Manager</SelectItem>
+                        <SelectItem value="individual">Individual</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="address">Business Address</Label>
+                    <Input
+                      id="address"
+                      value={formData.address}
+                      onChange={(e) => handleInputChange("address", e.target.value)}
+                      disabled={!isEditing}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="taxId">Tax ID / Business Number</Label>
+                    <Input
+                      id="taxId"
+                      value={formData.taxId}
+                      onChange={(e) => handleInputChange("taxId", e.target.value)}
+                      disabled={!isEditing}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Notification Preferences */}
+            {activeSection === "notifications" && (
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Bell className="h-5 w-5 mr-2" />
+                    Notification Preferences
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {/* Email Notifications */}
+                  <div>
+                    <h3 className="text-base font-medium text-gray-900 mb-6">Email Notifications</h3>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Quote Updates</p>
+                          <p className="text-xs text-gray-500">Receive emails when quotes are sent or updated</p>
+                        </div>
+                        <Switch
+                          checked={formData.emailQuoteUpdates}
+                          onCheckedChange={(checked) => handleInputChange("emailQuoteUpdates", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Order Status Updates</p>
+                          <p className="text-xs text-gray-500">Pickup, transit, and delivery updates</p>
+                        </div>
+                        <Switch
+                          checked={formData.emailOrderUpdates}
+                          onCheckedChange={(checked) => handleInputChange("emailOrderUpdates", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Invoice & Payment Notices</p>
+                          <p className="text-xs text-gray-500">Due dates, overdue, payment confirmations</p>
+                        </div>
+                        <Switch
+                          checked={formData.emailInvoiceNotices}
+                          onCheckedChange={(checked) => handleInputChange("emailInvoiceNotices", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Quote Expiration Reminders</p>
+                          <p className="text-xs text-gray-500">24-hour warning before expiration</p>
+                        </div>
+                        <Switch
+                          checked={formData.emailQuoteExpiration}
+                          onCheckedChange={(checked) => handleInputChange("emailQuoteExpiration", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* SMS Notifications */}
+                  <div>
+                    <h3 className="text-base font-medium text-gray-900 mb-6">SMS Notifications</h3>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Critical Order Updates</p>
+                          <p className="text-xs text-gray-500">Delays, issues, urgent status changes</p>
+                        </div>
+                        <Switch
+                          checked={formData.smsCriticalUpdates}
+                          onCheckedChange={(checked) => handleInputChange("smsCriticalUpdates", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Quote Expiration Alerts</p>
+                          <p className="text-xs text-gray-500">Text reminder when quotes expire soon</p>
+                        </div>
+                        <Switch
+                          checked={formData.smsQuoteExpiration}
+                          onCheckedChange={(checked) => handleInputChange("smsQuoteExpiration", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Payment Overdue Alerts</p>
+                          <p className="text-xs text-gray-500">SMS for overdue invoices</p>
+                        </div>
+                        <Switch
+                          checked={formData.smsPaymentOverdue}
+                          onCheckedChange={(checked) => handleInputChange("smsPaymentOverdue", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">Emergency Communications</p>
+                          <p className="text-xs text-gray-500">Urgent matters needing immediate attention</p>
+                        </div>
+                        <Switch
+                          checked={formData.smsEmergency}
+                          onCheckedChange={(checked) => handleInputChange("smsEmergency", checked)}
+                          disabled={!isEditing}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Save Button */}
+                  <div className="flex justify-end pt-4">
+                    <Button
+                      onClick={handleSave}
+                      className="bg-gray-900 hover:bg-gray-800 text-white"
+                      disabled={!isEditing}
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Preferences
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Security Settings */}
+            {activeSection === "security" && (
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Shield className="h-5 w-5 mr-2" />
+                    Security Settings
+                  </CardTitle>
+                  <CardDescription>Manage your account security and password</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="currentPassword">Current Password</Label>
+                      <Input id="currentPassword" type="password" disabled={!isEditing} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="newPassword">New Password</Label>
+                      <Input id="newPassword" type="password" disabled={!isEditing} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                      <Input id="confirmPassword" type="password" disabled={!isEditing} />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between mt-4">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">Two-Factor Authentication</p>
+                      <p className="text-xs text-gray-500">Add an extra layer of security to your account</p>
+                    </div>
+                    <Switch disabled={!isEditing} />
+                  </div>
+
+                  <div className="mt-6">
+                    <h3 className="text-base font-medium text-gray-900 mb-4">Login History</h3>
+                    <Table>
+                      <TableCaption>Your recent login activity</TableCaption>
+                      <TableHead>
+                        <TableRow>
+                          <TableHead>Date/Time</TableHead>
+                          <TableHead>Location</TableHead>
+                          <TableHead>IP Address</TableHead>
+                          <TableHead>Device</TableHead>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell>2023-11-01 14:30</TableCell>
+                          <TableCell>Toronto, ON</TableCell>
+                          <TableCell>192.168.1.1</TableCell>
+                          <TableCell>Windows PC</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell>2023-10-31 09:15</TableCell>
+                          <TableCell>New York, NY</TableCell>
+                          <TableCell>10.0.0.5</TableCell>
+                          <TableCell>iPhone</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Billing Information */}
+            {activeSection === "billing" && (
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <CreditCard className="h-5 w-5 mr-2" />
+                    Billing Information
+                  </CardTitle>
+                  <CardDescription>Manage your payment methods and billing preferences</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-4">
+                    <h3 className="text-base font-medium text-gray-900 mb-4">Payment Methods</h3>
+                    <p className="text-sm text-gray-500">No payment methods added.</p>
+                    <Button variant="outline" className="w-full sm:w-auto bg-transparent">
+                      Add Payment Method
+                    </Button>
+                  </div>
+
+                  <div className="mt-6 space-y-4">
+                    <h3 className="text-base font-medium text-gray-900 mb-4">Billing Address</h3>
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-gray-900">John Smith</p>
+                      <p className="text-sm text-gray-500">123 Main Street</p>
+                      <p className="text-sm text-gray-500">Toronto, ON M5V 3A8</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6">
+                    <h3 className="text-base font-medium text-gray-900 mb-4">Billing History</h3>
+                    <Table>
+                      <TableCaption>Your recent billing history</TableCaption>
+                      <TableHead>
+                        <TableRow>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Status</TableHead>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {billingHistory.map((item) => (
+                          <TableRow key={item.id}>
+                            <TableCell>{item.date}</TableCell>
+                            <TableCell>{item.amount}</TableCell>
+                            <TableCell>{item.status}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  )
+}

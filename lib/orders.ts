@@ -17,6 +17,9 @@ export interface Order extends PrismaOrder {
     deliveryZip: string
     totalPrice?: number
     vehicles?: QuoteVehicle[]
+    specialInstructions?: string
+    validUntil?: string
+    createdAt?: Date
   }
   user?: {
     id: number
@@ -24,6 +27,7 @@ export interface Order extends PrismaOrder {
     lastName: string
     email: string
     company: string
+    phone?: string
   }
   customer?: {
     id: number
@@ -32,6 +36,12 @@ export interface Order extends PrismaOrder {
     email: string
     company: string
   }
+  invoice?: {
+    id: number
+    invoiceNumber: string
+    status: string
+  }
+  confirmedAt?: Date
 }
 
 export interface QuoteVehicle {
@@ -529,5 +539,270 @@ function transformQuoteVehicle(vehicle: any): QuoteVehicle {
     ...vehicle,
     condition: vehicle.condition.toLowerCase(),
     transportType: vehicle.transportType.toLowerCase()
+  }
+}
+
+// Enhanced order details for new design
+export interface EnhancedOrderDetails {
+  id: string
+  status: string
+  statusLabel: string
+  orderDate: string
+  estimatedDelivery: string
+  vehicle: {
+    year: string
+    make: string
+    model: string
+    vin: string
+    condition: string
+    transportType: string
+  }
+  route: {
+    pickup: {
+      address: string
+      date: string
+      contact: string
+      phone: string
+    }
+    delivery: {
+      address: string
+      date: string
+      contact: string
+      phone: string
+    }
+  }
+  quote: {
+    amount: number
+    validUntil: string
+    instructions: string
+  }
+  carrier: {
+    name: string
+    transportType: string
+    insurance: string
+  }
+  timeline: Array<{
+    step: string
+    completed: boolean
+    date: string | null
+    time: string | null
+    current?: boolean
+  }>
+  updates: Array<{
+    message: string
+    date: string
+    time: string
+    type: string
+  }>
+  invoice?: {
+    id: string
+    number: string
+    paymentStatus: string
+  }
+  paymentStatus: string
+  trackingNumber?: string
+}
+
+export async function getOrderWithEnhancedDetails(
+  identifier: string | number,
+  type: 'id' | 'orderId'
+): Promise<EnhancedOrderDetails | null> {
+  try {
+    const whereClause = type === 'id' 
+      ? { id: identifier as number }
+      : { orderId: identifier as string }
+    
+    const order = await prisma.order.findUnique({
+      where: whereClause,
+      include: {
+        quote: {
+          include: {
+            vehicles: true
+          }
+        },
+        vehicle: true,
+        user: true,
+        invoice: true
+      }
+    })
+    
+    if (!order) return null
+    
+    // Get the vehicle for this order (either specific vehicle or first from quote)
+    const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+    if (!vehicle) return null
+    
+    // Format dates
+    const formatDate = (date: Date | null): string => {
+      if (!date) return ''
+      return new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }).format(date)
+    }
+    
+    const formatDateTime = (date: Date | null): { date: string; time: string } => {
+      if (!date) return { date: '', time: '' }
+      return {
+        date: formatDate(date),
+        time: new Intl.DateTimeFormat('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        }).format(date)
+      }
+    }
+    
+    // Status mapping
+    const statusMap: Record<string, string> = {
+      'pending': 'Quote Requested',
+      'confirmed': 'Quote Accepted',
+      'in_transit': 'In Transit',
+      'delivered': 'Delivered',
+      'cancelled': 'Cancelled'
+    }
+    
+    // Generate timeline
+    const timeline = [
+      {
+        step: 'Quote Requested',
+        completed: true,
+        date: formatDate(order.createdAt),
+        time: formatDateTime(order.createdAt).time
+      },
+      {
+        step: 'Quote Sent',
+        completed: ['confirmed', 'in_transit', 'delivered'].includes(order.status.toLowerCase()),
+        date: order.quote?.createdAt ? formatDate(order.quote.createdAt) : null,
+        time: order.quote?.createdAt ? formatDateTime(order.quote.createdAt).time : null
+      },
+      {
+        step: 'Quote Accepted',
+        completed: ['confirmed', 'in_transit', 'delivered'].includes(order.status.toLowerCase()),
+        date: order.confirmedAt ? formatDate(order.confirmedAt) : null,
+        time: order.confirmedAt ? formatDateTime(order.confirmedAt).time : null
+      },
+      {
+        step: 'In Transit',
+        completed: ['in_transit', 'delivered'].includes(order.status.toLowerCase()),
+        date: order.actualPickupDate ? formatDate(order.actualPickupDate) : null,
+        time: order.actualPickupDate ? formatDateTime(order.actualPickupDate).time : null,
+        current: order.status.toLowerCase() === 'in_transit'
+      },
+      {
+        step: 'Delivered',
+        completed: order.status.toLowerCase() === 'delivered',
+        date: order.actualDeliveryDate ? formatDate(order.actualDeliveryDate) : null,
+        time: order.actualDeliveryDate ? formatDateTime(order.actualDeliveryDate).time : null
+      }
+    ]
+    
+    // Generate status updates
+    const updates = [
+      {
+        message: 'Order created',
+        date: formatDate(order.createdAt),
+        time: formatDateTime(order.createdAt).time,
+        type: 'created'
+      }
+    ]
+    
+    if (order.quote?.createdAt) {
+      updates.unshift({
+        message: 'Quote sent to customer',
+        date: formatDate(order.quote.createdAt),
+        time: formatDateTime(order.quote.createdAt).time,
+        type: 'quote'
+      })
+    }
+    
+    if (order.confirmedAt) {
+      updates.unshift({
+        message: 'Quote approved by customer',
+        date: formatDate(order.confirmedAt),
+        time: formatDateTime(order.confirmedAt).time,
+        type: 'approval'
+      })
+    }
+    
+    if (order.carrierName) {
+      updates.unshift({
+        message: 'Carrier assigned',
+        date: formatDate(order.updatedAt),
+        time: formatDateTime(order.updatedAt).time,
+        type: 'info'
+      })
+    }
+    
+    if (order.actualPickupDate) {
+      updates.unshift({
+        message: `Vehicle picked up in ${order.quote?.pickupCity || 'pickup location'}`,
+        date: formatDate(order.actualPickupDate),
+        time: formatDateTime(order.actualPickupDate).time,
+        type: 'pickup'
+      })
+    }
+    
+    if (order.actualDeliveryDate) {
+      updates.unshift({
+        message: `Vehicle delivered in ${order.quote?.deliveryCity || 'delivery location'}`,
+        date: formatDate(order.actualDeliveryDate),
+        time: formatDateTime(order.actualDeliveryDate).time,
+        type: 'delivery'
+      })
+    }
+    
+    return {
+      id: order.orderId,
+      status: order.status.toLowerCase(),
+      statusLabel: statusMap[order.status.toLowerCase()] || order.status,
+      orderDate: formatDate(order.createdAt),
+      estimatedDelivery: formatDate(order.estimatedDeliveryDate),
+      vehicle: {
+        year: vehicle.year.toString(),
+        make: vehicle.make,
+        model: vehicle.model,
+        vin: vehicle.vin || '',
+        condition: vehicle.condition.toLowerCase(),
+        transportType: vehicle.transportType.toLowerCase()
+      },
+      route: {
+        pickup: {
+          address: `${order.quote?.pickupAddress || ''}, ${order.quote?.pickupCity || ''}, ${order.quote?.pickupState || ''} ${order.quote?.pickupZip || ''}`.trim(),
+          date: formatDate(order.estimatedPickupDate || order.actualPickupDate),
+          contact: order.user?.firstName && order.user?.lastName ? `${order.user.firstName} ${order.user.lastName}` : 'Contact name',
+          phone: order.user?.phone || '(000) 000-0000'
+        },
+        delivery: {
+          address: `${order.quote?.deliveryAddress || ''}, ${order.quote?.deliveryCity || ''}, ${order.quote?.deliveryState || ''} ${order.quote?.deliveryZip || ''}`.trim(),
+          date: formatDate(order.estimatedDeliveryDate || order.actualDeliveryDate) + (order.estimatedDeliveryDate && !order.actualDeliveryDate ? ' (Estimated)' : ''),
+          contact: order.user?.firstName && order.user?.lastName ? `${order.user.firstName} ${order.user.lastName}` : 'Contact name',
+          phone: order.user?.phone || '(000) 000-0000'
+        }
+      },
+      quote: {
+        amount: order.quote?.totalPrice || 0,
+        validUntil: order.quote?.validUntil ? formatDate(new Date(order.quote.validUntil)) : '',
+        instructions: order.quote?.specialInstructions || 'No special instructions'
+      },
+      carrier: {
+        name: order.carrierName || 'Professional Carrier (TBD)',
+        transportType: vehicle.transportType.toLowerCase(),
+        insurance: 'Fully Insured - $100,000'
+      },
+      timeline,
+      updates,
+      invoice: order.invoice ? {
+        id: order.invoice.id.toString(),
+        number: order.invoice.invoiceNumber || '',
+        paymentStatus: order.invoice.status?.toLowerCase() || 'unpaid'
+      } : undefined,
+      paymentStatus: order.invoice?.status?.toLowerCase() || 'unpaid',
+      trackingNumber: order.trackingNumber || undefined
+    }
+  } catch (error) {
+    console.error('Error getting enhanced order details:', error)
+    return null
   }
 }

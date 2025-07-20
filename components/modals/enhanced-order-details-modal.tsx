@@ -1,6 +1,7 @@
 "use client"
 
 import type React from "react"
+import { useState, useEffect } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,6 +9,10 @@ import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
   MapPin,
+  Calendar,
+  Phone,
+  Truck,
+  Shield,
   Download,
   MessageCircle,
   CheckCircle,
@@ -16,624 +21,426 @@ import {
   FileText,
   CreditCard,
   DollarSign,
+  X,
+  Loader2,
 } from "lucide-react"
-import { Paperclip, Upload, Eye, ImageIcon, XCircle } from "lucide-react"
-import { useState } from "react"
+import { fetchEnhancedOrderDetails } from "@/lib/api-client"
 
-interface Order {
+
+interface EnhancedOrderDetailsModalProps {
+  isOpen: boolean
+  onClose: () => void
+  orderId: string
+}
+
+interface OrderData {
   id: string
+  status: string
+  statusLabel: string
+  orderDate: string
+  estimatedDelivery: string
   vehicle: {
     year: string
     make: string
     model: string
     vin: string
-    condition?: string
-    transportType?: string
+    condition: string
+    transportType: string
   }
   route: {
-    from: string
-    to: string
-    pickup?: {
+    pickup: {
       address: string
       date: string
       contact: string
       phone: string
     }
-    delivery?: {
+    delivery: {
       address: string
       date: string
       contact: string
       phone: string
     }
   }
-  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_declined" | "in_transit" | "delivered"
-  statusLabel: string
-  amount: string
-  requestDate: string
-  pickupDate: string | null
-  deliveryDate: string | null
-  paymentStatus: string
-  quote?: {
-    id: string
+  quote: {
     amount: number
     validUntil: string
-    specialInstructions?: string
-    acceptedDate?: string
-    declinedDate?: string
-    declineReason?: string
+    instructions: string
   }
+  carrier: {
+    name: string
+    transportType: string
+    insurance: string
+  }
+  timeline: Array<{
+    step: string
+    completed: boolean
+    date: string | null
+    time: string | null
+    current?: boolean
+  }>
+  updates: Array<{
+    message: string
+    date: string
+    time: string
+    type: string
+  }>
   invoice?: {
     id: string
     number: string
     paymentStatus: string
   }
+  paymentStatus: string
+  trackingNumber?: string
 }
 
-interface EnhancedOrderDetailsModalProps {
-  isOpen: boolean
-  onClose: () => void
-  selectedOrder: Order | null
-}
+const EnhancedOrderDetailsModal = ({ isOpen, onClose, orderId }: EnhancedOrderDetailsModalProps) => {
+  const [orderData, setOrderData] = useState<OrderData | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-const EnhancedOrderDetailsModal = ({ isOpen, onClose, selectedOrder }: EnhancedOrderDetailsModalProps) => {
-  const [showInvoiceModal, setShowInvoiceModal] = useState(false)
-  const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
-  const [isDecliningQuote, setIsDecliningQuote] = useState(false)
-  const [isUploadingFile, setIsUploadingFile] = useState(false)
-
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files
-    if (files && files.length > 0) {
-      setIsUploadingFile(true)
-      setTimeout(() => {
-        setIsUploadingFile(false)
-        alert(`${files.length} file(s) uploaded successfully!`)
-      }, 2000)
+  useEffect(() => {
+    if (isOpen && orderId) {
+      loadOrderDetails()
     }
-  }
+  }, [isOpen, orderId])
 
-  // Return null if no order is selected
-  if (!selectedOrder) return null
-
-  const openInvoiceModal = () => {
-    setShowInvoiceModal(true)
-  }
-
-  const handleQuoteAction = async (action: "accept" | "decline") => {
-    if (action === "accept") {
-      setIsAcceptingQuote(true)
-      setTimeout(() => {
-        setIsAcceptingQuote(false)
-        alert("Booking confirmed! You'll receive pickup details within 24 hours.")
-        onClose()
-      }, 1500)
-    } else {
-      setIsDecliningQuote(true)
-      setTimeout(() => {
-        setIsDecliningQuote(false)
-        alert("Quote declined. We'll send you a new quote within 24 hours.")
-        onClose()
-      }, 1000)
+  const loadOrderDetails = async () => {
+    setLoading(true)
+    setError(null)
+    
+    try {
+      const result = await fetchEnhancedOrderDetails(orderId)
+      
+      if (result.success && result.data) {
+        setOrderData(result.data)
+      } else {
+        setError(result.error || 'Failed to load order details')
+      }
+    } catch (err) {
+      setError('Network error occurred')
+    } finally {
+      setLoading(false)
     }
-  }
-
-  const handleRequestNewQuote = () => {
-    alert("New quote request submitted! We'll send you updated quotes within 2-4 hours.")
-  }
-
-  const getProgressSteps = (status: string) => {
-    const allSteps = [
-      { id: "quote_requested", label: "Quote Requested", completed: true },
-      {
-        id: "quote_sent",
-        label: "Quote Sent",
-        completed: ["quote_sent", "quote_accepted", "in_transit", "delivered"].includes(status),
-      },
-      {
-        id: "quote_accepted",
-        label: "Quote Accepted",
-        completed: ["quote_accepted", "in_transit", "delivered"].includes(status),
-      },
-      { id: "in_transit", label: "In Transit", completed: ["in_transit", "delivered"].includes(status) },
-      { id: "delivered", label: "Delivered", completed: status === "delivered" },
-    ]
-
-    // Handle declined quotes
-    if (status === "quote_declined") {
-      return [
-        { id: "quote_requested", label: "Quote Requested", completed: true },
-        { id: "quote_sent", label: "Quote Sent", completed: true },
-        { id: "quote_declined", label: "Quote Declined", completed: true, current: true },
-      ]
-    }
-
-    return allSteps.map((step, index) => ({
-      ...step,
-      current: step.id === status,
-    }))
-  }
-
-  const renderQuoteInformation = () => {
-    switch (selectedOrder.status) {
-      case "quote_requested":
-        return (
-          <div className="bg-orange-50 border border-orange-200 rounded p-3">
-            <div className="flex items-center gap-2 mb-1">
-              <Clock className="h-3 w-3 text-orange-600" />
-              <span className="text-xs font-medium text-orange-900">Processing</span>
-            </div>
-            <p className="text-xs text-orange-700">Expected response: 2-4 hours</p>
-          </div>
-        )
-
-      case "quote_sent":
-        return (
-          <div className="space-y-3">
-            <div className="bg-blue-50 border border-blue-200 rounded p-3">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-medium text-blue-900">Quote Amount</span>
-                <span className="text-lg font-bold text-gray-900">
-                  ${selectedOrder.quote?.amount?.toLocaleString() || "N/A"}
-                </span>
-              </div>
-              <p className="text-xs text-blue-700">Valid until {selectedOrder.quote?.validUntil || "N/A"}</p>
-            </div>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                onClick={() => handleQuoteAction("accept")}
-                disabled={isAcceptingQuote}
-                className="flex-1 bg-green-600 hover:bg-green-700 text-xs"
-              >
-                {isAcceptingQuote ? "Processing..." : "Accept Quote"}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleQuoteAction("decline")}
-                disabled={isDecliningQuote}
-                className="text-xs"
-              >
-                Decline
-              </Button>
-            </div>
-          </div>
-        )
-
-      case "quote_accepted":
-        return (
-          <div className="bg-green-50 border border-green-200 rounded p-3">
-            <div className="flex items-center gap-2 mb-1">
-              <CheckCircle className="h-3 w-3 text-green-600" />
-              <span className="text-xs font-medium text-green-900">Quote Accepted</span>
-            </div>
-            <p className="text-sm font-semibold text-green-900">
-              ${selectedOrder.quote?.amount?.toLocaleString() || "N/A"}
-            </p>
-            <p className="text-xs text-green-600">Booking confirmed</p>
-          </div>
-        )
-
-      case "quote_declined":
-        return (
-          <div className="bg-red-50 border border-red-200 rounded p-3">
-            <div className="flex items-center gap-2 mb-2">
-              <XCircle className="h-3 w-3 text-red-600" />
-              <span className="text-xs font-medium text-red-900">Quote Declined</span>
-            </div>
-            <Button size="sm" onClick={handleRequestNewQuote} className="w-full bg-blue-600 hover:bg-blue-700 text-xs">
-              Request New Quote
-            </Button>
-          </div>
-        )
-
-      default:
-        return (
-          <div className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-gray-500">Amount:</span>
-              <span className="font-semibold">${selectedOrder.quote?.amount?.toLocaleString() || "N/A"}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-gray-500">Valid Until:</span>
-              <span>{selectedOrder.quote?.validUntil || "N/A"}</span>
-            </div>
-          </div>
-        )
-    }
-  }
-
-  const handleTrackShipment = () => {
-    alert("Real-time tracking feature coming soon!")
-  }
-
-  const handleContactSupport = () => {
-    alert("Support chat feature coming soon! Call (514) 556-3597 for immediate assistance.")
   }
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case "delivered":
-        return "bg-green-100 text-green-800 border border-green-200"
+        return "bg-green-100 text-green-800"
       case "in_transit":
-        return "bg-purple-100 text-purple-800 border border-purple-200"
+        return "bg-purple-100 text-purple-800"
       case "quote_sent":
-        return "bg-blue-100 text-blue-800 border border-blue-200"
+        return "bg-blue-100 text-blue-800"
       case "quote_accepted":
-        return "bg-green-100 text-green-800 border border-green-200"
+        return "bg-green-100 text-green-800"
       case "quote_requested":
-        return "bg-orange-100 text-orange-800 border border-orange-200"
-      case "quote_declined":
-        return "bg-red-100 text-red-800 border border-red-200"
+        return "bg-orange-100 text-orange-800"
       default:
-        return "bg-gray-100 text-gray-800 border border-gray-200"
+        return "bg-gray-100 text-gray-800"
     }
   }
 
-  const getPaymentStatusColor = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "bg-green-100 text-green-800 border border-green-200"
-      case "unpaid":
-        return "bg-orange-100 text-orange-800 border border-orange-200"
-      case "overdue":
-        return "bg-red-100 text-red-800 border border-red-200"
-      case "processing":
-        return "bg-blue-100 text-blue-800 border border-blue-200"
-      default:
-        return "bg-gray-100 text-gray-800 border border-gray-200"
-    }
+  // Show loading state
+  if (loading) {
+    return (
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="max-w-[400px]">
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            <span className="ml-2 text-gray-600">Loading order details...</span>
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
   }
 
-  const progressSteps = getProgressSteps(selectedOrder.status)
+  // Show error state
+  if (error) {
+    return (
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="max-w-[400px]">
+          <div className="text-center py-8">
+            <div className="text-red-600 mb-4">Error loading order details</div>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <Button onClick={loadOrderDetails} variant="outline">
+              Try Again
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
+  // Show empty state
+  if (!orderData) {
+    return (
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="max-w-[400px]">
+          <div className="text-center py-8">
+            <div className="text-gray-600">No order data available</div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   return (
-    <>
-      <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-6xl w-[95vw] h-[95vh] md:max-h-[90vh] overflow-y-auto">
-          {/* Compact Header */}
-          <DialogHeader className="border-b pb-3 mb-4 flex-shrink-0">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-2">
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-[1200px] w-[90vw] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
               <div>
-                <div className="flex items-center gap-3 mb-1">
-                  <DialogTitle className="text-lg font-semibold text-gray-900">{selectedOrder.id}</DialogTitle>
-                  <Badge className={`text-xs px-2 py-1 ${getStatusColor(selectedOrder.status)}`}>
-                    {selectedOrder.statusLabel}
-                  </Badge>
-                </div>
-                <p className="text-sm text-gray-600">
-                  {selectedOrder.vehicle.year} {selectedOrder.vehicle.make} {selectedOrder.vehicle.model}
+                <DialogTitle className="text-2xl font-bold text-gray-900">{orderData.id}</DialogTitle>
+                <p className="text-gray-600 mt-1">
+                  {orderData.vehicle.year} {orderData.vehicle.make} {orderData.vehicle.model}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Order Date: {selectedOrder.requestDate}
-                  {selectedOrder.deliveryDate && ` • Delivered: ${selectedOrder.deliveryDate}`}
+                <p className="text-sm text-gray-500">
+                  Order Date: {orderData.orderDate} • Est. Delivery: {orderData.estimatedDelivery}
                 </p>
               </div>
+              <Badge className={`status-badge ${getStatusColor(orderData.status)} text-sm px-3 py-1`}>
+                {orderData.statusLabel}
+              </Badge>
             </div>
-          </DialogHeader>
+            <button 
+              onClick={onClose}
+              className="rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
+            >
+              <X className="h-4 w-4" />
+              <span className="sr-only">Close</span>
+            </button>
+          </div>
+        </DialogHeader>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 lg:gap-6">
-            {/* Left Column */}
-            <div className="space-y-3 md:space-y-4">
-              {/* Vertical Timeline */}
-              <div className="bg-gray-50 rounded-lg p-3 flex-shrink-0">
-                <h3 className="text-sm font-medium text-gray-900 mb-2">Order Progress</h3>
-                <div className="relative">
-                  {progressSteps.map((step, index) => (
-                    <div key={step.id} className="flex items-start pb-2 last:pb-0">
-                      <div className="flex flex-col items-center mr-3">
-                        <div
-                          className={`w-4 h-4 rounded-full flex items-center justify-center ${
-                            step.completed
-                              ? step.current
-                                ? "bg-blue-600 text-white"
-                                : "bg-green-600 text-white"
-                              : "bg-gray-300 text-gray-600"
+        <div className="space-y-6 mt-6">
+          {/* Timeline - New_design Implementation */}
+          <Card className="card">
+            <CardHeader>
+              <CardTitle className="text-lg">Order Progress</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="relative">
+                <div className="flex items-center justify-between">
+                  {orderData.timeline.map((step, index) => (
+                    <div key={step.step} className="flex flex-col items-center flex-1 relative">
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${
+                          step.completed
+                            ? step.current
+                              ? "bg-purple-600 border-purple-600 text-white"
+                              : "bg-green-600 border-green-600 text-white"
+                            : "bg-white border-gray-300 text-gray-400"
+                        }`}
+                      >
+                        {step.completed ? <CheckCircle className="h-5 w-5" /> : <Clock className="h-5 w-5" />}
+                      </div>
+                      <div className="text-center mt-3">
+                        <p
+                          className={`text-sm font-medium ${
+                            step.completed ? (step.current ? "text-purple-600" : "text-gray-900") : "text-gray-400"
                           }`}
                         >
-                          {step.completed ? (
-                            <CheckCircle className="h-2 w-2" />
-                          ) : (
-                            <div className="w-1 h-1 bg-current rounded-full" />
-                          )}
-                        </div>
-                        {index < progressSteps.length - 1 && (
-                          <div className={`w-0.5 h-4 mt-0.5 ${step.completed ? "bg-green-600" : "bg-gray-300"}`} />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0 pt-0.5">
-                        <p className={`text-xs font-medium ${step.completed ? "text-gray-900" : "text-gray-400"}`}>
-                          {step.label}
+                          {step.step}
                         </p>
+                        {step.date && <p className="text-xs text-gray-500 mt-1">{step.date}</p>}
                       </div>
+                      {index < orderData.timeline.length - 1 && (
+                        <div
+                          className={`absolute top-5 left-1/2 w-full h-0.5 ${
+                            orderData.timeline[index + 1].completed ? "bg-green-600" : "bg-gray-300"
+                          }`}
+                          style={{ transform: "translateX(50%)", zIndex: -1 }}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
               </div>
+            </CardContent>
+          </Card>
 
-              {/* Vehicle & Route Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-shrink-0">
-                {/* Vehicle Info */}
-                <div className="bg-white border rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center">
-                    <Package className="h-4 w-4 mr-2" />
+          {/* Main Content Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left Column */}
+            <div className="space-y-6">
+              {/* Vehicle Information */}
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Package className="h-5 w-5 mr-2" />
                     Vehicle Information
-                  </h3>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Vehicle:</span>
-                      <span className="font-medium text-right">
-                        {selectedOrder.vehicle.year} {selectedOrder.vehicle.make} {selectedOrder.vehicle.model}
-                      </span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Year, Make, Model</p>
+                    <p className="text-lg font-semibold text-gray-900">
+                      {orderData.vehicle.year} {orderData.vehicle.make} {orderData.vehicle.model}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">VIN</p>
+                    <p className="text-sm text-gray-900 font-mono">{orderData.vehicle.vin}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Condition</p>
+                      <p className="text-sm text-gray-900">{orderData.vehicle.condition}</p>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">VIN:</span>
-                      <span className="font-mono">{selectedOrder.vehicle.vin}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Condition:</span>
-                      <span>{selectedOrder.vehicle.condition || "Running"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Transport:</span>
-                      <span>{selectedOrder.vehicle.transportType || "Open Transport"}</span>
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                      <p className="text-sm text-gray-900">{orderData.vehicle.transportType}</p>
                     </div>
                   </div>
-                </div>
+                </CardContent>
+              </Card>
 
-                {/* Route Info */}
-                <div className="bg-white border rounded-lg p-4">
-                  <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center">
-                    <MapPin className="h-4 w-4 mr-2" />
+              {/* Route Information */}
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <MapPin className="h-5 w-5 mr-2" />
                     Route Information
-                  </h3>
-                  <div className="space-y-3">
-                    {selectedOrder.route.pickup && (
-                      <div className="border-l-2 border-blue-500 pl-3">
-                        <p className="text-xs font-medium text-blue-900">Pickup</p>
-                        <p className="text-xs text-gray-600">{selectedOrder.route.pickup.address}</p>
-                        <p className="text-xs text-gray-500">
-                          {selectedOrder.route.pickup.date} • {selectedOrder.route.pickup.contact}
-                        </p>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="border-l-4 border-green-500 pl-4">
+                    <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
+                    <p className="text-sm text-gray-600 mb-2">{orderData.route.pickup.address}</p>
+                    <div className="space-y-1">
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Calendar className="h-4 w-4 mr-2" />
+                        Pickup Date: {orderData.route.pickup.date}
                       </div>
-                    )}
-                    {selectedOrder.route.delivery && (
-                      <div className="border-l-2 border-green-500 pl-3">
-                        <p className="text-xs font-medium text-green-900">Delivery</p>
-                        <p className="text-xs text-gray-600">{selectedOrder.route.delivery.address}</p>
-                        <p className="text-xs text-gray-500">
-                          {selectedOrder.route.delivery.date} • {selectedOrder.route.delivery.contact}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Attachments Section */}
-              <div className="bg-white border rounded-lg p-4">
-                <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center">
-                  <Paperclip className="h-4 w-4 mr-2" />
-                  Attachments
-                </h3>
-                <div className="grid grid-cols-1 gap-2 max-h-32 overflow-y-auto">
-                  {[
-                    { name: "Vehicle_Registration.pdf", type: "pdf", size: "2.4 MB" },
-                    { name: "Insurance_Certificate.pdf", type: "pdf", size: "1.8 MB" },
-                    { name: "Vehicle_Photos.jpg", type: "image", size: "3.2 MB" },
-                  ].map((file, index) => (
-                    <div key={index} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded text-sm">
-                      <div className="flex items-center gap-3 flex-1 min-w-0">
-                        {file.type === "pdf" ? (
-                          <FileText className="h-4 w-4 text-red-500 flex-shrink-0" />
-                        ) : (
-                          <ImageIcon className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                        )}
-                        <span className="text-gray-900 truncate">{file.name}</span>
-                        <span className="text-gray-500 text-xs">({file.size})</span>
-                      </div>
-                      <div className="flex gap-1 ml-2">
-                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                          <Eye className="h-3 w-3" />
-                        </Button>
-                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                          <Download className="h-3 w-3" />
-                        </Button>
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Phone className="h-4 w-4 mr-2" />
+                        Pickup Contact: {orderData.route.pickup.contact} - {orderData.route.pickup.phone}
                       </div>
                     </div>
-                  ))}
-                </div>
-                <Button variant="outline" size="sm" className="w-full mt-3 h-8 text-xs">
-                  <Upload className="h-3 w-3 mr-2" />
-                  Upload Document
-                </Button>
-              </div>
+                  </div>
+
+                  <div className="border-l-4 border-blue-500 pl-4">
+                    <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
+                    <p className="text-sm text-gray-600 mb-2">{orderData.route.delivery.address}</p>
+                    <div className="space-y-1">
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Calendar className="h-4 w-4 mr-2" />
+                        Delivery Date: {orderData.route.delivery.date}
+                      </div>
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Phone className="h-4 w-4 mr-2" />
+                        Delivery Contact: {orderData.route.delivery.contact} - {orderData.route.delivery.phone}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
             {/* Right Column */}
-            <div className="space-y-4">
+            <div className="space-y-6">
               {/* Quote Information */}
-              <div className="bg-white border rounded-lg p-4 flex-shrink-0">
-                <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center">
-                  <DollarSign className="h-4 w-4 mr-2" />
-                  Quote Information
-                </h3>
-                <div className="text-sm">{renderQuoteInformation()}</div>
-              </div>
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <DollarSign className="h-5 w-5 mr-2" />
+                    Quote Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Quote Amount</p>
+                    <p className="text-2xl font-bold text-gray-900">${orderData.quote.amount.toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Valid Until</p>
+                    <p className="text-sm text-gray-900">{orderData.quote.validUntil}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Special Instructions</p>
+                    <p className="text-sm text-gray-900">{orderData.quote.instructions}</p>
+                  </div>
+                </CardContent>
+              </Card>
 
-              {/* Invoice Section */}
-              {selectedOrder.status === "delivered" && selectedOrder.invoice && (
-                <div className="bg-white border rounded-lg p-4 flex-shrink-0">
-                  <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center">
-                    <FileText className="h-4 w-4 mr-2" />
-                    Invoice & Payment
-                  </h3>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Invoice:</span>
-                      <span className="text-blue-600 cursor-pointer">{selectedOrder.invoice.number}</span>
+              {/* Carrier Information */}
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <Truck className="h-5 w-5 mr-2" />
+                    Carrier Information
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Carrier</p>
+                    <p className="text-sm text-gray-900">{orderData.carrier.name}</p>
+                    <p className="text-xs text-gray-500">(Name hidden for security)</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                      <p className="text-sm text-gray-900">{orderData.carrier.transportType}</p>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Amount:</span>
-                      <span className="font-semibold">{selectedOrder.amount}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Status:</span>
-                      <Badge
-                        className={`text-xs px-2 py-0.5 ${getPaymentStatusColor(selectedOrder.invoice.paymentStatus)}`}
-                      >
-                        {selectedOrder.invoice.paymentStatus === "paid" ? "Paid" : "Unpaid"}
-                      </Badge>
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Insurance Coverage</p>
+                      <div className="flex items-center">
+                        <Shield className="h-4 w-4 text-green-600 mr-2" />
+                        <p className="text-sm text-gray-900">{orderData.carrier.insurance}</p>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                </CardContent>
+              </Card>
 
-              {/* Quick Actions */}
-              <div className="bg-white border rounded-lg p-4">
-                <h3 className="text-sm font-medium text-gray-900 mb-3">Quick Actions</h3>
-                <div className="space-y-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full h-10 text-xs justify-start"
-                    onClick={handleContactSupport}
-                  >
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    Contact Support
-                  </Button>
-                  {selectedOrder.status === "delivered" && selectedOrder.invoice && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full h-10 text-xs justify-start"
-                      onClick={openInvoiceModal}
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      Download Invoice
-                    </Button>
-                  )}
-                  {(selectedOrder.status === "quote_requested" || selectedOrder.status === "quote_declined") && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full h-10 text-xs justify-start"
-                      onClick={handleRequestNewQuote}
-                    >
-                      <DollarSign className="h-4 w-4 mr-2" />
-                      Request Quote Update
-                    </Button>
-                  )}
-                  <Button variant="outline" size="sm" className="w-full h-10 text-xs justify-start">
-                    <FileText className="h-4 w-4 mr-2" />
-                    View Order History
-                  </Button>
-                  <Button variant="outline" size="sm" className="w-full h-10 text-xs justify-start">
-                    <Upload className="h-4 w-4 mr-2" />
-                    Share Order Details
-                  </Button>
-                </div>
-              </div>
+              {/* Status Updates */}
+              <Card className="card">
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <MessageCircle className="h-5 w-5 mr-2" />
+                    Status Updates Feed
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4 max-h-64 overflow-y-auto">
+                    {orderData.updates.map((update, index) => (
+                      <div key={index} className="flex items-start space-x-3">
+                        <div className="bg-blue-100 p-1.5 rounded-full flex-shrink-0">
+                          <CheckCircle className="h-3 w-3 text-blue-600" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-900">{update.message}</p>
+                          <p className="text-xs text-gray-500">
+                            {update.date}, {update.time}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
 
-      {/* Invoice Details Modal */}
-      <Dialog open={showInvoiceModal} onOpenChange={setShowInvoiceModal}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Invoice Details - {selectedOrder.invoice?.number}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-6">
-            {/* Related Order Section */}
-            <Card className="border border-blue-200">
-              <CardHeader>
-                <CardTitle className="text-lg">Related Order</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Order ID</p>
-                    <p className="text-sm font-medium text-blue-600 cursor-pointer hover:text-blue-800">
-                      {selectedOrder.id}
-                    </p>
-                  </div>
-                  <Badge className={`status-badge ${getStatusColor(selectedOrder.status)}`}>
-                    {selectedOrder.statusLabel}
-                  </Badge>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                  <p className="text-sm text-gray-900">
-                    {selectedOrder.vehicle.year} {selectedOrder.vehicle.make} {selectedOrder.vehicle.model}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Route</p>
-                  <p className="text-sm text-gray-900">
-                    {selectedOrder.route.from} → {selectedOrder.route.to}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setShowInvoiceModal(false)
-                  }}
-                >
-                  View Order Details
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Invoice Details */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Invoice Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Invoice Number</p>
-                    <p className="text-sm text-gray-900">{selectedOrder.invoice?.number}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Issue Date</p>
-                    <p className="text-sm text-gray-900">March 25, 2025</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Amount</p>
-                    <p className="text-lg font-bold text-gray-900">{selectedOrder.amount}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-gray-500">Payment Status</p>
-                    <Badge
-                      className={`status-badge ${getPaymentStatusColor(selectedOrder.invoice?.paymentStatus || "")}`}
-                    >
-                      {selectedOrder.invoice?.paymentStatus === "paid" ? "Paid" : "Unpaid"}
-                    </Badge>
-                  </div>
-                </div>
-
-                <div className="flex space-x-3 pt-4">
-                  <Button variant="outline">
-                    <Download className="h-4 w-4 mr-2" />
-                    Download PDF
-                  </Button>
-                  {selectedOrder.invoice?.paymentStatus !== "paid" && (
-                    <Button className="bg-green-600 hover:bg-green-700">
-                      <CreditCard className="h-4 w-4 mr-2" />
-                      Pay Now
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t">
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white flex-1">
+              <Truck className="h-4 w-4 mr-2" />
+              Track Shipment
+            </Button>
+            <Button variant="outline" className="flex-1">
+              <Download className="h-4 w-4 mr-2" />
+              Download Quote
+            </Button>
+            <Button variant="outline" className="flex-1">
+              <MessageCircle className="h-4 w-4 mr-2" />
+              Contact Support
+            </Button>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

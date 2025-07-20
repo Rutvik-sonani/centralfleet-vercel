@@ -27,6 +27,7 @@ import {
   markAllNotificationsAsRead,
   deleteNotification
 } from "@/lib/api-client"
+import { MobileContainer, TouchTarget, MobileScrollArea, MobileSheet, MobileListItem, MobileInput, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
 
 interface Notification {
   id: string
@@ -200,6 +201,7 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { isMobile } = useMobileOptimizations()
 
   // Load notifications when modal opens
   useEffect(() => {
@@ -351,6 +353,146 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
     setStatusFilter("all")
   }
 
+  // Mobile version using MobileSheet
+  if (isMobile) {
+    return (
+      <MobileSheet 
+        isOpen={isOpen} 
+        onClose={onClose} 
+        title={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
+      >
+        <MobileContainer className="space-y-4">
+          {/* Mobile Search */}
+          <MobileInput
+            placeholder="Search notifications..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+
+          {/* Mobile Filters */}
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <Select value={typeFilter} onValueChange={setTypeFilter}>
+                <SelectTrigger className="h-12">
+                  <SelectValue placeholder="Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="order_update">Orders</SelectItem>
+                  <SelectItem value="payment">Payments</SelectItem>
+                  <SelectItem value="quote">Quotes</SelectItem>
+                  <SelectItem value="delivery">Deliveries</SelectItem>
+                  <SelectItem value="reminder">Reminders</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex-1">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-12">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="unread">Unread</SelectItem>
+                  <SelectItem value="read">Read</SelectItem>
+                  <SelectItem value="important">Important</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Mobile Actions */}
+          {unreadCount > 0 && (
+            <TouchTarget
+              onClick={handleMarkAllAsRead}
+              className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white rounded-md px-4 flex items-center justify-center font-medium"
+              size="lg"
+            >
+              Mark All Read ({unreadCount})
+            </TouchTarget>
+          )}
+
+          {/* Mobile Notifications List */}
+          <MobileScrollArea className="max-h-[60vh]">
+            {loading ? (
+              <div className="text-center py-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p className="text-gray-500">Loading notifications...</p>
+              </div>
+            ) : filteredNotifications.length === 0 ? (
+              <div className="text-center py-12">
+                <Bell className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No notifications</h3>
+                <p className="text-gray-500">You're all caught up!</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredNotifications.map((notification) => {
+                  const Icon = getNotificationIcon(notification.type)
+                  const colorClasses = getNotificationColor(notification.type)
+
+                  return (
+                    <MobileListItem
+                      key={notification.id}
+                      interactive
+                      onTap={() => handleNotificationClick(notification)}
+                      className={`bg-white border rounded-lg ${
+                        !notification.isRead ? "border-blue-200 bg-blue-50" : "border-gray-200"
+                      }`}
+                    >
+                      <div className="flex items-start space-x-3 p-1">
+                        {/* Icon */}
+                        <div className={`p-2 rounded-full ${colorClasses} flex-shrink-0 mt-1`}>
+                          <Icon className="h-4 w-4" />
+                        </div>
+
+                        {/* Content */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              <h4 className={`text-sm font-medium ${
+                                !notification.isRead ? "text-gray-900" : "text-gray-700"
+                              }`}>
+                                {notification.title}
+                              </h4>
+                              {!notification.isRead && (
+                                <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                              )}
+                            </div>
+                            <TouchTarget
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                notification.isRead
+                                  ? handleMarkAsUnread(notification.id)
+                                  : handleMarkAsRead(notification.id)
+                              }}
+                              className="p-2"
+                              size="sm"
+                            >
+                              {notification.isRead ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </TouchTarget>
+                          </div>
+                          <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
+                          <div className="flex items-center justify-between mt-2">
+                            <span className="text-xs text-gray-400">{formatTimestamp(notification.timestamp)}</span>
+                            {notification.isImportant && (
+                              <Badge className="bg-red-100 text-red-800 text-xs px-1.5 py-0.5">Important</Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </MobileListItem>
+                  )
+                })}
+              </div>
+            )}
+          </MobileScrollArea>
+        </MobileContainer>
+      </MobileSheet>
+    )
+  }
+
+  // Desktop version
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl w-[95vw] max-h-[90vh] overflow-hidden flex flex-col">

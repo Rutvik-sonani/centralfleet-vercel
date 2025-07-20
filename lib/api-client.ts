@@ -453,6 +453,61 @@ function formatOrderStatus(status: string): string {
   }
 }
 
+// Enhanced order details API function
+export async function fetchEnhancedOrderDetails(orderId: string): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`/api/orders/${orderId}?enhanced=true`, {
+      credentials: 'include'
+    })
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to fetch order details' }
+    }
+    
+    return { success: true, data: data.order }
+  } catch (error) {
+    console.error('Error fetching enhanced order details:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
+// Order actions
+export async function updateOrderStatus(orderId: string, statusData: {
+  status?: string
+  carrier_name?: string
+  carrier_contact?: string
+  carrier_phone?: string
+  carrier_email?: string
+  tracking_number?: string
+  estimated_pickup_date?: string
+  actual_pickup_date?: string
+  estimated_delivery_date?: string
+  actual_delivery_date?: string
+}): Promise<ApiResponse<any>> {
+  try {
+    const response = await fetch(`/api/orders/${orderId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      credentials: 'include',
+      body: JSON.stringify(statusData)
+    })
+    
+    const data = await response.json()
+    
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to update order' }
+    }
+    
+    return { success: true, data: data.order }
+  } catch (error) {
+    console.error('Error updating order status:', error)
+    return { success: false, error: 'Network error' }
+  }
+}
+
 // Dashboard stats aggregation
 export async function fetchDashboardStats(): Promise<ApiResponse<any>> {
   try {
