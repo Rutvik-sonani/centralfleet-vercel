@@ -46,6 +46,8 @@ import CarrierAddressManager from "@/components/carrier/CarrierAddressManager"
 import CarrierBusinessInfo from "@/components/carrier/CarrierBusinessInfo"
 import CarrierInsuranceInfo from "@/components/carrier/CarrierInsuranceInfo"
 import CarrierFinancialInfo from "@/components/carrier/CarrierFinancialInfo"
+import DocumentsManager from "@/components/carrier/DocumentsManager"
+import AnalyticsDashboard from "@/components/carrier/AnalyticsDashboard"
 
 interface Contact {
   id: string
@@ -1263,110 +1265,12 @@ export default function CarrierDetailPage() {
           </TabsContent>
 
           <TabsContent value="analytics" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5 text-green-600" />
-                    Performance Metrics
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">On-time Delivery:</span>
-                      <span className="font-semibold text-green-600">{carrier.onTimeRate}%</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Average Rating:</span>
-                      <span className="font-semibold">{carrier?.rating || "N/A"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Total Loads:</span>
-                      <span className="font-semibold">{carrier.totalShipments || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Damage Rate:</span>
-                      <span className="font-semibold text-green-600">{carrier.damageRate}%</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <BarChart className="h-5 w-5 text-blue-600" />
-                    Capacity Analysis
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Fleet Size:</span>
-                      <span className="font-semibold">{carrier.capacity || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Active Loads:</span>
-                      <span className="font-semibold">{carrier.activeLoads || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Available Capacity:</span>
-                      <span className="font-semibold">{carrier.availableCapacity || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">Utilization:</span>
-                      <span className="font-semibold">
-                        {carrier.capacity ? Math.round(((carrier.activeLoads || 0) / carrier.capacity) * 100) : 0}%
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <AnalyticsDashboard carrierId={carrierId} />
           </TabsContent>
 
 
           <TabsContent value="documents" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Documents & Compliance</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium">Insurance Certificate</p>
-                        <p className="text-sm text-gray-600">Expires: {carrier.insuranceExpiry}</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Valid</Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium">DOT Registration</p>
-                        <p className="text-sm text-gray-600">DOT: {carrier.dotNumber}</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Valid</Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium">MC Authority</p>
-                        <p className="text-sm text-gray-600">MC: {carrier.mcNumber}</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Valid</Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <DocumentsManager carrierId={carrierId} />
           </TabsContent>
         </Tabs>
 
