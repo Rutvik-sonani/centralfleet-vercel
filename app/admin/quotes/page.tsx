@@ -1,232 +1,346 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import AdminLayout from "@/components/layout/admin-layout"
 import {
   Search,
-  Filter,
-  MoreHorizontal,
+  Plus,
   Eye,
-  Edit,
-  Trash2,
-  Download,
-  RefreshCw,
+  MoreHorizontal,
   Calendar,
-  MapPin,
-  Car,
   User,
-  DollarSign,
+  MapPin,
   Clock,
   CheckCircle,
-  XCircle,
   AlertCircle,
+  XCircle,
+  TrendingUp,
+  Package,
+  Truck,
+  Users,
   FileText,
-  Plus,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  Settings,
-  Mail,
-  Phone,
-  Building,
+  RefreshCw,
 } from "lucide-react"
-import { useRouter } from "next/navigation"
 
-interface AdminQuote {
-  id: number
-  quote_id: string
-  user_id: number
-  status: 'requested' | 'sent' | 'accepted' | 'rejected'
-  
-  pickup_address: string
-  pickup_city: string
-  pickup_state: string
-  pickup_zip: string
-  pickup_contact_name?: string
-  pickup_contact_phone?: string
-  
-  delivery_address: string
-  delivery_city: string
-  delivery_state: string
-  delivery_zip: string
-  delivery_contact_name?: string
-  delivery_contact_phone?: string
-  
-  price_per_vehicle?: number
-  total_price?: number
-  valid_until?: string
-  
-  special_instructions?: string
-  internal_notes?: string
-  
-  requested_at: string
-  sent_at?: string
-  responded_at?: string
-  created_at: string
-  updated_at: string
-  
-  vehicles?: any[]
-  customer?: {
-    id: number
-    first_name: string
-    last_name: string
-    email: string
-    company: string
+interface Quote {
+  id: string
+  customer: {
+    id: string
+    name: string
+    contact: string
   }
+  route: {
+    from: string
+    to: string
+    distance: string
+  }
+  vehicles: Array<{
+    year: string
+    make: string
+    model: string
+    vin: string
+  }>
+  pricing?: {
+    totalPrice: number
+    validUntil: string
+  }
+  status:
+    | "new_request"
+    | "sourcing_rates"
+    | "ready_for_review"
+    | "sent_to_customer"
+    | "quote_accepted"
+    | "quote_rejected"
+  statusLabel: string
+  requestDate: string
+  responseDate?: string
+  assignedVA: string
+  priority: "low" | "medium" | "high" | "urgent"
 }
 
-interface QuoteStats {
-  total_quotes: number
-  pending_quotes: number
-  sent_quotes: number
-  accepted_quotes: number
-  rejected_quotes: number
-  total_revenue: number
-  avg_quote_value: number
-  quotes_this_month: number
-  revenue_this_month: number
-}
+// Sample data with updated structure
+const sampleQuotes: Quote[] = [
+  {
+    id: "QT-2025-001234",
+    customer: {
+      id: "CUST-001",
+      name: "Premium Auto Dealership",
+      contact: "John Smith",
+    },
+    route: {
+      from: "Toronto, ON",
+      to: "Vancouver, BC",
+      distance: "4,400 km",
+    },
+    vehicles: [
+      {
+        year: "2024",
+        make: "BMW",
+        model: "X5",
+        vin: "5UXCR6C0XL9123456",
+      },
+    ],
+    status: "new_request",
+    statusLabel: "New Request",
+    requestDate: "2025-01-10",
+    assignedVA: "Maria Rodriguez",
+    priority: "high",
+  },
+  {
+    id: "QT-2025-001235",
+    customer: {
+      id: "CUST-002",
+      name: "Metro Motors",
+      contact: "Sarah Wilson",
+    },
+    route: {
+      from: "Montreal, QC",
+      to: "Calgary, AB",
+      distance: "3,500 km",
+    },
+    vehicles: [
+      {
+        year: "2023",
+        make: "Audi",
+        model: "Q7",
+        vin: "WA1BVAF70DD123456",
+      },
+    ],
+    status: "sourcing_rates",
+    statusLabel: "Sourcing Rates",
+    requestDate: "2025-01-09",
+    assignedVA: "David Kim",
+    priority: "medium",
+  },
+  {
+    id: "QT-2025-001236",
+    customer: {
+      id: "CUST-003",
+      name: "Premium Auto Group",
+      contact: "Mike Johnson",
+    },
+    route: {
+      from: "Halifax, NS",
+      to: "Winnipeg, MB",
+      distance: "2,800 km",
+    },
+    vehicles: [
+      {
+        year: "2023",
+        make: "Ford",
+        model: "F-150",
+        vin: "1FTFW1E50NFA12345",
+      },
+    ],
+    pricing: {
+      totalPrice: 1650,
+      validUntil: "2025-01-15",
+    },
+    status: "sent_to_customer",
+    statusLabel: "Awaiting Response",
+    requestDate: "2025-01-08",
+    responseDate: "2025-01-09",
+    assignedVA: "Sarah Johnson",
+    priority: "low",
+  },
+  {
+    id: "QT-2025-001237",
+    customer: {
+      id: "CUST-004",
+      name: "Elite Auto Sales",
+      contact: "Robert Chen",
+    },
+    route: {
+      from: "Vancouver, BC",
+      to: "Toronto, ON",
+      distance: "4,400 km",
+    },
+    vehicles: [
+      {
+        year: "2024",
+        make: "Mercedes-Benz",
+        model: "S-Class",
+        vin: "WDDUG8CB0LA123456",
+      },
+    ],
+    pricing: {
+      totalPrice: 2250,
+      validUntil: "2025-01-14",
+    },
+    status: "quote_accepted",
+    statusLabel: "Accepted",
+    requestDate: "2025-01-07",
+    responseDate: "2025-01-08",
+    assignedVA: "Maria Rodriguez",
+    priority: "high",
+  },
+  {
+    id: "QT-2025-001238",
+    customer: {
+      id: "CUST-005",
+      name: "Budget Auto Lot",
+      contact: "Steve Wilson",
+    },
+    route: {
+      from: "Ottawa, ON",
+      to: "Edmonton, AB",
+      distance: "3,200 km",
+    },
+    vehicles: [
+      {
+        year: "2022",
+        make: "Honda",
+        model: "Civic",
+        vin: "2HGFC2F59NH123456",
+      },
+    ],
+    pricing: {
+      totalPrice: 1150,
+      validUntil: "2025-01-12",
+    },
+    status: "quote_rejected",
+    statusLabel: "Declined",
+    requestDate: "2025-01-05",
+    responseDate: "2025-01-06",
+    assignedVA: "David Kim",
+    priority: "medium",
+  },
+  {
+    id: "QT-2025-001239",
+    customer: {
+      id: "CUST-006",
+      name: "Luxury Motors Inc.",
+      contact: "Amanda Taylor",
+    },
+    route: {
+      from: "Calgary, AB",
+      to: "Montreal, QC",
+      distance: "3,500 km",
+    },
+    vehicles: [
+      {
+        year: "2024",
+        make: "Porsche",
+        model: "Cayenne",
+        vin: "WP1AB2A28NLA12345",
+      },
+    ],
+    status: "ready_for_review",
+    statusLabel: "Ready for Review",
+    requestDate: "2025-01-06",
+    responseDate: "2025-01-07",
+    assignedVA: "Sarah Johnson",
+    priority: "urgent",
+  },
+]
 
 export default function AdminQuotesPage() {
-  const [quotes, setQuotes] = useState<AdminQuote[]>([])
-  const [stats, setStats] = useState<QuoteStats | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [selectedQuotes, setSelectedQuotes] = useState<number[]>([])
+  const router = useRouter()
+  const [quotes, setQuotes] = useState<Quote[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
-  const [sortBy, setSortBy] = useState("created_at")
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc")
-  const [currentPage, setCurrentPage] = useState(1)
-  const [totalQuotes, setTotalQuotes] = useState(0)
-  const router = useRouter()
+  const [priorityFilter, setPriorityFilter] = useState("all")
+  const [sortBy, setSortBy] = useState("newest")
 
-  const itemsPerPage = 20
-
-  // Load quotes and stats
   useEffect(() => {
-    loadQuotes()
-    loadStats()
-  }, [statusFilter, searchTerm, sortBy, sortOrder, currentPage])
+    const fetchQuotes = async () => {
+      setIsLoading(true)
+      // Simulate API call
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      setQuotes(sampleQuotes)
+      setIsLoading(false)
+    }
 
-  const loadQuotes = async () => {
-    try {
-      setLoading(true)
-      const params = new URLSearchParams({
-        limit: itemsPerPage.toString(),
-        offset: ((currentPage - 1) * itemsPerPage).toString(),
-        sort_by: sortBy,
-        sort_order: sortOrder
-      })
+    fetchQuotes()
+  }, [])
 
-      if (statusFilter !== 'all') {
-        params.append('status', statusFilter)
-      }
-      if (searchTerm) {
-        params.append('search', searchTerm)
-      }
+  const filteredQuotes = quotes.filter((quote) => {
+    const matchesSearch =
+      searchTerm === "" ||
+      quote.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      quote.customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      quote.route.from.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      quote.route.to.toLowerCase().includes(searchTerm.toLowerCase())
 
-      const response = await fetch(`/api/admin/quotes?${params}`)
-      const result = await response.json()
+    const matchesStatus = statusFilter === "all" || quote.status === statusFilter
+    const matchesPriority = priorityFilter === "all" || quote.priority === priorityFilter
 
-      if (result.success) {
-        setQuotes(result.quotes)
-        setTotalQuotes(result.total)
-      }
-    } catch (error) {
-      console.error('Failed to load quotes:', error)
-    } finally {
-      setLoading(false)
+    return matchesSearch && matchesStatus && matchesPriority
+  })
+
+  const sortedQuotes = [...filteredQuotes].sort((a, b) => {
+    switch (sortBy) {
+      case "newest":
+        return new Date(b.requestDate).getTime() - new Date(a.requestDate).getTime()
+      case "oldest":
+        return new Date(a.requestDate).getTime() - new Date(b.requestDate).getTime()
+      case "priority":
+        const priorityOrder = { urgent: 4, high: 3, medium: 2, low: 1 }
+        return priorityOrder[b.priority] - priorityOrder[a.priority]
+      case "customer":
+        return a.customer.name.localeCompare(b.customer.name)
+      default:
+        return 0
+    }
+  })
+
+  const getStatusCounts = () => {
+    return {
+      all: quotes.length,
+      new_request: quotes.filter((q) => q.status === "new_request").length,
+      sourcing_rates: quotes.filter((q) => q.status === "sourcing_rates").length,
+      ready_for_review: quotes.filter((q) => q.status === "ready_for_review").length,
+      sent_to_customer: quotes.filter((q) => q.status === "sent_to_customer").length,
+      quote_accepted: quotes.filter((q) => q.status === "quote_accepted").length,
+      quote_rejected: quotes.filter((q) => q.status === "quote_rejected").length,
     }
   }
 
-  const loadStats = async () => {
-    try {
-      const response = await fetch('/api/admin/quotes?stats=true')
-      const result = await response.json()
-      if (result.success) {
-        setStats(result.stats)
-      }
-    } catch (error) {
-      console.error('Failed to load stats:', error)
-    }
+  const statusCounts = getStatusCounts()
+
+  const handleQuoteClick = (quoteId: string) => {
+    router.push(`/admin/quotes/${quoteId}`)
   }
 
-  const handleSelectQuote = (quoteId: number) => {
-    setSelectedQuotes(prev => 
-      prev.includes(quoteId) 
-        ? prev.filter(id => id !== quoteId)
-        : [...prev, quoteId]
-    )
-  }
-
-  const handleSelectAll = () => {
-    setSelectedQuotes(
-      selectedQuotes.length === quotes.length 
-        ? [] 
-        : quotes.map(q => q.id)
-    )
-  }
-
-  const handleBulkStatusUpdate = async (status: string) => {
-    if (selectedQuotes.length === 0) return
-
-    try {
-      const response = await fetch('/api/admin/quotes', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk_update_status',
-          quote_ids: selectedQuotes,
-          status
-        })
-      })
-
-      const result = await response.json()
-      if (result.success) {
-        setSelectedQuotes([])
-        loadQuotes()
-        loadStats()
-      }
-    } catch (error) {
-      console.error('Bulk update failed:', error)
-    }
-  }
-
-  const handleDeleteQuote = async (quoteId: number) => {
-    if (!confirm('Are you sure you want to delete this quote? This action cannot be undone.')) {
-      return
-    }
-
-    try {
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        loadQuotes()
-        loadStats()
-      }
-    } catch (error) {
-      console.error('Delete failed:', error)
-    }
+  const handleNewQuote = () => {
+    router.push("/admin/quote-request")
   }
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "requested":
-        return "bg-orange-100 text-orange-800"
-      case "sent":
+      case "new_request":
         return "bg-blue-100 text-blue-800"
-      case "accepted":
+      case "sourcing_rates":
+        return "bg-orange-100 text-orange-800"
+      case "ready_for_review":
+        return "bg-purple-100 text-purple-800"
+      case "sent_to_customer":
+        return "bg-yellow-100 text-yellow-800"
+      case "quote_accepted":
         return "bg-green-100 text-green-800"
-      case "rejected":
+      case "quote_rejected":
         return "bg-red-100 text-red-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case "urgent":
+        return "bg-red-100 text-red-800"
+      case "high":
+        return "bg-orange-100 text-orange-800"
+      case "medium":
+        return "bg-blue-100 text-blue-800"
+      case "low":
+        return "bg-gray-100 text-gray-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -234,423 +348,315 @@ export default function AdminQuotesPage() {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case "requested":
+      case "new_request":
+        return <Plus className="h-4 w-4" />
+      case "sourcing_rates":
         return <Clock className="h-4 w-4" />
-      case "sent":
-        return <FileText className="h-4 w-4" />
-      case "accepted":
+      case "ready_for_review":
+        return <AlertCircle className="h-4 w-4" />
+      case "sent_to_customer":
+        return <Clock className="h-4 w-4" />
+      case "quote_accepted":
         return <CheckCircle className="h-4 w-4" />
-      case "rejected":
+      case "quote_rejected":
         return <XCircle className="h-4 w-4" />
       default:
-        return <AlertCircle className="h-4 w-4" />
+        return <Clock className="h-4 w-4" />
     }
   }
 
-  const formatCurrency = (amount?: number) => {
-    return amount ? `$${amount.toLocaleString()}` : 'Pending'
+  if (isLoading) {
+    return (
+      <AdminLayout currentPage="quotes">
+        <div className="space-y-6">
+          <div className="animate-pulse">
+            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
+            <div className="h-32 bg-gray-200 rounded mb-6"></div>
+            <div className="space-y-4">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="h-24 bg-gray-200 rounded"></div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </AdminLayout>
+    )
   }
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString()
-  }
-
-  const toggleSort = (field: string) => {
-    if (sortBy === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
-    } else {
-      setSortBy(field)
-      setSortOrder('desc')
-    }
-  }
-
-  const SortIcon = ({ field }: { field: string }) => {
-    if (sortBy !== field) return <ArrowUpDown className="h-4 w-4 text-gray-400" />
-    return sortOrder === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
-  }
-
-  const totalPages = Math.ceil(totalQuotes / itemsPerPage)
 
   return (
-    <AdminLayout>
+    <AdminLayout currentPage="quotes">
       <div className="space-y-6">
-        {/* Header */}
+        {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Quotes Management</h1>
-            <p className="text-gray-600 mt-1">Manage and track all customer quote requests</p>
+            <h1 className="text-2xl font-bold text-gray-900">Quotes</h1>
+            <p className="text-gray-600">Manage and track all quote requests</p>
           </div>
-          <div className="flex items-center space-x-3">
-            <Button variant="outline" onClick={loadQuotes}>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => window.location.reload()}>
               <RefreshCw className="h-4 w-4 mr-2" />
               Refresh
             </Button>
-            <Button variant="outline">
-              <Download className="h-4 w-4 mr-2" />
-              Export
+            <Button onClick={handleNewQuote} className="bg-blue-600 hover:bg-blue-700">
+              <Plus className="h-4 w-4 mr-2" />
+              New Quote Request
             </Button>
           </div>
         </div>
 
         {/* Stats Cards */}
-        {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Total Quotes</p>
-                    <p className="text-2xl font-bold text-gray-900">{stats.total_quotes}</p>
-                    <p className="text-xs text-gray-500 mt-1">{stats.quotes_this_month} this month</p>
-                  </div>
-                  <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <FileText className="h-6 w-6 text-blue-600" />
-                  </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Total Quotes</p>
+                  <p className="text-2xl font-bold text-gray-900">{statusCounts.all}</p>
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Pending Quotes</p>
-                    <p className="text-2xl font-bold text-gray-900">{stats.pending_quotes}</p>
-                    <p className="text-xs text-gray-500 mt-1">Need attention</p>
-                  </div>
-                  <div className="h-12 w-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                    <Clock className="h-6 w-6 text-orange-600" />
-                  </div>
+                <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <FileText className="h-6 w-6 text-blue-600" />
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </CardContent>
+          </Card>
 
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Total Revenue</p>
-                    <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.total_revenue)}</p>
-                    <p className="text-xs text-gray-500 mt-1">{formatCurrency(stats.revenue_this_month)} this month</p>
-                  </div>
-                  <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <DollarSign className="h-6 w-6 text-green-600" />
-                  </div>
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Awaiting Response</p>
+                  <p className="text-2xl font-bold text-gray-900">{statusCounts.sent_to_customer}</p>
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Acceptance Rate</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {stats.total_quotes > 0 ? Math.round((stats.accepted_quotes / stats.total_quotes) * 100) : 0}%
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">{stats.accepted_quotes} accepted</p>
-                  </div>
-                  <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <CheckCircle className="h-6 w-6 text-green-600" />
-                  </div>
+                <div className="h-12 w-12 bg-yellow-100 rounded-lg flex items-center justify-center">
+                  <Clock className="h-6 w-6 text-yellow-600" />
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+              </div>
+            </CardContent>
+          </Card>
 
-        {/* Filters and Actions */}
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Accepted</p>
+                  <p className="text-2xl font-bold text-gray-900">{statusCounts.quote_accepted}</p>
+                </div>
+                <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <CheckCircle className="h-6 w-6 text-green-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Conversion Rate</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {statusCounts.quote_accepted > 0
+                      ? Math.round(
+                          (statusCounts.quote_accepted / (statusCounts.quote_accepted + statusCounts.quote_rejected)) *
+                            100,
+                        )
+                      : 0}
+                    %
+                  </p>
+                </div>
+                <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <TrendingUp className="h-6 w-6 text-purple-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Filters and Search */}
         <Card>
           <CardContent className="p-6">
             <div className="flex flex-col lg:flex-row gap-4">
-              {/* Search */}
               <div className="flex-1">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                   <Input
-                    placeholder="Search by quote ID, customer, email, route..."
+                    placeholder="Search quotes by ID, customer, or route..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10"
                   />
                 </div>
               </div>
+              <div className="flex gap-3">
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">All Status ({statusCounts.all})</option>
+                  <option value="new_request">New Request ({statusCounts.new_request})</option>
+                  <option value="sourcing_rates">Sourcing Rates ({statusCounts.sourcing_rates})</option>
+                  <option value="ready_for_review">Ready for Review ({statusCounts.ready_for_review})</option>
+                  <option value="sent_to_customer">Awaiting Response ({statusCounts.sent_to_customer})</option>
+                  <option value="quote_accepted">Accepted ({statusCounts.quote_accepted})</option>
+                  <option value="quote_rejected">Declined ({statusCounts.quote_rejected})</option>
+                </select>
 
-              {/* Status Filter */}
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="requested">Requested</SelectItem>
-                  <SelectItem value="sent">Sent</SelectItem>
-                  <SelectItem value="accepted">Accepted</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
+                <select
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="all">All Priority</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
 
-              {/* Bulk Actions */}
-              {selectedQuotes.length > 0 && (
-                <div className="flex items-center space-x-2">
-                  <span className="text-sm text-gray-600">
-                    {selectedQuotes.length} selected
-                  </span>
-                  <Select onValueChange={handleBulkStatusUpdate}>
-                    <SelectTrigger className="w-32">
-                      <SelectValue placeholder="Set Status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sent">Mark as Sent</SelectItem>
-                      <SelectItem value="accepted">Accept</SelectItem>
-                      <SelectItem value="rejected">Reject</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="priority">Priority</option>
+                  <option value="customer">Customer A-Z</option>
+                </select>
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Quotes Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              <span>Quotes ({totalQuotes})</span>
-              <div className="flex items-center space-x-2">
-                <span className="text-sm text-gray-500">
-                  Page {currentPage} of {totalPages}
-                </span>
-              </div>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full"
-                     style={{ minWidth: '900px' }}>
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="w-8 py-2 px-2">
-                      <Checkbox 
-                        checked={selectedQuotes.length === quotes.length && quotes.length > 0}
-                        onCheckedChange={handleSelectAll}
-                      />
-                    </th>
-                    <th className="text-left py-2 px-2" style={{ width: '120px' }}>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => toggleSort('quote_id')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
-                      >
-                        Quote ID
-                        <SortIcon field="quote_id" />
-                      </Button>
-                    </th>
-                    <th className="text-left py-2 px-2" style={{ width: '150px' }}>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => toggleSort('created_at')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
-                      >
-                        Customer
-                        <SortIcon field="created_at" />
-                      </Button>
-                    </th>
-                    <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '200px' }}>
-                      Route
-                    </th>
-                    <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '80px' }}>
-                      Vehicles
-                    </th>
-                    <th className="text-left py-2 px-2" style={{ width: '100px' }}>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => toggleSort('status')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
-                      >
-                        Status
-                        <SortIcon field="status" />
-                      </Button>
-                    </th>
-                    <th className="text-left py-2 px-2" style={{ width: '90px' }}>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => toggleSort('total_price')}
-                        className="font-medium text-gray-500 uppercase tracking-wider text-xs hover:text-gray-700 p-1"
-                      >
-                        Amount
-                        <SortIcon field="total_price" />
-                      </Button>
-                    </th>
-                    <th className="text-left py-2 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider" style={{ width: '80px' }}>
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {loading ? (
-                    Array.from({ length: 5 }).map((_, index) => (
-                      <tr key={`loading-${index}`} className="h-12">
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-4 w-4 bg-gray-200 rounded"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-20"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-24"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-32"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-12"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-6 bg-gray-200 rounded w-16"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-4 bg-gray-200 rounded w-12"></div>
-                        </td>
-                        <td className="py-2 px-2">
-                          <div className="animate-pulse h-6 bg-gray-200 rounded w-12"></div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : quotes.map((quote) => (
-                    <tr key={quote.id} className="hover:bg-gray-50">
-                      <td className="py-2 px-2">
-                        <Checkbox 
-                          checked={selectedQuotes.includes(quote.id)}
-                          onCheckedChange={() => handleSelectQuote(quote.id)}
-                        />
-                      </td>
-                      <td className="py-2 px-2">
-                        <div className="max-w-[120px]">
-                          <p className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer truncate">
-                            {quote.quote_id}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {formatDate(quote.created_at)}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="py-2 px-2">
-                        <div className="max-w-[150px]">
-                          <p className="text-xs font-medium text-gray-900 truncate">
-                            {quote.customer?.first_name} {quote.customer?.last_name}
-                          </p>
-                          <p className="text-xs text-gray-500 truncate">{quote.customer?.email}</p>
-                          {quote.customer?.company && (
-                            <p className="text-xs text-gray-500 truncate">{quote.customer?.company}</p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-2 px-2">
-                        <div className="max-w-[200px]">
-                          <div className="flex items-center text-xs text-gray-600">
-                            <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate">
-                              {quote.pickup_city}, {quote.pickup_state} → {quote.delivery_city}, {quote.delivery_state}
-                            </span>
-                          </div>
-                          {quote.pickup_contact_name && (
-                            <p className="text-xs text-gray-500 truncate mt-1">{quote.pickup_contact_name}</p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-2 px-2">
-                        <div className="text-xs text-gray-900 text-center">
-                          {quote.vehicles?.length || 0}
-                        </div>
-                      </td>
-                      <td className="py-2 px-2">
-                        <Badge className={`${getStatusColor(quote.status)} text-xs px-2 py-1`}>
-                          <span className="capitalize">{quote.status}</span>
-                        </Badge>
-                      </td>
-                      <td className="py-2 px-2">
-                        <div className="text-xs text-gray-900 truncate">
-                          {formatCurrency(quote.total_price)}
-                        </div>
-                      </td>
-                      <td className="py-2 px-2">
-                        <div className="flex items-center justify-center space-x-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => router.push(`/admin/quotes/${quote.id}`)}
-                            title="View Details"
-                            className="h-6 w-6 p-0"
-                          >
-                            <Eye className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteQuote(quote.id)}
-                            title="Delete Quote"
-                            className="text-red-600 hover:text-red-800 h-6 w-6 p-0"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-3 py-3 border-t border-gray-200">
-                <div className="text-sm text-gray-700">
-                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalQuotes)} of {totalQuotes} quotes
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                    disabled={currentPage === 1}
-                  >
-                    Previous
-                  </Button>
-                  <span className="text-sm text-gray-600">
-                    Page {currentPage} of {totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                    disabled={currentPage === totalPages}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Empty State */}
-            {!loading && quotes.length === 0 && (
-              <div className="text-center py-12">
-                <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+        {/* Quotes List */}
+        <div className="space-y-4">
+          {sortedQuotes.length === 0 ? (
+            <Card>
+              <CardContent className="p-12 text-center">
+                <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No quotes found</h3>
-                <p className="text-gray-500">
-                  {searchTerm || statusFilter !== 'all' 
-                    ? 'Try adjusting your search or filter criteria.'
-                    : 'No quotes have been created yet.'
-                  }
+                <p className="text-gray-600 mb-6">
+                  {searchTerm || statusFilter !== "all" || priorityFilter !== "all"
+                    ? "Try adjusting your search or filters"
+                    : "Get started by creating your first quote request"}
                 </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                <Button onClick={handleNewQuote} className="bg-blue-600 hover:bg-blue-700">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Create Quote Request
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            sortedQuotes.map((quote) => (
+              <Card key={quote.id} className="hover:shadow-md transition-shadow cursor-pointer">
+                <CardContent className="p-6" onClick={() => handleQuoteClick(quote.id)}>
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <h3 className="text-lg font-semibold text-gray-900">{quote.id}</h3>
+                        <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>
+                          <div className="flex items-center gap-1">
+                            {getStatusIcon(quote.status)}
+                            {quote.statusLabel}
+                          </div>
+                        </Badge>
+                        <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
+                          {quote.priority.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-4 text-sm text-gray-600 mb-3">
+                        <div className="flex items-center gap-1">
+                          <User className="h-4 w-4" />
+                          <span>{quote.customer.name}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Users className="h-4 w-4" />
+                          <span>VA: {quote.assignedVA}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-4 w-4" />
+                          <span>{quote.requestDate}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-6 text-sm">
+                        <div className="flex items-center gap-1 text-gray-700">
+                          <Package className="h-4 w-4" />
+                          <span>
+                            {quote.vehicles.length === 1
+                              ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
+                              : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-gray-700">
+                          <MapPin className="h-4 w-4" />
+                          <span>
+                            {quote.route.from} → {quote.route.to}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-gray-700">
+                          <Truck className="h-4 w-4" />
+                          <span>{quote.route.distance}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      {quote.pricing && (
+                        <div className="mb-2">
+                          <p className="text-2xl font-bold text-gray-900">
+                            ${quote.pricing.totalPrice.toLocaleString()}
+                          </p>
+                          <p className="text-sm text-gray-500">Valid until {quote.pricing.validUntil}</p>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleQuoteClick(quote.id)
+                          }}
+                          className="bg-transparent"
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            // Handle more actions
+                          }}
+                          className="h-8 w-8 p-0"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+
+        {/* Pagination */}
+        {sortedQuotes.length > 0 && (
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-gray-700">
+              Showing {sortedQuotes.length} of {quotes.length} quotes
+            </p>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled>
+                Previous
+              </Button>
+              <Button variant="outline" size="sm" disabled>
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </AdminLayout>
   )

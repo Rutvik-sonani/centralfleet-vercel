@@ -18,7 +18,8 @@ export interface User {
 }
 
 export async function getAuth() {
-  const token = cookies().get('auth-token')?.value;
+  const cookieStore = await cookies();
+  const token = cookieStore.get('auth-token')?.value;
 
   if (!token) {
     return { user: null };

@@ -190,7 +190,7 @@ export default function Chatbot({ quoteId, isOpen, onToggle }: ChatbotProps) {
       "That's an important consideration for vehicle transport. Let me help you understand your options. Could you clarify what specific aspect you're most concerned about?"
     ]
     
-    return defaultResponses[Math.floor(Math.random() * defaultResponses.length)]
+    return defaultResponses[0] // Use first response consistently
   }
 
   const handleSendMessage = async (messageContent?: string) => {
@@ -198,7 +198,7 @@ export default function Chatbot({ quoteId, isOpen, onToggle }: ChatbotProps) {
     if (!content) return
 
     const userMessage: Message = {
-      id: Date.now().toString(),
+      id: `user-${Date.now()}`,
       content: content,
       sender: "user",
       timestamp: new Date()
@@ -212,7 +212,7 @@ export default function Chatbot({ quoteId, isOpen, onToggle }: ChatbotProps) {
     // Simulate typing delay for more realistic experience
     setTimeout(() => {
       const botReply: Message = {
-        id: (Date.now() + 1).toString(),
+        id: `bot-${Date.now()}`,
         content: generateAutoReply(content),
         sender: "bot",
         timestamp: new Date()
@@ -220,7 +220,7 @@ export default function Chatbot({ quoteId, isOpen, onToggle }: ChatbotProps) {
       
       setMessages(prev => [...prev, botReply])
       setIsTyping(false)
-    }, 1000 + Math.random() * 2000) // Random delay between 1-3 seconds
+    }, 2000) // Fixed delay for consistency
   }
 
   const handleKeyPress = (e: React.KeyboardEvent) => {

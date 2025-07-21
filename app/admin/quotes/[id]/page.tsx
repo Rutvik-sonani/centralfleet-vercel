@@ -3,14 +3,13 @@
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import AdminLayout from "@/components/layout/admin-layout"
-import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import { useToast } from "@/hooks/use-toast"
 import {
   ArrowLeft,
@@ -18,66 +17,237 @@ import {
   DollarSign,
   Clock,
   CheckCircle,
-  XCircle,
-  Save,
-  Eye,
-  Edit,
-  Trash2,
-  Mail,
-  Phone,
-  User,
-  Building,
-  Car,
-  Calendar,
-  FileText,
-  AlertTriangle,
-  Settings,
+  Plus,
+  MessageCircle,
+  Download,
   Package,
-  Truck,
-  Shield,
+  Upload,
+  FileText,
+  Phone,
+  Mail,
+  Map,
+  Search,
+  Send,
+  Users,
+  User,
+  Calendar,
+  Star,
+  X,
+  Edit,
+  Share,
 } from "lucide-react"
 
-interface AdminQuote {
-  id: number
-  quote_id: string
-  user_id: number
-  status: 'requested' | 'sent' | 'accepted' | 'rejected'
-  
-  pickup_address: string
-  pickup_city: string
-  pickup_state: string
-  pickup_zip: string
-  pickup_contact_name?: string
-  pickup_contact_phone?: string
-  
-  delivery_address: string
-  delivery_city: string
-  delivery_state: string
-  delivery_zip: string
-  delivery_contact_name?: string
-  delivery_contact_phone?: string
-  
-  price_per_vehicle?: number
-  total_price?: number
-  valid_until?: string
-  
-  special_instructions?: string
-  internal_notes?: string
-  
-  requested_at: string
-  sent_at?: string
-  responded_at?: string
-  created_at: string
-  updated_at: string
-  
-  vehicles?: any[]
-  customer?: {
-    id: number
-    first_name: string
-    last_name: string
+interface Quote {
+  id: string
+  customer: {
+    id: string
+    name: string
+    contact: string
+    phone: string
     email: string
-    company: string
   }
+  route: {
+    from: string
+    to: string
+    distance: string
+    pickup: {
+      address: string
+      date: string
+      contact: string
+      phone: string
+    }
+    delivery: {
+      address: string
+      date: string
+      contact: string
+      phone: string
+    }
+  }
+  vehicles: Array<{
+    id: string
+    year: string
+    make: string
+    model: string
+    vin: string
+    condition: string
+    transportType: string
+  }>
+  pricing?: {
+    pricePerVehicle: number
+    totalPrice: number
+    validUntil: string
+    margin: number
+    carrierCost: number
+  }
+  status:
+    | "new_request"
+    | "sourcing_rates"
+    | "ready_for_review"
+    | "sent_to_customer"
+    | "quote_accepted"
+    | "quote_rejected"
+  statusLabel: string
+  requestDate: string
+  responseDate?: string
+  acceptedDate?: string
+  rejectedDate?: string
+  rejectionReason?: string
+  assignedVA: string
+  priority: "low" | "medium" | "high" | "urgent"
+  specialRequirements?: string[]
+}
+
+// Enhanced sample data with FIXED statuses to match quote list
+const sampleQuoteData: Record<string, Quote> = {
+  "QT-2025-001234": {
+    id: "QT-2025-001234",
+    customer: {
+      id: "CUST-001",
+      name: "Premium Auto Dealership",
+      contact: "John Smith",
+      phone: "(416) 555-0123",
+      email: "john@premiumauto.com",
+    },
+    route: {
+      from: "Toronto, ON",
+      to: "Vancouver, BC",
+      distance: "4,400 km",
+      pickup: {
+        address: "123 Main St, Toronto, ON M5V 3A8",
+        date: "2025-01-15",
+        contact: "John Smith",
+        phone: "(416) 555-0123",
+      },
+      delivery: {
+        address: "456 Oak Ave, Vancouver, BC V6B 1A1",
+        date: "2025-01-20",
+        contact: "Jane Doe",
+        phone: "(604) 555-0456",
+      },
+    },
+    vehicles: [
+      {
+        id: "1",
+        year: "2024",
+        make: "BMW",
+        model: "X5",
+        vin: "5UXCR6C0XL9123456",
+        condition: "running",
+        transportType: "enclosed",
+      },
+    ],
+    status: "new_request",
+    statusLabel: "New Request",
+    requestDate: "2025-01-10",
+    assignedVA: "Maria Rodriguez",
+    priority: "high",
+    specialRequirements: ["Enclosed Transport", "Door-to-Door", "Insurance Required"],
+  },
+  "QT-2025-001236": {
+    id: "QT-2025-001236",
+    customer: {
+      id: "CUST-003",
+      name: "Premium Auto Group",
+      contact: "Mike Johnson",
+      phone: "(902) 555-0555",
+      email: "mike@premiumauto.com",
+    },
+    route: {
+      from: "Halifax, NS",
+      to: "Winnipeg, MB",
+      distance: "2,800 km",
+      pickup: {
+        address: "555 Spring Garden Rd, Halifax, NS B3J 3R4",
+        date: "2025-01-12",
+        contact: "Mike Johnson",
+        phone: "(902) 555-0555",
+      },
+      delivery: {
+        address: "888 Portage Ave, Winnipeg, MB R3G 0P1",
+        date: "2025-01-18",
+        contact: "Lisa Chen",
+        phone: "(204) 555-0888",
+      },
+    },
+    vehicles: [
+      {
+        id: "1",
+        year: "2023",
+        make: "Ford",
+        model: "F-150",
+        vin: "1FTFW1E50NFA12345",
+        condition: "running",
+        transportType: "open",
+      },
+    ],
+    pricing: {
+      pricePerVehicle: 1650,
+      totalPrice: 1650,
+      validUntil: "2025-01-15",
+      margin: 18,
+      carrierCost: 1353,
+    },
+    status: "sent_to_customer",
+    statusLabel: "Awaiting Response",
+    requestDate: "2025-01-08",
+    responseDate: "2025-01-09",
+    assignedVA: "Sarah Johnson",
+    priority: "low",
+    specialRequirements: ["Standard Transport"],
+  },
+  "QT-2025-001237": {
+    id: "QT-2025-001237",
+    customer: {
+      id: "CUST-004",
+      name: "Elite Auto Sales",
+      contact: "Robert Chen",
+      phone: "(604) 555-0777",
+      email: "robert@eliteauto.com",
+    },
+    route: {
+      from: "Vancouver, BC",
+      to: "Toronto, ON",
+      distance: "4,400 km",
+      pickup: {
+        address: "777 Granville St, Vancouver, BC V6Z 1G3",
+        date: "2025-01-14",
+        contact: "Robert Chen",
+        phone: "(604) 555-0777",
+      },
+      delivery: {
+        address: "999 Bay St, Toronto, ON M5S 3A9",
+        date: "2025-01-19",
+        contact: "Jennifer Liu",
+        phone: "(416) 555-0999",
+      },
+    },
+    vehicles: [
+      {
+        id: "1",
+        year: "2024",
+        make: "Mercedes-Benz",
+        model: "S-Class",
+        vin: "WDDUG8CB0LA123456",
+        condition: "running",
+        transportType: "enclosed",
+      },
+    ],
+    pricing: {
+      pricePerVehicle: 2250,
+      totalPrice: 2250,
+      validUntil: "2025-01-14",
+      margin: 28,
+      carrierCost: 1620,
+    },
+    status: "quote_accepted",
+    statusLabel: "Accepted",
+    requestDate: "2025-01-07",
+    responseDate: "2025-01-08",
+    acceptedDate: "2025-01-09",
+    assignedVA: "Maria Rodriguez",
+    priority: "high",
+    specialRequirements: ["Enclosed Transport", "White Glove Service"],
+  },
 }
 
 export default function AdminQuoteDetailsPage() {
@@ -86,476 +256,129 @@ export default function AdminQuoteDetailsPage() {
   const quoteId = params.id as string
   const { toast } = useToast()
   
-  const [quote, setQuote] = useState<AdminQuote | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [editMode, setEditMode] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [editSections, setEditSections] = useState<{[key: string]: boolean}>({
-    status: false,
-    pricing: false,
-    route: false,
-    instructions: false,
-    notes: false,
-    vehicles: false
-  })
-  
-  // Edit form state
-  const [editData, setEditData] = useState({
-    status: '',
-    price_per_vehicle: '',
-    total_price: '',
-    valid_until: '',
-    internal_notes: '',
-    pickup_address: '',
-    pickup_city: '',
-    pickup_state: '',
-    pickup_zip: '',
-    pickup_contact_name: '',
-    pickup_contact_phone: '',
-    delivery_address: '',
-    delivery_city: '',
-    delivery_state: '',
-    delivery_zip: '',
-    delivery_contact_name: '',
-    delivery_contact_phone: '',
-    special_instructions: ''
-  })
-
-  // Vehicle edit state
-  const [editVehicles, setEditVehicles] = useState<any[]>([])
+  const [quote, setQuote] = useState<Quote | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    loadQuote()
+    const fetchQuote = async () => {
+      setIsLoading(true)
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      const quoteData = sampleQuoteData[quoteId]
+      setQuote(quoteData || null)
+      setIsLoading(false)
+    }
+
+    fetchQuote()
   }, [quoteId])
-
-  const loadQuote = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch(`/api/admin/quotes/${quoteId}`)
-      const result = await response.json()
-      
-      if (result.success) {
-        setQuote(result.quote)
-        setEditData({
-          status: result.quote.status,
-          price_per_vehicle: result.quote.price_per_vehicle?.toString() || '',
-          total_price: result.quote.total_price?.toString() || '',
-          valid_until: result.quote.valid_until || '',
-          internal_notes: result.quote.internal_notes || '',
-          pickup_address: result.quote.pickup_address || '',
-          pickup_city: result.quote.pickup_city || '',
-          pickup_state: result.quote.pickup_state || '',
-          pickup_zip: result.quote.pickup_zip || '',
-          pickup_contact_name: result.quote.pickup_contact_name || '',
-          pickup_contact_phone: result.quote.pickup_contact_phone || '',
-          delivery_address: result.quote.delivery_address || '',
-          delivery_city: result.quote.delivery_city || '',
-          delivery_state: result.quote.delivery_state || '',
-          delivery_zip: result.quote.delivery_zip || '',
-          delivery_contact_name: result.quote.delivery_contact_name || '',
-          delivery_contact_phone: result.quote.delivery_contact_phone || '',
-          special_instructions: result.quote.special_instructions || ''
-        })
-        
-        // Initialize edit vehicles
-        setEditVehicles(result.quote.vehicles || [])
-      }
-    } catch (error) {
-      console.error('Failed to load quote:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleStatusUpdate = async (newStatus: string) => {
-    try {
-      setSaving(true)
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_status',
-          status: newStatus,
-          admin_notes: editData.internal_notes
-        })
-      })
-
-      const result = await response.json()
-      if (result.success) {
-        setQuote(result.quote)
-        setEditMode(false)
-      }
-    } catch (error) {
-      console.error('Status update failed:', error)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handlePricingUpdate = async () => {
-    try {
-      setSaving(true)
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_pricing',
-          pricing: {
-            price_per_vehicle: parseFloat(editData.price_per_vehicle),
-            total_price: parseFloat(editData.total_price),
-            valid_until: editData.valid_until
-          }
-        })
-      })
-
-      const result = await response.json()
-      if (result.success) {
-        setQuote(result.quote)
-        setEditMode(false)
-      }
-    } catch (error) {
-      console.error('Pricing update failed:', error)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleRouteUpdate = async () => {
-    try {
-      setSaving(true)
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_route',
-          route: {
-            pickup_address: editData.pickup_address,
-            pickup_city: editData.pickup_city,
-            pickup_state: editData.pickup_state,
-            pickup_zip: editData.pickup_zip,
-            pickup_contact_name: editData.pickup_contact_name,
-            pickup_contact_phone: editData.pickup_contact_phone,
-            delivery_address: editData.delivery_address,
-            delivery_city: editData.delivery_city,
-            delivery_state: editData.delivery_state,
-            delivery_zip: editData.delivery_zip,
-            delivery_contact_name: editData.delivery_contact_name,
-            delivery_contact_phone: editData.delivery_contact_phone
-          }
-        })
-      })
-
-      const result = await response.json()
-      if (result.success) {
-        setQuote(result.quote)
-        toast({
-          title: "Success",
-          description: "Route information updated successfully!",
-        })
-      }
-    } catch (error) {
-      console.error('Route update failed:', error)
-      toast({
-        title: "Error",
-        description: "Failed to update route information",
-        variant: "destructive",
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleInstructionsUpdate = async () => {
-    try {
-      setSaving(true)
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_instructions',
-          special_instructions: editData.special_instructions
-        })
-      })
-
-      const result = await response.json()
-      if (result.success) {
-        setQuote(result.quote)
-        toast({
-          title: "Success",
-          description: "Special instructions updated successfully!",
-        })
-      }
-    } catch (error) {
-      console.error('Instructions update failed:', error)
-      toast({
-        title: "Error",
-        description: "Failed to update special instructions",
-        variant: "destructive",
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const toggleSectionEdit = (section: string) => {
-    setEditSections(prev => ({
-      ...prev,
-      [section]: !prev[section]
-    }))
-  }
-
-  const cancelSectionEdit = (section: string) => {
-    setEditSections(prev => ({
-      ...prev,
-      [section]: false
-    }))
-    // Reset form data to original values
-    if (quote) {
-      setEditData({
-        status: quote.status,
-        price_per_vehicle: quote.price_per_vehicle?.toString() || '',
-        total_price: quote.total_price?.toString() || '',
-        valid_until: quote.valid_until ? quote.valid_until.split('T')[0] : '',
-        internal_notes: quote.internal_notes || '',
-        pickup_address: quote.pickup_address || '',
-        pickup_city: quote.pickup_city || '',
-        pickup_state: quote.pickup_state || '',
-        pickup_zip: quote.pickup_zip || '',
-        pickup_contact_name: quote.pickup_contact_name || '',
-        pickup_contact_phone: quote.pickup_contact_phone || '',
-        delivery_address: quote.delivery_address || '',
-        delivery_city: quote.delivery_city || '',
-        delivery_state: quote.delivery_state || '',
-        delivery_zip: quote.delivery_zip || '',
-        delivery_contact_name: quote.delivery_contact_name || '',
-        delivery_contact_phone: quote.delivery_contact_phone || '',
-        special_instructions: quote.special_instructions || ''
-      })
-      
-      // Reset vehicles to original values
-      if (section === 'vehicles') {
-        setEditVehicles(quote.vehicles || [])
-      }
-    }
-  }
-
-  // Vehicle management functions
-  const addVehicle = () => {
-    const newVehicle = {
-      id: Date.now(), // Temporary ID for new vehicles
-      year: new Date().getFullYear(),
-      make: '',
-      model: '',
-      vin: '',
-      condition: 'running',
-      transport_type: 'open'
-    }
-    setEditVehicles(prev => [...prev, newVehicle])
-  }
-
-  const removeVehicle = (index: number) => {
-    if (editVehicles.length <= 1) {
-      toast({
-        title: "Warning",
-        description: "At least one vehicle must remain in the quote.",
-        variant: "destructive",
-      })
-      return
-    }
-    setEditVehicles(prev => prev.filter((_, i) => i !== index))
-  }
-
-  const updateVehicle = (index: number, field: string, value: any) => {
-    setEditVehicles(prev => prev.map((vehicle, i) => 
-      i === index ? { ...vehicle, [field]: value } : vehicle
-    ))
-  }
-
-  const handleVehiclesUpdate = async () => {
-    try {
-      setSaving(true)
-      console.log('Updating vehicles for quote:', quoteId)
-      console.log('Vehicle data being sent:', editVehicles)
-      
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_vehicles',
-          vehicles: editVehicles
-        })
-      })
-
-      console.log('API response status:', response.status)
-      const result = await response.json()
-      console.log('API response result:', result)
-      
-      if (result.success) {
-        setQuote(result.quote)
-        setEditVehicles(result.quote.vehicles || [])
-        setEditSections(prev => ({ ...prev, vehicles: false }))
-        console.log('Vehicles updated successfully')
-        toast({
-          title: "Success",
-          description: "Vehicles updated successfully!",
-        })
-      } else {
-        console.error('API returned error:', result.error)
-        toast({
-          title: "Error",
-          description: 'Failed to update vehicles: ' + (result.error || 'Unknown error'),
-          variant: "destructive",
-        })
-      }
-    } catch (error) {
-      console.error('Vehicles update failed:', error)
-      toast({
-        title: "Error",
-        description: 'Failed to update vehicles: ' + error.message,
-        variant: "destructive",
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleSectionUpdate = async (section: string, updateFunction: () => Promise<void>) => {
-    try {
-      setSaving(true)
-      await updateFunction()
-      setEditSections(prev => ({
-        ...prev,
-        [section]: false
-      }))
-    } catch (error) {
-      console.error(`${section} update failed:`, error)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleFullUpdate = async () => {
-    try {
-      setSaving(true)
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'full_update',
-          quote: {
-            status: editData.status,
-            price_per_vehicle: parseFloat(editData.price_per_vehicle) || null,
-            total_price: parseFloat(editData.total_price) || null,
-            valid_until: editData.valid_until || null,
-            internal_notes: editData.internal_notes,
-            pickup_address: editData.pickup_address,
-            pickup_city: editData.pickup_city,
-            pickup_state: editData.pickup_state,
-            pickup_zip: editData.pickup_zip,
-            pickup_contact_name: editData.pickup_contact_name,
-            pickup_contact_phone: editData.pickup_contact_phone,
-            delivery_address: editData.delivery_address,
-            delivery_city: editData.delivery_city,
-            delivery_state: editData.delivery_state,
-            delivery_zip: editData.delivery_zip,
-            delivery_contact_name: editData.delivery_contact_name,
-            delivery_contact_phone: editData.delivery_contact_phone,
-            special_instructions: editData.special_instructions
-          }
-        })
-      })
-
-      const result = await response.json()
-      if (result.success) {
-        setQuote(result.quote)
-        setEditMode(false)
-        toast({
-          title: "Success",
-          description: "Quote updated successfully!",
-        })
-      }
-    } catch (error) {
-      console.error('Full update failed:', error)
-      toast({
-        title: "Error",
-        description: "Failed to update quote",
-        variant: "destructive",
-      })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleDeleteQuote = async () => {
-    if (!confirm('Are you sure you want to delete this quote? This action cannot be undone.')) {
-      return
-    }
-
-    try {
-      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        router.push('/admin/quotes')
-      }
-    } catch (error) {
-      console.error('Delete failed:', error)
-    }
-  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "requested":
-        return "bg-orange-100 text-orange-800"
-      case "sent":
+      case "new_request":
         return "bg-blue-100 text-blue-800"
-      case "accepted":
+      case "sourcing_rates":
+        return "bg-orange-100 text-orange-800"
+      case "ready_for_review":
+        return "bg-purple-100 text-purple-800"
+      case "sent_to_customer":
+        return "bg-yellow-100 text-yellow-800"
+      case "quote_accepted":
         return "bg-green-100 text-green-800"
-      case "rejected":
+      case "quote_rejected":
         return "bg-red-100 text-red-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
   }
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "requested":
-        return <Clock className="h-4 w-4" />
-      case "sent":
-        return <FileText className="h-4 w-4" />
-      case "accepted":
-        return <CheckCircle className="h-4 w-4" />
-      case "rejected":
-        return <XCircle className="h-4 w-4" />
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case "urgent":
+        return "bg-red-100 text-red-800"
+      case "high":
+        return "bg-orange-100 text-orange-800"
+      case "medium":
+        return "bg-blue-100 text-blue-800"
+      case "low":
+        return "bg-gray-100 text-gray-800"
       default:
-        return <AlertTriangle className="h-4 w-4" />
+        return "bg-gray-100 text-gray-800"
     }
   }
 
-  const formatCurrency = (amount?: number) => {
-    return amount ? `$${amount.toLocaleString()}` : 'Not set'
+  const handleBack = () => {
+    router.push("/admin/quotes")
   }
 
-  const formatDate = (dateString?: string) => {
-    return dateString ? new Date(dateString).toLocaleString() : 'Not set'
+  const getProgressSteps = (status: string) => {
+    const steps = [
+      {
+        id: "new_request",
+        label: "New Request",
+        completed: true,
+        date: quote.requestDate,
+        current: status === "new_request",
+      },
+      {
+        id: "sourcing_rates",
+        label: "Sourcing Rates",
+        completed: !["new_request"].includes(status),
+        date: !["new_request"].includes(status) ? quote.requestDate : null,
+        current: status === "sourcing_rates",
+      },
+      {
+        id: "ready_for_review",
+        label: "Ready for Review",
+        completed: ["ready_for_review", "sent_to_customer", "quote_accepted", "quote_rejected"].includes(status),
+        date: ["ready_for_review", "sent_to_customer", "quote_accepted", "quote_rejected"].includes(status)
+          ? quote.responseDate
+          : null,
+        current: status === "ready_for_review",
+      },
+      {
+        id: "sent_to_customer",
+        label: "Sent to Customer",
+        completed: ["sent_to_customer", "quote_accepted", "quote_rejected"].includes(status),
+        date: ["sent_to_customer", "quote_accepted", "quote_rejected"].includes(status) ? quote.responseDate : null,
+        current: status === "sent_to_customer",
+      },
+    ]
+
+    if (status === "quote_accepted") {
+      steps.push({
+        id: "quote_accepted",
+        label: "Quote Accepted",
+        completed: true,
+        date: quote.acceptedDate,
+        current: true,
+      })
+    } else if (status === "quote_rejected") {
+      steps.push({
+        id: "quote_rejected",
+        label: "Quote Declined",
+        completed: true,
+        date: quote.rejectedDate,
+        current: true,
+      })
+    }
+
+    return steps
   }
 
-  if (loading) {
+  if (isLoading) {
     return (
-      <AdminLayout>
+      <AdminLayout currentPage="quotes">
         <div className="space-y-6">
           <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-1/3 mb-4"></div>
+            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
+            <div className="h-32 bg-gray-200 rounded mb-6"></div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-6">
-                <div className="h-64 bg-gray-200 rounded"></div>
-                <div className="h-48 bg-gray-200 rounded"></div>
-              </div>
-              <div className="space-y-6">
+              <div className="lg:col-span-2 space-y-4">
                 <div className="h-48 bg-gray-200 rounded"></div>
                 <div className="h-32 bg-gray-200 rounded"></div>
+              </div>
+              <div className="space-y-4">
+                <div className="h-32 bg-gray-200 rounded"></div>
+                <div className="h-24 bg-gray-200 rounded"></div>
               </div>
             </div>
           </div>
@@ -566,862 +389,463 @@ export default function AdminQuoteDetailsPage() {
 
   if (!quote) {
     return (
-      <AdminLayout>
-        <div className="text-center py-12">
-          <AlertTriangle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Quote not found</h3>
-          <p className="text-gray-500 mb-4">The quote you're looking for doesn't exist.</p>
-          <Button onClick={() => router.push('/admin/quotes')}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Quotes
-          </Button>
+      <AdminLayout currentPage="quotes">
+        <div className="space-y-6">
+          <div className="text-center py-12">
+            <h1 className="text-2xl font-bold text-gray-900 mb-4">Quote Not Found</h1>
+            <p className="text-gray-600 mb-6">The quote you're looking for doesn't exist or has been removed.</p>
+            <Button onClick={handleBack} variant="outline">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Quotes
+            </Button>
+          </div>
         </div>
       </AdminLayout>
     )
   }
 
   return (
-    <AdminLayout>
+    <AdminLayout currentPage="quotes">
       <div className="space-y-6">
-        {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button
-                variant="ghost"
-                onClick={() => router.push('/admin/quotes')}
-                className="hover:bg-gray-100 -ml-2"
-              >
+        {/* Page Header */}
+        <div className="bg-white rounded-lg border p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex-1">
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
+                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{quote.statusLabel}</Badge>
+                <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
+                  {quote.priority.toUpperCase()}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
+                <div className="flex items-center gap-1">
+                  <User className="h-4 w-4" />
+                  <span
+                    className="hover:text-blue-600 cursor-pointer"
+                    onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                  >
+                    {quote.customer.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Users className="h-4 w-4" />
+                  <span>VA: {quote.assignedVA}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Calendar className="h-4 w-4" />
+                  <span>Created: {quote.requestDate}</span>
+                </div>
+              </div>
+
+              <p className="text-lg text-gray-700">
+                {quote.vehicles.length === 1
+                  ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
+                  : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
+                <span className="text-gray-500 mx-2">•</span>
+                <span className="text-gray-600">
+                  {quote.route.from} → {quote.route.to}
+                </span>
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
               </Button>
-              <div className="h-8 w-px bg-gray-300"></div>
-              <div>
-                <div className="flex items-center space-x-3">
-                  <h1 className="text-3xl font-bold text-gray-900">{quote.quote_id}</h1>
-                  <Badge className={`${getStatusColor(quote.status)} flex items-center space-x-1 px-3 py-1`}>
-                    {getStatusIcon(quote.status)}
-                    <span className="capitalize font-medium">{quote.status}</span>
-                  </Badge>
-                </div>
-                <Breadcrumbs 
-                  items={[
-                    { label: "Admin", href: "/admin" },
-                    { label: "Quotes", href: "/admin/quotes" },
-                    { label: quote.quote_id, href: "" }
-                  ]}
-                />
-              </div>
-            </div>
-            
-            <div className="flex items-center space-x-3">
-              <div className="flex items-center space-x-2 text-sm text-gray-500">
-                <Clock className="h-4 w-4" />
-                <span>Last updated {formatDate(quote.updated_at)}</span>
-              </div>
-              
-              <div className="h-8 w-px bg-gray-300"></div>
-              
-              {quote.status === 'accepted' && (
-                <Button 
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                  onClick={() => {
-                    if (confirm('Convert this quote to an order?')) {
-                      router.push(`/admin/orders/create?quote_id=${quote.id}`)
-                    }
-                  }}
-                >
-                  <Truck className="h-4 w-4 mr-2" />
-                  Convert to Order
-                </Button>
-              )}
-              
-              <Button
-                variant="destructive"
-                onClick={handleDeleteQuote}
-                className="hover:bg-red-600"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Quote
-              </Button>
-            </div>
-          </div>
-          
-          {/* Quick Actions Bar */}
-          <div className="flex items-center justify-between mt-6 pt-6 border-t border-gray-200">
-            <div className="flex items-center space-x-4">
-              <div className="text-sm">
-                <span className="text-gray-500">Customer:</span>
-                <span className="ml-2 font-medium text-gray-900">
-                  {quote.customer?.first_name} {quote.customer?.last_name}
-                </span>
-                <span className="ml-2 text-gray-500">({quote.customer?.company})</span>
-              </div>
-              <div className="h-4 w-px bg-gray-300"></div>
-              <div className="text-sm">
-                <span className="text-gray-500">Route:</span>
-                <span className="ml-2 font-medium text-gray-900">
-                  {quote.pickup_city}, {quote.pickup_state} → {quote.delivery_city}, {quote.delivery_state}
-                </span>
-              </div>
-              <div className="h-4 w-px bg-gray-300"></div>
-              <div className="text-sm">
-                <span className="text-gray-500">Value:</span>
-                <span className="ml-2 font-medium text-gray-900">
-                  {formatCurrency(quote.total_price)}
-                </span>
-              </div>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Customer Information */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <User className="h-5 w-5" />
-                  <span>Customer Information</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Customer Name</Label>
-                    <p className="text-sm text-gray-900 mt-1">
-                      {quote.customer?.first_name && quote.customer?.last_name 
-                        ? `${quote.customer.first_name} ${quote.customer.last_name}`
-                        : 'Not available'
-                      }
-                    </p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Company</Label>
-                    <p className="text-sm text-gray-900 mt-1">{quote.customer?.company || 'Not specified'}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Email</Label>
-                    <div className="flex items-center space-x-2 mt-1">
-                      <Mail className="h-4 w-4 text-gray-400" />
-                      {quote.customer?.email ? (
-                        <a href={`mailto:${quote.customer.email}`} className="text-sm text-blue-600 hover:text-blue-800">
-                          {quote.customer.email}
-                        </a>
-                      ) : (
-                        <span className="text-sm text-gray-500">Not available</span>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Phone</Label>
-                    <div className="flex items-center space-x-2 mt-1">
-                      <Phone className="h-4 w-4 text-gray-400" />
-                      <span className="text-sm text-gray-900">Available in contact details</span>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        {/* Main Content Tabs */}
+        <Tabs defaultValue="overview" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="rate-sourcing">Rate Sourcing</TabsTrigger>
+            <TabsTrigger value="communication">Communication</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+          </TabsList>
 
-            {/* Route Information */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <MapPin className="h-5 w-5 text-blue-600" />
-                    <span>Route Information</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.route ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('route')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleSectionUpdate('route', handleRouteUpdate)}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('route')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Route
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-6">
-                  {/* Pickup Information */}
-                  <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-                    <div className="flex items-center space-x-2 mb-4">
-                      <div className="h-8 w-8 bg-green-100 rounded-full flex items-center justify-center">
-                        <Package className="h-4 w-4 text-green-600" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-green-900">Pickup Location</h3>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-green-700">Address</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.pickup_address}
-                            onChange={(e) => setEditData({...editData, pickup_address: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter pickup address"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{quote.pickup_address || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-green-700">City</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.pickup_city}
-                            onChange={(e) => setEditData({...editData, pickup_city: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter pickup city"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{quote.pickup_city || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-green-700">State</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.pickup_state}
-                            onChange={(e) => setEditData({...editData, pickup_state: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter pickup state"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{quote.pickup_state || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-green-700">ZIP Code</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.pickup_zip}
-                            onChange={(e) => setEditData({...editData, pickup_zip: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter pickup ZIP"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{quote.pickup_zip || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-green-700">Contact Name</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.pickup_contact_name}
-                            onChange={(e) => setEditData({...editData, pickup_contact_name: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter pickup contact name"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{quote.pickup_contact_name || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-green-700">Contact Phone</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.pickup_contact_phone}
-                            onChange={(e) => setEditData({...editData, pickup_contact_phone: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter pickup contact phone"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{quote.pickup_contact_phone || 'Not specified'}</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Delivery Information */}
-                  <div className="bg-red-50 rounded-lg p-4 border border-red-200">
-                    <div className="flex items-center space-x-2 mb-4">
-                      <div className="h-8 w-8 bg-red-100 rounded-full flex items-center justify-center">
-                        <Truck className="h-4 w-4 text-red-600" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-red-900">Delivery Location</h3>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <Label className="text-sm font-medium text-red-700">Address</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.delivery_address}
-                            onChange={(e) => setEditData({...editData, delivery_address: e.target.value})}
-                            className="mt-1 border-red-300 focus:border-red-500"
-                            placeholder="Enter delivery address"
-                          />
-                        ) : (
-                          <p className="text-sm text-red-900 mt-1">{quote.delivery_address || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-red-700">City</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.delivery_city}
-                            onChange={(e) => setEditData({...editData, delivery_city: e.target.value})}
-                            className="mt-1 border-red-300 focus:border-red-500"
-                            placeholder="Enter delivery city"
-                          />
-                        ) : (
-                          <p className="text-sm text-red-900 mt-1">{quote.delivery_city || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-red-700">State</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.delivery_state}
-                            onChange={(e) => setEditData({...editData, delivery_state: e.target.value})}
-                            className="mt-1 border-red-300 focus:border-red-500"
-                            placeholder="Enter delivery state"
-                          />
-                        ) : (
-                          <p className="text-sm text-red-900 mt-1">{quote.delivery_state || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-red-700">ZIP Code</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.delivery_zip}
-                            onChange={(e) => setEditData({...editData, delivery_zip: e.target.value})}
-                            className="mt-1 border-red-300 focus:border-red-500"
-                            placeholder="Enter delivery ZIP"
-                          />
-                        ) : (
-                          <p className="text-sm text-red-900 mt-1">{quote.delivery_zip || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-red-700">Contact Name</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.delivery_contact_name}
-                            onChange={(e) => setEditData({...editData, delivery_contact_name: e.target.value})}
-                            className="mt-1 border-red-300 focus:border-red-500"
-                            placeholder="Enter delivery contact name"
-                          />
-                        ) : (
-                          <p className="text-sm text-red-900 mt-1">{quote.delivery_contact_name || 'Not specified'}</p>
-                        )}
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-red-700">Contact Phone</Label>
-                        {editSections.route ? (
-                          <Input
-                            value={editData.delivery_contact_phone}
-                            onChange={(e) => setEditData({...editData, delivery_contact_phone: e.target.value})}
-                            className="mt-1 border-red-300 focus:border-red-500"
-                            placeholder="Enter delivery contact phone"
-                          />
-                        ) : (
-                          <p className="text-sm text-red-900 mt-1">{quote.delivery_contact_phone || 'Not specified'}</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Vehicles Section */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <Car className="h-5 w-5 text-blue-600" />
-                    <span>Vehicles ({editSections.vehicles ? editVehicles.length : (quote.vehicles?.length || 0)})</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.vehicles ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('vehicles')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={handleVehiclesUpdate}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Vehicles'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('vehicles')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Vehicles
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {editSections.vehicles ? (
-                    <>
-                      {editVehicles.map((vehicle, index) => (
-                        <div key={vehicle.id || index} className="bg-blue-50 rounded-lg p-4 border border-blue-200 relative">
-                          <div className="flex items-center justify-between mb-4">
-                            <h4 className="text-lg font-semibold text-blue-900">Vehicle {index + 1}</h4>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => removeVehicle(index)}
-                              disabled={editVehicles.length <= 1}
-                              className="h-8 w-8 p-0"
+          <TabsContent value="overview" className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column - Main Content */}
+              <div className="lg:col-span-2 space-y-6">
+                {/* Progress Timeline */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Quote Progress</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {getProgressSteps(quote.status).map((step, index, steps) => (
+                        <div key={step.id} className="flex items-start">
+                          <div className="flex flex-col items-center mr-4">
+                            <div
+                              className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
+                                step.completed
+                                  ? step.current
+                                    ? "bg-blue-600 border-blue-600 text-white"
+                                    : "bg-green-600 border-green-600 text-white"
+                                  : "bg-white border-gray-300 text-gray-400"
+                              }`}
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                              {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                            </div>
+                            {index < steps.length - 1 && (
+                              <div
+                                className={`w-0.5 h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
+                              />
+                            )}
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Year</Label>
-                              <Input
-                                type="number"
-                                value={vehicle.year}
-                                onChange={(e) => updateVehicle(index, 'year', parseInt(e.target.value))}
-                                className="mt-1 border-blue-300 focus:border-blue-500"
-                                placeholder="Enter year"
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Make</Label>
-                              <Input
-                                value={vehicle.make}
-                                onChange={(e) => updateVehicle(index, 'make', e.target.value)}
-                                className="mt-1 border-blue-300 focus:border-blue-500"
-                                placeholder="Enter make"
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Model</Label>
-                              <Input
-                                value={vehicle.model}
-                                onChange={(e) => updateVehicle(index, 'model', e.target.value)}
-                                className="mt-1 border-blue-300 focus:border-blue-500"
-                                placeholder="Enter model"
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">VIN</Label>
-                              <Input
-                                value={vehicle.vin || ''}
-                                onChange={(e) => updateVehicle(index, 'vin', e.target.value)}
-                                className="mt-1 border-blue-300 focus:border-blue-500 font-mono"
-                                placeholder="Enter VIN"
-                              />
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Condition</Label>
-                              <Select value={vehicle.condition || 'running'} onValueChange={(value) => updateVehicle(index, 'condition', value)}>
-                                <SelectTrigger className="mt-1 border-blue-300 focus:border-blue-500">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="running">Running</SelectItem>
-                                  <SelectItem value="non-running">Non-Running</SelectItem>
-                                  <SelectItem value="inoperable">Inoperable</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Transport Type</Label>
-                              <Select value={vehicle.transport_type || 'open'} onValueChange={(value) => updateVehicle(index, 'transport_type', value)}>
-                                <SelectTrigger className="mt-1 border-blue-300 focus:border-blue-500">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="open">Open Transport</SelectItem>
-                                  <SelectItem value="enclosed">Enclosed Transport</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
+                          <div className="flex-1 min-w-0 pt-1">
+                            <p
+                              className={`text-sm font-medium ${
+                                step.completed ? (step.current ? "text-blue-600" : "text-gray-900") : "text-gray-400"
+                              }`}
+                            >
+                              {step.label}
+                            </p>
+                            {step.date && <p className="text-xs text-gray-500 mt-1">{step.date}</p>}
                           </div>
                         </div>
                       ))}
-                      <div className="flex justify-center">
-                        <Button
-                          onClick={addVehicle}
-                          className="bg-blue-600 hover:bg-blue-700 text-white"
-                        >
-                          <Car className="h-4 w-4 mr-2" />
-                          Add Another Vehicle
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    quote.vehicles && quote.vehicles.length > 0 ? (
-                      quote.vehicles.map((vehicle, index) => (
-                        <div key={vehicle.id || index} className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Vehicle</Label>
-                              <p className="text-sm font-semibold text-blue-900 mt-1">
-                                {vehicle.year} {vehicle.make} {vehicle.model}
-                              </p>
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">VIN</Label>
-                              <p className="text-sm text-blue-900 mt-1 font-mono">
-                                {vehicle.vin || 'Not provided'}
-                              </p>
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Condition</Label>
-                              <div className="mt-1">
-                                <Badge variant="secondary" className="text-xs capitalize">
-                                  {vehicle.condition || 'Unknown'}
-                                </Badge>
-                              </div>
-                            </div>
-                            <div>
-                              <Label className="text-sm font-medium text-blue-700">Transport Type</Label>
-                              <div className="mt-1">
-                                <Badge variant="outline" className="text-xs capitalize">
-                                  {vehicle.transport_type || 'Standard'}
-                                </Badge>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center py-8 bg-gray-50 rounded-lg border border-gray-200">
-                        <Car className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-                        <p className="text-sm text-gray-500">No vehicles added to this quote</p>
-                      </div>
-                    )
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                    </div>
+                  </CardContent>
+                </Card>
 
-            {/* Special Instructions */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <FileText className="h-5 w-5 text-purple-600" />
-                    <span>Special Instructions</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.instructions ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('instructions')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleSectionUpdate('instructions', handleInstructionsUpdate)}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('instructions')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Instructions
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
-                  <Label className="text-sm font-medium text-purple-700">Customer Instructions</Label>
-                  {editSections.instructions ? (
-                    <Textarea
-                      value={editData.special_instructions}
-                      onChange={(e) => setEditData({...editData, special_instructions: e.target.value})}
-                      className="mt-1 border-purple-300 focus:border-purple-500"
-                      placeholder="Enter special instructions from customer"
-                      rows={4}
-                    />
-                  ) : (
-                    <p className="text-sm text-purple-900 mt-1 whitespace-pre-wrap">
-                      {quote.special_instructions || 'No special instructions provided'}
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Status Management */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <Settings className="h-5 w-5 text-indigo-600" />
-                    <span>Status Management</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.status ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('status')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleSectionUpdate('status', () => handleStatusUpdate(editData.status))}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Status'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('status')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Status
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="bg-indigo-50 rounded-lg p-4 border border-indigo-200">
-                    <Label className="text-sm font-medium text-indigo-700">Current Status</Label>
-                    {editSections.status ? (
-                      <Select value={editData.status} onValueChange={(value) => setEditData({...editData, status: value})}>
-                        <SelectTrigger className="mt-1 border-indigo-300 focus:border-indigo-500">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="requested">Requested</SelectItem>
-                          <SelectItem value="sent">Sent</SelectItem>
-                          <SelectItem value="accepted">Accepted</SelectItem>
-                          <SelectItem value="rejected">Rejected</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="flex items-center space-x-2 mt-1">
-                        <Badge className={`${getStatusColor(quote.status)} flex items-center space-x-1`}>
-                          {getStatusIcon(quote.status)}
-                          <span className="capitalize">{quote.status}</span>
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="text-xs text-gray-500">
-                    <p>Created: {formatDate(quote.created_at)}</p>
-                    <p>Updated: {formatDate(quote.updated_at)}</p>
-                    {quote.sent_at && <p>Sent: {formatDate(quote.sent_at)}</p>}
-                    {quote.responded_at && <p>Responded: {formatDate(quote.responded_at)}</p>}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Pricing Information */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <DollarSign className="h-5 w-5 text-green-600" />
-                    <span>Pricing</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.pricing ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('pricing')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleSectionUpdate('pricing', handlePricingUpdate)}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Pricing'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('pricing')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Pricing
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-                    <div className="space-y-3">
+                {/* Vehicle Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center text-lg">
+                      <Package className="h-5 w-5 mr-2" />
+                      Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <Label className="text-sm font-medium text-green-700">Price per Vehicle</Label>
-                        {editSections.pricing ? (
-                          <Input
-                            type="number"
-                            value={editData.price_per_vehicle}
-                            onChange={(e) => setEditData({...editData, price_per_vehicle: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter price per vehicle"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{formatCurrency(quote.price_per_vehicle)}</p>
-                        )}
+                        <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                        <p className="text-lg font-semibold text-gray-900">
+                          {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
+                        </p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-green-700">Total Price</Label>
-                        {editSections.pricing ? (
-                          <Input
-                            type="number"
-                            value={editData.total_price}
-                            onChange={(e) => setEditData({...editData, total_price: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                            placeholder="Enter total price"
-                          />
-                        ) : (
-                          <p className="text-lg font-semibold text-green-900 mt-1">{formatCurrency(quote.total_price)}</p>
-                        )}
+                        <p className="text-sm font-medium text-gray-500">VIN</p>
+                        <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
                       </div>
                       <div>
-                        <Label className="text-sm font-medium text-green-700">Valid Until</Label>
-                        {editSections.pricing ? (
-                          <Input
-                            type="date"
-                            value={editData.valid_until ? editData.valid_until.split('T')[0] : ''}
-                            onChange={(e) => setEditData({...editData, valid_until: e.target.value})}
-                            className="mt-1 border-green-300 focus:border-green-500"
-                          />
-                        ) : (
-                          <p className="text-sm text-green-900 mt-1">{formatDate(quote.valid_until)}</p>
-                        )}
+                        <p className="text-sm font-medium text-gray-500">Condition</p>
+                        <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                        <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
                       </div>
                     </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                  </CardContent>
+                </Card>
 
-            {/* Admin Notes */}
+                {/* Route Information */}
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <MapPin className="h-5 w-5 mr-2" />
+                        Route Information
+                      </CardTitle>
+                      <Badge variant="outline" className="text-xs">
+                        {quote.route.distance}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="border-l-4 border-green-500 pl-4">
+                      <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
+                      <p className="text-sm text-gray-600 mb-2">{quote.route.pickup.address}</p>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          Pickup Date: {quote.route.pickup.date}
+                        </div>
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact: {quote.route.pickup.contact} - {quote.route.pickup.phone}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-l-4 border-blue-500 pl-4">
+                      <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
+                      <p className="text-sm text-gray-600 mb-2">{quote.route.delivery.address}</p>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          Delivery Date: {quote.route.delivery.date}
+                        </div>
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Special Requirements */}
+                {quote.specialRequirements && quote.specialRequirements.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Special Requirements</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex flex-wrap gap-2">
+                        {quote.specialRequirements.map((requirement, index) => (
+                          <Badge key={index} variant="outline" className="text-sm">
+                            {requirement}
+                          </Badge>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+
+              {/* Right Column - Sidebar */}
+              <div className="space-y-6">
+                {/* Quote Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center text-lg">
+                      <DollarSign className="h-5 w-5 mr-2" />
+                      Quote Information
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {quote.status === "new_request" ? (
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Clock className="h-4 w-4 text-orange-600" />
+                          <span className="text-sm font-medium text-orange-900">Ready to Begin</span>
+                        </div>
+                        <p className="text-sm text-orange-700">Use 'Rate Sourcing' tab to request carrier quotes</p>
+                      </div>
+                    ) : quote.pricing ? (
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Customer Price</p>
+                          <p className="text-2xl font-bold text-gray-900">
+                            ${quote.pricing.totalPrice.toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <p className="font-medium text-gray-500">Carrier Cost</p>
+                            <p className="text-gray-900">${quote.pricing.carrierCost.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-500">Margin</p>
+                            <p className="text-green-600 font-semibold">{quote.pricing.margin}%</p>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Valid Until</p>
+                          <p className="text-sm text-gray-900">{quote.pricing.validUntil}</p>
+                        </div>
+
+                        {quote.status === "sent_to_customer" && (
+                          <div className="pt-4 border-t border-gray-200 space-y-2">
+                            <Button
+                              onClick={() => {
+                                toast({
+                                  title: "Quote Accepted",
+                                  description: "Quote accepted on customer's behalf. Converting to order...",
+                                })
+                              }}
+                              className="w-full bg-green-600 hover:bg-green-700"
+                            >
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Accept Quote
+                            </Button>
+                            <Button
+                              onClick={() => {
+                                const reason = prompt("Reason for declining:")
+                                if (reason) {
+                                  toast({
+                                    title: "Quote Declined",
+                                    description: `Quote declined on customer's behalf. Reason: ${reason}`,
+                                  })
+                                }
+                              }}
+                              variant="destructive"
+                              className="w-full"
+                            >
+                              <X className="h-4 w-4 mr-2" />
+                              Decline Quote
+                            </Button>
+                          </div>
+                        )}
+
+                        {quote.status === "quote_accepted" && (
+                          <div className="pt-4 border-t border-gray-200">
+                            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <CheckCircle className="h-4 w-4 text-green-600" />
+                                <span className="text-sm font-medium text-green-900">Quote Accepted</span>
+                              </div>
+                              <p className="text-sm text-green-700">
+                                Accepted on {quote.acceptedDate}. Ready to convert to order.
+                              </p>
+                            </div>
+                            <Button
+                              onClick={() => {
+                                toast({
+                                  title: "Converting to Order",
+                                  description: "Converting quote to order...",
+                                })
+                                router.push("/admin/orders")
+                              }}
+                              className="w-full bg-blue-600 hover:bg-blue-700"
+                            >
+                              <Package className="h-4 w-4 mr-2" />
+                              Convert to Order
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4">
+                        <p className="text-sm text-gray-500">Quote amount pending</p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Customer Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center text-lg">
+                      <User className="h-5 w-5 mr-2" />
+                      Customer Information
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Company</p>
+                      <p
+                        className="text-lg font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+                        onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                      >
+                        {quote.customer.name}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-500">Primary Contact</p>
+                      <p className="text-sm text-gray-900">{quote.customer.contact}</p>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center text-sm text-gray-600">
+                        <Phone className="h-4 w-4 mr-2" />
+                        <a href={`tel:${quote.customer.phone}`} className="hover:text-blue-600">
+                          {quote.customer.phone}
+                        </a>
+                      </div>
+                      <div className="flex items-center text-sm text-gray-600">
+                        <Mail className="h-4 w-4 mr-2" />
+                        <a href={`mailto:${quote.customer.email}`} className="hover:text-blue-600">
+                          {quote.customer.email}
+                        </a>
+                      </div>
+                    </div>
+                    <div className="pt-4 border-t border-gray-200">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full bg-transparent"
+                        onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                      >
+                        View Customer Profile
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Quick Actions */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Quick Actions</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
+                      <MessageCircle className="h-4 w-4 mr-2" />
+                      Send Message
+                    </Button>
+                    <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
+                      <Download className="h-4 w-4 mr-2" />
+                      Download Quote PDF
+                    </Button>
+                    <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
+                      <Share className="h-4 w-4 mr-2" />
+                      Share Quote
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="rate-sourcing" className="space-y-4">
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <Shield className="h-5 w-5 text-gray-600" />
-                    <span>Admin Notes</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.notes ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('notes')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleSectionUpdate('notes', () => handleStatusUpdate(quote.status))}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Notes'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('notes')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Notes
-                      </Button>
-                    )}
-                  </div>
-                </div>
+                <CardTitle className="text-lg">Rate Sourcing & Carrier Directory</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                  <Label className="text-sm font-medium text-gray-700">Internal Notes</Label>
-                  {editSections.notes ? (
-                    <Textarea
-                      value={editData.internal_notes}
-                      onChange={(e) => setEditData({...editData, internal_notes: e.target.value})}
-                      className="mt-1 border-gray-300 focus:border-gray-500"
-                      placeholder="Enter internal notes (not visible to customer)"
-                      rows={4}
-                    />
-                  ) : (
-                    <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap">
-                      {quote.internal_notes || 'No internal notes'}
-                    </p>
-                  )}
+                <div className="text-center py-8">
+                  <Clock className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                  <p className="text-gray-500 mb-2">Rate sourcing functionality</p>
+                  <p className="text-sm text-gray-400">
+                    Carrier directory and quote management will appear here
+                  </p>
                 </div>
               </CardContent>
             </Card>
-          </div>
-        </div>
+          </TabsContent>
+
+          <TabsContent value="communication" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Communication History</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <MessageCircle className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                  <p className="text-gray-500 mb-2">No communications yet</p>
+                  <p className="text-sm text-gray-400">All emails, calls, and messages will appear here</p>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="documents" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Documents & Files</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8">
+                  <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                  <p className="text-gray-500 mb-2">No documents uploaded</p>
+                  <p className="text-sm text-gray-400">
+                    Upload contracts, photos, or other files related to this quote
+                  </p>
+                  <Button variant="outline" className="mt-4 bg-transparent">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Upload Document
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </AdminLayout>
   )

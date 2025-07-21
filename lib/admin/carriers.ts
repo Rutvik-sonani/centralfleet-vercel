@@ -1,0 +1,617 @@
+import { prisma } from '@/lib/prisma'
+import { Prisma } from '@prisma/client'
+
+// Carrier interfaces matching the existing pattern
+export interface CarrierContact {
+  id: string
+  name: string
+  title: string
+  email: string
+  phone: string
+  mobile?: string
+  type: 'primary' | 'dispatch' | 'accounting' | 'emergency'
+  notes?: string
+}
+
+export interface CarrierInsurance {
+  liability: string
+  cargo: string
+  auto: string
+  expiry: string
+  company?: string
+}
+
+export interface Carrier {
+  id: string
+  name: string
+  dot_number: string
+  mc_number: string
+  business_type?: string
+  year_established?: number
+  website?: string
+  
+  // Contact & Address
+  contact_info: {
+    name: string
+    email: string
+    phone: string
+    mobile?: string
+    title?: string
+    address: string
+    city: string
+    province: string
+    postal_code: string
+    country: string
+  }
+  
+  // Additional contacts
+  contacts: CarrierContact[]
+  
+  // Performance metrics
+  rating: number
+  performance_score: number
+  total_loads: number
+  active_loads: number
+  available_capacity: number
+  on_time_rate: number
+  damage_claim_rate: number
+  avg_response_time: number
+  
+  // Equipment & Coverage
+  equipment_types: string[]
+  coverage_areas: string[]
+  capacity: number
+  specialties: string[]
+  certifications: string[]
+  
+  // Insurance & Compliance
+  insurance: CarrierInsurance
+  
+  // Financial
+  payment_terms: string
+  credit_score: string
+  rate_per_mile?: number
+  
+  // Status & Flags
+  status: 'active' | 'inactive' | 'pending' | 'suspended'
+  preferred: boolean
+  verified: boolean
+  
+  // Dates
+  joined_date: string
+  last_load_date?: string
+  created_at: string
+  updated_at: string
+  
+  // Notes
+  notes?: string
+}
+
+export interface AdminCarrierFilters {
+  status?: string
+  equipment_type?: string
+  coverage_area?: string
+  performance_level?: 'high' | 'medium' | 'low'
+  preferred?: boolean
+  verified?: boolean
+  search?: string
+  sort_by?: 'name' | 'rating' | 'performance_score' | 'total_loads' | 'last_active' | 'created_at'
+  sort_order?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+export interface CarrierStats {
+  total_carriers: number
+  active_carriers: number
+  inactive_carriers: number
+  pending_carriers: number
+  suspended_carriers: number
+  preferred_carriers: number
+  verified_carriers: number
+  avg_performance_score: number
+  total_active_loads: number
+  total_available_capacity: number
+  carriers_added_this_month: number
+}
+
+export interface CreateCarrierData {
+  // Company Information
+  name: string
+  dot_number: string
+  mc_number: string
+  business_type?: string
+  year_established?: number
+  website?: string
+  
+  // Primary Contact & Address
+  contact_name: string
+  contact_title?: string
+  contact_email: string
+  contact_phone: string
+  contact_mobile?: string
+  street_address: string
+  city: string
+  province: string
+  postal_code: string
+  country: string
+  
+  // Equipment & Coverage
+  equipment_types: string[]
+  coverage_areas: string[]
+  capacity?: number
+  specialties: string[]
+  
+  // Insurance
+  insurance_company?: string
+  liability_coverage?: string
+  cargo_coverage?: string
+  auto_coverage?: string
+  insurance_expiry: string
+  
+  // Financial
+  payment_terms: string
+  credit_score?: string
+  rate_per_mile?: number
+  
+  // Status
+  status: 'active' | 'inactive' | 'pending'
+  preferred: boolean
+  verified: boolean
+  
+  // Notes
+  notes?: string
+}
+
+export interface UpdateCarrierData extends Partial<CreateCarrierData> {
+  id: string
+}
+
+// Get all carriers with filters
+export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise<{
+  carriers: Carrier[]
+  total: number
+}> {
+  try {
+    // Build where clause for carriers table
+    const whereClause: any = {}
+    
+    if (filters.status) {
+      whereClause.status = filters.status.toUpperCase()
+    }
+    
+    if (filters.preferred !== undefined) {
+      whereClause.preferred = filters.preferred
+    }
+    
+    if (filters.verified !== undefined) {
+      whereClause.verified = filters.verified
+    }
+    
+    if (filters.equipment_type) {
+      whereClause.equipmentTypes = {
+        has: filters.equipment_type
+      }
+    }
+    
+    if (filters.coverage_area) {
+      whereClause.coverageAreas = {
+        has: filters.coverage_area
+      }
+    }
+    
+    if (filters.performance_level) {
+      if (filters.performance_level === 'high') {
+        whereClause.performanceScore = { gte: 90 }
+      } else if (filters.performance_level === 'medium') {
+        whereClause.performanceScore = { gte: 80, lt: 90 }
+      } else if (filters.performance_level === 'low') {
+        whereClause.performanceScore = { lt: 80 }
+      }
+    }
+    
+    if (filters.search) {
+      whereClause.OR = [
+        { name: { contains: filters.search, mode: 'insensitive' } },
+        { dotNumber: { contains: filters.search, mode: 'insensitive' } },
+        { mcNumber: { contains: filters.search, mode: 'insensitive' } },
+        { contactName: { contains: filters.search, mode: 'insensitive' } },
+        { contactEmail: { contains: filters.search, mode: 'insensitive' } },
+        { contactPhone: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    }
+    
+    // Build order by clause
+    const orderBy: any = {}
+    const sortBy = filters.sort_by || 'createdAt'
+    const sortOrder = filters.sort_order || 'desc'
+    
+    switch (sortBy) {
+      case 'name':
+        orderBy.name = sortOrder
+        break
+      case 'rating':
+        orderBy.rating = sortOrder
+        break
+      case 'performance_score':
+        orderBy.performanceScore = sortOrder
+        break
+      case 'total_loads':
+        orderBy.totalLoads = sortOrder
+        break
+      case 'last_active':
+        orderBy.lastLoadDate = sortOrder
+        break
+      case 'created_at':
+      case 'createdAt':
+        orderBy.createdAt = sortOrder
+        break
+      default:
+        orderBy.createdAt = sortOrder
+    }
+    
+    // Get total count
+    const total = await prisma.carrier.count({ where: whereClause })
+    
+    // Get carriers with pagination
+    const carriers = await prisma.carrier.findMany({
+      where: whereClause,
+      orderBy,
+      take: filters.limit,
+      skip: filters.offset
+    })
+    
+    // Transform to frontend format
+    const transformedCarriers = carriers.map(transformCarrierToFrontend)
+    
+    return { carriers: transformedCarriers, total }
+  } catch (error) {
+    console.error('Error getting all carriers:', error)
+    return { carriers: [], total: 0 }
+  }
+}
+
+// Get carrier by ID
+export async function getCarrierById(carrierId: string): Promise<Carrier | null> {
+  try {
+    const carrier = await prisma.carrier.findUnique({
+      where: { id: carrierId }
+    })
+    
+    if (!carrier) {
+      return null
+    }
+    
+    return transformCarrierToFrontend(carrier)
+  } catch (error) {
+    console.error('Error getting carrier by ID:', error)
+    return null
+  }
+}
+
+// Create new carrier
+export async function createCarrier(data: CreateCarrierData): Promise<Carrier | null> {
+  try {
+    const carrierData = {
+      id: `CAR-${Date.now()}`, // Generate unique ID
+      name: data.name,
+      dotNumber: data.dot_number,
+      mcNumber: data.mc_number,
+      businessType: data.business_type,
+      yearEstablished: data.year_established,
+      website: data.website,
+      
+      // Contact information
+      contactName: data.contact_name,
+      contactTitle: data.contact_title,
+      contactEmail: data.contact_email,
+      contactPhone: data.contact_phone,
+      contactMobile: data.contact_mobile,
+      streetAddress: data.street_address,
+      city: data.city,
+      province: data.province,
+      postalCode: data.postal_code,
+      country: data.country,
+      
+      // Equipment & Coverage (stored as JSON arrays)
+      equipmentTypes: data.equipment_types,
+      coverageAreas: data.coverage_areas,
+      capacity: data.capacity || 0,
+      specialties: data.specialties,
+      
+      // Insurance
+      insuranceCompany: data.insurance_company,
+      liabilityCoverage: data.liability_coverage,
+      cargoCoverage: data.cargo_coverage,
+      autoCoverage: data.auto_coverage,
+      insuranceExpiry: new Date(data.insurance_expiry),
+      
+      // Financial
+      paymentTerms: data.payment_terms,
+      creditScore: data.credit_score,
+      ratePerMile: data.rate_per_mile,
+      
+      // Status & flags
+      status: data.status.toUpperCase(),
+      preferred: data.preferred,
+      verified: data.verified,
+      
+      // Initial metrics (will be updated by system)
+      rating: 0,
+      performanceScore: 0,
+      totalLoads: 0,
+      activeLoads: 0,
+      availableCapacity: data.capacity || 0,
+      onTimeRate: 0,
+      damageClaimRate: 0,
+      avgResponseTime: 0,
+      certifications: ['DOT Compliant'], // Default certification
+      
+      // Notes
+      notes: data.notes,
+      
+      // Dates
+      joinedDate: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }
+    
+    const newCarrier = await prisma.carrier.create({
+      data: carrierData
+    })
+    
+    return transformCarrierToFrontend(newCarrier)
+  } catch (error) {
+    console.error('Error creating carrier:', error)
+    console.error('Error details:', {
+      message: error.message,
+      stack: error.stack,
+      data: data
+    })
+    return null
+  }
+}
+
+// Update carrier
+export async function updateCarrier(carrierId: string, data: Partial<UpdateCarrierData>): Promise<Carrier | null> {
+  try {
+    const updateData: any = {
+      updatedAt: new Date()
+    }
+    
+    // Map frontend fields to database fields
+    if (data.name !== undefined) updateData.name = data.name
+    if (data.dot_number !== undefined) updateData.dotNumber = data.dot_number
+    if (data.mc_number !== undefined) updateData.mcNumber = data.mc_number
+    if (data.business_type !== undefined) updateData.businessType = data.business_type
+    if (data.year_established !== undefined) updateData.yearEstablished = data.year_established
+    if (data.website !== undefined) updateData.website = data.website
+    if (data.contact_name !== undefined) updateData.contactName = data.contact_name
+    if (data.contact_title !== undefined) updateData.contactTitle = data.contact_title
+    if (data.contact_email !== undefined) updateData.contactEmail = data.contact_email
+    if (data.contact_phone !== undefined) updateData.contactPhone = data.contact_phone
+    if (data.contact_mobile !== undefined) updateData.contactMobile = data.contact_mobile
+    if (data.street_address !== undefined) updateData.streetAddress = data.street_address
+    if (data.city !== undefined) updateData.city = data.city
+    if (data.province !== undefined) updateData.province = data.province
+    if (data.postal_code !== undefined) updateData.postalCode = data.postal_code
+    if (data.country !== undefined) updateData.country = data.country
+    if (data.equipment_types !== undefined) updateData.equipmentTypes = data.equipment_types
+    if (data.coverage_areas !== undefined) updateData.coverageAreas = data.coverage_areas
+    if (data.capacity !== undefined) updateData.capacity = data.capacity
+    if (data.specialties !== undefined) updateData.specialties = data.specialties
+    if (data.insurance_company !== undefined) updateData.insuranceCompany = data.insurance_company
+    if (data.liability_coverage !== undefined) updateData.liabilityCoverage = data.liability_coverage
+    if (data.cargo_coverage !== undefined) updateData.cargoCoverage = data.cargo_coverage
+    if (data.auto_coverage !== undefined) updateData.autoCoverage = data.auto_coverage
+    if (data.insurance_expiry !== undefined) updateData.insuranceExpiry = new Date(data.insurance_expiry)
+    if (data.payment_terms !== undefined) updateData.paymentTerms = data.payment_terms
+    if (data.credit_score !== undefined) updateData.creditScore = data.credit_score
+    if (data.rate_per_mile !== undefined) updateData.ratePerMile = data.rate_per_mile
+    if (data.status !== undefined) updateData.status = data.status.toUpperCase()
+    if (data.preferred !== undefined) updateData.preferred = data.preferred
+    if (data.verified !== undefined) updateData.verified = data.verified
+    if (data.notes !== undefined) updateData.notes = data.notes
+    
+    const updatedCarrier = await prisma.carrier.update({
+      where: { id: carrierId },
+      data: updateData
+    })
+    
+    return transformCarrierToFrontend(updatedCarrier)
+  } catch (error) {
+    console.error('Error updating carrier:', error)
+    return null
+  }
+}
+
+// Delete carrier
+export async function deleteCarrier(carrierId: string): Promise<boolean> {
+  try {
+    await prisma.carrier.delete({
+      where: { id: carrierId }
+    })
+    
+    return true
+  } catch (error) {
+    console.error('Error deleting carrier:', error)
+    return false
+  }
+}
+
+// Get carrier statistics
+export async function getCarrierStats(): Promise<CarrierStats> {
+  try {
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+    
+    const [
+      totalCarriers,
+      activeCarriers,
+      inactiveCarriers,
+      pendingCarriers,
+      suspendedCarriers,
+      preferredCarriers,
+      verifiedCarriers,
+      carriersThisMonth,
+      performanceData,
+      loadData
+    ] = await Promise.all([
+      prisma.carrier.count(),
+      prisma.carrier.count({ where: { status: 'ACTIVE' } }),
+      prisma.carrier.count({ where: { status: 'INACTIVE' } }),
+      prisma.carrier.count({ where: { status: 'PENDING' } }),
+      prisma.carrier.count({ where: { status: 'SUSPENDED' } }),
+      prisma.carrier.count({ where: { preferred: true } }),
+      prisma.carrier.count({ where: { verified: true } }),
+      prisma.carrier.count({
+        where: {
+          createdAt: { gte: startOfMonth }
+        }
+      }),
+      prisma.carrier.aggregate({
+        _avg: {
+          performanceScore: true
+        }
+      }),
+      prisma.carrier.aggregate({
+        _sum: {
+          activeLoads: true,
+          availableCapacity: true
+        }
+      })
+    ])
+    
+    return {
+      total_carriers: totalCarriers,
+      active_carriers: activeCarriers,
+      inactive_carriers: inactiveCarriers,
+      pending_carriers: pendingCarriers,
+      suspended_carriers: suspendedCarriers,
+      preferred_carriers: preferredCarriers,
+      verified_carriers: verifiedCarriers,
+      avg_performance_score: Math.round(performanceData._avg.performanceScore || 0),
+      total_active_loads: loadData._sum.activeLoads || 0,
+      total_available_capacity: loadData._sum.availableCapacity || 0,
+      carriers_added_this_month: carriersThisMonth
+    }
+  } catch (error) {
+    console.error('Error getting carrier stats:', error)
+    return {
+      total_carriers: 0,
+      active_carriers: 0,
+      inactive_carriers: 0,
+      pending_carriers: 0,
+      suspended_carriers: 0,
+      preferred_carriers: 0,
+      verified_carriers: 0,
+      avg_performance_score: 0,
+      total_active_loads: 0,
+      total_available_capacity: 0,
+      carriers_added_this_month: 0
+    }
+  }
+}
+
+// Bulk update carrier status
+export async function bulkUpdateCarrierStatus(
+  carrierIds: string[],
+  status: 'active' | 'inactive' | 'pending' | 'suspended'
+): Promise<number> {
+  if (carrierIds.length === 0) return 0
+  
+  try {
+    const result = await prisma.carrier.updateMany({
+      where: {
+        id: { in: carrierIds }
+      },
+      data: {
+        status: status.toUpperCase(),
+        updated_at: new Date()
+      }
+    })
+    
+    return result.count
+  } catch (error) {
+    console.error('Error bulk updating carriers:', error)
+    return 0
+  }
+}
+
+// Helper function to transform database carrier to frontend format
+function transformCarrierToFrontend(carrier: any): Carrier {
+  return {
+    id: carrier.id,
+    name: carrier.name,
+    dot_number: carrier.dotNumber,
+    mc_number: carrier.mcNumber,
+    business_type: carrier.businessType,
+    year_established: carrier.yearEstablished,
+    website: carrier.website,
+    
+    contact_info: {
+      name: carrier.contactName,
+      email: carrier.contactEmail,
+      phone: carrier.contactPhone,
+      mobile: carrier.contactMobile,
+      title: carrier.contactTitle,
+      address: `${carrier.streetAddress}, ${carrier.city}, ${carrier.province} ${carrier.postalCode}`,
+      city: carrier.city,
+      province: carrier.province,
+      postal_code: carrier.postalCode,
+      country: carrier.country
+    },
+    
+    // For now, just include primary contact in contacts array
+    // This can be expanded to support multiple contacts in the future
+    contacts: [{
+      id: '1',
+      name: carrier.contactName,
+      title: carrier.contactTitle || 'Primary Contact',
+      email: carrier.contactEmail,
+      phone: carrier.contactPhone,
+      mobile: carrier.contactMobile,
+      type: 'primary',
+      notes: ''
+    }],
+    
+    rating: carrier.rating || 0,
+    performance_score: carrier.performanceScore || 0,
+    total_loads: carrier.totalLoads || 0,
+    active_loads: carrier.activeLoads || 0,
+    available_capacity: carrier.availableCapacity || 0,
+    on_time_rate: carrier.onTimeRate || 0,
+    damage_claim_rate: carrier.damageClaimRate || 0,
+    avg_response_time: carrier.avgResponseTime || 0,
+    
+    equipment_types: carrier.equipmentTypes || [],
+    coverage_areas: carrier.coverageAreas || [],
+    capacity: carrier.capacity || 0,
+    specialties: carrier.specialties || [],
+    certifications: carrier.certifications || ['DOT Compliant'],
+    
+    insurance: {
+      liability: carrier.liabilityCoverage || '',
+      cargo: carrier.cargoCoverage || '',
+      auto: carrier.autoCoverage || '',
+      expiry: carrier.insuranceExpiry ? carrier.insuranceExpiry.toISOString().split('T')[0] : '',
+      company: carrier.insuranceCompany
+    },
+    
+    payment_terms: carrier.paymentTerms,
+    credit_score: carrier.creditScore || '',
+    rate_per_mile: carrier.ratePerMile,
+    
+    status: carrier.status.toLowerCase() as any,
+    preferred: carrier.preferred || false,
+    verified: carrier.verified || false,
+    
+    joined_date: carrier.joinedDate ? carrier.joinedDate.toISOString().split('T')[0] : '',
+    last_load_date: carrier.lastLoadDate ? carrier.lastLoadDate.toISOString().split('T')[0] : undefined,
+    created_at: carrier.createdAt.toISOString(),
+    updated_at: carrier.updatedAt.toISOString(),
+    
+    notes: carrier.notes
+  }
+}

@@ -291,3 +291,168 @@ enum NotificationType {
   SYSTEM       @map("system")
   REMINDER     @map("reminder")
 }
+
+model Carrier {
+  id                      String        @id @db.VarChar(20)
+  name                    String        @db.VarChar(255)
+  dotNumber               String        @unique @map("dot_number") @db.VarChar(20)
+  mcNumber                String        @unique @map("mc_number") @db.VarChar(20)
+  businessType            String?       @map("business_type") @db.VarChar(100)
+  yearEstablished         Int?          @map("year_established")
+  website                 String?       @db.VarChar(500)
+  
+  // Primary Contact Information
+  contactName             String        @map("contact_name") @db.VarChar(255)
+  contactTitle            String?       @map("contact_title") @db.VarChar(100)
+  contactEmail            String        @map("contact_email") @db.VarChar(255)
+  contactPhone            String        @map("contact_phone") @db.VarChar(50)
+  contactMobile           String?       @map("contact_mobile") @db.VarChar(50)
+  
+  // Address Information
+  streetAddress           String        @map("street_address") @db.VarChar(500)
+  city                    String        @db.VarChar(100)
+  province                String        @db.VarChar(100)
+  postalCode              String        @map("postal_code") @db.VarChar(20)
+  country                 String        @default("Canada") @db.VarChar(100)
+  
+  // Equipment and Coverage (stored as JSON arrays)
+  equipmentTypes          String[]      @map("equipment_types")
+  coverageAreas           String[]      @map("coverage_areas")
+  specialties             String[]      @default([])
+  certifications          String[]      @default(["DOT Compliant"])
+  capacity                Int           @default(0)
+  
+  // Insurance Information
+  insuranceCompany        String?       @map("insurance_company") @db.VarChar(255)
+  liabilityCoverage       String?       @map("liability_coverage") @db.VarChar(100)
+  cargoCoverage           String?       @map("cargo_coverage") @db.VarChar(100)
+  autoCoverage            String?       @map("auto_coverage") @db.VarChar(100)
+  insuranceExpiry         DateTime      @map("insurance_expiry") @db.Date
+  
+  // Financial Information
+  paymentTerms            String        @map("payment_terms") @db.VarChar(50)
+  creditScore             String?       @map("credit_score") @db.VarChar(10)
+  ratePerMile             Decimal?      @map("rate_per_mile") @db.Decimal(8, 2)
+  
+  // Performance Metrics
+  rating                  Decimal       @default(0) @db.Decimal(3, 2)
+  performanceScore        Int           @map("performance_score") @default(0)
+  totalLoads              Int           @map("total_loads") @default(0)
+  activeLoads             Int           @map("active_loads") @default(0)
+  availableCapacity       Int           @map("available_capacity") @default(0)
+  onTimeRate              Decimal       @map("on_time_rate") @default(0) @db.Decimal(5, 2)
+  damageClaimRate         Decimal       @map("damage_claim_rate") @default(0) @db.Decimal(5, 2)
+  avgResponseTime         Decimal       @map("avg_response_time") @default(0) @db.Decimal(5, 2)
+  
+  // Status and Flags
+  status                  CarrierStatus @default(PENDING)
+  preferred               Boolean       @default(false)
+  verified                Boolean       @default(false)
+  
+  // Important Dates
+  joinedDate              DateTime      @map("joined_date") @db.Date
+  lastLoadDate            DateTime?     @map("last_load_date") @db.Date
+  
+  // Notes
+  notes                   String?       @db.Text
+  
+  // Timestamps
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  contacts                CarrierContact[]
+
+  @@index([dotNumber])
+  @@index([mcNumber])
+  @@index([status])
+  @@index([preferred])
+  @@index([verified])
+  @@index([province])
+  @@index([createdAt])
+  @@map("carriers")
+}
+
+enum CarrierStatus {
+  ACTIVE      @map("active")
+  INACTIVE    @map("inactive")
+  PENDING     @map("pending")
+  SUSPENDED   @map("suspended")
+}
+
+model CarrierContact {
+  id                      String            @id @default(cuid()) @db.VarChar(30)
+  carrierId               String            @map("carrier_id") @db.VarChar(20)
+  
+  // Contact Information
+  name                    String            @db.VarChar(255)
+  title                   String            @db.VarChar(100)
+  email                   String            @db.VarChar(255)
+  phone                   String?           @db.VarChar(50)
+  mobile                  String?           @db.VarChar(50)
+  
+  // Contact Type and Status
+  type                    ContactType       @default(SECONDARY)
+  status                  ContactStatus     @default(ACTIVE)
+  isPrimary               Boolean           @map("is_primary") @default(false)
+  
+  // Communication Preferences
+  preferredContact        PreferredContact  @map("preferred_contact") @default(EMAIL)
+  timeZone                String?           @map("time_zone") @db.VarChar(50)
+  businessHours           String?           @map("business_hours") @db.VarChar(100)
+  
+  // Additional Information
+  department              String?           @db.VarChar(100)
+  notes                   String?           @db.Text
+  emergencyContact        Boolean           @map("emergency_contact") @default(false)
+  
+  // Activity Tracking
+  lastContactedAt         DateTime?         @map("last_contacted_at")
+  lastResponseAt          DateTime?         @map("last_response_at")
+  totalContacts           Int               @map("total_contacts") @default(0)
+  avgResponseTime         Decimal?          @map("avg_response_time") @db.Decimal(8, 2) // in hours
+  
+  // Timestamps
+  createdAt               DateTime          @default(now()) @map("created_at")
+  updatedAt               DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  carrier                 Carrier           @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+
+  @@unique([carrierId, email], name: "unique_carrier_email")
+  @@index([carrierId])
+  @@index([type])
+  @@index([status])
+  @@index([isPrimary])
+  @@index([email])
+  @@index([createdAt])
+  @@map("carrier_contacts")
+}
+
+enum ContactType {
+  PRIMARY     @map("primary")
+  SECONDARY   @map("secondary")
+  DISPATCH    @map("dispatch")
+  ACCOUNTING  @map("accounting")
+  OPERATIONS  @map("operations")
+  SALES       @map("sales")
+  DRIVER      @map("driver")
+  MANAGER     @map("manager")
+  OWNER       @map("owner")
+  SAFETY      @map("safety")
+  MAINTENANCE @map("maintenance")
+  CUSTOMER_SERVICE @map("customer_service")
+}
+
+enum ContactStatus {
+  ACTIVE      @map("active")
+  INACTIVE    @map("inactive")
+  SUSPENDED   @map("suspended")
+}
+
+enum PreferredContact {
+  EMAIL       @map("email")
+  PHONE       @map("phone")
+  MOBILE      @map("mobile")
+  SMS         @map("sms")
+}

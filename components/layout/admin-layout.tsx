@@ -1,243 +1,463 @@
 "use client"
 
-import React, { useState } from 'react'
+import type React from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
-  FileText,
-  Settings,
-  Users,
+  Truck,
+  LayoutDashboard,
   Package,
+  FileText,
+  Users,
+  CreditCard,
   BarChart3,
-  Bell,
-  Search,
+  Settings,
+  User,
+  Phone,
+  LogOut,
   Menu,
   X,
-  Shield,
-  DollarSign,
-  Truck,
-  ClipboardList,
-  UserCheck,
-  TrendingUp,
-  AlertTriangle,
-  ChevronRight,
-  Receipt,
+  ChevronDown,
+  Search,
+  Bell,
+  HelpCircle,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useAuth } from "@/contexts/auth-context"
+import ProtectedRoute from "@/components/auth/protected-route"
 
 interface AdminLayoutProps {
   children: React.ReactNode
   currentPage?: string
 }
 
-export default function AdminLayout({ children, currentPage }: AdminLayoutProps) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+export default function AdminLayout({ children, currentPage = "dashboard" }: AdminLayoutProps) {
+  const { user, logout } = useAuth()
   const pathname = usePathname()
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
 
-  const adminNavItems = [
+  // Admin navigation structure
+  const navigation = [
     {
       name: "Dashboard",
       href: "/admin",
-      icon: BarChart3,
-      description: "Overview & Analytics"
+      icon: LayoutDashboard,
+      id: "dashboard",
     },
     {
-      name: "Quotes Management",
-      href: "/admin/quotes",
-      icon: FileText,
-      description: "Manage all quotes",
-      badge: "12" // Could be dynamic
-    },
-    {
-      name: "Orders Management", 
+      name: "Orders",
       href: "/admin/orders",
       icon: Package,
-      description: "Track all orders"
+      id: "orders",
+      count: 24,
     },
     {
-      name: "Invoice Management",
-      href: "/admin/invoices",
-      icon: Receipt,
-      description: "Manage billing & payments"
+      name: "Quotes",
+      href: "/admin/quotes",
+      icon: FileText,
+      id: "quotes",
+      count: 12,
     },
     {
-      name: "Users Management",
-      href: "/admin/users",
-      icon: Users,
-      description: "Manage customers"
-    },
-    {
-      name: "Carriers Management",
+      name: "Carriers",
       href: "/admin/carriers",
       icon: Truck,
-      description: "Manage carriers"
+      id: "carriers",
+      count: 156,
     },
     {
-      name: "Reports",
-      href: "/admin/reports",
-      icon: TrendingUp,
-      description: "Analytics & Reports"
+      name: "Customers",
+      href: "/admin/customers",
+      icon: Users,
+      id: "customers",
+      count: 89,
     },
     {
-      name: "Settings",
-      href: "/admin/settings",
-      icon: Settings,
-      description: "System settings"
-    }
+      name: "Finance",
+      href: "/admin/finance",
+      icon: CreditCard,
+      id: "finance",
+      count: 8,
+    },
+    {
+      name: "Analytics",
+      href: "/admin/analytics",
+      icon: BarChart3,
+      id: "analytics",
+    },
   ]
 
-  const quickStats = [
-    { label: "Pending Quotes", value: "8", icon: ClipboardList, color: "text-orange-600 bg-orange-100" },
-    { label: "Active Orders", value: "24", icon: Package, color: "text-blue-600 bg-blue-100" },
-    { label: "Revenue", value: "$45.2K", icon: DollarSign, color: "text-green-600 bg-green-100" },
-    { label: "Alerts", value: "3", icon: AlertTriangle, color: "text-red-600 bg-red-100" }
-  ]
+  // Handle responsive sidebar state
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setIsMobileSidebarOpen(false)
+      }
+    }
+
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element
+      if (!target.closest('[data-user-menu]')) {
+        setIsUserMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('click', handleClickOutside)
+    return () => document.removeEventListener('click', handleClickOutside)
+  }, [])
+
+  const handleLogout = () => {
+    if (confirm("Are you sure you want to log out?")) {
+      logout()
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Admin Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center space-x-4">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
-            
-            <div className="flex items-center space-x-3">
-              <div className="h-8 w-8 bg-red-600 rounded-lg flex items-center justify-center">
-                <Shield className="h-5 w-5 text-white" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-gray-900">Admin Panel</h1>
-                <p className="text-xs text-gray-500">Central Fleet Management</p>
-              </div>
-            </div>
-          </div>
+    <ProtectedRoute>
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50 flex">
 
-          {/* Quick Stats */}
-          <div className="hidden md:flex items-center space-x-6">
-            {quickStats.map((stat) => {
-              const Icon = stat.icon
-              return (
-                <div key={stat.label} className="flex items-center space-x-2">
-                  <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${stat.color}`}>
-                    <Icon className="h-4 w-4" />
+        {/* Desktop Sidebar */}
+        <div
+          className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 transition-all duration-300 ease-out ${
+            isSidebarOpen ? "lg:w-72" : "lg:w-20"
+          }`}
+        >
+          <div className="flex flex-col flex-grow bg-white/95 backdrop-blur-xl border-r border-gray-200/60 shadow-2xl shadow-slate-200/50">
+            {/* Logo Section */}
+            <div
+              className={`flex items-center flex-shrink-0 px-6 py-8 transition-all duration-300 ${!isSidebarOpen ? "px-4" : ""}`}
+            >
+              <div className="relative">
+                <div
+                  className={`bg-gradient-to-br from-blue-600 to-blue-700 p-3 rounded-xl shadow-lg shadow-blue-600/25 transition-all duration-300 ${!isSidebarOpen ? "p-2" : ""}`}
+                >
+                  <Truck
+                    className={`text-white transition-all duration-300 ${!isSidebarOpen ? "h-5 w-5" : "h-6 w-6"}`}
+                  />
+                </div>
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-gradient-to-br from-emerald-400 to-green-500 rounded-full border-2 border-white shadow-lg animate-pulse"></div>
+              </div>
+              {isSidebarOpen && (
+                <div className="ml-4 transition-all duration-300">
+                  <h1 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">Central Fleet</h1>
+                  <p className="text-sm text-gray-500 font-medium">Admin Portal</p>
+                </div>
+              )}
+            </div>
+
+            {/* Navigation */}
+            <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
+              {navigation.map((item) => {
+                const Icon = item.icon
+                const isActive = currentPage === item.id
+                return (
+                  <div key={item.name} className="relative group">
+                    <Link
+                      href={item.href}
+                      className={`group flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all duration-300 relative ${
+                        isActive
+                          ? "bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 shadow-lg shadow-blue-100/50 border border-blue-100/50"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 hover:shadow-md hover:shadow-gray-100/50"
+                      } ${!isSidebarOpen ? "justify-center" : ""}`}
+                    >
+                      <div className="relative">
+                        <Icon
+                          className={`flex-shrink-0 h-5 w-5 transition-all duration-300 ${
+                            isActive ? "text-blue-600 scale-110" : "text-gray-400 group-hover:text-gray-600 group-hover:scale-105"
+                          }`}
+                        />
+                        {!isSidebarOpen && item.count && (
+                          <span className="absolute -top-2 -right-2 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-gradient-to-r from-red-500 to-red-600 rounded-full min-w-[18px] h-[18px] shadow-lg shadow-red-500/30 animate-pulse">
+                            {item.count}
+                          </span>
+                        )}
+                      </div>
+                      {isSidebarOpen && (
+                        <div className="ml-4 flex-1 flex items-center justify-between">
+                          <span>{item.name}</span>
+                          {item.count && (
+                            <span
+                              className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 shadow-sm ${
+                                isActive ? "bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 shadow-blue-200/50" : "bg-gradient-to-r from-gray-100 to-slate-100 text-gray-600 shadow-gray-200/50"
+                              }`}
+                            >
+                              {item.count}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </Link>
+
+                    {/* Tooltip for collapsed state */}
+                    {!isSidebarOpen && (
+                      <div className="absolute left-full ml-4 px-3 py-2 bg-gray-900/95 backdrop-blur-sm text-white text-sm rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-2xl shadow-gray-900/50">
+                        <div className="font-medium">{item.name}</div>
+                        {item.count && <div className="text-xs text-gray-300 mt-0.5">{item.count} items</div>}
+                        <div className="absolute top-1/2 -left-1 transform -translate-y-1/2 w-2 h-2 bg-gray-900/95 rotate-45"></div>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">{stat.value}</p>
-                    <p className="text-xs text-gray-500">{stat.label}</p>
+                )
+              })}
+            </nav>
+
+            {/* Bottom Section */}
+            <div className="flex-shrink-0 p-4 space-y-2">
+              <div className="relative group">
+                <Link
+                  href="/admin/settings"
+                  className={`group flex items-center px-4 py-3 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 hover:shadow-md hover:shadow-gray-100/50 rounded-xl transition-all duration-300 ${!isSidebarOpen ? "justify-center" : ""}`}
+                >
+                  <Settings className="flex-shrink-0 h-5 w-5 text-gray-400 group-hover:text-gray-600 group-hover:scale-105 transition-all duration-300" />
+                  {isSidebarOpen && <span className="ml-4">Settings</span>}
+                </Link>
+                {!isSidebarOpen && (
+                  <div className="absolute left-full ml-4 px-3 py-2 bg-gray-900/95 backdrop-blur-sm text-white text-sm rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-2xl shadow-gray-900/50">
+                    Settings
+                    <div className="absolute top-1/2 -left-1 transform -translate-y-1/2 w-2 h-2 bg-gray-900/95 rotate-45"></div>
+                  </div>
+                )}
+              </div>
+
+              <div className="relative group">
+                <Link
+                  href="/admin/help"
+                  className={`group flex items-center px-4 py-3 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 hover:shadow-md hover:shadow-gray-100/50 rounded-xl transition-all duration-300 ${!isSidebarOpen ? "justify-center" : ""}`}
+                >
+                  <HelpCircle className="flex-shrink-0 h-5 w-5 text-gray-400 group-hover:text-gray-600 group-hover:scale-105 transition-all duration-300" />
+                  {isSidebarOpen && <span className="ml-4">Help & Support</span>}
+                </Link>
+                {!isSidebarOpen && (
+                  <div className="absolute left-full ml-4 px-3 py-2 bg-gray-900/95 backdrop-blur-sm text-white text-sm rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-2xl shadow-gray-900/50">
+                    Help & Support
+                    <div className="absolute top-1/2 -left-1 transform -translate-y-1/2 w-2 h-2 bg-gray-900/95 rotate-45"></div>
+                  </div>
+                )}
+              </div>
+
+              {/* Collapse Button */}
+              <div className="pt-3 border-t border-gray-200">
+                <button
+                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  className="w-full flex items-center justify-center px-3 py-2 text-xs font-medium text-gray-400 hover:text-gray-600 rounded-lg transition-colors duration-200"
+                >
+                  <div className="flex items-center space-x-1">
+                    <div className="w-1 h-1 bg-current rounded-full"></div>
+                    <div className="w-1 h-1 bg-current rounded-full"></div>
+                    <div className="w-1 h-1 bg-current rounded-full"></div>
+                  </div>
+                </button>
+              </div>
+
+              {/* Contact Info */}
+              {isSidebarOpen && (
+                <div className="bg-gradient-to-r from-emerald-50 to-green-50 rounded-xl p-4 mt-3 transition-all duration-300 border border-green-100/50 shadow-sm shadow-green-100/50">
+                  <div className="flex items-center">
+                    <div className="bg-gradient-to-br from-green-100 to-emerald-100 p-2 rounded-xl mr-3 shadow-sm">
+                      <Phone className="h-4 w-4 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500 font-medium">24/7 Support</p>
+                      <p className="text-sm font-bold text-gray-900">(514) 556-3597</p>
+                    </div>
                   </div>
                 </div>
-              )
-            })}
-          </div>
-
-          {/* User Menu */}
-          <div className="flex items-center space-x-3">
-            <Button variant="ghost" size="sm">
-              <Bell className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center space-x-2">
-              <div className="h-8 w-8 bg-blue-600 rounded-full flex items-center justify-center">
-                <UserCheck className="h-4 w-4 text-white" />
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-sm font-medium text-gray-900">Admin User</p>
-                <p className="text-xs text-gray-500">Administrator</p>
-              </div>
+              )}
             </div>
           </div>
         </div>
-      </header>
 
-      <div className="flex">
-        {/* Sidebar */}
-        <aside className={`
-          fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-gray-200 transform transition-transform duration-300 ease-in-out lg:translate-x-0
-          ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-        `}>
-          <div className="flex flex-col h-full pt-16">
-            {/* Navigation */}
-            <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-              <div className="mb-6">
-                <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                  Administration
-                </h2>
-                
-                {adminNavItems.map((item) => {
-                  const Icon = item.icon
-                  const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href))
-                  
-                  return (
-                    <Link
-                      key={item.name}
-                      href={item.href}
-                      className={`
-                        flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors
-                        ${isActive 
-                          ? 'bg-blue-50 text-blue-700 border-l-4 border-blue-700' 
-                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                        }
-                      `}
-                    >
-                      <div className="flex items-center space-x-3">
-                        <Icon className="h-5 w-5" />
-                        <div>
-                          <p className="font-medium">{item.name}</p>
-                          <p className="text-xs text-gray-500">{item.description}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center space-x-2">
-                        {item.badge && (
-                          <Badge variant="secondary" className="text-xs">
-                            {item.badge}
-                          </Badge>
-                        )}
-                        <ChevronRight className="h-4 w-4" />
-                      </div>
-                    </Link>
-                  )
-                })}
+        {/* Mobile Sidebar Overlay */}
+        {isMobileSidebarOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex">
+            <div className="fixed inset-0 bg-gray-900/50" onClick={() => setIsMobileSidebarOpen(false)} />
+            <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white/95 backdrop-blur-xl shadow-2xl shadow-slate-200/50">
+              <div className="absolute top-0 right-0 -mr-12 pt-4">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsMobileSidebarOpen(false)}
+                  className="ml-1 flex items-center justify-center h-10 w-10 rounded-full"
+                >
+                  <X className="h-5 w-5 text-white" />
+                </Button>
               </div>
-            </nav>
 
-            {/* Admin Info */}
-            <div className="p-4 border-t border-gray-200">
-              <div className="bg-blue-50 rounded-lg p-3">
-                <div className="flex items-center space-x-2 mb-2">
-                  <Shield className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm font-medium text-blue-900">Admin Mode</span>
+              {/* Mobile content */}
+              <div className="flex-1 overflow-y-auto">
+                {/* Mobile Logo */}
+                <div className="flex items-center px-6 py-8 border-b border-gray-200">
+                  <div className="relative">
+                    <div className="bg-blue-600 p-3 rounded-lg shadow-sm">
+                      <Truck className="h-6 w-6 text-white" />
+                    </div>
+                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-sm"></div>
+                  </div>
+                  <div className="ml-4">
+                    <h1 className="text-xl font-bold text-gray-900">Central Fleet</h1>
+                    <p className="text-sm text-gray-500">Admin Portal</p>
+                  </div>
                 </div>
-                <p className="text-xs text-blue-700">
-                  You have full administrative access to manage the system.
-                </p>
+
+                {/* Mobile Navigation */}
+                <nav className="px-4 py-6 space-y-2">
+                  {navigation.map((item) => {
+                    const Icon = item.icon
+                    const isActive = currentPage === item.id
+                    return (
+                      <Link
+                        key={item.name}
+                        href={item.href}
+                        className={`group flex items-center px-4 py-3 text-base font-medium rounded-xl transition-all duration-300 ${
+                          isActive
+                            ? "bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 shadow-lg shadow-blue-100/50 border border-blue-100/50"
+                            : "text-gray-600 hover:text-gray-900 hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 hover:shadow-md hover:shadow-gray-100/50"
+                        }`}
+                        onClick={() => setIsMobileSidebarOpen(false)}
+                      >
+                        <Icon
+                          className={`mr-4 flex-shrink-0 h-5 w-5 transition-all duration-300 ${
+                            isActive ? "text-blue-600 scale-110" : "text-gray-400 group-hover:text-gray-600 group-hover:scale-105"
+                          }`}
+                        />
+                        <div className="flex-1 flex items-center justify-between">
+                          <span>{item.name}</span>
+                          {item.count && (
+                            <span
+                              className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 shadow-sm ${
+                                isActive ? "bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 shadow-blue-200/50" : "bg-gradient-to-r from-gray-100 to-slate-100 text-gray-600 shadow-gray-200/50"
+                              }`}
+                            >
+                              {item.count}
+                            </span>
+                          )}
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </nav>
               </div>
             </div>
           </div>
-        </aside>
-
-        {/* Sidebar Overlay */}
-        {isSidebarOpen && (
-          <div
-            className="fixed inset-0 z-20 bg-black bg-opacity-50 lg:hidden"
-            onClick={() => setIsSidebarOpen(false)}
-          />
         )}
 
-        {/* Main Content */}
-        <main className="flex-1 lg:ml-64">
-          <div className="p-6">
-            {children}
-          </div>
-        </main>
+        {/* Main Content Area */}
+        <div
+          className={`flex-1 flex flex-col transition-all duration-300 ease-out ${isSidebarOpen ? "lg:ml-72" : "lg:ml-20"}`}
+        >
+          {/* Top Header */}
+          <header className="bg-white/95 backdrop-blur-xl border-b border-gray-200/60 shadow-lg shadow-slate-200/50">
+            <div className="px-6 py-4 lg:px-8">
+              <div className="flex justify-between items-center">
+                {/* Mobile menu button */}
+                <div className="flex items-center lg:hidden">
+                  <Button variant="ghost" size="sm" onClick={() => setIsMobileSidebarOpen(true)}>
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </div>
+
+                {/* Search Bar */}
+                <div className="flex-1 max-w-2xl mx-4 lg:mx-0">
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                      <Search className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search orders, quotes, carriers, customers..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="block w-full pl-12 pr-4 py-3 border border-gray-300/60 rounded-xl bg-gradient-to-r from-gray-50 to-slate-50 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-lg focus:shadow-blue-100/50 transition-all duration-300"
+                    />
+                    {searchQuery && (
+                      <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
+                        <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Header Actions */}
+                <div className="flex items-center space-x-3">
+                  {/* Notifications */}
+                  <Button variant="ghost" size="sm" className="relative hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 hover:shadow-md hover:shadow-gray-100/50 rounded-xl transition-all duration-300">
+                    <Bell className="h-5 w-5 text-gray-600 transition-all duration-300 hover:scale-105" />
+                    <span className="absolute -top-1 -right-1 h-3 w-3 bg-gradient-to-r from-red-500 to-red-600 rounded-full shadow-lg shadow-red-500/30 animate-pulse"></span>
+                  </Button>
+
+                  {/* User Menu */}
+                  <div className="relative" data-user-menu>
+                    <button
+                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                      className="flex items-center space-x-3 text-sm bg-white/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 p-2 hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 hover:shadow-md hover:shadow-gray-100/50 transition-all duration-300 border border-gray-200/60"
+                    >
+                      <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl flex items-center justify-center shadow-md shadow-blue-600/25">
+                        <span className="text-white font-bold text-sm">
+                          {user?.firstName?.[0] || 'A'}
+                          {user?.lastName?.[0] || 'U'}
+                        </span>
+                      </div>
+                      <div className="hidden sm:block text-left">
+                        <p className="text-sm font-medium text-gray-900">
+                          {user?.firstName || 'Admin'} {user?.lastName || 'User'}
+                        </p>
+                        <p className="text-xs text-gray-500">Operations Manager</p>
+                      </div>
+                      <ChevronDown className="h-4 w-4 text-gray-400" />
+                    </button>
+
+                    {/* User Dropdown */}
+                    {isUserMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-64 bg-white/95 backdrop-blur-xl rounded-xl border border-gray-200/60 shadow-2xl shadow-slate-200/50 py-2 z-50">
+                        <div className="px-4 py-3 border-b border-gray-100">
+                          <p className="text-sm font-medium text-gray-900">
+                            {user?.firstName || 'Admin'} {user?.lastName || 'User'}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">{user?.email || 'admin@centralfleet.com'}</p>
+                          <p className="text-xs text-blue-600 font-medium">Operations Manager</p>
+                        </div>
+                        <Link
+                          href="/admin/profile"
+                          className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gradient-to-r hover:from-gray-50 hover:to-slate-50 font-medium transition-all duration-300 rounded-lg mx-1"
+                          onClick={() => setIsUserMenuOpen(false)}
+                        >
+                          <User className="h-4 w-4 mr-3 text-gray-400" />
+                          Profile Settings
+                        </Link>
+                        <button
+                          onClick={handleLogout}
+                          className="flex items-center w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-gradient-to-r hover:from-red-50 hover:to-red-50 font-medium transition-all duration-300 rounded-lg mx-1"
+                        >
+                          <LogOut className="h-4 w-4 mr-3" />
+                          Sign Out
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Content */}
+          <main className="flex-1 px-6 py-8 lg:px-8 overflow-y-auto bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50">
+            <div className="w-full space-y-8">{children}</div>
+          </main>
+        </div>
       </div>
-    </div>
+    </ProtectedRoute>
   )
 }
