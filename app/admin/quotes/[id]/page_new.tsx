@@ -415,7 +415,7 @@ export default function AdminQuoteDetailsPage() {
                 <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
                 <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{quote.statusLabel}</Badge>
                 <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
-                  {quote.priority.toUpperCase()}
+                  {quote?.priority?.toUpperCase()}
                 </Badge>
               </div>
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">

@@ -1,0 +1,433 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+// GET /api/admin/carrier-quotes/[quoteId] - Get single carrier quote details
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ quoteId: string }> }
+) {
+  try {
+    const { quoteId } = await params
+
+    const carrierQuote = await prisma.carrierQuote.findUnique({
+      where: { id: quoteId },
+      include: {
+        carrierRequest: {
+          include: {
+            sentByAdmin: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true
+              }
+            },
+            followUps: {
+              orderBy: {
+                sentAt: 'desc'
+              },
+              take: 5
+            }
+          }
+        },
+        quote: {
+          include: {
+            user: true,
+            vehicles: true
+          }
+        },
+        carrier: {
+          include: {
+            contacts: true
+          }
+        },
+        contactPerson: true,
+        reviewedByAdmin: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      }
+    })
+
+    if (!carrierQuote) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'Carrier quote not found' 
+        },
+        { status: 404 }
+      )
+    }
+
+    // Transform data
+    const transformedQuote = {
+      id: carrierQuote.id,
+      carrierQuoteId: carrierQuote.carrierQuoteId,
+      status: carrierQuote.status.toLowerCase(),
+      
+      // Request info
+      request: {
+        id: carrierQuote.carrierRequest.id,
+        requestId: carrierQuote.carrierRequest.requestId,
+        status: carrierQuote.carrierRequest.status.toLowerCase(),
+        sentAt: carrierQuote.carrierRequest.sentAt,
+        requestMessage: carrierQuote.carrierRequest.requestMessage,
+        followUpCount: carrierQuote.carrierRequest.followUpCount,
+        recentFollowUps: carrierQuote.carrierRequest.followUps,
+        sentBy: carrierQuote.carrierRequest.sentByAdmin
+      },
+      
+      // Quote info
+      quote: {
+        id: carrierQuote.quote.id,
+        quoteId: carrierQuote.quote.quoteId,
+        status: carrierQuote.quote.status.toLowerCase(),
+        customer: {
+          id: carrierQuote.quote.user.id,
+          name: `${carrierQuote.quote.user.firstName} ${carrierQuote.quote.user.lastName}`,
+          company: carrierQuote.quote.user.company,
+          email: carrierQuote.quote.user.email
+        },
+        route: {
+          pickup: {
+            address: carrierQuote.quote.pickupAddress,
+            city: carrierQuote.quote.pickupCity,
+            state: carrierQuote.quote.pickupState,
+            zip: carrierQuote.quote.pickupZip,
+            date: carrierQuote.quote.pickupDate,
+            contact: carrierQuote.quote.pickupContactName,
+            phone: carrierQuote.quote.pickupContactPhone,
+            email: carrierQuote.quote.pickupContactEmail
+          },
+          delivery: {
+            address: carrierQuote.quote.deliveryAddress,
+            city: carrierQuote.quote.deliveryCity,
+            state: carrierQuote.quote.deliveryState,
+            zip: carrierQuote.quote.deliveryZip,
+            date: carrierQuote.quote.deliveryDate,
+            contact: carrierQuote.quote.deliveryContactName,
+            phone: carrierQuote.quote.deliveryContactPhone,
+            email: carrierQuote.quote.deliveryContactEmail
+          }
+        },
+        vehicles: carrierQuote.quote.vehicles.map(v => ({
+          id: v.id,
+          year: v.year,
+          make: v.make,
+          model: v.model,
+          vin: v.vin,
+          condition: v.condition.toLowerCase(),
+          transportType: v.transportType.toLowerCase()
+        })),
+        specialInstructions: carrierQuote.quote.specialInstructions,
+        currentPricing: {
+          pricePerVehicle: carrierQuote.quote.pricePerVehicle,
+          totalPrice: carrierQuote.quote.totalPrice,
+          validUntil: carrierQuote.quote.validUntil
+        }
+      },
+      
+      // Carrier info
+      carrier: {
+        id: carrierQuote.carrier.id,
+        name: carrierQuote.carrier.name,
+        dotNumber: carrierQuote.carrier.dotNumber,
+        mcNumber: carrierQuote.carrier.mcNumber,
+        rating: carrierQuote.carrier.rating,
+        performanceScore: carrierQuote.carrier.performanceScore,
+        totalLoads: carrierQuote.carrier.totalLoads,
+        onTimeRate: carrierQuote.carrier.onTimeRate,
+        avgResponseTime: carrierQuote.carrier.avgResponseTime,
+        preferred: carrierQuote.carrier.preferred,
+        verified: carrierQuote.carrier.verified,
+        status: carrierQuote.carrier.status.toLowerCase(),
+        contacts: carrierQuote.carrier.contacts.map(c => ({
+          id: c.id,
+          name: c.name,
+          title: c.title,
+          email: c.email,
+          phone: c.phone,
+          type: c.type.toLowerCase(),
+          isPrimary: c.isPrimary
+        }))
+      },
+      
+      // Pricing details
+      pricing: {
+        carrierAmount: carrierQuote.carrierAmount,
+        customerAmount: carrierQuote.customerAmount,
+        margin: carrierQuote.margin,
+        marginPercentage: carrierQuote.marginPercentage,
+        paymentTerms: carrierQuote.paymentTerms
+      },
+      
+      // Service details
+      service: {
+        estimatedPickupDate: carrierQuote.estimatedPickupDate,
+        estimatedDeliveryDate: carrierQuote.estimatedDeliveryDate,
+        transitDays: carrierQuote.transitDays,
+        transportType: carrierQuote.transportType?.toLowerCase(),
+        expeditedService: carrierQuote.expeditedService,
+        trackingIncluded: carrierQuote.trackingIncluded,
+        storageAvailable: carrierQuote.storageAvailable
+      },
+      
+      // Insurance
+      insurance: {
+        coverage: carrierQuote.insuranceCoverage,
+        deductible: carrierQuote.deductible
+      },
+      
+      // Terms and conditions
+      terms: {
+        validUntil: carrierQuote.validUntil,
+        cancellationTerms: carrierQuote.cancellationTerms,
+        specialRequirements: carrierQuote.specialRequirements
+      },
+      
+      // Contact
+      contactPerson: carrierQuote.contactPerson ? {
+        id: carrierQuote.contactPerson.id,
+        name: carrierQuote.contactPerson.name,
+        title: carrierQuote.contactPerson.title,
+        email: carrierQuote.contactPerson.email,
+        phone: carrierQuote.contactPerson.phone
+      } : null,
+      
+      // Communication
+      responseMessage: carrierQuote.responseMessage,
+      attachmentUrls: carrierQuote.attachmentUrls,
+      
+      // Admin tracking
+      receivedAt: carrierQuote.receivedAt,
+      reviewedAt: carrierQuote.reviewedAt,
+      reviewedBy: carrierQuote.reviewedByAdmin,
+      adminNotes: carrierQuote.adminNotes,
+      selectedForCustomer: carrierQuote.selectedForCustomer,
+      selectedAt: carrierQuote.selectedAt,
+      
+      // Meta
+      createdAt: carrierQuote.createdAt,
+      updatedAt: carrierQuote.updatedAt
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: transformedQuote
+    })
+
+  } catch (error) {
+    console.error('Error fetching carrier quote:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'Failed to fetch carrier quote',
+        details: error.message 
+      },
+      { status: 500 }
+    )
+  }
+}
+
+// PATCH /api/admin/carrier-quotes/[quoteId] - Update carrier quote (review, select, reject)
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ quoteId: string }> }
+) {
+  try {
+    const { quoteId } = await params
+    const body = await request.json()
+    const {
+      action,
+      status,
+      adminId,
+      adminNotes,
+      pricing,
+      customerQuoteData
+    } = body
+
+    if (!adminId) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'Admin ID is required' 
+        },
+        { status: 400 }
+      )
+    }
+
+    const carrierQuote = await prisma.carrierQuote.findUnique({
+      where: { id: quoteId },
+      include: {
+        quote: true,
+        carrier: {
+          select: {
+            name: true
+          }
+        }
+      }
+    })
+
+    if (!carrierQuote) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'Carrier quote not found' 
+        },
+        { status: 404 }
+      )
+    }
+
+    let updatedQuote
+    let message = 'Quote updated successfully'
+
+    if (action === 'review') {
+      // Mark quote as reviewed
+      updatedQuote = await prisma.carrierQuote.update({
+        where: { id: quoteId },
+        data: {
+          status: 'UNDER_REVIEW',
+          reviewedByAdminId: parseInt(adminId),
+          reviewedAt: new Date(),
+          adminNotes: adminNotes || carrierQuote.adminNotes
+        }
+      })
+      message = 'Quote marked as under review'
+
+    } else if (action === 'approve') {
+      // Approve quote
+      updatedQuote = await prisma.carrierQuote.update({
+        where: { id: quoteId },
+        data: {
+          status: 'APPROVED',
+          reviewedByAdminId: parseInt(adminId),
+          reviewedAt: new Date(),
+          adminNotes: adminNotes || carrierQuote.adminNotes
+        }
+      })
+      message = 'Quote approved successfully'
+
+    } else if (action === 'reject') {
+      // Reject quote
+      updatedQuote = await prisma.carrierQuote.update({
+        where: { id: quoteId },
+        data: {
+          status: 'REJECTED',
+          reviewedByAdminId: parseInt(adminId),
+          reviewedAt: new Date(),
+          adminNotes: adminNotes || carrierQuote.adminNotes
+        }
+      })
+      message = 'Quote rejected'
+
+    } else if (action === 'select_for_customer') {
+      // Select this quote for the customer
+      
+      // First, unselect any other quotes for this quote
+      await prisma.carrierQuote.updateMany({
+        where: { 
+          quoteId: carrierQuote.quoteId,
+          selectedForCustomer: true 
+        },
+        data: { 
+          selectedForCustomer: false,
+          selectedAt: null 
+        }
+      })
+
+      // Select this quote
+      updatedQuote = await prisma.carrierQuote.update({
+        where: { id: quoteId },
+        data: {
+          status: 'SELECTED',
+          selectedForCustomer: true,
+          selectedAt: new Date(),
+          reviewedByAdminId: parseInt(adminId),
+          reviewedAt: new Date(),
+          adminNotes: adminNotes || carrierQuote.adminNotes
+        }
+      })
+
+      // Update the customer quote with this pricing
+      if (customerQuoteData) {
+        await prisma.quote.update({
+          where: { id: carrierQuote.quoteId },
+          data: {
+            pricePerVehicle: customerQuoteData.pricePerVehicle ? 
+              parseFloat(customerQuoteData.pricePerVehicle) : carrierQuote.customerAmount,
+            totalPrice: customerQuoteData.totalPrice ? 
+              parseFloat(customerQuoteData.totalPrice) : carrierQuote.customerAmount,
+            validUntil: customerQuoteData.validUntil ? 
+              new Date(customerQuoteData.validUntil) : carrierQuote.validUntil,
+            status: 'SENT',
+            sentAt: new Date()
+          }
+        })
+      }
+
+      message = `Selected quote from ${carrierQuote.carrier.name} for customer`
+
+    } else if (action === 'update_pricing' && pricing) {
+      // Update quote pricing
+      const newMargin = parseFloat(pricing.customerAmount) - parseFloat(pricing.carrierAmount)
+      const newMarginPercentage = (newMargin / parseFloat(pricing.customerAmount)) * 100
+
+      updatedQuote = await prisma.carrierQuote.update({
+        where: { id: quoteId },
+        data: {
+          carrierAmount: pricing.carrierAmount ? parseFloat(pricing.carrierAmount) : carrierQuote.carrierAmount,
+          customerAmount: pricing.customerAmount ? parseFloat(pricing.customerAmount) : carrierQuote.customerAmount,
+          margin: newMargin,
+          marginPercentage: parseFloat(newMarginPercentage.toFixed(2)),
+          paymentTerms: pricing.paymentTerms || carrierQuote.paymentTerms,
+          validUntil: pricing.validUntil ? new Date(pricing.validUntil) : carrierQuote.validUntil,
+          reviewedByAdminId: parseInt(adminId),
+          reviewedAt: new Date(),
+          adminNotes: adminNotes || carrierQuote.adminNotes
+        }
+      })
+      message = 'Quote pricing updated successfully'
+
+    } else {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'Invalid action' 
+        },
+        { status: 400 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: updatedQuote.id,
+        status: updatedQuote.status.toLowerCase(),
+        carrierAmount: updatedQuote.carrierAmount,
+        customerAmount: updatedQuote.customerAmount,
+        margin: updatedQuote.margin,
+        marginPercentage: updatedQuote.marginPercentage,
+        selectedForCustomer: updatedQuote.selectedForCustomer,
+        selectedAt: updatedQuote.selectedAt,
+        reviewedAt: updatedQuote.reviewedAt,
+        updatedAt: updatedQuote.updatedAt
+      },
+      message
+    })
+
+  } catch (error) {
+    console.error('Error updating carrier quote:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'Failed to update carrier quote',
+        details: error.message 
+      },
+      { status: 500 }
+    )
+  }
+}

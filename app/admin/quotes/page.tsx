@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import DashboardLayout from "@/components/layout/dashboard-layout"
+// import DashboardLayout from "@/components/layout/dashboard-layout"
+import DashboardLayout from "@/components/layout/admin-layout";
 import { useAdminQuotes, useQuoteStats } from "@/lib/api/admin-quotes"
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
@@ -570,14 +571,14 @@ export default function AdminQuotesPage() {
                   <tbody className="bg-white divide-y divide-gray-200">
                     {filteredQuotes.map((quote) => (
                       <tr
-                        key={quote.id || quote.quote_id}
-                        className={`hover:bg-gray-50 h-16 ${selectedQuotes.includes(quote.id || quote.quote_id) ? "bg-blue-50" : ""}`}
+                        key={quote.quote_id || quote.id}
+                        className={`hover:bg-gray-50 h-16 ${selectedQuotes.includes(quote.quote_id || quote.id) ? "bg-blue-50" : ""}`}
                       >
                         <td className="py-3 px-6">
                           <input
                             type="checkbox"
-                            checked={selectedQuotes.includes(quote.id || quote.quote_id)}
-                            onChange={() => toggleQuoteSelection(quote.id || quote.quote_id)}
+                            checked={selectedQuotes.includes(quote.quote_id || quote.id)}
+                            onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
                         </td>
@@ -586,9 +587,9 @@ export default function AdminQuotesPage() {
                             <div className="flex items-center space-x-2">
                               <p
                                 className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]"
-                                onClick={() => router.push(`/admin/quotes/${quote.id || quote.quote_id}`)}
+                                onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
                               >
-                                {quote.id || quote.quote_id}
+                                {quote.quote_id || quote.id}
                               </p>
                               <Badge className={`text-xs px-1 py-0 ${getPriorityColor(quote.priority || 'medium')}`}>
                                 {(quote.priority || 'medium').toUpperCase()}
@@ -664,7 +665,7 @@ export default function AdminQuotesPage() {
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => router.push(`/admin/quotes/${quote.id || quote.quote_id}`)}
+                              onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
                               title="View Details"
                               className="h-8 px-3 text-xs"
                             >
@@ -685,10 +686,10 @@ export default function AdminQuotesPage() {
               <div className="p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {filteredQuotes.map((quote) => {
-                    const isSelected = selectedQuotes.includes(quote.id || quote.quote_id)
+                    const isSelected = selectedQuotes.includes(quote.quote_id || quote.id)
                     return (
                       <div
-                        key={quote.id || quote.quote_id}
+                        key={quote.quote_id || quote.id}
                         className={`border rounded-lg overflow-hidden transition-all duration-200 ${
                           isSelected ? "ring-2 ring-blue-500 border-blue-200" : "border-gray-200"
                         }`}
@@ -699,7 +700,7 @@ export default function AdminQuotesPage() {
                             <input
                               type="checkbox"
                               checked={isSelected}
-                              onChange={() => toggleQuoteSelection(quote.id || quote.quote_id)}
+                              onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                           </div>
@@ -718,9 +719,9 @@ export default function AdminQuotesPage() {
                           <div className="p-3 bg-gray-50">
                             <h3
                               className="font-medium text-gray-900 truncate cursor-pointer"
-                              onClick={() => router.push(`/admin/quotes/${quote.id || quote.quote_id}`)}
+                              onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
                             >
-                              {quote.id || quote.quote_id}
+                              {quote.quote_id || quote.id}
                             </h3>
                           </div>
                         </div>
@@ -796,7 +797,7 @@ export default function AdminQuotesPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => router.push(`/admin/quotes/${quote.id || quote.quote_id}`)}
+                                onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
                                 className="h-7 px-2 text-xs"
                               >
                                 <Eye className="h-3 w-3 mr-1" />

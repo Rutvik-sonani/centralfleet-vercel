@@ -1,0 +1,368 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+// GET /api/admin/carrier-quotes - List received quotes from carriers
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    
+    // Filter parameters
+    const quoteId = searchParams.get('quote_id')
+    const carrierId = searchParams.get('carrier_id')
+    const status = searchParams.get('status')
+    const selectedOnly = searchParams.get('selected_only') === 'true'
+    const page = parseInt(searchParams.get('page') || '1')
+    const limit = parseInt(searchParams.get('limit') || '50')
+    const sortBy = searchParams.get('sort_by') || 'receivedAt'
+    const sortOrder = searchParams.get('sort_order') || 'desc'
+
+    // Validate sort field to prevent Prisma errors
+    const validSortFields = ['receivedAt', 'createdAt', 'updatedAt', 'status', 'carrierAmount', 'margin']
+    const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'receivedAt'
+
+    // Build where clause
+    const whereClause: any = {}
+    
+    // Handle quote_id - it might be a string ID (QTE-20250721-0001) or integer ID
+    if (quoteId) {
+      // If it's a string format like QTE-20250721-0001, look up the quote first
+      if (isNaN(parseInt(quoteId))) {
+        const quote = await prisma.quote.findUnique({
+          where: { quoteId: quoteId },
+          select: { id: true }
+        })
+        if (quote) {
+          whereClause.quoteId = quote.id
+        } else {
+          // Quote not found, return empty result
+          return NextResponse.json({
+            success: true,
+            data: {
+              quotes: [],
+              pagination: {
+                page,
+                limit,
+                total: 0,
+                totalPages: 0
+              }
+            }
+          })
+        }
+      } else {
+        whereClause.quoteId = parseInt(quoteId)
+      }
+    }
+    if (carrierId) whereClause.carrierId = carrierId
+    if (status) whereClause.status = status.toUpperCase()
+    if (selectedOnly) whereClause.selectedForCustomer = true
+
+    // Get total count
+    const totalCount = await prisma.carrierQuote.count({
+      where: whereClause
+    })
+
+    // Get quotes with relations
+    const carrierQuotes = await prisma.carrierQuote.findMany({
+      where: whereClause,
+      include: {
+        carrierRequest: {
+          include: {
+            sentByAdmin: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true
+              }
+            }
+          }
+        },
+        quote: {
+          select: {
+            id: true,
+            quoteId: true,
+            pickupCity: true,
+            pickupState: true,
+            deliveryCity: true,
+            deliveryState: true,
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                company: true
+              }
+            },
+            vehicles: {
+              select: {
+                id: true,
+                year: true,
+                make: true,
+                model: true,
+                condition: true,
+                transportType: true
+              }
+            }
+          }
+        },
+        carrier: {
+          select: {
+            id: true,
+            name: true,
+            rating: true,
+            performanceScore: true,
+            onTimeRate: true,
+            preferred: true
+          }
+        },
+        contactPerson: {
+          select: {
+            id: true,
+            name: true,
+            title: true,
+            email: true,
+            phone: true
+          }
+        },
+        reviewedByAdmin: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      },
+      orderBy: {
+        [finalSortBy]: sortOrder
+      },
+      skip: (page - 1) * limit,
+      take: limit
+    })
+
+    // Transform data
+    const transformedQuotes = carrierQuotes.map(carrierQuote => ({
+      id: carrierQuote.id,
+      carrierQuoteId: carrierQuote.carrierQuoteId,
+      status: carrierQuote.status.toLowerCase(),
+      
+      // Request info
+      request: {
+        id: carrierQuote.carrierRequest.id,
+        requestId: carrierQuote.carrierRequest.requestId,
+        sentAt: carrierQuote.carrierRequest.sentAt,
+        sentBy: carrierQuote.carrierRequest.sentByAdmin
+      },
+      
+      // Quote info
+      quote: {
+        id: carrierQuote.quote.id,
+        quoteId: carrierQuote.quote.quoteId,
+        customer: {
+          name: `${carrierQuote.quote.user.firstName} ${carrierQuote.quote.user.lastName}`,
+          company: carrierQuote.quote.user.company
+        },
+        route: {
+          from: `${carrierQuote.quote.pickupCity}, ${carrierQuote.quote.pickupState}`,
+          to: `${carrierQuote.quote.deliveryCity}, ${carrierQuote.quote.deliveryState}`
+        },
+        vehicles: carrierQuote.quote.vehicles.length
+      },
+      
+      // Carrier info
+      carrier: {
+        id: carrierQuote.carrier.id,
+        name: carrierQuote.carrier.name,
+        rating: carrierQuote.carrier.rating,
+        performanceScore: carrierQuote.carrier.performanceScore,
+        onTimeRate: carrierQuote.carrier.onTimeRate,
+        preferred: carrierQuote.carrier.preferred
+      },
+      
+      // Pricing
+      carrierAmount: carrierQuote.carrierAmount,
+      customerAmount: carrierQuote.customerAmount,
+      margin: carrierQuote.margin,
+      marginPercentage: carrierQuote.marginPercentage,
+      
+      // Service details
+      estimatedPickupDate: carrierQuote.estimatedPickupDate,
+      estimatedDeliveryDate: carrierQuote.estimatedDeliveryDate,
+      transitDays: carrierQuote.transitDays,
+      transportType: carrierQuote.transportType?.toLowerCase(),
+      
+      // Terms
+      paymentTerms: carrierQuote.paymentTerms,
+      validUntil: carrierQuote.validUntil,
+      
+      // Contact
+      contactPerson: carrierQuote.contactPerson,
+      
+      // Status
+      receivedAt: carrierQuote.receivedAt,
+      reviewedAt: carrierQuote.reviewedAt,
+      reviewedBy: carrierQuote.reviewedByAdmin,
+      selectedForCustomer: carrierQuote.selectedForCustomer,
+      selectedAt: carrierQuote.selectedAt,
+      
+      // Additional
+      responseMessage: carrierQuote.responseMessage,
+      attachmentUrls: carrierQuote.attachmentUrls,
+      adminNotes: carrierQuote.adminNotes
+    }))
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        quotes: transformedQuotes,
+        pagination: {
+          page,
+          limit,
+          total: totalCount,
+          totalPages: Math.ceil(totalCount / limit)
+        }
+      }
+    })
+
+  } catch (error) {
+    console.error('Error fetching carrier quotes:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'Failed to fetch carrier quotes',
+        details: error.message 
+      },
+      { status: 500 }
+    )
+  }
+}
+
+// POST /api/admin/carrier-quotes - Create a manual carrier quote (for testing or manual entry)
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const {
+      carrierRequestId,
+      carrierQuoteId,
+      carrierAmount,
+      customerAmount,
+      margin,
+      marginPercentage,
+      estimatedPickupDate,
+      estimatedDeliveryDate,
+      transitDays,
+      transportType,
+      paymentTerms,
+      validUntil,
+      responseMessage,
+      contactPersonId,
+      adminId,
+      adminNotes
+    } = body
+
+    // Validate required fields
+    if (!carrierRequestId || !carrierAmount || !customerAmount) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'Carrier request ID, carrier amount, and customer amount are required' 
+        },
+        { status: 400 }
+      )
+    }
+
+    // Get the carrier request
+    const carrierRequest = await prisma.carrierQuoteRequest.findUnique({
+      where: { id: carrierRequestId }
+    })
+
+    if (!carrierRequest) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: 'Carrier request not found' 
+        },
+        { status: 404 }
+      )
+    }
+
+    // Calculate margin if not provided
+    const calculatedMargin = margin || (parseFloat(customerAmount) - parseFloat(carrierAmount))
+    const calculatedMarginPercentage = marginPercentage || 
+      ((calculatedMargin / parseFloat(customerAmount)) * 100)
+
+    // Create the carrier quote
+    const carrierQuote = await prisma.carrierQuote.create({
+      data: {
+        carrierRequestId,
+        quoteId: carrierRequest.quoteId,
+        carrierId: carrierRequest.carrierId,
+        carrierQuoteId: carrierQuoteId || `MQ-${Date.now()}`, // Manual Quote ID
+        status: 'RECEIVED',
+        carrierAmount: parseFloat(carrierAmount),
+        customerAmount: parseFloat(customerAmount),
+        margin: calculatedMargin,
+        marginPercentage: parseFloat(calculatedMarginPercentage.toFixed(2)),
+        estimatedPickupDate: estimatedPickupDate ? new Date(estimatedPickupDate) : null,
+        estimatedDeliveryDate: estimatedDeliveryDate ? new Date(estimatedDeliveryDate) : null,
+        transitDays: transitDays ? parseInt(transitDays) : null,
+        transportType: transportType?.toUpperCase() || null,
+        paymentTerms,
+        validUntil: validUntil ? new Date(validUntil) : null,
+        responseMessage,
+        contactPersonId,
+        reviewedByAdminId: adminId ? parseInt(adminId) : null,
+        reviewedAt: adminId ? new Date() : null,
+        adminNotes
+      },
+      include: {
+        carrierRequest: true,
+        quote: {
+          select: {
+            quoteId: true
+          }
+        },
+        carrier: {
+          select: {
+            name: true
+          }
+        }
+      }
+    })
+
+    // Update the carrier request status
+    await prisma.carrierQuoteRequest.update({
+      where: { id: carrierRequestId },
+      data: {
+        status: 'RESPONDED',
+        responseReceivedAt: new Date(),
+        lastActionByAdminId: adminId ? parseInt(adminId) : null
+      }
+    })
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: carrierQuote.id,
+        carrierQuoteId: carrierQuote.carrierQuoteId,
+        carrierAmount: carrierQuote.carrierAmount,
+        customerAmount: carrierQuote.customerAmount,
+        margin: carrierQuote.margin,
+        marginPercentage: carrierQuote.marginPercentage,
+        receivedAt: carrierQuote.receivedAt
+      },
+      message: `Successfully created manual quote from ${carrierQuote.carrier.name} for ${carrierQuote.quote.quoteId}`
+    })
+
+  } catch (error) {
+    console.error('Error creating carrier quote:', error)
+    return NextResponse.json(
+      { 
+        success: false, 
+        error: 'Failed to create carrier quote',
+        details: error.message 
+      },
+      { status: 500 }
+    )
+  }
+}

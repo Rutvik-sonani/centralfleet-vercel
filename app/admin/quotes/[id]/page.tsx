@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +21,9 @@ import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import { useToast } from "@/hooks/use-toast"
 import { useIsMobile } from "@/hooks/use-mobile"
+import useCarrierRequests, { CarrierRequest } from "@/hooks/useCarrierRequests"
+import useCarrierQuotes, { CarrierQuoteSummary } from "@/hooks/useCarrierQuotes"
+import useCarriers, { Carrier } from "@/hooks/useCarriers"
 import {
   ArrowLeft,
   MapPin,
@@ -135,159 +138,6 @@ interface Quote {
   specialRequirements?: string[]
 }
 
-// Enhanced sample data with FIXED statuses to match quote list
-const sampleQuoteData: Record<string, Quote> = {
-  "QT-2025-001234": {
-    id: "QT-2025-001234",
-    customer: {
-      id: "CUST-001",
-      name: "Premium Auto Dealership",
-      contact: "John Smith",
-      phone: "(416) 555-0123",
-      email: "john@premiumauto.com",
-    },
-    route: {
-      from: "Toronto, ON",
-      to: "Vancouver, BC",
-      distance: "4,400 km",
-      pickup: {
-        address: "123 Main St, Toronto, ON M5V 3A8",
-        date: "2025-01-15",
-        contact: "John Smith",
-        phone: "(416) 555-0123",
-      },
-      delivery: {
-        address: "456 Oak Ave, Vancouver, BC V6B 1A1",
-        date: "2025-01-20",
-        contact: "Jane Doe",
-        phone: "(604) 555-0456",
-      },
-    },
-    vehicles: [
-      {
-        id: "1",
-        year: "2024",
-        make: "BMW",
-        model: "X5",
-        vin: "5UXCR6C0XL9123456",
-        condition: "running",
-        transportType: "enclosed",
-      },
-    ],
-    status: "new_request",
-    statusLabel: "New Request",
-    requestDate: "2025-01-10",
-    assignedVA: "Maria Rodriguez",
-    priority: "high",
-    specialRequirements: ["Enclosed Transport", "Door-to-Door", "Insurance Required"],
-  },
-  "QT-2025-001236": {
-    id: "QT-2025-001236",
-    customer: {
-      id: "CUST-003",
-      name: "Premium Auto Group",
-      contact: "Mike Johnson",
-      phone: "(902) 555-0555",
-      email: "mike@premiumauto.com",
-    },
-    route: {
-      from: "Halifax, NS",
-      to: "Winnipeg, MB",
-      distance: "2,800 km",
-      pickup: {
-        address: "555 Spring Garden Rd, Halifax, NS B3J 3R4",
-        date: "2025-01-12",
-        contact: "Mike Johnson",
-        phone: "(902) 555-0555",
-      },
-      delivery: {
-        address: "888 Portage Ave, Winnipeg, MB R3G 0P1",
-        date: "2025-01-18",
-        contact: "Lisa Chen",
-        phone: "(204) 555-0888",
-      },
-    },
-    vehicles: [
-      {
-        id: "1",
-        year: "2023",
-        make: "Ford",
-        model: "F-150",
-        vin: "1FTFW1E50NFA12345",
-        condition: "running",
-        transportType: "open",
-      },
-    ],
-    pricing: {
-      pricePerVehicle: 1650,
-      totalPrice: 1650,
-      validUntil: "2025-01-15",
-      margin: 18,
-      carrierCost: 1353,
-    },
-    status: "sent_to_customer",
-    statusLabel: "Awaiting Response",
-    requestDate: "2025-01-08",
-    responseDate: "2025-01-09",
-    assignedVA: "Sarah Johnson",
-    priority: "low",
-    specialRequirements: ["Standard Transport"],
-  },
-  "QT-2025-001237": {
-    id: "QT-2025-001237",
-    customer: {
-      id: "CUST-004",
-      name: "Elite Auto Sales",
-      contact: "Robert Chen",
-      phone: "(604) 555-0777",
-      email: "robert@eliteauto.com",
-    },
-    route: {
-      from: "Vancouver, BC",
-      to: "Toronto, ON",
-      distance: "4,400 km",
-      pickup: {
-        address: "777 Granville St, Vancouver, BC V6Z 1G3",
-        date: "2025-01-14",
-        contact: "Robert Chen",
-        phone: "(604) 555-0777",
-      },
-      delivery: {
-        address: "999 Bay St, Toronto, ON M5S 3A9",
-        date: "2025-01-19",
-        contact: "Jennifer Liu",
-        phone: "(416) 555-0999",
-      },
-    },
-    vehicles: [
-      {
-        id: "1",
-        year: "2024",
-        make: "Mercedes-Benz",
-        model: "S-Class",
-        vin: "WDDUG8CB0LA123456",
-        condition: "running",
-        transportType: "enclosed",
-      },
-    ],
-    pricing: {
-      pricePerVehicle: 2250,
-      totalPrice: 2250,
-      validUntil: "2025-01-14",
-      margin: 28,
-      carrierCost: 1620,
-    },
-    status: "quote_accepted",
-    statusLabel: "Accepted",
-    requestDate: "2025-01-07",
-    responseDate: "2025-01-08",
-    acceptedDate: "2025-01-09",
-    assignedVA: "Maria Rodriguez",
-    priority: "high",
-    specialRequirements: ["Enclosed Transport", "White Glove Service"],
-  },
-}
-
 // Enhanced interfaces for carrier management
 interface CarrierPreference {
   carrierId: string
@@ -381,6 +231,8 @@ export default function AdminQuoteDetailsPage() {
   // Enhanced state management
   const [quote, setQuote] = useState<Quote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [apiError, setApiError] = useState<string | null>(null)
+  const [retryCount, setRetryCount] = useState(0)
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
@@ -393,14 +245,37 @@ export default function AdminQuoteDetailsPage() {
   const [requestNotes, setRequestNotes] = useState('')
   const [includeBonusIncentive, setIncludeBonusIncentive] = useState(false)
   const [bonusAmount, setBonusAmount] = useState('')
+  const [adminId] = useState(1) // TODO: Get from auth context
   
-  // Carrier management states
-  const [carrierRequests, setCarrierRequests] = useState<CarrierRequest[]>([])
-  const [receivedQuotes, setReceivedQuotes] = useState<ReceivedQuote[]>([])
+  // Initialize hooks for carrier requests and quotes management
+  const carrierRequestsHook = useCarrierRequests({ 
+    quote_id: quoteId || undefined 
+  })
+  const carrierQuotesHook = useCarrierQuotes({ 
+    quote_id: quoteId || undefined 
+  })
+
+  // Initialize live carriers hook
+  const carriersHook = useCarriers({
+    status: 'active',
+    limit: 50,
+    sort_by: 'rating',
+    sort_order: 'desc'
+  })
+
+  // Carrier management states (legacy - keeping for gradual migration)
   const [carrierPreferences, setCarrierPreferences] = useState<CarrierPreference[]>([])
   const [carrierSearchTerm, setCarrierSearchTerm] = useState("")
   const [sortBy, setSortBy] = useState<'rating' | 'responseTime' | 'successRate' | 'lastUsed'>('rating')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+
+  // Handle sorting changes
+  const handleSortChange = useCallback((newSortBy: string) => {
+    const newSortOrder = sortBy === newSortBy && sortOrder === 'desc' ? 'asc' : 'desc'
+    setSortBy(newSortBy as any)
+    setSortOrder(newSortOrder)
+    carriersHook.sortCarriers(newSortBy, newSortOrder)
+  }, [sortBy, sortOrder, carriersHook])
   const [expandedCarriers, setExpandedCarriers] = useState<string[]>([])
   const [activeCarrierTab, setActiveCarrierTab] = useState<'directory' | 'requests' | 'received'>('directory')
   
@@ -418,6 +293,10 @@ export default function AdminQuoteDetailsPage() {
   const [selectedQuote, setSelectedQuote] = useState<string | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
+  
+  // Rate sourcing sample data states (legacy - keeping for gradual migration)
+  const [carrierRequests, setCarrierRequests] = useState<CarrierRequest[]>([])
+  const [receivedQuotes, setReceivedQuotes] = useState<ReceivedQuote[]>([])
 
   // Enhanced carrier sample data
   const sampleCarrierPreferences: CarrierPreference[] = [
@@ -620,11 +499,8 @@ export default function AdminQuoteDetailsPage() {
     }
   ]
 
-  // Initialize sample data
+  // Initialize sample data (keeping minimal sample data for fallback)
   useEffect(() => {
-    setCarrierPreferences(sampleCarrierPreferences)
-    setCarrierRequests(sampleCarrierRequests)
-    setReceivedQuotes(sampleReceivedQuotes)
     setEmailTemplates(sampleEmailTemplates)
   }, [])
 
@@ -636,45 +512,14 @@ export default function AdminQuoteDetailsPage() {
     )
   }
 
-  // Enhanced carrier filtering and sorting
-  const filteredAndSortedCarriers = useMemo(() => {
-    let filtered = carrierPreferences.filter(carrier => {
-      const matchesSearch = carrier.carrierName.toLowerCase().includes(carrierSearchTerm.toLowerCase()) ||
-                           carrier.specialties.some(s => s.toLowerCase().includes(carrierSearchTerm.toLowerCase())) ||
-                           carrier.location.toLowerCase().includes(carrierSearchTerm.toLowerCase())
-      return matchesSearch
-    })
+  // Live carriers data - no more filtering needed as API handles it
+  const filteredAndSortedCarriers = carriersHook.carriers
 
-    return filtered.sort((a, b) => {
-      let aVal, bVal
-      switch (sortBy) {
-        case 'rating':
-          aVal = a.rating
-          bVal = b.rating
-          break
-        case 'responseTime':
-          aVal = parseFloat(a.avgResponseTime)
-          bVal = parseFloat(b.avgResponseTime)
-          break
-        case 'successRate':
-          aVal = a.successRate
-          bVal = b.successRate
-          break
-        case 'lastUsed':
-          aVal = new Date(a.lastUsed).getTime()
-          bVal = new Date(b.lastUsed).getTime()
-          break
-        default:
-          return 0
-      }
-
-      if (sortOrder === 'asc') {
-        return aVal < bVal ? -1 : aVal > bVal ? 1 : 0
-      } else {
-        return aVal > bVal ? -1 : aVal < bVal ? 1 : 0
-      }
-    })
-  }, [carrierPreferences, carrierSearchTerm, sortBy, sortOrder])
+  // Handle search with debouncing via the carriers hook
+  const handleCarrierSearch = useCallback((searchTerm: string) => {
+    setCarrierSearchTerm(searchTerm)
+    carriersHook.searchCarriers(searchTerm)
+  }, [carriersHook])
 
   const handleToggleCarrierExpansion = (carrierId: string) => {
     setExpandedCarriers(prev => 
@@ -712,17 +557,286 @@ export default function AdminQuoteDetailsPage() {
     )
   }
 
+  // Enhanced API integration with proper data transformation and error handling
   useEffect(() => {
     const fetchQuote = async () => {
-      setIsLoading(true)
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      const quoteData = sampleQuoteData[quoteId]
-      setQuote(quoteData || null)
-      setIsLoading(false)
-    }
+      if (!quoteId) return;
+      setIsLoading(true);
+      
+      try {
+        console.log('Backend: Fetching quote data for ID:', quoteId);
+        
+        // API call with proper error handling
+        const response = await fetch(`/api/admin/quotes/${quoteId}`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          cache: 'no-store', // Ensure fresh data for admin panel
+        });
 
-    fetchQuote()
-  }, [quoteId])
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        console.log('Backend: Raw API response:', data);
+
+        if (!data.success || !data.quote) {
+          throw new Error('Invalid API response structure');
+        }
+
+        // Transform API data to match our Quote interface
+        const transformedQuote = transformApiQuoteToInterface(data.quote);
+        console.log('Backend: Transformed quote data:', transformedQuote);
+        
+        setQuote(transformedQuote);
+        
+      } catch (error) {
+        console.error('Backend: Quote fetch failed:', {
+          quoteId,
+          error: error.message,
+          timestamp: new Date().toISOString(),
+          retryCount
+        });
+        
+        let errorMessage = 'Failed to load quote data';
+        
+        // Categorize errors for better user experience
+        if (error.name === 'TypeError' && error.message.includes('fetch')) {
+          console.error('Backend: Network connectivity issue detected');
+          errorMessage = 'Network connection failed. Please check your internet connection.';
+        } else if (error.message.includes('404')) {
+          console.error('Backend: Quote not found in database');
+          errorMessage = `Quote ${quoteId} not found. It may have been deleted or moved.`;
+        } else if (error.message.includes('500')) {
+          console.error('Backend: Server error, check database connection');
+          errorMessage = 'Server error. Please try again in a moment.';
+        } else if (error.message.includes('timeout')) {
+          errorMessage = 'Request timed out. Please try again.';
+        } else if (error.message.includes('transformation')) {
+          errorMessage = 'Data format error. Please contact support.';
+        }
+        
+        setApiError(errorMessage);
+        setQuote(null);
+        
+        // Auto-retry logic for transient errors (except 404)
+        if (!error.message.includes('404') && retryCount < 2) {
+          console.log('Backend: Scheduling retry in 3 seconds...');
+          setTimeout(() => {
+            setRetryCount(prev => prev + 1);
+          }, 3000);
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchQuote();
+  }, [quoteId, retryCount]);
+
+  // Clear errors when quote loads successfully
+  useEffect(() => {
+    if (quote && apiError) {
+      setApiError(null);
+      setRetryCount(0);
+    }
+  }, [quote, apiError]);
+
+  // Manual retry function for user-initiated retries
+  const retryQuoteFetch = () => {
+    console.log('Backend: Manual retry initiated by user');
+    setApiError(null);
+    setRetryCount(0);
+    setIsLoading(true);
+    // This will trigger the useEffect to fetch again
+    setRetryCount(prev => prev + 1);
+  };
+
+  // Backend data transformation function
+  const transformApiQuoteToInterface = (apiQuote: any): Quote => {
+    console.log('Backend: Transforming API data:', apiQuote);
+    
+    try {
+      // Ensure required fields are present
+      if (!apiQuote.id && !apiQuote.quote_id) {
+        throw new Error('Quote ID is missing from API response');
+      }
+
+      // Transform the API response to match our Quote interface
+      const transformedQuote: Quote = {
+        id: apiQuote.quote_id || `QT-${String(apiQuote.id).padStart(10, '0')}`,
+        customer: {
+          id: apiQuote.user_id || apiQuote.customer?.id || 'UNKNOWN',
+          name: apiQuote.customer?.name || 
+                `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
+                apiQuote.customer?.company || 
+                'Unknown Customer',
+          contact: {
+            name: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
+            email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || 'no-email@example.com',
+            phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || 'No phone provided'
+          }
+        },
+        assignedVA: apiQuote.assigned_va || 'Unassigned',
+        route: {
+          from: `${apiQuote.pickup_city || 'Unknown'}, ${apiQuote.pickup_state || 'Unknown'}`,
+          to: `${apiQuote.delivery_city || 'Unknown'}, ${apiQuote.delivery_state || 'Unknown'}`,
+          distance: calculateDistance(apiQuote) || 'Unknown',
+          pickup: {
+            address: apiQuote.pickup_address || 'No address provided',
+            date: formatDate(apiQuote.pickup_date) || 'TBD',
+            contact: apiQuote.pickup_contact_name || 'No contact',
+            phone: apiQuote.pickup_contact_phone || 'No phone'
+          },
+          delivery: {
+            address: apiQuote.delivery_address || 'No address provided',
+            date: formatDate(apiQuote.delivery_date) || 'TBD',
+            contact: apiQuote.delivery_contact_name || 'No contact',
+            phone: apiQuote.delivery_contact_phone || 'No phone'
+          }
+        },
+        vehicles: transformVehicles(apiQuote.vehicles) || [],
+        pricing: apiQuote.total_price ? {
+          pricePerVehicle: apiQuote.price_per_vehicle || (apiQuote.total_price / (apiQuote.vehicles?.length || 1)),
+          totalPrice: apiQuote.total_price,
+          validUntil: formatDate(apiQuote.valid_until) || 'Not set',
+          margin: calculateMargin(apiQuote) || 0,
+          carrierCost: calculateCarrierCost(apiQuote) || 0
+        } : undefined,
+        status: mapApiStatusToInterface(apiQuote.status) || 'new_request',
+        statusLabel: getStatusLabel(apiQuote.status) || 'New Request',
+        requestDate: formatDate(apiQuote.created_at) || new Date().toISOString().split('T')[0],
+        responseDate: formatDate(apiQuote.updated_at),
+        acceptedDate: apiQuote.status === 'accepted' ? formatDate(apiQuote.updated_at) : undefined,
+        rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
+        rejectionReason: apiQuote.rejection_reason,
+        priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
+        specialRequirements: parseSpecialRequirements(apiQuote.special_instructions)
+      };
+
+      console.log('Backend: Successfully transformed quote data');
+      return transformedQuote;
+      
+    } catch (transformError) {
+      console.error('Backend: Data transformation failed:', transformError);
+      throw new Error(`Data transformation failed: ${transformError.message}`);
+    }
+  };
+
+  // Helper functions for backend data processing
+  const calculateDistance = (apiQuote: any): string => {
+    // Calculate distance based on pickup/delivery locations
+    // This could integrate with a mapping service in production
+    return "Distance calculation TBD";
+  };
+
+  const formatDate = (dateString: string | null | undefined): string | undefined => {
+    if (!dateString) return undefined;
+    try {
+      return new Date(dateString).toISOString().split('T')[0];
+    } catch {
+      return undefined;
+    }
+  };
+
+  const transformVehicles = (apiVehicles: any[]): Quote['vehicles'] => {
+    if (!Array.isArray(apiVehicles)) return [];
+    
+    return apiVehicles.map((vehicle, index) => ({
+      id: String(vehicle.id || index + 1),
+      year: String(vehicle.year || 'Unknown'),
+      make: vehicle.make || 'Unknown',
+      model: vehicle.model || 'Unknown',
+      vin: vehicle.vin || 'No VIN',
+      condition: vehicle.condition || 'unknown',
+      transportType: vehicle.transport_type || vehicle.transportType || 'open'
+    }));
+  };
+
+  const calculateMargin = (apiQuote: any): number => {
+    if (!apiQuote.total_price || !apiQuote.carrier_cost) return 0;
+    return Math.round(((apiQuote.total_price - apiQuote.carrier_cost) / apiQuote.total_price) * 100);
+  };
+
+  const calculateCarrierCost = (apiQuote: any): number => {
+    return apiQuote.carrier_cost || (apiQuote.total_price ? apiQuote.total_price * 0.8 : 0);
+  };
+
+  const mapApiStatusToInterface = (apiStatus: string): Quote['status'] => {
+    const statusMap: Record<string, Quote['status']> = {
+      'requested': 'new_request',
+      'new': 'new_request',
+      'pending': 'new_request',
+      'sourcing': 'sourcing_rates',
+      'sourcing_rates': 'sourcing_rates',
+      'ready_for_review': 'ready_for_review',
+      'ready': 'ready_for_review',
+      'sent': 'sent_to_customer',
+      'sent_to_customer': 'sent_to_customer',
+      'accepted': 'quote_accepted',
+      'quote_accepted': 'quote_accepted',
+      'rejected': 'quote_rejected',
+      'quote_rejected': 'quote_rejected'
+    };
+    return statusMap[apiStatus?.toLowerCase()] || 'new_request';
+  };
+
+  const getStatusLabel = (apiStatus: string): string => {
+    const labelMap: Record<string, string> = {
+      'requested': 'New Request',
+      'new': 'New Request',
+      'pending': 'New Request',
+      'sourcing': 'Sourcing Rates',
+      'sourcing_rates': 'Sourcing Rates',
+      'ready_for_review': 'Ready for Review',
+      'ready': 'Ready for Review',
+      'sent': 'Sent to Customer',
+      'sent_to_customer': 'Sent to Customer',
+      'accepted': 'Quote Accepted',
+      'quote_accepted': 'Quote Accepted',
+      'rejected': 'Quote Rejected',
+      'quote_rejected': 'Quote Rejected'
+    };
+    return labelMap[apiStatus?.toLowerCase()] || 'New Request';
+  };
+
+  const mapApiPriorityToInterface = (apiPriority: string | number): Quote['priority'] => {
+    if (typeof apiPriority === 'number') {
+      if (apiPriority >= 4) return 'urgent';
+      if (apiPriority >= 3) return 'high';
+      if (apiPriority >= 2) return 'medium';
+      return 'low';
+    }
+    
+    const priorityMap: Record<string, Quote['priority']> = {
+      'urgent': 'urgent',
+      'high': 'high',
+      'medium': 'medium',
+      'low': 'low',
+      '4': 'urgent',
+      '3': 'high',
+      '2': 'medium',
+      '1': 'low',
+      '0': 'low'
+    };
+    return priorityMap[String(apiPriority).toLowerCase()] || 'medium';
+  };
+
+  const parseSpecialRequirements = (instructions: string): string[] => {
+    if (!instructions) return [];
+    
+    // Parse special instructions into requirements array
+    const keywords = ['enclosed', 'door-to-door', 'insurance', 'expedited', 'white glove'];
+    return keywords.filter(keyword => 
+      instructions.toLowerCase().includes(keyword)
+    ).map(keyword => 
+      keyword.charAt(0).toUpperCase() + keyword.slice(1)
+    );
+  };
 
   // Auto-adjust items per page for mobile
   useEffect(() => {
@@ -822,21 +936,53 @@ export default function AdminQuoteDetailsPage() {
     return steps
   }
 
+  // Enhanced loading state with backend status indicators
   if (isLoading) {
     return (
       <DashboardLayout currentPage="quotes">
         <div className="space-y-6">
+          {/* Loading Header */}
+          <div className="flex items-center justify-between">
+            <div className="animate-pulse">
+              <div className="h-8 bg-gray-200 rounded w-64 mb-2"></div>
+              <div className="h-4 bg-gray-100 rounded w-32"></div>
+            </div>
+            {retryCount > 0 && (
+              <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-300">
+                Retry {retryCount}/2
+              </Badge>
+            )}
+          </div>
+
+          {/* API Status Indicator */}
+          <Card className="border-blue-200 bg-blue-50">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-blue-900">
+                    {retryCount === 0 ? 'Loading quote data...' : `Retry attempt ${retryCount} in progress...`}
+                  </span>
+                  <span className="text-xs text-blue-700">
+                    Connecting to database • Quote ID: {quoteId}
+                  </span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Skeleton Content */}
           <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
-            <div className="h-32 bg-gray-200 rounded mb-6"></div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-4">
-                <div className="h-48 bg-gray-200 rounded"></div>
-                <div className="h-32 bg-gray-200 rounded"></div>
+                <div className="h-48 bg-gray-200 rounded-lg"></div>
+                <div className="h-32 bg-gray-200 rounded-lg"></div>
+                <div className="h-64 bg-gray-200 rounded-lg"></div>
               </div>
               <div className="space-y-4">
-                <div className="h-32 bg-gray-200 rounded"></div>
-                <div className="h-24 bg-gray-200 rounded"></div>
+                <div className="h-32 bg-gray-200 rounded-lg"></div>
+                <div className="h-24 bg-gray-200 rounded-lg"></div>
+                <div className="h-40 bg-gray-200 rounded-lg"></div>
               </div>
             </div>
           </div>
@@ -845,7 +991,8 @@ export default function AdminQuoteDetailsPage() {
     )
   }
 
-  if (!quote) {
+  // Enhanced error state with specific error handling and retry options
+  if (!quote && !isLoading) {
     return (
       <DashboardLayout currentPage="quotes">
         <div className="space-y-6">
@@ -855,14 +1002,80 @@ export default function AdminQuoteDetailsPage() {
               { label: quoteId, href: `/quotes/${quoteId}` },
             ]}
           />
-          <div className="text-center py-12">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">Quote Not Found</h1>
-            <p className="text-gray-600 mb-6">The quote you're looking for doesn't exist or has been removed.</p>
-            <Button onClick={handleBack} variant="outline">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Quotes
-            </Button>
-          </div>
+
+          {/* API Error Display */}
+          {apiError ? (
+            <Card className="border-red-200 bg-red-50">
+              <CardContent className="p-6">
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0">
+                    <AlertCircle className="h-6 w-6 text-red-600" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-semibold text-red-900 mb-2">
+                      Backend Connection Error
+                    </h3>
+                    <p className="text-red-800 mb-4">
+                      {apiError}
+                    </p>
+                    
+                    {/* Technical Details for Debugging */}
+                    <details className="mb-4">
+                      <summary className="text-sm text-red-700 cursor-pointer hover:text-red-900">
+                        Technical Details
+                      </summary>
+                      <div className="mt-2 p-3 bg-red-100 rounded text-xs font-mono text-red-800">
+                        <div>Quote ID: {quoteId}</div>
+                        <div>API Endpoint: /api/admin/quotes/{quoteId}</div>
+                        <div>Retry Count: {retryCount}/2</div>
+                        <div>Timestamp: {new Date().toISOString()}</div>
+                      </div>
+                    </details>
+
+                    <div className="flex gap-3">
+                      <Button 
+                        onClick={retryQuoteFetch}
+                        className="bg-red-600 hover:bg-red-700 text-white"
+                        disabled={isLoading}
+                      >
+                        <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+                        Retry Connection
+                      </Button>
+                      <Button onClick={handleBack} variant="outline">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Quotes
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            /* Fallback for generic not found */
+            <div className="text-center py-12">
+              <div className="flex flex-col items-center">
+                <FileText className="h-16 w-16 text-gray-400 mb-4" />
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">Quote Not Found</h1>
+                <p className="text-gray-600 mb-6 max-w-md">
+                  The quote you're looking for doesn't exist, has been removed, or there was an error loading the data.
+                </p>
+                <div className="flex gap-3">
+                  <Button 
+                    onClick={retryQuoteFetch}
+                    variant="outline"
+                    className="bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                  >
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Try Again
+                  </Button>
+                  <Button onClick={handleBack} variant="outline">
+                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    Back to Quotes
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </DashboardLayout>
     )
@@ -879,23 +1092,34 @@ export default function AdminQuoteDetailsPage() {
           ]}
         />
 
-        {/* Page Header */}
+        {/* Enhanced API-Integrated Page Header */}
         <div className="bg-white rounded-lg border p-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
+              {/* Header with API Status Indicator */}
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
-                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{quote.statusLabel}</Badge>
+                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>
+                  {quote.statusLabel}
+                </Badge>
                 <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
                   {quote.priority.toUpperCase()}
                 </Badge>
+                {/* API Integration Status */}
+                <div className="flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  Live Data
+                </div>
               </div>
+
+              {/* Customer and Meta Information from API */}
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
                 <div className="flex items-center gap-1">
                   <User className="h-4 w-4" />
                   <span
                     className="hover:text-blue-600 cursor-pointer"
                     onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                    title="Click to view customer details"
                   >
                     {quote.customer.name}
                   </span>
@@ -908,19 +1132,54 @@ export default function AdminQuoteDetailsPage() {
                   <Calendar className="h-4 w-4" />
                   <span>Created: {quote.requestDate}</span>
                 </div>
+                {quote.responseDate && (
+                  <div className="flex items-center gap-1">
+                    <Clock className="h-4 w-4" />
+                    <span>Updated: {quote.responseDate}</span>
+                  </div>
+                )}
               </div>
 
+              {/* Vehicle and Route Information from API */}
               <p className="text-lg text-gray-700">
-                {quote.vehicles.length === 1
-                  ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
-                  : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
+                {quote.vehicles && quote.vehicles.length > 0 ? (
+                  quote.vehicles.length === 1
+                    ? `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model}`
+                    : `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model} +${quote.vehicles.length - 1} more`
+                ) : 'No vehicles specified'}
                 <span className="text-gray-500 mx-2">•</span>
                 <span className="text-gray-600">
                   {quote.route.from} → {quote.route.to}
+                  {quote.route.distance !== 'Unknown' && (
+                    <span className="text-gray-500 ml-2">({quote.route.distance})</span>
+                  )}
                 </span>
               </p>
+
+              {/* Special Requirements from API */}
+              {quote.specialRequirements && quote.specialRequirements.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {quote.specialRequirements.map((req, index) => (
+                    <Badge key={index} variant="outline" className="text-xs bg-blue-50 border-blue-200 text-blue-700">
+                      {req}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="flex gap-3">
+
+            {/* Action Buttons */}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button 
+                onClick={() => retryQuoteFetch()} 
+                variant="outline"
+                size="sm"
+                className="bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                title="Refresh data from API"
+              >
+                <RefreshCw className="h-4 w-4 mr-1" />
+                Refresh
+              </Button>
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
@@ -1077,6 +1336,11 @@ export default function AdminQuoteDetailsPage() {
                       <CardTitle className="flex items-center text-lg font-semibold text-gray-900">
                         <Package className="h-5 w-5 mr-2 text-blue-600" />
                         Vehicle Information
+                        {/* API Status Indicator */}
+                        <div className="ml-2 flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
+                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                          API
+                        </div>
                       </CardTitle>
                       <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
                         {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
@@ -1167,9 +1431,14 @@ export default function AdminQuoteDetailsPage() {
                       <CardTitle className="flex items-center text-lg font-semibold text-gray-900">
                         <MapPin className="h-5 w-5 mr-2 text-blue-600" />
                         Route Information
+                        {/* API Status Indicator */}
+                        <div className="ml-2 flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
+                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                          API
+                        </div>
                       </CardTitle>
                       <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200 font-medium">
-                        {quote.route.distance}
+                        {quote?.route?.distance}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -1183,7 +1452,7 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                       <div className="flex items-center justify-between">
                         <div className="text-left">
-                          <p className="font-semibold text-gray-900">{quote.route.from}</p>
+                          <p className="font-semibold text-gray-900">{quote?.route?.from}</p>
                         </div>
                         <div className="mx-4 flex items-center">
                           <div className="w-8 h-0.5 bg-gradient-to-r from-blue-400 to-green-400"></div>
@@ -1191,7 +1460,7 @@ export default function AdminQuoteDetailsPage() {
                           <div className="w-8 h-0.5 bg-gradient-to-r from-blue-400 to-green-400"></div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold text-gray-900">{quote.route.to}</p>
+                          <p className="font-semibold text-gray-900">{quote?.route?.to}</p>
                         </div>
                       </div>
                     </div>
@@ -1292,7 +1561,7 @@ export default function AdminQuoteDetailsPage() {
                   </CardContent>
                 </Card>
 
-                {/* Special Requirements */}
+                {/* Special Requirements from API */}
                 {quote.specialRequirements && quote.specialRequirements.length > 0 && (
                   <Card>
                     <CardHeader>
@@ -1301,7 +1570,7 @@ export default function AdminQuoteDetailsPage() {
                     <CardContent>
                       <div className="flex flex-wrap gap-2">
                         {quote.specialRequirements.map((requirement, index) => (
-                          <Badge key={index} variant="outline" className="text-sm">
+                          <Badge key={index} variant="outline" className="text-sm bg-purple-50 border-purple-200 text-purple-700">
                             {requirement}
                           </Badge>
                         ))}
@@ -1332,10 +1601,19 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     ) : quote.pricing ? (
                       <div className="space-y-4">
+                        {/* API Status Indicator for Pricing */}
+                        <div className="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-lg">
+                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                          <span className="text-xs text-green-700 font-medium">Live pricing from API</span>
+                        </div>
+                        
                         <div>
                           <p className="text-sm font-medium text-gray-500">Customer Price</p>
                           <p className="text-2xl font-bold text-gray-900">
                             ${quote.pricing.totalPrice.toLocaleString()}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            ${quote.pricing.pricePerVehicle.toLocaleString()} per vehicle
                           </p>
                         </div>
                         <div className="grid grid-cols-2 gap-4 text-sm">
@@ -1427,11 +1705,16 @@ export default function AdminQuoteDetailsPage() {
                     <CardTitle className="flex items-center text-lg">
                       <User className="h-5 w-5 mr-2" />
                       Customer Information
+                      {/* API Status Indicator */}
+                      <div className="ml-2 flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
+                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                        API
+                      </div>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div>
-                      <p className="text-sm font-medium text-gray-500">Company</p>
+                      <p className="text-sm font-medium text-gray-500">Customer Name</p>
                       <p
                         className="text-lg font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
                         onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
@@ -1441,19 +1724,19 @@ export default function AdminQuoteDetailsPage() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
-                      <p className="text-sm text-gray-900">{quote.customer.contact}</p>
+                      <p className="text-sm text-gray-900">{quote.customer.contact.name}</p>
                     </div>
                     <div className="space-y-2">
                       <div className="flex items-center text-sm text-gray-600">
                         <Phone className="h-4 w-4 mr-2" />
-                        <a href={`tel:${quote.customer.phone}`} className="hover:text-blue-600">
-                          {quote.customer.phone}
+                        <a href={`tel:${quote.customer.contact.phone}`} className="hover:text-blue-600">
+                          {quote.customer.contact.phone}
                         </a>
                       </div>
                       <div className="flex items-center text-sm text-gray-600">
                         <Mail className="h-4 w-4 mr-2" />
-                        <a href={`mailto:${quote.customer.email}`} className="hover:text-blue-600">
-                          {quote.customer.email}
+                        <a href={`mailto:${quote.customer.contact.email}`} className="hover:text-blue-600">
+                          {quote.customer.contact.email}
                         </a>
                       </div>
                     </div>
@@ -1549,19 +1832,19 @@ export default function AdminQuoteDetailsPage() {
                   isMobile ? 'grid-cols-2' : 'grid-cols-4'
                 }`}>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600">{carrierPreferences.length}</div>
+                    <div className="text-2xl font-bold text-blue-600">{carriersHook.total}</div>
                     <div className="text-xs text-blue-500 uppercase tracking-wide">Total Carriers</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-green-600">{carrierPreferences.filter(c => c.isPreferred).length}</div>
+                    <div className="text-2xl font-bold text-green-600">{carriersHook.carriers.filter(c => c.preferred).length}</div>
                     <div className="text-xs text-green-500 uppercase tracking-wide">Preferred</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-orange-600">{carrierRequests.filter(r => r.status === 'pending').length}</div>
+                    <div className="text-2xl font-bold text-orange-600">{carrierRequestsHook.requests.filter(r => r.status === 'pending').length}</div>
                     <div className="text-xs text-orange-500 uppercase tracking-wide">Pending</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-purple-600">{receivedQuotes.length}</div>
+                    <div className="text-2xl font-bold text-purple-600">{carrierQuotesHook.quotes.length}</div>
                     <div className="text-xs text-purple-500 uppercase tracking-wide">Received</div>
                   </div>
                 </div>
@@ -1576,8 +1859,8 @@ export default function AdminQuoteDetailsPage() {
                 }`}>
                   {[
                     { id: 'directory', label: 'Carrier Directory', count: filteredAndSortedCarriers.length, icon: Building },
-                    { id: 'requests', label: 'Sent Requests', count: carrierRequests.length, icon: Send },
-                    { id: 'received', label: 'Received Quotes', count: receivedQuotes.length, icon: FileCheck }
+                    { id: 'requests', label: 'Sent Requests', count: carrierRequestsHook.requests.length, icon: Send },
+                    { id: 'received', label: 'Received Quotes', count: carrierQuotesHook.quotes.length, icon: FileCheck }
                   ].map((tab) => {
                     const Icon = tab.icon
                     return (
@@ -1627,13 +1910,13 @@ export default function AdminQuoteDetailsPage() {
                           <Input
                             placeholder="Search carriers by name, location, specialties..."
                             value={carrierSearchTerm}
-                            onChange={(e) => setCarrierSearchTerm(e.target.value)}
+                            onChange={(e) => handleCarrierSearch(e.target.value)}
                             className="pl-10 pr-10"
                             aria-label="Search carriers"
                           />
                           {carrierSearchTerm && (
                             <button
-                              onClick={() => setCarrierSearchTerm('')}
+                              onClick={() => handleCarrierSearch('')}
                               className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
                               aria-label="Clear search"
                             >
@@ -1727,7 +2010,7 @@ export default function AdminQuoteDetailsPage() {
                         onClick={() => setCarrierSearchTerm('rating:4.5+')}
                       >
                         <TrendingUp className="h-3 w-3 mr-1" />
-                        Top Rated ({carrierPreferences.filter(c => c.rating >= 4.5).length})
+                        Top Rated ({carriersHook.carriers.filter(c => c.rating >= 4.5).length})
                       </Badge>
                     </div>
 
@@ -1736,11 +2019,11 @@ export default function AdminQuoteDetailsPage() {
                       isMobile ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
                     }`}>
                       {filteredAndSortedCarriers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((carrier) => {
-                        const isExpanded = expandedCarriers.includes(carrier.carrierId)
-                        const isSelected = selectedCarriers.includes(carrier.carrierId)
+                        const isExpanded = expandedCarriers.includes(carrier.id)
+                        const isSelected = selectedCarriers.includes(carrier.id)
                         
                         return (
-                          <Card key={carrier.carrierId} className={`border-2 transition-all duration-200 hover:shadow-lg cursor-pointer ${
+                          <Card key={carrier.id} className={`border-2 transition-all duration-200 hover:shadow-lg cursor-pointer ${
                             isSelected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'
                           }`}>
                             <CardContent className="p-4">
@@ -1748,8 +2031,8 @@ export default function AdminQuoteDetailsPage() {
                               <div className="flex items-start justify-between mb-3">
                                 <div className="flex-1">
                                   <div className="flex items-center gap-2 mb-2">
-                                    <h4 className="font-semibold text-gray-900 text-sm leading-tight">{carrier.carrierName}</h4>
-                                    {carrier.isPreferred && (
+                                    <h4 className="font-semibold text-gray-900 text-sm leading-tight">{carrier.name}</h4>
+                                    {carrier.preferred && (
                                       <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs px-2 py-0.5">
                                         <Star className="h-3 w-3 mr-1" />
                                         Preferred
@@ -1759,15 +2042,15 @@ export default function AdminQuoteDetailsPage() {
                                   <div className="flex items-center gap-3 text-xs text-gray-500 mb-2">
                                     <div className="flex items-center gap-1">
                                       <Star className="h-3 w-3 text-yellow-500 fill-current" />
-                                      <span className="font-medium">{carrier.rating.toFixed(1)}</span>
+                                      <span className="font-medium">{carrier?.rating}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <TrendingUp className="h-3 w-3 text-green-500" />
-                                      <span>{carrier.successRate}%</span>
+                                      <span>{carrier.onTimeRate}%</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <Clock className="h-3 w-3 text-blue-500" />
-                                      <span>{carrier.avgResponseTime}</span>
+                                      <span>{carrier.avgResponseTime}h</span>
                                     </div>
                                   </div>
                                   <div className="flex items-center text-xs text-gray-600 mb-2">
@@ -1779,16 +2062,16 @@ export default function AdminQuoteDetailsPage() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => handleToggleCarrierExpansion(carrier.carrierId)}
+                                    onClick={() => handleToggleCarrierExpansion(carrier.id)}
                                     className="h-6 w-6 p-0 hover:bg-gray-100"
-                                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${carrier.carrierName} details`}
+                                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${carrier.name} details`}
                                   >
                                     {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                                   </Button>
                                   <Checkbox 
                                     checked={isSelected}
-                                    onCheckedChange={() => handleCarrierSelection(carrier.carrierId)}
-                                    aria-label={`${isSelected ? 'Deselect' : 'Select'} ${carrier.carrierName}`}
+                                    onCheckedChange={() => handleCarrierSelection(carrier.id)}
+                                    aria-label={`${isSelected ? 'Deselect' : 'Select'} ${carrier.name}`}
                                   />
                                 </div>
                               </div>
@@ -1798,8 +2081,8 @@ export default function AdminQuoteDetailsPage() {
                                 isMobile ? 'grid-cols-2' : 'grid-cols-3'
                               }`}>
                                 <div className="bg-gray-50 rounded p-2 text-center">
-                                  <div className="font-semibold text-gray-900">{carrier.totalJobs}</div>
-                                  <div className="text-gray-500">Jobs</div>
+                                  <div className="font-semibold text-gray-900">{carrier.totalLoads}</div>
+                                  <div className="text-gray-500">Loads</div>
                                 </div>
                                 <div className="bg-blue-50 rounded p-2 text-center">
                                   <div className="font-semibold text-blue-900">{carrier.performanceScore}</div>
@@ -1807,8 +2090,8 @@ export default function AdminQuoteDetailsPage() {
                                 </div>
                                 {!isMobile && (
                                   <div className="bg-green-50 rounded p-2 text-center">
-                                    <div className="font-semibold text-green-900">{carrier.preferredMargin}%</div>
-                                    <div className="text-green-600">Margin</div>
+                                    <div className="font-semibold text-green-900">{carrier.onTimeRate}%</div>
+                                    <div className="text-green-600">On Time</div>
                                   </div>
                                 )}
                               </div>
@@ -1964,7 +2247,7 @@ export default function AdminQuoteDetailsPage() {
                                 checked={selectedCarriers.length === filteredAndSortedCarriers.length}
                                 onCheckedChange={(checked) => {
                                   if (checked) {
-                                    setSelectedCarriers(filteredAndSortedCarriers.map(c => c.carrierId))
+                                    setSelectedCarriers(filteredAndSortedCarriers.map(c => c.id))
                                   } else {
                                     setSelectedCarriers([])
                                   }
@@ -2026,7 +2309,7 @@ export default function AdminQuoteDetailsPage() {
                     </div>
                     
                     <div className="space-y-4">
-                      {carrierRequests.map((request) => {
+                      {carrierRequestsHook.requests.map((request) => {
                         const statusConfig = {
                           responded: { 
                             color: 'bg-green-100 text-green-800 border-green-200', 
@@ -2075,12 +2358,12 @@ export default function AdminQuoteDetailsPage() {
                                     </div>
                                     <div className="flex-1">
                                       <div className="flex items-center gap-2 mb-1">
-                                        <h4 className="font-semibold text-gray-900 text-lg">{request.carrierName}</h4>
+                                        <h4 className="font-semibold text-gray-900 text-lg">{request.carrier.name}</h4>
                                         <Badge className={`${config.color} text-xs px-2 py-1 border`}>
                                           {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
                                         </Badge>
                                       </div>
-                                      <p className="text-sm text-gray-500">Request ID: {request.id}</p>
+                                      <p className="text-sm text-gray-500">Request ID: {request.requestId}</p>
                                     </div>
                                   </div>
                                   
@@ -2093,24 +2376,24 @@ export default function AdminQuoteDetailsPage() {
                                         <Calendar className="h-3 w-3 text-blue-600" />
                                         <span className="text-blue-600 text-xs font-medium">Requested</span>
                                       </div>
-                                      <p className="font-semibold text-blue-900">{request.requestDate}</p>
+                                      <p className="font-semibold text-blue-900">{new Date(request.sentAt).toLocaleDateString()}</p>
                                     </div>
-                                    {request.responseDate && (
+                                    {request.responseReceivedAt && (
                                       <div className="bg-green-50 rounded p-3">
                                         <div className="flex items-center gap-2 mb-1">
                                           <CheckCircle className="h-3 w-3 text-green-600" />
                                           <span className="text-green-600 text-xs font-medium">Responded</span>
                                         </div>
-                                        <p className="font-semibold text-green-900">{request.responseDate}</p>
+                                        <p className="font-semibold text-green-900">{new Date(request.responseReceivedAt).toLocaleDateString()}</p>
                                       </div>
                                     )}
-                                    {request.quoteAmount && (
+                                    {request.quotes.length > 0 && (
                                       <div className="bg-purple-50 rounded p-3">
                                         <div className="flex items-center gap-2 mb-1">
                                           <DollarSign className="h-3 w-3 text-purple-600" />
                                           <span className="text-purple-600 text-xs font-medium">Quote</span>
                                         </div>
-                                        <p className="font-semibold text-purple-900">${request.quoteAmount.toLocaleString()}</p>
+                                        <p className="font-semibold text-purple-900">${request.quotes[0].carrierAmount.toLocaleString()}</p>
                                       </div>
                                     )}
                                     <div className="bg-orange-50 rounded p-3">
@@ -2198,9 +2481,9 @@ export default function AdminQuoteDetailsPage() {
                             <SelectValue placeholder="Select winning quote" />
                           </SelectTrigger>
                           <SelectContent>
-                            {receivedQuotes.map((quote) => (
+                            {carrierQuotesHook.quotes.map((quote) => (
                               <SelectItem key={quote.id} value={quote.id}>
-                                {quote.carrierName} - ${quote.customerPrice.toLocaleString()}
+                                {quote.carrier.name} - ${quote.customerAmount.toLocaleString()}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -2209,7 +2492,7 @@ export default function AdminQuoteDetailsPage() {
                     </div>
                     
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      {receivedQuotes.map((receivedQuote) => {
+                      {carrierQuotesHook.quotes.map((receivedQuote) => {
                         const isComparing = quotesToCompare.includes(receivedQuote.id)
                         const isWinner = selectedQuote === receivedQuote.id
                         
@@ -2224,7 +2507,7 @@ export default function AdminQuoteDetailsPage() {
                               <div className="flex items-start justify-between mb-4">
                                 <div className="flex-1">
                                   <div className="flex items-center gap-2 mb-1">
-                                    <h4 className="font-semibold text-gray-900">{receivedQuote.carrierName}</h4>
+                                    <h4 className="font-semibold text-gray-900">{receivedQuote.carrier.name}</h4>
                                     {isWinner && (
                                       <Badge className="bg-green-100 text-green-800">
                                         <CheckCircle className="h-3 w-3 mr-1" />
@@ -2233,7 +2516,7 @@ export default function AdminQuoteDetailsPage() {
                                     )}
                                     <div className="flex items-center gap-1">
                                       <Star className="h-4 w-4 text-yellow-500" />
-                                      <span className="text-sm font-medium">{receivedQuote.carrierRating}</span>
+                                      <span className="text-sm font-medium">{receivedQuote.carrier.rating}</span>
                                     </div>
                                   </div>
                                   <p className="text-xs text-gray-500">Response time: {receivedQuote.responseTime}</p>
@@ -2262,11 +2545,11 @@ export default function AdminQuoteDetailsPage() {
                               <div className="grid grid-cols-2 gap-3 mb-4">
                                 <div className="bg-gray-50 rounded p-3">
                                   <p className="text-xs text-gray-500 mb-1">Carrier Cost</p>
-                                  <p className="text-lg font-bold text-gray-900">${receivedQuote.quoteAmount.toLocaleString()}</p>
+                                  <p className="text-lg font-bold text-gray-900">${receivedQuote.carrierAmount.toLocaleString()}</p>
                                 </div>
                                 <div className="bg-blue-50 rounded p-3">
                                   <p className="text-xs text-blue-600 mb-1">Customer Price</p>
-                                  <p className="text-lg font-bold text-blue-900">${receivedQuote.customerPrice.toLocaleString()}</p>
+                                  <p className="text-lg font-bold text-blue-900">${receivedQuote.customerAmount.toLocaleString()}</p>
                                 </div>
                                 <div className="bg-green-50 rounded p-3">
                                   <p className="text-xs text-green-600 mb-1">Margin</p>
@@ -2275,7 +2558,7 @@ export default function AdminQuoteDetailsPage() {
                                 </div>
                                 <div className="bg-orange-50 rounded p-3">
                                   <p className="text-xs text-orange-600 mb-1">Delivery</p>
-                                  <p className="text-lg font-bold text-orange-900">{receivedQuote.estimatedDays} days</p>
+                                  <p className="text-lg font-bold text-orange-900">{receivedQuote.transitDays || 'TBD'} days</p>
                                 </div>
                               </div>
 
@@ -2939,22 +3222,28 @@ export default function AdminQuoteDetailsPage() {
                         <SelectValue placeholder="Select priority" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="standard">
+                        <SelectItem value="low">
                           <div className="flex items-center gap-2">
                             <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                            Standard (48+ hours)
+                            Low (48+ hours)
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="normal">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                            Normal (24+ hours)
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="high">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+                            High (24 hours)
                           </div>
                         </SelectItem>
                         <SelectItem value="urgent">
                           <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
-                            Urgent (24 hours)
-                          </div>
-                        </SelectItem>
-                        <SelectItem value="rush">
-                          <div className="flex items-center gap-2">
                             <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-                            Rush (Same day)
+                            Urgent (Same day)
                           </div>
                         </SelectItem>
                       </SelectContent>
@@ -2968,10 +3257,10 @@ export default function AdminQuoteDetailsPage() {
                 <Label className="text-sm font-medium text-gray-700">Quick Presets</Label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { label: '6 Hours', hours: 6, priority: 'rush' },
-                    { label: '24 Hours', hours: 24, priority: 'urgent' },
-                    { label: '48 Hours', hours: 48, priority: 'standard' },
-                    { label: '72 Hours', hours: 72, priority: 'standard' }
+                    { label: '6 Hours', hours: 6, priority: 'urgent' },
+                    { label: '24 Hours', hours: 24, priority: 'high' },
+                    { label: '48 Hours', hours: 48, priority: 'normal' },
+                    { label: '72 Hours', hours: 72, priority: 'low' }
                   ].map((preset) => (
                     <Button
                       key={preset.label}
@@ -2981,7 +3270,9 @@ export default function AdminQuoteDetailsPage() {
                       onClick={() => {
                         const deadlineDate = new Date(Date.now() + (preset.hours * 3600000))
                         setRequestDeadline(deadlineDate.toISOString().slice(0, 16))
-                        setRequestPriority(preset.priority as 'standard' | 'urgent' | 'rush')
+                        setRequestPriority(
+                          preset.priority as "urgent" | "high" | "normal" | "low"
+                        );
                       }}
                     >
                       {preset.label}
@@ -3103,20 +3394,34 @@ export default function AdminQuoteDetailsPage() {
               <Button 
                 className="bg-blue-600 hover:bg-blue-700"
                 disabled={!requestDeadline}
-                onClick={() => {
-                  // Handle send request logic
-                  toast({
-                    title: "Quote Requests Sent",
-                    description: `Sent requests to ${selectedCarriers.length} carriers with deadline: ${new Date(requestDeadline).toLocaleDateString()}`,
-                  })
-                  setShowSendRequestDialog(false)
-                  setSelectedCarriers([])
-                  // Reset form
-                  setRequestDeadline('')
-                  setRequestPriority('standard')
-                  setRequestNotes('')
-                  setIncludeBonusIncentive(false)
-                  setBonusAmount('')
+                onClick={async () => {
+                  try {
+                    if (!quote?.id) return
+
+                    const requestConfig = {
+                      carrierIds: selectedCarriers,
+                      requestDeadline: requestDeadline ? new Date(requestDeadline).toISOString() : undefined,
+                      priority: requestPriority.toUpperCase() as 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT',
+                      requestMessage: requestNotes,
+                      pickupFlexibility: 1, // Default flexibility
+                      deliveryFlexibility: 1
+                    }
+
+                    console.log(requestConfig, 'requestConfig', quote.id, adminId)
+
+                    await carrierRequestsHook.sendRequests(quote.id, requestConfig, adminId)
+                    
+                    setShowSendRequestDialog(false)
+                    setSelectedCarriers([])
+                    // Reset form
+                    setRequestDeadline('')
+                    setRequestPriority('standard')
+                    setRequestNotes('')
+                    setIncludeBonusIncentive(false)
+                    setBonusAmount('')
+                  } catch (error) {
+                    console.error('Failed to send requests:', error)
+                  }
                 }}
               >
                 <Send className="h-4 w-4 mr-2" />
