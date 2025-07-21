@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -8,10 +8,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Separator } from "@/components/ui/separator"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import { useToast } from "@/hooks/use-toast"
+import { useIsMobile } from "@/hooks/use-mobile"
 import {
   ArrowLeft,
   MapPin,
@@ -36,6 +43,30 @@ import {
   X,
   Edit,
   Share,
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  ExternalLink,
+  Target,
+  BookmarkPlus,
+  MessageSquare,
+  FileCheck,
+  ThumbsUp,
+  ThumbsDown,
+  ArrowUpDown,
+  Heart,
+  StarIcon,
+  Globe,
+  Navigation,
+  Filter,
+  SortDesc,
+  Eye,
+  MoreHorizontal,
+  AlertCircle,
+  Info,
+  RefreshCw,
+  Truck,
+  Building
 } from "lucide-react"
 
 interface Quote {
@@ -251,53 +282,395 @@ const sampleQuoteData: Record<string, Quote> = {
   },
 }
 
+// Enhanced interfaces for carrier management
+interface CarrierPreference {
+  carrierId: string
+  carrierName: string
+  rating: number
+  preferredMargin: number
+  lastUsed: string
+  performanceScore: number
+  totalJobs: number
+  successRate: number
+  avgResponseTime: string
+  specialties: string[]
+  notes: string
+  isPreferred: boolean
+  status: 'active' | 'inactive' | 'blocked'
+  location: string
+  contactPerson: string
+  contactPhone: string
+  contactEmail: string
+}
+
+interface CarrierRequest {
+  id: string
+  carrierId: string
+  carrierName: string
+  requestDate: string
+  status: 'pending' | 'responded' | 'declined' | 'expired'
+  responseDate?: string
+  quoteAmount?: number
+  validUntil?: string
+  specialTerms?: string
+  margin?: number
+  notes?: string
+  estimatedDays?: number
+  lastFollowUp?: string
+  followUpCount: number
+}
+
+interface ReceivedQuote {
+  id: string
+  carrierId: string
+  carrierName: string
+  carrierRating: number
+  quoteAmount: number
+  customerPrice: number
+  margin: number
+  marginPercentage: number
+  validUntil: string
+  responseTime: string
+  specialTerms: string
+  insuranceIncluded: boolean
+  trackingAvailable: boolean
+  estimatedDelivery: string
+  notes: string
+  attachments: string[]
+  isSelected: boolean
+  competitiveScore: number
+  recommendationReason: string
+  estimatedDays: number
+  services: string[]
+  contactInfo: {
+    name: string
+    phone: string
+    email: string
+  }
+}
+
+interface EmailTemplate {
+  id: string
+  name: string
+  subject: string
+  body: string
+  category: 'initial_request' | 'follow_up' | 'reminder' | 'selected' | 'declined'
+  isDefault: boolean
+}
+
 export default function AdminQuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const quoteId = params.id as string
   const { toast } = useToast()
+  const isMobile = useIsMobile()
   
+  // Enhanced state management
   const [quote, setQuote] = useState<Quote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
+  const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
+  const [showCarrierPreferencesDialog, setShowCarrierPreferencesDialog] = useState(false)
+  
+  // Carrier management states
+  const [carrierRequests, setCarrierRequests] = useState<CarrierRequest[]>([])
+  const [receivedQuotes, setReceivedQuotes] = useState<ReceivedQuote[]>([])
+  const [carrierPreferences, setCarrierPreferences] = useState<CarrierPreference[]>([])
+  const [carrierSearchTerm, setCarrierSearchTerm] = useState("")
+  const [sortBy, setSortBy] = useState<'rating' | 'responseTime' | 'successRate' | 'lastUsed'>('rating')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+  const [expandedCarriers, setExpandedCarriers] = useState<string[]>([])
+  const [activeCarrierTab, setActiveCarrierTab] = useState<'directory' | 'requests' | 'received'>('directory')
+  
+  // Email and communication states
+  const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([])
+  const [selectedTemplate, setSelectedTemplate] = useState<string>('')
+  const [customEmailBody, setCustomEmailBody] = useState('')
+  const [emailSubject, setEmailSubject] = useState('')
+  
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(isMobile ? 5 : 10)
+  
+  // Quote comparison and selection states
+  const [selectedQuote, setSelectedQuote] = useState<string | null>(null)
+  const [compareMode, setCompareMode] = useState(false)
+  const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
 
-  // Sample carrier quotes data
-  const carrierQuotes = [
+  // Enhanced carrier sample data
+  const sampleCarrierPreferences: CarrierPreference[] = [
     {
-      id: "CAR-001",
-      name: "Elite Auto Transport",
-      quote: 1620,
-      margin: 25,
-      customerPrice: 2025,
-      estimatedDays: 5,
-      selected: false
+      carrierId: "CAR-001",
+      carrierName: "Elite Auto Transport",
+      rating: 4.8,
+      preferredMargin: 25,
+      lastUsed: "2025-01-05",
+      performanceScore: 95,
+      totalJobs: 127,
+      successRate: 98.4,
+      avgResponseTime: "2.3 hours",
+      specialties: ["Enclosed Transport", "Luxury Vehicles", "Long Distance"],
+      notes: "Excellent for high-value vehicles. Always on time.",
+      isPreferred: true,
+      status: 'active',
+      location: "Toronto, ON",
+      contactPerson: "Mike Thompson",
+      contactPhone: "(416) 555-0120",
+      contactEmail: "mike@eliteautotransport.ca"
     },
     {
-      id: "CAR-002", 
-      name: "TransCanada Logistics",
-      quote: 1750,
-      margin: 22,
-      customerPrice: 2244,
-      estimatedDays: 6,
-      selected: false
+      carrierId: "CAR-002",
+      carrierName: "TransCanada Logistics",
+      rating: 4.5,
+      preferredMargin: 22,
+      lastUsed: "2025-01-08",
+      performanceScore: 87,
+      totalJobs: 89,
+      successRate: 94.4,
+      avgResponseTime: "4.1 hours",
+      specialties: ["Cross Country", "Multi-Vehicle", "Commercial"],
+      notes: "Reliable for bulk shipments across Canada.",
+      isPreferred: false,
+      status: 'active',
+      location: "Calgary, AB",
+      contactPerson: "Sarah Chen",
+      contactPhone: "(403) 555-0189",
+      contactEmail: "sarah@transcanada.ca"
     },
     {
-      id: "CAR-003",
-      name: "Premium Vehicle Services",
-      quote: 1580,
-      margin: 27,
-      customerPrice: 2167,
-      estimatedDays: 4,
-      selected: false
+      carrierId: "CAR-003",
+      carrierName: "Premium Vehicle Services",
+      rating: 4.9,
+      preferredMargin: 27,
+      lastUsed: "2025-01-03",
+      performanceScore: 98,
+      totalJobs: 156,
+      successRate: 99.4,
+      avgResponseTime: "1.8 hours",
+      specialties: ["White Glove Service", "Classic Cars", "Motorsport"],
+      notes: "Best choice for rare and classic vehicles.",
+      isPreferred: true,
+      status: 'active',
+      location: "Vancouver, BC",
+      contactPerson: "David Rodriguez",
+      contactPhone: "(604) 555-0167",
+      contactEmail: "david@premiumvehicle.ca"
     }
   ]
+
+  const sampleCarrierRequests: CarrierRequest[] = [
+    {
+      id: "REQ-001",
+      carrierId: "CAR-001",
+      carrierName: "Elite Auto Transport",
+      requestDate: "2025-01-10 09:15",
+      status: 'responded',
+      responseDate: "2025-01-10 11:45",
+      quoteAmount: 1620,
+      validUntil: "2025-01-15",
+      specialTerms: "Enclosed transport included",
+      margin: 25,
+      notes: "Quick response, competitive pricing",
+      estimatedDays: 5,
+      lastFollowUp: "2025-01-10 11:45",
+      followUpCount: 0
+    },
+    {
+      id: "REQ-002",
+      carrierId: "CAR-002",
+      carrierName: "TransCanada Logistics",
+      requestDate: "2025-01-10 09:20",
+      status: 'pending',
+      estimatedDays: 6,
+      lastFollowUp: "2025-01-10 14:30",
+      followUpCount: 1
+    },
+    {
+      id: "REQ-003",
+      carrierId: "CAR-003",
+      carrierName: "Premium Vehicle Services",
+      requestDate: "2025-01-10 09:25",
+      status: 'responded',
+      responseDate: "2025-01-10 10:30",
+      quoteAmount: 1580,
+      validUntil: "2025-01-17",
+      specialTerms: "White glove service, door-to-door",
+      margin: 27,
+      notes: "Fastest response, premium service",
+      estimatedDays: 4,
+      lastFollowUp: "2025-01-10 10:30",
+      followUpCount: 0
+    }
+  ]
+
+  const sampleReceivedQuotes: ReceivedQuote[] = [
+    {
+      id: "QUOTE-001",
+      carrierId: "CAR-001",
+      carrierName: "Elite Auto Transport",
+      carrierRating: 4.8,
+      quoteAmount: 1620,
+      customerPrice: 2025,
+      margin: 405,
+      marginPercentage: 25,
+      validUntil: "2025-01-15",
+      responseTime: "2.5 hours",
+      specialTerms: "Enclosed transport, full insurance coverage",
+      insuranceIncluded: true,
+      trackingAvailable: true,
+      estimatedDelivery: "5 business days",
+      notes: "Premium service with real-time tracking",
+      attachments: [],
+      isSelected: false,
+      competitiveScore: 8.5,
+      recommendationReason: "High rating, competitive price, fast response",
+      estimatedDays: 5,
+      services: ["Enclosed Transport", "Door-to-Door", "Insurance", "Tracking"],
+      contactInfo: {
+        name: "Mike Thompson",
+        phone: "(416) 555-0120",
+        email: "mike@eliteautotransport.ca"
+      }
+    },
+    {
+      id: "QUOTE-002",
+      carrierId: "CAR-003",
+      carrierName: "Premium Vehicle Services",
+      carrierRating: 4.9,
+      quoteAmount: 1580,
+      customerPrice: 2167,
+      margin: 587,
+      marginPercentage: 37,
+      validUntil: "2025-01-17",
+      responseTime: "1.2 hours",
+      specialTerms: "White glove service, climate controlled",
+      insuranceIncluded: true,
+      trackingAvailable: true,
+      estimatedDelivery: "4 business days",
+      notes: "Fastest delivery, premium white glove service",
+      attachments: [],
+      isSelected: true,
+      competitiveScore: 9.2,
+      recommendationReason: "Highest rating, best margin, fastest delivery",
+      estimatedDays: 4,
+      services: ["White Glove", "Climate Control", "Door-to-Door", "Insurance", "Tracking"],
+      contactInfo: {
+        name: "David Rodriguez",
+        phone: "(604) 555-0167",
+        email: "david@premiumvehicle.ca"
+      }
+    }
+  ]
+
+  const sampleEmailTemplates: EmailTemplate[] = [
+    {
+      id: "TEMP-001",
+      name: "Initial Request - Standard",
+      subject: "Transport Quote Request - {quoteId}",
+      body: "Hello {carrierName},\n\nWe have a new transport request for your consideration:\n\nRoute: {route}\nVehicle: {vehicle}\nPickup Date: {pickupDate}\n\nPlease provide your best quote by {deadline}.\n\nBest regards,\n{vaName}",
+      category: 'initial_request',
+      isDefault: true
+    },
+    {
+      id: "TEMP-002",
+      name: "Follow-up Reminder",
+      subject: "Reminder: Quote Request - {quoteId}",
+      body: "Hello {carrierName},\n\nThis is a friendly reminder about the quote request sent on {requestDate}.\n\nWe would appreciate your response by {newDeadline}.\n\nThank you,\n{vaName}",
+      category: 'follow_up',
+      isDefault: true
+    }
+  ]
+
+  // Initialize sample data
+  useEffect(() => {
+    setCarrierPreferences(sampleCarrierPreferences)
+    setCarrierRequests(sampleCarrierRequests)
+    setReceivedQuotes(sampleReceivedQuotes)
+    setEmailTemplates(sampleEmailTemplates)
+  }, [])
 
   const handleCarrierSelection = (carrierId: string) => {
     setSelectedCarriers(prev => 
       prev.includes(carrierId) 
         ? prev.filter(id => id !== carrierId)
         : [...prev, carrierId]
+    )
+  }
+
+  // Enhanced carrier filtering and sorting
+  const filteredAndSortedCarriers = useMemo(() => {
+    let filtered = carrierPreferences.filter(carrier => {
+      const matchesSearch = carrier.carrierName.toLowerCase().includes(carrierSearchTerm.toLowerCase()) ||
+                           carrier.specialties.some(s => s.toLowerCase().includes(carrierSearchTerm.toLowerCase())) ||
+                           carrier.location.toLowerCase().includes(carrierSearchTerm.toLowerCase())
+      return matchesSearch
+    })
+
+    return filtered.sort((a, b) => {
+      let aVal, bVal
+      switch (sortBy) {
+        case 'rating':
+          aVal = a.rating
+          bVal = b.rating
+          break
+        case 'responseTime':
+          aVal = parseFloat(a.avgResponseTime)
+          bVal = parseFloat(b.avgResponseTime)
+          break
+        case 'successRate':
+          aVal = a.successRate
+          bVal = b.successRate
+          break
+        case 'lastUsed':
+          aVal = new Date(a.lastUsed).getTime()
+          bVal = new Date(b.lastUsed).getTime()
+          break
+        default:
+          return 0
+      }
+
+      if (sortOrder === 'asc') {
+        return aVal < bVal ? -1 : aVal > bVal ? 1 : 0
+      } else {
+        return aVal > bVal ? -1 : aVal < bVal ? 1 : 0
+      }
+    })
+  }, [carrierPreferences, carrierSearchTerm, sortBy, sortOrder])
+
+  const handleToggleCarrierExpansion = (carrierId: string) => {
+    setExpandedCarriers(prev => 
+      prev.includes(carrierId) 
+        ? prev.filter(id => id !== carrierId)
+        : [...prev, carrierId]
+    )
+  }
+
+  const handleSendFollowUp = () => {
+    // Implementation for sending follow-up emails
+    toast({ title: "Follow-up sent", description: "Follow-up emails have been sent to selected carriers." })
+    setShowFollowUpDialog(false)
+  }
+
+  const handleQuoteSelection = (quoteId: string) => {
+    setReceivedQuotes(prev => 
+      prev.map(quote => ({
+        ...quote,
+        isSelected: quote.id === quoteId
+      }))
+    )
+    setSelectedQuote(quoteId)
+    toast({ 
+      title: "Quote selected", 
+      description: "Quote has been marked as selected for customer review." 
+    })
+  }
+
+  const handleToggleCompareQuote = (quoteId: string) => {
+    setQuotesToCompare(prev => 
+      prev.includes(quoteId)
+        ? prev.filter(id => id !== quoteId)
+        : prev.length < 3 ? [...prev, quoteId] : prev
     )
   }
 
@@ -312,6 +685,11 @@ export default function AdminQuoteDetailsPage() {
 
     fetchQuote()
   }, [quoteId])
+
+  // Auto-adjust items per page for mobile
+  useEffect(() => {
+    setItemsPerPage(isMobile ? 5 : 10)
+  }, [isMobile])
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -408,7 +786,7 @@ export default function AdminQuoteDetailsPage() {
 
   if (isLoading) {
     return (
-      <AdminLayout currentPage="quotes">
+      <DashboardLayout currentPage="quotes">
         <div className="space-y-6">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
@@ -425,14 +803,20 @@ export default function AdminQuoteDetailsPage() {
             </div>
           </div>
         </div>
-      </AdminLayout>
+      </DashboardLayout>
     )
   }
 
   if (!quote) {
     return (
-      <AdminLayout currentPage="quotes">
+      <DashboardLayout currentPage="quotes">
         <div className="space-y-6">
+          <Breadcrumbs
+            items={[
+              { label: "Quotes", href: "/quotes" },
+              { label: quoteId, href: `/quotes/${quoteId}` },
+            ]}
+          />
           <div className="text-center py-12">
             <h1 className="text-2xl font-bold text-gray-900 mb-4">Quote Not Found</h1>
             <p className="text-gray-600 mb-6">The quote you're looking for doesn't exist or has been removed.</p>
@@ -442,13 +826,21 @@ export default function AdminQuoteDetailsPage() {
             </Button>
           </div>
         </div>
-      </AdminLayout>
+      </DashboardLayout>
     )
   }
 
   return (
-    <AdminLayout currentPage="quotes">
+    <DashboardLayout currentPage="quotes">
       <div className="space-y-6">
+        {/* Breadcrumbs */}
+        <Breadcrumbs
+          items={[
+            { label: "Quotes", href: "/quotes" },
+            { label: quote.id, href: `/quotes/${quote.id}` },
+          ]}
+        />
+
         {/* Page Header */}
         <div className="bg-white rounded-lg border p-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -501,34 +893,12 @@ export default function AdminQuoteDetailsPage() {
 
         {/* Main Content Tabs */}
         <Tabs defaultValue="overview" className="space-y-4">
-          <div className="border-b border-gray-200">
-            <TabsList className="grid w-full grid-cols-4 lg:w-fit lg:flex bg-transparent border-0 h-auto p-0">
-              <TabsTrigger 
-                value="overview" 
-                className="data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:border-blue-700 border-b-2 border-transparent rounded-none px-6 py-3 font-medium text-gray-600 hover:text-gray-900 hover:border-gray-300 transition-all"
-              >
-                Overview
-              </TabsTrigger>
-              <TabsTrigger 
-                value="rate-sourcing" 
-                className="data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:border-blue-700 border-b-2 border-transparent rounded-none px-6 py-3 font-medium text-gray-600 hover:text-gray-900 hover:border-gray-300 transition-all"
-              >
-                Rate Sourcing
-              </TabsTrigger>
-              <TabsTrigger 
-                value="communication" 
-                className="data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:border-blue-700 border-b-2 border-transparent rounded-none px-6 py-3 font-medium text-gray-600 hover:text-gray-900 hover:border-gray-300 transition-all"
-              >
-                Communication
-              </TabsTrigger>
-              <TabsTrigger 
-                value="documents" 
-                className="data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:border-blue-700 border-b-2 border-transparent rounded-none px-6 py-3 font-medium text-gray-600 hover:text-gray-900 hover:border-gray-300 transition-all"
-              >
-                Documents
-              </TabsTrigger>
-            </TabsList>
-          </div>
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="rate-sourcing">Rate Sourcing</TabsTrigger>
+            <TabsTrigger value="communication">Communication</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+          </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1087,26 +1457,376 @@ export default function AdminQuoteDetailsPage() {
           </TabsContent>
 
           <TabsContent value="rate-sourcing" className="space-y-4">
-            {/* Rate Sourcing Header */}
+            {/* Enhanced Rate Sourcing Header */}
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-semibold text-gray-900">Rate Sourcing & Carrier Management</h2>
-                  <p className="text-gray-600 mt-1">Find and compare quotes from verified carriers</p>
+                  <h2 className="text-xl font-semibold text-gray-900">Advanced Carrier Management</h2>
+                  <p className="text-gray-600 mt-1">Intelligent rate sourcing with comprehensive carrier network</p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex gap-3 flex-wrap">
                   <Button variant="outline" className="bg-transparent">
-                    <Search className="h-4 w-4 mr-2" />
-                    Auto-Match Carriers
+                    <Target className="h-4 w-4 mr-2" />
+                    Smart Match
+                  </Button>
+                  <Button variant="outline" onClick={() => setShowFollowUpDialog(true)} className="bg-transparent">
+                    <Send className="h-4 w-4 mr-2" />
+                    Follow Up
                   </Button>
                   <Button 
                     className="bg-blue-600 hover:bg-blue-700"
                     onClick={() => setShowManualQuoteModal(true)}
                   >
                     <Plus className="h-4 w-4 mr-2" />
-                    Manual Quote Entry
+                    Manual Quote
                   </Button>
                 </div>
+              </div>
+            </div>
+
+            {/* Enhanced Carrier Management Tabs */}
+            <div className="bg-white rounded-lg border border-gray-200">
+              <div className="border-b border-gray-200">
+                <div className={`flex px-6 py-3 ${
+                  isMobile ? 'flex-col space-y-2' : 'space-x-8 overflow-x-auto'
+                }`}>
+                  {[
+                    { id: 'directory', label: 'Carrier Directory', count: filteredAndSortedCarriers.length, icon: Building },
+                    { id: 'requests', label: 'Sent Requests', count: carrierRequests.length, icon: Send },
+                    { id: 'received', label: 'Received Quotes', count: receivedQuotes.length, icon: FileCheck }
+                  ].map((tab) => {
+                    const Icon = tab.icon
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveCarrierTab(tab.id as any)}
+                        className={`flex items-center gap-2 pb-2 px-2 font-medium text-sm transition-colors whitespace-nowrap ${
+                          isMobile
+                            ? `w-full rounded-lg p-3 ${
+                                activeCarrierTab === tab.id
+                                  ? 'bg-blue-50 text-blue-600 border-blue-200 border'
+                                  : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50 border border-transparent'
+                              }`
+                            : `border-b-2 ${
+                                activeCarrierTab === tab.id
+                                  ? 'border-blue-500 text-blue-600'
+                                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                              }`
+                        }`}
+                        aria-selected={activeCarrierTab === tab.id}
+                        role="tab"
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span>{tab.label}</span>
+                        <Badge variant="outline" className={`text-xs ${
+                          isMobile ? 'ml-auto' : 'ml-2'
+                        }`}>
+                          {tab.count}
+                        </Badge>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="p-6">
+                {/* Carrier Directory Tab */}
+                {activeCarrierTab === 'directory' && (
+                  <div className="text-center py-8">
+                    <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                    <p className="text-gray-500 mb-2">Enhanced carrier directory coming soon</p>
+                    <p className="text-xs text-gray-400">
+                      Advanced filtering, sorting, and carrier management features
+                    </p>
+                  </div>
+                )}
+
+                {/* Carrier Requests Tab */}
+                {activeCarrierTab === 'requests' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold text-gray-900">Sent Quote Requests</h3>
+                      <Button size="sm" variant="outline" onClick={() => setShowFollowUpDialog(true)}>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Refresh Status
+                      </Button>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      {carrierRequests.map((request) => (
+                        <Card key={request.id} className="border border-gray-200">
+                          <CardContent className="p-4">
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-3 mb-2">
+                                  <h4 className="font-semibold text-gray-900">{request.carrierName}</h4>
+                                  <Badge className={`text-xs ${
+                                    request.status === 'responded' ? 'bg-green-100 text-green-800' :
+                                    request.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                                    request.status === 'declined' ? 'bg-red-100 text-red-800' :
+                                    'bg-gray-100 text-gray-800'
+                                  }`}>
+                                    {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                                  </Badge>
+                                </div>
+                                
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-3">
+                                  <div>
+                                    <span className="text-gray-500">Requested:</span>
+                                    <p className="font-medium">{request.requestDate}</p>
+                                  </div>
+                                  {request.responseDate && (
+                                    <div>
+                                      <span className="text-gray-500">Responded:</span>
+                                      <p className="font-medium">{request.responseDate}</p>
+                                    </div>
+                                  )}
+                                  {request.quoteAmount && (
+                                    <div>
+                                      <span className="text-gray-500">Quote:</span>
+                                      <p className="font-medium">${request.quoteAmount.toLocaleString()}</p>
+                                    </div>
+                                  )}
+                                  <div>
+                                    <span className="text-gray-500">Follow-ups:</span>
+                                    <p className="font-medium">{request.followUpCount}</p>
+                                  </div>
+                                </div>
+                                
+                                {request.notes && (
+                                  <div className="bg-gray-50 border border-gray-200 rounded p-2 mb-3">
+                                    <p className="text-xs text-gray-700">{request.notes}</p>
+                                  </div>
+                                )}
+                              </div>
+                              
+                              <div className="flex flex-col gap-2 ml-4">
+                                <Button size="sm" variant="outline">
+                                  <Eye className="h-4 w-4 mr-1" />
+                                  View
+                                </Button>
+                                {request.status === 'pending' && (
+                                  <Button size="sm" variant="outline">
+                                    <Send className="h-4 w-4 mr-1" />
+                                    Follow Up
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Received Quotes Tab */}
+                {activeCarrierTab === 'received' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold text-gray-900">Received Quotes</h3>
+                      <div className="flex gap-2">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => setCompareMode(!compareMode)}
+                          className={compareMode ? 'bg-blue-50 text-blue-700 border-blue-200' : ''}
+                        >
+                          <ArrowUpDown className="h-4 w-4 mr-2" />
+                          Compare Mode
+                        </Button>
+                        <Select value={selectedQuote || ''} onValueChange={setSelectedQuote}>
+                          <SelectTrigger className="w-48">
+                            <SelectValue placeholder="Select winning quote" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {receivedQuotes.map((quote) => (
+                              <SelectItem key={quote.id} value={quote.id}>
+                                {quote.carrierName} - ${quote.customerPrice.toLocaleString()}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {receivedQuotes.map((receivedQuote) => {
+                        const isComparing = quotesToCompare.includes(receivedQuote.id)
+                        const isWinner = selectedQuote === receivedQuote.id
+                        
+                        return (
+                          <Card key={receivedQuote.id} className={`border-2 transition-all duration-200 ${
+                            isWinner ? 'border-green-500 bg-green-50' :
+                            isComparing ? 'border-blue-500 bg-blue-50' :
+                            'border-gray-200 hover:border-gray-300'
+                          }`}>
+                            <CardContent className="p-4">
+                              {/* Quote Header */}
+                              <div className="flex items-start justify-between mb-4">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <h4 className="font-semibold text-gray-900">{receivedQuote.carrierName}</h4>
+                                    {isWinner && (
+                                      <Badge className="bg-green-100 text-green-800">
+                                        <CheckCircle className="h-3 w-3 mr-1" />
+                                        Selected
+                                      </Badge>
+                                    )}
+                                    <div className="flex items-center gap-1">
+                                      <Star className="h-4 w-4 text-yellow-500" />
+                                      <span className="text-sm font-medium">{receivedQuote.carrierRating}</span>
+                                    </div>
+                                  </div>
+                                  <p className="text-xs text-gray-500">Response time: {receivedQuote.responseTime}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {compareMode && (
+                                    <Checkbox 
+                                      checked={isComparing}
+                                      onCheckedChange={() => handleToggleCompareQuote(receivedQuote.id)}
+                                      disabled={quotesToCompare.length >= 3 && !isComparing}
+                                    />
+                                  )}
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleQuoteSelection(receivedQuote.id)}
+                                    className={isWinner ? 'bg-green-100 text-green-800 border-green-200' : ''}
+                                  >
+                                    <Target className="h-4 w-4 mr-1" />
+                                    {isWinner ? 'Selected' : 'Select'}
+                                  </Button>
+                                </div>
+                              </div>
+
+                              {/* Pricing Grid */}
+                              <div className="grid grid-cols-2 gap-3 mb-4">
+                                <div className="bg-gray-50 rounded p-3">
+                                  <p className="text-xs text-gray-500 mb-1">Carrier Cost</p>
+                                  <p className="text-lg font-bold text-gray-900">${receivedQuote.quoteAmount.toLocaleString()}</p>
+                                </div>
+                                <div className="bg-blue-50 rounded p-3">
+                                  <p className="text-xs text-blue-600 mb-1">Customer Price</p>
+                                  <p className="text-lg font-bold text-blue-900">${receivedQuote.customerPrice.toLocaleString()}</p>
+                                </div>
+                                <div className="bg-green-50 rounded p-3">
+                                  <p className="text-xs text-green-600 mb-1">Margin</p>
+                                  <p className="text-lg font-bold text-green-900">${receivedQuote.margin.toLocaleString()}</p>
+                                  <p className="text-xs text-green-600">({receivedQuote.marginPercentage}%)</p>
+                                </div>
+                                <div className="bg-orange-50 rounded p-3">
+                                  <p className="text-xs text-orange-600 mb-1">Delivery</p>
+                                  <p className="text-lg font-bold text-orange-900">{receivedQuote.estimatedDays} days</p>
+                                </div>
+                              </div>
+
+                              {/* Services & Features */}
+                              <div className="mb-4">
+                                <p className="text-xs font-medium text-gray-500 mb-2">Included Services:</p>
+                                <div className="flex flex-wrap gap-1">
+                                  {receivedQuote.services.map((service, index) => (
+                                    <Badge key={index} variant="outline" className="text-xs">
+                                      {service}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* Special Terms */}
+                              {receivedQuote.specialTerms && (
+                                <div className="bg-yellow-50 border border-yellow-200 rounded p-2 mb-4">
+                                  <p className="text-xs text-yellow-800">
+                                    <strong>Special Terms:</strong> {receivedQuote.specialTerms}
+                                  </p>
+                                </div>
+                              )}
+
+                              {/* Recommendation Score */}
+                              <div className="flex items-center justify-between text-xs">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-gray-500">Score:</span>
+                                  <div className={`px-2 py-1 rounded font-medium ${
+                                    receivedQuote.competitiveScore >= 9 ? 'bg-green-100 text-green-800' :
+                                    receivedQuote.competitiveScore >= 7 ? 'bg-blue-100 text-blue-800' :
+                                    'bg-orange-100 text-orange-800'
+                                  }`}>
+                                    {receivedQuote.competitiveScore}/10
+                                  </div>
+                                </div>
+                                <p className="text-gray-500">Valid until: {receivedQuote.validUntil}</p>
+                              </div>
+
+                              {/* Recommendation Reason */}
+                              <div className="mt-2 p-2 bg-gray-50 rounded">
+                                <p className="text-xs text-gray-700">
+                                  <strong>Why recommended:</strong> {receivedQuote.recommendationReason}
+                                </p>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )
+                      })}
+                    </div>
+
+                    {/* Quote Comparison Panel */}
+                    {compareMode && quotesToCompare.length > 1 && (
+                      <Card className="border border-blue-200 bg-blue-50">
+                        <CardHeader>
+                          <CardTitle className="text-lg text-blue-900">Quote Comparison</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="overflow-x-auto">
+                            <Table>
+                              <TableHeader>
+                                <TableRow>
+                                  <TableHead>Carrier</TableHead>
+                                  <TableHead>Price</TableHead>
+                                  <TableHead>Margin</TableHead>
+                                  <TableHead>Days</TableHead>
+                                  <TableHead>Score</TableHead>
+                                  <TableHead>Action</TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {receivedQuotes.filter(q => quotesToCompare.includes(q.id)).map((comparedQuote) => (
+                                  <TableRow key={comparedQuote.id}>
+                                    <TableCell className="font-medium">{comparedQuote.carrierName}</TableCell>
+                                    <TableCell>${comparedQuote.customerPrice.toLocaleString()}</TableCell>
+                                    <TableCell>
+                                      <span className={`font-semibold ${
+                                        comparedQuote.marginPercentage > 30 ? 'text-green-600' :
+                                        comparedQuote.marginPercentage > 20 ? 'text-blue-600' :
+                                        'text-orange-600'
+                                      }`}>
+                                        {comparedQuote.marginPercentage}%
+                                      </span>
+                                    </TableCell>
+                                    <TableCell>{comparedQuote.estimatedDays}</TableCell>
+                                    <TableCell>
+                                      <Badge className={`${
+                                        comparedQuote.competitiveScore >= 9 ? 'bg-green-100 text-green-800' :
+                                        comparedQuote.competitiveScore >= 7 ? 'bg-blue-100 text-blue-800' :
+                                        'bg-orange-100 text-orange-800'
+                                      }`}>
+                                        {comparedQuote.competitiveScore}/10
+                                      </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                      <Button size="sm" onClick={() => handleQuoteSelection(comparedQuote.id)}>
+                                        Select
+                                      </Button>
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                              </TableBody>
+                            </Table>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1719,17 +2439,20 @@ export default function AdminQuoteDetailsPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Manual Quote Entry Modal */}
+        {/* Enhanced Manual Quote Entry Modal */}
         <Dialog open={showManualQuoteModal} onOpenChange={setShowManualQuoteModal}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Manual Quote Entry</DialogTitle>
+              <DialogDescription>
+                Add a manual quote from a carrier not in our directory
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-6 py-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="carrier-name">Carrier Name</Label>
-                  <Input id="carrier-name" placeholder="Enter carrier name" />
+                  <Label htmlFor="carrier-name">Carrier Name *</Label>
+                  <Input id="carrier-name" placeholder="Enter carrier name" required />
                 </div>
                 <div>
                   <Label htmlFor="carrier-contact">Contact Person</Label>
@@ -1737,18 +2460,37 @@ export default function AdminQuoteDetailsPage() {
                 </div>
               </div>
               
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <Label htmlFor="carrier-cost">Carrier Cost</Label>
-                  <Input id="carrier-cost" type="number" placeholder="1500" />
+                  <Label htmlFor="carrier-phone">Phone</Label>
+                  <Input id="carrier-phone" placeholder="(555) 123-4567" />
                 </div>
                 <div>
-                  <Label htmlFor="customer-price">Customer Price</Label>
-                  <Input id="customer-price" type="number" placeholder="2000" />
+                  <Label htmlFor="carrier-email">Email</Label>
+                  <Input id="carrier-email" type="email" placeholder="contact@carrier.com" />
+                </div>
+                <div>
+                  <Label htmlFor="carrier-location">Location</Label>
+                  <Input id="carrier-location" placeholder="City, State" />
                 </div>
               </div>
               
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-4">
+                <div>
+                  <Label htmlFor="carrier-cost">Carrier Cost *</Label>
+                  <Input id="carrier-cost" type="number" placeholder="1500" required />
+                </div>
+                <div>
+                  <Label htmlFor="customer-price">Customer Price *</Label>
+                  <Input id="customer-price" type="number" placeholder="2000" required />
+                </div>
+                <div>
+                  <Label htmlFor="margin-calc">Margin %</Label>
+                  <Input id="margin-calc" type="number" placeholder="25" disabled />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-3 gap-4">
                 <div>
                   <Label htmlFor="estimated-days">Estimated Days</Label>
                   <Input id="estimated-days" type="number" placeholder="5" />
@@ -1757,14 +2499,38 @@ export default function AdminQuoteDetailsPage() {
                   <Label htmlFor="valid-until">Valid Until</Label>
                   <Input id="valid-until" type="date" />
                 </div>
+                <div>
+                  <Label htmlFor="insurance-included">Insurance Included</Label>
+                  <Select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="yes">Yes</SelectItem>
+                      <SelectItem value="no">No</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               
               <div>
-                <Label htmlFor="special-notes">Special Notes</Label>
-                <Input id="special-notes" placeholder="Any special requirements or notes..." />
+                <Label htmlFor="services">Included Services</Label>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {['Door-to-Door', 'Enclosed Transport', 'Tracking', 'Insurance', 'White Glove'].map((service) => (
+                    <label key={service} className="flex items-center space-x-2">
+                      <Checkbox />
+                      <span className="text-sm">{service}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
               
-              <div className="flex justify-end gap-3 pt-4">
+              <div>
+                <Label htmlFor="special-terms">Special Terms & Conditions</Label>
+                <Textarea id="special-terms" placeholder="Any special requirements, terms, or notes..." rows={3} />
+              </div>
+              
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
                 <Button variant="outline" onClick={() => setShowManualQuoteModal(false)}>
                   Cancel
                 </Button>
@@ -1773,7 +2539,7 @@ export default function AdminQuoteDetailsPage() {
                   onClick={() => {
                     toast({
                       title: "Manual Quote Added",
-                      description: "Quote has been added to the comparison list",
+                      description: "Quote has been successfully added to the comparison list",
                     })
                     setShowManualQuoteModal(false)
                   }}
@@ -1784,7 +2550,117 @@ export default function AdminQuoteDetailsPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Follow-up Email Dialog */}
+        <Dialog open={showFollowUpDialog} onOpenChange={setShowFollowUpDialog}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Send Follow-up Email</DialogTitle>
+              <DialogDescription>
+                Send follow-up emails to carriers who haven't responded to quote requests
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-6 py-4">
+              {/* Recipients */}
+              <div>
+                <Label>Recipients ({selectedCarriers.length} selected)</Label>
+                <div className="mt-2 space-y-2">
+                  {selectedCarriers.map((carrierId) => {
+                    const carrier = carrierPreferences.find(c => c.carrierId === carrierId)
+                    return carrier ? (
+                      <div key={carrierId} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div>
+                          <p className="font-medium">{carrier.carrierName}</p>
+                          <p className="text-sm text-gray-500">{carrier.contactEmail}</p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleCarrierSelection(carrierId)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : null
+                  })}
+                </div>
+              </div>
+
+              {/* Email Template Selection */}
+              <div>
+                <Label htmlFor="email-template">Email Template</Label>
+                <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a template" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {emailTemplates.filter(t => t.category === 'follow_up').map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Email Subject */}
+              <div>
+                <Label htmlFor="email-subject">Subject</Label>
+                <Input
+                  id="email-subject"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  placeholder="Follow-up: Quote Request - {quote.id}"
+                />
+              </div>
+
+              {/* Email Body */}
+              <div>
+                <Label htmlFor="email-body">Message</Label>
+                <Textarea
+                  id="email-body"
+                  value={customEmailBody}
+                  onChange={(e) => setCustomEmailBody(e.target.value)}
+                  placeholder="Enter your follow-up message..."
+                  rows={6}
+                  className="mt-2"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                <Button variant="outline" onClick={() => setShowFollowUpDialog(false)}>
+                  Cancel
+                </Button>
+                <Button 
+                  className="bg-blue-600 hover:bg-blue-700"
+                  onClick={handleSendFollowUp}
+                >
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Follow-up ({selectedCarriers.length})
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Carrier Preferences Dialog */}
+        <Dialog open={showCarrierPreferencesDialog} onOpenChange={setShowCarrierPreferencesDialog}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Manage Carrier Preferences</DialogTitle>
+              <DialogDescription>
+                Configure preferred carriers, margins, and performance tracking
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-6 py-4">
+              <div className="text-center py-8">
+                <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                <p className="text-gray-500">Carrier preferences management coming soon</p>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
-    </AdminLayout>
+    </DashboardLayout>
   )
 }
