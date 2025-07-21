@@ -75,7 +75,8 @@ import {
   Truck,
   Building,
   XCircle,
-  CheckCircle2
+  CheckCircle2,
+  ArrowRight
 } from "lucide-react"
 
 interface Quote {
@@ -236,6 +237,8 @@ export default function AdminQuoteDetailsPage() {
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
+  const [showCreateQuoteResponseModal, setShowCreateQuoteResponseModal] = useState(false)
+  const [selectedRequestForQuote, setSelectedRequestForQuote] = useState<string | null>(null)
   const [showCarrierPreferencesDialog, setShowCarrierPreferencesDialog] = useState(false)
   const [showSendRequestDialog, setShowSendRequestDialog] = useState(false)
   
@@ -245,6 +248,10 @@ export default function AdminQuoteDetailsPage() {
   const [requestNotes, setRequestNotes] = useState('')
   const [includeBonusIncentive, setIncludeBonusIncentive] = useState(false)
   const [bonusAmount, setBonusAmount] = useState('')
+  
+  // Loading states for modal operations
+  const [isSendingQuoteRequests, setIsSendingQuoteRequests] = useState(false)
+  const [isSubmittingQuoteResponse, setIsSubmittingQuoteResponse] = useState(false)
   const [adminId] = useState(1) // TODO: Get from auth context
   
   // Initialize hooks for carrier requests and quotes management
@@ -293,6 +300,19 @@ export default function AdminQuoteDetailsPage() {
   const [selectedQuote, setSelectedQuote] = useState<string | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
+
+  // Quote response form states
+  const [quoteResponseData, setQuoteResponseData] = useState({
+    carrierAmount: '',
+    customerAmount: '',
+    estimatedPickupDate: '',
+    estimatedDeliveryDate: '',
+    transitDays: '',
+    paymentTerms: '',
+    validUntil: '',
+    responseMessage: '',
+    adminNotes: ''
+  })
   
   // Rate sourcing sample data states (legacy - keeping for gradual migration)
   const [carrierRequests, setCarrierRequests] = useState<CarrierRequest[]>([])
@@ -533,6 +553,66 @@ export default function AdminQuoteDetailsPage() {
     // Implementation for sending follow-up emails
     toast({ title: "Follow-up sent", description: "Follow-up emails have been sent to selected carriers." })
     setShowFollowUpDialog(false)
+  }
+
+  const handleCreateQuoteResponse = (requestId: string) => {
+    setSelectedRequestForQuote(requestId)
+    setShowCreateQuoteResponseModal(true)
+    // Reset form
+    setQuoteResponseData({
+      carrierAmount: '',
+      customerAmount: '',
+      estimatedPickupDate: '',
+      estimatedDeliveryDate: '',
+      transitDays: '',
+      paymentTerms: '',
+      validUntil: '',
+      responseMessage: '',
+      adminNotes: ''
+    })
+  }
+
+  const handleSubmitQuoteResponse = async () => {
+    if (!selectedRequestForQuote || isSubmittingQuoteResponse) return
+
+    setIsSubmittingQuoteResponse(true)
+    try {
+      // Calculate margin if both amounts are provided
+      const carrierAmt = parseFloat(quoteResponseData.carrierAmount) || 0
+      const customerAmt = parseFloat(quoteResponseData.customerAmount) || 0
+      const margin = customerAmt - carrierAmt
+      const marginPercentage = carrierAmt > 0 ? (margin / carrierAmt) * 100 : 0
+
+      const quoteData = {
+        carrierRequestId: selectedRequestForQuote,
+        carrierAmount: carrierAmt,
+        customerAmount: customerAmt,
+        margin,
+        marginPercentage,
+        estimatedPickupDate: quoteResponseData.estimatedPickupDate || null,
+        estimatedDeliveryDate: quoteResponseData.estimatedDeliveryDate || null,
+        transitDays: parseInt(quoteResponseData.transitDays) || null,
+        paymentTerms: quoteResponseData.paymentTerms || null,
+        validUntil: quoteResponseData.validUntil || null,
+        responseMessage: quoteResponseData.responseMessage || null,
+        adminNotes: quoteResponseData.adminNotes || null
+      }
+
+      await carrierQuotesHook.createManualQuote(quoteData, adminId)
+      
+      // Update request status to "responded"
+      await carrierRequestsHook.updateRequestStatus(selectedRequestForQuote, 'responded', adminId)
+      
+      setShowCreateQuoteResponseModal(false)
+      setSelectedRequestForQuote(null)
+      
+      toast({ title: 'Success', description: 'Quote response created successfully' })
+    } catch (error) {
+      console.error('Error creating quote response:', error)
+      toast({ title: 'Error', description: 'Failed to create quote response' })
+    } finally {
+      setIsSubmittingQuoteResponse(false)
+    }
   }
 
   const handleQuoteSelection = (quoteId: string) => {
@@ -2023,15 +2103,22 @@ export default function AdminQuoteDetailsPage() {
                         const isSelected = selectedCarriers.includes(carrier.id)
                         
                         return (
-                          <Card key={carrier.id} className={`border-2 transition-all duration-200 hover:shadow-lg cursor-pointer ${
-                            isSelected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'
-                          }`}>
+                          <Card
+                            key={carrier.id}
+                            className={`border-2 transition-all duration-200 hover:shadow-lg cursor-pointer ${
+                              isSelected
+                                ? "border-blue-500 bg-blue-50"
+                                : "border-gray-200 hover:border-gray-300"
+                            }`}
+                          >
                             <CardContent className="p-4">
                               {/* Carrier Header */}
                               <div className="flex items-start justify-between mb-3">
                                 <div className="flex-1">
                                   <div className="flex items-center gap-2 mb-2">
-                                    <h4 className="font-semibold text-gray-900 text-sm leading-tight">{carrier.name}</h4>
+                                    <h4 className="font-semibold text-gray-900 text-sm leading-tight">
+                                      {carrier.name}
+                                    </h4>
                                     {carrier.preferred && (
                                       <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs px-2 py-0.5">
                                         <Star className="h-3 w-3 mr-1" />
@@ -2039,59 +2126,100 @@ export default function AdminQuoteDetailsPage() {
                                       </Badge>
                                     )}
                                   </div>
+                                  {/* DOT and MC numbers */}
+                                  <div className="flex items-center gap-3 text-xs text-gray-500 mb-2">
+                                    <div className="flex items-center gap-1">
+                                      <span className="font-medium">
+                                        {carrier?.dot_number || "N/A"}, 
+                                      </span>
+                                      <span className="font-medium">
+                                        {carrier?.mc_number || "N/A"}
+                                      </span>
+                                    </div>
+                                  </div>
                                   <div className="flex items-center gap-3 text-xs text-gray-500 mb-2">
                                     <div className="flex items-center gap-1">
                                       <Star className="h-3 w-3 text-yellow-500 fill-current" />
-                                      <span className="font-medium">{carrier?.rating}</span>
+                                      <span className="font-medium">
+                                        {carrier?.rating || 0}
+                                      </span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <TrendingUp className="h-3 w-3 text-green-500" />
-                                      <span>{carrier.onTimeRate}%</span>
+                                      <span>{carrier.onTimeRate || 0}%</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <Clock className="h-3 w-3 text-blue-500" />
-                                      <span>{carrier.avgResponseTime}h</span>
+                                      <span>
+                                        {carrier.avgResponseTime || 0}h
+                                      </span>
                                     </div>
                                   </div>
                                   <div className="flex items-center text-xs text-gray-600 mb-2">
                                     <MapPin className="h-3 w-3 mr-1" />
-                                    <span>{carrier.location}</span>
+                                    <span>
+                                      {carrier.contact_info.city +
+                                        ", " +
+                                        carrier.contact_info.province}
+                                    </span>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1 ml-2">
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => handleToggleCarrierExpansion(carrier.id)}
+                                    onClick={() =>
+                                      handleToggleCarrierExpansion(carrier.id)
+                                    }
                                     className="h-6 w-6 p-0 hover:bg-gray-100"
-                                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${carrier.name} details`}
+                                    aria-label={`${
+                                      isExpanded ? "Collapse" : "Expand"
+                                    } ${carrier.name} details`}
                                   >
-                                    {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                                    {isExpanded ? (
+                                      <ChevronUp className="h-4 w-4" />
+                                    ) : (
+                                      <ChevronDown className="h-4 w-4" />
+                                    )}
                                   </Button>
-                                  <Checkbox 
+                                  <Checkbox
                                     checked={isSelected}
-                                    onCheckedChange={() => handleCarrierSelection(carrier.id)}
-                                    aria-label={`${isSelected ? 'Deselect' : 'Select'} ${carrier.name}`}
+                                    onCheckedChange={() =>
+                                      handleCarrierSelection(carrier.id)
+                                    }
+                                    aria-label={`${
+                                      isSelected ? "Deselect" : "Select"
+                                    } ${carrier.name}`}
                                   />
                                 </div>
                               </div>
 
                               {/* Performance Metrics */}
-                              <div className={`grid gap-2 mb-3 text-xs ${
-                                isMobile ? 'grid-cols-2' : 'grid-cols-3'
-                              }`}>
+                              <div
+                                className={`grid gap-2 mb-3 text-xs ${
+                                  isMobile ? "grid-cols-2" : "grid-cols-3"
+                                }`}
+                              >
                                 <div className="bg-gray-50 rounded p-2 text-center">
-                                  <div className="font-semibold text-gray-900">{carrier.totalLoads}</div>
+                                  <div className="font-semibold text-gray-900">
+                                    {carrier.totalLoads || 0}
+                                  </div>
                                   <div className="text-gray-500">Loads</div>
                                 </div>
                                 <div className="bg-blue-50 rounded p-2 text-center">
-                                  <div className="font-semibold text-blue-900">{carrier.performanceScore}</div>
+                                  <div className="font-semibold text-blue-900">
+                                    {carrier.performanceScore || 0}
+                                  </div>
                                   <div className="text-blue-600">Score</div>
                                 </div>
                                 {!isMobile && (
                                   <div className="bg-green-50 rounded p-2 text-center">
-                                    <div className="font-semibold text-green-900">{carrier.onTimeRate}%</div>
-                                    <div className="text-green-600">On Time</div>
+                                    <div className="font-semibold text-green-900">
+                                      {carrier.onTimeRate || 0}%
+                                    </div>
+                                    <div className="text-green-600">
+                                      On Time
+                                    </div>
                                   </div>
                                 )}
                               </div>
@@ -2099,28 +2227,51 @@ export default function AdminQuoteDetailsPage() {
                               {/* Specialties */}
                               <div className="mb-3">
                                 <div className="flex flex-wrap gap-1">
-                                  {carrier.specialties.slice(0, isMobile ? 1 : 2).map((specialty, index) => (
-                                    <Badge key={index} variant="outline" className="text-xs px-2 py-0.5">
-                                      {specialty}
-                                    </Badge>
-                                  ))}
-                                  {carrier.specialties.length > (isMobile ? 1 : 2) && (
-                                    <Badge variant="outline" className="text-xs px-2 py-0.5">
-                                      +{carrier.specialties.length - (isMobile ? 1 : 2)} more
+                                  {carrier.specialties
+                                    .slice(0, isMobile ? 1 : 2)
+                                    .map((specialty, index) => (
+                                      <Badge
+                                        key={index}
+                                        variant="outline"
+                                        className="text-xs px-2 py-0.5"
+                                      >
+                                        {specialty}
+                                      </Badge>
+                                    ))}
+                                  {carrier.specialties.length >
+                                    (isMobile ? 1 : 2) && (
+                                    <Badge
+                                      variant="outline"
+                                      className="text-xs px-2 py-0.5"
+                                    >
+                                      +
+                                      {carrier.specialties.length -
+                                        (isMobile ? 1 : 2)}{" "}
+                                      more
                                     </Badge>
                                   )}
                                 </div>
                               </div>
 
                               {/* Action Buttons */}
-                              <div className={`flex gap-2 mb-3 ${
-                                isMobile ? 'flex-col' : 'flex-row'
-                              }`}>
-                                <Button size="sm" variant="outline" className="flex-1 text-xs">
+                              <div
+                                className={`flex gap-2 mb-3 ${
+                                  isMobile ? "flex-col" : "flex-row"
+                                }`}
+                              >
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 text-xs"
+                                >
                                   <MessageCircle className="h-3 w-3 mr-1" />
                                   Contact
                                 </Button>
-                                <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 text-xs"
+                                >
                                   <ExternalLink className="h-3 w-3 mr-1" />
                                   Profile
                                 </Button>
@@ -2133,52 +2284,93 @@ export default function AdminQuoteDetailsPage() {
                                   <div className="space-y-2 text-xs">
                                     <div className="grid grid-cols-2 gap-2">
                                       <div className="flex justify-between">
-                                        <span className="text-gray-500">Contact:</span>
-                                        <span className="font-medium truncate ml-1">{carrier.contactPerson}</span>
+                                        <span className="text-gray-500">
+                                          Contact:
+                                        </span>
+                                        <span className="font-medium truncate ml-1">
+                                          {carrier.contact_info.name}
+                                        </span>
                                       </div>
                                       <div className="flex justify-between">
-                                        <span className="text-gray-500">Last Used:</span>
-                                        <span className="font-medium">{carrier.lastUsed}</span>
+                                        <span className="text-gray-500">
+                                          Last Used:
+                                        </span>
+                                        <span className="font-medium">
+                                          {carrier.lastUsed}
+                                        </span>
                                       </div>
                                     </div>
                                     <div className="flex justify-between">
-                                      <span className="text-gray-500">Phone:</span>
-                                      <a href={`tel:${carrier.contactPhone}`} className="font-medium text-blue-600 hover:text-blue-800">
-                                        {carrier.contactPhone}
+                                      <span className="text-gray-500">
+                                        Phone:
+                                      </span>
+                                      <a
+                                        href={`tel:${carrier.contact_info.name}`}
+                                        className="font-medium text-blue-600 hover:text-blue-800"
+                                      >
+                                        {carrier.contact_info.name}
                                       </a>
                                     </div>
                                     <div className="flex justify-between">
-                                      <span className="text-gray-500">Email:</span>
-                                      <a href={`mailto:${carrier.contactEmail}`} className="font-medium text-blue-600 hover:text-blue-800 truncate">
-                                        {carrier.contactEmail}
+                                      <span className="text-gray-500">
+                                        Email:
+                                      </span>
+                                      <a
+                                        href={`mailto:${carrier.contact_info.email}`}
+                                        className="font-medium text-blue-600 hover:text-blue-800 truncate"
+                                      >
+                                        {carrier.contact_info.email}
                                       </a>
                                     </div>
                                     <div className="flex justify-between">
-                                      <span className="text-gray-500">Status:</span>
-                                      <Badge className={`text-xs px-2 py-0.5 ${
-                                        carrier.status === 'active' ? 'bg-green-100 text-green-800' :
-                                        carrier.status === 'inactive' ? 'bg-gray-100 text-gray-800' :
-                                        'bg-red-100 text-red-800'
-                                      }`}>
-                                        {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
+                                      <span className="text-gray-500">
+                                        Status:
+                                      </span>
+                                      <Badge
+                                        className={`text-xs px-2 py-0.5 ${
+                                          carrier.status === "active"
+                                            ? "bg-green-100 text-green-800"
+                                            : carrier.status === "inactive"
+                                            ? "bg-gray-100 text-gray-800"
+                                            : "bg-red-100 text-red-800"
+                                        }`}
+                                      >
+                                        {carrier.status
+                                          .charAt(0)
+                                          .toUpperCase() +
+                                          carrier.status.slice(1)}
                                       </Badge>
                                     </div>
                                   </div>
                                   {carrier.notes && (
                                     <div className="bg-blue-50 border border-blue-200 rounded p-2">
-                                      <p className="text-xs text-blue-800 leading-relaxed">{carrier.notes}</p>
+                                      <p className="text-xs text-blue-800 leading-relaxed">
+                                        {carrier.notes}
+                                      </p>
                                     </div>
                                   )}
                                   <div className="flex gap-2">
-                                    <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="flex-1 text-xs"
+                                    >
                                       <Phone className="h-3 w-3 mr-1" />
                                       Call
                                     </Button>
-                                    <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="flex-1 text-xs"
+                                    >
                                       <Mail className="h-3 w-3 mr-1" />
                                       Email
                                     </Button>
-                                    <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="flex-1 text-xs"
+                                    >
                                       <BookmarkPlus className="h-3 w-3 mr-1" />
                                       Save
                                     </Button>
@@ -2187,7 +2379,7 @@ export default function AdminQuoteDetailsPage() {
                               </Collapsible>
                             </CardContent>
                           </Card>
-                        )
+                        );
                       })}
                     </div>
 
@@ -2292,18 +2484,42 @@ export default function AdminQuoteDetailsPage() {
                     <div className={`flex gap-4 mb-6 ${
                       isMobile ? 'flex-col' : 'items-center justify-between'
                     }`}>
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900 mb-1">Sent Quote Requests</h3>
-                        <p className="text-sm text-gray-600">Track and manage carrier quote requests</p>
+                      <div className="flex items-center gap-3">
+                        <Checkbox 
+                          checked={selectedCarriers.length > 0 && selectedCarriers.length === carrierRequestsHook.requests.length}
+                          indeterminate={selectedCarriers.length > 0 && selectedCarriers.length < carrierRequestsHook.requests.length}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedCarriers(carrierRequestsHook.requests.map(r => r.carrier.id))
+                            } else {
+                              setSelectedCarriers([])
+                            }
+                          }}
+                          aria-label="Select all carriers in requests"
+                        />
+                        <div>
+                          <h3 className="text-lg font-semibold text-gray-900 mb-1">Sent Quote Requests</h3>
+                          <p className="text-sm text-gray-600">Track and manage carrier quote requests</p>
+                        </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setShowFollowUpDialog(true)} className="bg-white">
-                          <RefreshCw className="h-4 w-4 mr-2" />
-                          Refresh Status
+                        <Button 
+                          size="sm" 
+                          onClick={() => setShowSendRequestDialog(true)}
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
+                          disabled={selectedCarriers.length === 0}
+                        >
+                          <Send className="h-4 w-4 mr-2" />
+                          Send to Selected Carriers ({selectedCarriers.length})
                         </Button>
-                        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
-                          <Plus className="h-4 w-4 mr-2" />
-                          New Request
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          onClick={() => setSelectedCarriers([])}
+                          disabled={selectedCarriers.length === 0}
+                        >
+                          <X className="h-4 w-4 mr-2" />
+                          Clear Selection
                         </Button>
                       </div>
                     </div>
@@ -2351,8 +2567,13 @@ export default function AdminQuoteDetailsPage() {
                                 isMobile ? 'flex-col' : 'items-start justify-between'
                               }`}>
                                 <div className="flex-1">
-                                  {/* Header with Status */}
+                                  {/* Header with Status and Selection */}
                                   <div className="flex items-center gap-3 mb-3">
+                                    <Checkbox 
+                                      checked={selectedCarriers.includes(request.carrier.id)}
+                                      onCheckedChange={() => handleCarrierSelection(request.carrier.id)}
+                                      aria-label={`Select ${request.carrier.name}`}
+                                    />
                                     <div className={`w-8 h-8 rounded-full flex items-center justify-center ${config.bgColor}`}>
                                       <StatusIcon className={`h-4 w-4 ${config.iconColor}`} />
                                     </div>
@@ -2439,14 +2660,33 @@ export default function AdminQuoteDetailsPage() {
                                     <Eye className="h-4 w-4 mr-1" />
                                     View
                                   </Button>
+                                  
+                                  {/* Send to Received Quotes - Available for all statuses */}
+                                  <Button 
+                                    size="sm" 
+                                    onClick={() => handleCreateQuoteResponse(request.id)}
+                                    className="bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
+                                  >
+                                    <ArrowRight className="h-4 w-4 mr-1" />
+                                    Send to Received
+                                  </Button>
+                                  
                                   {request.status === 'pending' && (
-                                    <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      className="bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                                    >
                                       <Send className="h-4 w-4 mr-1" />
                                       Follow Up
                                     </Button>
                                   )}
-                                  {request.status === 'responded' && request.quoteAmount && (
-                                    <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white">
+                                  {request.status === 'responded' && (
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      className="bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+                                    >
                                       <Target className="h-4 w-4 mr-1" />
                                       Review
                                     </Button>
@@ -2519,7 +2759,7 @@ export default function AdminQuoteDetailsPage() {
                                       <span className="text-sm font-medium">{receivedQuote.carrier.rating}</span>
                                     </div>
                                   </div>
-                                  <p className="text-xs text-gray-500">Response time: {receivedQuote.responseTime}</p>
+                                  <p className="text-xs text-gray-500">Received: {new Date(receivedQuote.receivedAt).toLocaleDateString()}</p>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   {compareMode && (
@@ -2564,46 +2804,58 @@ export default function AdminQuoteDetailsPage() {
 
                               {/* Services & Features */}
                               <div className="mb-4">
-                                <p className="text-xs font-medium text-gray-500 mb-2">Included Services:</p>
+                                <p className="text-xs font-medium text-gray-500 mb-2">Service Details:</p>
                                 <div className="flex flex-wrap gap-1">
-                                  {receivedQuote.services.map((service, index) => (
-                                    <Badge key={index} variant="outline" className="text-xs">
-                                      {service}
+                                  {receivedQuote.transportType && (
+                                    <Badge variant="outline" className="text-xs">
+                                      {receivedQuote.transportType}
                                     </Badge>
-                                  ))}
+                                  )}
+                                  {receivedQuote.transitDays && (
+                                    <Badge variant="outline" className="text-xs">
+                                      {receivedQuote.transitDays} days
+                                    </Badge>
+                                  )}
+                                  {receivedQuote.paymentTerms && (
+                                    <Badge variant="outline" className="text-xs">
+                                      {receivedQuote.paymentTerms}
+                                    </Badge>
+                                  )}
                                 </div>
                               </div>
 
-                              {/* Special Terms */}
-                              {receivedQuote.specialTerms && (
+                              {/* Response Message */}
+                              {receivedQuote.responseMessage && (
                                 <div className="bg-yellow-50 border border-yellow-200 rounded p-2 mb-4">
                                   <p className="text-xs text-yellow-800">
-                                    <strong>Special Terms:</strong> {receivedQuote.specialTerms}
+                                    <strong>Carrier Response:</strong> {receivedQuote.responseMessage}
                                   </p>
                                 </div>
                               )}
 
-                              {/* Recommendation Score */}
+                              {/* Performance Score */}
                               <div className="flex items-center justify-between text-xs">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-gray-500">Score:</span>
+                                  <span className="text-gray-500">Performance:</span>
                                   <div className={`px-2 py-1 rounded font-medium ${
-                                    receivedQuote.competitiveScore >= 9 ? 'bg-green-100 text-green-800' :
-                                    receivedQuote.competitiveScore >= 7 ? 'bg-blue-100 text-blue-800' :
+                                    receivedQuote.carrier.performanceScore >= 90 ? 'bg-green-100 text-green-800' :
+                                    receivedQuote.carrier.performanceScore >= 70 ? 'bg-blue-100 text-blue-800' :
                                     'bg-orange-100 text-orange-800'
                                   }`}>
-                                    {receivedQuote.competitiveScore}/10
+                                    {receivedQuote.carrier.performanceScore}%
                                   </div>
                                 </div>
-                                <p className="text-gray-500">Valid until: {receivedQuote.validUntil}</p>
+                                <p className="text-gray-500">Valid until: {receivedQuote.validUntil || 'TBD'}</p>
                               </div>
 
-                              {/* Recommendation Reason */}
-                              <div className="mt-2 p-2 bg-gray-50 rounded">
-                                <p className="text-xs text-gray-700">
-                                  <strong>Why recommended:</strong> {receivedQuote.recommendationReason}
-                                </p>
-                              </div>
+                              {/* Admin Notes */}
+                              {receivedQuote.adminNotes && (
+                                <div className="mt-2 p-2 bg-gray-50 rounded">
+                                  <p className="text-xs text-gray-700">
+                                    <strong>Admin Notes:</strong> {receivedQuote.adminNotes}
+                                  </p>
+                                </div>
+                              )}
                             </CardContent>
                           </Card>
                         )
@@ -2630,27 +2882,27 @@ export default function AdminQuoteDetailsPage() {
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
-                                {receivedQuotes.filter(q => quotesToCompare.includes(q.id)).map((comparedQuote) => (
+                                {carrierQuotesHook.quotes.filter(q => quotesToCompare.includes(q.id)).map((comparedQuote) => (
                                   <TableRow key={comparedQuote.id}>
-                                    <TableCell className="font-medium">{comparedQuote.carrierName}</TableCell>
-                                    <TableCell>${comparedQuote.customerPrice.toLocaleString()}</TableCell>
+                                    <TableCell className="font-medium">{comparedQuote.carrier.name}</TableCell>
+                                    <TableCell>${comparedQuote.customerAmount.toLocaleString()}</TableCell>
                                     <TableCell>
                                       <span className={`font-semibold ${
                                         comparedQuote.marginPercentage > 30 ? 'text-green-600' :
                                         comparedQuote.marginPercentage > 20 ? 'text-blue-600' :
                                         'text-orange-600'
                                       }`}>
-                                        {comparedQuote.marginPercentage}%
+                                        {comparedQuote.marginPercentage.toFixed(1)}%
                                       </span>
                                     </TableCell>
-                                    <TableCell>{comparedQuote.estimatedDays}</TableCell>
+                                    <TableCell>{comparedQuote.transitDays || 'TBD'}</TableCell>
                                     <TableCell>
                                       <Badge className={`${
-                                        comparedQuote.competitiveScore >= 9 ? 'bg-green-100 text-green-800' :
-                                        comparedQuote.competitiveScore >= 7 ? 'bg-blue-100 text-blue-800' :
+                                        comparedQuote.carrier.performanceScore >= 90 ? 'bg-green-100 text-green-800' :
+                                        comparedQuote.carrier.performanceScore >= 70 ? 'bg-blue-100 text-blue-800' :
                                         'bg-orange-100 text-orange-800'
                                       }`}>
-                                        {comparedQuote.competitiveScore}/10
+                                        {comparedQuote.carrier.performanceScore}%
                                       </Badge>
                                     </TableCell>
                                     <TableCell>
@@ -3172,25 +3424,141 @@ export default function AdminQuoteDetailsPage() {
             </DialogHeader>
 
             <div className="space-y-6 py-4">
-              {/* Selected Carriers Summary */}
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <Users className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm font-medium text-blue-900">
-                    Recipients ({selectedCarriers.length})
-                  </span>
+              {/* Carrier Selection */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Building className="h-4 w-4 text-gray-600" />
+                  <h3 className="text-sm font-medium text-gray-900">Select Carriers</h3>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {selectedCarriers.map((carrierId) => {
-                    const carrier = carrierPreferences.find(c => c.carrierId === carrierId)
-                    return (
-                      <Badge key={carrierId} variant="outline" className="bg-white border-blue-300 text-blue-800">
-                        {carrier?.carrierName || carrierId}
-                      </Badge>
-                    )
-                  })}
+                
+                {/* Carrier Search */}
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                  <Input
+                    placeholder="Search carriers by name, location, or specialty..."
+                    value={carrierSearchTerm}
+                    onChange={(e) => handleCarrierSearch(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+
+                {/* Available Carriers List */}
+                <div className="border border-gray-200 rounded-lg max-h-64 overflow-y-auto">
+                  <div className="divide-y divide-gray-100">
+                    {carriersHook.loading ? (
+                      <div className="p-4 text-center text-gray-500">
+                        <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-2" />
+                        Loading carriers...
+                      </div>
+                    ) : filteredAndSortedCarriers.length === 0 ? (
+                      <div className="p-4 text-center text-gray-500">
+                        No carriers found matching your search
+                      </div>
+                    ) : (
+                      filteredAndSortedCarriers.slice(0, 10).map((carrier) => {
+                        const isSelected = selectedCarriers.includes(carrier.id)
+                        return (
+                          <div 
+                            key={carrier.id} 
+                            className={`p-3 hover:bg-gray-50 cursor-pointer transition-colors ${
+                              isSelected ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
+                            }`}
+                            onClick={() => handleCarrierSelection(carrier.id)}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <h4 className="font-medium text-sm text-gray-900">{carrier.name}</h4>
+                                  {carrier.preferred && (
+                                    <Badge className="bg-yellow-100 text-yellow-800 text-xs">
+                                      <Star className="h-3 w-3 mr-1" />
+                                      Preferred
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-3 text-xs text-gray-500">
+                                  <div className="flex items-center gap-1">
+                                    <Star className="h-3 w-3 text-yellow-500 fill-current" />
+                                    <span>{carrier.rating || 'N/A'}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <TrendingUp className="h-3 w-3 text-green-500" />
+                                    <span>{carrier.onTimeRate || 0}%</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <MapPin className="h-3 w-3 text-blue-500" />
+                                    <span>{carrier.location || 'N/A'}</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <Checkbox
+                                checked={isSelected}
+                                onChange={() => {}} // Handled by onClick above
+                                className="ml-2"
+                              />
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick Selection Actions */}
+                <div className="flex gap-2">
+                  <Button 
+                    size="sm" 
+                    variant="outline"
+                    onClick={() => setSelectedCarriers(carriersHook.carriers.filter(c => c.preferred).map(c => c.id))}
+                    className="text-xs"
+                  >
+                    Select Preferred ({carriersHook.carriers.filter(c => c.preferred).length})
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    variant="outline"
+                    onClick={() => setSelectedCarriers([])}
+                    className="text-xs"
+                  >
+                    Clear Selection
+                  </Button>
                 </div>
               </div>
+
+              {/* Selected Carriers Summary */}
+              {selectedCarriers.length > 0 && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Users className="h-4 w-4 text-blue-600" />
+                    <span className="text-sm font-medium text-blue-900">
+                      Selected Carriers ({selectedCarriers.length})
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedCarriers.map((carrierId) => {
+                      const carrier = carriersHook.carriers.find(c => c.id === carrierId)
+                      return (
+                        <Badge 
+                          key={carrierId} 
+                          variant="outline" 
+                          className="bg-white border-blue-300 text-blue-800"
+                        >
+                          {carrier?.name || carrierId}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleCarrierSelection(carrierId)
+                            }}
+                            className="ml-1 hover:bg-blue-200 rounded-full p-0.5"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Response Deadline Configuration */}
               <div className="space-y-4">
@@ -3393,8 +3761,11 @@ export default function AdminQuoteDetailsPage() {
               </Button>
               <Button 
                 className="bg-blue-600 hover:bg-blue-700"
-                disabled={!requestDeadline}
+                disabled={!requestDeadline || isSendingQuoteRequests}
                 onClick={async () => {
+                  if (isSendingQuoteRequests) return
+                  
+                  setIsSendingQuoteRequests(true)
                   try {
                     if (!quote?.id) return
 
@@ -3421,11 +3792,186 @@ export default function AdminQuoteDetailsPage() {
                     setBonusAmount('')
                   } catch (error) {
                     console.error('Failed to send requests:', error)
+                  } finally {
+                    setIsSendingQuoteRequests(false)
                   }
                 }}
               >
-                <Send className="h-4 w-4 mr-2" />
-                Send Requests ({selectedCarriers.length})
+                {isSendingQuoteRequests ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 mr-2 border-b-2 border-white"></div>
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Send Requests ({selectedCarriers.length})
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Manual Quote Response Dialog */}
+        <Dialog open={showCreateQuoteResponseModal} onOpenChange={setShowCreateQuoteResponseModal}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Send Quote to Received Quotes</DialogTitle>
+              <DialogDescription>
+                Enter the carrier's quote details to move this request to the Received Quotes section where you can compare and select quotes.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-6">
+              {/* Pricing Information */}
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900 mb-3">Pricing Information</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="carrierAmount">Carrier Amount ($)</Label>
+                    <Input
+                      id="carrierAmount"
+                      type="number"
+                      placeholder="1500.00"
+                      value={quoteResponseData.carrierAmount}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, carrierAmount: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="customerAmount">Customer Amount ($)</Label>
+                    <Input
+                      id="customerAmount"
+                      type="number"
+                      placeholder="1800.00"
+                      value={quoteResponseData.customerAmount}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, customerAmount: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                
+                {/* Margin Calculation Display */}
+                {quoteResponseData.carrierAmount && quoteResponseData.customerAmount && (
+                  <div className="mt-3 p-3 bg-blue-50 rounded-lg">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-blue-700">Margin:</span>
+                      <span className="font-semibold text-blue-900">
+                        ${(parseFloat(quoteResponseData.customerAmount) - parseFloat(quoteResponseData.carrierAmount)).toFixed(2)}
+                        ({((parseFloat(quoteResponseData.customerAmount) - parseFloat(quoteResponseData.carrierAmount)) / parseFloat(quoteResponseData.carrierAmount) * 100).toFixed(1)}%)
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Delivery Information */}
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900 mb-3">Delivery Information</h4>
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <Label htmlFor="estimatedPickupDate">Pickup Date</Label>
+                    <Input
+                      id="estimatedPickupDate"
+                      type="date"
+                      value={quoteResponseData.estimatedPickupDate}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, estimatedPickupDate: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="estimatedDeliveryDate">Delivery Date</Label>
+                    <Input
+                      id="estimatedDeliveryDate"
+                      type="date"
+                      value={quoteResponseData.estimatedDeliveryDate}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, estimatedDeliveryDate: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="transitDays">Transit Days</Label>
+                    <Input
+                      id="transitDays"
+                      type="number"
+                      placeholder="5"
+                      value={quoteResponseData.transitDays}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, transitDays: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Terms & Conditions */}
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900 mb-3">Terms & Conditions</h4>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="paymentTerms">Payment Terms</Label>
+                    <Input
+                      id="paymentTerms"
+                      placeholder="Net 30 days"
+                      value={quoteResponseData.paymentTerms}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, paymentTerms: e.target.value }))}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="validUntil">Quote Valid Until</Label>
+                    <Input
+                      id="validUntil"
+                      type="date"
+                      value={quoteResponseData.validUntil}
+                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, validUntil: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Response Message */}
+              <div>
+                <Label htmlFor="responseMessage">Carrier Response Message</Label>
+                <Textarea
+                  id="responseMessage"
+                  placeholder="Enter the carrier's response message or any special notes from their quote..."
+                  value={quoteResponseData.responseMessage}
+                  onChange={(e) => setQuoteResponseData(prev => ({ ...prev, responseMessage: e.target.value }))}
+                  rows={3}
+                />
+              </div>
+
+              {/* Admin Notes */}
+              <div>
+                <Label htmlFor="adminNotes">Internal Notes</Label>
+                <Textarea
+                  id="adminNotes"
+                  placeholder="Add internal notes for this quote response..."
+                  value={quoteResponseData.adminNotes}
+                  onChange={(e) => setQuoteResponseData(prev => ({ ...prev, adminNotes: e.target.value }))}
+                  rows={2}
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setShowCreateQuoteResponseModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSubmitQuoteResponse}
+                disabled={!quoteResponseData.carrierAmount || !quoteResponseData.customerAmount || isSubmittingQuoteResponse}
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                {isSubmittingQuoteResponse ? (
+                  <>
+                    <div className="animate-spin rounded-full h-4 w-4 mr-2 border-b-2 border-white"></div>
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <ArrowRight className="h-4 w-4 mr-2" />
+                    Send to Received Quotes
+                  </>
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>

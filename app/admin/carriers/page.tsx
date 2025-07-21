@@ -412,6 +412,7 @@ export default function CarriersPage() {
   const [isAddCarrierOpen, setIsAddCarrierOpen] = useState(false)
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   const [messageCarriers, setMessageCarriers] = useState<string[]>([])
+  const [isUsingMockData, setIsUsingMockData] = useState(false)
   const router = useRouter()
 
   // Load carriers data
@@ -419,6 +420,16 @@ export default function CarriersPage() {
     const loadCarriers = async () => {
       try {
         setIsLoading(true)
+        
+        // Check if API URL is configured
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL
+        if (!apiUrl) {
+          console.warn('NEXT_PUBLIC_API_URL not configured, using mock data')
+          setCarriers(carriersData)
+          setIsUsingMockData(true)
+          return
+        }
+        
         // Import API client dynamically to avoid SSR issues
         const { CarrierAPI } = await import('@/lib/api/carriers')
         const response = await CarrierAPI.getCarriers()
@@ -426,14 +437,17 @@ export default function CarriersPage() {
         if (response.success) {
           setCarriers(response.carriers)
         } else {
-          console.error('Failed to load carriers:', response.error)
+          console.error('API returned error:', response.error)
           // Fallback to mock data
           setCarriers(carriersData)
+          setIsUsingMockData(true)
         }
       } catch (error) {
         console.error('Error loading carriers:', error)
+        console.warn('Falling back to mock data due to API error')
         // Fallback to mock data
         setCarriers(carriersData)
+        setIsUsingMockData(true)
       } finally {
         setIsLoading(false)
       }
@@ -633,6 +647,12 @@ export default function CarriersPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Carrier Directory</h1>
             <p className="text-gray-600 mt-1">Manage your carrier network and relationships</p>
+            {isUsingMockData && (
+              <div className="mt-2 flex items-center gap-2 text-sm text-orange-600 bg-orange-50 px-3 py-1 rounded-md">
+                <AlertTriangle className="h-4 w-4" />
+                <span>Using demo data - API connection not configured</span>
+              </div>
+            )}
           </div>
           <Button 
             className="bg-blue-600 hover:bg-blue-700 text-white"
@@ -687,7 +707,7 @@ export default function CarriersPage() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Avg Performance</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {Math.round(carriers.reduce((sum, c) => sum + c.performance_score, 0) / carriers.length)}%
+                    {carriers.length > 0 ? Math.round(carriers.reduce((sum, c) => sum + (c.performance_score || 0), 0) / carriers.length) : 0}%
                   </p>
                   <p className="text-xs text-green-600 mt-1">
                     {carriers.filter((c) => c.performance_score >= 90).length} high performers
@@ -1058,7 +1078,7 @@ export default function CarriersPage() {
                                 }`}
                               />
                             ))}
-                            <span className="text-xs text-gray-500 ml-1">{carrier.rating}</span>
+                            <span className="text-xs text-gray-500 ml-1">{carrier.rating || 0}</span>
                           </div>
                         </div>
                       </td>
@@ -1087,14 +1107,14 @@ export default function CarriersPage() {
                       <td className="py-3 px-6">
                         <div className="space-y-1">
                           <div className="flex items-center space-x-2">
-                            <p className={`text-sm font-medium ${getPerformanceColor(carrier.performance_score)}`}>
-                              {carrier.performance_score}%
+                            <p className={`text-sm font-medium ${getPerformanceColor(carrier.performance_score || 0)}`}>
+                              {carrier.performance_score || 0}%
                             </p>
-                            <Activity className={`h-3 w-3 ${getPerformanceColor(carrier.performance_score)}`} />
+                            <Activity className={`h-3 w-3 ${getPerformanceColor(carrier.performance_score || 0)}`} />
                           </div>
-                          <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate}%</p>
-                          <p className="text-xs text-gray-500">Damage: {carrier.damage_claim_rate}%</p>
-                          <p className="text-xs text-gray-500">Avg response: {carrier.avg_response_time}h</p>
+                          <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate || 0}%</p>
+                          <p className="text-xs text-gray-500">Damage: {carrier.damage_claim_rate || 0}%</p>
+                          <p className="text-xs text-gray-500">Avg response: {carrier.avg_response_time || 0}h</p>
                         </div>
                       </td>
                       <td className="py-3 px-6">
@@ -1102,12 +1122,15 @@ export default function CarriersPage() {
                           <div>
                             <p className="text-xs font-medium text-gray-600 mb-1">Equipment</p>
                             <div className="flex flex-wrap gap-1">
-                              {carrier.equipment_types.slice(0, 2).map((equipment, index) => (
-                                <Badge key={index} variant="secondary" className="text-xs">
-                                  {equipment.split(" ")[0]}
-                                </Badge>
-                              ))}
-                              {carrier.equipment_types.length > 2 && (
+                              {(carrier.equipment_types && carrier.equipment_types.length > 0) 
+                                ? carrier.equipment_types.slice(0, 2).map((equipment, index) => (
+                                    <Badge key={index} variant="secondary" className="text-xs">
+                                      {equipment.split(" ")[0]}
+                                    </Badge>
+                                  ))
+                                : <span className="text-xs text-gray-400">None specified</span>
+                              }
+                              {(carrier.equipment_types && carrier.equipment_types.length > 2) && (
                                 <Badge variant="outline" className="text-xs">
                                   +{carrier.equipment_types.length - 2}
                                 </Badge>
@@ -1119,8 +1142,11 @@ export default function CarriersPage() {
                             <div className="flex items-center text-xs text-gray-600">
                               <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                               <span className="truncate max-w-[120px]">
-                                {carrier.coverage_areas.slice(0, 2).join(", ")}
-                                {carrier.coverage_areas.length > 2 && ` +${carrier.coverage_areas.length - 2}`}
+                                {(carrier.coverage_areas && carrier.coverage_areas.length > 0) 
+                                  ? carrier.coverage_areas.slice(0, 2).join(", ") + 
+                                    (carrier.coverage_areas.length > 2 ? ` +${carrier.coverage_areas.length - 2}` : "")
+                                  : "No areas specified"
+                                }
                               </span>
                             </div>
                           </div>
@@ -1129,15 +1155,17 @@ export default function CarriersPage() {
                       <td className="py-3 px-6">
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-gray-900">{carrier.active_loads}</p>
+                            <p className="text-sm font-medium text-gray-900">{carrier.active_loads || 0}</p>
                             <span className="text-xs text-gray-500">active</span>
                           </div>
                           <div className="flex items-center justify-between">
-                            <p className="text-sm text-gray-600">{carrier.available_capacity}</p>
+                            <p className="text-sm text-gray-600">{carrier.available_capacity || 0}</p>
                             <span className="text-xs text-gray-500">available</span>
                           </div>
-                          <p className="text-xs text-gray-500">{carrier.total_loads} total loads</p>
-                          <p className="text-xs text-gray-400">Last: {new Date(carrier.last_load_date).toLocaleDateString()}</p>
+                          <p className="text-xs text-gray-500">{carrier.total_loads || 0} total loads</p>
+                          <p className="text-xs text-gray-400">
+                            Last: {carrier.last_load_date ? new Date(carrier.last_load_date).toLocaleDateString() : 'N/A'}
+                          </p>
                         </div>
                       </td>
                       <td className="py-3 px-6">
