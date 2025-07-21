@@ -15,7 +15,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import DashboardLayout from "@/components/layout/dashboard-layout"
+// import DashboardLayout from "@/components/layout/dashboard-layout"
+
+import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import { useToast } from "@/hooks/use-toast"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -46,6 +48,7 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronRight,
+  ChevronLeft,
   ExternalLink,
   Target,
   BookmarkPlus,
@@ -61,12 +64,15 @@ import {
   Filter,
   SortDesc,
   Eye,
+  TrendingUp,
   MoreHorizontal,
   AlertCircle,
   Info,
   RefreshCw,
   Truck,
-  Building
+  Building,
+  XCircle,
+  CheckCircle2
 } from "lucide-react"
 
 interface Quote {
@@ -318,6 +324,13 @@ interface CarrierRequest {
   estimatedDays?: number
   lastFollowUp?: string
   followUpCount: number
+  // Enhanced deadline tracking fields
+  responseDeadline: string
+  priority: 'standard' | 'urgent' | 'rush'
+  bonusIncentive?: number
+  isOverdue?: boolean
+  hoursRemaining?: number
+  adminNotes?: string
 }
 
 interface ReceivedQuote {
@@ -372,6 +385,14 @@ export default function AdminQuoteDetailsPage() {
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
   const [showCarrierPreferencesDialog, setShowCarrierPreferencesDialog] = useState(false)
+  const [showSendRequestDialog, setShowSendRequestDialog] = useState(false)
+  
+  // Send Request form states
+  const [requestDeadline, setRequestDeadline] = useState('')
+  const [requestPriority, setRequestPriority] = useState<'standard' | 'urgent' | 'rush'>('standard')
+  const [requestNotes, setRequestNotes] = useState('')
+  const [includeBonusIncentive, setIncludeBonusIncentive] = useState(false)
+  const [bonusAmount, setBonusAmount] = useState('')
   
   // Carrier management states
   const [carrierRequests, setCarrierRequests] = useState<CarrierRequest[]>([])
@@ -474,7 +495,13 @@ export default function AdminQuoteDetailsPage() {
       notes: "Quick response, competitive pricing",
       estimatedDays: 5,
       lastFollowUp: "2025-01-10 11:45",
-      followUpCount: 0
+      followUpCount: 0,
+      responseDeadline: "2025-01-11 17:00",
+      priority: 'urgent',
+      bonusIncentive: 50,
+      isOverdue: false,
+      hoursRemaining: 0,
+      adminNotes: "Rush order, customer requested ASAP"
     },
     {
       id: "REQ-002",
@@ -484,7 +511,12 @@ export default function AdminQuoteDetailsPage() {
       status: 'pending',
       estimatedDays: 6,
       lastFollowUp: "2025-01-10 14:30",
-      followUpCount: 1
+      followUpCount: 1,
+      responseDeadline: "2025-01-12 17:00",
+      priority: 'standard',
+      isOverdue: true,
+      hoursRemaining: -8,
+      adminNotes: "Standard shipping, follow up needed"
     },
     {
       id: "REQ-003",
@@ -500,7 +532,13 @@ export default function AdminQuoteDetailsPage() {
       notes: "Fastest response, premium service",
       estimatedDays: 4,
       lastFollowUp: "2025-01-10 10:30",
-      followUpCount: 0
+      followUpCount: 0,
+      responseDeadline: "2025-01-11 12:00",
+      priority: 'rush',
+      bonusIncentive: 75,
+      isOverdue: false,
+      hoursRemaining: 0,
+      adminNotes: "Premium service, quick turnaround needed"
     }
   ]
 
@@ -1457,29 +1495,75 @@ export default function AdminQuoteDetailsPage() {
           </TabsContent>
 
           <TabsContent value="rate-sourcing" className="space-y-4">
-            {/* Enhanced Rate Sourcing Header */}
-            <div className="bg-white rounded-lg border border-gray-200 p-6">
+            {/* Enhanced Rate Sourcing Header with Better UX */}
+            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200 p-6">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-semibold text-gray-900">Advanced Carrier Management</h2>
-                  <p className="text-gray-600 mt-1">Intelligent rate sourcing with comprehensive carrier network</p>
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                      <Building className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-semibold text-gray-900">Advanced Carrier Management</h2>
+                      <p className="text-sm text-blue-600 mt-0.5">Intelligent rate sourcing platform</p>
+                    </div>
+                  </div>
+                  <p className="text-gray-600 text-sm leading-relaxed">
+                    Access our comprehensive carrier network with smart matching and advanced analytics
+                  </p>
                 </div>
-                <div className="flex gap-3 flex-wrap">
-                  <Button variant="outline" className="bg-transparent">
+                <div className={`flex gap-3 ${
+                  isMobile ? 'flex-col w-full' : 'flex-wrap'
+                }`}>
+                  <Button variant="outline" className="bg-white/80 backdrop-blur-sm border-white/50 hover:bg-white/90 transition-all duration-200">
                     <Target className="h-4 w-4 mr-2" />
-                    Smart Match
-                  </Button>
-                  <Button variant="outline" onClick={() => setShowFollowUpDialog(true)} className="bg-transparent">
-                    <Send className="h-4 w-4 mr-2" />
-                    Follow Up
+                    <span>Smart Match</span>
+                    {!isMobile && <Badge className="ml-2 bg-blue-100 text-blue-800 text-xs">AI</Badge>}
                   </Button>
                   <Button 
-                    className="bg-blue-600 hover:bg-blue-700"
+                    variant="outline" 
+                    onClick={() => setShowFollowUpDialog(true)} 
+                    className="bg-white/80 backdrop-blur-sm border-white/50 hover:bg-white/90 transition-all duration-200"
+                  >
+                    <Send className="h-4 w-4 mr-2" />
+                    Follow Up
+                    {selectedCarriers.length > 0 && (
+                      <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
+                        {selectedCarriers.length}
+                      </Badge>
+                    )}
+                  </Button>
+                  <Button 
+                    className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-105"
                     onClick={() => setShowManualQuoteModal(true)}
                   >
                     <Plus className="h-4 w-4 mr-2" />
                     Manual Quote
                   </Button>
+                </div>
+              </div>
+
+              {/* Quick Stats */}
+              <div className="mt-6 pt-4 border-t border-blue-200">
+                <div className={`grid gap-4 ${
+                  isMobile ? 'grid-cols-2' : 'grid-cols-4'
+                }`}>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-blue-600">{carrierPreferences.length}</div>
+                    <div className="text-xs text-blue-500 uppercase tracking-wide">Total Carriers</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600">{carrierPreferences.filter(c => c.isPreferred).length}</div>
+                    <div className="text-xs text-green-500 uppercase tracking-wide">Preferred</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-orange-600">{carrierRequests.filter(r => r.status === 'pending').length}</div>
+                    <div className="text-xs text-orange-500 uppercase tracking-wide">Pending</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-purple-600">{receivedQuotes.length}</div>
+                    <div className="text-xs text-purple-500 uppercase tracking-wide">Received</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1530,92 +1614,566 @@ export default function AdminQuoteDetailsPage() {
               </div>
 
               <div className="p-6">
-                {/* Carrier Directory Tab */}
+                {/* Enhanced Carrier Directory Tab */}
                 {activeCarrierTab === 'directory' && (
-                  <div className="text-center py-8">
-                    <Building className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                    <p className="text-gray-500 mb-2">Enhanced carrier directory coming soon</p>
-                    <p className="text-xs text-gray-400">
-                      Advanced filtering, sorting, and carrier management features
-                    </p>
+                  <div className="space-y-6">
+                    {/* Advanced Search and Filters */}
+                    <div className={`grid gap-4 ${
+                      isMobile ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-4'
+                    }`}>
+                      <div className={isMobile ? 'col-span-1' : 'lg:col-span-2'}>
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                          <Input
+                            placeholder="Search carriers by name, location, specialties..."
+                            value={carrierSearchTerm}
+                            onChange={(e) => setCarrierSearchTerm(e.target.value)}
+                            className="pl-10 pr-10"
+                            aria-label="Search carriers"
+                          />
+                          {carrierSearchTerm && (
+                            <button
+                              onClick={() => setCarrierSearchTerm('')}
+                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                              aria-label="Clear search"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <Select value={sortBy} onValueChange={setSortBy as any}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sort by" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="rating">
+                              <div className="flex items-center gap-2">
+                                <Star className="h-4 w-4" />
+                                Rating
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="responseTime">
+                              <div className="flex items-center gap-2">
+                                <Clock className="h-4 w-4" />
+                                Response Time
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="successRate">
+                              <div className="flex items-center gap-2">
+                                <TrendingUp className="h-4 w-4" />
+                                Success Rate
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="lastUsed">
+                              <div className="flex items-center gap-2">
+                                <Calendar className="h-4 w-4" />
+                                Last Used
+                              </div>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Button 
+                          variant="outline" 
+                          onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
+                          className="w-full"
+                          aria-label={`Sort ${sortOrder === 'asc' ? 'descending' : 'ascending'}`}
+                        >
+                          <ArrowUpDown className="h-4 w-4 mr-2" />
+                          {sortOrder === 'asc' ? 'Ascending' : 'Descending'}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Filter Tags */}
+                    <div className="flex flex-wrap gap-2">
+                      <Badge 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-blue-50 bg-blue-50 text-blue-700 border-blue-200 transition-colors"
+                        onClick={() => setCarrierSearchTerm('')}
+                      >
+                        All Carriers ({filteredAndSortedCarriers.length})
+                      </Badge>
+                      <Badge 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-yellow-50 hover:text-yellow-700 hover:border-yellow-200 transition-colors"
+                        onClick={() => setCarrierSearchTerm('preferred')}
+                      >
+                        <Star className="h-3 w-3 mr-1" />
+                        Preferred ({carrierPreferences.filter(c => c.isPreferred).length})
+                      </Badge>
+                      <Badge 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-green-50 hover:text-green-700 hover:border-green-200 transition-colors"
+                        onClick={() => setCarrierSearchTerm('active')}
+                      >
+                        <CheckCircle className="h-3 w-3 mr-1" />
+                        Active ({carrierPreferences.filter(c => c.status === 'active').length})
+                      </Badge>
+                      <Badge 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 transition-colors"
+                        onClick={() => setCarrierSearchTerm('Enclosed')}
+                      >
+                        <Package className="h-3 w-3 mr-1" />
+                        Enclosed Transport ({carrierPreferences.filter(c => c.specialties.includes('Enclosed Transport')).length})
+                      </Badge>
+                      <Badge 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-orange-50 hover:text-orange-700 hover:border-orange-200 transition-colors"
+                        onClick={() => setCarrierSearchTerm('rating:4.5+')}
+                      >
+                        <TrendingUp className="h-3 w-3 mr-1" />
+                        Top Rated ({carrierPreferences.filter(c => c.rating >= 4.5).length})
+                      </Badge>
+                    </div>
+
+                    {/* Carrier Cards Grid */}
+                    <div className={`grid gap-4 ${
+                      isMobile ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+                    }`}>
+                      {filteredAndSortedCarriers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((carrier) => {
+                        const isExpanded = expandedCarriers.includes(carrier.carrierId)
+                        const isSelected = selectedCarriers.includes(carrier.carrierId)
+                        
+                        return (
+                          <Card key={carrier.carrierId} className={`border-2 transition-all duration-200 hover:shadow-lg cursor-pointer ${
+                            isSelected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'
+                          }`}>
+                            <CardContent className="p-4">
+                              {/* Carrier Header */}
+                              <div className="flex items-start justify-between mb-3">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <h4 className="font-semibold text-gray-900 text-sm leading-tight">{carrier.carrierName}</h4>
+                                    {carrier.isPreferred && (
+                                      <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs px-2 py-0.5">
+                                        <Star className="h-3 w-3 mr-1" />
+                                        Preferred
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-3 text-xs text-gray-500 mb-2">
+                                    <div className="flex items-center gap-1">
+                                      <Star className="h-3 w-3 text-yellow-500 fill-current" />
+                                      <span className="font-medium">{carrier.rating.toFixed(1)}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <TrendingUp className="h-3 w-3 text-green-500" />
+                                      <span>{carrier.successRate}%</span>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <Clock className="h-3 w-3 text-blue-500" />
+                                      <span>{carrier.avgResponseTime}</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center text-xs text-gray-600 mb-2">
+                                    <MapPin className="h-3 w-3 mr-1" />
+                                    <span>{carrier.location}</span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1 ml-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleToggleCarrierExpansion(carrier.carrierId)}
+                                    className="h-6 w-6 p-0 hover:bg-gray-100"
+                                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${carrier.carrierName} details`}
+                                  >
+                                    {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                                  </Button>
+                                  <Checkbox 
+                                    checked={isSelected}
+                                    onCheckedChange={() => handleCarrierSelection(carrier.carrierId)}
+                                    aria-label={`${isSelected ? 'Deselect' : 'Select'} ${carrier.carrierName}`}
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Performance Metrics */}
+                              <div className={`grid gap-2 mb-3 text-xs ${
+                                isMobile ? 'grid-cols-2' : 'grid-cols-3'
+                              }`}>
+                                <div className="bg-gray-50 rounded p-2 text-center">
+                                  <div className="font-semibold text-gray-900">{carrier.totalJobs}</div>
+                                  <div className="text-gray-500">Jobs</div>
+                                </div>
+                                <div className="bg-blue-50 rounded p-2 text-center">
+                                  <div className="font-semibold text-blue-900">{carrier.performanceScore}</div>
+                                  <div className="text-blue-600">Score</div>
+                                </div>
+                                {!isMobile && (
+                                  <div className="bg-green-50 rounded p-2 text-center">
+                                    <div className="font-semibold text-green-900">{carrier.preferredMargin}%</div>
+                                    <div className="text-green-600">Margin</div>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Specialties */}
+                              <div className="mb-3">
+                                <div className="flex flex-wrap gap-1">
+                                  {carrier.specialties.slice(0, isMobile ? 1 : 2).map((specialty, index) => (
+                                    <Badge key={index} variant="outline" className="text-xs px-2 py-0.5">
+                                      {specialty}
+                                    </Badge>
+                                  ))}
+                                  {carrier.specialties.length > (isMobile ? 1 : 2) && (
+                                    <Badge variant="outline" className="text-xs px-2 py-0.5">
+                                      +{carrier.specialties.length - (isMobile ? 1 : 2)} more
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Action Buttons */}
+                              <div className={`flex gap-2 mb-3 ${
+                                isMobile ? 'flex-col' : 'flex-row'
+                              }`}>
+                                <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                  <MessageCircle className="h-3 w-3 mr-1" />
+                                  Contact
+                                </Button>
+                                <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                  <ExternalLink className="h-3 w-3 mr-1" />
+                                  Profile
+                                </Button>
+                              </div>
+
+                              {/* Expanded Details */}
+                              <Collapsible open={isExpanded}>
+                                <CollapsibleContent className="space-y-3">
+                                  <Separator />
+                                  <div className="space-y-2 text-xs">
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <div className="flex justify-between">
+                                        <span className="text-gray-500">Contact:</span>
+                                        <span className="font-medium truncate ml-1">{carrier.contactPerson}</span>
+                                      </div>
+                                      <div className="flex justify-between">
+                                        <span className="text-gray-500">Last Used:</span>
+                                        <span className="font-medium">{carrier.lastUsed}</span>
+                                      </div>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-500">Phone:</span>
+                                      <a href={`tel:${carrier.contactPhone}`} className="font-medium text-blue-600 hover:text-blue-800">
+                                        {carrier.contactPhone}
+                                      </a>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-500">Email:</span>
+                                      <a href={`mailto:${carrier.contactEmail}`} className="font-medium text-blue-600 hover:text-blue-800 truncate">
+                                        {carrier.contactEmail}
+                                      </a>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-500">Status:</span>
+                                      <Badge className={`text-xs px-2 py-0.5 ${
+                                        carrier.status === 'active' ? 'bg-green-100 text-green-800' :
+                                        carrier.status === 'inactive' ? 'bg-gray-100 text-gray-800' :
+                                        'bg-red-100 text-red-800'
+                                      }`}>
+                                        {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                  {carrier.notes && (
+                                    <div className="bg-blue-50 border border-blue-200 rounded p-2">
+                                      <p className="text-xs text-blue-800 leading-relaxed">{carrier.notes}</p>
+                                    </div>
+                                  )}
+                                  <div className="flex gap-2">
+                                    <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                      <Phone className="h-3 w-3 mr-1" />
+                                      Call
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                      <Mail className="h-3 w-3 mr-1" />
+                                      Email
+                                    </Button>
+                                    <Button size="sm" variant="outline" className="flex-1 text-xs">
+                                      <BookmarkPlus className="h-3 w-3 mr-1" />
+                                      Save
+                                    </Button>
+                                  </div>
+                                </CollapsibleContent>
+                              </Collapsible>
+                            </CardContent>
+                          </Card>
+                        )
+                      })}
+                    </div>
+
+                    {/* Enhanced Pagination */}
+                    <div className="flex items-center justify-between flex-wrap gap-4">
+                      <div className="text-sm text-gray-500">
+                        Showing {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, filteredAndSortedCarriers.length)} of {filteredAndSortedCarriers.length} carriers
+                        {carrierSearchTerm && (
+                          <span className="ml-2 text-blue-600">• Filtered by "{carrierSearchTerm}"</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Select value={itemsPerPage.toString()} onValueChange={(value) => setItemsPerPage(Number(value))}>
+                          <SelectTrigger className="w-20">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="5">5</SelectItem>
+                            <SelectItem value="10">10</SelectItem>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <span className="text-sm text-gray-500">per page</span>
+                        <div className="flex gap-1">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage(prev => prev - 1)}
+                            aria-label="Previous page"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            disabled={currentPage * itemsPerPage >= filteredAndSortedCarriers.length}
+                            onClick={() => setCurrentPage(prev => prev + 1)}
+                            aria-label="Next page"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bulk Actions for Selected Carriers */}
+                    {selectedCarriers.length > 0 && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className={`flex gap-4 ${
+                          isMobile ? 'flex-col' : 'items-center justify-between'
+                        }`}>
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2">
+                              <Checkbox 
+                                checked={selectedCarriers.length === filteredAndSortedCarriers.length}
+                                onCheckedChange={(checked) => {
+                                  if (checked) {
+                                    setSelectedCarriers(filteredAndSortedCarriers.map(c => c.carrierId))
+                                  } else {
+                                    setSelectedCarriers([])
+                                  }
+                                }}
+                                aria-label="Select all carriers"
+                              />
+                              <span className="text-sm font-medium text-blue-900">
+                                {selectedCarriers.length} carrier{selectedCarriers.length !== 1 ? 's' : ''} selected
+                              </span>
+                            </div>
+                          </div>
+                          <div className={`flex gap-2 ${
+                            isMobile ? 'flex-col' : 'flex-row'
+                          }`}>
+                            <Button 
+                              size="sm" 
+                              className="bg-blue-600 hover:bg-blue-700"
+                              onClick={() => setShowSendRequestDialog(true)}
+                              disabled={selectedCarriers.length === 0}
+                            >
+                              <Send className="h-4 w-4 mr-1" />
+                              Send Requests ({selectedCarriers.length})
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setShowFollowUpDialog(true)}>
+                              <MessageCircle className="h-4 w-4 mr-1" />
+                              Follow Up
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setSelectedCarriers([])}>
+                              <X className="h-4 w-4 mr-1" />
+                              Clear
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {/* Carrier Requests Tab */}
                 {activeCarrierTab === 'requests' && (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-semibold text-gray-900">Sent Quote Requests</h3>
-                      <Button size="sm" variant="outline" onClick={() => setShowFollowUpDialog(true)}>
-                        <RefreshCw className="h-4 w-4 mr-2" />
-                        Refresh Status
-                      </Button>
+                    <div className={`flex gap-4 mb-6 ${
+                      isMobile ? 'flex-col' : 'items-center justify-between'
+                    }`}>
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-1">Sent Quote Requests</h3>
+                        <p className="text-sm text-gray-600">Track and manage carrier quote requests</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setShowFollowUpDialog(true)} className="bg-white">
+                          <RefreshCw className="h-4 w-4 mr-2" />
+                          Refresh Status
+                        </Button>
+                        <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+                          <Plus className="h-4 w-4 mr-2" />
+                          New Request
+                        </Button>
+                      </div>
                     </div>
                     
-                    <div className="space-y-3">
-                      {carrierRequests.map((request) => (
-                        <Card key={request.id} className="border border-gray-200">
-                          <CardContent className="p-4">
-                            <div className="flex items-start justify-between">
-                              <div className="flex-1">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <h4 className="font-semibold text-gray-900">{request.carrierName}</h4>
-                                  <Badge className={`text-xs ${
-                                    request.status === 'responded' ? 'bg-green-100 text-green-800' :
-                                    request.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                    request.status === 'declined' ? 'bg-red-100 text-red-800' :
-                                    'bg-gray-100 text-gray-800'
+                    <div className="space-y-4">
+                      {carrierRequests.map((request) => {
+                        const statusConfig = {
+                          responded: { 
+                            color: 'bg-green-100 text-green-800 border-green-200', 
+                            icon: CheckCircle, 
+                            iconColor: 'text-green-600',
+                            bgColor: 'bg-green-50'
+                          },
+                          pending: { 
+                            color: 'bg-yellow-100 text-yellow-800 border-yellow-200', 
+                            icon: Clock, 
+                            iconColor: 'text-yellow-600',
+                            bgColor: 'bg-yellow-50'
+                          },
+                          declined: { 
+                            color: 'bg-red-100 text-red-800 border-red-200', 
+                            icon: XCircle, 
+                            iconColor: 'text-red-600',
+                            bgColor: 'bg-red-50'
+                          },
+                          expired: { 
+                            color: 'bg-gray-100 text-gray-800 border-gray-200', 
+                            icon: AlertCircle, 
+                            iconColor: 'text-gray-600',
+                            bgColor: 'bg-gray-50'
+                          }
+                        }
+                        const config = statusConfig[request.status] || statusConfig.expired
+                        const StatusIcon = config.icon
+                        
+                        return (
+                          <Card key={request.id} className={`border-l-4 transition-all duration-200 hover:shadow-md ${
+                            request.status === 'responded' ? 'border-l-green-500' :
+                            request.status === 'pending' ? 'border-l-yellow-500' :
+                            request.status === 'declined' ? 'border-l-red-500' :
+                            'border-l-gray-500'
+                          }`}>
+                            <CardContent className="p-4">
+                              <div className={`flex gap-4 ${
+                                isMobile ? 'flex-col' : 'items-start justify-between'
+                              }`}>
+                                <div className="flex-1">
+                                  {/* Header with Status */}
+                                  <div className="flex items-center gap-3 mb-3">
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${config.bgColor}`}>
+                                      <StatusIcon className={`h-4 w-4 ${config.iconColor}`} />
+                                    </div>
+                                    <div className="flex-1">
+                                      <div className="flex items-center gap-2 mb-1">
+                                        <h4 className="font-semibold text-gray-900 text-lg">{request.carrierName}</h4>
+                                        <Badge className={`${config.color} text-xs px-2 py-1 border`}>
+                                          {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                                        </Badge>
+                                      </div>
+                                      <p className="text-sm text-gray-500">Request ID: {request.id}</p>
+                                    </div>
+                                  </div>
+                                  
+                                  {/* Enhanced Metrics Grid */}
+                                  <div className={`grid gap-3 text-sm mb-4 ${
+                                    isMobile ? 'grid-cols-1' : 'grid-cols-2 lg:grid-cols-4'
                                   }`}>
-                                    {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
-                                  </Badge>
-                                </div>
-                                
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm mb-3">
-                                  <div>
-                                    <span className="text-gray-500">Requested:</span>
-                                    <p className="font-medium">{request.requestDate}</p>
+                                    <div className="bg-blue-50 rounded p-3">
+                                      <div className="flex items-center gap-2 mb-1">
+                                        <Calendar className="h-3 w-3 text-blue-600" />
+                                        <span className="text-blue-600 text-xs font-medium">Requested</span>
+                                      </div>
+                                      <p className="font-semibold text-blue-900">{request.requestDate}</p>
+                                    </div>
+                                    {request.responseDate && (
+                                      <div className="bg-green-50 rounded p-3">
+                                        <div className="flex items-center gap-2 mb-1">
+                                          <CheckCircle className="h-3 w-3 text-green-600" />
+                                          <span className="text-green-600 text-xs font-medium">Responded</span>
+                                        </div>
+                                        <p className="font-semibold text-green-900">{request.responseDate}</p>
+                                      </div>
+                                    )}
+                                    {request.quoteAmount && (
+                                      <div className="bg-purple-50 rounded p-3">
+                                        <div className="flex items-center gap-2 mb-1">
+                                          <DollarSign className="h-3 w-3 text-purple-600" />
+                                          <span className="text-purple-600 text-xs font-medium">Quote</span>
+                                        </div>
+                                        <p className="font-semibold text-purple-900">${request.quoteAmount.toLocaleString()}</p>
+                                      </div>
+                                    )}
+                                    <div className="bg-orange-50 rounded p-3">
+                                      <div className="flex items-center gap-2 mb-1">
+                                        <MessageCircle className="h-3 w-3 text-orange-600" />
+                                        <span className="text-orange-600 text-xs font-medium">Follow-ups</span>
+                                      </div>
+                                      <p className="font-semibold text-orange-900">{request.followUpCount}</p>
+                                    </div>
                                   </div>
-                                  {request.responseDate && (
-                                    <div>
-                                      <span className="text-gray-500">Responded:</span>
-                                      <p className="font-medium">{request.responseDate}</p>
+                                  
+                                  {/* Notes */}
+                                  {request.notes && (
+                                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 mb-3">
+                                      <div className="flex items-center gap-2 mb-2">
+                                        <FileText className="h-4 w-4 text-gray-600" />
+                                        <span className="text-sm font-medium text-gray-700">Notes</span>
+                                      </div>
+                                      <p className="text-sm text-gray-700 leading-relaxed">{request.notes}</p>
                                     </div>
                                   )}
-                                  {request.quoteAmount && (
-                                    <div>
-                                      <span className="text-gray-500">Quote:</span>
-                                      <p className="font-medium">${request.quoteAmount.toLocaleString()}</p>
+
+                                  {/* Additional Details */}
+                                  {request.estimatedDays && (
+                                    <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
+                                      <Truck className="h-4 w-4" />
+                                      <span>Estimated delivery: {request.estimatedDays} days</span>
                                     </div>
                                   )}
-                                  <div>
-                                    <span className="text-gray-500">Follow-ups:</span>
-                                    <p className="font-medium">{request.followUpCount}</p>
-                                  </div>
+                                  {request.lastFollowUp && (
+                                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                                      <Clock className="h-4 w-4" />
+                                      <span>Last follow-up: {request.lastFollowUp}</span>
+                                    </div>
+                                  )}
                                 </div>
                                 
-                                {request.notes && (
-                                  <div className="bg-gray-50 border border-gray-200 rounded p-2 mb-3">
-                                    <p className="text-xs text-gray-700">{request.notes}</p>
-                                  </div>
-                                )}
-                              </div>
-                              
-                              <div className="flex flex-col gap-2 ml-4">
-                                <Button size="sm" variant="outline">
-                                  <Eye className="h-4 w-4 mr-1" />
-                                  View
-                                </Button>
-                                {request.status === 'pending' && (
-                                  <Button size="sm" variant="outline">
-                                    <Send className="h-4 w-4 mr-1" />
-                                    Follow Up
+                                {/* Action Buttons */}
+                                <div className={`flex gap-2 ${
+                                  isMobile ? 'flex-row w-full' : 'flex-col'
+                                }`}>
+                                  <Button size="sm" variant="outline" className="flex items-center justify-center">
+                                    <Eye className="h-4 w-4 mr-1" />
+                                    View
                                   </Button>
-                                )}
+                                  {request.status === 'pending' && (
+                                    <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
+                                      <Send className="h-4 w-4 mr-1" />
+                                      Follow Up
+                                    </Button>
+                                  )}
+                                  {request.status === 'responded' && request.quoteAmount && (
+                                    <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white">
+                                      <Target className="h-4 w-4 mr-1" />
+                                      Review
+                                    </Button>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
+                            </CardContent>
+                          </Card>
+                        )
+                      })}
                     </div>
                   </div>
                 )}
@@ -1827,350 +2385,6 @@ export default function AdminQuoteDetailsPage() {
                     )}
                   </div>
                 )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left Column - Carrier Search & Filters */}
-              <div className="lg:col-span-2 space-y-6">
-                {/* Search & Filters */}
-                <Card className="border border-gray-200">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold text-gray-900">Carrier Directory</CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0 space-y-4">
-                    {/* Search Bar */}
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                      <Input
-                        placeholder="Search carriers by name, DOT, MC number..."
-                        className="pl-10"
-                      />
-                    </div>
-
-                    {/* Filter Buttons */}
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="outline" className="cursor-pointer hover:bg-blue-50 bg-blue-50 text-blue-700 border-blue-200">
-                        All Carriers (247)
-                      </Badge>
-                      <Badge variant="outline" className="cursor-pointer hover:bg-gray-50">
-                        Preferred (12)
-                      </Badge>
-                      <Badge variant="outline" className="cursor-pointer hover:bg-gray-50">
-                        Available Now (89)
-                      </Badge>
-                      <Badge variant="outline" className="cursor-pointer hover:bg-gray-50">
-                        Top Rated (45)
-                      </Badge>
-                      <Badge variant="outline" className="cursor-pointer hover:bg-gray-50">
-                        Enclosed Transport (67)
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Carrier Results */}
-                <div className="space-y-3">
-                  {[
-                    {
-                      id: "CAR-001",
-                      name: "Elite Auto Transport",
-                      dotNumber: "DOT-123456",
-                      mcNumber: "MC-789012",
-                      rating: 4.8,
-                      loads: 1247,
-                      quote: 1620,
-                      availability: "Available",
-                      specialties: ["Enclosed Transport", "Luxury Vehicles"],
-                      location: "Toronto, ON",
-                      preferred: true
-                    },
-                    {
-                      id: "CAR-002", 
-                      name: "TransCanada Logistics",
-                      dotNumber: "DOT-654321",
-                      mcNumber: "MC-210987",
-                      rating: 4.6,
-                      loads: 892,
-                      quote: 1750,
-                      availability: "Available",
-                      specialties: ["Long Distance", "Cross-Border"],
-                      location: "Calgary, AB",
-                      preferred: false
-                    },
-                    {
-                      id: "CAR-003",
-                      name: "Premium Vehicle Services",
-                      dotNumber: "DOT-789123",
-                      mcNumber: "MC-456789",
-                      rating: 4.9,
-                      loads: 2156,
-                      quote: 1580,
-                      availability: "Busy",
-                      specialties: ["White Glove", "High Value"],
-                      location: "Vancouver, BC",
-                      preferred: true
-                    }
-                  ].map((carrier) => (
-                    <Card key={carrier.id} className="border border-gray-200 hover:shadow-md transition-shadow cursor-pointer">
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                              <h4 className="text-lg font-semibold text-gray-900">{carrier.name}</h4>
-                              {carrier.preferred && (
-                                <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
-                                  <Star className="h-3 w-3 mr-1" />
-                                  Preferred
-                                </Badge>
-                              )}
-                              <Badge 
-                                variant="outline" 
-                                className={`text-xs ${
-                                  carrier.availability === 'Available' 
-                                    ? 'bg-green-50 text-green-700 border-green-200' 
-                                    : 'bg-orange-50 text-orange-700 border-orange-200'
-                                }`}
-                              >
-                                {carrier.availability}
-                              </Badge>
-                            </div>
-                            
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm mb-3">
-                              <div>
-                                <span className="text-gray-500">DOT:</span>
-                                <span className="ml-1 font-mono">{carrier.dotNumber}</span>
-                              </div>
-                              <div>
-                                <span className="text-gray-500">MC:</span>
-                                <span className="ml-1 font-mono">{carrier.mcNumber}</span>
-                              </div>
-                              <div>
-                                <span className="text-gray-500">Rating:</span>
-                                <span className="ml-1 font-medium">{carrier.rating}/5.0</span>
-                              </div>
-                              <div>
-                                <span className="text-gray-500">Loads:</span>
-                                <span className="ml-1 font-medium">{carrier.loads}</span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-4">
-                                <div className="text-sm text-gray-600">
-                                  <MapPin className="h-4 w-4 inline mr-1" />
-                                  {carrier.location}
-                                </div>
-                                <div className="flex gap-1">
-                                  {carrier.specialties.map((specialty, index) => (
-                                    <Badge key={index} variant="outline" className="text-xs">
-                                      {specialty}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="text-right ml-4">
-                            <div className="mb-3">
-                              <p className="text-xs text-gray-500 mb-1">Quote</p>
-                              <p className="text-2xl font-bold text-gray-900">
-                                ${carrier.quote.toLocaleString()}
-                              </p>
-                            </div>
-                            <div className="flex gap-2">
-                              <Button size="sm" variant="outline" className="bg-transparent">
-                                <MessageCircle className="h-4 w-4 mr-1" />
-                                Contact
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                className={
-                                  selectedCarriers.includes(carrier.id)
-                                    ? "bg-green-600 hover:bg-green-700"
-                                    : "bg-blue-600 hover:bg-blue-700"
-                                }
-                                onClick={() => handleCarrierSelection(carrier.id)}
-                              >
-                                {selectedCarriers.includes(carrier.id) ? (
-                                  <>
-                                    <CheckCircle className="h-4 w-4 mr-1" />
-                                    Selected
-                                  </>
-                                ) : (
-                                  <>
-                                    <Plus className="h-4 w-4 mr-1" />
-                                    Select
-                                  </>
-                                )}
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-
-                {/* Load More */}
-                <div className="text-center">
-                  <Button variant="outline" className="bg-transparent">
-                    Load More Carriers
-                  </Button>
-                </div>
-              </div>
-
-              {/* Right Column - Quote Comparison */}
-              <div className="space-y-6">
-                {/* Current Quote Status */}
-                <Card className="border border-gray-200">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold text-gray-900">Quote Status</CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    {quote.status === "new_request" ? (
-                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Clock className="h-4 w-4 text-orange-600" />
-                          <span className="text-sm font-medium text-orange-900">Ready to Source</span>
-                        </div>
-                        <p className="text-sm text-orange-700 mb-3">
-                          Select carriers to request quotes from or enter manual quotes
-                        </p>
-                        <Button size="sm" className="w-full bg-orange-600 hover:bg-orange-700">
-                          Start Rate Sourcing
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                          <div className="flex items-center gap-2 mb-2">
-                            <CheckCircle className="h-4 w-4 text-green-600" />
-                            <span className="text-sm font-medium text-green-900">Quote Ready</span>
-                          </div>
-                          <p className="text-sm text-green-700">
-                            Customer quote is ready for review
-                          </p>
-                        </div>
-                        
-                        <div>
-                          <p className="text-sm font-medium text-gray-500 mb-1">Current Quote</p>
-                          <p className="text-2xl font-bold text-gray-900">
-                            ${quote.pricing?.totalPrice.toLocaleString()}
-                          </p>
-                          <p className="text-sm text-gray-500">
-                            Margin: {quote.pricing?.margin}%
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Enhanced Quote Comparison */}
-                <Card className="border border-gray-200">
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-lg font-semibold text-gray-900">Quote Comparison</CardTitle>
-                      {selectedCarriers.length > 0 && (
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                          {selectedCarriers.length} selected
-                        </Badge>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    {selectedCarriers.length === 0 ? (
-                      <div className="text-center py-6">
-                        <FileText className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-                        <p className="text-sm text-gray-500 mb-2">No quotes selected</p>
-                        <p className="text-xs text-gray-400">
-                          Select carriers to compare quotes
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {carrierQuotes
-                          .filter(cq => selectedCarriers.includes(cq.id))
-                          .map((carrierQuote) => (
-                            <div key={carrierQuote.id} className="border border-gray-200 rounded-lg p-3">
-                              <div className="flex items-center justify-between mb-2">
-                                <h5 className="text-sm font-semibold text-gray-900">{carrierQuote.name}</h5>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-6 w-6 p-0 text-gray-400 hover:text-red-600"
-                                  onClick={() => handleCarrierSelection(carrierQuote.id)}
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              </div>
-                              
-                              <div className="grid grid-cols-2 gap-3 text-xs">
-                                <div>
-                                  <span className="text-gray-500">Carrier Cost:</span>
-                                  <p className="font-semibold text-gray-900">${carrierQuote.quote.toLocaleString()}</p>
-                                </div>
-                                <div>
-                                  <span className="text-gray-500">Customer Price:</span>
-                                  <p className="font-semibold text-gray-900">${carrierQuote.customerPrice.toLocaleString()}</p>
-                                </div>
-                                <div>
-                                  <span className="text-gray-500">Margin:</span>
-                                  <p className={`font-semibold ${
-                                    carrierQuote.margin > 25 ? 'text-green-600' : 
-                                    carrierQuote.margin > 20 ? 'text-blue-600' : 'text-orange-600'
-                                  }`}>
-                                    {carrierQuote.margin}%
-                                  </p>
-                                </div>
-                                <div>
-                                  <span className="text-gray-500">Est. Days:</span>
-                                  <p className="font-semibold text-gray-900">{carrierQuote.estimatedDays}</p>
-                                </div>
-                              </div>
-
-                              <Button
-                                size="sm"
-                                className="w-full mt-3 bg-blue-600 hover:bg-blue-700"
-                                onClick={() => {
-                                  toast({
-                                    title: "Quote Selected",
-                                    description: `Selected ${carrierQuote.name} quote for $${carrierQuote.customerPrice.toLocaleString()}`,
-                                  })
-                                }}
-                              >
-                                Use This Quote
-                              </Button>
-                            </div>
-                          ))
-                        }
-                        
-                        {selectedCarriers.length > 1 && (
-                          <div className="mt-4 pt-4 border-t border-gray-100">
-                            <div className="text-center space-y-2">
-                              <p className="text-xs text-gray-500">Best Option:</p>
-                              {(() => {
-                                const bestQuote = carrierQuotes
-                                  .filter(cq => selectedCarriers.includes(cq.id))
-                                  .sort((a, b) => b.margin - a.margin)[0]
-                                return (
-                                  <div className="bg-green-50 border border-green-200 rounded-lg p-2">
-                                    <p className="text-sm font-semibold text-green-900">{bestQuote?.name}</p>
-                                    <p className="text-xs text-green-700">
-                                      ${bestQuote?.customerPrice.toLocaleString()} • {bestQuote?.margin}% margin
-                                    </p>
-                                  </div>
-                                )
-                              })()}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
               </div>
             </div>
           </TabsContent>
@@ -2658,6 +2872,257 @@ export default function AdminQuoteDetailsPage() {
                 <p className="text-gray-500">Carrier preferences management coming soon</p>
               </div>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Enhanced Send Request Dialog with Manual Deadline Control */}
+        <Dialog open={showSendRequestDialog} onOpenChange={setShowSendRequestDialog}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Send className="h-5 w-5 text-blue-600" />
+                Send Quote Requests
+              </DialogTitle>
+              <DialogDescription>
+                Configure request parameters and response deadlines for {selectedCarriers.length} selected carrier{selectedCarriers.length !== 1 ? 's' : ''}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6 py-4">
+              {/* Selected Carriers Summary */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Users className="h-4 w-4 text-blue-600" />
+                  <span className="text-sm font-medium text-blue-900">
+                    Recipients ({selectedCarriers.length})
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selectedCarriers.map((carrierId) => {
+                    const carrier = carrierPreferences.find(c => c.carrierId === carrierId)
+                    return (
+                      <Badge key={carrierId} variant="outline" className="bg-white border-blue-300 text-blue-800">
+                        {carrier?.carrierName || carrierId}
+                      </Badge>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Response Deadline Configuration */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-gray-600" />
+                  <h3 className="text-sm font-medium text-gray-900">Response Deadline</h3>
+                </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="response-deadline">Deadline Date & Time</Label>
+                    <Input
+                      id="response-deadline"
+                      type="datetime-local"
+                      value={requestDeadline}
+                      onChange={(e) => setRequestDeadline(e.target.value)}
+                      className="w-full"
+                      min={new Date(Date.now() + 3600000).toISOString().slice(0, 16)} // Minimum 1 hour from now
+                    />
+                    <p className="text-xs text-gray-500">
+                      Minimum 1 hour from now. Recommended: 24-48 hours for best response rates.
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="request-priority">Request Priority</Label>
+                    <Select value={requestPriority} onValueChange={(value: 'standard' | 'urgent' | 'rush') => setRequestPriority(value)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select priority" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="standard">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                            Standard (48+ hours)
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="urgent">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+                            Urgent (24 hours)
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="rush">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+                            Rush (Same day)
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Deadline Presets */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">Quick Presets</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { label: '6 Hours', hours: 6, priority: 'rush' },
+                    { label: '24 Hours', hours: 24, priority: 'urgent' },
+                    { label: '48 Hours', hours: 48, priority: 'standard' },
+                    { label: '72 Hours', hours: 72, priority: 'standard' }
+                  ].map((preset) => (
+                    <Button
+                      key={preset.label}
+                      variant="outline"
+                      size="sm"
+                      className="justify-center"
+                      onClick={() => {
+                        const deadlineDate = new Date(Date.now() + (preset.hours * 3600000))
+                        setRequestDeadline(deadlineDate.toISOString().slice(0, 16))
+                        setRequestPriority(preset.priority as 'standard' | 'urgent' | 'rush')
+                      }}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Bonus Incentive Option */}
+              <div className="space-y-3 border-t border-gray-200 pt-4">
+                <div className="flex items-center gap-2">
+                  <Star className="h-4 w-4 text-yellow-500" />
+                  <h3 className="text-sm font-medium text-gray-900">Incentives (Optional)</h3>
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  <Checkbox 
+                    id="bonus-incentive" 
+                    checked={includeBonusIncentive}
+                    onCheckedChange={(checked) => setIncludeBonusIncentive(checked as boolean)}
+                  />
+                  <Label htmlFor="bonus-incentive" className="text-sm">
+                    Include bonus incentive for quick response
+                  </Label>
+                </div>
+
+                {includeBonusIncentive && (
+                  <div className="ml-6 space-y-2">
+                    <Label htmlFor="bonus-amount">Bonus Amount ($)</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="bonus-amount"
+                        type="number"
+                        placeholder="50"
+                        value={bonusAmount}
+                        onChange={(e) => setBonusAmount(e.target.value)}
+                        className="w-32"
+                        min="10"
+                        max="500"
+                      />
+                      <span className="text-sm text-gray-500">for responses within deadline</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Additional Notes */}
+              <div className="space-y-2">
+                <Label htmlFor="request-notes">Additional Notes</Label>
+                <Textarea
+                  id="request-notes"
+                  placeholder="Add any special instructions, route details, or requirements for carriers..."
+                  value={requestNotes}
+                  onChange={(e) => setRequestNotes(e.target.value)}
+                  className="min-h-20 resize-y"
+                />
+                <p className="text-xs text-gray-500">
+                  Include pickup/delivery requirements, vehicle specifics, or timeline constraints
+                </p>
+              </div>
+
+              {/* Request Summary */}
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                <h4 className="text-sm font-medium text-gray-900 mb-3">Request Summary</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Recipients:</span>
+                    <span className="font-medium">{selectedCarriers.length} carriers</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Response Deadline:</span>
+                    <span className="font-medium">
+                      {requestDeadline ? 
+                        new Date(requestDeadline).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit'
+                        }) : 
+                        'Not set'
+                      }
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Priority:</span>
+                    <Badge className={`text-xs ${
+                      requestPriority === 'rush' ? 'bg-red-100 text-red-800' :
+                      requestPriority === 'urgent' ? 'bg-orange-100 text-orange-800' :
+                      'bg-green-100 text-green-800'
+                    }`}>
+                      {requestPriority.charAt(0).toUpperCase() + requestPriority.slice(1)}
+                    </Badge>
+                  </div>
+                  {includeBonusIncentive && bonusAmount && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Bonus Incentive:</span>
+                      <span className="font-medium text-green-600">${bonusAmount}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setShowSendRequestDialog(false)
+                  // Reset form
+                  setRequestDeadline('')
+                  setRequestPriority('standard')
+                  setRequestNotes('')
+                  setIncludeBonusIncentive(false)
+                  setBonusAmount('')
+                }}
+              >
+                Cancel
+              </Button>
+              <Button 
+                className="bg-blue-600 hover:bg-blue-700"
+                disabled={!requestDeadline}
+                onClick={() => {
+                  // Handle send request logic
+                  toast({
+                    title: "Quote Requests Sent",
+                    description: `Sent requests to ${selectedCarriers.length} carriers with deadline: ${new Date(requestDeadline).toLocaleDateString()}`,
+                  })
+                  setShowSendRequestDialog(false)
+                  setSelectedCarriers([])
+                  // Reset form
+                  setRequestDeadline('')
+                  setRequestPriority('standard')
+                  setRequestNotes('')
+                  setIncludeBonusIncentive(false)
+                  setBonusAmount('')
+                }}
+              >
+                <Send className="h-4 w-4 mr-2" />
+                Send Requests ({selectedCarriers.length})
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
