@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import AdminLayout from "@/components/layout/admin-layout"
+import { useAdminQuotes, useQuoteStats } from "@/lib/api/admin-quotes"
 import {
   Search,
   Plus,
@@ -241,56 +242,94 @@ const sampleQuotes: Quote[] = [
 
 export default function AdminQuotesPage() {
   const router = useRouter()
-  const [quotes, setQuotes] = useState<Quote[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  
+  // API integration
+  const {
+    quotes: apiQuotes,
+    pagination,
+    filters: apiFilters,
+    loading: isLoading,
+    error,
+    updateFilters,
+    refresh
+  } = useAdminQuotes({
+    page: 1,
+    limit: 50,
+    sort_by: 'created_at',
+    sort_order: 'desc'
+  })
+  
+  const { stats } = useQuoteStats()
+  
+  // Local UI state
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [priorityFilter, setPriorityFilter] = useState("all")
   const [sortBy, setSortBy] = useState("newest")
-
+  
+  // Use API data or fallback to empty array
+  const quotes = apiQuotes || []
+  
+  // Sync local filters with API (debounced)
   useEffect(() => {
-    const fetchQuotes = async () => {
-      setIsLoading(true)
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-      setQuotes(sampleQuotes)
-      setIsLoading(false)
+    const timeoutId = setTimeout(() => {
+      updateFilters({
+        search: searchTerm || undefined,
+        status: statusFilter !== "all" ? mapStatusToApi(statusFilter) : undefined,
+        priority: priorityFilter !== "all" ? priorityFilter : undefined,
+        sort_by: mapSortToApi(sortBy),
+        sort_order: getSortOrder(sortBy)
+      })
+    }, 500)
+    
+    return () => clearTimeout(timeoutId)
+  }, [searchTerm, statusFilter, priorityFilter, sortBy, updateFilters])
+
+  // Helper functions to map between UI and API formats
+  const mapStatusToApi = (status: string) => {
+    const statusMap: { [key: string]: string } = {
+      'new_request': 'quote_requested',
+      'sourcing_rates': 'sourcing_rates', 
+      'ready_for_review': 'quote_sent',
+      'sent_to_customer': 'quote_sent',
+      'quote_accepted': 'quote_accepted',
+      'quote_rejected': 'quote_rejected'
     }
+    return statusMap[status] || status
+  }
 
-    fetchQuotes()
-  }, [])
-
-  const filteredQuotes = quotes.filter((quote) => {
-    const matchesSearch =
-      searchTerm === "" ||
-      quote.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      quote.customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      quote.route.from.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      quote.route.to.toLowerCase().includes(searchTerm.toLowerCase())
-
-    const matchesStatus = statusFilter === "all" || quote.status === statusFilter
-    const matchesPriority = priorityFilter === "all" || quote.priority === priorityFilter
-
-    return matchesSearch && matchesStatus && matchesPriority
-  })
-
-  const sortedQuotes = [...filteredQuotes].sort((a, b) => {
-    switch (sortBy) {
-      case "newest":
-        return new Date(b.requestDate).getTime() - new Date(a.requestDate).getTime()
-      case "oldest":
-        return new Date(a.requestDate).getTime() - new Date(b.requestDate).getTime()
-      case "priority":
-        const priorityOrder = { urgent: 4, high: 3, medium: 2, low: 1 }
-        return priorityOrder[b.priority] - priorityOrder[a.priority]
-      case "customer":
-        return a.customer.name.localeCompare(b.customer.name)
-      default:
-        return 0
+  const mapSortToApi = (sort: string) => {
+    const sortMap: { [key: string]: string } = {
+      'newest': 'created_at',
+      'oldest': 'created_at',
+      'priority': 'priority',
+      'customer': 'created_at' // API doesn't support customer sorting yet
     }
-  })
+    return sortMap[sort] || 'created_at'
+  }
+
+  const getSortOrder = (sort: string) => {
+    return sort === 'oldest' ? 'asc' : 'desc'
+  }
+
+  // API handles filtering and sorting, so we just use the quotes directly
+  const sortedQuotes = quotes
 
   const getStatusCounts = () => {
+    // Use API stats if available, otherwise calculate from current quotes
+    if (stats) {
+      return {
+        all: stats.total_quotes,
+        new_request: stats.pending_quotes,
+        sourcing_rates: 0, // This would need to be added to API stats
+        ready_for_review: 0, // This would need to be added to API stats
+        sent_to_customer: stats.sent_quotes,
+        quote_accepted: stats.accepted_quotes,
+        quote_rejected: stats.rejected_quotes,
+      }
+    }
+    
+    // Fallback to local calculation
     return {
       all: quotes.length,
       new_request: quotes.filter((q) => q.status === "new_request").length,
@@ -315,17 +354,20 @@ export default function AdminQuotesPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case "new_request":
+      case "quote_requested":
         return "bg-blue-100 text-blue-800"
       case "sourcing_rates":
         return "bg-orange-100 text-orange-800"
       case "ready_for_review":
-        return "bg-purple-100 text-purple-800"
+      case "quote_sent":
       case "sent_to_customer":
         return "bg-yellow-100 text-yellow-800"
       case "quote_accepted":
         return "bg-green-100 text-green-800"
       case "quote_rejected":
         return "bg-red-100 text-red-800"
+      case "expired":
+        return "bg-gray-100 text-gray-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -349,10 +391,12 @@ export default function AdminQuotesPage() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "new_request":
+      case "quote_requested":
         return <Plus className="h-4 w-4" />
       case "sourcing_rates":
         return <Clock className="h-4 w-4" />
       case "ready_for_review":
+      case "quote_sent":
         return <AlertCircle className="h-4 w-4" />
       case "sent_to_customer":
         return <Clock className="h-4 w-4" />
@@ -360,12 +404,14 @@ export default function AdminQuotesPage() {
         return <CheckCircle className="h-4 w-4" />
       case "quote_rejected":
         return <XCircle className="h-4 w-4" />
+      case "expired":
+        return <XCircle className="h-4 w-4" />
       default:
         return <Clock className="h-4 w-4" />
     }
   }
 
-  if (isLoading) {
+  if (isLoading && !quotes.length) {
     return (
       <AdminLayout currentPage="quotes">
         <div className="space-y-6">
@@ -383,6 +429,25 @@ export default function AdminQuotesPage() {
     )
   }
 
+  // Show error state
+  if (error) {
+    return (
+      <AdminLayout currentPage="quotes">
+        <div className="space-y-6">
+          <div className="text-center py-12">
+            <AlertCircle className="h-12 w-12 mx-auto text-red-500 mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Quotes</h3>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <Button onClick={refresh} variant="outline">
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Try Again
+            </Button>
+          </div>
+        </div>
+      </AdminLayout>
+    )
+  }
+
   return (
     <AdminLayout currentPage="quotes">
       <div className="space-y-6">
@@ -393,8 +458,8 @@ export default function AdminQuotesPage() {
             <p className="text-gray-600">Manage and track all quote requests</p>
           </div>
           <div className="flex gap-3">
-            <Button variant="outline" onClick={() => window.location.reload()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
+            <Button variant="outline" onClick={refresh} disabled={isLoading}>
+              <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
             <Button onClick={handleNewQuote} className="bg-blue-600 hover:bg-blue-700">
@@ -549,53 +614,58 @@ export default function AdminQuotesPage() {
           ) : (
             sortedQuotes.map((quote) => (
               <Card key={quote.id} className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardContent className="p-6" onClick={() => handleQuoteClick(quote.id)}>
+                <CardContent className="p-6" onClick={() => handleQuoteClick(quote.quote_id || quote.quote_id)}>
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold text-gray-900">{quote.id}</h3>
+                        <h3 className="text-lg font-semibold text-gray-900">{quote.quote_id || quote.quote_id}</h3>
                         <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>
                           <div className="flex items-center gap-1">
                             {getStatusIcon(quote.status)}
-                            {quote.statusLabel}
+                            {quote.status_label || quote.statusLabel}
                           </div>
                         </Badge>
                         <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
-                          {quote.priority.toUpperCase()}
+                          {(quote.priority || 'medium').toUpperCase()}
                         </Badge>
                       </div>
                       <div className="flex items-center gap-4 text-sm text-gray-600 mb-3">
                         <div className="flex items-center gap-1">
                           <User className="h-4 w-4" />
-                          <span>{quote.customer.name}</span>
+                          <span>{quote.customer?.name || 'Unknown Customer'}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <Users className="h-4 w-4" />
-                          <span>VA: {quote.assignedVA}</span>
+                          <span>VA: {quote.assigned_va || quote.assignedVA || 'Unassigned'}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <Calendar className="h-4 w-4" />
-                          <span>{quote.requestDate}</span>
+                          <span>{quote.request_date || quote.requestDate || new Date(quote.created_at).toLocaleDateString()}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-6 text-sm">
                         <div className="flex items-center gap-1 text-gray-700">
                           <Package className="h-4 w-4" />
                           <span>
-                            {quote.vehicles.length === 1
-                              ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
-                              : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
+                            {quote.vehicles && quote.vehicles.length > 0 ? (
+                              quote.vehicles.length === 1
+                                ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
+                                : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`
+                            ) : 'No vehicles'}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 text-gray-700">
                           <MapPin className="h-4 w-4" />
                           <span>
-                            {quote.route.from} → {quote.route.to}
+                            {quote.route ? 
+                              `${quote.route.from} → ${quote.route.to}` : 
+                              'Route not specified'
+                            }
                           </span>
                         </div>
                         <div className="flex items-center gap-1 text-gray-700">
                           <Truck className="h-4 w-4" />
-                          <span>{quote.route.distance}</span>
+                          <span>{quote.route?.distance || 'Distance TBD'}</span>
                         </div>
                       </div>
                     </div>
@@ -603,9 +673,9 @@ export default function AdminQuotesPage() {
                       {quote.pricing && (
                         <div className="mb-2">
                           <p className="text-2xl font-bold text-gray-900">
-                            ${quote.pricing.totalPrice.toLocaleString()}
+                            ${(quote.pricing.total_price || quote.pricing.totalPrice).toLocaleString()}
                           </p>
-                          <p className="text-sm text-gray-500">Valid until {quote.pricing.validUntil}</p>
+                          <p className="text-sm text-gray-500">Valid until {quote.pricing.valid_until || quote.pricing.validUntil}</p>
                         </div>
                       )}
                       <div className="flex items-center gap-2">
@@ -642,16 +712,29 @@ export default function AdminQuotesPage() {
         </div>
 
         {/* Pagination */}
-        {sortedQuotes.length > 0 && (
+        {pagination && sortedQuotes.length > 0 && (
           <div className="flex items-center justify-between">
             <p className="text-sm text-gray-700">
-              Showing {sortedQuotes.length} of {quotes.length} quotes
+              Showing {((pagination.current_page - 1) * pagination.items_per_page) + 1} to {Math.min(pagination.current_page * pagination.items_per_page, pagination.total_items)} of {pagination.total_items} quotes
             </p>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                disabled={!pagination.has_previous || isLoading}
+                onClick={() => updateFilters({ page: pagination.current_page - 1 })}
+              >
                 Previous
               </Button>
-              <Button variant="outline" size="sm" disabled>
+              <span className="text-sm text-gray-700">
+                Page {pagination.current_page} of {pagination.total_pages}
+              </span>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                disabled={!pagination.has_next || isLoading}
+                onClick={() => updateFilters({ page: pagination.current_page + 1 })}
+              >
                 Next
               </Button>
             </div>

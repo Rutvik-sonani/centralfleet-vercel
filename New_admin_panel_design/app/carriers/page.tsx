@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -23,6 +23,8 @@ import {
   Clock,
   CheckCircle,
   AlertTriangle,
+  Grid3X3,
+  List,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -169,6 +171,7 @@ export default function CarriersPage() {
   const [equipmentFilter, setEquipmentFilter] = useState("all")
   const [locationFilter, setLocationFilter] = useState("all")
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table")
   const router = useRouter()
 
   const filteredCarriers = useMemo(() => {
@@ -262,6 +265,19 @@ export default function CarriersPage() {
     }
     alert(`Bulk action: ${action} for ${selectedCarriers.length} carriers`)
   }
+
+  // Auto-switch to cards on mobile
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        setViewMode("cards")
+      }
+    }
+
+    handleResize()
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [])
 
   return (
     <DashboardLayout currentPage="carriers">
@@ -505,179 +521,329 @@ export default function CarriersPage() {
           </Card>
         )}
 
-        {/* Carriers Table */}
+        {/* Carriers Table/Cards */}
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Carriers ({filteredCarriers.length})</span>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                More Filters
-              </Button>
+              <div className="flex items-center gap-2">
+                {/* View Toggle */}
+                <div className="flex items-center border border-gray-300 rounded-md">
+                  <Button
+                    variant={viewMode === "table" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("table")}
+                    className={`rounded-r-none ${viewMode === "table" ? "bg-blue-600 text-white" : "bg-transparent"}`}
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === "cards" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("cards")}
+                    className={`rounded-l-none ${viewMode === "cards" ? "bg-blue-600 text-white" : "bg-transparent"}`}
+                  >
+                    <Grid3X3 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Button variant="outline" size="sm">
+                  <Filter className="h-4 w-4 mr-2" />
+                  More Filters
+                </Button>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      <input
-                        type="checkbox"
-                        checked={selectedCarriers.length === filteredCarriers.length && filteredCarriers.length > 0}
-                        onChange={toggleAllCarriers}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                      />
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Carrier Details
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Contact
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Performance
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Equipment
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Coverage
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Active Loads
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="relative py-3 px-6">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredCarriers.map((carrier) => (
-                    <tr
-                      key={carrier.id}
-                      className={`hover:bg-gray-50 h-16 ${selectedCarriers.includes(carrier.id) ? "bg-blue-50" : ""}`}
-                    >
-                      <td className="py-3 px-6">
+            {viewMode === "table" ? (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50 border-b border-gray-200">
+                    <tr>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         <input
                           type="checkbox"
-                          checked={selectedCarriers.includes(carrier.id)}
-                          onChange={() => toggleCarrierSelection(carrier.id)}
+                          checked={selectedCarriers.length === filteredCarriers.length && filteredCarriers.length > 0}
+                          onChange={toggleAllCarriers}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center space-x-2">
-                            <p
-                              className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[160px]"
-                              onClick={() => router.push(`/carriers/${carrier.id}`)}
-                            >
-                              {carrier.name}
-                            </p>
-                            {carrier.preferred && <Star className="h-4 w-4 text-yellow-500 fill-current" />}
-                          </div>
-                          <p className="text-xs text-gray-500 leading-tight">{carrier.dot_number}</p>
-                          <div className="flex items-center space-x-1">
-                            {[...Array(5)].map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`h-3 w-3 ${
-                                  i < Math.floor(carrier.rating) ? "text-yellow-400 fill-current" : "text-gray-300"
-                                }`}
-                              />
-                            ))}
-                            <span className="text-xs text-gray-500 ml-1">{carrier.rating}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[120px]">
-                            {carrier.contact_info.name}
-                          </p>
-                          <div className="flex items-center space-x-1 text-xs text-gray-500">
-                            <Phone className="h-3 w-3" />
-                            <span className="truncate max-w-[100px]">{carrier.contact_info.phone}</span>
-                          </div>
-                          <div className="flex items-center space-x-1 text-xs text-gray-500">
-                            <Mail className="h-3 w-3" />
-                            <span className="truncate max-w-[100px]">{carrier.contact_info.email}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className={`text-sm font-medium ${getPerformanceColor(carrier.performance_score)}`}>
-                            {carrier.performance_score}%
-                          </p>
-                          <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate}%</p>
-                          <p className="text-xs text-gray-500">Loads: {carrier.total_loads}</p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-1">
-                          {carrier.equipment_types.slice(0, 2).map((equipment, index) => (
-                            <Badge key={index} variant="secondary" className="text-xs mr-1">
-                              {equipment}
-                            </Badge>
-                          ))}
-                          {carrier.equipment_types.length > 2 && (
-                            <Badge variant="secondary" className="text-xs">
-                              +{carrier.equipment_types.length - 2}
-                            </Badge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center text-sm text-gray-600 leading-tight">
-                            <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate max-w-[120px]">
-                              {carrier.coverage_areas.slice(0, 2).join(", ")}
-                              {carrier.coverage_areas.length > 2 && ` +${carrier.coverage_areas.length - 2}`}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="text-center">
-                          <p className="text-sm font-medium text-gray-900">{carrier.active_loads}</p>
-                          <p className="text-xs text-gray-500">active</p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <Badge
-                          className={`status-badge ${getStatusColor(carrier.status)} text-xs px-2 py-1 whitespace-nowrap`}
-                        >
-                          {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center space-x-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => router.push(`/carriers/${carrier.id}`)}
-                            title="View Details"
-                            className="h-8 px-3 text-xs"
-                          >
-                            <Eye className="h-3 w-3 mr-1" />
-                            View
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Carrier Details
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Contact
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Performance
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Equipment
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Coverage
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Active Loads
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="relative py-3 px-6">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filteredCarriers.map((carrier) => (
+                      <tr
+                        key={carrier.id}
+                        className={`hover:bg-gray-50 h-16 ${selectedCarriers.includes(carrier.id) ? "bg-blue-50" : ""}`}
+                      >
+                        <td className="py-3 px-6">
+                          <input
+                            type="checkbox"
+                            checked={selectedCarriers.includes(carrier.id)}
+                            onChange={() => toggleCarrierSelection(carrier.id)}
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center space-x-2">
+                              <p
+                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[160px]"
+                                onClick={() => router.push(`/carriers/${carrier.id}`)}
+                              >
+                                {carrier.name}
+                              </p>
+                              {carrier.preferred && <Star className="h-4 w-4 text-yellow-500 fill-current" />}
+                            </div>
+                            <p className="text-xs text-gray-500 leading-tight">{carrier.dot_number}</p>
+                            <div className="flex items-center space-x-1">
+                              {[...Array(5)].map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`h-3 w-3 ${
+                                    i < Math.floor(carrier.rating) ? "text-yellow-400 fill-current" : "text-gray-300"
+                                  }`}
+                                />
+                              ))}
+                              <span className="text-xs text-gray-500 ml-1">{carrier.rating}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[120px]">
+                              {carrier.contact_info.name}
+                            </p>
+                            <div className="flex items-center space-x-1 text-xs text-gray-500">
+                              <Phone className="h-3 w-3" />
+                              <span className="truncate max-w-[100px]">{carrier.contact_info.phone}</span>
+                            </div>
+                            <div className="flex items-center space-x-1 text-xs text-gray-500">
+                              <Mail className="h-3 w-3" />
+                              <span className="truncate max-w-[100px]">{carrier.contact_info.email}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <p className={`text-sm font-medium ${getPerformanceColor(carrier.performance_score)}`}>
+                              {carrier.performance_score}%
+                            </p>
+                            <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate}%</p>
+                            <p className="text-xs text-gray-500">Loads: {carrier.total_loads}</p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-1">
+                            {carrier.equipment_types.slice(0, 2).map((equipment, index) => (
+                              <Badge key={index} variant="secondary" className="text-xs mr-1">
+                                {equipment}
+                              </Badge>
+                            ))}
+                            {carrier.equipment_types.length > 2 && (
+                              <Badge variant="secondary" className="text-xs">
+                                +{carrier.equipment_types.length - 2}
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center text-sm text-gray-600 leading-tight">
+                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate max-w-[120px]">
+                                {carrier.coverage_areas.slice(0, 2).join(", ")}
+                                {carrier.coverage_areas.length > 2 && ` +${carrier.coverage_areas.length - 2}`}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="text-center">
+                            <p className="text-sm font-medium text-gray-900">{carrier.active_loads}</p>
+                            <p className="text-xs text-gray-500">active</p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Badge
+                            className={`status-badge ${getStatusColor(carrier.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                          >
+                            {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="flex items-center space-x-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => router.push(`/carriers/${carrier.id}`)}
+                              title="View Details"
+                              className="h-8 px-3 text-xs"
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              View
+                            </Button>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-6 space-y-4">
+                {filteredCarriers.map((carrier) => {
+                  const isSelected = selectedCarriers.includes(carrier.id)
+                  return (
+                    <div
+                      key={carrier.id}
+                      className={`border rounded-lg p-4 transition-all duration-200 hover:shadow-sm ${
+                        isSelected ? "ring-2 ring-blue-500 border-blue-200" : "border-gray-200"
+                      }`}
+                    >
+                      <div className="flex items-start gap-4">
+                        {/* Checkbox */}
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleCarrierSelection(carrier.id)}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-1"
+                        />
+
+                        {/* Carrier Icon */}
+                        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Truck className="h-5 w-5 text-blue-600" />
+                        </div>
+
+                        {/* Carrier Info */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <h4
+                                className="font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+                                onClick={() => router.push(`/carriers/${carrier.id}`)}
+                              >
+                                {carrier.name}
+                              </h4>
+                              {carrier.preferred && <Star className="h-4 w-4 text-yellow-500 fill-current" />}
+                              <Badge className={`${getStatusColor(carrier.status)} text-xs px-2 py-1`}>
+                                {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
+                              </Badge>
+                            </div>
+                            <div className="text-right">
+                              <p className={`text-lg font-bold ${getPerformanceColor(carrier.performance_score)}`}>
+                                {carrier.performance_score}%
+                              </p>
+                              <p className="text-sm text-gray-500">Performance</p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                            <div>
+                              <p className="text-gray-600 font-medium">Contact</p>
+                              <p className="text-gray-900">{carrier.contact_info.name}</p>
+                              <div className="flex items-center text-xs text-gray-500 mt-1">
+                                <Phone className="h-3 w-3 mr-1" />
+                                {carrier.contact_info.phone}
+                              </div>
+                              <div className="flex items-center text-xs text-gray-500">
+                                <Mail className="h-3 w-3 mr-1" />
+                                {carrier.contact_info.email}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="text-gray-600 font-medium">Rating & Stats</p>
+                              <div className="flex items-center space-x-1 mb-1">
+                                {[...Array(5)].map((_, i) => (
+                                  <Star
+                                    key={i}
+                                    className={`h-3 w-3 ${
+                                      i < Math.floor(carrier.rating) ? "text-yellow-400 fill-current" : "text-gray-300"
+                                    }`}
+                                  />
+                                ))}
+                                <span className="text-xs text-gray-500 ml-1">{carrier.rating}</span>
+                              </div>
+                              <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate}%</p>
+                              <p className="text-xs text-gray-500">Total loads: {carrier.total_loads}</p>
+                            </div>
+                            <div>
+                              <p className="text-gray-600 font-medium">Equipment</p>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {carrier.equipment_types.slice(0, 2).map((equipment, index) => (
+                                  <Badge key={index} variant="secondary" className="text-xs">
+                                    {equipment}
+                                  </Badge>
+                                ))}
+                                {carrier.equipment_types.length > 2 && (
+                                  <Badge variant="secondary" className="text-xs">
+                                    +{carrier.equipment_types.length - 2}
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="text-gray-600 font-medium">Coverage & Activity</p>
+                              <div className="flex items-center text-gray-900 mb-1">
+                                <MapPin className="h-3 w-3 mr-1" />
+                                {carrier.coverage_areas.slice(0, 2).join(", ")}
+                                {carrier.coverage_areas.length > 2 && ` +${carrier.coverage_areas.length - 2}`}
+                              </div>
+                              <p className="text-xs text-gray-500">Active loads: {carrier.active_loads}</p>
+                              <p className="text-xs text-gray-500">DOT: {carrier.dot_number}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+                            <div className="text-xs text-gray-500">Last load: {carrier.last_load_date}</div>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => router.push(`/carriers/${carrier.id}`)}
+                                className="bg-transparent"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
 
             {filteredCarriers.length === 0 && (
               <div className="text-center py-12">

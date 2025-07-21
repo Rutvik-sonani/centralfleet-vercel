@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAllQuotes, getQuoteStats, bulkUpdateQuoteStatus } from '@/lib/admin/quotes'
+import { getAllQuotes, getQuoteStats, bulkUpdateQuoteStatus, getAvailableVAs, bulkAssignVA } from '@/lib/admin/quotes'
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,15 +14,22 @@ export async function GET(request: NextRequest) {
       })
     }
     
-    // Parse filters
+    // Parse pagination (convert page-based to offset-based)
+    const page = searchParams.get('page') ? parseInt(searchParams.get('page')!) : 1
+    const limit = searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : 50
+    const offset = (page - 1) * limit
+    
+    // Parse filters with enhanced support for admin page
     const filters = {
       status: searchParams.get('status') || undefined,
       user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined,
+      assigned_va: searchParams.get('assigned_va') || undefined,
+      priority: searchParams.get('priority') || undefined,
       search: searchParams.get('search') || undefined,
       sort_by: (searchParams.get('sort_by') as any) || 'created_at',
       sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc',
-      limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : 50,
-      offset: searchParams.get('offset') ? parseInt(searchParams.get('offset')!) : 0,
+      limit,
+      offset,
       date_range: searchParams.get('start_date') && searchParams.get('end_date') ? {
         start: searchParams.get('start_date')!,
         end: searchParams.get('end_date')!
@@ -31,15 +38,35 @@ export async function GET(request: NextRequest) {
     
     const { quotes, total } = await getAllQuotes(filters)
     
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(total / limit)
+    const pagination = {
+      current_page: page,
+      total_pages: totalPages,
+      total_items: total,
+      items_per_page: limit,
+      has_next: page < totalPages,
+      has_previous: page > 1
+    }
+    
+    // Get additional filter metadata
+    const availableVAs = await getAvailableVAs()
+    const statusCounts = await getStatusCounts()
+    
+    const filterMetadata = {
+      applied_filters: Object.entries(filters)
+        .filter(([key, value]) => value !== undefined && key !== 'limit' && key !== 'offset')
+        .map(([key]) => key),
+      available_vas: availableVAs,
+      status_counts: statusCounts
+    }
+    
     return NextResponse.json({
       success: true,
       quotes,
-      total,
-      filters: {
-        ...filters,
-        limit: filters.limit,
-        offset: filters.offset
-      }
+      pagination,
+      filters: filterMetadata,
+      total // Keep for backward compatibility
     })
   } catch (error) {
     console.error('Admin get quotes error:', error)
@@ -50,40 +77,104 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// Helper function to get status counts
+async function getStatusCounts(): Promise<Record<string, number>> {
+  try {
+    const stats = await getQuoteStats()
+    return {
+      'quote_requested': stats.pending_quotes,
+      'sourcing_rates': 0, // This would need to be tracked separately
+      'quote_sent': stats.sent_quotes,
+      'quote_accepted': stats.accepted_quotes,
+      'quote_rejected': stats.rejected_quotes,
+      'expired': 0 // This would need to be calculated based on valid_until dates
+    }
+  } catch (error) {
+    console.error('Error getting status counts:', error)
+    return {}
+  }
+}
+
 export async function PATCH(request: NextRequest) {
   try {
     const data = await request.json()
-    const { action, quote_ids, status, admin_notes } = data
+    const { action, quote_ids, status, admin_notes, assigned_va } = data
     
-    if (action === 'bulk_update_status') {
-      if (!quote_ids || !Array.isArray(quote_ids) || !status) {
-        return NextResponse.json(
-          { error: 'quote_ids array and status are required for bulk update' },
-          { status: 400 }
-        )
-      }
-      
-      const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
-      if (!validStatuses.includes(status)) {
-        return NextResponse.json(
-          { error: 'Invalid status' },
-          { status: 400 }
-        )
-      }
-      
-      const updatedCount = await bulkUpdateQuoteStatus(quote_ids, status, admin_notes)
-      
-      return NextResponse.json({
-        success: true,
-        message: `Updated ${updatedCount} quotes`,
-        updated_count: updatedCount
-      })
+    // Validate common requirements
+    if (!quote_ids || !Array.isArray(quote_ids) || quote_ids.length === 0) {
+      return NextResponse.json(
+        { error: 'quote_ids array is required and cannot be empty' },
+        { status: 400 }
+      )
     }
     
-    return NextResponse.json(
-      { error: 'Invalid action' },
-      { status: 400 }
-    )
+    switch (action) {
+      case 'bulk_update_status':
+        if (!status) {
+          return NextResponse.json(
+            { error: 'status is required for bulk status update' },
+            { status: 400 }
+          )
+        }
+        
+        const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+        if (!validStatuses.includes(status)) {
+          return NextResponse.json(
+            { error: 'Invalid status. Must be one of: ' + validStatuses.join(', ') },
+            { status: 400 }
+          )
+        }
+        
+        const updatedCount = await bulkUpdateQuoteStatus(quote_ids, status, admin_notes)
+        
+        return NextResponse.json({
+          success: true,
+          message: `Updated status for ${updatedCount} quotes to ${status}`,
+          updated_count: updatedCount
+        })
+        
+      case 'bulk_assign_va':
+        if (!assigned_va) {
+          return NextResponse.json(
+            { error: 'assigned_va is required for bulk VA assignment' },
+            { status: 400 }
+          )
+        }
+        
+        const assignedCount = await bulkAssignVA(quote_ids, assigned_va, admin_notes)
+        
+        return NextResponse.json({
+          success: true,
+          message: `Assigned ${assignedCount} quotes to ${assigned_va}`,
+          updated_count: assignedCount
+        })
+        
+      case 'bulk_source_rates':
+        // Bulk action to move quotes to sourcing_rates status
+        const sourcingCount = await bulkUpdateQuoteStatus(quote_ids, 'requested', admin_notes)
+        
+        return NextResponse.json({
+          success: true,
+          message: `Started sourcing rates for ${sourcingCount} quotes`,
+          updated_count: sourcingCount
+        })
+        
+      case 'bulk_send_quotes':
+        // Bulk action to send quotes (move to sent status)
+        const sentCount = await bulkUpdateQuoteStatus(quote_ids, 'sent', admin_notes)
+        
+        return NextResponse.json({
+          success: true,
+          message: `Sent ${sentCount} quotes to customers`,
+          updated_count: sentCount
+        })
+        
+      default:
+        return NextResponse.json(
+          { error: 'Invalid action. Supported actions: bulk_update_status, bulk_assign_va, bulk_source_rates, bulk_send_quotes' },
+          { status: 400 }
+        )
+    }
   } catch (error) {
     console.error('Admin bulk update error:', error)
     return NextResponse.json(

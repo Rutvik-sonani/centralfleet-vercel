@@ -23,8 +23,11 @@ import {
   DollarSign,
   MoreHorizontal,
   Download,
+  Grid,
+  LayoutList,
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
+import { useIsMobile } from "@/components/ui/mobile-optimizations"
 
 // Enhanced Order interface with admin fields
 interface AdminOrder {
@@ -206,12 +209,14 @@ export default function AdminOrdersPage() {
   const searchParams = useSearchParams()
   const statusParam = searchParams.get("status")
   const router = useRouter()
+  const isMobile = useIsMobile()
 
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState(statusParam || "all")
   const [vaFilter, setVaFilter] = useState("all")
   const [carrierFilter, setCarrierFilter] = useState("all")
   const [selectedOrders, setSelectedOrders] = useState<string[]>([])
+  const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
 
   // Enhanced search and filtering
   const filteredOrders = useMemo(() => {
@@ -296,6 +301,15 @@ export default function AdminOrdersPage() {
       setStatusFilter(statusParam)
     }
   }, [statusParam])
+
+  // Auto-switch to tiles on mobile
+  useEffect(() => {
+    if (isMobile) {
+      setViewMode("tiles")
+    } else {
+      setViewMode("table")
+    }
+  }, [isMobile])
 
   return (
     <DashboardLayout currentPage="orders">
@@ -545,210 +559,361 @@ export default function AdminOrdersPage() {
           </Card>
         )}
 
-        {/* Orders Table */}
+        {/* Orders Table/Tiles */}
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Orders ({filteredOrders.length})</span>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                More Filters
-              </Button>
+              <div className="flex items-center gap-2">
+                {/* View Toggle */}
+                <div className="flex items-center border border-gray-300 rounded-md">
+                  <Button
+                    variant={viewMode === "table" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("table")}
+                    className={`rounded-r-none ${viewMode === "table" ? "bg-blue-600 text-white" : "bg-transparent"}`}
+                  >
+                    <LayoutList className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === "tiles" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("tiles")}
+                    className={`rounded-l-none ${viewMode === "tiles" ? "bg-blue-600 text-white" : "bg-transparent"}`}
+                  >
+                    <Grid className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Button variant="outline" size="sm">
+                  <Filter className="h-4 w-4 mr-2" />
+                  More Filters
+                </Button>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      <input
-                        type="checkbox"
-                        checked={selectedOrders.length === filteredOrders.length && filteredOrders.length > 0}
-                        onChange={toggleAllOrders}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                      />
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Order Details
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Customer
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Vehicle
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Route
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Assigned VA
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Carrier
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Revenue
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Margin
-                    </th>
-                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                    <th className="relative py-3 px-6">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredOrders.map((order) => (
-                    <tr
-                      key={order.id}
-                      className={`hover:bg-gray-50 h-16 ${selectedOrders.includes(order.id) ? "bg-blue-50" : ""}`}
-                    >
-                      <td className="py-3 px-6">
+            {viewMode === "table" ? (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50 border-b border-gray-200">
+                    <tr>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         <input
                           type="checkbox"
-                          checked={selectedOrders.includes(order.id)}
-                          onChange={() => toggleOrderSelection(order.id)}
+                          checked={selectedOrders.length === filteredOrders.length && filteredOrders.length > 0}
+                          onChange={toggleAllOrders}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p
-                            className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
-                            onClick={() => router.push(`/orders/${order.id}`)}
-                          >
-                            {order.id}
-                          </p>
-                          <div className="flex items-center text-xs text-gray-400 leading-tight">
-                            <Calendar className="h-3 w-3 mr-1" />
-                            {order.requestDate}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[150px]">
-                            {order.customer_name}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
-                            {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
-                          </p>
-                          <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
-                            VIN: {order.vehicle.vin}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center text-sm text-gray-600 leading-tight">
-                            <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate max-w-[160px]">
-                              {order.route.from} → {order.route.to}
-                            </span>
-                          </div>
-                          {order.pickup_date && (
-                            <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
-                              Pickup: {order.pickup_date}
-                            </p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center space-x-2">
-                          <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
-                            <User className="h-3 w-3 text-blue-600" />
-                          </div>
-                          <span className="text-sm text-gray-900 truncate max-w-[100px]">{order.assigned_va}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        {order.carrier_name ? (
-                          <div className="flex items-center space-x-2">
-                            <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                              <Truck className="h-3 w-3 text-green-600" />
-                            </div>
-                            <span className="text-sm text-gray-900 truncate max-w-[120px]">{order.carrier_name}</span>
-                          </div>
-                        ) : (
-                          <span className="text-sm text-gray-400 italic">Unassigned</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-6">
-                        <p className="text-sm font-medium text-gray-900 leading-tight">
-                          ${order.revenue.toLocaleString()}
-                        </p>
-                      </td>
-                      <td className="py-3 px-6">
-                        <p className={`text-sm font-medium leading-tight ${getMarginColor(order.margin_percentage)}`}>
-                          {order.margin_percentage}%
-                        </p>
-                      </td>
-                      <td className="py-3 px-6">
-                        <Badge
-                          className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
-                        >
-                          {order.statusLabel}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center space-x-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => router.push(`/orders/${order.id}`)}
-                            title="View Details"
-                            className="h-8 px-3 text-xs"
-                          >
-                            <Eye className="h-3 w-3 mr-1" />
-                            View
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Order Details
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Customer
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Vehicle
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Route
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Assigned VA
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Carrier
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Revenue
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Margin
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="relative py-3 px-6">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {filteredOrders.map((order) => (
+                      <tr
+                        key={order.id}
+                        className={`hover:bg-gray-50 h-16 ${selectedOrders.includes(order.id) ? "bg-blue-50" : ""}`}
+                      >
+                        <td className="py-3 px-6">
+                          <input
+                            type="checkbox"
+                            checked={selectedOrders.includes(order.id)}
+                            onChange={() => toggleOrderSelection(order.id)}
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <p
+                              className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
+                              onClick={() => router.push(`/orders/${order.id}`)}
+                            >
+                              {order.id}
+                            </p>
+                            <div className="flex items-center text-xs text-gray-400 leading-tight">
+                              <Calendar className="h-3 w-3 mr-1" />
+                              {order.requestDate}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[150px]">
+                              {order.customer_name}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
+                              {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                            </p>
+                            <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
+                              VIN: {order.vehicle.vin}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center text-sm text-gray-600 leading-tight">
+                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate max-w-[160px]">
+                                {order.route.from} → {order.route.to}
+                              </span>
+                            </div>
+                            {order.pickup_date && (
+                              <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
+                                Pickup: {order.pickup_date}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="flex items-center space-x-2">
+                            <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
+                              <User className="h-3 w-3 text-blue-600" />
+                            </div>
+                            <span className="text-sm text-gray-900 truncate max-w-[100px]">{order.assigned_va}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          {order.carrier_name ? (
+                            <div className="flex items-center space-x-2">
+                              <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
+                                <Truck className="h-3 w-3 text-green-600" />
+                              </div>
+                              <span className="text-sm text-gray-900 truncate max-w-[120px]">{order.carrier_name}</span>
+                            </div>
+                          ) : (
+                            <span className="text-sm text-gray-400 italic">Unassigned</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-6">
+                          <p className="text-sm font-medium text-gray-900 leading-tight">
+                            ${order.revenue.toLocaleString()}
+                          </p>
+                        </td>
+                        <td className="py-3 px-6">
+                          <p className={`text-sm font-medium leading-tight ${getMarginColor(order.margin_percentage)}`}>
+                            {order.margin_percentage}%
+                          </p>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Badge
+                            className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                          >
+                            {order.statusLabel}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="flex items-center space-x-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => router.push(`/orders/${order.id}`)}
+                              title="View Details"
+                              className="h-8 px-3 text-xs"
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              View
+                            </Button>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {filteredOrders.map((order) => {
+                    const isSelected = selectedOrders.includes(order.id)
+                    return (
+                      <div
+                        key={order.id}
+                        className={`border rounded-lg overflow-hidden transition-all duration-200 ${
+                          isSelected ? "ring-2 ring-blue-500 border-blue-200" : "border-gray-200"
+                        }`}
+                      >
+                        <div className="relative">
+                          {/* Checkbox in top-left corner */}
+                          <div className="absolute top-2 left-2 z-10">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleOrderSelection(order.id)}
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          {/* Status badge in top-right corner */}
+                          <div className="absolute top-2 right-2 z-10">
+                            <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-1`}>
+                              {order.statusLabel}
+                            </Badge>
+                          </div>
+
+                          {/* Order header with colored background based on status */}
+                          <div
+                            className={`p-3 ${getStatusColor(order.status).replace("text-", "bg-").replace("100", "50")}`}
+                          >
+                            <h3
+                              className="font-medium text-gray-900 truncate cursor-pointer"
+                              onClick={() => router.push(`/orders/${order.id}`)}
+                            >
+                              {order.id}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="p-3">
+                          {/* Customer info */}
+                          <div className="mb-2">
+                            <p className="text-sm font-medium text-gray-900 truncate">{order.customer_name}</p>
+                          </div>
+
+                          {/* Vehicle info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <Package className="h-3 w-3 text-blue-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700">
+                                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                              </p>
+                              <p className="text-xs text-gray-500">VIN: {order.vehicle.vin.slice(-6)}</p>
+                            </div>
+                          </div>
+
+                          {/* Route info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <MapPin className="h-3 w-3 text-green-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700 truncate">
+                                {order.route.from} → {order.route.to}
+                              </p>
+                              {order.pickup_date && (
+                                <p className="text-xs text-gray-500">Pickup: {order.pickup_date}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Assignment info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-purple-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <User className="h-3 w-3 text-purple-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700">VA: {order.assigned_va}</p>
+                              <p className="text-xs text-gray-500">
+                                {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Revenue and margin */}
+                          <div className="flex justify-between items-center mb-3">
+                            <div>
+                              <p className="text-xs text-gray-500">Revenue</p>
+                              <p className="text-sm font-medium">${order.revenue.toLocaleString()}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-500">Margin</p>
+                              <p className={`text-sm font-medium ${getMarginColor(order.margin_percentage)}`}>
+                                {order.margin_percentage}%
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Action buttons */}
+                          <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                            <div className="text-xs text-gray-500">
+                              <Calendar className="h-3 w-3 inline mr-1" />
+                              {order.requestDate}
+                            </div>
+                            <div className="flex space-x-1">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => router.push(`/orders/${order.id}`)}
+                                className="h-7 px-2 text-xs"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {filteredOrders.length === 0 && (
+              <div className="text-center py-12">
+                <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
+                <p className="text-gray-500 mb-6">
+                  {searchTerm || statusFilter !== "all" || vaFilter !== "all" || carrierFilter !== "all"
+                    ? "Try adjusting your search or filter criteria."
+                    : "Orders will appear here as they are created."}
+                </p>
+                {searchTerm || statusFilter !== "all" || vaFilter !== "all" || carrierFilter !== "all" ? (
+                  <Button variant="outline" onClick={clearFilters}>
+                    <X className="h-4 w-4 mr-2" />
+                    Clear Filters
+                  </Button>
+                ) : (
+                  <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => router.push("/quotes")}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create New Quote
+                  </Button>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
-
-        {/* Empty State */}
-        {filteredOrders.length === 0 && (
-          <Card className="card">
-            <CardContent className="text-center py-12">
-              <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
-              <p className="text-gray-500 mb-6">
-                {searchTerm || statusFilter !== "all" || vaFilter !== "all" || carrierFilter !== "all"
-                  ? "Try adjusting your search or filter criteria."
-                  : "Orders will appear here as they are created."}
-              </p>
-              {searchTerm || statusFilter !== "all" || vaFilter !== "all" || carrierFilter !== "all" ? (
-                <Button variant="outline" onClick={clearFilters}>
-                  <X className="h-4 w-4 mr-2" />
-                  Clear Filters
-                </Button>
-              ) : (
-                <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => router.push("/quotes")}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create New Quote
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        )}
       </div>
     </DashboardLayout>
   )

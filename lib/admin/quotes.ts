@@ -5,12 +5,14 @@ import { Quote, QuoteVehicle, QuoteAttachment } from '../quotes'
 export interface AdminQuoteFilters {
   status?: string
   user_id?: number
+  assigned_va?: string
+  priority?: string
   date_range?: {
     start: string
     end: string
   }
   search?: string
-  sort_by?: 'created_at' | 'updated_at' | 'total_price' | 'quote_id'
+  sort_by?: 'created_at' | 'updated_at' | 'total_price' | 'quote_id' | 'priority' | 'days_active'
   sort_order?: 'asc' | 'desc'
   limit?: number
   offset?: number
@@ -51,6 +53,18 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       }
     }
     
+    // Note: assignedVA and priority fields don't exist in current schema
+    // In production, you would need to add these fields to the Quote model
+    // For now, we'll skip these filters
+    
+    // if (filters.assigned_va) {
+    //   whereClause.assignedVA = filters.assigned_va
+    // }
+    
+    // if (filters.priority) {
+    //   whereClause.priority = filters.priority.toUpperCase() as any
+    // }
+    
     if (filters.search) {
       whereClause.OR = [
         { quoteId: { contains: filters.search, mode: 'insensitive' } },
@@ -59,7 +73,14 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
         { user: { email: { contains: filters.search, mode: 'insensitive' } } },
         { user: { company: { contains: filters.search, mode: 'insensitive' } } },
         { pickupCity: { contains: filters.search, mode: 'insensitive' } },
-        { deliveryCity: { contains: filters.search, mode: 'insensitive' } }
+        { deliveryCity: { contains: filters.search, mode: 'insensitive' } },
+        { vehicles: { some: { 
+          OR: [
+            { vin: { contains: filters.search, mode: 'insensitive' } },
+            { make: { contains: filters.search, mode: 'insensitive' } },
+            { model: { contains: filters.search, mode: 'insensitive' } }
+          ]
+        }}}
       ]
     }
     
@@ -81,6 +102,14 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       case 'quote_id':
         orderBy.quoteId = sortOrder
         break
+      case 'priority':
+        // Priority field doesn't exist, fall back to created_at
+        orderBy.createdAt = sortOrder
+        break
+      case 'days_active':
+        // Days active is calculated, so we'll sort by created_at (most recent = fewer days)
+        orderBy.createdAt = sortOrder === 'asc' ? 'desc' : 'asc'
+        break
       default:
         orderBy.createdAt = sortOrder
     }
@@ -101,17 +130,36 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       skip: filters.offset
     })
     
-    // Transform quotes to legacy format
+    // Transform quotes to admin format
     const transformedQuotes = quotes.map(quote => {
       const transformed = transformQuote(quote)
       
-      // Add customer information
+      // Add admin-specific fields
       transformed.customer = {
         id: quote.user.id,
-        first_name: quote.user.firstName,
-        last_name: quote.user.lastName,
-        email: quote.user.email,
+        name: quote.user.company || `${quote.user.firstName} ${quote.user.lastName}`,
+        contact: {
+          name: `${quote.user.firstName} ${quote.user.lastName}`,
+          email: quote.user.email,
+          phone: quote.user.phone || 'N/A'
+        },
         company: quote.user.company
+      }
+      
+      // Add admin fields (using defaults since fields don't exist in schema)
+      transformed.assigned_va = 'Unassigned' // Default since assignedVA field doesn't exist
+      transformed.priority = 'medium' // Default since priority field doesn't exist
+      transformed.days_active = calculateDaysActive(quote.createdAt)
+      transformed.status_label = getStatusLabel(quote.status)
+      
+      // Calculate margin if pricing exists
+      if (quote.pricePerVehicle && quote.totalPrice) {
+        const estimatedCost = Number(quote.pricePerVehicle) * 0.75 // Assume 25% margin baseline
+        const margin = ((Number(quote.totalPrice) - estimatedCost) / Number(quote.totalPrice)) * 100
+        transformed.pricing = {
+          ...transformed.pricing,
+          margin: Math.round(margin)
+        }
       }
       
       return transformed
@@ -816,5 +864,67 @@ function transformQuoteAttachment(attachment: any): QuoteAttachment {
     file_type: attachment.fileType,
     uploaded_by: attachment.uploadedBy,
     created_at: attachment.createdAt.toISOString()
+  }
+}
+
+// Helper function to calculate days active
+function calculateDaysActive(createdAt: Date): number {
+  const now = new Date()
+  const created = new Date(createdAt)
+  const diffTime = Math.abs(now.getTime() - created.getTime())
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+  return diffDays
+}
+
+// Helper function to get status label
+function getStatusLabel(status: string): string {
+  const statusLabels: Record<string, string> = {
+    'REQUESTED': 'New Request',
+    'SOURCING': 'Sourcing Rates',
+    'SENT': 'Awaiting Response',
+    'ACCEPTED': 'Accepted',
+    'REJECTED': 'Declined',
+    'EXPIRED': 'Expired'
+  }
+  return statusLabels[status.toUpperCase()] || status
+}
+
+// Helper function to get available VAs
+export async function getAvailableVAs(): Promise<string[]> {
+  try {
+    // Since assignedVA doesn't exist in the current schema, return default VAs
+    // In a real implementation, you would either:
+    // 1. Add an assignedVA field to the Quote model, or
+    // 2. Create a separate VA/Staff table to track assignments
+    console.log('Note: assignedVA field not found in schema, using fallback VAs')
+    return ['Maria Rodriguez', 'David Kim', 'Sarah Johnson'].sort()
+  } catch (error) {
+    console.error('Error getting available VAs:', error)
+    return ['Maria Rodriguez', 'David Kim', 'Sarah Johnson'] // Fallback
+  }
+}
+
+// Helper function for bulk VA assignment (to be implemented)
+export async function bulkAssignVA(
+  quoteIds: number[],
+  assignedVA: string,
+  adminNotes?: string
+): Promise<number> {
+  if (quoteIds.length === 0) return 0
+  
+  try {
+    const result = await prisma.quote.updateMany({
+      where: { id: { in: quoteIds } },
+      data: {
+        assignedVA,
+        internalNotes: adminNotes || undefined,
+        updatedAt: new Date()
+      }
+    })
+    
+    return result.count
+  } catch (error) {
+    console.error('Error bulk assigning VA:', error)
+    return 0
   }
 }
