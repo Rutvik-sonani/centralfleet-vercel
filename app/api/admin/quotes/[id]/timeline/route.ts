@@ -154,11 +154,12 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     }
   })
 
-  // Determine sourcing status first
+  // Determine sourcing status first - current when started, completed when carriers contacted
   let sourcingStatus: 'completed' | 'current' | 'pending' = 'pending'
-  if (hasReceivedQuotes) {
+  if (hasCarrierRequests) {
     sourcingStatus = 'completed'
-  } else if (hasCarrierRequests) {
+  } else if (currentStatus !== 'requested') {
+    // If quote has moved beyond "requested" but no carriers contacted yet, sourcing is "in progress"
     sourcingStatus = 'current'
   }
 
@@ -202,11 +203,12 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     substeps: sourcingSubsteps
   })
 
-  // Determine evaluation status first
+  // Determine evaluation status first - current when sourcing completed, completed when quotes received
   let evaluationStatus: 'completed' | 'current' | 'pending' = 'pending'
-  if (hasSelectedForCustomer) {
+  if (hasReceivedQuotes) {
     evaluationStatus = 'completed'
-  } else if (hasReceivedQuotes) {
+  } else if (sourcingStatus === 'completed') {
+    // When sourcing is completed (carriers contacted), evaluation becomes "in progress"
     evaluationStatus = 'current'
   }
 
@@ -267,11 +269,12 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     }
   }
 
-  // Determine assignment status - completed when quote is sent to customer
+  // Determine assignment status - current when evaluation completed, completed when carrier selected
   let assignmentStatus: 'completed' | 'current' | 'pending' = 'pending'
-  if (quoteSentToCustomer) {
+  if (hasSelectedForCustomer) {
     assignmentStatus = 'completed'
-  } else if (hasSelectedForCustomer) {
+  } else if (evaluationStatus === 'completed') {
+    // When evaluation is completed (quotes received), assignment becomes "in progress"
     assignmentStatus = 'current'
   }
 
@@ -321,6 +324,9 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
   } else if (currentStatus === 'rejected') {
     finalStatus = 'failed'
   } else if (quoteSentToCustomer) {
+    finalStatus = 'current'
+  } else if (assignmentStatus === 'completed') {
+    // When assignment is completed (quote sent), final decision becomes "in progress"
     finalStatus = 'current'
   }
 
