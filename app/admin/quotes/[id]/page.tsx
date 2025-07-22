@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
+import { useAuth } from "@/contexts/auth-context"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -24,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import useCarrierRequests, { CarrierRequest } from "@/hooks/useCarrierRequests"
 import useCarrierQuotes, { CarrierQuoteSummary } from "@/hooks/useCarrierQuotes"
 import useCarriers, { Carrier } from "@/hooks/useCarriers"
+import QuoteTimelineWrapper from "@/components/admin/QuoteTimelineWrapper"
 import {
   ArrowLeft,
   MapPin,
@@ -228,6 +230,7 @@ export default function AdminQuoteDetailsPage() {
   const quoteId = params.id as string
   const { toast } = useToast()
   const isMobile = useIsMobile()
+  const { user } = useAuth()
   
   // Enhanced state management
   const [quote, setQuote] = useState<Quote | null>(null)
@@ -252,7 +255,8 @@ export default function AdminQuoteDetailsPage() {
   // Loading states for modal operations
   const [isSendingQuoteRequests, setIsSendingQuoteRequests] = useState(false)
   const [isSubmittingQuoteResponse, setIsSubmittingQuoteResponse] = useState(false)
-  const [adminId] = useState(1) // TODO: Get from auth context
+  // Get admin ID from authenticated user
+  const adminId = user?.id ? parseInt(user.id) : null
   
   // Initialize hooks for carrier requests and quotes management
   const carrierRequestsHook = useCarrierRequests({ 
@@ -598,6 +602,16 @@ export default function AdminQuoteDetailsPage() {
         adminNotes: quoteResponseData.adminNotes || null
       }
 
+      // Check if user is authenticated
+      if (!adminId) {
+        toast({
+          title: "Authentication required",
+          description: "Please log in to create quotes.",
+          variant: "destructive",
+        })
+        return
+      }
+      
       await carrierQuotesHook.createManualQuote(quoteData, adminId)
       
       // Update request status to "responded"
@@ -615,18 +629,87 @@ export default function AdminQuoteDetailsPage() {
     }
   }
 
-  const handleQuoteSelection = (quoteId: string) => {
-    setReceivedQuotes(prev => 
-      prev.map(quote => ({
-        ...quote,
-        isSelected: quote.id === quoteId
-      }))
-    )
-    setSelectedQuote(quoteId)
-    toast({ 
-      title: "Quote selected", 
-      description: "Quote has been marked as selected for customer review." 
-    })
+  const handleQuoteSelection = async (carrierQuoteId: string) => {
+    try {
+      console.log('Selecting quote for customer:', { quoteId: quote.id, carrierQuoteId })
+      
+      // Check if user is authenticated
+      if (!user || !user.id) {
+        toast({
+          title: "Authentication required",
+          description: "Please log in to select quotes.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      console.log('User ID:', user.id)
+      
+      // Call API to mark quote as selected for customer using authenticated user ID
+      await carrierQuotesHook.selectQuoteForCustomer(carrierQuoteId, parseInt(user.id))
+
+      console.log('Carrier Quote ID:', carrierQuoteId)
+      
+      // Update local selected quote state for immediate UI feedback
+      setSelectedQuote(carrierQuoteId)
+      
+      // Refresh quotes to get updated data from server
+      await carrierQuotesHook.refresh()
+      
+      toast({ 
+        title: "Quote selected", 
+        description: "Quote has been marked as selected for customer review." 
+      })
+    } catch (error) {
+      console.error('Error selecting quote:', error)
+      toast({ 
+        title: "Error", 
+        description: "Failed to select quote for customer review." 
+      })
+    }
+  }
+
+  // Assignment handlers
+  const handleAssignCarrier = async (carrierQuoteId: string, priority: 'primary' | 'backup') => {
+    console.log('Assignment Handler Called:', { quoteId: quote?.id, carrierQuoteId, priority })
+    
+    if (!quote?.id) {
+      console.error('No quote ID available for assignment')
+      return
+    }
+    
+    try {
+      console.log('Calling assignCarrier with:', { quoteId: quote.id, carrierQuoteId, priority })
+      const result = await carrierQuotesHook.assignCarrier(quote.id, carrierQuoteId, priority)
+      console.log('Assignment result:', result)
+      
+      // Refresh the assigned carriers list after assignment
+      await carrierQuotesHook.fetchAssignedCarriers(quote.id)
+    } catch (error) {
+      console.error('Error assigning carrier:', error)
+      toast.error(`Failed to assign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
+
+  const handleUnassignCarrier = async (carrierQuoteId: string) => {
+    console.log('Unassign Handler Called:', { quoteId: quote?.id, carrierQuoteId })
+    
+    if (!quote?.id) {
+      console.error('No quote ID available for unassignment')
+      return
+    }
+    
+    try {
+      console.log('Calling unassignCarrier with:', { quoteId: quote.id, carrierQuoteId })
+      const result = await carrierQuotesHook.unassignCarrier(quote.id, carrierQuoteId)
+      console.log('Unassignment result:', result)
+      
+      // Refresh the assigned carriers list after unassignment
+      await carrierQuotesHook.fetchAssignedCarriers(quote.id)
+    } catch (error) {
+      console.error('Error unassigning carrier:', error)
+      toast.error(`Failed to unassign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
   }
 
   const handleToggleCompareQuote = (quoteId: string) => {
@@ -855,6 +938,7 @@ export default function AdminQuoteDetailsPage() {
       'sourcing_rates': 'sourcing_rates',
       'ready_for_review': 'ready_for_review',
       'ready': 'ready_for_review',
+      'carrier_assigned': 'ready_for_review', // Map to ready_for_review for now
       'sent': 'sent_to_customer',
       'sent_to_customer': 'sent_to_customer',
       'accepted': 'quote_accepted',
@@ -874,6 +958,7 @@ export default function AdminQuoteDetailsPage() {
       'sourcing_rates': 'Sourcing Rates',
       'ready_for_review': 'Ready for Review',
       'ready': 'Ready for Review',
+      'carrier_assigned': 'Carrier Assigned',
       'sent': 'Sent to Customer',
       'sent_to_customer': 'Sent to Customer',
       'accepted': 'Quote Accepted',
@@ -1282,132 +1367,11 @@ export default function AdminQuoteDetailsPage() {
               {/* Left Column - Main Content */}
               <div className="lg:col-span-2 space-y-6">
                 {/* Enhanced Progress Timeline */}
-                <Card className="border border-gray-200">
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-lg font-semibold text-gray-900">Quote Progress</CardTitle>
-                      <Badge 
-                        variant="outline" 
-                        className={`${getStatusColor(quote.status)} border-0 font-medium`}
-                      >
-                        {quote.statusLabel}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="relative">
-                      {/* Progress Bar Background */}
-                      <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gray-200"></div>
-                      
-                      <div className="space-y-6">
-                        {getProgressSteps(quote.status).map((step, index, steps) => (
-                          <div key={step.id} className="flex items-start group relative">
-                            {/* Step Circle */}
-                            <div className="flex flex-col items-center mr-6 relative z-10">
-                              <div
-                                className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
-                                  step.completed
-                                    ? step.current
-                                      ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200"
-                                      : "bg-green-600 border-green-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-400 group-hover:border-gray-400"
-                                }`}
-                              >
-                                {step.completed ? (
-                                  step.current ? (
-                                    <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                                  ) : (
-                                    <CheckCircle className="h-4 w-4" />
-                                  )
-                                ) : (
-                                  <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
-                                )}
-                              </div>
-                              
-                              {/* Progress Line */}
-                              {index < steps.length - 1 && (
-                                <div
-                                  className={`w-0.5 h-6 mt-2 transition-colors duration-300 ${
-                                    steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"
-                                  }`}
-                                />
-                              )}
-                            </div>
-
-                            {/* Step Content */}
-                            <div className="flex-1 min-w-0 pb-6 group-hover:bg-gray-50 rounded-lg p-2 -ml-2 transition-colors duration-200">
-                              <div className="flex items-center justify-between mb-1">
-                                <p
-                                  className={`text-sm font-medium transition-colors duration-200 ${
-                                    step.completed 
-                                      ? step.current 
-                                        ? "text-blue-700" 
-                                        : "text-gray-900" 
-                                      : "text-gray-500"
-                                  }`}
-                                >
-                                  {step.label}
-                                </p>
-                                {step.completed && (
-                                  <div className="flex items-center">
-                                    <div className={`w-2 h-2 rounded-full mr-2 ${
-                                      step.current ? "bg-blue-600" : "bg-green-600"
-                                    }`}></div>
-                                    <span className={`text-xs font-medium ${
-                                      step.current ? "text-blue-600" : "text-green-600"
-                                    }`}>
-                                      {step.current ? "Current" : "Complete"}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                              
-                              {step.date && (
-                                <div className="flex items-center text-xs text-gray-500">
-                                  <Calendar className="h-3 w-3 mr-1" />
-                                  <span>{step.date}</span>
-                                </div>
-                              )}
-                              
-                              {step.current && (
-                                <div className="mt-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-md">
-                                  <p className="text-xs text-blue-700 font-medium">
-                                    {step.id === "new_request" && "Awaiting rate sourcing to begin"}
-                                    {step.id === "sourcing_rates" && "Requesting quotes from carrier network"}
-                                    {step.id === "ready_for_review" && "Quote ready for admin review"}
-                                    {step.id === "sent_to_customer" && "Awaiting customer response"}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      
-                      {/* Status Summary */}
-                      <div className="mt-6 pt-4 border-t border-gray-100">
-                        <div className="flex items-center justify-between text-sm">
-                          <div className="flex items-center text-gray-600">
-                            <Clock className="h-4 w-4 mr-1" />
-                            <span>
-                              {getProgressSteps(quote.status).filter(s => s.completed).length} of{" "}
-                              {getProgressSteps(quote.status).length} steps completed
-                            </span>
-                          </div>
-                          <div className="text-gray-500">
-                            {quote.status === "quote_accepted" ? (
-                              <span className="text-green-600 font-medium">✓ Quote Accepted</span>
-                            ) : quote.status === "quote_rejected" ? (
-                              <span className="text-red-600 font-medium">✗ Quote Declined</span>
-                            ) : (
-                              `Est. ${Math.ceil(Math.random() * 3 + 1)} days remaining`
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                <QuoteTimelineWrapper 
+                  quoteId={quoteId}
+                  compact={isMobile}
+                  autoRefresh={true}
+                />
 
                 {/* Enhanced Vehicle Information */}
                 <Card className="border border-gray-200">
@@ -1871,18 +1835,10 @@ export default function AdminQuoteDetailsPage() {
                       <p className="text-sm text-blue-600 mt-0.5">Intelligent rate sourcing platform</p>
                     </div>
                   </div>
-                  <p className="text-gray-600 text-sm leading-relaxed">
-                    Access our comprehensive carrier network with smart matching and advanced analytics
-                  </p>
                 </div>
                 <div className={`flex gap-3 ${
                   isMobile ? 'flex-col w-full' : 'flex-wrap'
                 }`}>
-                  <Button variant="outline" className="bg-white/80 backdrop-blur-sm border-white/50 hover:bg-white/90 transition-all duration-200">
-                    <Target className="h-4 w-4 mr-2" />
-                    <span>Smart Match</span>
-                    {!isMobile && <Badge className="ml-2 bg-blue-100 text-blue-800 text-xs">AI</Badge>}
-                  </Button>
                   <Button 
                     variant="outline" 
                     onClick={() => setShowFollowUpDialog(true)} 
@@ -2704,6 +2660,40 @@ export default function AdminQuoteDetailsPage() {
                 {/* Received Quotes Tab */}
                 {activeCarrierTab === 'received' && (
                   <div className="space-y-4">
+                    {/* Assigned Carriers Summary */}
+                    {(carrierQuotesHook.assignedCarriers.primary || carrierQuotesHook.assignedCarriers.backups.length > 0) && (
+                      <Card className="border border-green-200 bg-green-50">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-sm font-medium text-green-800 flex items-center gap-2">
+                            <CheckCircle2 className="h-4 w-4" />
+                            Assigned Carriers ({carrierQuotesHook.assignedCarriers.total})
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <div className="space-y-2">
+                            {carrierQuotesHook.assignedCarriers.primary && (
+                              <div className="flex items-center justify-between p-2 bg-green-100 rounded">
+                                <div>
+                                  <span className="font-medium text-green-900">{carrierQuotesHook.assignedCarriers.primary.carrier.name}</span>
+                                  <Badge className="ml-2 bg-green-600 text-white">Primary</Badge>
+                                </div>
+                                <span className="text-sm text-green-700">${carrierQuotesHook.assignedCarriers.primary.carrierAmount.toLocaleString()}</span>
+                              </div>
+                            )}
+                            {carrierQuotesHook.assignedCarriers.backups.map((backup, index) => (
+                              <div key={backup.id} className="flex items-center justify-between p-2 bg-blue-50 rounded">
+                                <div>
+                                  <span className="font-medium text-blue-900">{backup.carrier.name}</span>
+                                  <Badge className="ml-2 bg-blue-600 text-white">Backup #{index + 1}</Badge>
+                                </div>
+                                <span className="text-sm text-blue-700">${backup.carrierAmount.toLocaleString()}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+
                     <div className="flex items-center justify-between">
                       <h3 className="text-lg font-semibold text-gray-900">Received Quotes</h3>
                       <div className="flex gap-2">
@@ -2734,7 +2724,7 @@ export default function AdminQuoteDetailsPage() {
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {carrierQuotesHook.quotes.map((receivedQuote) => {
                         const isComparing = quotesToCompare.includes(receivedQuote.id)
-                        const isWinner = selectedQuote === receivedQuote.id
+                        const isWinner = receivedQuote.selectedForCustomer || selectedQuote === receivedQuote.id
                         
                         return (
                           <Card key={receivedQuote.id} className={`border-2 transition-all duration-200 ${
@@ -2854,6 +2844,67 @@ export default function AdminQuoteDetailsPage() {
                                   <p className="text-xs text-gray-700">
                                     <strong>Admin Notes:</strong> {receivedQuote.adminNotes}
                                   </p>
+                                </div>
+                              )}
+
+                              {/* Assignment Status */}
+                              {receivedQuote.assignedToQuote && (
+                                <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded">
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <CheckCircle className="h-4 w-4 text-green-600" />
+                                    <Badge className={`${
+                                      receivedQuote.assignmentPriority === 1 
+                                        ? 'bg-green-100 text-green-800 border-green-200' 
+                                        : 'bg-blue-100 text-blue-800 border-blue-200'
+                                    }`}>
+                                      {receivedQuote.assignmentPriority === 1 ? 'Primary Carrier' : `Backup #${receivedQuote.assignmentPriority! - 1}`}
+                                    </Badge>
+                                  </div>
+                                  {receivedQuote.assignedAt && (
+                                    <p className="text-xs text-green-700">
+                                      <strong>Assigned:</strong> {new Date(receivedQuote.assignedAt).toLocaleDateString()} by {receivedQuote.assignedBy?.firstName} {receivedQuote.assignedBy?.lastName}
+                                    </p>
+                                  )}
+                                  {receivedQuote.assignmentNotes && (
+                                    <p className="text-xs text-green-700 mt-1">
+                                      <strong>Notes:</strong> {receivedQuote.assignmentNotes}
+                                    </p>
+                                  )}
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleUnassignCarrier(receivedQuote.id)}
+                                    className="mt-2 text-red-600 border-red-200 hover:bg-red-50"
+                                  >
+                                    <XCircle className="h-4 w-4 mr-1" />
+                                    Unassign
+                                  </Button>
+                                </div>
+                              )}
+
+                              {/* Assignment Actions */}
+                              {!receivedQuote.assignedToQuote && receivedQuote.status === 'RECEIVED' && (
+                                <div className="mt-3 border-t pt-3">
+                                  <div className="flex gap-2">
+                                    <Button 
+                                      size="sm" 
+                                      onClick={() => handleAssignCarrier(receivedQuote.id, 'primary')}
+                                      className="bg-green-600 hover:bg-green-700 text-white flex-1"
+                                    >
+                                      <Truck className="h-4 w-4 mr-1" />
+                                      Assign as Primary
+                                    </Button>
+                                    
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      onClick={() => handleAssignCarrier(receivedQuote.id, 'backup')}
+                                      className="border-blue-200 text-blue-600 hover:bg-blue-50 flex-1"
+                                    >
+                                      <Heart className="h-4 w-4 mr-1" />
+                                      Assign as Backup
+                                    </Button>
+                                  </div>
                                 </div>
                               )}
                             </CardContent>
@@ -3768,6 +3819,16 @@ export default function AdminQuoteDetailsPage() {
                   setIsSendingQuoteRequests(true)
                   try {
                     if (!quote?.id) return
+                    
+                    // Check if user is authenticated
+                    if (!adminId) {
+                      toast({
+                        title: "Authentication required",
+                        description: "Please log in to send requests.",
+                        variant: "destructive",
+                      })
+                      return
+                    }
 
                     const requestConfig = {
                       carrierIds: selectedCarriers,

@@ -30,6 +30,7 @@ model User {
   sentCarrierRequests     CarrierQuoteRequest[] @relation("RequestSentBy")
   actionedCarrierRequests CarrierQuoteRequest[] @relation("RequestLastActionBy")
   reviewedCarrierQuotes   CarrierQuote[]       @relation("QuoteReviewedBy")
+  assignedCarrierQuotes   CarrierQuote[]       @relation("QuoteAssignedBy")
   sentFollowUps          CarrierRequestFollowUp[]
 
   @@map("users")
@@ -231,10 +232,13 @@ enum Role {
 }
 
 enum QuoteStatus {
-  REQUESTED @map("requested")
-  SENT      @map("sent")
-  ACCEPTED  @map("accepted")
-  REJECTED  @map("rejected")
+  REQUESTED        @map("requested")
+  SENT             @map("sent")
+  ACCEPTED         @map("accepted")
+  REJECTED         @map("rejected")
+  SOURCING_RATES   @map("sourcing_rates")
+  READY_FOR_REVIEW @map("ready_for_review")
+  CARRIER_ASSIGNED @map("carrier_assigned")
 }
 
 enum VehicleCondition {
@@ -711,6 +715,13 @@ model CarrierQuote {
   selectedForCustomer    Boolean               @map("selected_for_customer") @default(false)
   selectedAt             DateTime?             @map("selected_at")
   
+  // Carrier Assignment
+  assignedToQuote        Boolean               @map("assigned_to_quote") @default(false)
+  assignedAt             DateTime?             @map("assigned_at")
+  assignedByAdminId      Int?                  @map("assigned_by_admin_id")
+  assignmentNotes        String?               @map("assignment_notes") @db.Text
+  assignmentPriority     Int?                  @map("assignment_priority")
+  
   // Timestamps
   receivedAt             DateTime              @default(now()) @map("received_at")
   createdAt              DateTime              @default(now()) @map("created_at")
@@ -722,6 +733,7 @@ model CarrierQuote {
   carrier                Carrier               @relation(fields: [carrierId], references: [id], onDelete: Cascade)
   contactPerson          CarrierContact?       @relation(fields: [contactPersonId], references: [id])
   reviewedByAdmin        User?                 @relation("QuoteReviewedBy", fields: [reviewedByAdminId], references: [id])
+  assignedByAdmin        User?                 @relation("QuoteAssignedBy", fields: [assignedByAdminId], references: [id])
 
   @@unique([carrierRequestId, carrierQuoteId], name: "unique_carrier_quote")
   @@index([carrierRequestId])
@@ -730,5 +742,7 @@ model CarrierQuote {
   @@index([status])
   @@index([receivedAt])
   @@index([selectedForCustomer])
+  @@index([assignedToQuote, assignmentPriority])
+  @@index([assignedAt])
   @@map("carrier_quotes")
 }

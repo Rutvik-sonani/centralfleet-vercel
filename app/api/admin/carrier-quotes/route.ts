@@ -62,6 +62,7 @@ export async function GET(request: NextRequest) {
     })
 
     // Get quotes with relations
+    console.log('DEBUG: Fetching carrier quotes with whereClause:', whereClause)
     const carrierQuotes = await prisma.carrierQuote.findMany({
       where: whereClause,
       include: {
@@ -140,6 +141,17 @@ export async function GET(request: NextRequest) {
       take: limit
     })
 
+    // Debug: Log a sample carrier quote to see what fields are available
+    if (carrierQuotes.length > 0) {
+      console.log('DEBUG: Sample carrier quote keys:', Object.keys(carrierQuotes[0]))
+      console.log('DEBUG: Sample assignment field values:', {
+        assignedToQuote: carrierQuotes[0].assignedToQuote,
+        assignedAt: carrierQuotes[0].assignedAt,
+        assignmentNotes: carrierQuotes[0].assignmentNotes,
+        assignmentPriority: carrierQuotes[0].assignmentPriority
+      })
+    }
+
     // Transform data
     const transformedQuotes = carrierQuotes.map(carrierQuote => ({
       id: carrierQuote.id,
@@ -208,7 +220,14 @@ export async function GET(request: NextRequest) {
       // Additional
       responseMessage: carrierQuote.responseMessage,
       attachmentUrls: carrierQuote.attachmentUrls,
-      adminNotes: carrierQuote.adminNotes
+      adminNotes: carrierQuote.adminNotes,
+      
+      // Assignment fields
+      assignedToQuote: carrierQuote.assignedToQuote || false,
+      assignedAt: carrierQuote.assignedAt || null,
+      assignedBy: null, // Temporarily disabled until relation works
+      assignmentNotes: carrierQuote.assignmentNotes || null,
+      assignmentPriority: carrierQuote.assignmentPriority || null
     }))
 
     return NextResponse.json({

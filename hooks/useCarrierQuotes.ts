@@ -135,6 +135,17 @@ export interface CarrierQuoteDetailed {
   adminNotes?: string
   selectedForCustomer: boolean
   selectedAt?: string
+  // Assignment fields
+  assignedToQuote: boolean
+  assignedAt?: string
+  assignedBy?: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+  }
+  assignmentNotes?: string
+  assignmentPriority?: number // 1=primary, 2+=backup
   createdAt: string
   updatedAt: string
 }
@@ -205,6 +216,17 @@ export interface CarrierQuoteSummary {
   responseMessage?: string
   attachmentUrls: string[]
   adminNotes?: string
+  // Assignment fields
+  assignedToQuote: boolean
+  assignedAt?: string
+  assignedBy?: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+  }
+  assignmentNotes?: string
+  assignmentPriority?: number // 1=primary, 2+=backup
 }
 
 export interface CarrierQuoteFilters {
@@ -233,7 +255,7 @@ export interface CreateManualQuoteData {
 }
 
 export interface UpdateQuoteData {
-  action: 'review' | 'approve' | 'reject' | 'select_for_customer' | 'update_pricing'
+  action: 'review' | 'approve' | 'reject' | 'select_for_customer' | 'update_pricing' | 'assign_carrier' | 'unassign_carrier'
   adminNotes?: string
   pricing?: {
     carrierAmount?: number
@@ -246,6 +268,16 @@ export interface UpdateQuoteData {
     totalPrice?: number
     validUntil?: string
   }
+  assignmentData?: {
+    priority: 'primary' | 'backup'
+    notes?: string
+  }
+}
+
+export interface AssignmentData {
+  primary?: CarrierQuoteSummary
+  backups: CarrierQuoteSummary[]
+  total: number
 }
 
 export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
@@ -258,6 +290,10 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     limit: 50,
     total: 0,
     totalPages: 0
+  })
+  const [assignedCarriers, setAssignedCarriers] = useState<AssignmentData>({
+    backups: [],
+    total: 0
   })
 
   // Fetch carrier quotes
@@ -329,7 +365,11 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to create quote'
       setError(errorMessage)
-      toast.error(errorMessage)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: errorMessage,
+      })
       throw err
     } finally {
       setLoading(false)
@@ -356,7 +396,10 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
         throw new Error(data.error || 'Failed to update quote')
       }
 
-      toast.success(data.message || 'Quote updated successfully')
+      toast({
+        title: "Success",
+        description: data.message || 'Quote updated successfully',
+      })
       
       // Update local state
       setQuotes(prev => prev.map(quote => 
@@ -378,7 +421,11 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
       return data.data
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to update quote'
-      toast.error(errorMessage)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: errorMessage,
+      })
       throw err
     }
   }, [])
@@ -396,7 +443,11 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
       return data.data
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch quote details'
-      toast.error(errorMessage)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: errorMessage,
+      })
       throw err
     }
   }, [])
@@ -448,6 +499,148 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
       adminNotes
     }, adminId)
   }, [updateQuote])
+
+  // Assignment functions
+  const assignCarrier = useCallback(async (
+    quoteId: number,
+    carrierQuoteId: string,
+    priority: 'primary' | 'backup',
+    notes?: string
+  ) => {
+    console.log('Hook assignCarrier called with:', { quoteId, carrierQuoteId, priority, notes })
+    
+    try {
+      const url = `/api/admin/quotes/${quoteId}/assign-carrier`
+      const payload = {
+        carrierQuoteId,
+        priority,
+        notes
+      }
+      
+      console.log('Making API call to:', url, 'with payload:', payload)
+      
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      })
+
+      console.log('API response status:', response.status)
+      
+      const data = await response.json()
+      console.log('API response data:', data)
+
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to assign carrier')
+      }
+
+      toast({
+        title: "Success",
+        description: data.message || 'Carrier assigned successfully',
+      })
+      
+      // Update local state to reflect assignment
+      setQuotes(prev => prev.map(quote => 
+        quote.id === carrierQuoteId 
+          ? {
+              ...quote,
+              assignedToQuote: true,
+              assignedAt: data.data.assignedAt,
+              assignedBy: data.data.assignedByAdmin,
+              assignmentPriority: data.data.assignmentPriority,
+              assignmentNotes: data.data.assignmentNotes
+            }
+          : quote
+      ))
+      
+      // Refresh assigned carriers list
+      await fetchAssignedCarriers(quoteId)
+      
+      return data.data
+    } catch (err) {
+      console.error('Assignment error in hook:', err)
+      const errorMessage = err instanceof Error ? err.message : 'Failed to assign carrier'
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: errorMessage,
+      })
+      throw err
+    }
+  }, [])
+
+  const unassignCarrier = useCallback(async (
+    quoteId: number,
+    carrierQuoteId: string
+  ) => {
+    try {
+      const response = await fetch(`/api/admin/quotes/${quoteId}/assign-carrier?carrierQuoteId=${carrierQuoteId}`, {
+        method: 'DELETE',
+      })
+
+      const data = await response.json()
+
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to unassign carrier')
+      }
+
+      toast({
+        title: "Success",
+        description: data.message || 'Carrier unassigned successfully',
+      })
+      
+      // Update local state
+      setQuotes(prev => prev.map(quote => 
+        quote.id === carrierQuoteId 
+          ? {
+              ...quote,
+              assignedToQuote: false,
+              assignedAt: undefined,
+              assignedBy: undefined,
+              assignmentPriority: undefined,
+              assignmentNotes: undefined
+            }
+          : quote
+      ))
+      
+      // Refresh assigned carriers list
+      await fetchAssignedCarriers(quoteId)
+      
+      return data.data
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to unassign carrier'
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: errorMessage,
+      })
+      throw err
+    }
+  }, [])
+
+  const fetchAssignedCarriers = useCallback(async (quoteId: number) => {
+    try {
+      const response = await fetch(`/api/admin/quotes/${quoteId}/assign-carrier`)
+      const data = await response.json()
+
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to fetch assigned carriers')
+      }
+
+      setAssignedCarriers(data.data)
+      return data.data
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch assigned carriers'
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: errorMessage,
+      })
+      throw err
+    }
+  }, [])
 
   // Filter and search
   const applyFilters = useCallback((newFilters: CarrierQuoteFilters) => {
@@ -509,10 +702,18 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     }
   }, [quotes])
 
-  // Load quotes on mount
+  // Load quotes on mount and fetch assigned carriers if we have a quote ID
   useEffect(() => {
     fetchQuotes()
-  }, []) // Only run on mount, fetchQuotes handles filter changes
+    
+    // Also fetch assigned carriers if we have a quote_id filter
+    if (filters.quote_id) {
+      const quoteId = parseInt(filters.quote_id)
+      if (!isNaN(quoteId)) {
+        fetchAssignedCarriers(quoteId)
+      }
+    }
+  }, [filters.quote_id]) // Only run on mount and when quote ID changes
 
   return {
     // State
@@ -521,6 +722,7 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     error,
     filters,
     pagination,
+    assignedCarriers,
     
     // Actions
     createManualQuote,
@@ -531,6 +733,11 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     rejectQuote,
     selectQuoteForCustomer,
     updatePricing,
+    
+    // Assignment
+    assignCarrier,
+    unassignCarrier,
+    fetchAssignedCarriers,
     
     // Filtering
     applyFilters,
