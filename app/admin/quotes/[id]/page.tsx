@@ -2437,48 +2437,7 @@ export default function AdminQuoteDetailsPage() {
                 {/* Carrier Requests Tab */}
                 {activeCarrierTab === 'requests' && (
                   <div className="space-y-4">
-                    <div className={`flex gap-4 mb-6 ${
-                      isMobile ? 'flex-col' : 'items-center justify-between'
-                    }`}>
-                      <div className="flex items-center gap-3">
-                        <Checkbox 
-                          checked={selectedCarriers.length > 0 && selectedCarriers.length === carrierRequestsHook.requests.length}
-                          indeterminate={selectedCarriers.length > 0 && selectedCarriers.length < carrierRequestsHook.requests.length}
-                          onCheckedChange={(checked) => {
-                            if (checked) {
-                              setSelectedCarriers(carrierRequestsHook.requests.map(r => r.carrier.id))
-                            } else {
-                              setSelectedCarriers([])
-                            }
-                          }}
-                          aria-label="Select all carriers in requests"
-                        />
-                        <div>
-                          <h3 className="text-lg font-semibold text-gray-900 mb-1">Sent Quote Requests</h3>
-                          <p className="text-sm text-gray-600">Track and manage carrier quote requests</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button 
-                          size="sm" 
-                          onClick={() => setShowSendRequestDialog(true)}
-                          className="bg-blue-600 hover:bg-blue-700 text-white"
-                          disabled={selectedCarriers.length === 0}
-                        >
-                          <Send className="h-4 w-4 mr-2" />
-                          Send to Selected Carriers ({selectedCarriers.length})
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          onClick={() => setSelectedCarriers([])}
-                          disabled={selectedCarriers.length === 0}
-                        >
-                          <X className="h-4 w-4 mr-2" />
-                          Clear Selection
-                        </Button>
-                      </div>
-                    </div>
+                  
                     
                     <div className="space-y-4">
                       {carrierRequestsHook.requests.map((request) => {

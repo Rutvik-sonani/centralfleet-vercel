@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuth } from '@/lib/auth'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { prisma } from '@/lib/prisma'
 
 interface TimelineStage {
   id: string
@@ -73,6 +71,17 @@ export async function GET(
               }
             }
           }
+        },
+        carrierRequests: {
+          include: {
+            carrier: {
+              select: {
+                id: true,
+                name: true,
+                rating: true
+              }
+            }
+          }
         }
       }
     })
@@ -128,52 +137,57 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
   const currentStatus = quote.status
   
   // Determine actual progression based on data availability
+  const hasCarrierRequests = quote.carrierRequests && quote.carrierRequests.length > 0
   const hasCarrierQuotes = quote.carrierQuotes && quote.carrierQuotes.length > 0
   const hasReceivedQuotes = quote.carrierQuotes?.filter((cq: any) => cq.status === 'RECEIVED').length > 0
-  const hasSelectedCarrier = quote.carrierQuotes?.filter((cq: any) => cq.status === 'SELECTED').length > 0
+  const hasSelectedForCustomer = quote.carrierQuotes?.filter((cq: any) => cq.selectedForCustomer === true).length > 0
+  const quoteSentToCustomer = quote.totalPrice !== null || quote.pricePerVehicle !== null
   
   // Stage 1: Request Submitted - Always completed if we have any progress
   stages.push({
     id: 'requested',
     name: 'Request Submitted',
-    status: (hasCarrierQuotes || currentStatus !== 'requested') ? 'completed' : 'current',
+    status: (hasCarrierRequests || currentStatus !== 'requested') ? 'completed' : 'current',
     timestamp: quote.requestedAt || quote.createdAt,
     ratingSource: {
       type: 'system_automated'
     }
   })
 
-  // Stage 2: Sourcing Carriers
-  const sourcingSubsteps = []
-  if (quote.carrierQuotes?.length > 0) {
-    const highRatedCarriers = quote.carrierQuotes.filter((cq: any) => 
-      parseFloat(cq.carrier.rating.toString()) >= 4.5
-    )
-    
-    sourcingSubsteps.push({
-      name: `High-rated carriers contacted (${highRatedCarriers.length})`,
-      completed: highRatedCarriers.length > 0,
-      rating: highRatedCarriers.length > 0 
-        ? Math.max(...highRatedCarriers.map((cq: any) => parseFloat(cq.carrier.rating.toString())))
-        : undefined
-    })
-
-    sourcingSubsteps.push({
-      name: `Total carriers contacted (${quote.carrierQuotes.length})`,
-      completed: quote.carrierQuotes.length > 0,
-      rating: quote.carrierQuotes.length > 0
-        ? quote.carrierQuotes.reduce((sum: number, cq: any) => 
-            sum + parseFloat(cq.carrier.rating.toString()), 0) / quote.carrierQuotes.length
-        : undefined
-    })
+  // Determine sourcing status first
+  let sourcingStatus: 'completed' | 'current' | 'pending' = 'pending'
+  if (hasReceivedQuotes) {
+    sourcingStatus = 'completed'
+  } else if (hasCarrierRequests) {
+    sourcingStatus = 'current'
   }
 
-  // Determine sourcing status based on actual data
-  let sourcingStatus: 'completed' | 'current' | 'pending' = 'pending'
-  if (hasReceivedQuotes || hasSelectedCarrier) {
-    sourcingStatus = 'completed'
-  } else if (hasCarrierQuotes) {
-    sourcingStatus = 'current'
+  // Stage 2: Sourcing Carriers - Always show current data regardless of completion status
+  const sourcingSubsteps = []
+  const totalContactedCarriers = hasCarrierRequests ? quote.carrierRequests.length : 0
+  
+  // Always show substeps if we have any carrier requests OR if stage has been activated
+  if (hasCarrierRequests) {
+    const highRatedCarriers = quote.carrierRequests.filter((cr: any) => 
+      parseFloat(cr.carrier.rating.toString()) >= 4.5
+    )
+    
+    // sourcingSubsteps.push({
+    //   name: `High-rated carriers contacted (${highRatedCarriers.length})`,
+    //   completed: highRatedCarriers.length > 0,
+    //   rating: highRatedCarriers.length > 0 
+    //     ? Math.max(...highRatedCarriers.map((cr: any) => parseFloat(cr.carrier.rating.toString())))
+    //     : undefined
+    // })
+
+    sourcingSubsteps.push({
+      name: `Total carriers contacted (${totalContactedCarriers})`,
+      completed: totalContactedCarriers > 0,
+      rating: totalContactedCarriers > 0
+        ? quote.carrierRequests.reduce((sum: number, cr: any) => 
+            sum + parseFloat(cr.carrier.rating.toString()), 0) / totalContactedCarriers
+        : undefined
+    })
   }
 
   stages.push({
@@ -183,36 +197,50 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     timestamp: quote.sentAt,
     ratingSource: {
       type: 'carrier_performance',
-      rating: hasCarrierQuotes ? ratingContext.avgCarrierRating : undefined
+      rating: hasCarrierRequests ? ratingContext.avgCarrierRating : undefined
     },
     substeps: sourcingSubsteps
   })
 
-  // Stage 3: Carrier Evaluation
-  const receivedQuotes = quote.carrierQuotes?.filter((cq: any) => cq.status === 'RECEIVED') || []
-  let evaluationCarrier = null
-  
-  if (receivedQuotes.length > 0) {
-    // Find highest rated carrier with quote
-    const bestCarrier = receivedQuotes.reduce((best: any, current: any) => {
-      const currentRating = parseFloat(current.carrier.rating.toString())
-      const bestRating = parseFloat(best.carrier.rating.toString())
-      return currentRating > bestRating ? current : best
-    })
-    
-    evaluationCarrier = {
-      id: bestCarrier.carrier.id,
-      name: bestCarrier.carrier.name,
-      rating: parseFloat(bestCarrier.carrier.rating.toString())
-    }
-  }
-
-  // Determine evaluation status based on received quotes
+  // Determine evaluation status first
   let evaluationStatus: 'completed' | 'current' | 'pending' = 'pending'
-  if (hasSelectedCarrier) {
+  if (hasSelectedForCustomer) {
     evaluationStatus = 'completed'
   } else if (hasReceivedQuotes) {
     evaluationStatus = 'current'
+  }
+
+  // Stage 3: Carrier Evaluation - Always show current quote counts regardless of completion
+  const receivedQuotes = quote.carrierQuotes?.filter((cq: any) => cq.status === 'RECEIVED') || []
+  const evaluationSubsteps = []
+  let evaluationCarrier = null
+  
+  // Always show substeps if we have received quotes OR if evaluation stage has been activated
+  if (receivedQuotes.length > 0 || evaluationStatus !== 'pending') {
+    const quotesCount = receivedQuotes.length
+    evaluationSubsteps.push({
+      name: `Total ${quotesCount} quotes received`,
+      completed: quotesCount > 0,
+      rating: quotesCount > 0
+        ? receivedQuotes.reduce((sum: number, cq: any) => 
+            sum + parseFloat(cq.carrier.rating.toString()), 0) / quotesCount
+        : undefined
+    })
+
+    // Find highest rated carrier with quote if quotes exist
+    if (receivedQuotes.length > 0) {
+      const bestCarrier = receivedQuotes.reduce((best: any, current: any) => {
+        const currentRating = parseFloat(current.carrier.rating.toString())
+        const bestRating = parseFloat(best.carrier.rating.toString())
+        return currentRating > bestRating ? current : best
+      })
+      
+      evaluationCarrier = {
+        id: bestCarrier.carrier.id,
+        name: bestCarrier.carrier.name,
+        rating: parseFloat(bestCarrier.carrier.rating.toString())
+      }
+    }
   }
 
   stages.push({
@@ -222,19 +250,13 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     timestamp: quote.respondedAt,
     ratingSource: {
       type: 'admin_review',
-      rating: evaluationCarrier?.rating,
-      metrics: evaluationCarrier ? {
-        onTimeRate: parseFloat(receivedQuotes[0]?.carrier.onTimeRate.toString() || '0'),
-        responseTime: parseFloat(receivedQuotes[0]?.carrier.avgResponseTime.toString() || '0'),
-        totalLoads: receivedQuotes[0]?.carrier.totalLoads || 0,
-        damageClaimRate: parseFloat(receivedQuotes[0]?.carrier.damageClaimRate.toString() || '0')
-      } : undefined
+      rating: evaluationCarrier?.rating
     },
-    carrierInfo: evaluationCarrier
+    substeps: evaluationSubsteps
   })
 
-  // Stage 4: Carrier Assignment
-  const selectedQuote = quote.carrierQuotes?.find((cq: any) => cq.status === 'SELECTED')
+  // Stage 4: Carrier Assignment - When carrier is selected for customer quote
+  const selectedQuote = quote.carrierQuotes?.find((cq: any) => cq.selectedForCustomer === true)
   let assignedCarrier = null
   
   if (selectedQuote) {
@@ -245,11 +267,11 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     }
   }
 
-  // Determine assignment status
+  // Determine assignment status - completed when quote is sent to customer
   let assignmentStatus: 'completed' | 'current' | 'pending' = 'pending'
-  if (currentStatus === 'accepted' || currentStatus === 'rejected') {
+  if (quoteSentToCustomer) {
     assignmentStatus = 'completed'
-  } else if (hasSelectedCarrier) {
+  } else if (hasSelectedForCustomer) {
     assignmentStatus = 'current'
   }
 
@@ -270,13 +292,35 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
     carrierInfo: assignedCarrier
   })
 
-  // Stage 5: Final Decision
+  // Stage 5: Final Decision - Quote sent to customer and their response
+  const finalSubsteps = []
+  if (quoteSentToCustomer) {
+    finalSubsteps.push({
+      name: 'Quote sent to customer',
+      completed: true,
+      rating: assignedCarrier?.rating
+    })
+    
+    if (currentStatus === 'accepted' || currentStatus === 'rejected') {
+      finalSubsteps.push({
+        name: `Customer ${currentStatus === 'accepted' ? 'accepted' : 'rejected'} quote`,
+        completed: true,
+        rating: currentStatus === 'accepted' ? 5 : 1
+      })
+    } else {
+      finalSubsteps.push({
+        name: 'Awaiting customer response',
+        completed: false
+      })
+    }
+  }
+
   let finalStatus: 'completed' | 'current' | 'pending' | 'failed' = 'pending'
   if (currentStatus === 'accepted') {
     finalStatus = 'completed'
   } else if (currentStatus === 'rejected') {
     finalStatus = 'failed'
-  } else if (hasSelectedCarrier) {
+  } else if (quoteSentToCustomer) {
     finalStatus = 'current'
   }
 
@@ -288,7 +332,8 @@ function generateTimelineStages(quote: any, ratingContext: any): TimelineStage[]
       type: 'system_automated',
       rating: assignedCarrier?.rating
     },
-    carrierInfo: assignedCarrier
+    carrierInfo: assignedCarrier,
+    substeps: finalSubsteps
   })
 
   return stages

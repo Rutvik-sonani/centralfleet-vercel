@@ -291,14 +291,6 @@ const QuoteTimeline: React.FC<QuoteTimelineProps> = ({
                       <span className="text-sm font-medium">
                         Rating Source: {stage.ratingSource.type.replace(/_/g, ' ')}
                       </span>
-                      {stage.ratingSource.rating && (
-                        <div className="flex items-center gap-1" role="img" aria-label={`Rating: ${stage.ratingSource.rating.toFixed(1)} stars`}>
-                          <Star className="h-4 w-4 text-yellow-500 fill-current" aria-hidden="true" />
-                          <span className={`font-semibold ${getRatingColor(stage.ratingSource.rating)}`}>
-                            {stage.ratingSource.rating.toFixed(1)}
-                          </span>
-                        </div>
-                      )}
                     </div>
 
                     {/* Carrier Information */}
@@ -338,14 +330,14 @@ const QuoteTimeline: React.FC<QuoteTimelineProps> = ({
                           <span className={substep.completed ? 'text-gray-900' : 'text-gray-500'}>
                             {substep.name}
                           </span>
-                          {substep.rating && (
+                          {/* {substep.rating && (
                             <div className="flex items-center gap-1 ml-auto">
                               <Star className="h-3 w-3 text-yellow-500 fill-current" />
                               <span className={`text-xs ${getRatingColor(substep.rating)}`}>
                                 {substep.rating.toFixed(1)}
                               </span>
                             </div>
-                          )}
+                          )} */}
                         </div>
                       ))}
                     </div>
