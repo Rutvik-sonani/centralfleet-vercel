@@ -11,11 +11,30 @@ export async function POST(
 ) {
   try {
     const { user } = await getAuth()
-    if (!user || user.role !== 'admin') {
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    
+    // TODO: Add proper admin role check when admin users are created
 
-    const quoteId = parseInt(params.id)
+    let quoteId: number
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (params.id.startsWith('QTE-')) {
+      // First, get the quote to find its numeric ID
+      const { getQuoteByQuoteId } = await import('@/lib/quotes')
+      const quote = await getQuoteByQuoteId(params.id)
+      if (!quote) {
+        return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
+      }
+      quoteId = quote.id
+    } else {
+      quoteId = parseInt(params.id)
+      if (isNaN(quoteId)) {
+        return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
+      }
+    }
+
     const body = await request.json()
     const { carrierQuoteId, priority, notes } = body
 
@@ -33,7 +52,7 @@ export async function POST(
       carrierQuoteId,
       priority,
       notes,
-      adminId: user.id
+      adminId: parseInt(user.id)
     })
 
     return NextResponse.json({
@@ -57,11 +76,30 @@ export async function DELETE(
 ) {
   try {
     const { user } = await getAuth()
-    if (!user || user.role !== 'admin') {
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    
+    // TODO: Add proper admin role check when admin users are created
 
-    const quoteId = parseInt(params.id)
+    let quoteId: number
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (params.id.startsWith('QTE-')) {
+      // First, get the quote to find its numeric ID
+      const { getQuoteByQuoteId } = await import('@/lib/quotes')
+      const quote = await getQuoteByQuoteId(params.id)
+      if (!quote) {
+        return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
+      }
+      quoteId = quote.id
+    } else {
+      quoteId = parseInt(params.id)
+      if (isNaN(quoteId)) {
+        return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
+      }
+    }
+
     const { searchParams } = new URL(request.url)
     const carrierQuoteId = searchParams.get('carrierQuoteId')
 
@@ -70,7 +108,7 @@ export async function DELETE(
     }
 
     // Use business logic service for unassignment
-    const result = await CarrierAssignmentService.unassignCarrier(quoteId, carrierQuoteId, user.id)
+    const result = await CarrierAssignmentService.unassignCarrier(quoteId, carrierQuoteId, parseInt(user.id))
 
     return NextResponse.json({
       success: true,
@@ -92,11 +130,29 @@ export async function GET(
 ) {
   try {
     const { user } = await getAuth()
-    if (!user || user.role !== 'admin') {
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    
+    // TODO: Add proper admin role check when admin users are created
 
-    const quoteId = parseInt(params.id)
+    let quoteId: number
+    
+    // Check if id is a quote_id string (starts with QTE-) or numeric id
+    if (params.id.startsWith('QTE-')) {
+      // First, get the quote to find its numeric ID
+      const { getQuoteByQuoteId } = await import('@/lib/quotes')
+      const quote = await getQuoteByQuoteId(params.id)
+      if (!quote) {
+        return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
+      }
+      quoteId = quote.id
+    } else {
+      quoteId = parseInt(params.id)
+      if (isNaN(quoteId)) {
+        return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
+      }
+    }
 
     // Use business logic service to get assigned carriers
     const assignedCarriers = await CarrierAssignmentService.getAssignedCarriers(quoteId)

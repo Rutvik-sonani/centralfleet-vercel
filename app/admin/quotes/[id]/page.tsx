@@ -288,6 +288,18 @@ export default function AdminQuoteDetailsPage() {
     quote_id: quoteId || undefined 
   })
 
+  // Sync selected quote state with assigned carriers
+  useEffect(() => {
+    // Only sync when not loading and we have assignment data
+    if (!carrierQuotesHook.loading && carrierQuotesHook.assignedCarriers) {
+      if (carrierQuotesHook.assignedCarriers.primary?.id) {
+        setSelectedReceivedQuote(carrierQuotesHook.assignedCarriers.primary.id)
+      } else {
+        setSelectedReceivedQuote(null)
+      }
+    }
+  }, [carrierQuotesHook.assignedCarriers, carrierQuotesHook.loading])
+
   // Initialize live carriers hook
   const carriersHook = useCarriers({
     status: 'active',
@@ -326,6 +338,7 @@ export default function AdminQuoteDetailsPage() {
   
   // Quote comparison and selection states
   const [selectedQuote, setSelectedQuote] = useState<string | null>(null)
+  const [selectedReceivedQuote, setSelectedReceivedQuote] = useState<string | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
 
@@ -795,6 +808,46 @@ export default function AdminQuoteDetailsPage() {
     } catch (error) {
       console.error('Error unassigning carrier:', error)
       toast.error(`Failed to unassign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
+
+  // Handle selecting/deselecting received quotes
+  const handleSelectReceivedQuote = async (carrierQuoteId: string) => {
+    if (!quote?.id) {
+      console.error('No quote ID available for selection')
+      return
+    }
+
+    try {
+      if (selectedReceivedQuote === carrierQuoteId) {
+        // Cancel/deselect the current quote
+        await carrierQuotesHook.unassignCarrier(quote.id, carrierQuoteId)
+        setSelectedReceivedQuote(null)
+        toast({ 
+          title: "Quote deselected", 
+          description: "The quote assignment has been cancelled." 
+        })
+      } else {
+        // Assign the new quote (if there was a previous selection, it will be replaced)
+        await carrierQuotesHook.assignCarrier(quote.id, carrierQuoteId, 'primary')
+        setSelectedReceivedQuote(carrierQuoteId)
+        toast({ 
+          title: "Quote selected", 
+          description: "The quote has been assigned successfully." 
+        })
+      }
+      
+      // Refresh the assigned carriers list and quotes
+      await carrierQuotesHook.fetchAssignedCarriers(quote.id)
+      await carrierQuotesHook.refresh()
+      
+    } catch (error) {
+      console.error('Error handling quote selection:', error)
+      toast({ 
+        title: "Error", 
+        description: `Failed to ${selectedReceivedQuote === carrierQuoteId ? 'deselect' : 'select'} quote: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        variant: "destructive"
+      })
     }
   }
 
@@ -2005,9 +2058,9 @@ export default function AdminQuoteDetailsPage() {
           </TabsContent>
 
           <TabsContent value="rate-sourcing" className="space-y-4">
-            <div className="grid grid-cols-4 gap-6">
+            <div className="grid grid-cols-6 gap-6">
               {/* Main Content - Left Side (3/4 width) */}
-              <div className="col-span-3">
+              <div className="col-span-4">
                 {/* Header with Action Buttons */}
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-xl font-semibold text-gray-900">Carrier Directory</h2>
@@ -2307,7 +2360,7 @@ export default function AdminQuoteDetailsPage() {
               </div>
 
               {/* Sidebar - Right Side (1/4 width) */}
-              <div className="col-span-1 space-y-6">
+              <div className="col-span-2 space-y-6">
                 {/* Received Quotes Section */}
                 <Card className="bg-white border border-gray-200">
                   <CardHeader className="pb-3">
@@ -2347,9 +2400,10 @@ export default function AdminQuoteDetailsPage() {
                           const currentPrice = parseFloat(quote.customerAmount);
                           const isCheapest = currentPrice === minPrice;
                           const isFastest = quote.transitDays && quote.transitDays <= Math.min(...carrierQuotesHook.quotes.map(q => q.transitDays || 999));
+                          const isSelected = selectedReceivedQuote === quote.id;
                           
                           return (
-                            <div key={quote.id} className="border border-gray-200 rounded-lg p-4 bg-white">
+                            <div key={quote.id} className={`${isSelected ? 'border-2 border-gray-300 bg-gray-50' : 'border border-gray-200 bg-white'} rounded-lg p-4`}>
                               {/* Header with company name and badge */}
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2">
@@ -2445,10 +2499,23 @@ export default function AdminQuoteDetailsPage() {
                                 </Button>
                                 <Button 
                                   size="sm" 
-                                  className="flex-1 h-10 bg-blue-600 hover:bg-blue-700 text-white"
+                                  className={`flex-1 h-10 ${isSelected 
+                                    ? 'hover:bg-white-700 border-gray-300' 
+                                    : 'bg-blue-600 hover:bg-blue-700 text-white'
+                                  }`}
+                                  onClick={() => handleSelectReceivedQuote(quote.id)}
                                 >
-                                  <Check className="w-4 h-4 mr-2" />
-                                  Use This Quote
+                                  {isSelected ? (
+                                    <>
+                                      <X className="w-4 h-4 mr-2" />
+                                      Cancel
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Check className="w-4 h-4 mr-2" />
+                                      Use This Quote
+                                    </>
+                                  )}
                                 </Button>
                               </div>
                             </div>
@@ -3608,20 +3675,6 @@ export default function AdminQuoteDetailsPage() {
               {/* Pricing Information */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="edit-carrier-amount">Carrier Amount ($)</Label>
-                  <Input
-                    id="edit-carrier-amount"
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={editQuoteForm.carrierAmount}
-                    onChange={(e) => setEditQuoteForm(prev => ({
-                      ...prev,
-                      carrierAmount: e.target.value
-                    }))}
-                  />
-                </div>
-                <div>
                   <Label htmlFor="edit-customer-amount">Customer Amount ($)</Label>
                   <Input
                     id="edit-customer-amount"
@@ -3652,38 +3705,6 @@ export default function AdminQuoteDetailsPage() {
                     }))}
                   />
                 </div>
-                <div>
-                  <Label htmlFor="edit-transport-type">Transport Type</Label>
-                  <Select 
-                    value={editQuoteForm.transportType} 
-                    onValueChange={(value) => setEditQuoteForm(prev => ({
-                      ...prev,
-                      transportType: value
-                    }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select transport type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="OPEN">Open</SelectItem>
-                      <SelectItem value="ENCLOSED">Enclosed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Payment Terms */}
-              <div>
-                <Label htmlFor="edit-payment-terms">Payment Terms</Label>
-                <Input
-                  id="edit-payment-terms"
-                  placeholder="Net 30"
-                  value={editQuoteForm.paymentTerms}
-                  onChange={(e) => setEditQuoteForm(prev => ({
-                    ...prev,
-                    paymentTerms: e.target.value
-                  }))}
-                />
               </div>
 
               {/* Admin Notes */}

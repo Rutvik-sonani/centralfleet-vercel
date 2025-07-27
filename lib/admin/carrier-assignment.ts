@@ -45,12 +45,12 @@ export class CarrierAssignmentService {
         return { isValid: false, errors, warnings }
       }
 
-      // Check carrier quote status
-      if (!['RECEIVED', 'UNDER_REVIEW', 'APPROVED'].includes(carrierQuote.status)) {
-        errors.push(`Carrier quote must be in RECEIVED, UNDER_REVIEW, or APPROVED status. Current status: ${carrierQuote.status}`)
+      // Check carrier quote status - allow SELECTED status for reassignment
+      if (!['RECEIVED', 'UNDER_REVIEW', 'APPROVED', 'SELECTED'].includes(carrierQuote.status)) {
+        errors.push(`Carrier quote must be in RECEIVED, UNDER_REVIEW, APPROVED, or SELECTED status. Current status: ${carrierQuote.status}`)
       }
 
-      // Check for duplicate assignments
+      // Check for duplicate assignments - allow reassignment for primary replacement
       const existingAssignment = await prisma.carrierQuote.findFirst({
         where: {
           quoteId: quoteId,
@@ -63,7 +63,12 @@ export class CarrierAssignmentService {
       })
 
       if (existingAssignment) {
-        errors.push('This carrier is already assigned to this quote')
+        // Allow reassignment if we're replacing the primary carrier
+        if (assignmentData.priority === 'primary') {
+          warnings.push('This carrier has another quote assigned. The previous assignment will be replaced.')
+        } else {
+          errors.push('This carrier is already assigned to this quote with a different quote')
+        }
       }
 
       // Primary carrier validation
@@ -165,6 +170,25 @@ export class CarrierAssignmentService {
             quoteId: quoteId,
             assignedToQuote: true,
             assignmentPriority: 1,
+            NOT: {
+              id: assignmentData.carrierQuoteId
+            }
+          },
+          data: {
+            assignedToQuote: false,
+            assignedAt: null,
+            assignedByAdminId: null,
+            assignmentPriority: null,
+            assignmentNotes: null
+          }
+        })
+
+        // Also unassign any other quotes from the same carrier for this quote
+        await tx.carrierQuote.updateMany({
+          where: {
+            quoteId: quoteId,
+            carrierId: carrierQuote.carrierId,
+            assignedToQuote: true,
             NOT: {
               id: assignmentData.carrierQuoteId
             }

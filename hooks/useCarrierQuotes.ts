@@ -292,6 +292,7 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     totalPages: 0
   })
   const [assignedCarriers, setAssignedCarriers] = useState<AssignmentData>({
+    primary: undefined,
     backups: [],
     total: 0
   })
@@ -708,9 +709,26 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     
     // Also fetch assigned carriers if we have a quote_id filter
     if (filters.quote_id) {
-      const quoteId = parseInt(filters.quote_id)
-      if (!isNaN(quoteId)) {
-        fetchAssignedCarriers(quoteId)
+      // Handle both string IDs (QTE-format) and numeric IDs
+      if (filters.quote_id.startsWith('QTE-')) {
+        // For string IDs, we need to fetch the quote first to get the numeric ID
+        const fetchNumericId = async () => {
+          try {
+            const response = await fetch(`/api/admin/quotes/${filters.quote_id}`)
+            const data = await response.json()
+            if (data.success && data.quote?.id) {
+              fetchAssignedCarriers(data.quote.id)
+            }
+          } catch (error) {
+            console.error('Error fetching quote for assigned carriers:', error)
+          }
+        }
+        fetchNumericId()
+      } else {
+        const quoteId = parseInt(filters.quote_id)
+        if (!isNaN(quoteId)) {
+          fetchAssignedCarriers(quoteId)
+        }
       }
     }
   }, [filters.quote_id]) // Only run on mount and when quote ID changes
