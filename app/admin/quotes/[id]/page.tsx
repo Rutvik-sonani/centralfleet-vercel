@@ -25,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import useCarrierRequests, { CarrierRequest } from "@/hooks/useCarrierRequests"
 import useCarrierQuotes, { CarrierQuoteSummary } from "@/hooks/useCarrierQuotes"
 import useCarriers, { Carrier } from "@/hooks/useCarriers"
+import useManualQuotes from "@/hooks/useManualQuotes"
 import QuoteTimelineWrapper from "@/components/admin/QuoteTimelineWrapper"
 import {
   ArrowLeft,
@@ -32,6 +33,7 @@ import {
   DollarSign,
   Clock,
   CheckCircle,
+  Check,
   Plus,
   MessageCircle,
   Download,
@@ -245,6 +247,17 @@ export default function AdminQuoteDetailsPage() {
     transitTime: '',
     notes: ''
   })
+  const [showEditQuoteModal, setShowEditQuoteModal] = useState(false)
+  const [editingQuote, setEditingQuote] = useState<any>(null)
+  const [editQuoteForm, setEditQuoteForm] = useState({
+    carrierAmount: '',
+    customerAmount: '',
+    transitDays: '',
+    transportType: '',
+    paymentTerms: '',
+    responseMessage: '',
+    adminNotes: ''
+  })
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
   const [showCreateQuoteResponseModal, setShowCreateQuoteResponseModal] = useState(false)
   const [selectedRequestForQuote, setSelectedRequestForQuote] = useState<string | null>(null)
@@ -282,6 +295,8 @@ export default function AdminQuoteDetailsPage() {
     sort_by: 'rating',
     sort_order: 'desc'
   })
+  
+  const manualQuotesHook = useManualQuotes()
 
   // Carrier management states (legacy - keeping for gradual migration)
   const [carrierPreferences, setCarrierPreferences] = useState<CarrierPreference[]>([])
@@ -593,11 +608,8 @@ export default function AdminQuoteDetailsPage() {
       
       // Refresh carrier request statuses after sending
       if (quote?.id) {
-        console.log('Refreshing carrier request statuses after sending...');
         const response = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`);
         const data = await response.json();
-        
-        console.log('Post-send API response:', data);
         
         if (data.success && data.data.requests) {
           const statusMap: Record<string, {status: string, requestId: string, sentAt: string}> = {};
@@ -608,8 +620,6 @@ export default function AdminQuoteDetailsPage() {
               sentAt: request.sentAt
             };
           });
-          console.log('Setting updated carrier request statuses:', statusMap);
-          console.log('Carrier IDs in status map:', Object.keys(statusMap));
           setCarrierRequestStatuses(statusMap);
           
           // Force a small delay to ensure state updates
@@ -617,11 +627,7 @@ export default function AdminQuoteDetailsPage() {
           
           // Also refresh the carriers list to ensure UI updates
           carriersHook.refresh();
-        } else {
-          console.log('No carrier requests found in post-send refresh');
         }
-      } else {
-        console.log('Cannot refresh carrier statuses - quote.id not available');
       }
       
       // Show success modal and clear selection
@@ -800,6 +806,68 @@ export default function AdminQuoteDetailsPage() {
     )
   }
 
+  // Edit received quote handler
+  const handleEditReceivedQuote = (quote: any) => {
+    console.log('Editing received quote:', quote)
+    setEditingQuote(quote)
+    setEditQuoteForm({
+      carrierAmount: quote.carrierAmount?.toString() || '',
+      customerAmount: quote.customerAmount?.toString() || '',
+      transitDays: quote.transitDays?.toString() || '',
+      transportType: quote.transportType || '',
+      paymentTerms: quote.paymentTerms || '',
+      responseMessage: quote.responseMessage || '',
+      adminNotes: quote.adminNotes || ''
+    })
+    setShowEditQuoteModal(true)
+  }
+
+  // Submit edit quote handler
+  const handleSubmitEditQuote = async () => {
+    if (!editingQuote) return
+
+    try {
+      // Check if user is authenticated
+      if (!user || !user.id) {
+        toast({
+          title: "Authentication required",
+          description: "Please log in to edit quotes.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      const updateData = {
+        carrierAmount: parseFloat(editQuoteForm.carrierAmount),
+        customerAmount: parseFloat(editQuoteForm.customerAmount),
+        paymentTerms: editQuoteForm.paymentTerms,
+        validUntil: editingQuote.validUntil
+      }
+
+      await carrierQuotesHook.updatePricing(
+        editingQuote.id, 
+        parseInt(user.id), 
+        updateData,
+        editQuoteForm.adminNotes
+      )
+
+      setShowEditQuoteModal(false)
+      setEditingQuote(null)
+      
+      // Refresh quotes to show updated data
+      await carrierQuotesHook.refresh()
+      
+      toast({ title: 'Success', description: 'Quote updated successfully' })
+    } catch (error) {
+      console.error('Error updating quote:', error)
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to update quote',
+        variant: 'destructive'
+      })
+    }
+  }
+
   // Enhanced API integration with proper data transformation and error handling
   useEffect(() => {
     const fetchQuote = async () => {
@@ -894,11 +962,8 @@ export default function AdminQuoteDetailsPage() {
       }
       
       try {
-        console.log('Fetching carrier request statuses for quote:', quote.id);
         const response = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`);
         const data = await response.json();
-        
-        console.log('Carrier request statuses response:', data);
         
         if (data.success && data.data.requests) {
           const statusMap: Record<string, {status: string, requestId: string, sentAt: string}> = {};
@@ -909,10 +974,7 @@ export default function AdminQuoteDetailsPage() {
               sentAt: request.sentAt
             };
           });
-          console.log('Setting carrier request statuses:', statusMap);
           setCarrierRequestStatuses(statusMap);
-        } else {
-          console.log('No carrier requests found or API error');
         }
       } catch (error) {
         console.error('Error fetching carrier request statuses:', error);
@@ -2044,23 +2106,6 @@ export default function AdminQuoteDetailsPage() {
                   </div>
                 )}
 
-                {/* Request Status Summary */}
-                {Object.keys(carrierRequestStatuses).length > 0 && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm font-medium text-green-900">
-                          {Object.keys(carrierRequestStatuses).length} carrier{Object.keys(carrierRequestStatuses).length !== 1 ? 's' : ''} sent quote requests
-                        </span>
-                        <span className="text-sm text-green-700">
-                          • {Object.values(carrierRequestStatuses).filter(s => s.status === 'sent').length} pending
-                          • {Object.values(carrierRequestStatuses).filter(s => s.status === 'responded').length} responded
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {/* Carrier Table */}
                 <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                   <Table>
@@ -2093,10 +2138,6 @@ export default function AdminQuoteDetailsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {/* Debug: Log current state */}
-                      {console.log('Current carrierRequestStatuses:', carrierRequestStatuses)}
-                      {console.log('Current carriers:', carriersHook.carriers.map(c => ({ id: c.id, name: c.name })))}
-                      
                       {carriersHook.loading ? (
                         <TableRow>
                           <TableCell colSpan={7} className="text-center py-8">
@@ -2155,15 +2196,6 @@ export default function AdminQuoteDetailsPage() {
                           const performanceColor = getPerformanceColor(carrier.performanceScore)
                           const requestStatus = carrierRequestStatuses[carrier.id]
                           const hasBeenSent = !!requestStatus
-                          
-                          // Debug logging
-                          if (carrier.id === 'CAR-1753118701484' || carrier.id === 'CAR-1753106881471') {
-                            console.log(`Carrier ${carrier.name} (${carrier.id}):`, {
-                              requestStatus,
-                              hasBeenSent,
-                              allStatuses: Object.keys(carrierRequestStatuses)
-                            });
-                          }
                           
                           return (
                             <TableRow key={carrier.id}>
@@ -2254,16 +2286,6 @@ export default function AdminQuoteDetailsPage() {
                                     >
                                       Follow Up
                                     </Button>
-                                    <Button 
-                                      size="sm" 
-                                      variant="outline"
-                                      className="text-xs px-2 py-1 h-auto"
-                                      onClick={() => {
-                                        window.open(`mailto:${carrier.contacts?.[0]?.email}?subject=Quote Request Follow-up - ${quote.quoteId}`, '_blank')
-                                      }}
-                                    >
-                                      Email
-                                    </Button>
                                   </div>
                                 ) : (
                                   <Button 
@@ -2290,7 +2312,7 @@ export default function AdminQuoteDetailsPage() {
                 <Card className="bg-white border border-gray-200">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-medium text-gray-900 flex items-center justify-between">
-                      <span>Received Quotes ({receivedQuotes.length})</span>
+                      <span>Received Quotes ({carrierQuotesHook.quotes.length})</span>
                       <Button 
                         variant="outline" 
                         size="sm" 
@@ -2303,7 +2325,7 @@ export default function AdminQuoteDetailsPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0">
-                    {receivedQuotes.length === 0 ? (
+                    {carrierQuotesHook.quotes.length === 0 ? (
                       <div className="text-center py-8">
                         <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mx-auto mb-3">
                           <FileText className="h-8 w-8 text-gray-400" />
@@ -2312,26 +2334,126 @@ export default function AdminQuoteDetailsPage() {
                         <p className="text-xs text-gray-500">Start by requesting quotes from carriers.</p>
                       </div>
                     ) : (
-                      <div className="space-y-3">
-                        {receivedQuotes.map((quote) => (
-                          <div key={quote.id} className="border border-gray-200 rounded-lg p-3 hover:bg-gray-50">
-                            <div className="flex items-center justify-between mb-2">
-                              <div className="font-medium text-sm text-gray-900">{quote.carrierName}</div>
-                              <div className="text-sm font-semibold text-green-600">${quote.quoteAmount.toLocaleString()}</div>
+                      <div className="space-y-4">
+                        {carrierQuotesHook.quotes.map((quote, index) => {
+                          const receivedTime = new Date(quote.receivedAt);
+                          const now = new Date();
+                          const diffInHours = Math.floor((now.getTime() - receivedTime.getTime()) / (1000 * 60 * 60));
+                          const timeAgo = diffInHours < 1 ? 'just now' : `${diffInHours}hr ago`;
+                          
+                          // Determine badge type based on price ranking
+                          const allPrices = carrierQuotesHook.quotes.map(q => parseFloat(q.customerAmount));
+                          const minPrice = Math.min(...allPrices);
+                          const currentPrice = parseFloat(quote.customerAmount);
+                          const isCheapest = currentPrice === minPrice;
+                          const isFastest = quote.transitDays && quote.transitDays <= Math.min(...carrierQuotesHook.quotes.map(q => q.transitDays || 999));
+                          
+                          return (
+                            <div key={quote.id} className="border border-gray-200 rounded-lg p-4 bg-white">
+                              {/* Header with company name and badge */}
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <h3 className="font-semibold text-gray-900">{quote.carrier.name}</h3>
+                                  {isFastest && !isCheapest && (
+                                    <Badge className="bg-orange-100 text-orange-800 text-xs font-medium px-2 py-1">
+                                      FASTEST
+                                    </Badge>
+                                  )}
+                                  {isCheapest && (
+                                    <Badge className="bg-green-100 text-green-800 text-xs font-medium px-2 py-1">
+                                      CHEAPEST
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              {/* Timestamp */}
+                              <p className="text-blue-600 text-sm mb-4">Received {timeAgo}</p>
+                              
+                              {/* Quote details and price */}
+                              <div className="flex justify-between mb-4">
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-8">
+                                    <div>
+                                      <span className="text-gray-600 text-sm">Quote Amount:</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-8">
+                                    <div>
+                                      <span className="text-gray-600 text-sm">Transit Time:</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-8">
+                                    <div>
+                                      <span className="text-gray-600 text-sm">Rating:</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-8">
+                                    <div>
+                                      <span className="text-gray-600 text-sm">On-Time Rate:</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="text-right space-y-2">
+                                  <div>
+                                    <span className="text-2xl font-bold text-gray-900">
+                                      ${parseFloat(quote.customerAmount).toLocaleString()}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="text-sm text-gray-900">
+                                      {quote.transitDays ? `${quote.transitDays} days` : '4-5 days'}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <span className="text-sm font-medium text-gray-900">
+                                      {quote.carrier.rating || '4.8'}
+                                    </span>
+                                    <div className="flex text-yellow-400">
+                                      {[...Array(5)].map((_, i) => (
+                                        <Star key={i} className="w-3 h-3 fill-current" />
+                                      ))}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <span className="text-sm text-gray-900">
+                                      {quote.carrier.onTimeRate || '96'}%
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              
+                              {/* Notes section */}
+                              {quote.responseMessage && quote.responseMessage !== 'Manual entry by admin' && (
+                                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+                                  <p className="text-blue-800 text-sm">
+                                    <span className="font-medium">Notes:</span> {quote.responseMessage}
+                                  </p>
+                                </div>
+                              )}
+                              
+                              {/* Action buttons */}
+                              <div className="flex gap-3">
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="flex-1 h-10 border-gray-300"
+                                  onClick={() => handleEditReceivedQuote(quote)}
+                                >
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  className="flex-1 h-10 bg-blue-600 hover:bg-blue-700 text-white"
+                                >
+                                  <Check className="w-4 h-4 mr-2" />
+                                  Use This Quote
+                                </Button>
+                              </div>
                             </div>
-                            <div className="text-xs text-gray-500 space-y-1">
-                              <div>Transit: {quote.estimatedDelivery}</div>
-                              <div>Added: {quote.responseTime}</div>
-                              {quote.notes && <div>Notes: {quote.notes}</div>}
-                            </div>
-                            <div className="flex items-center justify-between mt-2">
-                              <Badge variant="outline" className="text-xs">Manual Entry</Badge>
-                              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
-                                View Details
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </CardContent>
@@ -2638,7 +2760,7 @@ export default function AdminQuoteDetailsPage() {
                 <Label htmlFor="carrier-select">Carrier</Label>
                 <Select value={manualQuoteForm.carrier} onValueChange={(value) => setManualQuoteForm(prev => ({...prev, carrier: value}))}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Premium Transport Co." />
+                    <SelectValue placeholder="Select a carrier..." />
                   </SelectTrigger>
                   <SelectContent>
                     <div className="p-2">
@@ -2647,13 +2769,15 @@ export default function AdminQuoteDetailsPage() {
                         className="mb-2" 
                       />
                     </div>
-                    <SelectItem value="premium-transport">Premium Transport Co.</SelectItem>
-                    <SelectItem value="vest-vehicle">Vest Vehicle Logistics</SelectItem>
-                    <SelectItem value="express-vehicle">Express Vehicle Movers</SelectItem>
-                    <SelectItem value="marine-coast">Marine Coast Transport</SelectItem>
-                    <SelectItem value="cross-country">Cross Country Logistics</SelectItem>
-                    <SelectItem value="express-solutions">Express Vehicle Solutions</SelectItem>
-                    <SelectItem value="swift-auto">Swift Auto Transport</SelectItem>
+                    {carriersHook.carriers.length > 0 ? (
+                      carriersHook.carriers.map((carrier) => (
+                        <SelectItem key={carrier.id} value={carrier.id}>
+                          {carrier.name}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="" disabled>Loading carriers...</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -2696,7 +2820,7 @@ export default function AdminQuoteDetailsPage() {
                 </Button>
                 <Button 
                   className="bg-blue-600 hover:bg-blue-700"
-                  onClick={() => {
+                  onClick={async () => {
                     // Validate form
                     if (!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount) {
                       toast({
@@ -2707,63 +2831,48 @@ export default function AdminQuoteDetailsPage() {
                       return;
                     }
                     
-                    // Get carrier name from value
-                    const carrierNames = {
-                      'premium-transport': 'Premium Transport Co.',
-                      'vest-vehicle': 'Vest Vehicle Logistics',
-                      'express-vehicle': 'Express Vehicle Movers',
-                      'marine-coast': 'Marine Coast Transport',
-                      'cross-country': 'Cross Country Logistics',
-                      'express-solutions': 'Express Vehicle Solutions',
-                      'swift-auto': 'Swift Auto Transport'
-                    };
-                    
-                    // Create new manual quote
-                    const newQuote: ReceivedQuote = {
-                      id: `MQ-${Date.now()}`,
-                      carrierId: manualQuoteForm.carrier,
-                      carrierName: carrierNames[manualQuoteForm.carrier as keyof typeof carrierNames] || 'Premium Transport Co.',
-                      carrierRating: 4.5,
-                      quoteAmount: parseFloat(manualQuoteForm.quoteAmount) || 0,
-                      customerPrice: parseFloat(manualQuoteForm.quoteAmount) || 0,
-                      margin: 0,
-                      marginPercentage: 0,
-                      validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                      responseTime: 'Manual Entry',
-                      specialTerms: manualQuoteForm.notes,
-                      insuranceIncluded: false,
-                      trackingAvailable: true,
-                      estimatedDelivery: manualQuoteForm.transitTime || '3-5 days',
-                      notes: manualQuoteForm.notes,
-                      attachments: [],
-                      isSelected: false,
-                      competitiveScore: 0,
-                      recommendationReason: 'Manual Entry',
-                      estimatedDays: 5,
-                      services: ['Standard Transport'],
-                      contactInfo: {
-                        name: 'Manual Entry',
-                        phone: '',
-                        email: ''
+                    if (!quote?.id) {
+                      toast({
+                        title: "Error",
+                        description: "Quote ID not found",
+                        variant: "destructive"
+                      })
+                      return;
+                    }
+
+                    try {
+                      // Create manual quote via API
+                      await manualQuotesHook.createManualQuote({
+                        quoteId: quote.id, // Use the numeric quote ID
+                        carrierId: manualQuoteForm.carrier,
+                        carrierAmount: parseFloat(manualQuoteForm.quoteAmount) * 0.85, // 85% to carrier (15% margin)
+                        customerAmount: parseFloat(manualQuoteForm.quoteAmount),
+                        transitDays: manualQuoteForm.transitTime ? parseInt(manualQuoteForm.transitTime) : 5,
+                        transportType: 'OPEN',
+                        paymentTerms: 'Net 30',
+                        responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
+                        adminId: adminId,
+                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || 5} days`
+                      })
+                      
+                      // Reset form
+                      setManualQuoteForm({
+                        carrier: '',
+                        quoteAmount: '',
+                        transitTime: '',
+                        notes: ''
+                      });
+                      
+                      // Refresh received quotes to show the new manual quote
+                      if (carrierQuotesHook?.refresh) {
+                        await carrierQuotesHook.refresh()
                       }
-                    };
-                    
-                    // Add to received quotes
-                    setReceivedQuotes(prev => [...prev, newQuote]);
-                    
-                    // Reset form
-                    setManualQuoteForm({
-                      carrier: '',
-                      quoteAmount: '',
-                      transitTime: '',
-                      notes: ''
-                    });
-                    
-                    toast({
-                      title: "Manual Quote Added",
-                      description: "Quote has been successfully added to the received quotes list",
-                    })
-                    setShowManualQuoteModal(false)
+                      
+                      setShowManualQuoteModal(false)
+                    } catch (error) {
+                      console.error('Failed to create manual quote:', error)
+                      // Error toast is handled by the hook
+                    }
                   }}
                 >
                   Add Manual Quote
@@ -3455,6 +3564,155 @@ export default function AdminQuoteDetailsPage() {
                     Send to Received Quotes
                   </>
                 )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Received Quote Modal */}
+        <Dialog open={showEditQuoteModal} onOpenChange={setShowEditQuoteModal}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Edit Received Quote</DialogTitle>
+              <DialogDescription>
+                Edit quote details from {editingQuote?.carrier?.name || 'carrier'}
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-6 py-4">
+              {/* Carrier Information - Read Only Display */}
+              {editingQuote && (
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <h3 className="font-medium text-gray-900 mb-2">Carrier Information</h3>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <Label className="text-gray-600">Carrier Name</Label>
+                      <p className="font-medium">{editingQuote.carrier.name}</p>
+                    </div>
+                    <div>
+                      <Label className="text-gray-600">Rating</Label>
+                      <p className="font-medium">{editingQuote.carrier.rating}/5</p>
+                    </div>
+                    <div>
+                      <Label className="text-gray-600">On-Time Rate</Label>
+                      <p className="font-medium">{editingQuote.carrier.onTimeRate}%</p>
+                    </div>
+                    <div>
+                      <Label className="text-gray-600">Received</Label>
+                      <p className="font-medium">{new Date(editingQuote.receivedAt).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Pricing Information */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="edit-carrier-amount">Carrier Amount ($)</Label>
+                  <Input
+                    id="edit-carrier-amount"
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={editQuoteForm.carrierAmount}
+                    onChange={(e) => setEditQuoteForm(prev => ({
+                      ...prev,
+                      carrierAmount: e.target.value
+                    }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="edit-customer-amount">Customer Amount ($)</Label>
+                  <Input
+                    id="edit-customer-amount"
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={editQuoteForm.customerAmount}
+                    onChange={(e) => setEditQuoteForm(prev => ({
+                      ...prev,
+                      customerAmount: e.target.value
+                    }))}
+                  />
+                </div>
+              </div>
+
+              {/* Service Details */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="edit-transit-days">Transit Days</Label>
+                  <Input
+                    id="edit-transit-days"
+                    type="number"
+                    placeholder="7"
+                    value={editQuoteForm.transitDays}
+                    onChange={(e) => setEditQuoteForm(prev => ({
+                      ...prev,
+                      transitDays: e.target.value
+                    }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="edit-transport-type">Transport Type</Label>
+                  <Select 
+                    value={editQuoteForm.transportType} 
+                    onValueChange={(value) => setEditQuoteForm(prev => ({
+                      ...prev,
+                      transportType: value
+                    }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select transport type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="OPEN">Open</SelectItem>
+                      <SelectItem value="ENCLOSED">Enclosed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Payment Terms */}
+              <div>
+                <Label htmlFor="edit-payment-terms">Payment Terms</Label>
+                <Input
+                  id="edit-payment-terms"
+                  placeholder="Net 30"
+                  value={editQuoteForm.paymentTerms}
+                  onChange={(e) => setEditQuoteForm(prev => ({
+                    ...prev,
+                    paymentTerms: e.target.value
+                  }))}
+                />
+              </div>
+
+              {/* Admin Notes */}
+              <div>
+                <Label htmlFor="edit-admin-notes">Admin Notes</Label>
+                <Textarea
+                  id="edit-admin-notes"
+                  placeholder="Add any admin notes..."
+                  value={editQuoteForm.adminNotes}
+                  onChange={(e) => setEditQuoteForm(prev => ({
+                    ...prev,
+                    adminNotes: e.target.value
+                  }))}
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button 
+                variant="outline" 
+                onClick={() => setShowEditQuoteModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSubmitEditQuote}
+                className="bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Update Quote
               </Button>
             </DialogFooter>
           </DialogContent>

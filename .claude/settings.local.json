@@ -6,7 +6,8 @@
       "Bash(npx tsc:*)",
       "Bash(npx prisma generate:*)",
       "Bash(npm run build:*)",
-      "mcp__sequential-thinking__sequentialthinking"
+      "mcp__sequential-thinking__sequentialthinking",
+      "mcp__playwright__browser_type"
     ],
     "deny": []
   }
