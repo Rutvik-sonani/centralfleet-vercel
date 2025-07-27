@@ -2238,6 +2238,8 @@ export default function AdminQuoteDetailsPage() {
 
                           // Helper function to format response time
                           const formatResponseTime = (minutes: number) => {
+                            if(!minutes) return "N/A";
+
                             const hours = Math.floor(minutes / 60)
                             const mins = minutes % 60
                             if (hours > 0) {
@@ -2277,7 +2279,7 @@ export default function AdminQuoteDetailsPage() {
                                     )}
                                   </div>
                                 </div>
-                                <div className="text-sm text-gray-500">DOT-{carrier.dot_number}</div>
+                                <div className="text-sm text-gray-500">{carrier.dot_number}</div>
                               </TableCell>
                               <TableCell>
                                 <div className="flex items-center gap-2">
@@ -2288,10 +2290,10 @@ export default function AdminQuoteDetailsPage() {
                                     ></div>
                                   </div>
                                   <span className={`text-sm font-medium ${performanceColor.text}`}>
-                                    {carrier.performanceScore}%
+                                    {carrier.performanceScore || 'N/A'}%
                                   </span>
                                 </div>
-                                <div className="text-xs text-gray-500">{carrier.totalLoads} loads</div>
+                                <div className="text-xs text-gray-500">{carrier.totalLoads || "0"} loads</div>
                               </TableCell>
                               <TableCell>
                                 <span className="text-sm">
@@ -2299,7 +2301,7 @@ export default function AdminQuoteDetailsPage() {
                                 </span>
                               </TableCell>
                               <TableCell>
-                                <div className="text-sm text-gray-500">No recent history</div>
+                                <div className="text-sm text-gray-500">No history</div>
                               </TableCell>
                               <TableCell>
                                 {hasBeenSent ? (
