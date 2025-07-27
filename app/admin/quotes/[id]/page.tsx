@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import RouteMap from "@/components/ui/route-map"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -249,6 +250,7 @@ export default function AdminQuoteDetailsPage() {
   })
   const [showEditQuoteModal, setShowEditQuoteModal] = useState(false)
   const [editingQuote, setEditingQuote] = useState<any>(null)
+  const [showMap, setShowMap] = useState(false)
   const [editQuoteForm, setEditQuoteForm] = useState({
     carrierAmount: '',
     customerAmount: '',
@@ -1609,239 +1611,142 @@ export default function AdminQuoteDetailsPage() {
                   autoRefresh={true}
                 />
 
-                {/* Enhanced Vehicle Information */}
-                <Card className="border border-gray-200">
-                  <CardHeader className="pb-4">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center text-lg font-semibold text-gray-900">
-                        <Package className="h-5 w-5 mr-2 text-blue-600" />
-                        Vehicle Information
-                        {/* API Status Indicator */}
-                        <div className="ml-2 flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
-                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                          API
-                        </div>
-                      </CardTitle>
-                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                        {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
-                      </Badge>
-                    </div>
+                {/* Vehicle Information */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center text-lg">
+                      <Package className="h-5 w-5 mr-2" />
+                      Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
+                    </CardTitle>
                   </CardHeader>
-                  <CardContent className="pt-0 space-y-4">
-                    {/* Main Vehicle Display */}
-                    <div className="bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg p-4 border border-gray-200">
-                      <div className="flex items-center justify-between mb-3">
-                        <h4 className="text-lg font-semibold text-gray-900">
-                          {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
-                        </h4>
-                        <div className="flex items-center gap-2">
-                          <Badge 
-                            variant="outline" 
-                            className={`text-xs ${
-                              quote.vehicles[0]?.transportType === 'enclosed' 
-                                ? 'bg-purple-50 text-purple-700 border-purple-200' 
-                                : 'bg-green-50 text-green-700 border-green-200'
-                            }`}
-                          >
-                            {quote.vehicles[0]?.transportType}
-                          </Badge>
-                          <Badge 
-                            variant="outline" 
-                            className={`text-xs ${
-                              quote.vehicles[0]?.condition === 'running' 
-                                ? 'bg-green-50 text-green-700 border-green-200' 
-                                : 'bg-orange-50 text-orange-700 border-orange-200'
-                            }`}
-                          >
-                            {quote.vehicles[0]?.condition}
-                          </Badge>
+                  <CardContent>
+                    {quote.vehicles.length === 1 ? (
+                      // Single vehicle display - matching design layout
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                          <p className="text-lg font-semibold text-gray-900">
+                            {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">VIN</p>
+                            <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                            <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Condition</p>
+                          <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
                         </div>
                       </div>
-                      
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                        <div className="flex items-center">
-                          <span className="font-medium text-gray-500 w-16">VIN:</span>
-                          <span className="font-mono text-gray-900">{quote.vehicles[0]?.vin}</span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-medium text-gray-500 w-20">Type:</span>
-                          <span className="text-gray-900 capitalize">{quote.vehicles[0]?.transportType} transport</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Vehicle Details Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <div className="text-center p-3 bg-gray-50 rounded-lg border border-gray-200">
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Year</p>
-                        <p className="text-lg font-bold text-gray-900 mt-1">{quote.vehicles[0]?.year}</p>
-                      </div>
-                      <div className="text-center p-3 bg-gray-50 rounded-lg border border-gray-200">
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Make</p>
-                        <p className="text-sm font-semibold text-gray-900 mt-1">{quote.vehicles[0]?.make}</p>
-                      </div>
-                      <div className="text-center p-3 bg-gray-50 rounded-lg border border-gray-200">
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Model</p>
-                        <p className="text-sm font-semibold text-gray-900 mt-1">{quote.vehicles[0]?.model}</p>
-                      </div>
-                      <div className="text-center p-3 bg-gray-50 rounded-lg border border-gray-200">
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Status</p>
-                        <p className="text-sm font-semibold text-gray-900 mt-1 capitalize">{quote.vehicles[0]?.condition}</p>
-                      </div>
-                    </div>
-
-                    {quote.vehicles.length > 1 && (
-                      <div className="mt-4 pt-4 border-t border-gray-100">
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="w-full bg-transparent text-gray-600 hover:text-gray-900"
-                        >
-                          View All {quote.vehicles.length} Vehicles
-                        </Button>
+                    ) : (
+                      // Multiple vehicles display
+                      <div className="space-y-4">
+                        {quote.vehicles.map((vehicle, index) => (
+                          <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
+                            <div className="flex items-center justify-between mb-3">
+                              <h4 className="font-medium text-gray-900">
+                                Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
+                              </h4>
+                              <Badge variant="outline" className="text-xs">
+                                {vehicle.transportType}
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                              <div>
+                                <p className="font-medium text-gray-500">VIN</p>
+                                <p className="text-gray-900 font-mono">{vehicle.vin}</p>
+                              </div>
+                              <div>
+                                <p className="font-medium text-gray-500">Condition</p>
+                                <p className="text-gray-900 capitalize">{vehicle.condition}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </CardContent>
                 </Card>
 
-                {/* Enhanced Route Information */}
-                <Card className="border border-gray-200">
-                  <CardHeader className="pb-4">
+                {/* Route Information */}
+                <Card>
+                  <CardHeader>
                     <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center text-lg font-semibold text-gray-900">
-                        <MapPin className="h-5 w-5 mr-2 text-blue-600" />
+                      <CardTitle className="flex items-center text-lg">
+                        <MapPin className="h-5 w-5 mr-2" />
                         Route Information
-                        {/* API Status Indicator */}
-                        <div className="ml-2 flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
-                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                          API
-                        </div>
                       </CardTitle>
-                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200 font-medium">
-                        {quote?.route?.distance}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          {quote?.route?.distance}
+                        </Badge>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowMap(!showMap)}
+                          className="bg-transparent"
+                        >
+                          <Map className="h-4 w-4 mr-2" />
+                          Show Map
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
-                  <CardContent className="pt-0 space-y-6">
-                    {/* Route Overview */}
-                    <div className="bg-gradient-to-r from-blue-50 to-green-50 rounded-lg p-4 border border-gray-200">
-                      <div className="flex items-center justify-between text-sm font-medium text-gray-700 mb-2">
-                        <span>Origin</span>
-                        <span className="text-gray-400">→</span>
-                        <span>Destination</span>
+                  <CardContent className="space-y-6">
+                    {showMap && (
+                      <div className="mb-6">
+                        <RouteMap
+                          pickup={{
+                            address: quote.route.pickup.address,
+                            city: quote.route.from,
+                          }}
+                          delivery={{
+                            address: quote.route.delivery.address,
+                            city: quote.route.to,
+                          }}
+                        />
                       </div>
-                      <div className="flex items-center justify-between">
-                        <div className="text-left">
-                          <p className="font-semibold text-gray-900">{quote?.route?.from}</p>
-                        </div>
-                        <div className="mx-4 flex items-center">
-                          <div className="w-8 h-0.5 bg-gradient-to-r from-blue-400 to-green-400"></div>
-                          <div className="w-2 h-2 bg-blue-600 rounded-full mx-1"></div>
-                          <div className="w-8 h-0.5 bg-gradient-to-r from-blue-400 to-green-400"></div>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-semibold text-gray-900">{quote?.route?.to}</p>
-                        </div>
-                      </div>
-                    </div>
+                    )}
 
-                    {/* Pickup Details */}
-                    <div className="relative">
-                      <div className="flex items-start space-x-4">
-                        <div className="flex-shrink-0">
-                          <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                            <div className="w-3 h-3 bg-green-600 rounded-full"></div>
-                          </div>
+                    <div className="border-l-4 border-green-500 pl-4">
+                      <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
+                      <p className="text-sm text-gray-600 mb-2">{quote.route.pickup.address}</p>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          Pickup Date: {quote.route.pickup.date}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-2">
-                            <h4 className="text-sm font-semibold text-gray-900">Pickup Location</h4>
-                            <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
-                              Origin
-                            </Badge>
-                          </div>
-                          <div className="bg-green-50 rounded-lg p-3 border border-green-200">
-                            <p className="text-sm text-gray-900 font-medium mb-2">{quote.route.pickup.address}</p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600">
-                              <div className="flex items-center">
-                                <Calendar className="h-3 w-3 mr-1" />
-                                <span>{quote.route.pickup.date}</span>
-                              </div>
-                              <div className="flex items-center">
-                                <Phone className="h-3 w-3 mr-1" />
-                                <span>{quote.route.pickup.phone}</span>
-                              </div>
-                              <div className="flex items-center sm:col-span-2">
-                                <User className="h-3 w-3 mr-1" />
-                                <span>{quote.route.pickup.contact}</span>
-                              </div>
-                            </div>
-                          </div>
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact: {quote.route.pickup.contact} - {quote.route.pickup.phone}
                         </div>
                       </div>
                     </div>
 
-                    {/* Connecting Line */}
-                    <div className="flex justify-start ml-4">
-                      <div className="w-0.5 h-8 bg-gradient-to-b from-green-300 to-blue-300"></div>
-                    </div>
-
-                    {/* Delivery Details */}
-                    <div className="relative">
-                      <div className="flex items-start space-x-4">
-                        <div className="flex-shrink-0">
-                          <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                            <div className="w-3 h-3 bg-blue-600 rounded-full"></div>
-                          </div>
+                    <div className="border-l-4 border-blue-500 pl-4">
+                      <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
+                      <p className="text-sm text-gray-600 mb-2">{quote.route.delivery.address}</p>
+                      <div className="space-y-1">
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          Delivery Date: {quote.route.delivery.date}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-2">
-                            <h4 className="text-sm font-semibold text-gray-900">Delivery Location</h4>
-                            <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                              Destination
-                            </Badge>
-                          </div>
-                          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-                            <p className="text-sm text-gray-900 font-medium mb-2">{quote.route.delivery.address}</p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-600">
-                              <div className="flex items-center">
-                                <Calendar className="h-3 w-3 mr-1" />
-                                <span>{quote.route.delivery.date}</span>
-                              </div>
-                              <div className="flex items-center">
-                                <Phone className="h-3 w-3 mr-1" />
-                                <span>{quote.route.delivery.phone}</span>
-                              </div>
-                              <div className="flex items-center sm:col-span-2">
-                                <User className="h-3 w-3 mr-1" />
-                                <span>{quote.route.delivery.contact}</span>
-                              </div>
-                            </div>
-                          </div>
+                        <div className="flex items-center text-sm text-gray-500">
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
                         </div>
-                      </div>
-                    </div>
-
-                    {/* Route Summary */}
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <div className="flex items-center justify-between text-sm">
-                        <div className="flex items-center text-gray-600">
-                          <Map className="h-4 w-4 mr-1" />
-                          <span>Estimated transit time: 5-7 days</span>
-                        </div>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="bg-transparent text-gray-600 hover:text-gray-900"
-                        >
-                          View Map
-                        </Button>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
 
-                {/* Special Requirements from API */}
+                {/* Special Requirements */}
                 {quote.specialRequirements && quote.specialRequirements.length > 0 && (
                   <Card>
                     <CardHeader>
@@ -1850,7 +1755,7 @@ export default function AdminQuoteDetailsPage() {
                     <CardContent>
                       <div className="flex flex-wrap gap-2">
                         {quote.specialRequirements.map((requirement, index) => (
-                          <Badge key={index} variant="outline" className="text-sm bg-purple-50 border-purple-200 text-purple-700">
+                          <Badge key={index} variant="outline" className="text-sm bg-gray-50 text-gray-700 border-gray-300">
                             {requirement}
                           </Badge>
                         ))}

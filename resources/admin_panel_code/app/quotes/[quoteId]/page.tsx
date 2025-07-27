@@ -1683,7 +1683,6 @@ Central Fleet Team`,
                 </Card>
 
                 {/* Vehicle Information */}
-
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center text-lg">
@@ -1693,25 +1692,27 @@ Central Fleet Team`,
                   </CardHeader>
                   <CardContent>
                     {quote.vehicles.length === 1 ? (
-                      // Single vehicle display
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      // Single vehicle display - matching design layout
+                      <div className="space-y-4">
                         <div>
                           <p className="text-sm font-medium text-gray-500">Vehicle</p>
                           <p className="text-lg font-semibold text-gray-900">
                             {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
                           </p>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium text-gray-500">VIN</p>
-                          <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">VIN</p>
+                            <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                            <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
+                          </div>
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-500">Condition</p>
                           <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-gray-500">Transport Type</p>
-                          <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
                         </div>
                       </div>
                     ) : (
@@ -1825,7 +1826,7 @@ Central Fleet Team`,
                     <CardContent>
                       <div className="flex flex-wrap gap-2">
                         {quote.specialRequirements.map((requirement, index) => (
-                          <Badge key={index} variant="outline" className="text-sm">
+                          <Badge key={index} variant="outline" className="text-sm bg-gray-50 text-gray-700 border-gray-300">
                             {requirement}
                           </Badge>
                         ))}
