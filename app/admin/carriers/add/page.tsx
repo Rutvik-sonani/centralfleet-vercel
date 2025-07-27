@@ -242,13 +242,25 @@ export default function AddCarrierPage() {
       // Import API client
       const { CarrierAPI, transformCarrierForAPI } = await import('@/lib/api/carriers')
       
-      // Transform form data to API format
-      const apiData = transformCarrierForAPI(formData)
+      // Transform form data to API format with additional contacts
+      const apiData = {
+        ...transformCarrierForAPI(formData),
+        additional_contacts: additionalContacts.filter(contact => 
+          contact.name.trim() && contact.email.trim()
+        )
+      }
       
       // Call API to create carrier
       const response = await CarrierAPI.createCarrier(apiData)
       
       if (response.success) {
+        // Clear form data from localStorage
+        try {
+          localStorage.removeItem('carrier-form-draft')
+        } catch (e) {
+          // Ignore localStorage errors
+        }
+        
         // Show success message and redirect
         alert("Carrier added successfully!")
         router.push("/admin/carriers")
@@ -424,88 +436,182 @@ export default function AddCarrierPage() {
               </CardContent>
             </Card>
 
-            {/* Primary Contact */}
+            {/* Contact Information */}
             <Card className="bg-white/95 backdrop-blur-xl border border-gray-200/60 shadow-lg shadow-slate-200/50">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <User className="h-5 w-5 text-blue-600" />
-                  Primary Contact
+                <CardTitle className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <User className="h-5 w-5 text-blue-600" />
+                    Contact Information
+                  </div>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => {
+                      const newContact: Contact = {
+                        id: Date.now().toString(),
+                        name: '',
+                        title: '',
+                        email: '',
+                        phone: '',
+                        type: 'dispatch',
+                        notes: ''
+                      }
+                      setAdditionalContacts([...additionalContacts, newContact])
+                    }}
+                    className="text-xs"
+                  >
+                    <Plus className="h-3 w-3 mr-1" />
+                    Add Contact
+                  </Button>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="contactName">Contact Name *</Label>
-                    <Input
-                      id="contactName"
-                      value={formData.contactName}
-                      onChange={(e) => handleInputChange("contactName", e.target.value)}
-                      placeholder="John Smith"
-                      className={errors.contactName ? "border-red-500" : ""}
-                    />
-                    {errors.contactName && (
-                      <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.contactName}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <Label htmlFor="contactTitle">Title</Label>
-                    <Input
-                      id="contactTitle"
-                      value={formData.contactTitle}
-                      onChange={(e) => handleInputChange("contactTitle", e.target.value)}
-                      placeholder="Operations Manager"
-                    />
+              <CardContent className="space-y-6">
+                {/* Primary Contact */}
+                <div className="border rounded-lg p-4 bg-blue-50/50">
+                  <h4 className="text-sm font-medium text-blue-900 mb-3">Primary Contact</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="contactName">Full Name *</Label>
+                      <Input
+                        id="contactName"
+                        value={formData.contactName}
+                        onChange={(e) => handleInputChange("contactName", e.target.value)}
+                        placeholder="John Smith"
+                        className={errors.contactName ? "border-red-500" : ""}
+                      />
+                      {errors.contactName && (
+                        <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />
+                          {errors.contactName}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <Label htmlFor="contactTitle">Job Title</Label>
+                      <Input
+                        id="contactTitle"
+                        value={formData.contactTitle}
+                        onChange={(e) => handleInputChange("contactTitle", e.target.value)}
+                        placeholder="Operations Manager"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="contactEmail">Email Address *</Label>
+                      <Input
+                        id="contactEmail"
+                        value={formData.contactEmail}
+                        onChange={(e) => handleInputChange("contactEmail", e.target.value)}
+                        placeholder="john@company.com"
+                        type="email"
+                        className={errors.contactEmail ? "border-red-500" : ""}
+                      />
+                      {errors.contactEmail && (
+                        <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />
+                          {errors.contactEmail}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <Label htmlFor="contactPhone">Phone Number *</Label>
+                      <Input
+                        id="contactPhone"
+                        value={formData.contactPhone}
+                        onChange={(e) => handleInputChange("contactPhone", e.target.value)}
+                        placeholder="(555) 123-4567"
+                        className={errors.contactPhone ? "border-red-500" : ""}
+                      />
+                      {errors.contactPhone && (
+                        <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />
+                          {errors.contactPhone}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="contactEmail">Email *</Label>
-                    <Input
-                      id="contactEmail"
-                      value={formData.contactEmail}
-                      onChange={(e) => handleInputChange("contactEmail", e.target.value)}
-                      placeholder="john@company.com"
-                      type="email"
-                      className={errors.contactEmail ? "border-red-500" : ""}
-                    />
-                    {errors.contactEmail && (
-                      <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.contactEmail}
-                      </p>
-                    )}
+                {/* Additional Contacts */}
+                {additionalContacts.length > 0 && (
+                  <div className="space-y-4">
+                    <h4 className="text-sm font-medium text-gray-700">Additional Contacts</h4>
+                    {additionalContacts.map((contact, index) => (
+                      <div key={contact.id} className="border rounded-lg p-4 bg-gray-50/50">
+                        <div className="flex justify-between items-center mb-3">
+                          <h5 className="text-sm font-medium text-gray-700">Contact {index + 1}</h5>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setAdditionalContacts(additionalContacts.filter(c => c.id !== contact.id))
+                            }}
+                            className="text-red-600 hover:text-red-700"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <Label>Full Name</Label>
+                            <Input
+                              value={contact.name}
+                              onChange={(e) => {
+                                const updated = additionalContacts.map(c => 
+                                  c.id === contact.id ? { ...c, name: e.target.value } : c
+                                )
+                                setAdditionalContacts(updated)
+                              }}
+                              placeholder="Contact name"
+                            />
+                          </div>
+                          <div>
+                            <Label>Job Title</Label>
+                            <Input
+                              value={contact.title}
+                              onChange={(e) => {
+                                const updated = additionalContacts.map(c => 
+                                  c.id === contact.id ? { ...c, title: e.target.value } : c
+                                )
+                                setAdditionalContacts(updated)
+                              }}
+                              placeholder="Job title"
+                            />
+                          </div>
+                          <div>
+                            <Label>Email</Label>
+                            <Input
+                              value={contact.email}
+                              onChange={(e) => {
+                                const updated = additionalContacts.map(c => 
+                                  c.id === contact.id ? { ...c, email: e.target.value } : c
+                                )
+                                setAdditionalContacts(updated)
+                              }}
+                              placeholder="email@company.com"
+                              type="email"
+                            />
+                          </div>
+                          <div>
+                            <Label>Phone</Label>
+                            <Input
+                              value={contact.phone}
+                              onChange={(e) => {
+                                const updated = additionalContacts.map(c => 
+                                  c.id === contact.id ? { ...c, phone: e.target.value } : c
+                                )
+                                setAdditionalContacts(updated)
+                              }}
+                              placeholder="(555) 123-4567"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div>
-                    <Label htmlFor="contactPhone">Phone *</Label>
-                    <Input
-                      id="contactPhone"
-                      value={formData.contactPhone}
-                      onChange={(e) => handleInputChange("contactPhone", e.target.value)}
-                      placeholder="(555) 123-4567"
-                      className={errors.contactPhone ? "border-red-500" : ""}
-                    />
-                    {errors.contactPhone && (
-                      <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {errors.contactPhone}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <Label htmlFor="contactMobile">Mobile Phone</Label>
-                  <Input
-                    id="contactMobile"
-                    value={formData.contactMobile}
-                    onChange={(e) => handleInputChange("contactMobile", e.target.value)}
-                    placeholder="(555) 987-6543"
-                  />
-                </div>
+                )}
               </CardContent>
             </Card>
 
@@ -606,65 +712,171 @@ export default function AddCarrierPage() {
               </CardContent>
             </Card>
 
-            {/* Equipment & Coverage */}
+            {/* Equipment Types & Coverage Areas */}
             <Card className="bg-white/95 backdrop-blur-xl border border-gray-200/60 shadow-lg shadow-slate-200/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Truck className="h-5 w-5 text-blue-600" />
-                  Equipment & Coverage
+                  Equipment Types & Coverage Areas
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
                 {/* Equipment Types */}
                 <div>
-                  <Label className="text-base font-medium">Equipment Types</Label>
-                  <div className="flex flex-wrap gap-2 mt-2 mb-3">
-                    {formData.equipmentTypes.map((equipment) => (
-                      <Badge key={equipment} variant="outline" className="flex items-center gap-1">
+                  <Label className="text-base font-medium mb-3 block">Equipment Types</Label>
+                  
+                  {/* Predefined Equipment Types */}
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 mb-4">
+                    {[
+                      "Open Trailer", "Enclosed Trailer", "Single Car Trailer", "Multi-Car Trailer",
+                      "Flatbed", "Step Deck", "Lowboy", "Hotshot"
+                    ].map((equipment) => (
+                      <Button
+                        key={equipment}
+                        type="button"
+                        variant={formData.equipmentTypes.includes(equipment) ? "default" : "outline"}
+                        size="sm"
+                        className={`justify-start text-xs ${formData.equipmentTypes.includes(equipment) ? 'bg-blue-600 text-white' : 'hover:bg-blue-50'}`}
+                        onClick={() => {
+                          if (formData.equipmentTypes.includes(equipment)) {
+                            removeEquipmentType(equipment)
+                          } else {
+                            setFormData(prev => ({
+                              ...prev,
+                              equipmentTypes: [...prev.equipmentTypes, equipment]
+                            }))
+                          }
+                        }}
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
                         {equipment}
-                        <X
-                          className="h-3 w-3 cursor-pointer hover:text-red-500"
-                          onClick={() => removeEquipmentType(equipment)}
-                        />
-                      </Badge>
+                      </Button>
                     ))}
                   </div>
+                  
+                  {/* Selected Equipment Types */}
+                  {formData.equipmentTypes.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      {formData.equipmentTypes.map((equipment) => (
+                        <Badge key={equipment} variant="outline" className="flex items-center gap-1">
+                          {equipment}
+                          <X
+                            className="h-3 w-3 cursor-pointer hover:text-red-500"
+                            onClick={() => removeEquipmentType(equipment)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Custom Equipment Input */}
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Add equipment type (e.g., Open Trailer)"
+                      placeholder="Add custom equipment type"
                       value={newEquipment}
                       onChange={(e) => setNewEquipment(e.target.value)}
                       onKeyPress={(e) => e.key === "Enter" && addEquipmentType()}
                     />
                     <Button type="button" onClick={addEquipmentType} variant="outline">
-                      <Plus className="h-4 w-4" />
+                      Add
                     </Button>
                   </div>
                 </div>
 
                 {/* Coverage Areas */}
                 <div>
-                  <Label className="text-base font-medium">Coverage Areas</Label>
-                  <div className="flex flex-wrap gap-2 mt-2 mb-3">
-                    {formData.coverageAreas.map((area) => (
-                      <Badge key={area} variant="secondary" className="flex items-center gap-1">
-                        {area}
-                        <X
-                          className="h-3 w-3 cursor-pointer hover:text-red-500"
-                          onClick={() => removeCoverageArea(area)}
-                        />
-                      </Badge>
-                    ))}
+                  <Label className="text-base font-medium mb-3 block">Coverage Areas</Label>
+                  
+                  {/* Canadian Provinces */}
+                  <div className="mb-4">
+                    <h4 className="text-sm font-medium text-gray-700 mb-2">Canadian Provinces</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                      {[
+                        "Ontario", "Quebec", "British Columbia", "Alberta", "Saskatchewan", "Manitoba",
+                        "Nova Scotia", "New Brunswick", "Prince Edward Island", "Newfoundland and Labrador",
+                        "Northwest Territories", "Yukon", "Nunavut"
+                      ].map((area) => (
+                        <Button
+                          key={area}
+                          type="button"
+                          variant={formData.coverageAreas.includes(area) ? "default" : "outline"}
+                          size="sm"
+                          className={`justify-start text-xs ${formData.coverageAreas.includes(area) ? 'bg-blue-600 text-white' : 'hover:bg-blue-50'}`}
+                          onClick={() => {
+                            if (formData.coverageAreas.includes(area)) {
+                              removeCoverageArea(area)
+                            } else {
+                              setFormData(prev => ({
+                                ...prev,
+                                coverageAreas: [...prev.coverageAreas, area]
+                              }))
+                            }
+                          }}
+                        >
+                          <Plus className="h-3 w-3 mr-1" />
+                          {area}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
+                  
+                  {/* US States */}
+                  <div className="mb-4">
+                    <h4 className="text-sm font-medium text-gray-700 mb-2">US States</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                      {[
+                        "Illinois", "Texas", "California", "Florida", "New York", "Michigan",
+                        "Washington", "Nevada", "Arizona", "Colorado", "Montana", "Idaho"
+                      ].map((area) => (
+                        <Button
+                          key={area}
+                          type="button"
+                          variant={formData.coverageAreas.includes(area) ? "default" : "outline"}
+                          size="sm"
+                          className={`justify-start text-xs ${formData.coverageAreas.includes(area) ? 'bg-blue-600 text-white' : 'hover:bg-blue-50'}`}
+                          onClick={() => {
+                            if (formData.coverageAreas.includes(area)) {
+                              removeCoverageArea(area)
+                            } else {
+                              setFormData(prev => ({
+                                ...prev,
+                                coverageAreas: [...prev.coverageAreas, area]
+                              }))
+                            }
+                          }}
+                        >
+                          <Plus className="h-3 w-3 mr-1" />
+                          {area}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  {/* Selected Coverage Areas */}
+                  {formData.coverageAreas.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      {formData.coverageAreas.map((area) => (
+                        <Badge key={area} variant="secondary" className="flex items-center gap-1">
+                          {area}
+                          <X
+                            className="h-3 w-3 cursor-pointer hover:text-red-500"
+                            onClick={() => removeCoverageArea(area)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Custom Coverage Area Input */}
                   <div className="flex gap-2">
                     <Input
-                      placeholder="Add coverage area (e.g., Ontario)"
+                      placeholder="Add custom coverage area"
                       value={newCoverageArea}
                       onChange={(e) => setNewCoverageArea(e.target.value)}
                       onKeyPress={(e) => e.key === "Enter" && addCoverageArea()}
                     />
                     <Button type="button" onClick={addCoverageArea} variant="outline">
-                      <Plus className="h-4 w-4" />
+                      Add
                     </Button>
                   </div>
                 </div>
@@ -833,12 +1045,12 @@ export default function AddCarrierPage() {
               </CardContent>
             </Card>
 
-            {/* Carrier Status */}
+            {/* Carrier Preferences */}
             <Card className="bg-white/95 backdrop-blur-xl border border-gray-200/60 shadow-lg shadow-slate-200/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <CheckCircle className="h-5 w-5 text-blue-600" />
-                  Carrier Status
+                  Carrier Preferences
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -863,9 +1075,10 @@ export default function AddCarrierPage() {
                     onCheckedChange={(checked) => handleInputChange("preferred", checked)}
                   />
                   <Label htmlFor="preferred" className="text-sm font-medium">
-                    Preferred Carrier
+                    Mark as Preferred Carrier
                   </Label>
                 </div>
+                <p className="text-xs text-gray-500 ml-6">Preferred carriers will be prioritized in quote sourcing and carrier recommendations.</p>
 
                 <div className="flex items-center space-x-2">
                   <Checkbox 
@@ -880,10 +1093,10 @@ export default function AddCarrierPage() {
               </CardContent>
             </Card>
 
-            {/* Additional Notes */}
+            {/* Notes */}
             <Card className="bg-white/95 backdrop-blur-xl border border-gray-200/60 shadow-lg shadow-slate-200/50">
               <CardHeader>
-                <CardTitle>Additional Notes</CardTitle>
+                <CardTitle>Notes</CardTitle>
               </CardHeader>
               <CardContent>
                 <Textarea
