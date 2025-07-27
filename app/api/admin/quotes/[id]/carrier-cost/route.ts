@@ -44,12 +44,11 @@ export async function PUT(
       )
     }
 
-    // Get current quote with pricing and vehicles
+    // Get current quote with vehicles
     const currentQuote = await prisma.quote.findUnique({
       where: { id: numericId },
       include: {
-        vehicles: true,
-        pricing: true
+        vehicles: true
       }
     })
 
@@ -70,10 +69,10 @@ export async function PUT(
     let marginPercentage = null
     let profit = null
 
-    if (currentQuote.pricing?.totalPrice) {
-      profit = currentQuote.pricing.totalPrice - carrierCost
+    if (currentQuote.totalPrice) {
+      profit = currentQuote.totalPrice - carrierCost
       margin = profit
-      marginPercentage = (profit / currentQuote.pricing.totalPrice) * 100
+      marginPercentage = (profit / currentQuote.totalPrice) * 100
     }
 
     // Update quote with carrier cost information
@@ -94,7 +93,6 @@ export async function PUT(
       },
       include: {
         vehicles: true,
-        pricing: true,
         user: {
           select: {
             id: true,
@@ -128,8 +126,8 @@ export async function PUT(
       status: updatedQuote.status,
       carrierCost: updatedQuote.carrierCost,
       carrierCostPerVehicle: updatedQuote.carrierCostPerVehicle,
-      customerPrice: updatedQuote.pricing?.totalPrice,
-      pricePerVehicle: updatedQuote.pricing?.pricePerVehicle,
+      customerPrice: updatedQuote.totalPrice,
+      pricePerVehicle: updatedQuote.pricePerVehicle,
       margin: updatedQuote.margin,
       marginPercentage: updatedQuote.marginPercentage ? 
         Math.round(updatedQuote.marginPercentage * 100) / 100 : null,
@@ -196,7 +194,6 @@ export async function GET(
       where: { id: numericId },
       include: {
         vehicles: true,
-        pricing: true,
         carrierQuotes: {
           where: { selectedForCustomer: true },
           include: {
@@ -225,7 +222,7 @@ export async function GET(
       cheapestCarrierQuote = await prisma.carrierQuote.findFirst({
         where: { 
           quoteId: numericId,
-          status: 'RECEIVED'
+          status: { in: ['RECEIVED', 'APPROVED'] }
         },
         orderBy: { carrierAmount: 'asc' },
         include: {
@@ -245,8 +242,8 @@ export async function GET(
       status: quote.status,
       carrierCost: quote.carrierCost || 0,
       carrierCostPerVehicle: quote.carrierCostPerVehicle || 0,
-      customerPrice: quote.pricing?.totalPrice || 0,
-      pricePerVehicle: quote.pricing?.pricePerVehicle || 0,
+      customerPrice: quote.totalPrice || 0,
+      pricePerVehicle: quote.pricePerVehicle || 0,
       margin: quote.margin || 0,
       marginPercentage: quote.marginPercentage || 0,
       profit: quote.profit || 0,

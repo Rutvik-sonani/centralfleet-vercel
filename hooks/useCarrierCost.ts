@@ -193,29 +193,78 @@ export function useCarrierCost({
 
   // Computed display values
   const displayValues = {
-    carrierCost: carrierCostData?.carrierCost 
-      ? `$${carrierCostData.carrierCost.toLocaleString()}` 
-      : '--',
+    carrierCost: (() => {
+      // If carrier is assigned, show assigned cost
+      if (carrierCostData?.carrierCost && carrierCostData.carrierCost > 0) {
+        return `$${carrierCostData.carrierCost.toLocaleString()}`
+      }
+      
+      // If no assignment but quotes available, show cheapest quote
+      if (hasQuotes && recommendations.length > 0) {
+        const cheapestQuote = recommendations.find(r => r.type === 'cheapest')
+        if (cheapestQuote) {
+          return `$${cheapestQuote.amount.toLocaleString()}`
+        }
+      }
+      
+      // No quotes available
+      return '--'
+    })(),
     
     carrierCostPerVehicle: carrierCostData?.carrierCostPerVehicle && carrierCostData?.vehicleCount > 1
       ? `$${carrierCostData.carrierCostPerVehicle.toLocaleString()}`
       : '',
     
-    margin: carrierCostData?.customerPrice && carrierCostData?.carrierCost > 0
-      ? `${calculateMargin(carrierCostData.customerPrice, carrierCostData.carrierCost)}%`
-      : '--',
+    margin: (() => {
+      // If carrier is assigned, calculate with assigned cost
+      if (carrierCostData?.customerPrice && carrierCostData?.carrierCost > 0) {
+        return `${calculateMargin(carrierCostData.customerPrice, carrierCostData.carrierCost)}%`
+      }
+      
+      // If no assignment but quotes available, calculate with cheapest quote
+      if (carrierCostData?.customerPrice && hasQuotes && recommendations.length > 0) {
+        const cheapestQuote = recommendations.find(r => r.type === 'cheapest')
+        if (cheapestQuote) {
+          return `${calculateMargin(carrierCostData.customerPrice, cheapestQuote.amount)}%`
+        }
+      }
+      
+      return '--'
+    })(),
     
-    profit: carrierCostData?.customerPrice && carrierCostData?.carrierCost > 0
-      ? `$${calculateProfit(carrierCostData.customerPrice, carrierCostData.carrierCost).toLocaleString()}`
-      : '--',
+    profit: (() => {
+      // If carrier is assigned, calculate with assigned cost
+      if (carrierCostData?.customerPrice && carrierCostData?.carrierCost > 0) {
+        return `$${calculateProfit(carrierCostData.customerPrice, carrierCostData.carrierCost).toLocaleString()}`
+      }
+      
+      // If no assignment but quotes available, calculate with cheapest quote
+      if (carrierCostData?.customerPrice && hasQuotes && recommendations.length > 0) {
+        const cheapestQuote = recommendations.find(r => r.type === 'cheapest')
+        if (cheapestQuote) {
+          return `$${calculateProfit(carrierCostData.customerPrice, cheapestQuote.amount).toLocaleString()}`
+        }
+      }
+      
+      return '--'
+    })(),
     
     hasRates: carrierCostData?.ratesCollected || false,
     
-    statusMessage: carrierCostData?.carrierCost > 0 
-      ? 'Auto-updated from cheapest quote'
-      : hasQuotes 
-        ? 'Carrier rates not yet selected'
-        : 'Carrier rates not yet collected'
+    statusMessage: (() => {
+      // If carrier is assigned
+      if (carrierCostData?.carrierCost && carrierCostData.carrierCost > 0) {
+        return 'Assigned carrier cost'
+      }
+      
+      // If no assignment but quotes available
+      if (hasQuotes && recommendations.length > 0) {
+        return 'Cheapest available quote (not yet selected)'
+      }
+      
+      // No quotes available
+      return 'Carrier rates not yet collected'
+    })()
   }
 
   // Initial data fetch

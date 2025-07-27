@@ -30,6 +30,7 @@ import useCarrierRequests, { CarrierRequest } from "@/hooks/useCarrierRequests"
 import useCarrierQuotes, { CarrierQuoteSummary } from "@/hooks/useCarrierQuotes"
 import useCarriers, { Carrier } from "@/hooks/useCarriers"
 import useManualQuotes from "@/hooks/useManualQuotes"
+import { useCarrierCost } from "@/hooks/useCarrierCost"
 import QuoteTimelineWrapper from "@/components/admin/QuoteTimelineWrapper"
 import {
   ArrowLeft,
@@ -381,6 +382,13 @@ export default function AdminQuoteDetailsPage() {
   })
   
   const manualQuotesHook = useManualQuotes()
+  
+  // Carrier cost hook for enhanced display logic
+  const carrierCostHook = useCarrierCost({
+    quoteId: quoteId,
+    autoRefresh: quote?.status === 'sourcing_rates',
+    refreshInterval: 30000
+  })
 
   // Carrier management states (legacy - keeping for gradual migration)
   const [carrierPreferences, setCarrierPreferences] = useState<CarrierPreference[]>([])
@@ -2014,35 +2022,29 @@ export default function AdminQuoteDetailsPage() {
                         <div>
                           <p className="font-medium text-gray-500">Carrier Cost</p>
                           <p className="text-gray-900 font-semibold">
-                            {quote.pricing?.carrierCost && quote.pricing.carrierCost > 0 ? `$${quote.pricing.carrierCost.toLocaleString()}` : "--"}
-                            {quote.vehicles.length > 1 && quote.pricing?.carrierCost && quote.pricing.carrierCost > 0 && (
+                            {carrierCostHook.displayValues.carrierCost}
+                            {quote.vehicles.length > 1 && carrierCostHook.displayValues.carrierCostPerVehicle && (
                               <span className="text-xs text-gray-600 block">
-                                (${Math.round(quote.pricing.carrierCost / quote.vehicles.length).toLocaleString()} per vehicle)
+                                ({carrierCostHook.displayValues.carrierCostPerVehicle} per vehicle)
                               </span>
                             )}
                           </p>
-                          {quote.pricing?.carrierCost && quote.pricing.carrierCost > 0 && (
+                          {carrierCostHook.carrierCostData?.carrierCost && carrierCostHook.carrierCostData.carrierCost > 0 && (
                             <p className="text-xs text-gray-500">
-                              {quote.carrierSelectionMethod === 'auto' 
-                                ? 'Auto-updated from cheapest quote'
-                                : quote.carrierSelectionMethod === 'manual'
-                                ? 'Selected carrier quote'
-                                : 'Carrier assigned to quote'}
+                              {carrierCostHook.displayValues.statusMessage}
                             </p>
                           )}
-                          {quote.pricing?.totalPrice && (!quote.pricing?.carrierCost || quote.pricing.carrierCost <= 0) && (
+                          {(!carrierCostHook.carrierCostData?.carrierCost || carrierCostHook.carrierCostData.carrierCost === 0) && (
                             <p className="text-xs text-orange-600 flex items-center gap-1 mt-1">
                               <AlertCircle className="h-3 w-3" />
-                              Carrier rates not yet collected
+                              {carrierCostHook.displayValues.statusMessage}
                             </p>
                           )}
                         </div>
                         <div>
                           <p className="font-medium text-gray-500">Margin</p>
                           <p className="text-green-600 font-semibold">
-                            {quote.pricing?.totalPrice && quote.pricing?.carrierCost && quote.pricing.carrierCost > 0
-                              ? `${calculateMarginPercentage(quote.pricing.totalPrice, quote.pricing.carrierCost)}%`
-                              : "--"}
+                            {carrierCostHook.displayValues.margin}
                           </p>
                         </div>
                         <div>
@@ -2052,9 +2054,7 @@ export default function AdminQuoteDetailsPage() {
                         <div>
                           <p className="font-medium text-gray-500">Profit</p>
                           <p className="text-green-600 font-semibold">
-                            {quote.pricing?.totalPrice && quote.pricing?.carrierCost && quote.pricing.carrierCost > 0
-                              ? `$${calculateProfit(quote.pricing.totalPrice, quote.pricing.carrierCost).toLocaleString()}`
-                              : "--"}
+                            {carrierCostHook.displayValues.profit}
                           </p>
                         </div>
                       </div>
