@@ -33,6 +33,66 @@ export async function GET(
       quote = await getQuoteById(quoteId)
     }
     
+    // Calculate carrier cost from received quotes if not already set
+    if (quote && (!quote.carrierCost || quote.carrierCost === 0)) {
+      const { prisma } = await import('@/lib/prisma')
+      
+      // First try to get selected carrier quote, then fallback to cheapest received quote
+      let selectedCarrierQuote = await prisma.carrierQuote.findFirst({
+        where: {
+          quoteId: quote.id,
+          selectedForCustomer: true
+        }
+      })
+      
+      // If no selected quote, get the cheapest received quote
+      if (!selectedCarrierQuote) {
+        selectedCarrierQuote = await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            OR: [
+              { status: 'RECEIVED' },
+              { status: 'SELECTED' }
+            ]
+          },
+          orderBy: {
+            carrierAmount: 'asc'
+          }
+        })
+      }
+      
+      const cheapestCarrierQuote = selectedCarrierQuote
+      
+      if (cheapestCarrierQuote) {
+        // Calculate carrier cost data - ensure numeric conversion
+        const carrierCost = parseFloat(cheapestCarrierQuote.carrierAmount.toString())
+        const carrierCostPerVehicle = quote.vehicles?.length > 1 
+          ? Math.round(carrierCost / quote.vehicles.length)
+          : carrierCost
+        
+        let margin = null
+        let marginPercentage = null
+        let profit = null
+        
+        if (quote.totalPrice) {
+          profit = parseFloat(quote.totalPrice.toString()) - parseFloat(carrierCost.toString())
+          margin = profit
+          marginPercentage = (profit / parseFloat(quote.totalPrice.toString())) * 100
+        }
+        
+        // Update the quote object with calculated values
+        quote = {
+          ...quote,
+          carrierCost: carrierCost,
+          carrierCostPerVehicle: carrierCostPerVehicle,
+          selectedCarrierQuoteId: cheapestCarrierQuote.carrierQuoteId,
+          margin: margin,
+          marginPercentage: marginPercentage,
+          profit: profit
+        }
+      }
+    }
+    
     if (!quote) {
       return NextResponse.json(
         { error: 'Quote not found' },

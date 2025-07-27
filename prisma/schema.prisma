@@ -66,6 +66,14 @@ model Quote {
   totalPrice              Decimal?  @map("total_price") @db.Decimal(10, 2)
   validUntil              DateTime? @map("valid_until") @db.Date
   
+  // Carrier Cost (from selected carrier quote)
+  carrierCost             Decimal?  @map("carrier_cost") @db.Decimal(10, 2)
+  carrierCostPerVehicle   Decimal?  @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
+  selectedCarrierQuoteId  String?   @map("selected_carrier_quote_id") @db.VarChar(50)
+  margin                  Decimal?  @map("margin") @db.Decimal(10, 2)
+  marginPercentage        Decimal?  @map("margin_percentage") @db.Decimal(5, 2)
+  profit                  Decimal?  @map("profit") @db.Decimal(10, 2)
+  
   // Special instructions and notes
   specialInstructions     String?   @map("special_instructions")
   internalNotes           String?   @map("internal_notes")

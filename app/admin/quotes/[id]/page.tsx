@@ -789,8 +789,8 @@ export default function AdminQuoteDetailsPage() {
         },
       })
 
-      // Update carrier cost state
-      setCarrierCost(actualCarrierCost)
+      // Update carrier cost state with real data from API
+      setCarrierCost(quote.carrierCost || actualCarrierCost)
       
       toast({
         title: "Quote updated",
@@ -1101,6 +1101,13 @@ export default function AdminQuoteDetailsPage() {
         
         setQuote(transformedQuote);
         
+        // Set carrier cost from the transformed quote data
+        if (transformedQuote.pricing?.carrierCost) {
+          setCarrierCost(transformedQuote.pricing.carrierCost);
+        } else if (transformedQuote.carrierCost) {
+          setCarrierCost(transformedQuote.carrierCost);
+        }
+        
       } catch (error) {
         console.error('Backend: Quote fetch failed:', {
           quoteId,
@@ -1242,13 +1249,13 @@ export default function AdminQuoteDetailsPage() {
           }
         },
         vehicles: transformVehicles(apiQuote.vehicles) || [],
-        pricing: apiQuote.total_price ? {
-          pricePerVehicle: apiQuote.price_per_vehicle || (apiQuote.total_price / (apiQuote.vehicles?.length || 1)),
+        pricing: {
+          pricePerVehicle: apiQuote.price_per_vehicle || (apiQuote.total_price ? apiQuote.total_price / (apiQuote.vehicles?.length || 1) : null),
           totalPrice: apiQuote.total_price,
           validUntil: formatDate(apiQuote.valid_until) || 'Not set',
           margin: calculateMargin(apiQuote) || 0,
           carrierCost: calculateCarrierCost(apiQuote) || 0
-        } : undefined,
+        },
         status: mapApiStatusToInterface(apiQuote.status) || 'new_request',
         statusLabel: getStatusLabel(apiQuote.status) || 'New Request',
         requestDate: formatDate(apiQuote.created_at) || new Date().toISOString().split('T')[0],
@@ -1305,7 +1312,29 @@ export default function AdminQuoteDetailsPage() {
   };
 
   const calculateCarrierCost = (apiQuote: any): number => {
-    return apiQuote.carrier_cost || (apiQuote.total_price ? apiQuote.total_price * 0.8 : 0);
+    // Use actual carrier cost from database if available
+    if (apiQuote.carrier_cost || apiQuote.carrierCost) {
+      return parseFloat(apiQuote.carrier_cost || apiQuote.carrierCost);
+    }
+    // Return 0 instead of fallback calculation - let the API handle carrier cost calculation
+    return 0;
+  };
+
+  // UI utility functions for margin and profit calculations
+  const calculateMarginPercentage = (customerPrice: number, carrierCost: number): number => {
+    if (!customerPrice || customerPrice <= 0 || !carrierCost || carrierCost <= 0) {
+      return 0;
+    }
+    const profit = customerPrice - carrierCost;
+    const marginPercentage = (profit / customerPrice) * 100;
+    return Math.round(marginPercentage * 100) / 100; // Round to 2 decimal places
+  };
+
+  const calculateProfit = (customerPrice: number, carrierCost: number): number => {
+    if (!customerPrice || customerPrice <= 0 || !carrierCost || carrierCost <= 0) {
+      return 0;
+    }
+    return customerPrice - carrierCost;
   };
 
   const mapApiStatusToInterface = (apiStatus: string): Quote['status'] => {
@@ -1963,7 +1992,7 @@ export default function AdminQuoteDetailsPage() {
                           <p className="font-medium text-gray-500">Margin</p>
                           <p className="text-green-600 font-semibold">
                             {quote.pricing?.totalPrice && carrierCost > 0
-                              ? `${calculateMargin(quote.pricing.totalPrice, carrierCost)}%`
+                              ? `${calculateMarginPercentage(quote.pricing.totalPrice, carrierCost)}%`
                               : "--"}
                           </p>
                         </div>

@@ -765,6 +765,18 @@ function transformQuote(quote: any): Quote {
     price_per_vehicle: quote.pricePerVehicle?.toNumber(),
     total_price: quote.totalPrice?.toNumber(),
     valid_until: quote.validUntil?.toISOString(),
+    
+    // Carrier cost fields
+    carrier_cost: quote.carrierCost?.toNumber(),
+    carrierCost: quote.carrierCost?.toNumber(),
+    carrier_cost_per_vehicle: quote.carrierCostPerVehicle?.toNumber(),
+    carrierCostPerVehicle: quote.carrierCostPerVehicle?.toNumber(),
+    selected_carrier_quote_id: quote.selectedCarrierQuoteId,
+    selectedCarrierQuoteId: quote.selectedCarrierQuoteId,
+    margin: quote.margin?.toNumber(),
+    margin_percentage: quote.marginPercentage?.toNumber(),
+    marginPercentage: quote.marginPercentage?.toNumber(),
+    profit: quote.profit?.toNumber(),
     special_instructions: quote.specialInstructions,
     internal_notes: quote.internalNotes,
     requested_at: quote.requestedAt.toISOString(),
