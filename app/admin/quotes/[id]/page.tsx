@@ -743,8 +743,8 @@ export default function AdminQuoteDetailsPage() {
   const handleConfirmSendQuote = () => {
     // Update quote status and mark as manual quote if no carrier rates were sourced
     if (quote) {
-      const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, carrierCost)
-      const isManualQuote = currentQuotes.length === 0 && carrierCost === 0
+      const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, quote.carrierCost || 0)
+      const isManualQuote = currentQuotes.length === 0 && (!quote.carrierCost || !quote.selectedCarrierQuoteId)
 
       setQuote({
         ...quote,
@@ -762,40 +762,78 @@ export default function AdminQuoteDetailsPage() {
   }
 
   // Handler for editing quote
-  const handleEditQuote = () => {
+  const handleEditQuote = async () => {
     if (!editQuoteData.customerPrice) {
       return
     }
 
-    // Update quote status - when customer price is set, always move to ready_for_review
-    if (quote) {
+    if (!quote) {
+      return
+    }
+
+    try {
+      setIsLoading(true)
+
       const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, carrierCost)
       // Don't auto-generate carrier cost for manual quotes
       const actualCarrierCost = currentQuotes.length > 0 ? carrierCost : 0
 
       // When customer price is set, always move to ready_for_review regardless of carrier cost
       const newStatus = "ready_for_review"
-      const newStatusLabel = "Ready for Review"
 
-      setQuote({
-        ...quote,
-        status: newStatus,
-        statusLabel: newStatusLabel,
-        pricing: {
-          pricePerVehicle: editQuoteData.customerPrice,
-          totalPrice: editQuoteData.customerPrice * quote.vehicles.length,
-          validUntil: editQuoteData.validUntil?.toISOString() || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          carrierCost: actualCarrierCost,
+      // Prepare pricing data for API
+      const pricingData = {
+        price_per_vehicle: editQuoteData.customerPrice,
+        total_price: editQuoteData.customerPrice * quote.vehicles.length,
+        valid_until: editQuoteData.validUntil?.toISOString() || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+      }
+
+      // Make API call to update pricing and status
+      const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          action: 'update_pricing',
+          pricing: pricingData,
+          status: newStatus
+        }),
       })
 
-      // Update carrier cost state with real data from API
-      setCarrierCost(quote.carrierCost || actualCarrierCost)
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to update quote')
+      }
+
+      const result = await response.json()
       
+      if (result.success && result.quote) {
+        // Update local state with response data
+        setQuote({
+          ...result.quote,
+          statusLabel: "Ready for Review"
+        })
+        
+        // Update carrier cost state with real data from API
+        setCarrierCost(result.quote.carrierCost || actualCarrierCost)
+        
+        toast({
+          title: "Quote updated",
+          description: "Quote pricing has been updated and saved successfully.",
+        })
+      } else {
+        throw new Error('Failed to update quote')
+      }
+    } catch (error) {
+      console.error('Error updating quote:', error)
       toast({
-        title: "Quote updated",
-        description: "Quote pricing has been updated successfully.",
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update quote. Please try again.",
+        variant: "destructive"
       })
+    } finally {
+      setIsLoading(false)
     }
 
     setShowEditQuoteModal(false)
@@ -1101,11 +1139,12 @@ export default function AdminQuoteDetailsPage() {
         
         setQuote(transformedQuote);
         
-        // Set carrier cost from the transformed quote data
-        if (transformedQuote.pricing?.carrierCost) {
-          setCarrierCost(transformedQuote.pricing.carrierCost);
-        } else if (transformedQuote.carrierCost) {
+        // Only set carrier cost if there's actually an assigned carrier
+        // Check the database fields that indicate a carrier is actually assigned
+        if (transformedQuote.carrierCost && transformedQuote.selectedCarrierQuoteId) {
           setCarrierCost(transformedQuote.carrierCost);
+        } else {
+          setCarrierCost(0); // No carrier assigned, show no cost
         }
         
       } catch (error) {
@@ -1675,9 +1714,11 @@ export default function AdminQuoteDetailsPage() {
                 <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>
                   {quote.statusLabel}
                 </Badge>
-                <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
-                  {quote.priority.toUpperCase()}
-                </Badge>
+                {quote.priority && (
+                  <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
+                    {quote.priority.toUpperCase()}
+                  </Badge>
+                )}
                 {/* API Integration Status */}
                 <div className="flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
                   <div className="w-2 h-2 bg-green-500 rounded-full"></div>
@@ -1973,15 +2014,23 @@ export default function AdminQuoteDetailsPage() {
                         <div>
                           <p className="font-medium text-gray-500">Carrier Cost</p>
                           <p className="text-gray-900 font-semibold">
-                            {carrierCost > 0 ? `$${carrierCost.toLocaleString()}` : "--"}
-                            {quote.vehicles.length > 1 && carrierCost > 0 && (
+                            {quote.pricing?.carrierCost && quote.pricing.carrierCost > 0 ? `$${quote.pricing.carrierCost.toLocaleString()}` : "--"}
+                            {quote.vehicles.length > 1 && quote.pricing?.carrierCost && quote.pricing.carrierCost > 0 && (
                               <span className="text-xs text-gray-600 block">
-                                (${Math.round(carrierCost / quote.vehicles.length).toLocaleString()} per vehicle)
+                                (${Math.round(quote.pricing.carrierCost / quote.vehicles.length).toLocaleString()} per vehicle)
                               </span>
                             )}
                           </p>
-                          {carrierCost > 0 && <p className="text-xs text-gray-500">Auto-updated from cheapest quote</p>}
-                          {quote.pricing?.totalPrice && carrierCost === 0 && (
+                          {quote.pricing?.carrierCost && quote.pricing.carrierCost > 0 && (
+                            <p className="text-xs text-gray-500">
+                              {quote.carrierSelectionMethod === 'auto' 
+                                ? 'Auto-updated from cheapest quote'
+                                : quote.carrierSelectionMethod === 'manual'
+                                ? 'Selected carrier quote'
+                                : 'Carrier assigned to quote'}
+                            </p>
+                          )}
+                          {quote.pricing?.totalPrice && (!quote.pricing?.carrierCost || quote.pricing.carrierCost <= 0) && (
                             <p className="text-xs text-orange-600 flex items-center gap-1 mt-1">
                               <AlertCircle className="h-3 w-3" />
                               Carrier rates not yet collected
@@ -1991,8 +2040,8 @@ export default function AdminQuoteDetailsPage() {
                         <div>
                           <p className="font-medium text-gray-500">Margin</p>
                           <p className="text-green-600 font-semibold">
-                            {quote.pricing?.totalPrice && carrierCost > 0
-                              ? `${calculateMarginPercentage(quote.pricing.totalPrice, carrierCost)}%`
+                            {quote.pricing?.totalPrice && quote.pricing?.carrierCost && quote.pricing.carrierCost > 0
+                              ? `${calculateMarginPercentage(quote.pricing.totalPrice, quote.pricing.carrierCost)}%`
                               : "--"}
                           </p>
                         </div>
@@ -2003,8 +2052,8 @@ export default function AdminQuoteDetailsPage() {
                         <div>
                           <p className="font-medium text-gray-500">Profit</p>
                           <p className="text-green-600 font-semibold">
-                            {quote.pricing?.totalPrice && carrierCost > 0
-                              ? `$${calculateProfit(quote.pricing.totalPrice, carrierCost).toLocaleString()}`
+                            {quote.pricing?.totalPrice && quote.pricing?.carrierCost && quote.pricing.carrierCost > 0
+                              ? `$${calculateProfit(quote.pricing.totalPrice, quote.pricing.carrierCost).toLocaleString()}`
                               : "--"}
                           </p>
                         </div>
@@ -2059,7 +2108,7 @@ export default function AdminQuoteDetailsPage() {
 
                       {quote.status === "ready_for_review" && (
                         <div className="pt-4 border-t">
-                          {quote.pricing?.totalPrice && carrierCost === 0 ? (
+                          {quote.pricing?.totalPrice && (!quote.carrierCost || !quote.selectedCarrierQuoteId) ? (
                             // Manual Quote Warning
                             <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-4">
                               <div className="flex items-center gap-2 mb-2">
@@ -2586,9 +2635,9 @@ export default function AdminQuoteDetailsPage() {
                           const timeAgo = diffInHours < 1 ? 'just now' : `${diffInHours}hr ago`;
                           
                           // Determine badge type based on price ranking
-                          const allPrices = carrierQuotesHook.quotes.map(q => parseFloat(q.customerAmount));
+                          const allPrices = carrierQuotesHook.quotes.map(q => parseFloat(q.carrierAmount));
                           const minPrice = Math.min(...allPrices);
-                          const currentPrice = parseFloat(quote.customerAmount);
+                          const currentPrice = parseFloat(quote.carrierAmount);
                           const isCheapest = currentPrice === minPrice;
                           const isFastest = quote.transitDays && quote.transitDays <= Math.min(...carrierQuotesHook.quotes.map(q => q.transitDays || 999));
                           const isSelected = selectedReceivedQuote === quote.id;
@@ -2642,7 +2691,7 @@ export default function AdminQuoteDetailsPage() {
                                 <div className="text-right space-y-2">
                                   <div>
                                     <span className="text-2xl font-bold text-gray-900">
-                                      ${parseFloat(quote.customerAmount).toLocaleString()}
+                                      ${parseFloat(quote.carrierAmount).toLocaleString()}
                                     </span>
                                   </div>
                                   <div>
@@ -3934,7 +3983,7 @@ export default function AdminQuoteDetailsPage() {
                   <p className="text-sm text-gray-600">
                     This will send the quote to {quote?.customer?.name} at {quote?.customer?.email}.
                   </p>
-                  {quote?.pricing?.totalPrice && carrierCost === 0 && (
+                  {quote?.pricing?.totalPrice && (!quote?.carrierCost || !quote?.selectedCarrierQuoteId) && (
                     <div className="mt-2 p-2 bg-orange-50 border border-orange-200 rounded text-xs text-orange-700">
                       <strong>Note:</strong> This is a manual quote - carrier rates have not been sourced yet.
                     </div>

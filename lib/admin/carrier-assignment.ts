@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client"
+import { calculateMargin, calculateProfit } from "@/lib/carrier-cost"
 
 const prisma = new PrismaClient()
 
@@ -16,6 +17,69 @@ export interface AssignmentData {
 }
 
 export class CarrierAssignmentService {
+  
+  /**
+   * Update quote carrier cost data when primary carrier changes
+   */
+  private static async updateQuoteCarrierCost(
+    tx: any,
+    quoteId: number,
+    primaryCarrierQuote?: any
+  ): Promise<void> {
+    if (primaryCarrierQuote) {
+      // Get quote details including vehicles and pricing
+      const quote = await tx.quote.findUnique({
+        where: { id: quoteId },
+        include: { vehicles: true }
+      })
+
+      if (!quote) return
+
+      const carrierCost = parseFloat(primaryCarrierQuote.carrierAmount.toString())
+      const vehicleCount = quote.vehicles.length || 1
+      const carrierCostPerVehicle = Math.round(carrierCost / vehicleCount)
+
+      // Calculate margin and profit if customer pricing exists
+      let margin = null
+      let marginPercentage = null
+      let profit = null
+
+      if (quote.totalPrice) {
+        const customerPrice = parseFloat(quote.totalPrice.toString())
+        profit = calculateProfit(customerPrice, carrierCost)
+        margin = profit
+        marginPercentage = calculateMargin(customerPrice, carrierCost)
+      }
+
+      // Update quote with carrier cost data
+      await tx.quote.update({
+        where: { id: quoteId },
+        data: {
+          carrierCost: carrierCost,
+          carrierCostPerVehicle: carrierCostPerVehicle,
+          selectedCarrierQuoteId: primaryCarrierQuote.id,
+          margin: margin,
+          marginPercentage: marginPercentage,
+          profit: profit,
+          updatedAt: new Date()
+        }
+      })
+    } else {
+      // No primary carrier - clear carrier cost data
+      await tx.quote.update({
+        where: { id: quoteId },
+        data: {
+          carrierCost: null,
+          carrierCostPerVehicle: null,
+          selectedCarrierQuoteId: null,
+          margin: null,
+          marginPercentage: null,
+          profit: null,
+          updatedAt: new Date()
+        }
+      })
+    }
+  }
   
   /**
    * Validate carrier assignment before execution
@@ -239,6 +303,11 @@ export class CarrierAssignmentService {
         }
       })
 
+      // Update quote carrier cost if this is a primary assignment
+      if (assignmentData.priority === 'primary') {
+        await this.updateQuoteCarrierCost(tx, quoteId, assignedCarrier)
+      }
+
       // Update quote status when carriers are assigned
       const totalAssigned = await tx.carrierQuote.count({
         where: {
@@ -310,10 +379,14 @@ export class CarrierAssignmentService {
         })
 
         if (firstBackup) {
-          await tx.carrierQuote.update({
+          // Promote backup to primary
+          const newPrimary = await tx.carrierQuote.update({
             where: { id: firstBackup.id },
             data: { assignmentPriority: 1 }
           })
+
+          // Update quote carrier cost with new primary
+          await this.updateQuoteCarrierCost(tx, quoteId, newPrimary)
 
           // Reorder other backups
           await tx.carrierQuote.updateMany({
@@ -326,6 +399,9 @@ export class CarrierAssignmentService {
               assignmentPriority: { decrement: 1 }
             }
           })
+        } else {
+          // No carriers left - clear carrier cost data
+          await this.updateQuoteCarrierCost(tx, quoteId, null)
         }
       } else if (carrierQuote.assignmentPriority && carrierQuote.assignmentPriority > 1) {
         // Reorder backups

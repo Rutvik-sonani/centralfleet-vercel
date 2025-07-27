@@ -8,6 +8,7 @@ import {
   deleteQuote 
 } from '@/lib/admin/quotes'
 import { getQuoteById } from '@/lib/quotes'
+import { prisma } from '@/lib/prisma'
 
 export async function GET(
   request: NextRequest,
@@ -37,13 +38,24 @@ export async function GET(
     if (quote && (!quote.carrierCost || quote.carrierCost === 0)) {
       const { prisma } = await import('@/lib/prisma')
       
-      // First try to get selected carrier quote, then fallback to cheapest received quote
+      // First try to get assigned primary carrier, then selected carrier, then fallback to cheapest received quote
       let selectedCarrierQuote = await prisma.carrierQuote.findFirst({
         where: {
           quoteId: quote.id,
-          selectedForCustomer: true
+          assignedToQuote: true,
+          assignmentPriority: 1
         }
       })
+      
+      // If no assigned primary, try selected carrier quote
+      if (!selectedCarrierQuote) {
+        selectedCarrierQuote = await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            selectedForCustomer: true
+          }
+        })
+      }
       
       // If no selected quote, get the cheapest received quote
       if (!selectedCarrierQuote) {
@@ -80,6 +92,10 @@ export async function GET(
           marginPercentage = (profit / parseFloat(quote.totalPrice.toString())) * 100
         }
         
+        // Determine if carrier quote was manually selected or auto-selected
+        const isManuallySelected = cheapestCarrierQuote.reviewedAt && cheapestCarrierQuote.reviewedByAdminId
+        const isAutoSelected = !isManuallySelected && cheapestCarrierQuote.selectedForCustomer
+        
         // Update the quote object with calculated values
         quote = {
           ...quote,
@@ -88,7 +104,12 @@ export async function GET(
           selectedCarrierQuoteId: cheapestCarrierQuote.carrierQuoteId,
           margin: margin,
           marginPercentage: marginPercentage,
-          profit: profit
+          profit: profit,
+          carrierSelectionMethod: cheapestCarrierQuote.assignedToQuote ? 'assigned' : (isManuallySelected ? 'manual' : (isAutoSelected ? 'auto' : 'system')),
+          carrierSelectedBy: cheapestCarrierQuote.reviewedByAdminId ? {
+            id: cheapestCarrierQuote.reviewedByAdminId,
+            reviewedAt: cheapestCarrierQuote.reviewedAt
+          } : null
         }
       }
     }
@@ -202,8 +223,55 @@ export async function PATCH(
         )
       }
       
-      updatedQuote = await updateQuotePricing(numericId, pricing)
-      message = 'Quote pricing updated successfully'
+      // If status is also provided, update both pricing and status
+      if (status) {
+        const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'sourcing_rates', 'ready_for_review', 'carrier_assigned']
+        if (!validStatuses.includes(status)) {
+          return NextResponse.json(
+            { error: 'Invalid status' },
+            { status: 400 }
+          )
+        }
+        
+        // Update both pricing and status in a single transaction
+        updatedQuote = await prisma.quote.update({
+          where: { id: numericId },
+          data: {
+            pricePerVehicle: pricing.price_per_vehicle,
+            totalPrice: pricing.total_price,
+            validUntil: pricing.valid_until ? new Date(pricing.valid_until) : undefined,
+            status: status.toUpperCase() as any,
+            updatedAt: new Date()
+          },
+          include: {
+            user: true,
+            vehicles: true,
+            attachments: true
+          }
+        })
+        
+        // Transform the result to match expected format
+        if (updatedQuote) {
+          const { transformQuote } = await import('@/lib/quotes')
+          const transformedQuote = transformQuote(updatedQuote)
+          
+          // Add customer information for backward compatibility
+          transformedQuote.customer = {
+            id: updatedQuote.user.id,
+            first_name: updatedQuote.user.firstName,
+            last_name: updatedQuote.user.lastName,
+            email: updatedQuote.user.email,
+            company: updatedQuote.user.company
+          }
+          
+          updatedQuote = transformedQuote
+        }
+        
+        message = 'Quote pricing and status updated successfully'
+      } else {
+        updatedQuote = await updateQuotePricing(numericId, pricing)
+        message = 'Quote pricing updated successfully'
+      }
     } else if (action === 'update_route') {
       if (!route) {
         return NextResponse.json(

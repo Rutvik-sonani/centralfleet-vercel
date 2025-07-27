@@ -740,7 +740,7 @@ async function generateOrderId(): Promise<string> {
 }
 
 // Helper function to transform Prisma quote to legacy format
-function transformQuote(quote: any): Quote {
+export function transformQuote(quote: any): Quote {
   return {
     ...quote,
     quote_id: quote.quoteId,
@@ -777,6 +777,12 @@ function transformQuote(quote: any): Quote {
     margin_percentage: quote.marginPercentage?.toNumber(),
     marginPercentage: quote.marginPercentage?.toNumber(),
     profit: quote.profit?.toNumber(),
+    
+    // Carrier selection metadata
+    carrierSelectionMethod: quote.carrierSelectionMethod,
+    carrier_selection_method: quote.carrierSelectionMethod,
+    carrierSelectedBy: quote.carrierSelectedBy,
+    carrier_selected_by: quote.carrierSelectedBy,
     special_instructions: quote.specialInstructions,
     internal_notes: quote.internalNotes,
     requested_at: quote.requestedAt.toISOString(),
