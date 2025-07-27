@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo, useCallback } from "react"
+import { format } from "date-fns"
 import { useParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
 import RouteMap from "@/components/ui/route-map"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
@@ -81,7 +84,9 @@ import {
   Building,
   XCircle,
   CheckCircle2,
-  ArrowRight
+  ArrowRight,
+  Edit3,
+  CalendarIcon
 } from "lucide-react"
 
 interface Quote {
@@ -227,6 +232,64 @@ interface EmailTemplate {
   isDefault: boolean
 }
 
+interface EditQuoteData {
+  customerPrice: number
+  validUntil: Date | undefined
+}
+
+// Utility function to get status-specific quotes
+const getStatusSpecificQuotes = (
+  status: string,
+  quoteId: string,
+  quote: Quote | null,
+  carrierCost: number,
+): ReceivedQuote[] => {
+  // For new requests, return empty array
+  if (status === "new_request") {
+    return []
+  }
+
+  // Mock data based on status for demonstration
+  // In a real app, this would fetch from your API
+  const mockQuotes: ReceivedQuote[] = []
+  
+  if (status === "sourcing_rates" || status === "ready_for_review" || status === "sent_to_customer") {
+    // Return mock quotes if carrierCost > 0, indicating quotes were received
+    if (carrierCost > 0) {
+      mockQuotes.push({
+        id: `quote-${quoteId}-1`,
+        carrierId: "carrier-1",
+        carrierName: "Swift Transport",
+        quoteAmount: carrierCost,
+        transitDays: 5,
+        validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        receivedTime: "2 hours ago",
+        notes: "Standard transport service",
+        margin: quote?.pricing?.totalPrice ? quote.pricing.totalPrice - carrierCost : 0,
+        marginPercentage: quote?.pricing?.totalPrice ? ((quote.pricing.totalPrice - carrierCost) / quote.pricing.totalPrice) * 100 : 0,
+        responseTime: "2h",
+        specialTerms: "",
+        insuranceIncluded: true,
+        trackingAvailable: true,
+        estimatedDelivery: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+        attachments: [],
+        isSelected: true,
+        competitiveScore: 85,
+        recommendationReason: "Best value with reliable service",
+        estimatedDays: 5,
+        services: ["Door-to-door", "Insurance included"],
+        contactInfo: {
+          name: "John Smith",
+          phone: "(555) 123-4567",
+          email: "john@swifttransport.com"
+        }
+      })
+    }
+  }
+
+  return mockQuotes
+}
+
 export default function AdminQuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
@@ -251,6 +314,13 @@ export default function AdminQuoteDetailsPage() {
   const [showEditQuoteModal, setShowEditQuoteModal] = useState(false)
   const [editingQuote, setEditingQuote] = useState<any>(null)
   const [showMap, setShowMap] = useState(false)
+  const [showSendQuoteConfirmation, setShowSendQuoteConfirmation] = useState(false)
+  const [carrierCost, setCarrierCost] = useState<number>(0)
+  const [editQuoteData, setEditQuoteData] = useState<EditQuoteData>({
+    customerPrice: 0,
+    validUntil: undefined,
+  })
+  const [showDatePicker, setShowDatePicker] = useState(false)
   const [editQuoteForm, setEditQuoteForm] = useState({
     carrierAmount: '',
     customerAmount: '',
@@ -658,6 +728,77 @@ export default function AdminQuoteDetailsPage() {
     } finally {
       setIsSendingQuoteRequests(false)
     }
+  }
+
+  // Handler for sending quote to customer
+  const handleSendQuoteToCustomer = () => {
+    if (!quote?.pricing) {
+      return
+    }
+
+    // Show confirmation modal first
+    setShowSendQuoteConfirmation(true)
+  }
+
+  const handleConfirmSendQuote = () => {
+    // Update quote status and mark as manual quote if no carrier rates were sourced
+    if (quote) {
+      const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, carrierCost)
+      const isManualQuote = currentQuotes.length === 0 && carrierCost === 0
+
+      setQuote({
+        ...quote,
+        status: "sent_to_customer",
+        statusLabel: "Awaiting Response",
+        isManualQuote: isManualQuote,
+      })
+      
+      toast({
+        title: "Quote sent to customer",
+        description: "The quote has been successfully sent to the customer.",
+      })
+    }
+    setShowSendQuoteConfirmation(false)
+  }
+
+  // Handler for editing quote
+  const handleEditQuote = () => {
+    if (!editQuoteData.customerPrice) {
+      return
+    }
+
+    // Update quote status - when customer price is set, always move to ready_for_review
+    if (quote) {
+      const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, carrierCost)
+      // Don't auto-generate carrier cost for manual quotes
+      const actualCarrierCost = currentQuotes.length > 0 ? carrierCost : 0
+
+      // When customer price is set, always move to ready_for_review regardless of carrier cost
+      const newStatus = "ready_for_review"
+      const newStatusLabel = "Ready for Review"
+
+      setQuote({
+        ...quote,
+        status: newStatus,
+        statusLabel: newStatusLabel,
+        pricing: {
+          pricePerVehicle: editQuoteData.customerPrice,
+          totalPrice: editQuoteData.customerPrice * quote.vehicles.length,
+          validUntil: editQuoteData.validUntil?.toISOString() || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          carrierCost: actualCarrierCost,
+        },
+      })
+
+      // Update carrier cost state
+      setCarrierCost(actualCarrierCost)
+      
+      toast({
+        title: "Quote updated",
+        description: "Quote pricing has been updated successfully.",
+      })
+    }
+
+    setShowEditQuoteModal(false)
   }
 
   const handleCreateQuoteResponse = (requestId: string) => {
@@ -1770,117 +1911,231 @@ export default function AdminQuoteDetailsPage() {
                 {/* Quote Information */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center text-lg">
-                      <DollarSign className="h-5 w-5 mr-2" />
-                      Quote Information
-                    </CardTitle>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <DollarSign className="h-5 w-5 mr-2" />
+                        Quote Information
+                      </CardTitle>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowEditQuoteModal(true)}
+                        className="bg-transparent"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent>
-                    {quote.status === "new_request" ? (
-                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Clock className="h-4 w-4 text-orange-600" />
-                          <span className="text-sm font-medium text-orange-900">Ready to Begin</span>
-                        </div>
-                        <p className="text-sm text-orange-700">Use 'Rate Sourcing' tab to request carrier quotes</p>
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Customer Price</p>
+                        <p className="text-2xl font-bold text-gray-900">
+                          {quote.pricing?.totalPrice ? `$${quote.pricing.totalPrice.toLocaleString()}` : "--"}
+                          {quote.vehicles.length > 1 && quote.pricing?.pricePerVehicle && (
+                            <span className="text-sm font-normal text-gray-600 ml-2">
+                              (${quote.pricing.pricePerVehicle.toLocaleString()} per vehicle)
+                            </span>
+                          )}
+                        </p>
                       </div>
-                    ) : quote.pricing ? (
-                      <div className="space-y-4">
-                        {/* API Status Indicator for Pricing */}
-                        <div className="flex items-center gap-2 px-3 py-2 bg-green-50 border border-green-200 rounded-lg">
-                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                          <span className="text-xs text-green-700 font-medium">Live pricing from API</span>
-                        </div>
-                        
+
+                      <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>
-                          <p className="text-sm font-medium text-gray-500">Customer Price</p>
-                          <p className="text-2xl font-bold text-gray-900">
-                            ${quote.pricing.totalPrice.toLocaleString()}
+                          <p className="font-medium text-gray-500">Carrier Cost</p>
+                          <p className="text-gray-900 font-semibold">
+                            {carrierCost > 0 ? `$${carrierCost.toLocaleString()}` : "--"}
+                            {quote.vehicles.length > 1 && carrierCost > 0 && (
+                              <span className="text-xs text-gray-600 block">
+                                (${Math.round(carrierCost / quote.vehicles.length).toLocaleString()} per vehicle)
+                              </span>
+                            )}
                           </p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            ${quote.pricing.pricePerVehicle.toLocaleString()} per vehicle
-                          </p>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <p className="font-medium text-gray-500">Carrier Cost</p>
-                            <p className="text-gray-900">${quote.pricing.carrierCost.toLocaleString()}</p>
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-500">Margin</p>
-                            <p className="text-green-600 font-semibold">{quote.pricing.margin}%</p>
-                          </div>
+                          {carrierCost > 0 && <p className="text-xs text-gray-500">Auto-updated from cheapest quote</p>}
+                          {quote.pricing?.totalPrice && carrierCost === 0 && (
+                            <p className="text-xs text-orange-600 flex items-center gap-1 mt-1">
+                              <AlertCircle className="h-3 w-3" />
+                              Carrier rates not yet collected
+                            </p>
+                          )}
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-gray-500">Valid Until</p>
-                          <p className="text-sm text-gray-900">{quote.pricing.validUntil}</p>
+                          <p className="font-medium text-gray-500">Margin</p>
+                          <p className="text-green-600 font-semibold">
+                            {quote.pricing?.totalPrice && carrierCost > 0
+                              ? `${calculateMargin(quote.pricing.totalPrice, carrierCost)}%`
+                              : "--"}
+                          </p>
                         </div>
+                        <div>
+                          <p className="font-medium text-gray-500">Valid Until</p>
+                          <p className="text-gray-900">{quote.pricing?.validUntil || "--"}</p>
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-500">Profit</p>
+                          <p className="text-green-600 font-semibold">
+                            {quote.pricing?.totalPrice && carrierCost > 0
+                              ? `$${calculateProfit(quote.pricing.totalPrice, carrierCost).toLocaleString()}`
+                              : "--"}
+                          </p>
+                        </div>
+                      </div>
 
-                        {quote.status === "sent_to_customer" && (
-                          <div className="pt-4 border-t border-gray-200 space-y-2">
-                            <Button
-                              onClick={() => {
-                                toast({
-                                  title: "Quote Accepted",
-                                  description: "Quote accepted on customer's behalf. Converting to order...",
-                                })
-                              }}
-                              className="w-full bg-green-600 hover:bg-green-700"
-                            >
-                              <CheckCircle className="h-4 w-4 mr-2" />
-                              Accept Quote
-                            </Button>
-                            <Button
-                              onClick={() => {
-                                const reason = prompt("Reason for declining:")
-                                if (reason) {
-                                  toast({
-                                    title: "Quote Declined",
-                                    description: `Quote declined on customer's behalf. Reason: ${reason}`,
-                                  })
-                                }
-                              }}
-                              variant="destructive"
-                              className="w-full"
-                            >
-                              <X className="h-4 w-4 mr-2" />
-                              Decline Quote
-                            </Button>
+                      {/* Status-specific content */}
+                      {quote.status === "new_request" && (
+                        <div className="pt-4 border-t">
+                          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Clock className="h-4 w-4 text-blue-600" />
+                              <span className="text-sm font-medium text-blue-900">Ready to Begin</span>
+                            </div>
+                            <p className="text-sm text-blue-700">
+                              Set customer price and valid until date to send quote to customer.
+                            </p>
                           </div>
-                        )}
+                          {quote.pricing && (
+                            <Button
+                              className="w-full bg-blue-600 hover:bg-blue-700"
+                              onClick={handleSendQuoteToCustomer}
+                            >
+                              <Send className="h-4 w-4 mr-2" />
+                              Send Quote to Customer
+                            </Button>
+                          )}
+                        </div>
+                      )}
 
-                        {quote.status === "quote_accepted" && (
-                          <div className="pt-4 border-t border-gray-200">
-                            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
+                      {quote.status === "sourcing_rates" && (
+                        <div className="pt-4 border-t">
+                          <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Clock className="h-4 w-4 text-orange-600" />
+                              <span className="text-sm font-medium text-orange-900">Sourcing in Progress</span>
+                            </div>
+                            <p className="text-sm text-orange-700">
+                              Carrier cost will auto-update as quotes are received.
+                            </p>
+                          </div>
+                          {quote.pricing && (
+                            <Button
+                              className="w-full bg-blue-600 hover:bg-blue-700"
+                              onClick={handleSendQuoteToCustomer}
+                            >
+                              <Send className="h-4 w-4 mr-2" />
+                              Send Quote to Customer
+                            </Button>
+                          )}
+                        </div>
+                      )}
+
+                      {quote.status === "ready_for_review" && (
+                        <div className="pt-4 border-t">
+                          {quote.pricing?.totalPrice && carrierCost === 0 ? (
+                            // Manual Quote Warning
+                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-4">
                               <div className="flex items-center gap-2 mb-2">
-                                <CheckCircle className="h-4 w-4 text-green-600" />
-                                <span className="text-sm font-medium text-green-900">Quote Accepted</span>
+                                <AlertCircle className="h-4 w-4 text-orange-600" />
+                                <span className="text-sm font-medium text-orange-900">
+                                  Ready for Review - Manual Quote
+                                </span>
                               </div>
-                              <p className="text-sm text-green-700">
-                                Accepted on {quote.acceptedDate}. Ready to convert to order.
+                              <p className="text-sm text-orange-700">
+                                Rates not sourced. Check carrier costs before sending to customer.
                               </p>
                             </div>
+                          ) : (
+                            // Normal Ready for Review
+                            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <CheckCircle className="h-4 w-4 text-purple-600" />
+                                <span className="text-sm font-medium text-purple-900">Ready for Review</span>
+                              </div>
+                              <p className="text-sm text-purple-700">Quote prepared and ready to send to customer.</p>
+                            </div>
+                          )}
+                          <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={handleSendQuoteToCustomer}>
+                            <Send className="h-4 w-4 mr-2" />
+                            Send to Customer
+                          </Button>
+                        </div>
+                      )}
+
+                      {quote.status === "sent_to_customer" && (
+                        <div className="pt-4 border-t">
+                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Clock className="h-4 w-4 text-yellow-600" />
+                              <span className="text-sm font-medium text-yellow-900">Awaiting Customer Response</span>
+                            </div>
+                            <p className="text-sm text-yellow-700">
+                              Quote sent to customer. Waiting for acceptance or decline.
+                            </p>
+                          </div>
+                          <div className="space-y-2">
                             <Button
-                              onClick={() => {
-                                toast({
-                                  title: "Converting to Order",
-                                  description: "Converting quote to order...",
-                                })
-                                router.push("/admin/orders")
-                              }}
-                              className="w-full bg-blue-600 hover:bg-blue-700"
+                              className="w-full bg-green-600 hover:bg-green-700"
+                              onClick={() => setShowAcceptQuoteModal(true)}
                             >
-                              <Package className="h-4 w-4 mr-2" />
-                              Convert to Order
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Accept (Admin Override)
+                            </Button>
+                            <Button
+                              variant="outline"
+                              className="w-full border-red-300 text-red-700 hover:bg-red-50 bg-transparent"
+                              onClick={() => setShowDeclineQuoteModal(true)}
+                            >
+                              <AlertCircle className="h-4 w-4 mr-2" />
+                              Decline (Admin Override)
                             </Button>
                           </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="text-center py-4">
-                        <p className="text-sm text-gray-500">Quote amount pending</p>
-                      </div>
-                    )}
+                        </div>
+                      )}
+
+                      {quote.status === "quote_accepted" && (
+                        <div className="pt-4 border-t">
+                          <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <CheckCircle className="h-4 w-4 text-green-600" />
+                              <span className="text-sm font-medium text-green-900">Quote Accepted</span>
+                            </div>
+                            <p className="text-sm text-green-700">
+                              Customer accepted the quote on {quote.acceptedDate}
+                            </p>
+                            {quote.vehicles.length > 1 && (
+                              <p className="text-sm text-green-600 mt-1">
+                                {quote.vehicles.length} separate orders have been created (one per vehicle)
+                              </p>
+                            )}
+                          </div>
+                          <Button
+                            className="w-full bg-blue-600 hover:bg-blue-700"
+                            onClick={() => router.push(`/orders?quote=${quote.id}`)}
+                          >
+                            <Truck className="h-4 w-4 mr-2" />
+                            {quote.vehicles.length > 1 ? "View Orders" : `View Order ${quote.orderId}`}
+                          </Button>
+                        </div>
+                      )}
+
+                      {quote.status === "quote_rejected" && (
+                        <div className="pt-4 border-t">
+                          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <AlertCircle className="h-4 w-4 text-red-600" />
+                              <span className="text-sm font-medium text-red-900">Quote Declined</span>
+                            </div>
+                            <p className="text-sm text-red-700">Customer declined the quote on {quote.rejectedDate}</p>
+                            {quote.rejectionReason && (
+                              <p className="text-sm text-red-600 mt-1">Reason: {quote.rejectionReason}</p>
+                            )}
+                          </div>
+                          <Button variant="outline" className="w-full bg-transparent">
+                            <Plus className="h-4 w-4 mr-2" />
+                            Create New Quote
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
 
@@ -2161,7 +2416,7 @@ export default function AdminQuoteDetailsPage() {
                             <TableRow key={carrier.id}>
                               <TableCell>
                                 {hasBeenSent ? (
-                                  <div className="text-xs text-gray-500">Sent</div>
+                                  <div className="text-xs text-gray-500"></div>
                                 ) : (
                                   <Checkbox 
                                     checked={selectedCarriers.includes(carrier.id)}
@@ -3545,104 +3800,54 @@ export default function AdminQuoteDetailsPage() {
 
         {/* Edit Received Quote Modal */}
         <Dialog open={showEditQuoteModal} onOpenChange={setShowEditQuoteModal}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Edit Received Quote</DialogTitle>
-              <DialogDescription>
-                Edit quote details from {editingQuote?.carrier?.name || 'carrier'}
-              </DialogDescription>
+              <DialogTitle>Edit Quote Information</DialogTitle>
             </DialogHeader>
-            
-            <div className="space-y-6 py-4">
-              {/* Carrier Information - Read Only Display */}
-              {editingQuote && (
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <h3 className="font-medium text-gray-900 mb-2">Carrier Information</h3>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <Label className="text-gray-600">Carrier Name</Label>
-                      <p className="font-medium">{editingQuote.carrier.name}</p>
-                    </div>
-                    <div>
-                      <Label className="text-gray-600">Rating</Label>
-                      <p className="font-medium">{editingQuote.carrier.rating}/5</p>
-                    </div>
-                    <div>
-                      <Label className="text-gray-600">On-Time Rate</Label>
-                      <p className="font-medium">{editingQuote.carrier.onTimeRate}%</p>
-                    </div>
-                    <div>
-                      <Label className="text-gray-600">Received</Label>
-                      <p className="font-medium">{new Date(editingQuote.receivedAt).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Pricing Information */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="edit-customer-amount">Customer Amount ($)</Label>
-                  <Input
-                    id="edit-customer-amount"
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    value={editQuoteForm.customerAmount}
-                    onChange={(e) => setEditQuoteForm(prev => ({
-                      ...prev,
-                      customerAmount: e.target.value
-                    }))}
-                  />
-                </div>
-              </div>
-
-              {/* Service Details */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="edit-transit-days">Transit Days</Label>
-                  <Input
-                    id="edit-transit-days"
-                    type="number"
-                    placeholder="7"
-                    value={editQuoteForm.transitDays}
-                    onChange={(e) => setEditQuoteForm(prev => ({
-                      ...prev,
-                      transitDays: e.target.value
-                    }))}
-                  />
-                </div>
-              </div>
-
-              {/* Admin Notes */}
+            <div className="space-y-4">
               <div>
-                <Label htmlFor="edit-admin-notes">Admin Notes</Label>
-                <Textarea
-                  id="edit-admin-notes"
-                  placeholder="Add any admin notes..."
-                  value={editQuoteForm.adminNotes}
-                  onChange={(e) => setEditQuoteForm(prev => ({
-                    ...prev,
-                    adminNotes: e.target.value
-                  }))}
+                <Label htmlFor="customerPrice">Customer Price ($)</Label>
+                <Input
+                  id="customerPrice"
+                  type="number"
+                  value={editQuoteData.customerPrice || ""}
+                  onChange={(e) =>
+                    setEditQuoteData({ ...editQuoteData, customerPrice: Number.parseFloat(e.target.value) || 0 })
+                  }
+                  placeholder="Enter customer price"
                 />
               </div>
+              <div>
+                <Label htmlFor="validUntil">Valid Until</Label>
+                <Popover open={showDatePicker} onOpenChange={setShowDatePicker}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start text-left font-normal bg-transparent">
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {editQuoteData.validUntil ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={editQuoteData.validUntil}
+                      onSelect={(date) => {
+                        setEditQuoteData({ ...editQuoteData, validUntil: date })
+                        setShowDatePicker(false)
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => setShowEditQuoteModal(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleEditQuote} className="bg-blue-600 hover:bg-blue-700">
+                  Save Changes
+                </Button>
+              </div>
             </div>
-
-            <DialogFooter>
-              <Button 
-                variant="outline" 
-                onClick={() => setShowEditQuoteModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleSubmitEditQuote}
-                className="bg-blue-600 hover:bg-blue-700 text-white"
-              >
-                Update Quote
-              </Button>
-            </DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -3681,6 +3886,45 @@ export default function AdminQuoteDetailsPage() {
                 Got it
               </Button>
             </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Send Quote Confirmation Modal */}
+        <Dialog open={showSendQuoteConfirmation} onOpenChange={setShowSendQuoteConfirmation}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Send Quote to Customer</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex items-start space-x-3">
+                <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Send className="h-4 w-4 text-blue-600" />
+                </div>
+                <div className="flex-1">
+                  <h4 className="text-sm font-medium text-gray-900 mb-1">Ready to send quote</h4>
+                  <p className="text-sm text-gray-600">
+                    This will send the quote to {quote?.customer?.name} at {quote?.customer?.email}.
+                  </p>
+                  {quote?.pricing?.totalPrice && carrierCost === 0 && (
+                    <div className="mt-2 p-2 bg-orange-50 border border-orange-200 rounded text-xs text-orange-700">
+                      <strong>Note:</strong> This is a manual quote - carrier rates have not been sourced yet.
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-gray-500">
+                The customer will receive an email with the quote details and can accept or decline online.
+              </p>
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => setShowSendQuoteConfirmation(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleConfirmSendQuote} className="bg-blue-600 hover:bg-blue-700">
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Quote
+                </Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
       </div>
