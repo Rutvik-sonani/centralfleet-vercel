@@ -166,7 +166,7 @@ export const useCarrierRequests = (initialFilters: CarrierRequestFilters = {}) =
         },
         body: JSON.stringify({
           quoteId,
-          adminId,
+          sentByAdminId: adminId, // API expects sentByAdminId, not adminId
           ...config
         }),
       })

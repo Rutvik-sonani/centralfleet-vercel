@@ -250,6 +250,9 @@ export default function AdminQuoteDetailsPage() {
   const [selectedRequestForQuote, setSelectedRequestForQuote] = useState<string | null>(null)
   const [showCarrierPreferencesDialog, setShowCarrierPreferencesDialog] = useState(false)
   const [showSendRequestDialog, setShowSendRequestDialog] = useState(false)
+  const [showQuoteRequestsSuccessModal, setShowQuoteRequestsSuccessModal] = useState(false)
+  const [sentCarrierNames, setSentCarrierNames] = useState<string[]>([])
+  const [carrierRequestStatuses, setCarrierRequestStatuses] = useState<Record<string, {status: string, requestId: string, sentAt: string}>>({})
   
   // Send Request form states
   const [requestDeadline, setRequestDeadline] = useState('')
@@ -565,6 +568,77 @@ export default function AdminQuoteDetailsPage() {
     setShowFollowUpDialog(false)
   }
 
+  const handleDirectQuoteRequest = async () => {
+    if (selectedCarriers.length === 0 || isSendingQuoteRequests || !adminId) return
+    
+    setIsSendingQuoteRequests(true)
+    try {
+      // Store carrier names from API data before clearing selection
+      const currentCarrierNames = selectedCarriers.map(carrierId => {
+        const carrier = carriersHook.carriers.find(c => c.id === carrierId)
+        return carrier ? carrier.name : carrierId
+      })
+      setSentCarrierNames(currentCarrierNames)
+
+      // Create default request configuration with correct API field names
+      const requestConfig = {
+        carrierIds: selectedCarriers, // API expects carrierIds, not selectedCarriers
+        requestDeadline: new Date(Date.now() + (24 * 3600000)).toISOString(), // 24 hours from now
+        priority: 'NORMAL' as const, // API expects uppercase values
+        requestMessage: 'Standard quote request', // API expects requestMessage, not notes
+        sendByEmail: true
+      }
+
+      await carrierRequestsHook.sendRequests(quote.id, requestConfig, adminId)
+      
+      // Refresh carrier request statuses after sending
+      if (quote?.id) {
+        console.log('Refreshing carrier request statuses after sending...');
+        const response = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`);
+        const data = await response.json();
+        
+        console.log('Post-send API response:', data);
+        
+        if (data.success && data.data.requests) {
+          const statusMap: Record<string, {status: string, requestId: string, sentAt: string}> = {};
+          data.data.requests.forEach((request: any) => {
+            statusMap[request.carrier.id] = {
+              status: request.status,
+              requestId: request.requestId,
+              sentAt: request.sentAt
+            };
+          });
+          console.log('Setting updated carrier request statuses:', statusMap);
+          console.log('Carrier IDs in status map:', Object.keys(statusMap));
+          setCarrierRequestStatuses(statusMap);
+          
+          // Force a small delay to ensure state updates
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // Also refresh the carriers list to ensure UI updates
+          carriersHook.refresh();
+        } else {
+          console.log('No carrier requests found in post-send refresh');
+        }
+      } else {
+        console.log('Cannot refresh carrier statuses - quote.id not available');
+      }
+      
+      // Show success modal and clear selection
+      setSelectedCarriers([])
+      setShowQuoteRequestsSuccessModal(true)
+      
+    } catch (error) {
+      console.error('Error sending quote requests:', error)
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to send quote requests. Please try again.' 
+      })
+    } finally {
+      setIsSendingQuoteRequests(false)
+    }
+  }
+
   const handleCreateQuoteResponse = (requestId: string) => {
     setSelectedRequestForQuote(requestId)
     setShowCreateQuoteResponseModal(true)
@@ -806,6 +880,47 @@ export default function AdminQuoteDetailsPage() {
 
     fetchQuote();
   }, [quoteId, retryCount]);
+
+  // Fetch carrier request statuses for this quote
+  useEffect(() => {
+    const fetchCarrierRequestStatuses = async () => {
+      if (!quote?.id || isLoading) {
+        console.log('Skipping carrier request status fetch - quote not ready:', { 
+          hasQuote: !!quote, 
+          quoteId: quote?.id, 
+          isLoading 
+        });
+        return;
+      }
+      
+      try {
+        console.log('Fetching carrier request statuses for quote:', quote.id);
+        const response = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`);
+        const data = await response.json();
+        
+        console.log('Carrier request statuses response:', data);
+        
+        if (data.success && data.data.requests) {
+          const statusMap: Record<string, {status: string, requestId: string, sentAt: string}> = {};
+          data.data.requests.forEach((request: any) => {
+            statusMap[request.carrier.id] = {
+              status: request.status,
+              requestId: request.requestId,
+              sentAt: request.sentAt
+            };
+          });
+          console.log('Setting carrier request statuses:', statusMap);
+          setCarrierRequestStatuses(statusMap);
+        } else {
+          console.log('No carrier requests found or API error');
+        }
+      } catch (error) {
+        console.error('Error fetching carrier request statuses:', error);
+      }
+    };
+
+    fetchCarrierRequestStatuses();
+  }, [quote?.id, isLoading]); // Run when quote loads and loading completes
 
   // Clear errors when quote loads successfully
   useEffect(() => {
@@ -1847,28 +1962,104 @@ export default function AdminQuoteDetailsPage() {
                 </div>
 
                 {/* Search Bar */}
-                <div className="relative mb-4">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-                  <Input
-                    placeholder="Search carriers..."
-                    className="pl-10"
-                  />
+                <div className="flex">
+                  <div className="relative mb-4 flex-grow">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Input
+                      placeholder="Search carriers..."
+                      className="pl-10"
+                      value={carrierSearchTerm}
+                      onChange={(e) => {
+                        setCarrierSearchTerm(e.target.value)
+                        carriersHook.searchCarriers(e.target.value)
+                      }}
+                    />
+                  </div>
+
+                  {/* Performance Rate Dropdown */}
+                  <div className="flex items-center justify-end gap-2 mb-4 ml-2">
+                    <Select 
+                      defaultValue="rating" 
+                      onValueChange={(value) => {
+                        if (value === 'performance') {
+                          carriersHook.sortCarriers('performance_score', 'desc')
+                        } else if (value === 'response') {
+                          carriersHook.sortCarriers('avg_response_time', 'asc')
+                        } else if (value === 'name') {
+                          carriersHook.sortCarriers('name', 'asc')
+                        } else if (value === 'rating') {
+                          carriersHook.sortCarriers('rating', 'desc')
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="rating">Rating</SelectItem>
+                        <SelectItem value="performance">Performance Score</SelectItem>
+                        <SelectItem value="response">Response Time</SelectItem>
+                        <SelectItem value="name">Name</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
-                {/* Performance Rate Dropdown */}
-                <div className="flex items-center justify-end gap-2 mb-4">
-                  <span className="text-sm text-gray-600">Performance Rate</span>
-                  <Select defaultValue="all">
-                    <SelectTrigger className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All</SelectItem>
-                      <SelectItem value="90-plus">90%+</SelectItem>
-                      <SelectItem value="80-plus">80%+</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+                {/* Selected Carriers Action Bar */}
+                {selectedCarriers.length > 0 && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-medium text-blue-900">
+                          {selectedCarriers.length} carrier{selectedCarriers.length !== 1 ? 's' : ''} selected
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Button 
+                          onClick={handleDirectQuoteRequest}
+                          disabled={isSendingQuoteRequests}
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
+                        >
+                          {isSendingQuoteRequests ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 mr-2 border-b-2 border-white"></div>
+                              Sending...
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-4 w-4 mr-2" />
+                              Request Quotes
+                            </>
+                          )}
+                        </Button>
+                        <Button 
+                          onClick={() => setSelectedCarriers([])}
+                          variant="outline"
+                          className="text-gray-600 hover:text-gray-800"
+                        >
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Request Status Summary */}
+                {Object.keys(carrierRequestStatuses).length > 0 && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-medium text-green-900">
+                          {Object.keys(carrierRequestStatuses).length} carrier{Object.keys(carrierRequestStatuses).length !== 1 ? 's' : ''} sent quote requests
+                        </span>
+                        <span className="text-sm text-green-700">
+                          • {Object.values(carrierRequestStatuses).filter(s => s.status === 'sent').length} pending
+                          • {Object.values(carrierRequestStatuses).filter(s => s.status === 'responded').length} responded
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Carrier Table */}
                 <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
@@ -1876,7 +2067,22 @@ export default function AdminQuoteDetailsPage() {
                     <TableHeader>
                       <TableRow className="bg-gray-50">
                         <TableHead className="w-12">
-                          <Checkbox />
+                          <Checkbox 
+                            checked={
+                              carriersHook.carriers.length > 0 && 
+                              carriersHook.carriers.filter(c => !carrierRequestStatuses[c.id]).length > 0 &&
+                              selectedCarriers.length === carriersHook.carriers.filter(c => !carrierRequestStatuses[c.id]).length
+                            }
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                // Only select carriers that haven't been sent requests
+                                const availableCarriers = carriersHook.carriers.filter(c => !carrierRequestStatuses[c.id])
+                                setSelectedCarriers(availableCarriers.map(carrier => carrier.id))
+                              } else {
+                                setSelectedCarriers([])
+                              }
+                            }}
+                          />
                         </TableHead>
                         <TableHead className="font-semibold text-gray-900">CARRIER</TableHead>
                         <TableHead className="font-semibold text-gray-900">PERFORMANCE</TableHead>
@@ -1887,288 +2093,192 @@ export default function AdminQuoteDetailsPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {/* Elite Vehicle Logistics */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-2">
-                              <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                              <span className="font-medium">Elite Vehicle Logistics</span>
-                              <Badge className="bg-yellow-100 text-yellow-800 text-xs">REC</Badge>
+                      {/* Debug: Log current state */}
+                      {console.log('Current carrierRequestStatuses:', carrierRequestStatuses)}
+                      {console.log('Current carriers:', carriersHook.carriers.map(c => ({ id: c.id, name: c.name })))}
+                      
+                      {carriersHook.loading ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8">
+                            <div className="flex items-center justify-center">
+                              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                              <span className="ml-2 text-gray-600">Loading carriers...</span>
                             </div>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-123456</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-11/12 h-2 bg-green-500 rounded-full"></div>
+                          </TableCell>
+                        </TableRow>
+                      ) : carriersHook.error ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8">
+                            <div className="text-red-600">
+                              <AlertCircle className="h-6 w-6 mx-auto mb-2" />
+                              Error loading carriers: {carriersHook.error}
                             </div>
-                            <span className="text-sm font-medium text-green-700">99%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">87 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">1.5 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="text-sm font-medium">$2,100</div>
-                            <div className="text-xs text-gray-500">Dec 28, 2024</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-orange-100 text-orange-800">Sent</Badge>
-                          <div className="text-xs text-gray-500 mt-1">Just now</div>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" variant="outline" className="text-blue-600">
-                            <Star className="h-3 w-3 mr-1" />
-                            Follow Up
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                            <Button 
+                              onClick={() => carriersHook.refresh()} 
+                              variant="outline" 
+                              size="sm" 
+                              className="mt-2"
+                            >
+                              <RefreshCw className="h-4 w-4 mr-2" />
+                              Retry
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ) : carriersHook.carriers.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={7} className="text-center py-8">
+                            <div className="text-gray-500">
+                              <Building className="h-8 w-8 mx-auto mb-2" />
+                              No carriers found
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        carriersHook.carriers.map((carrier) => {
+                          // Helper function to get performance color
+                          const getPerformanceColor = (score: number) => {
+                            if (score >= 95) return { bg: 'bg-green-500', text: 'text-green-700' }
+                            if (score >= 85) return { bg: 'bg-yellow-500', text: 'text-yellow-700' }
+                            return { bg: 'bg-orange-500', text: 'text-orange-700' }
+                          }
 
-                      {/* Premium Transport Co. */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-2">
-                              <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                              <span className="font-medium">Premium Transport Co.</span>
-                              <Badge className="bg-yellow-100 text-yellow-800 text-xs">REC</Badge>
-                            </div>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-789012</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-11/12 h-2 bg-green-500 rounded-full"></div>
-                            </div>
-                            <span className="text-sm font-medium text-green-700">96%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">245 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">2.5 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="text-sm font-medium">$1,850</div>
-                            <div className="text-xs text-gray-500">Dec 15, 2024</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-orange-100 text-orange-800">Sent</Badge>
-                          <div className="text-xs text-gray-500 mt-1">Just now</div>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" variant="outline" className="text-blue-600">
-                            <Star className="h-3 w-3 mr-1" />
-                            Follow Up
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                          // Helper function to format response time
+                          const formatResponseTime = (minutes: number) => {
+                            const hours = Math.floor(minutes / 60)
+                            const mins = minutes % 60
+                            if (hours > 0) {
+                              return `${hours}.${Math.round(mins / 6)} hours`
+                            }
+                            return `${minutes} min`
+                          }
 
-                      {/* National Auto Movers */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-2">
-                              <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                              <span className="font-medium">National Auto Movers</span>
-                            </div>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-314567</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-11/12 h-2 bg-green-500 rounded-full"></div>
-                            </div>
-                            <span className="text-sm font-medium text-green-700">91%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">156 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">3.5 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm text-gray-500">No history</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-gray-100 text-gray-800">Not Contacted</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
-                            Request Quote
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Reliable Carriers Inc. */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-2">
-                              <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                              <span className="font-medium">Reliable Carriers Inc.</span>
-                              <Badge className="bg-yellow-100 text-yellow-800 text-xs">REC</Badge>
-                            </div>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-934678</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-11/12 h-2 bg-green-500 rounded-full"></div>
-                            </div>
-                            <span className="text-sm font-medium text-green-700">98%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">145 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">3.2 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm text-gray-500">No history</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-gray-100 text-gray-800">Not Contacted</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
-                            Request Quote
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Cross Country Logistics */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <span className="font-medium">Cross Country Logistics</span>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-901234</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-10/12 h-2 bg-orange-500 rounded-full"></div>
-                            </div>
-                            <span className="text-sm font-medium text-orange-700">84%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">180 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">1.8 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="text-sm font-medium">$1,750</div>
-                            <div className="text-xs text-gray-500">Jan 5, 2025</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-gray-100 text-gray-800">Not Contacted</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
-                            Request Quote
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Express Vehicle Solutions */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <span className="font-medium">Express Vehicle Solutions</span>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-678901</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-11/12 h-2 bg-green-500 rounded-full"></div>
-                            </div>
-                            <span className="text-sm font-medium text-green-700">93%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">167 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">2.8 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="text-sm text-gray-500">No history</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-gray-100 text-gray-800">Not Contacted</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
-                            Request Quote
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Swift Auto Transport */}
-                      <TableRow>
-                        <TableCell>
-                          <Checkbox />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <span className="font-medium">Swift Auto Transport</span>
-                          </div>
-                          <div className="text-sm text-gray-500">DOT-567890</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-12 h-2 bg-gray-200 rounded-full">
-                              <div className="w-11/12 h-2 bg-green-500 rounded-full"></div>
-                            </div>
-                            <span className="text-sm font-medium text-green-700">92%</span>
-                          </div>
-                          <div className="text-xs text-gray-500">288 loads</div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm">4.1 hours</span>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <div className="text-sm font-medium">$1,950</div>
-                            <div className="text-xs text-gray-500">Nov 23, 2024</div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge className="bg-gray-100 text-gray-800">Not Contacted</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
-                            Request Quote
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                          const performanceColor = getPerformanceColor(carrier.performanceScore)
+                          const requestStatus = carrierRequestStatuses[carrier.id]
+                          const hasBeenSent = !!requestStatus
+                          
+                          // Debug logging
+                          if (carrier.id === 'CAR-1753118701484' || carrier.id === 'CAR-1753106881471') {
+                            console.log(`Carrier ${carrier.name} (${carrier.id}):`, {
+                              requestStatus,
+                              hasBeenSent,
+                              allStatuses: Object.keys(carrierRequestStatuses)
+                            });
+                          }
+                          
+                          return (
+                            <TableRow key={carrier.id}>
+                              <TableCell>
+                                {hasBeenSent ? (
+                                  <div className="text-xs text-gray-500">Sent</div>
+                                ) : (
+                                  <Checkbox 
+                                    checked={selectedCarriers.includes(carrier.id)}
+                                    onCheckedChange={() => handleCarrierSelection(carrier.id)}
+                                  />
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-3">
+                                  <div className="flex items-center gap-2">
+                                    {carrier.preferred && (
+                                      <Star className="h-4 w-4 text-yellow-500 fill-current" />
+                                    )}
+                                    <span className="font-medium">{carrier.name}</span>
+                                    {carrier.preferred && (
+                                      <Badge className="bg-yellow-100 text-yellow-800 text-xs">PREF</Badge>
+                                    )}
+                                    {carrier.verified && (
+                                      <Badge className="bg-green-100 text-green-800 text-xs">VER</Badge>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="text-sm text-gray-500">DOT-{carrier.dot_number}</div>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-2">
+                                  <div className="w-12 h-2 bg-gray-200 rounded-full">
+                                    <div 
+                                      className={`h-2 ${performanceColor.bg} rounded-full`}
+                                      style={{ width: `${Math.min(carrier.performanceScore, 100)}%` }}
+                                    ></div>
+                                  </div>
+                                  <span className={`text-sm font-medium ${performanceColor.text}`}>
+                                    {carrier.performanceScore}%
+                                  </span>
+                                </div>
+                                <div className="text-xs text-gray-500">{carrier.totalLoads} loads</div>
+                              </TableCell>
+                              <TableCell>
+                                <span className="text-sm">
+                                  {formatResponseTime(carrier.avgResponseTime)}
+                                </span>
+                              </TableCell>
+                              <TableCell>
+                                <div className="text-sm text-gray-500">No recent history</div>
+                              </TableCell>
+                              <TableCell>
+                                {hasBeenSent ? (
+                                  <div className="space-y-1">
+                                    <Badge className={
+                                      requestStatus.status === 'sent' ? "bg-blue-100 text-blue-800" :
+                                      requestStatus.status === 'pending' ? "bg-yellow-100 text-yellow-800" :
+                                      requestStatus.status === 'responded' ? "bg-green-100 text-green-800" :
+                                      "bg-gray-100 text-gray-800"
+                                    }>
+                                      {requestStatus.status === 'sent' ? 'Quote Sent' :
+                                       requestStatus.status === 'pending' ? 'Pending Response' :
+                                       requestStatus.status === 'responded' ? 'Response Received' :
+                                       requestStatus.status}
+                                    </Badge>
+                                    <div className="text-xs text-gray-500">
+                                      {requestStatus.requestId}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <Badge className="bg-gray-100 text-gray-800">
+                                    {carrier.status === 'active' ? 'Available' : carrier.status}
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {hasBeenSent ? (
+                                  <div className="flex gap-1">
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      className="text-xs px-2 py-1 h-auto"
+                                      onClick={() => {
+                                        setSelectedRequestForQuote(requestStatus.requestId)
+                                        setShowFollowUpDialog(true)
+                                      }}
+                                    >
+                                      Follow Up
+                                    </Button>
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      className="text-xs px-2 py-1 h-auto"
+                                      onClick={() => {
+                                        window.open(`mailto:${carrier.contacts?.[0]?.email}?subject=Quote Request Follow-up - ${quote.quoteId}`, '_blank')
+                                      }}
+                                    >
+                                      Email
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <Button 
+                                    size="sm" 
+                                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                                    onClick={() => handleCarrierSelection(carrier.id)}
+                                  >
+                                    Select
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })
+                      )}
                     </TableBody>
                   </Table>
                 </div>
@@ -3345,6 +3455,44 @@ export default function AdminQuoteDetailsPage() {
                     Send to Received Quotes
                   </>
                 )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Quote Requests Success Modal */}
+        <Dialog open={showQuoteRequestsSuccessModal} onOpenChange={setShowQuoteRequestsSuccessModal}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <CheckCircle className="h-5 w-5 text-green-600" />
+                Quote Requests Sent
+              </DialogTitle>
+            </DialogHeader>
+            <div className="py-4">
+              <p className="text-gray-600 mb-4">
+                Quote requests have been sent to {sentCarrierNames.length} carrier{sentCarrierNames.length !== 1 ? 's' : ''}:
+              </p>
+              <div className="bg-gray-50 rounded-lg p-3 mb-4">
+                <ul className="space-y-1">
+                  {sentCarrierNames.map((carrierName, index) => (
+                    <li key={index} className="flex items-center text-sm text-gray-700">
+                      <span className="w-2 h-2 bg-blue-600 rounded-full mr-3"></span>
+                      {carrierName}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <p className="text-sm text-gray-500">
+                You'll be notified when carriers respond with their quotes.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button 
+                onClick={() => setShowQuoteRequestsSuccessModal(false)}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                Got it
               </Button>
             </DialogFooter>
           </DialogContent>
