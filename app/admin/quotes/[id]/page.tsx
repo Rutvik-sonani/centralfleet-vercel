@@ -358,6 +358,21 @@ export default function AdminQuoteDetailsPage() {
   const [sentCarrierNames, setSentCarrierNames] = useState<string[]>([])
   const [carrierRequestStatuses, setCarrierRequestStatuses] = useState<Record<string, {status: string, requestId: string, sentAt: string}>>({})
   
+  // Accept/Decline Quote Modal States
+  const [showAcceptQuoteModal, setShowAcceptQuoteModal] = useState(false)
+  const [showDeclineQuoteModal, setShowDeclineQuoteModal] = useState(false)
+  const [acceptQuoteData, setAcceptQuoteData] = useState({
+    notifyEmail: true,
+    notifySMS: false,
+    scheduleFollowUp: false
+  })
+  const [declineQuoteData, setDeclineQuoteData] = useState({
+    reason: '',
+    notes: '',
+    notifyEmail: true,
+    offerReQuote: false
+  })
+  
   // Send Request form states
   const [requestDeadline, setRequestDeadline] = useState('')
   const [requestPriority, setRequestPriority] = useState<'standard' | 'urgent' | 'rush'>('standard')
@@ -1174,6 +1189,144 @@ export default function AdminQuoteDetailsPage() {
     }
   }
 
+  // Accept Quote Handler
+  const handleConfirmAcceptQuote = async () => {
+    if (!quote) return
+
+    try {
+      const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status: 'quote_accepted',
+          acceptanceData: {
+            notifyEmail: acceptQuoteData.notifyEmail,
+            notifySMS: acceptQuoteData.notifySMS,
+            scheduleFollowUp: acceptQuoteData.scheduleFollowUp,
+            acceptedBy: 'admin',
+            acceptedAt: new Date().toISOString()
+          }
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to accept quote')
+      }
+
+      const result = await response.json()
+
+      // Update local state
+      if (result.quote) {
+        setQuote(result.quote)
+      } else {
+        setQuote({
+          ...quote,
+          status: "quote_accepted",
+          statusLabel: "Quote Accepted",
+          acceptedDate: new Date().toISOString()
+        })
+      }
+
+      toast({
+        title: "Quote accepted",
+        description: "The quote has been successfully accepted.",
+      })
+
+      // Close modal and reset form
+      setShowAcceptQuoteModal(false)
+      setAcceptQuoteData({
+        notifyEmail: true,
+        notifySMS: false,
+        scheduleFollowUp: false
+      })
+
+    } catch (error) {
+      console.error('Error accepting quote:', error)
+      toast({
+        title: "Error",
+        description: "Failed to accept quote. Please try again.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  // Decline Quote Handler
+  const handleConfirmDeclineQuote = async () => {
+    if (!quote) return
+
+    if (!declineQuoteData.reason) {
+      toast({
+        title: "Validation Error",
+        description: "Please select a reason for declining the quote.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status: 'quote_rejected',
+          rejectionData: {
+            reason: declineQuoteData.reason,
+            notes: declineQuoteData.notes,
+            notifyEmail: declineQuoteData.notifyEmail,
+            offerReQuote: declineQuoteData.offerReQuote,
+            declinedBy: 'admin',
+            declinedAt: new Date().toISOString()
+          }
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to decline quote')
+      }
+
+      const result = await response.json()
+
+      // Update local state
+      if (result.quote) {
+        setQuote(result.quote)
+      } else {
+        setQuote({
+          ...quote,
+          status: "quote_rejected",
+          statusLabel: "Quote Declined",
+          rejectedDate: new Date().toISOString(),
+          rejectionReason: declineQuoteData.reason
+        })
+      }
+
+      toast({
+        title: "Quote declined",
+        description: "The quote has been successfully declined.",
+      })
+
+      // Close modal and reset form
+      setShowDeclineQuoteModal(false)
+      setDeclineQuoteData({
+        reason: '',
+        notes: '',
+        notifyEmail: true,
+        offerReQuote: false
+      })
+
+    } catch (error) {
+      console.error('Error declining quote:', error)
+      toast({
+        title: "Error",
+        description: "Failed to decline quote. Please try again.",
+        variant: "destructive",
+      })
+    }
+  }
+
   // Enhanced API integration with proper data transformation and error handling
   useEffect(() => {
     const fetchQuote = async () => {
@@ -1529,6 +1682,23 @@ export default function AdminQuoteDetailsPage() {
     }
     // Return 0 instead of fallback calculation - let the API handle carrier cost calculation
     return 0;
+  };
+
+  // Get selected carrier name for display purposes
+  const getSelectedCarrierName = (): string => {
+    if (!quote?.selectedCarrierQuoteId) return "No carrier selected";
+    
+    // Try to find from carrier quotes
+    const selectedQuote = carrierQuotesHook.data?.carrierQuotes?.find(
+      q => q.id === quote.selectedCarrierQuoteId
+    );
+    if (selectedQuote) return selectedQuote.carrierName;
+    
+    // Try to find from assigned carriers
+    const assignedCarrier = carrierQuotesHook.assignedCarriers?.primary;
+    if (assignedCarrier) return assignedCarrier.carrierName;
+    
+    return "Selected carrier";
   };
 
   // UI utility functions for margin and profit calculations
@@ -4292,6 +4462,168 @@ export default function AdminQuoteDetailsPage() {
                 <Button onClick={handleConfirmSendQuote} className="bg-blue-600 hover:bg-blue-700">
                   <Send className="h-4 w-4 mr-2" />
                   Send Quote
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Accept Quote Modal */}
+        <Dialog open={showAcceptQuoteModal} onOpenChange={setShowAcceptQuoteModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Accept Quote (Admin Override)</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <h4 className="font-medium text-green-900 mb-2">Quote Details</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-green-700">Quote Amount:</span>
+                    <span className="text-green-900 font-medium">${quote?.pricing?.totalPrice?.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-green-700">Carrier:</span>
+                    <span className="text-green-900 font-medium">{getSelectedCarrierName()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-green-700">Margin:</span>
+                    <span className="text-green-900 font-medium">
+                      {quote?.pricing?.totalPrice && carrierCost > 0
+                        ? `${calculateMarginPercentage(quote.pricing.totalPrice, carrierCost)}%`
+                        : "Manual Quote"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="notifyEmail"
+                    checked={acceptQuoteData.notifyEmail}
+                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, notifyEmail: e.target.checked })}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor="notifyEmail" className="text-sm">
+                    Send confirmation email to customer
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="notifySMS"
+                    checked={acceptQuoteData.notifySMS}
+                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, notifySMS: e.target.checked })}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor="notifySMS" className="text-sm">
+                    Send SMS notification
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="scheduleFollowUp"
+                    checked={acceptQuoteData.scheduleFollowUp}
+                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, scheduleFollowUp: e.target.checked })}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor="scheduleFollowUp" className="text-sm">
+                    Schedule follow-up call
+                  </Label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => setShowAcceptQuoteModal(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleConfirmAcceptQuote} className="bg-green-600 hover:bg-green-700">
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Accept Quote
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Decline Quote Modal */}
+        <Dialog open={showDeclineQuoteModal} onOpenChange={setShowDeclineQuoteModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Decline Quote (Admin Override)</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="declineReason">Reason for Decline</Label>
+                <Select
+                  value={declineQuoteData.reason}
+                  onValueChange={(value) => setDeclineQuoteData({ ...declineQuoteData, reason: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select reason..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="price_too_high">Price too high</SelectItem>
+                    <SelectItem value="timeline_too_long">Timeline too long</SelectItem>
+                    <SelectItem value="found_alternative">Found alternative carrier</SelectItem>
+                    <SelectItem value="customer_cancelled">Customer cancelled</SelectItem>
+                    <SelectItem value="admin_override">Admin override</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="declineNotes">Additional Notes</Label>
+                <Textarea
+                  id="declineNotes"
+                  value={declineQuoteData.notes}
+                  onChange={(e) => setDeclineQuoteData({ ...declineQuoteData, notes: e.target.value })}
+                  placeholder="Add any additional notes..."
+                  rows={3}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="declineNotifyEmail"
+                    checked={declineQuoteData.notifyEmail}
+                    onChange={(e) => setDeclineQuoteData({ ...declineQuoteData, notifyEmail: e.target.checked })}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor="declineNotifyEmail" className="text-sm">
+                    Send notification email to customer
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="offerReQuote"
+                    checked={declineQuoteData.offerReQuote}
+                    onChange={(e) => setDeclineQuoteData({ ...declineQuoteData, offerReQuote: e.target.checked })}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor="offerReQuote" className="text-sm">
+                    Offer to re-quote with different parameters
+                  </Label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => setShowDeclineQuoteModal(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleConfirmDeclineQuote}
+                  className="bg-red-600 hover:bg-red-700 text-white border-red-600"
+                >
+                  <AlertCircle className="h-4 w-4 mr-2" />
+                  Decline Quote
                 </Button>
               </div>
             </div>

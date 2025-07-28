@@ -166,7 +166,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles } = data
+    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData } = data
     
     let updatedQuote = null
     let message = 'Quote updated successfully'
@@ -175,7 +175,7 @@ export async function PATCH(
     if (!action && status) {
       console.log('Admin route: Processing quote acceptance:', { id, numericId, status })
       
-      const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'quote_accepted', 'quote_rejected']
       if (!validStatuses.includes(status)) {
         return NextResponse.json(
           { error: 'Invalid status' },
@@ -184,12 +184,49 @@ export async function PATCH(
       }
       
       try {
+        // Handle custom quote statuses with metadata
+        let processedStatus = status
+        let processedAdminNotes = admin_notes || ''
+        
+        if (status === 'quote_accepted' && acceptanceData) {
+          // Process acceptance data and convert to standard status
+          processedStatus = 'accepted'
+          const acceptanceMetadata = {
+            type: 'acceptance',
+            data: acceptanceData,
+            processedAt: new Date().toISOString()
+          }
+          processedAdminNotes = `${processedAdminNotes}\n\nAcceptance Details: ${JSON.stringify(acceptanceMetadata, null, 2)}`.trim()
+          message = 'Quote accepted successfully'
+        } else if (status === 'quote_rejected' && rejectionData) {
+          // Process rejection data and convert to standard status
+          processedStatus = 'rejected'
+          const rejectionMetadata = {
+            type: 'rejection',
+            data: rejectionData,
+            processedAt: new Date().toISOString()
+          }
+          processedAdminNotes = `${processedAdminNotes}\n\nRejection Details: ${JSON.stringify(rejectionMetadata, null, 2)}`.trim()
+          message = 'Quote rejected successfully'
+        }
+        
         // Use the main quotes lib function which creates orders for accepted quotes
         const { updateQuoteStatus: mainUpdateQuoteStatus } = await import('@/lib/quotes')
-        console.log('Admin route: Calling updateQuoteStatus with:', { numericId, status, pricing })
-        updatedQuote = await mainUpdateQuoteStatus(numericId, status, pricing)
+        console.log('Admin route: Calling updateQuoteStatus with:', { numericId, status: processedStatus, pricing })
+        updatedQuote = await mainUpdateQuoteStatus(numericId, processedStatus, pricing)
         console.log('Admin route: updateQuoteStatus result:', updatedQuote ? 'success' : 'failed')
-        message = 'Quote status updated successfully'
+        
+        // If we have processed metadata, update the admin notes
+        if (processedAdminNotes && processedAdminNotes !== (admin_notes || '')) {
+          try {
+            await prisma.quote.update({
+              where: { id: numericId },
+              data: { adminNotes: processedAdminNotes }
+            })
+          } catch (notesError) {
+            console.warn('Failed to update admin notes:', notesError)
+          }
+        }
       } catch (error) {
         console.error('Admin route: Error in updateQuoteStatus:', error)
         return NextResponse.json(
@@ -205,7 +242,7 @@ export async function PATCH(
         )
       }
       
-      const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'quote_accepted', 'quote_rejected']
       if (!validStatuses.includes(status)) {
         return NextResponse.json(
           { error: 'Invalid status' },
