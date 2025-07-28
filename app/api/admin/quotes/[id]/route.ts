@@ -101,7 +101,7 @@ export async function GET(
           ...quote,
           carrierCost: carrierCost,
           carrierCostPerVehicle: carrierCostPerVehicle,
-          selectedCarrierQuoteId: cheapestCarrierQuote.carrierQuoteId,
+          selectedCarrierQuoteId: cheapestCarrierQuote.id,
           margin: margin,
           marginPercentage: marginPercentage,
           profit: profit,

@@ -1422,6 +1422,8 @@ export default function AdminQuoteDetailsPage() {
           margin: calculateMargin(apiQuote) || 0,
           carrierCost: calculateCarrierCost(apiQuote) || 0
         },
+        carrierCost: calculateCarrierCost(apiQuote) || 0,
+        selectedCarrierQuoteId: apiQuote.selectedCarrierQuoteId || apiQuote.selected_carrier_quote_id,
         status: mapApiStatusToInterface(apiQuote.status) || 'new_request',
         statusLabel: getStatusLabel(apiQuote.status) || 'New Request',
         requestDate: formatDate(apiQuote.created_at) || new Date().toISOString().split('T')[0],
