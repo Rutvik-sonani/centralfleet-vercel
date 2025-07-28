@@ -41,8 +41,21 @@ import {
   AlertCircle,
   Edit3,
   StarIcon,
+  Info,
 } from "lucide-react"
 import { format } from "date-fns"
+import { cn } from "@/lib/utils"
+
+// Enhanced timeline utilities
+import {
+  getStepStyles,
+  getConnectorStyles,
+  getStepTextStyles,
+  formatMetricsText,
+  getWarningMessage,
+  calculateProgress,
+  type Step as TimelineStep,
+} from "./timeline-utilities"
 
 interface Quote {
   id: string
@@ -1597,87 +1610,149 @@ Central Fleet Team`,
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Left Column - Main Content */}
               <div className="lg:col-span-2 space-y-6">
-                {/* Progress Timeline */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Quote Progress</CardTitle>
+                {/* Enhanced Progress Timeline */}
+                <Card className="shadow-sm hover:shadow-md transition-shadow duration-200">
+                  <CardHeader className="pb-4">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-xl font-semibold text-gray-900">
+                        Quote Progress
+                      </CardTitle>
+                      <div className="flex items-center space-x-3">
+                        {(() => {
+                          const progress = calculateProgress(getProgressSteps(quote.status, carrierCost, quote));
+                          return (
+                            <>
+                              <span className="text-sm text-gray-600 font-medium">
+                                {progress.completed} of {progress.total}
+                              </span>
+                              <div className="w-20 bg-gray-200 rounded-full h-2">
+                                <div 
+                                  className="bg-blue-600 h-2 rounded-full transition-all duration-500 ease-out"
+                                  style={{ width: `${progress.percentage}%` }}
+                                />
+                              </div>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
                   </CardHeader>
+                  
                   <CardContent>
-                    <div className="space-y-4">
-                      {getProgressSteps(quote.status, carrierCost, quote).map((step, index, steps) => (
-                        <div key={step.id} className="flex items-start">
-                          <div className="flex flex-col items-center mr-4">
-                            <div
-                              className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-                                step.warning
-                                  ? "bg-orange-100 border-orange-400 text-orange-600"
-                                  : step.completed
-                                    ? step.current
-                                      ? "bg-blue-600 border-blue-600 text-white"
-                                      : "bg-green-600 border-green-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-400"
-                              }`}
-                            >
-                              {step.warning ? (
-                                <AlertCircle className="h-4 w-4" />
-                              ) : step.completed ? (
-                                <CheckCircle className="h-4 w-4" />
-                              ) : (
-                                <Clock className="h-4 w-4" />
+                    <div 
+                      className="space-y-6"
+                      role="list"
+                      aria-label="Quote progress timeline"
+                    >
+                      {getProgressSteps(quote.status, carrierCost, quote).map((step, index, array) => {
+                        const isLast = index === array.length - 1;
+                        const nextStep = array[index + 1];
+
+                        return (
+                          <div key={step.id} className="flex items-start group" role="listitem">
+                            {/* Step Icon and Connector */}
+                            <div className="flex flex-col items-center mr-5">
+                              <button
+                                className={getStepStyles(step)}
+                                aria-label={`${step.label} - ${step.completed ? 'completed' : step.current ? 'current' : 'pending'}`}
+                                tabIndex={0}
+                              >
+                                {step.warning ? (
+                                  <AlertCircle className="h-5 w-5" />
+                                ) : step.completed ? (
+                                  <CheckCircle className="h-5 w-5" />
+                                ) : (
+                                  <Clock className="h-5 w-5" />
+                                )}
+                              </button>
+                              
+                              {!isLast && nextStep && (
+                                <div 
+                                  className={getConnectorStyles(step, nextStep)}
+                                  aria-hidden="true"
+                                />
                               )}
                             </div>
-                            {index < steps.length - 1 && (
-                              <div
-                                className={`w-0.5 h-8 mt-2 ${
-                                  steps[index + 1].completed || steps[index + 1].warning
-                                    ? "bg-green-600"
-                                    : "bg-gray-300"
-                                }`}
-                              />
-                            )}
+
+                            {/* Step Content */}
+                            <div className="flex-1 min-w-0 pb-2">
+                              <div className="bg-white rounded-lg p-4 border border-gray-100 group-hover:border-gray-200 group-hover:shadow-sm transition-all duration-200">
+                                {/* Step Header */}
+                                <div className="flex items-center justify-between mb-3">
+                                  <div className="flex items-center">
+                                    <h3 className={`text-base ${getStepTextStyles(step)}`}>
+                                      {step.label}
+                                    </h3>
+                                    {step.warning && (
+                                      <span className="ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs bg-orange-100 text-orange-800 font-medium">
+                                        <Info className="h-3 w-3 mr-1" />
+                                        Skipped
+                                      </span>
+                                    )}
+                                  </div>
+                                  {step.date && (
+                                    <time 
+                                      className="text-sm text-gray-500 font-medium"
+                                      dateTime={step.date}
+                                    >
+                                      {new Date(step.date).toLocaleDateString('en-US', {
+                                        month: 'short',
+                                        day: 'numeric',
+                                        year: 'numeric'
+                                      })}
+                                    </time>
+                                  )}
+                                </div>
+
+                                {/* Warning Alert */}
+                                {step.warning && (
+                                  <div className="mb-4 p-3 bg-orange-50 border-l-4 border-orange-400 rounded-r-md">
+                                    <div className="flex items-start">
+                                      <AlertCircle className="h-4 w-4 text-orange-600 mr-2 mt-0.5 flex-shrink-0" />
+                                      <p className="text-sm text-orange-800">
+                                        {getWarningMessage(quote, carrierCost)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Sourcing Metrics */}
+                                {step.id === "sourcing_rates" && step.metrics && (
+                                  <div className="mt-3 p-4 bg-blue-50 border-l-4 border-blue-400 rounded-r-md">
+                                    <div className="flex items-start">
+                                      <Clock className="h-4 w-4 text-blue-600 mr-2 mt-0.5 flex-shrink-0" />
+                                      <div className="flex-1">
+                                        <p className="text-sm font-semibold text-blue-900 mb-1">
+                                          Sourcing Progress
+                                        </p>
+                                        <p className="text-sm text-blue-700">
+                                          {formatMetricsText(step.metrics)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Progress Bar for Active Steps */}
+                                {step.current && !step.completed && (
+                                  <div className="mt-4">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <span className="text-xs font-medium text-blue-600">In Progress</span>
+                                      <span className="text-xs text-gray-500">Estimated completion varies</span>
+                                    </div>
+                                    <div className="w-full bg-gray-200 rounded-full h-2">
+                                      <div 
+                                        className="bg-blue-600 h-2 rounded-full animate-pulse transition-all duration-1000" 
+                                        style={{ width: '65%' }} 
+                                      />
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0 pt-1">
-                            <p
-                              className={`text-sm font-medium ${
-                                step.warning
-                                  ? "text-orange-600"
-                                  : step.completed
-                                    ? step.current
-                                      ? "text-blue-600"
-                                      : "text-gray-900"
-                                    : "text-gray-400"
-                              }`}
-                            >
-                              {step.label}
-                              {step.warning && " (skipped)"}
-                            </p>
-                            {step.date && <p className="text-xs text-gray-500 mt-1">{step.date}</p>}
-                            {step.warning && (
-                              <p className="text-xs text-orange-600 mt-1">
-                                {quote.isManualQuote || (quote.pricing?.totalPrice && carrierCost === 0)
-                                  ? quote.status === "quote_accepted" || quote.status === "quote_rejected"
-                                    ? "Manual quote accepted - rates were not sourced"
-                                    : quote.status === "sent_to_customer"
-                                      ? "Manual quote sent - rates not yet sourced"
-                                      : "Manual quote created - rates not yet sourced"
-                                  : "Manual quote created - rates not yet sourced"}
-                              </p>
-                            )}
-                            {/* Add sourcing metrics */}
-                            {step.id === "sourcing_rates" && step.metrics && (
-                              <p className="text-xs text-blue-600 mt-1">
-                                {step.metrics.contacted === 0
-                                  ? "Rate sourcing in progress"
-                                  : step.metrics.responded === 0
-                                    ? `Contacted: ${step.metrics.contacted} carriers • Awaiting responses`
-                                    : step.metrics.pending === 0
-                                      ? `Contacted: ${step.metrics.contacted} carriers • All responded • Best quote: $${step.metrics.bestQuote.toLocaleString()}`
-                                      : `Contacted: ${step.metrics.contacted} carriers • Responded: ${step.metrics.responded} • Pending: ${step.metrics.pending} • Best quote: $${step.metrics.bestQuote.toLocaleString()}`}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </CardContent>
                 </Card>
