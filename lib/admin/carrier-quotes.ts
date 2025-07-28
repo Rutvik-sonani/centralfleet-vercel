@@ -64,7 +64,8 @@ export async function getCarrierQuotes(
             pricePerVehicle: 485.00,
             vehicleCount: 1,
             status: 'confirmed',
-            requestedAt: new Date('2025-01-15'),
+            requestedAt: new Date('2025-01-15T09:00:00Z'),
+            responseTime: 1.5, // Calculated mock response time
             estimatedPickupDate: new Date('2025-01-16'),
             estimatedDeliveryDate: new Date('2025-01-18'),
             actualPickupDate: null,
@@ -82,7 +83,8 @@ export async function getCarrierQuotes(
             pricePerVehicle: 325.00,
             vehicleCount: 1,
             status: 'pending',
-            requestedAt: new Date('2025-01-14'),
+            requestedAt: new Date('2025-01-14T14:30:00Z'),
+            responseTime: 3.2, // Calculated mock response time
             estimatedPickupDate: new Date('2025-01-17'),
             estimatedDeliveryDate: new Date('2025-01-19'),
             actualPickupDate: null,
@@ -100,7 +102,8 @@ export async function getCarrierQuotes(
             pricePerVehicle: 325.00,
             vehicleCount: 2,
             status: 'cancelled',
-            requestedAt: new Date('2025-01-12'),
+            requestedAt: new Date('2025-01-12T11:15:00Z'),
+            responseTime: 0.8, // Calculated mock response time
             estimatedPickupDate: null,
             estimatedDeliveryDate: null,
             actualPickupDate: null,
@@ -204,6 +207,12 @@ export async function getCarrierQuotes(
               },
               vehicles: true
             }
+          },
+          carrierRequest: {
+            select: {
+              sentAt: true,
+              requestId: true
+            }
           }
         },
         orderBy,
@@ -223,12 +232,29 @@ export async function getCarrierQuotes(
       }
     })
     
+    // Calculate actual average response time from CarrierQuote records
+    let averageResponseTime = 2.5 // Default fallback
+    if (carrierQuotes.length > 0) {
+      const responseTimes = carrierQuotes
+        .filter(cq => cq.carrierRequest && cq.carrierRequest.sentAt && cq.receivedAt)
+        .map(cq => {
+          const sentAt = new Date(cq.carrierRequest.sentAt)
+          const receivedAt = new Date(cq.receivedAt)
+          const diffMs = receivedAt.getTime() - sentAt.getTime()
+          return diffMs / (1000 * 60 * 60) // Convert to hours
+        })
+      
+      if (responseTimes.length > 0) {
+        averageResponseTime = responseTimes.reduce((sum, time) => sum + time, 0) / responseTimes.length
+      }
+    }
+    
     const statistics: CarrierQuoteStatistics = {
       totalQuotes: allOrders.length + carrierQuotes.length,
       acceptedQuotes: allOrders.filter(o => o.status === 'CONFIRMED').length + carrierQuotes.filter(cq => cq.status === 'ACCEPTED').length,
       rejectedQuotes: allOrders.filter(o => o.status === 'CANCELLED').length + carrierQuotes.filter(cq => cq.status === 'REJECTED').length,
       pendingQuotes: allOrders.filter(o => o.status === 'PENDING').length + carrierQuotes.filter(cq => cq.status === 'PENDING').length,
-      averageResponseTime: 2.5, // Mock data - would need proper tracking
+      averageResponseTime: Math.round(averageResponseTime * 10) / 10, // Round to 1 decimal place
       averagePrice: allOrders.length > 0 ? 
         allOrders.reduce((sum, o) => sum + (Number(o.quote.totalPrice) || 0), 0) / allOrders.length : 0,
       winRate: (allOrders.length + carrierQuotes.length) > 0 ? 
@@ -236,44 +262,68 @@ export async function getCarrierQuotes(
     }
     
     // Transform orders to quote format
-    const quotesFromOrders = orders.map(order => ({
-      id: order.quote.id,
-      quoteId: order.quote.quoteId,
-      orderId: order.orderId,
-      customerName: `${order.quote.user.firstName} ${order.quote.user.lastName}`,
-      customerCompany: order.quote.user.company,
-      route: `${order.quote.pickupCity}, ${order.quote.pickupState} → ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
-      totalPrice: order.quote.totalPrice,
-      pricePerVehicle: order.quote.pricePerVehicle,
-      vehicleCount: order.quote.vehicles.length,
-      status: order.status.toLowerCase(),
-      requestedAt: order.quote.requestedAt,
-      estimatedPickupDate: order.estimatedPickupDate,
-      estimatedDeliveryDate: order.estimatedDeliveryDate,
-      actualPickupDate: order.actualPickupDate,
-      actualDeliveryDate: order.actualDeliveryDate,
-      trackingNumber: order.trackingNumber
-    }))
+    const quotesFromOrders = orders.map(order => {
+      // For orders, calculate response time based on quote timestamps
+      let responseTime = 2.1 // Default fallback
+      if (order.quote.sentAt && order.quote.respondedAt) {
+        const sentAt = new Date(order.quote.sentAt)
+        const respondedAt = new Date(order.quote.respondedAt)
+        const diffMs = respondedAt.getTime() - sentAt.getTime()
+        responseTime = diffMs / (1000 * 60 * 60) // Convert to hours
+      }
+      
+      return {
+        id: order.quote.id,
+        quoteId: order.quote.quoteId,
+        orderId: order.orderId,
+        customerName: `${order.quote.user.firstName} ${order.quote.user.lastName}`,
+        customerCompany: order.quote.user.company,
+        route: `${order.quote.pickupCity}, ${order.quote.pickupState} → ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
+        totalPrice: order.quote.totalPrice,
+        pricePerVehicle: order.quote.pricePerVehicle,
+        vehicleCount: order.quote.vehicles.length,
+        status: order.status.toLowerCase(),
+        requestedAt: order.quote.requestedAt,
+        responseTime: Math.round(responseTime * 10) / 10, // Round to 1 decimal place
+        estimatedPickupDate: order.estimatedPickupDate,
+        estimatedDeliveryDate: order.estimatedDeliveryDate,
+        actualPickupDate: order.actualPickupDate,
+        actualDeliveryDate: order.actualDeliveryDate,
+        trackingNumber: order.trackingNumber
+      }
+    })
     
     // Transform CarrierQuotes to quote format
-    const quotesFromCarrierQuotes = carrierQuotes.map(cq => ({
-      id: cq.quote.id,
-      quoteId: cq.quote.quoteId,
-      orderId: null,
-      customerName: `${cq.quote.user.firstName} ${cq.quote.user.lastName}`,
-      customerCompany: cq.quote.user.company,
-      route: `${cq.quote.pickupCity}, ${cq.quote.pickupState} → ${cq.quote.deliveryCity}, ${cq.quote.deliveryState}`,
-      totalPrice: cq.customerAmount || cq.quote.totalPrice,
-      pricePerVehicle: cq.customerAmount || cq.quote.pricePerVehicle,
-      vehicleCount: cq.quote.vehicles.length,
-      status: cq.status.toLowerCase(),
-      requestedAt: cq.quote.requestedAt,
-      estimatedPickupDate: null,
-      estimatedDeliveryDate: null,
-      actualPickupDate: null,
-      actualDeliveryDate: null,
-      trackingNumber: null
-    }))
+    const quotesFromCarrierQuotes = carrierQuotes.map(cq => {
+      // Calculate response time for this specific quote
+      let responseTime = 2.1 // Default fallback
+      if (cq.carrierRequest && cq.carrierRequest.sentAt && cq.receivedAt) {
+        const sentAt = new Date(cq.carrierRequest.sentAt)
+        const receivedAt = new Date(cq.receivedAt)
+        const diffMs = receivedAt.getTime() - sentAt.getTime()
+        responseTime = diffMs / (1000 * 60 * 60) // Convert to hours
+      }
+      
+      return {
+        id: cq.quote.id,
+        quoteId: cq.quote.quoteId,
+        orderId: null,
+        customerName: `${cq.quote.user.firstName} ${cq.quote.user.lastName}`,
+        customerCompany: cq.quote.user.company,
+        route: `${cq.quote.pickupCity}, ${cq.quote.pickupState} → ${cq.quote.deliveryCity}, ${cq.quote.deliveryState}`,
+        totalPrice: Number(cq.carrierAmount) || Number(cq.quote.totalPrice), // Use actual carrier amount
+        pricePerVehicle: Number(cq.carrierAmount) || Number(cq.quote.pricePerVehicle), // Use actual carrier amount
+        vehicleCount: cq.quote.vehicles.length,
+        status: cq.status.toLowerCase(),
+        requestedAt: cq.carrierRequest ? cq.carrierRequest.sentAt : cq.quote.requestedAt,
+        responseTime: Math.round(responseTime * 10) / 10, // Round to 1 decimal place
+        estimatedPickupDate: null,
+        estimatedDeliveryDate: null,
+        actualPickupDate: null,
+        actualDeliveryDate: null,
+        trackingNumber: null
+      }
+    })
     
     // Combine all quotes
     const allQuotes = [...quotesFromOrders, ...quotesFromCarrierQuotes]
@@ -295,7 +345,8 @@ export async function getCarrierQuotes(
           pricePerVehicle: 485.00,
           vehicleCount: 1,
           status: 'confirmed',
-          requestedAt: new Date('2025-01-15'),
+          requestedAt: new Date('2025-01-15T09:00:00Z'),
+          responseTime: 1.5, // Calculated mock response time
           estimatedPickupDate: new Date('2025-01-16'),
           estimatedDeliveryDate: new Date('2025-01-18'),
           actualPickupDate: null,
@@ -313,7 +364,8 @@ export async function getCarrierQuotes(
           pricePerVehicle: 325.00,
           vehicleCount: 1,
           status: 'pending',
-          requestedAt: new Date('2025-01-14'),
+          requestedAt: new Date('2025-01-14T14:30:00Z'),
+          responseTime: 3.2, // Calculated mock response time
           estimatedPickupDate: new Date('2025-01-17'),
           estimatedDeliveryDate: new Date('2025-01-19'),
           actualPickupDate: null,
@@ -331,7 +383,8 @@ export async function getCarrierQuotes(
           pricePerVehicle: 325.00,
           vehicleCount: 2,
           status: 'cancelled',
-          requestedAt: new Date('2025-01-12'),
+          requestedAt: new Date('2025-01-12T11:15:00Z'),
+          responseTime: 0.8, // Calculated mock response time
           estimatedPickupDate: null,
           estimatedDeliveryDate: null,
           actualPickupDate: null,
