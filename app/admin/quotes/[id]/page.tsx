@@ -323,6 +323,13 @@ export default function AdminQuoteDetailsPage() {
     transitTime: '',
     notes: ''
   })
+  const [sourcingMetrics, setSourcingMetrics] = useState<{
+    contacted: number
+    responded: number
+    pending: number
+    bestQuote: number | null
+  } | null>(null)
+  const [isLoadingMetrics, setIsLoadingMetrics] = useState(false)
   const [showEditQuoteModal, setShowEditQuoteModal] = useState(false)
   const [editingQuote, setEditingQuote] = useState<any>(null)
   const [showMap, setShowMap] = useState(false)
@@ -731,6 +738,9 @@ export default function AdminQuoteDetailsPage() {
           
           // Also refresh the carriers list to ensure UI updates
           carriersHook.refresh();
+          
+          // Refresh sourcing metrics to update timeline
+          await refreshSourcingMetrics();
         }
       }
       
@@ -1245,6 +1255,58 @@ export default function AdminQuoteDetailsPage() {
     fetchCarrierRequestStatuses();
   }, [quote?.id, isLoading]); // Run when quote loads and loading completes
 
+  // Fetch sourcing metrics for timeline display
+  useEffect(() => {
+    const fetchSourcingMetrics = async () => {
+      if (!quote?.id || isLoading) {
+        return;
+      }
+      
+      setIsLoadingMetrics(true);
+      
+      try {
+        // Fetch carrier requests data
+        const requestsResponse = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`);
+        const requestsData = await requestsResponse.json();
+        
+        // Fetch carrier quotes data
+        const quotesResponse = await fetch(`/api/admin/carrier-quotes?quote_id=${quote.id}`);
+        const quotesData = await quotesResponse.json();
+        
+        if (requestsData.success && quotesData.success) {
+          const requests = requestsData.data.requests || [];
+          const carrierQuotes = quotesData.data.carrierQuotes || [];
+          
+          // Calculate metrics
+          const contacted = requests.length;
+          const responded = carrierQuotes.filter((cq: any) => cq.status === 'received').length;
+          const pending = contacted - responded;
+          
+          // Find best (lowest) quote amount
+          const receivedQuotes = carrierQuotes.filter((cq: any) => 
+            cq.status === 'received' && cq.carrierAmount
+          );
+          const bestQuote = receivedQuotes.length > 0 
+            ? Math.min(...receivedQuotes.map((cq: any) => cq.carrierAmount))
+            : null;
+          
+          setSourcingMetrics({
+            contacted,
+            responded,
+            pending,
+            bestQuote
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching sourcing metrics:', error);
+      } finally {
+        setIsLoadingMetrics(false);
+      }
+    };
+
+    fetchSourcingMetrics();
+  }, [quote?.id, isLoading, carrierRequestStatuses]); // Re-fetch when carrier statuses change
+
   // Clear errors when quote loads successfully
   useEffect(() => {
     if (quote && apiError) {
@@ -1261,6 +1323,52 @@ export default function AdminQuoteDetailsPage() {
     setIsLoading(true);
     // This will trigger the useEffect to fetch again
     setRetryCount(prev => prev + 1);
+  };
+
+  // Manual refresh function for sourcing metrics
+  const refreshSourcingMetrics = async () => {
+    if (!quote?.id) return;
+    
+    setIsLoadingMetrics(true);
+    
+    try {
+      // Fetch carrier requests data
+      const requestsResponse = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`);
+      const requestsData = await requestsResponse.json();
+      
+      // Fetch carrier quotes data
+      const quotesResponse = await fetch(`/api/admin/carrier-quotes?quote_id=${quote.id}`);
+      const quotesData = await quotesResponse.json();
+      
+      if (requestsData.success && quotesData.success) {
+        const requests = requestsData.data.requests || [];
+        const carrierQuotes = quotesData.data.carrierQuotes || [];
+        
+        // Calculate metrics
+        const contacted = requests.length;
+        const responded = carrierQuotes.filter((cq: any) => cq.status === 'received').length;
+        const pending = contacted - responded;
+        
+        // Find best (lowest) quote amount
+        const receivedQuotes = carrierQuotes.filter((cq: any) => 
+          cq.status === 'received' && cq.carrierAmount
+        );
+        const bestQuote = receivedQuotes.length > 0 
+          ? Math.min(...receivedQuotes.map((cq: any) => cq.carrierAmount))
+          : null;
+        
+        setSourcingMetrics({
+          contacted,
+          responded,
+          pending,
+          bestQuote
+        });
+      }
+    } catch (error) {
+      console.error('Error refreshing sourcing metrics:', error);
+    } finally {
+      setIsLoadingMetrics(false);
+    }
   };
 
   // Backend data transformation function
@@ -1527,11 +1635,11 @@ export default function AdminQuoteDetailsPage() {
         completed: !["new_request"].includes(status),
         date: !["new_request"].includes(status) ? quote.requestDate : null,
         current: status === "sourcing_rates",
-        metrics: !["new_request"].includes(status) ? {
-          contacted: 6,
-          responded: 6,
-          pending: 0,
-          bestQuote: 1938
+        metrics: !["new_request"].includes(status) && sourcingMetrics ? {
+          contacted: sourcingMetrics.contacted,
+          responded: sourcingMetrics.responded,
+          pending: sourcingMetrics.pending,
+          bestQuote: sourcingMetrics.bestQuote || 0
         } : undefined,
       },
       {
@@ -1927,10 +2035,22 @@ export default function AdminQuoteDetailsPage() {
                                 )}
 
                                 {/* Sourcing Metrics */}
-                                {step.id === "sourcing_rates" && step.metrics && (
-                                  <p className="text-sm text-blue-600 mt-1">
-                                    Contacted: {step.metrics.contacted} carriers • All responded • Best quote: ${step.metrics.bestQuote.toLocaleString()}
-                                  </p>
+                                {step.id === "sourcing_rates" && (
+                                  <div className="mt-1">
+                                    {isLoadingMetrics ? (
+                                      <p className="text-sm text-gray-500 animate-pulse">
+                                        Loading sourcing metrics...
+                                      </p>
+                                    ) : step.metrics && formatMetricsText(step.metrics) ? (
+                                      <p className="text-sm text-blue-600">
+                                        {formatMetricsText(step.metrics)}
+                                      </p>
+                                    ) : step.completed && !step.metrics ? (
+                                      <p className="text-sm text-gray-500">
+                                        No carrier requests sent yet
+                                      </p>
+                                    ) : null}
+                                  </div>
                                 )}
 
                                 {/* Progress Bar for Active Steps */}

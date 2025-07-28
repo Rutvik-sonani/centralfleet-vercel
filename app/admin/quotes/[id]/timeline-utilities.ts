@@ -94,11 +94,15 @@ export const formatMetricsText = (metrics: Step['metrics']): string | null => {
     return `Contacted: ${metrics.contacted} carriers • Awaiting responses`;
   }
   
-  if (metrics.pending === 0) {
+  if (metrics.pending === 0 && metrics.bestQuote) {
     return `Contacted: ${metrics.contacted} carriers • All responded • Best quote: $${metrics.bestQuote.toLocaleString()}`;
   }
   
-  return `Contacted: ${metrics.contacted} carriers • Responded: ${metrics.responded} • Pending: ${metrics.pending} • Best quote: $${metrics.bestQuote.toLocaleString()}`;
+  if (metrics.bestQuote) {
+    return `Contacted: ${metrics.contacted} carriers • Responded: ${metrics.responded} • Pending: ${metrics.pending} • Best quote: $${metrics.bestQuote.toLocaleString()}`;
+  }
+  
+  return `Contacted: ${metrics.contacted} carriers • Responded: ${metrics.responded} • Pending: ${metrics.pending}`;
 };
 
 /**
