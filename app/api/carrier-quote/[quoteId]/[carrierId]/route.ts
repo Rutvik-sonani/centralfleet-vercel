@@ -1,0 +1,267 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ quoteId: string; carrierId: string }> }
+) {
+  try {
+    const { quoteId, carrierId } = await params
+    
+    // First, find the quote by quoteId (support both numeric and string IDs)
+    let quote
+    if (quoteId.startsWith('QTE-')) {
+      quote = await prisma.quote.findFirst({
+        where: { quoteId: quoteId },
+        include: {
+          vehicles: true,
+        }
+      })
+    } else {
+      const numericId = parseInt(quoteId)
+      if (!isNaN(numericId)) {
+        quote = await prisma.quote.findUnique({
+          where: { id: numericId },
+          include: {
+            vehicles: true,
+          }
+        })
+      }
+    }
+
+    if (!quote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
+    }
+
+    // Find the carrier - carrier.id is a string in the schema
+    const carrier = await prisma.carrier.findFirst({
+      where: {
+        OR: [
+          { id: carrierId },
+          { name: { contains: carrierId, mode: 'insensitive' } },
+          { dotNumber: carrierId }
+        ]
+      }
+    })
+
+    if (!carrier) {
+      return NextResponse.json(
+        { error: 'Carrier not found' },
+        { status: 404 }
+      )
+    }
+
+    // Check if carrier has already submitted a quote for this quote
+    const existingCarrierQuote = await prisma.carrierQuote.findFirst({
+      where: {
+        quoteId: quote.id,
+        carrierId: carrier.id
+      }
+    })
+
+    // Transform quote data for carrier view (hide personal information)
+    const carrierQuoteData = {
+      id: quote.quoteId || quote.id.toString(),
+      vehicles: quote.vehicles.map(vehicle => ({
+        id: vehicle.id.toString(),
+        year: vehicle.year.toString(),
+        make: vehicle.make,
+        model: vehicle.model,
+        condition: vehicle.condition,
+        transportType: vehicle.transportType
+      })),
+      route: {
+        from: `${quote.pickupCity}, ${quote.pickupState}`,
+        to: `${quote.deliveryCity}, ${quote.deliveryState}`,
+        pickupCity: `${quote.pickupCity}, ${quote.pickupState}`,
+        deliveryCity: `${quote.deliveryCity}, ${quote.deliveryState}`,
+        // Hide specific addresses for privacy
+        distance: "Distance calculation available upon quote acceptance"
+      },
+      requestDate: quote.createdAt.toLocaleDateString(),
+      validUntil: quote.validUntil ? quote.validUntil.toLocaleDateString() : undefined,
+      carrier: {
+        id: carrier.id.toString(),
+        name: carrier.name,
+        email: carrier.email
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      quote: carrierQuoteData,
+      alreadySubmitted: !!existingCarrierQuote
+    })
+  } catch (error) {
+    console.error('Carrier quote fetch error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ quoteId: string; carrierId: string }> }
+) {
+  try {
+    const { quoteId, carrierId } = await params
+    const data = await request.json()
+    
+    const { carrierAmount, transitTime, notes } = data
+
+    // Validate required fields
+    if (!carrierAmount || !transitTime) {
+      return NextResponse.json(
+        { error: 'Quote amount and transit time are required' },
+        { status: 400 }
+      )
+    }
+
+    if (isNaN(Number(carrierAmount)) || Number(carrierAmount) <= 0) {
+      return NextResponse.json(
+        { error: 'Invalid quote amount' },
+        { status: 400 }
+      )
+    }
+
+    // Find the quote
+    let quote
+    if (quoteId.startsWith('QTE-')) {
+      quote = await prisma.quote.findFirst({
+        where: { quoteId: quoteId }
+      })
+    } else {
+      const numericId = parseInt(quoteId)
+      if (!isNaN(numericId)) {
+        quote = await prisma.quote.findUnique({
+          where: { id: numericId }
+        })
+      }
+    }
+
+    if (!quote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
+    }
+
+    // Find the carrier - carrier.id is a string in the schema
+    const carrier = await prisma.carrier.findFirst({
+      where: {
+        OR: [
+          { id: carrierId },
+          { name: { contains: carrierId, mode: 'insensitive' } },
+          { dotNumber: carrierId }
+        ]
+      }
+    })
+
+    if (!carrier) {
+      return NextResponse.json(
+        { error: 'Carrier not found' },
+        { status: 404 }
+      )
+    }
+
+    // Check if carrier has already submitted a quote
+    const existingCarrierQuote = await prisma.carrierQuote.findFirst({
+      where: {
+        quoteId: quote.id,
+        carrierId: carrier.id
+      }
+    })
+
+    if (existingCarrierQuote) {
+      return NextResponse.json(
+        { error: 'Quote already submitted for this carrier' },
+        { status: 400 }
+      )
+    }
+
+    // Find or create a CarrierQuoteRequest (required by schema)
+    let carrierRequest = await prisma.carrierQuoteRequest.findFirst({
+      where: {
+        quoteId: quote.id,
+        carrierId: carrier.id
+      }
+    })
+
+    if (!carrierRequest) {
+      // Create a CarrierQuoteRequest if none exists
+      carrierRequest = await prisma.carrierQuoteRequest.create({
+        data: {
+          quoteId: quote.id,
+          carrierId: carrier.id,
+          requestId: `CQR-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.slice(-3)}`,
+          status: 'SENT',
+          priority: 'NORMAL',
+          sentByAdminId: 1, // Default admin user
+          sentAt: new Date()
+        }
+      })
+    }
+
+    // Calculate customer pricing (add margin to carrier amount)
+    const carrierAmountNum = Number(carrierAmount)
+    const customerAmountNum = carrierAmountNum * 1.15 // 15% margin
+    const marginNum = customerAmountNum - carrierAmountNum
+    const marginPercentageNum = (marginNum / customerAmountNum) * 100
+
+    // Create carrier quote
+    const carrierQuote = await prisma.carrierQuote.create({
+      data: {
+        carrierRequestId: carrierRequest.id,
+        quoteId: quote.id,
+        carrierId: carrier.id,
+        carrierAmount: carrierAmountNum,
+        customerAmount: customerAmountNum,
+        margin: marginNum,
+        marginPercentage: marginPercentageNum,
+        transitDays: parseInt(transitTime) || null,
+        responseMessage: notes || null,
+        status: 'RECEIVED',
+        receivedAt: new Date(),
+        // Generate a unique carrier quote ID
+        carrierQuoteId: `CQR-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.toString().padStart(3, '0')}`
+      }
+    })
+
+    // Optional: Update quote status if this is the first carrier response
+    const carrierQuoteCount = await prisma.carrierQuote.count({
+      where: {
+        quoteId: quote.id,
+        status: 'RECEIVED'
+      }
+    })
+
+    // If this is the first carrier quote and quote is still in sourcing, update status
+    if (carrierQuoteCount === 1 && quote.status === 'SOURCING_RATES') {
+      await prisma.quote.update({
+        where: { id: quote.id },
+        data: { 
+          status: 'READY_FOR_REVIEW',
+          updatedAt: new Date()
+        }
+      })
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Quote submitted successfully',
+      carrierQuoteId: carrierQuote.carrierQuoteId
+    })
+
+  } catch (error) {
+    console.error('Carrier quote submission error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}

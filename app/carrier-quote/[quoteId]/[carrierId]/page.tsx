@@ -1,0 +1,425 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useParams, useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import {
+  MapPin,
+  Package,
+  DollarSign,
+  Clock,
+  FileText,
+  CheckCircle,
+  ArrowLeft,
+  Truck,
+  AlertCircle,
+} from "lucide-react"
+
+interface CarrierQuote {
+  id: string
+  vehicles: Array<{
+    id: string
+    year: string
+    make: string
+    model: string
+    condition: string
+    transportType: string
+  }>
+  route: {
+    from: string
+    to: string
+    pickupCity: string
+    deliveryCity: string
+    distance?: string
+  }
+  requestDate: string
+  validUntil?: string
+  carrier: {
+    id: string
+    name: string
+    email?: string
+  }
+}
+
+interface QuoteSubmission {
+  quoteAmount: string
+  transitTime: string
+  notes: string
+}
+
+export default function CarrierQuotePage() {
+  const params = useParams()
+  const router = useRouter()
+  const quoteId = params.quoteId as string
+  const carrierId = params.carrierId as string
+  
+  const [quote, setQuote] = useState<CarrierQuote | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSubmitted, setIsSubmitted] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  
+  const [submission, setSubmission] = useState<QuoteSubmission>({
+    quoteAmount: "",
+    transitTime: "",
+    notes: ""
+  })
+
+  useEffect(() => {
+    const fetchQuote = async () => {
+      setIsLoading(true)
+      try {
+        const response = await fetch(`/api/carrier-quote/${quoteId}/${carrierId}`)
+        if (response.ok) {
+          const data = await response.json()
+          setQuote(data.quote)
+          setIsSubmitted(data.alreadySubmitted || false)
+        } else if (response.status === 404) {
+          setError("Quote not found or link has expired")
+        } else {
+          setError("Failed to load quote details")
+        }
+      } catch (error) {
+        console.error('Failed to fetch quote:', error)
+        setError("Failed to load quote details")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchQuote()
+  }, [quoteId, carrierId])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    if (!submission.quoteAmount || !submission.transitTime) {
+      setError("Please fill in all required fields")
+      return
+    }
+
+    if (isNaN(Number(submission.quoteAmount)) || Number(submission.quoteAmount) <= 0) {
+      setError("Please enter a valid quote amount")
+      return
+    }
+
+    setIsSubmitting(true)
+    setError(null)
+
+    try {
+      const response = await fetch(`/api/carrier-quote/${quoteId}/${carrierId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          carrierAmount: Number(submission.quoteAmount),
+          transitTime: submission.transitTime,
+          notes: submission.notes,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setIsSubmitted(true)
+        setError(null)
+      } else {
+        setError(data.error || 'Failed to submit quote')
+      }
+    } catch (error) {
+      console.error('Error submitting quote:', error)
+      setError('Failed to submit quote. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-4xl mx-auto py-8 px-4">
+          <div className="animate-pulse">
+            <div className="h-8 bg-gray-200 rounded w-64 mb-6"></div>
+            <div className="h-32 bg-gray-200 rounded mb-6"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="h-48 bg-gray-200 rounded"></div>
+              <div className="h-48 bg-gray-200 rounded"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error && !quote) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Quote</h1>
+          <p className="text-gray-600 mb-6">{error}</p>
+          <Button onClick={() => window.location.reload()} variant="outline">
+            Try Again
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (isSubmitted) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-4xl mx-auto py-8 px-4">
+          {/* Header */}
+          <div className="bg-white rounded-lg border p-6 mb-6">
+            <div className="flex items-center gap-3 mb-4">
+              <Truck className="h-8 w-8 text-blue-600" />
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">Central Fleet</h1>
+                <p className="text-gray-600">Quote Submission Portal</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Success Message */}
+          <div className="bg-white rounded-lg border p-8 text-center">
+            <CheckCircle className="h-16 w-16 text-green-500 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Quote Submitted Successfully!</h2>
+            <p className="text-gray-600 mb-6">
+              Thank you for your quote submission. We will review it and get back to you soon.
+            </p>
+            <div className="bg-gray-50 rounded-lg p-4 text-left max-w-md mx-auto">
+              <h3 className="font-semibold text-gray-900 mb-2">Submission Details:</h3>
+              <div className="space-y-1 text-sm text-gray-600">
+                <p><strong>Quote ID:</strong> {quoteId}</p>
+                <p><strong>Carrier:</strong> {quote?.carrier?.name}</p>
+                <p><strong>Submitted:</strong> {new Date().toLocaleString()}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!quote) return null
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-4xl mx-auto py-8 px-4">
+        {/* Header */}
+        <div className="bg-white rounded-lg border p-6 mb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Truck className="h-8 w-8 text-blue-600" />
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">Central Fleet</h1>
+                <p className="text-gray-600">Quote Submission Portal</p>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-sm px-3 py-1">
+              {quote.carrier.name}
+            </Badge>
+          </div>
+        </div>
+
+        {/* Quote Information */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+          {/* Quote Details */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <FileText className="h-5 w-5 mr-2" />
+                Quote Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <p className="text-sm font-medium text-gray-500">Quote ID</p>
+                <p className="text-lg font-semibold text-gray-900">{quote.id}</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-500">Request Date</p>
+                <p className="text-sm text-gray-900">{quote.requestDate}</p>
+              </div>
+              {quote.validUntil && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Response Deadline</p>
+                  <p className="text-sm text-gray-900">{quote.validUntil}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium text-gray-500">Number of Vehicles</p>
+                <p className="text-sm text-gray-900">{quote.vehicles.length}</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Route Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <MapPin className="h-5 w-5 mr-2" />
+                Route Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="border-l-4 border-green-500 pl-4">
+                <p className="text-sm font-medium text-gray-900">Pickup</p>
+                <p className="text-sm text-gray-600">{quote.route.pickupCity}</p>
+              </div>
+              <div className="border-l-4 border-blue-500 pl-4">
+                <p className="text-sm font-medium text-gray-900">Delivery</p>
+                <p className="text-sm text-gray-600">{quote.route.deliveryCity}</p>
+              </div>
+              {quote.route.distance && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Approximate Distance</p>
+                  <p className="text-sm text-gray-900">{quote.route.distance}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Vehicle Information */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center">
+              <Package className="h-5 w-5 mr-2" />
+              Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {quote.vehicles.map((vehicle, index) => (
+                <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-lg font-semibold text-gray-900">
+                      {vehicle.year} {vehicle.make} {vehicle.model}
+                    </h4>
+                    <Badge variant="outline" className="text-xs">
+                      Vehicle #{index + 1}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <p className="font-medium text-gray-500">Condition</p>
+                      <p className="text-gray-900 capitalize">{vehicle.condition}</p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-gray-500">Transport Type</p>
+                      <p className="text-gray-900 capitalize">{vehicle.transportType}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Quote Submission Form */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center">
+              <DollarSign className="h-5 w-5 mr-2" />
+              Submit Your Quote
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {error && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <div className="flex items-center">
+                    <AlertCircle className="h-5 w-5 text-red-600 mr-2" />
+                    <p className="text-sm text-red-800">{error}</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="quoteAmount" className="text-sm font-medium">
+                    Quote Amount ($) *
+                  </Label>
+                  <Input
+                    id="quoteAmount"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="Enter your quote amount"
+                    value={submission.quoteAmount}
+                    onChange={(e) => setSubmission({ ...submission, quoteAmount: e.target.value })}
+                    required
+                    className="text-lg"
+                  />
+                  <p className="text-xs text-gray-500">Total amount for all vehicles</p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="transitTime" className="text-sm font-medium">
+                    Transit Time *
+                  </Label>
+                  <Input
+                    id="transitTime"
+                    type="text"
+                    placeholder="e.g., 5-7 days"
+                    value={submission.transitTime}
+                    onChange={(e) => setSubmission({ ...submission, transitTime: e.target.value })}
+                    required
+                  />
+                  <p className="text-xs text-gray-500">Expected delivery timeframe</p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="notes" className="text-sm font-medium">
+                  Additional Notes (Optional)
+                </Label>
+                <Textarea
+                  id="notes"
+                  placeholder="Any additional information, special requirements, or terms..."
+                  value={submission.notes}
+                  onChange={(e) => setSubmission({ ...submission, notes: e.target.value })}
+                  rows={4}
+                />
+              </div>
+
+              <div className="flex gap-4 pt-4">
+                <Button
+                  type="submit"
+                  disabled={isSubmitting || !submission.quoteAmount || !submission.transitTime}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Submitting Quote...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Submit Quote
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Footer */}
+        <div className="text-center mt-8 text-sm text-gray-500">
+          <p>Central Fleet Transportation Services</p>
+          <p>Questions? Contact us at support@centralfleet.com</p>
+        </div>
+      </div>
+    </div>
+  )
+}
