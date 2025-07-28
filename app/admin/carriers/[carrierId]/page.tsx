@@ -31,23 +31,8 @@ import {
   User,
   Save,
   X,
-  Trash2,
-  Building,
-  Shield,
-  DollarSign,
-  TrendingUp,
-  Briefcase,
-  BarChart,
 } from "lucide-react"
-import AdminLayout from "@/components/layout/admin-layout"
-import ContactManagement from "@/components/contacts/ContactManagement"
-import CarrierStatusManager from "@/components/carrier/CarrierStatusManager"
-import CarrierAddressManager from "@/components/carrier/CarrierAddressManager"
-import CarrierBusinessInfo from "@/components/carrier/CarrierBusinessInfo"
-import CarrierInsuranceInfo from "@/components/carrier/CarrierInsuranceInfo"
-import CarrierFinancialInfo from "@/components/carrier/CarrierFinancialInfo"
-import DocumentsManager from "@/components/carrier/DocumentsManager"
-import AnalyticsDashboard from "@/components/carrier/AnalyticsDashboard"
+import DashboardLayout from "@/components/layout/dashboard-layout"
 
 interface Contact {
   id: string
@@ -63,7 +48,7 @@ interface Carrier {
   name: string
   dotNumber: string
   mcNumber: string
-  status: "active" | "inactive" | "suspended" | "pending"
+  status: "active" | "inactive" | "suspended"
   rating: number
   totalShipments: number
   onTimeRate: number
@@ -82,47 +67,6 @@ interface Carrier {
   activeLoads: number
   availableCapacity: number
   contacts: Contact[]
-  
-  // Enhanced fields
-  preferred?: boolean
-  verified?: boolean
-  businessType?: string
-  yearEstablished?: number
-  website?: string
-  capacity?: number
-  notes?: string
-  
-  // Enhanced address structure
-  addressDetails?: {
-    streetAddress: string
-    city: string
-    province: string
-    postalCode: string
-    country: string
-  }
-  
-  // Enhanced insurance
-  insuranceDetails?: {
-    company?: string
-    liabilityCoverage?: string
-    cargoCoverage?: string
-    autoCoverage?: string
-    expiry: string
-  }
-  
-  // Enhanced financial
-  financialInfo?: {
-    paymentTerms: string
-    creditScore?: string
-    ratePerMile?: number
-    totalRevenue?: number
-    averageInvoiceAmount?: number
-    paymentHistory?: {
-      onTime: number
-      late: number
-      outstanding: number
-    }
-  }
 }
 
 interface QuoteHistory {
@@ -179,7 +123,7 @@ export default function CarrierDetailPage() {
   const [companyForm, setCompanyForm] = useState<any>({})
   const [coverageForm, setCoverageForm] = useState<any>({})
   const [newEquipment, setNewEquipment] = useState("")
-  const [newArea, setNewArea] = useState("")
+  const [newArea, setNewArea] = useState("") // Declare the setNewArea variable
 
   const router = useRouter()
 
@@ -208,38 +152,6 @@ export default function CarrierDetailPage() {
     setMessageModalOpen(true)
   }
 
-  const sendMessage = async (messageData: { subject: string; content: string; type: 'email' | 'sms' }) => {
-    try {
-      const response = await fetch(`/api/admin/carriers/${carrierId}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          message_type: messageData.type,
-          subject: messageData.subject,
-          content: messageData.content,
-          recipient_contact_id: selectedContact?.id,
-          sender_id: 'admin-user', // Would come from auth context
-          priority: 'normal'
-        })
-      })
-      
-      const result = await response.json()
-      
-      if (result.success) {
-        setMessageModalOpen(false)
-        // Show success notification
-        alert('Message sent successfully!')
-      } else {
-        alert('Failed to send message: ' + result.error)
-      }
-    } catch (error) {
-      console.error('Error sending message:', error)
-      alert('Failed to send message')
-    }
-  }
-
   // Contact editing functions
   const startEditingContact = (contact: Contact) => {
     setEditingContact(contact.id)
@@ -251,37 +163,13 @@ export default function CarrierDetailPage() {
     setContactForm({} as Contact)
   }
 
-  const saveContact = async () => {
-    if (!carrier || !contactForm.id) return
-    
-    try {
-      // Update contact via specific contact API
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      
-      const updateData = {
-        name: contactForm.name,
-        email: contactForm.email,
-        phone: contactForm.phone,
-        role: contactForm.role,
-        isPrimary: contactForm.isPrimary
-      }
-      
-      const response = await CarrierAPI.updateCarrierContact(carrierId, contactForm.id, updateData)
-      
-      if (response.success) {
-        // Update local state with the updated contact
-        const updatedContacts = carrier.contacts.map((c) => (c.id === contactForm.id ? contactForm : c))
-        setCarrier({ ...carrier, contacts: updatedContacts })
-        setEditingContact(null)
-        setContactForm({} as Contact)
-        alert('Contact updated successfully!')
-      } else {
-        alert('Failed to save contact: ' + response.message)
-      }
-    } catch (error) {
-      console.error('Error saving contact:', error)
-      alert('Failed to save contact')
+  const saveContact = () => {
+    if (carrier) {
+      const updatedContacts = carrier.contacts.map((c) => (c.id === contactForm.id ? contactForm : c))
+      setCarrier({ ...carrier, contacts: updatedContacts })
     }
+    setEditingContact(null)
+    setContactForm({} as Contact)
   }
 
   // Company editing functions
@@ -300,35 +188,12 @@ export default function CarrierDetailPage() {
     setCompanyForm({})
   }
 
-  const saveCompany = async () => {
-    if (!carrier) return
-    
-    try {
-      // Update carrier via API
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      
-      const updateData = {
-        dot_number: companyForm.dotNumber,
-        mc_number: companyForm.mcNumber,
-        insurance: {
-          ...carrier.insuranceExpiry ? { expiry: companyForm.insuranceExpiry } : {}
-        },
-        rate_per_mile: parseFloat(companyForm.ratePerMile) || carrier.ratePerMile
-      }
-      
-      const response = await CarrierAPI.patchCarrier(carrierId, updateData as any)
-      
-      if (response.success) {
-        setCarrier({ ...carrier, ...companyForm })
-        setEditingCompany(false)
-        setCompanyForm({})
-      } else {
-        alert('Failed to save company details: ' + response.error)
-      }
-    } catch (error) {
-      console.error('Error saving company details:', error)
-      alert('Failed to save company details')
+  const saveCompany = () => {
+    if (carrier) {
+      setCarrier({ ...carrier, ...companyForm })
     }
+    setEditingCompany(false)
+    setCompanyForm({})
   }
 
   // Coverage editing functions
@@ -344,47 +209,26 @@ export default function CarrierDetailPage() {
     setEditingCoverage(false)
     setCoverageForm({})
     setNewEquipment("")
-    setNewArea("")
   }
 
-  const saveCoverage = async () => {
-    if (!carrier) return
-    
-    try {
-      // Update carrier via API
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      
-      const updateData = {
-        equipment_types: coverageForm.equipmentTypes,
-        coverage_areas: coverageForm.coverageAreas
-      }
-      
-      const response = await CarrierAPI.patchCarrier(carrierId, updateData as any)
-      
-      if (response.success) {
-        setCarrier({
-          ...carrier,
-          equipmentTypes: coverageForm.equipmentTypes,
-          coverageAreas: coverageForm.coverageAreas,
-        })
-        setEditingCoverage(false)
-        setCoverageForm({})
-        setNewEquipment("")
-        setNewArea("")
-      } else {
-        alert('Failed to save coverage details: ' + response.error)
-      }
-    } catch (error) {
-      console.error('Error saving coverage details:', error)
-      alert('Failed to save coverage details')
+  const saveCoverage = () => {
+    if (carrier) {
+      setCarrier({
+        ...carrier,
+        equipmentTypes: coverageForm.equipmentTypes,
+        coverageAreas: coverageForm.coverageAreas,
+      })
     }
+    setEditingCoverage(false)
+    setCoverageForm({})
+    setNewEquipment("")
   }
 
   const addEquipmentType = () => {
-    if (newEquipment.trim() && !coverageForm.equipmentTypes?.includes(newEquipment.trim())) {
+    if (newEquipment.trim() && !coverageForm.equipmentTypes.includes(newEquipment.trim())) {
       setCoverageForm({
         ...coverageForm,
-        equipmentTypes: [...(coverageForm.equipmentTypes || []), newEquipment.trim()],
+        equipmentTypes: [...coverageForm.equipmentTypes, newEquipment.trim()],
       })
       setNewEquipment("")
     }
@@ -393,15 +237,15 @@ export default function CarrierDetailPage() {
   const removeEquipmentType = (equipment: string) => {
     setCoverageForm({
       ...coverageForm,
-      equipmentTypes: (coverageForm.equipmentTypes || []).filter((e: string) => e !== equipment),
+      equipmentTypes: coverageForm.equipmentTypes.filter((e: string) => e !== equipment),
     })
   }
 
   const addCoverageArea = () => {
-    if (newArea.trim() && !coverageForm.coverageAreas?.includes(newArea.trim())) {
+    if (newArea.trim() && !coverageForm.coverageAreas.includes(newArea.trim())) {
       setCoverageForm({
         ...coverageForm,
-        coverageAreas: [...(coverageForm.coverageAreas || []), newArea.trim()],
+        coverageAreas: [...coverageForm.coverageAreas, newArea.trim()],
       })
       setNewArea("")
     }
@@ -410,247 +254,18 @@ export default function CarrierDetailPage() {
   const removeCoverageArea = (area: string) => {
     setCoverageForm({
       ...coverageForm,
-      coverageAreas: (coverageForm.coverageAreas || []).filter((a: string) => a !== area),
+      coverageAreas: coverageForm.coverageAreas.filter((a: string) => a !== area),
     })
   }
 
-  // Add contact functions
-  const saveNewContact = async () => {
-    if (!carrier || !contactForm.name || !contactForm.email) return
-    
-    try {
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      
-      const contactData = {
-        name: contactForm.name,
-        email: contactForm.email,
-        phone: contactForm.phone || '',
-        role: contactForm.role || 'Contact',
-        isPrimary: contactForm.isPrimary || false
-      }
-      
-      const response = await CarrierAPI.addCarrierContact(carrierId, contactData)
-      
-      if (response.success) {
-        // Add new contact to local state
-        const newContact: Contact = {
-          id: response.contact.id,
-          name: response.contact.name,
-          role: response.contact.title || response.contact.role,
-          phone: response.contact.phone,
-          email: response.contact.email,
-          isPrimary: response.contact.isPrimary || response.contact.type === 'primary'
-        }
-        
-        setCarrier({ ...carrier, contacts: [...carrier.contacts, newContact] })
-        setAddContactModalOpen(false)
-        setContactForm({} as Contact)
-        alert('Contact added successfully!')
-      } else {
-        alert('Failed to add contact: ' + response.message)
-      }
-    } catch (error) {
-      console.error('Error adding contact:', error)
-      alert('Failed to add contact')
-    }
-  }
-
-  const cancelAddContact = () => {
-    setAddContactModalOpen(false)
-    setContactForm({} as Contact)
-  }
-
-  const deleteContact = async (contactId: string) => {
-    if (!carrier) return
-    
-    const confirmed = window.confirm('Are you sure you want to delete this contact?')
-    if (!confirmed) return
-    
-    try {
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      
-      const response = await CarrierAPI.deleteCarrierContact(carrierId, contactId)
-      
-      if (response.success) {
-        // Remove contact from local state
-        const updatedContacts = carrier.contacts.filter(c => c.id !== contactId)
-        setCarrier({ ...carrier, contacts: updatedContacts })
-        alert('Contact deleted successfully!')
-      } else {
-        alert('Failed to delete contact: ' + response.message)
-      }
-    } catch (error) {
-      console.error('Error deleting contact:', error)
-      alert('Failed to delete contact')
-    }
-  }
-
-  // Enhanced component handlers
-  const handleBusinessInfoUpdate = async (updates: any) => {
-    try {
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      const response = await CarrierAPI.patchCarrier(carrierId, updates as any)
-      if (response.success) {
-        setCarrier({ ...carrier, ...updates })
-        return true
-      }
-      return false
-    } catch (error) {
-      console.error('Error updating business info:', error)
-      return false
-    }
-  }
-
-  const handleInsuranceUpdate = async (insurance: any) => {
-    try {
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      const response = await CarrierAPI.patchCarrier(carrierId, { insurance } as any)
-      if (response.success) {
-        setCarrier({ 
-          ...carrier, 
-          insuranceDetails: { ...carrier.insuranceDetails, ...insurance }
-        })
-        return true
-      }
-      return false
-    } catch (error) {
-      console.error('Error updating insurance:', error)
-      return false
-    }
-  }
-
-  const handleFinancialUpdate = async (financial: any) => {
-    try {
-      const { CarrierAPI } = await import('@/lib/api/carriers')
-      const response = await CarrierAPI.patchCarrier(carrierId, { financial } as any)
-      if (response.success) {
-        setCarrier({ 
-          ...carrier, 
-          financialInfo: { ...carrier.financialInfo, ...financial }
-        })
-        return true
-      }
-      return false
-    } catch (error) {
-      console.error('Error updating financial info:', error)
-      return false
-    }
-  }
-
   useEffect(() => {
-    const loadCarrierData = async () => {
-      try {
-        setLoading(true)
-        // Import API client dynamically to avoid SSR issues
-        const { CarrierAPI } = await import('@/lib/api/carriers')
-        
-        // Load carrier data and related information
-        const [carrierResponse, quotesResponse, loadsResponse, performanceResponse] = await Promise.allSettled([
-          CarrierAPI.getCarrier(carrierId),
-          fetch(`/api/admin/carriers/${carrierId}/quotes?limit=10`).then(r => r.json()),
-          fetch(`/api/admin/carriers/${carrierId}/loads?limit=10`).then(r => r.json()),
-          fetch(`/api/admin/carriers/${carrierId}/performance?period=monthly&months=6`).then(r => r.json())
-        ])
-        
-        // Handle carrier data
-        if (carrierResponse.status === 'fulfilled' && carrierResponse.value.success) {
-          const carrierData = carrierResponse.value.carrier
-          setCarrier({
-            id: carrierData.id,
-            name: carrierData.name,
-            dotNumber: carrierData.dot_number,
-            mcNumber: carrierData.mc_number,
-            status: carrierData.status as any,
-            rating: carrierData.rating,
-            totalShipments: carrierData.total_loads,
-            onTimeRate: carrierData.on_time_rate,
-            damageRate: carrierData.damage_claim_rate,
-            contactPerson: carrierData.contact_info.name,
-            phone: carrierData.contact_info.phone,
-            email: carrierData.contact_info.email,
-            address: carrierData.contact_info.address,
-            insuranceExpiry: carrierData.insurance.expiry,
-            equipmentTypes: carrierData.equipment_types,
-            coverageAreas: carrierData.coverage_areas,
-            preferredRoutes: ["Dallas-Houston", "Austin-San Antonio", "Fort Worth-Oklahoma City"], // Mock data
-            ratePerMile: carrierData.rate_per_mile || 1.85,
-            lastActive: carrierData.updated_at,
-            joinedDate: carrierData.joined_date,
-            activeLoads: carrierData.active_loads,
-            availableCapacity: carrierData.available_capacity,
-            contacts: carrierData.contacts.map((contact, index) => ({
-              id: contact.id,
-              name: contact.name,
-              role: contact.title || contact.type,
-              phone: contact.phone,
-              email: contact.email,
-              isPrimary: contact.type === 'primary'
-            }))
-          })
-        } else {
-          console.error('Failed to load carrier:', carrierResponse)
-          loadMockData()
-        }
-        
-        // Handle quotes data
-        if (quotesResponse.status === 'fulfilled' && quotesResponse.value.success) {
-          const quotesData = quotesResponse.value.quotes
-          setQuoteHistory(quotesData.map((quote: any) => ({
-            id: quote.id,
-            quoteId: quote.quoteId,
-            route: quote.route,
-            requestDate: quote.requestedAt?.split('T')[0] || '',
-            responseTime: `${Math.random() * 3 + 1}`.substring(0,3) + ' hours',
-            amount: quote.totalPrice,
-            status: quote.status,
-            orderId: quote.orderId,
-            vehicleCount: quote.vehicleCount
-          })))
-        }
-        
-        // Handle loads data
-        if (loadsResponse.status === 'fulfilled' && loadsResponse.value.success) {
-          const loadsData = loadsResponse.value.loads
-          setActiveLoads(loadsData.map((load: any) => ({
-            id: load.id,
-            orderId: load.orderId,
-            route: load.route,
-            vehicle: load.vehicle,
-            status: load.status,
-            pickupDate: load.pickupDate,
-            deliveryDate: load.deliveryDate,
-            eta: load.eta,
-            customer: load.customer
-          })))
-        }
-        
-        // Handle performance data
-        if (performanceResponse.status === 'fulfilled' && performanceResponse.value.success) {
-          const perfData = performanceResponse.value.metrics
-          setPerformance(perfData.map((metric: any) => ({
-            month: metric.period,
-            shipments: metric.shipments,
-            onTime: metric.onTimeRate,
-            revenue: metric.revenue,
-            avgResponseTime: metric.avgResponseTime
-          })))
-        }
-        
-      } catch (error) {
-        console.error('Error loading carrier:', error)
-        // Fallback to mock data
-        loadMockData()
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    const loadMockData = () => {
+    // Simulate API call
+    setTimeout(() => {
       setCarrier({
         id: carrierId,
-        name: "Reliable Transport Co.",
-        dotNumber: "123456",
-        mcNumber: "MC-789012",
+        name: "Test Carrier Inc", // Updated to match the created carrier
+        dotNumber: "DOT123456",
+        mcNumber: "MC789456",
         status: "active",
         rating: 4.8,
         totalShipments: 1247,
@@ -658,12 +273,12 @@ export default function CarrierDetailPage() {
         damageRate: 0.2,
         contactPerson: "John Smith",
         phone: "(555) 123-4567",
-        email: "john@reliabletransport.com",
-        address: "123 Transport Ave, Dallas, TX 75201",
+        email: "john@testcarrier.com",
+        address: "123 Main Street, Toronto, ON M5V 3A8",
         insuranceExpiry: "2024-12-31",
         equipmentTypes: ["Open Trailer", "Enclosed Trailer", "Single Car Trailer"],
-        coverageAreas: ["Texas", "Oklahoma", "Arkansas", "Louisiana"],
-        preferredRoutes: ["Dallas-Houston", "Austin-San Antonio", "Fort Worth-Oklahoma City"],
+        coverageAreas: ["Ontario", "Quebec", "British Columbia", "Alberta"],
+        preferredRoutes: ["Toronto-Montreal", "Toronto-Vancouver", "Calgary-Edmonton"],
         ratePerMile: 1.85,
         lastActive: "2024-01-15T10:30:00Z",
         joinedDate: "2022-03-15",
@@ -675,7 +290,7 @@ export default function CarrierDetailPage() {
             name: "John Smith",
             role: "Primary Contact",
             phone: "(555) 123-4567",
-            email: "john@reliabletransport.com",
+            email: "john@testcarrier.com",
             isPrimary: true,
           },
           {
@@ -683,14 +298,14 @@ export default function CarrierDetailPage() {
             name: "Mike Thompson",
             role: "Dispatch",
             phone: "(555) 123-4568",
-            email: "dispatch@reliabletransport.com",
+            email: "dispatch@testcarrier.com",
           },
           {
             id: "3",
             name: "Lisa Chen",
             role: "Accounting",
             phone: "(555) 123-4569",
-            email: "billing@reliabletransport.com",
+            email: "billing@testcarrier.com",
           },
         ],
       })
@@ -699,7 +314,7 @@ export default function CarrierDetailPage() {
         {
           id: "1",
           quoteId: "QT-2025-001234",
-          route: "Dallas, TX → Houston, TX",
+          route: "Toronto, ON → Montreal, QC",
           requestDate: "2025-01-15",
           responseTime: "2.5 hours",
           amount: 485,
@@ -710,7 +325,7 @@ export default function CarrierDetailPage() {
         {
           id: "2",
           quoteId: "QT-2025-001235",
-          route: "Austin, TX → San Antonio, TX",
+          route: "Toronto, ON → Vancouver, BC",
           requestDate: "2025-01-14",
           responseTime: "1.8 hours",
           amount: 325,
@@ -720,7 +335,7 @@ export default function CarrierDetailPage() {
         {
           id: "3",
           quoteId: "QT-2025-001230",
-          route: "Fort Worth, TX → Oklahoma City, OK",
+          route: "Calgary, AB → Edmonton, AB",
           requestDate: "2025-01-12",
           responseTime: "3.2 hours",
           amount: 650,
@@ -733,7 +348,7 @@ export default function CarrierDetailPage() {
         {
           id: "1",
           orderId: "ORD-2025-001236",
-          route: "Dallas, TX → Houston, TX",
+          route: "Toronto, ON → Montreal, QC",
           vehicle: "2024 Honda Civic",
           status: "in_transit",
           pickupDate: "2025-01-16",
@@ -744,7 +359,7 @@ export default function CarrierDetailPage() {
         {
           id: "2",
           orderId: "ORD-2025-001240",
-          route: "Austin, TX → Dallas, TX",
+          route: "Toronto, ON → Vancouver, BC",
           vehicle: "2023 Ford F-150",
           status: "pickup_scheduled",
           pickupDate: "2025-01-17",
@@ -762,60 +377,8 @@ export default function CarrierDetailPage() {
         { month: "Jun", shipments: 58, onTime: 97, revenue: 15900, avgResponseTime: 1.8 },
       ])
 
-      // Mock performance data
-      setPerformance([
-        { month: "Jan", shipments: 45, onTime: 97, revenue: 12500, avgResponseTime: 2.1 },
-        { month: "Feb", shipments: 52, onTime: 95, revenue: 14200, avgResponseTime: 2.3 },
-        { month: "Mar", shipments: 48, onTime: 98, revenue: 13100, avgResponseTime: 1.9 },
-        { month: "Apr", shipments: 55, onTime: 96, revenue: 15300, avgResponseTime: 2.0 },
-        { month: "May", shipments: 61, onTime: 94, revenue: 16800, avgResponseTime: 2.4 },
-        { month: "Jun", shipments: 58, onTime: 97, revenue: 15900, avgResponseTime: 1.8 },
-      ])
-
-      // Mock quote history
-      setQuoteHistory([
-        {
-          id: "1",
-          quoteId: "QT-2025-001234",
-          route: "Dallas, TX → Houston, TX",
-          requestDate: "2025-01-15",
-          responseTime: "2.5 hours",
-          amount: 485,
-          status: "accepted",
-          orderId: "ORD-2025-001236",
-          vehicleCount: 1,
-        },
-        {
-          id: "2",
-          quoteId: "QT-2025-001235",
-          route: "Austin, TX → San Antonio, TX",
-          requestDate: "2025-01-14",
-          responseTime: "1.8 hours",
-          amount: 325,
-          status: "pending",
-          vehicleCount: 1,
-        },
-      ])
-
-      // Mock active loads
-      setActiveLoads([
-        {
-          id: "1",
-          orderId: "ORD-2025-001236",
-          route: "Dallas, TX → Houston, TX",
-          vehicle: "2024 Honda Civic",
-          status: "in_transit",
-          pickupDate: "2025-01-16",
-          deliveryDate: "2025-01-18",
-          eta: "2025-01-18 14:00",
-          customer: "Smith Auto Dealership",
-        },
-      ])
-    }
-
-    if (carrierId) {
-      loadCarrierData()
-    }
+      setLoading(false)
+    }, 1000)
   }, [carrierId])
 
   const getStatusColor = (status: string) => {
@@ -867,7 +430,7 @@ export default function CarrierDetailPage() {
 
   if (loading || !carrier) {
     return (
-      <AdminLayout currentPage="carriers">
+      <DashboardLayout currentPage="carriers">
         <div className="space-y-6">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
@@ -884,12 +447,12 @@ export default function CarrierDetailPage() {
             </div>
           </div>
         </div>
-      </AdminLayout>
+      </DashboardLayout>
     )
   }
 
   return (
-    <AdminLayout currentPage="carriers">
+    <DashboardLayout currentPage="carriers">
       <div className="space-y-6">
         {/* Page Header */}
         <div className="bg-white rounded-lg border p-6">
@@ -985,142 +548,341 @@ export default function CarrierDetailPage() {
 
         {/* Main Content Tabs */}
         <Tabs defaultValue="overview" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-6">
-            <TabsTrigger value="overview" className="flex items-center gap-2">
-              <Building className="h-4 w-4" />
-              Overview
-            </TabsTrigger>
-            <TabsTrigger value="business" className="flex items-center gap-2">
-              <Briefcase className="h-4 w-4" />
-              Business
-            </TabsTrigger>
-            <TabsTrigger value="financial" className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4" />
-              Financial
-            </TabsTrigger>
-            <TabsTrigger value="operations" className="flex items-center gap-2">
-              <Truck className="h-4 w-4" />
-              Operations
-            </TabsTrigger>
-            <TabsTrigger value="documents" className="flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Documents
-            </TabsTrigger>
-            <TabsTrigger value="analytics" className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Analytics
-            </TabsTrigger>
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="quote-history">Quote History</TabsTrigger>
+            <TabsTrigger value="active-loads">Active Loads</TabsTrigger>
+            <TabsTrigger value="performance">Performance</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left Column - Contact & Address */}
-              <div className="lg:col-span-2 space-y-6">
-                <ContactManagement 
-                  carrierId={carrierId}
-                  onMessageContact={handleMessageContact}
-                />
-                
-                {carrier.addressDetails && (
-                  <CarrierAddressManager
-                    carrierId={carrierId}
-                    address={carrier.addressDetails}
-                    onAddressUpdate={async (address) => {
-                      try {
-                        const { CarrierAPI } = await import('@/lib/api/carriers')
-                        const response = await CarrierAPI.patchCarrier(carrierId, { address } as any)
-                        if (response.success) {
-                          setCarrier({ ...carrier, addressDetails: address })
-                          return true
-                        }
-                        return false
-                      } catch (error) {
-                        console.error('Error updating address:', error)
-                        return false
-                      }
-                    }}
-                  />
-                )}
-              </div>
-
-              {/* Right Column - Status */}
-              <div className="space-y-6">
-                <CarrierStatusManager
-                  carrierId={carrierId}
-                  currentStatus={carrier.status}
-                  preferred={carrier.preferred || false}
-                  verified={carrier.verified || false}
-                  rating={carrier.rating}
-                  joinedDate={carrier.joinedDate}
-                  lastActive={carrier.lastActive}
-                  notes={carrier.notes}
-                  onStatusUpdate={async (updates) => {
-                    try {
-                      const { CarrierAPI } = await import('@/lib/api/carriers')
-                      const response = await CarrierAPI.patchCarrier(carrierId, updates as any)
-                      if (response.success) {
-                        setCarrier({ ...carrier, ...updates })
-                        return true
-                      }
-                      return false
-                    } catch (error) {
-                      console.error('Error updating status:', error)
-                      return false
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="business" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <CarrierBusinessInfo
-                carrierId={carrierId}
-                businessInfo={{
-                  businessType: carrier.businessType,
-                  yearEstablished: carrier.yearEstablished,
-                  website: carrier.website,
-                  capacity: carrier.capacity || 0,
-                  ratePerMile: carrier.ratePerMile,
-                  totalLoads: carrier.totalShipments || 0,
-                  activeLoads: carrier.activeLoads || 0,
-                  availableCapacity: carrier.availableCapacity || 0
-                }}
-                onBusinessInfoUpdate={handleBusinessInfoUpdate}
-              />
-              
-              <CarrierInsuranceInfo
-                carrierId={carrierId}
-                insurance={{
-                  company: carrier.insuranceDetails?.company,
-                  liabilityCoverage: carrier.insuranceDetails?.liabilityCoverage,
-                  cargoCoverage: carrier.insuranceDetails?.cargoCoverage,
-                  autoCoverage: carrier.insuranceDetails?.autoCoverage,
-                  expiry: carrier.insuranceExpiry || new Date().toISOString().split('T')[0]
-                }}
-                onInsuranceUpdate={handleInsuranceUpdate}
-              />
+              {/* Contact Information */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Contact Information</CardTitle>
+                    <Button variant="outline" size="sm" onClick={handleAddContact}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Contact
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  {carrier.contacts.map((contact) => (
+                    <div key={contact.id} className="border rounded-lg p-4">
+                      {editingContact === contact.id ? (
+                        // Edit mode
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center space-x-3">
+                              <User className="h-4 w-4 text-gray-500" />
+                              <div className="flex-1">
+                                <Input
+                                  value={contactForm.name}
+                                  onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                                  className="font-medium"
+                                />
+                                <div className="mt-2">
+                                  <Select
+                                    value={contactForm.role}
+                                    onValueChange={(value) => setContactForm({ ...contactForm, role: value })}
+                                  >
+                                    <SelectTrigger className="w-40">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="Primary Contact">Primary Contact</SelectItem>
+                                      <SelectItem value="Dispatch">Dispatch</SelectItem>
+                                      <SelectItem value="Accounting">Accounting</SelectItem>
+                                      <SelectItem value="Operations">Operations</SelectItem>
+                                      <SelectItem value="Sales">Sales</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button variant="outline" size="sm" onClick={saveContact}>
+                                <Save className="h-4 w-4" />
+                              </Button>
+                              <Button variant="outline" size="sm" onClick={cancelEditingContact}>
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-3">
+                            <div>
+                              <Label htmlFor="phone">Phone</Label>
+                              <Input
+                                id="phone"
+                                value={contactForm.phone}
+                                onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                              />
+                            </div>
+                            <div>
+                              <Label htmlFor="email">Email</Label>
+                              <Input
+                                id="email"
+                                value={contactForm.email}
+                                onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        // View mode
+                        <>
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center space-x-3">
+                              <User className="h-4 w-4 text-gray-500" />
+                              <div>
+                                <p className="font-medium text-gray-900">{contact.name}</p>
+                                <Badge
+                                  variant={contact.isPrimary ? "secondary" : "outline"}
+                                  className="text-xs mt-1 px-2 py-0.5"
+                                >
+                                  {contact.role}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button variant="outline" size="sm" onClick={() => handleMessageContact(contact)}>
+                                <MessageSquare className="h-4 w-4 mr-2" />
+                                Message
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => startEditingContact(contact)}>
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex items-center space-x-2">
+                              <Phone className="h-3 w-3 text-gray-400" />
+                              <span className="text-gray-700">{contact.phone}</span>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                              <Mail className="h-3 w-3 text-gray-400" />
+                              <span className="text-gray-700">{contact.email}</span>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+
+                  {/* Company Address */}
+                  <div className="pt-3 border-t">
+                    <div className="flex items-start space-x-3">
+                      <MapPin className="h-4 w-4 text-gray-500 mt-1" />
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">Company Address</p>
+                        <p className="text-sm text-gray-600 mt-1">{carrier.address}</p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Company Details */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Company Details</CardTitle>
+                    {!editingCompany ? (
+                      <Button variant="ghost" size="sm" onClick={startEditingCompany}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={saveCompany}>
+                          <Save className="h-4 w-4" />
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={cancelEditingCompany}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {editingCompany ? (
+                    // Edit mode
+                    <>
+                      <div>
+                        <Label htmlFor="dotNumber">DOT Number</Label>
+                        <Input
+                          id="dotNumber"
+                          value={companyForm.dotNumber}
+                          onChange={(e) => setCompanyForm({ ...companyForm, dotNumber: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="mcNumber">MC Number</Label>
+                        <Input
+                          id="mcNumber"
+                          value={companyForm.mcNumber}
+                          onChange={(e) => setCompanyForm({ ...companyForm, mcNumber: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="insuranceExpiry">Insurance Expiry</Label>
+                        <Input
+                          id="insuranceExpiry"
+                          type="date"
+                          value={companyForm.insuranceExpiry}
+                          onChange={(e) => setCompanyForm({ ...companyForm, insuranceExpiry: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="ratePerMile">Rate Per Mile ($)</Label>
+                        <Input
+                          id="ratePerMile"
+                          type="number"
+                          step="0.01"
+                          value={companyForm.ratePerMile}
+                          onChange={(e) => setCompanyForm({ ...companyForm, ratePerMile: e.target.value })}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    // View mode
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-600">DOT Number:</span>
+                        <span className="text-sm font-medium">{carrier.dotNumber}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-600">MC Number:</span>
+                        <span className="text-sm font-medium">{carrier.mcNumber}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-600">Insurance Expiry:</span>
+                        <span className="text-sm font-medium">{carrier.insuranceExpiry}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-600">Joined:</span>
+                        <span className="text-sm font-medium">{carrier.joinedDate}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-600">Last Active:</span>
+                        <span className="text-sm font-medium">{new Date(carrier.lastActive).toLocaleDateString()}</span>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
             </div>
+
+            {/* Coverage Areas */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Coverage Areas &amp; Equipment</CardTitle>
+                  {!editingCoverage ? (
+                    <Button variant="ghost" size="sm" onClick={startEditingCoverage}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm" onClick={saveCoverage}>
+                        <Save className="h-4 w-4" />
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={cancelEditingCoverage}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {editingCoverage ? (
+                  // Edit mode
+                  <div className="space-y-6">
+                    <div>
+                      <Label className="text-base font-medium">Equipment Types</Label>
+                      <div className="flex flex-wrap gap-2 mt-2 mb-3">
+                        {coverageForm.equipmentTypes?.map((equipment: string) => (
+                          <Badge key={equipment} variant="outline" className="flex items-center gap-1">
+                            {equipment}
+                            <X
+                              className="h-3 w-3 cursor-pointer hover:text-red-500"
+                              onClick={() => removeEquipmentType(equipment)}
+                            />
+                          </Badge>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Add equipment type"
+                          value={newEquipment}
+                          onChange={(e) => setNewEquipment(e.target.value)}
+                          onKeyPress={(e) => e.key === "Enter" && addEquipmentType()}
+                        />
+                        <Button type="button" onClick={addEquipmentType}>
+                          Add
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label className="text-base font-medium">Coverage Areas</Label>
+                      <div className="flex flex-wrap gap-2 mt-2 mb-3">
+                        {coverageForm.coverageAreas?.map((area: string) => (
+                          <Badge key={area} variant="secondary" className="flex items-center gap-1">
+                            {area}
+                            <X
+                              className="h-3 w-3 cursor-pointer hover:text-red-500"
+                              onClick={() => removeCoverageArea(area)}
+                            />
+                          </Badge>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Add coverage area"
+                          value={newArea}
+                          onChange={(e) => setNewArea(e.target.value)}
+                          onKeyPress={(e) => e.key === "Enter" && addCoverageArea()}
+                        />
+                        <Button type="button" onClick={addCoverageArea}>
+                          Add
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  // View mode
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="text-sm font-medium mb-2">Service Areas</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {carrier.coverageAreas.map((area) => (
+                          <Badge key={area} variant="secondary">
+                            {area}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <Separator />
+                    <div>
+                      <h4 className="text-sm font-medium mb-2">Equipment Types</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {carrier.equipmentTypes.map((equipment) => (
+                          <Badge key={equipment} variant="outline">
+                            {equipment}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
-          <TabsContent value="financial" className="space-y-6">
-            <CarrierFinancialInfo
-              carrierId={carrierId}
-              financial={{
-                paymentTerms: carrier.financialInfo?.paymentTerms || "Net 30",
-                creditScore: carrier.financialInfo?.creditScore,
-                ratePerMile: carrier.ratePerMile,
-                totalRevenue: carrier.financialInfo?.totalRevenue,
-                averageInvoiceAmount: carrier.financialInfo?.averageInvoiceAmount,
-                paymentHistory: carrier.financialInfo?.paymentHistory
-              }}
-              onFinancialUpdate={handleFinancialUpdate}
-            />
-          </TabsContent>
-
-          <TabsContent value="operations" className="space-y-4">
-            {/* Quote History */}
+          <TabsContent value="quote-history" className="space-y-4">
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -1182,8 +944,9 @@ export default function CarrierDetailPage() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
 
-            {/* Active Loads */}
+          <TabsContent value="active-loads" className="space-y-4">
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -1239,8 +1002,9 @@ export default function CarrierDetailPage() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
 
-            {/* Performance */}
+          <TabsContent value="performance" className="space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle>Monthly Performance</CardTitle>
@@ -1264,249 +1028,50 @@ export default function CarrierDetailPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="analytics" className="space-y-6">
-            <AnalyticsDashboard carrierId={carrierId} />
-          </TabsContent>
-
-
           <TabsContent value="documents" className="space-y-4">
-            <DocumentsManager carrierId={carrierId} />
+            <Card>
+              <CardHeader>
+                <CardTitle>Documents &amp; Compliance</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between p-3 border rounded">
+                    <div className="flex items-center space-x-3">
+                      <FileText className="h-5 w-5 text-blue-600" />
+                      <div>
+                        <p className="font-medium">Insurance Certificate</p>
+                        <p className="text-sm text-gray-600">Expires: {carrier.insuranceExpiry}</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline">Valid</Badge>
+                  </div>
+                  <div className="flex items-center justify-between p-3 border rounded">
+                    <div className="flex items-center space-x-3">
+                      <FileText className="h-5 w-5 text-blue-600" />
+                      <div>
+                        <p className="font-medium">DOT Registration</p>
+                        <p className="text-sm text-gray-600">DOT: {carrier.dotNumber}</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline">Valid</Badge>
+                  </div>
+                  <div className="flex items-center justify-between p-3 border rounded">
+                    <div className="flex items-center space-x-3">
+                      <FileText className="h-5 w-5 text-blue-600" />
+                      <div>
+                        <p className="font-medium">MC Authority</p>
+                        <p className="text-sm text-gray-600">MC: {carrier.mcNumber}</p>
+                      </div>
+                    </div>
+                    <Badge variant="outline">Valid</Badge>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
-
-        {/* Message Modal */}
-        {messageModalOpen && selectedContact && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 w-full max-w-md">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Send Message to {selectedContact.name}</h3>
-                <Button variant="ghost" size="sm" onClick={() => setMessageModalOpen(false)}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <MessageForm 
-                contact={selectedContact}
-                onSend={sendMessage}
-                onCancel={() => setMessageModalOpen(false)}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Add Contact Modal */}
-        {addContactModalOpen && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 w-full max-w-md">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Add New Contact</h3>
-                <Button variant="ghost" size="sm" onClick={cancelAddContact}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <AddContactForm 
-                contact={contactForm}
-                onSave={saveNewContact}
-                onCancel={cancelAddContact}
-                onChange={setContactForm}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-    </AdminLayout>
-  )
-}
-
-// Message Form Component
-interface MessageFormProps {
-  contact: any
-  onSend: (data: { subject: string; content: string; type: 'email' | 'sms' }) => void
-  onCancel: () => void
-}
-
-function MessageForm({ contact, onSend, onCancel }: MessageFormProps) {
-  const [messageType, setMessageType] = useState<'email' | 'sms'>('email')
-  const [subject, setSubject] = useState('')
-  const [content, setContent] = useState('')
-  const [sending, setSending] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!content.trim()) return
-
-    setSending(true)
-    try {
-      await onSend({ subject, content, type: messageType })
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="messageType">Message Type</Label>
-        <Select value={messageType} onValueChange={(value: 'email' | 'sms') => setMessageType(value)}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="email">Email</SelectItem>
-            <SelectItem value="sms">SMS</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
 
-      {messageType === 'email' && (
-        <div>
-          <Label htmlFor="subject">Subject</Label>
-          <Input
-            id="subject"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="Enter message subject"
-            required
-          />
-        </div>
-      )}
-
-      <div>
-        <Label htmlFor="content">Message</Label>
-        <textarea
-          id="content"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder={messageType === 'sms' ? 'Enter SMS message (160 characters max)' : 'Enter your message'}
-          className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          rows={messageType === 'sms' ? 3 : 5}
-          maxLength={messageType === 'sms' ? 160 : undefined}
-          required
-        />
-        {messageType === 'sms' && (
-          <p className="text-sm text-gray-500 mt-1">{content.length}/160 characters</p>
-        )}
-      </div>
-
-      <div className="flex gap-3 pt-4">
-        <Button type="submit" disabled={sending || !content.trim()} className="flex-1">
-          {sending ? 'Sending...' : 'Send Message'}
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-// Add Contact Form Component
-interface AddContactFormProps {
-  contact: Contact
-  onSave: () => void
-  onCancel: () => void
-  onChange: (contact: Contact) => void
-}
-
-function AddContactForm({ contact, onSave, onCancel, onChange }: AddContactFormProps) {
-  const [saving, setSaving] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!contact.name?.trim() || !contact.email?.trim()) return
-
-    setSaving(true)
-    try {
-      await onSave()
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const updateContact = (field: keyof Contact, value: string) => {
-    onChange({ ...contact, [field]: value })
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <Label htmlFor="contactName">Name *</Label>
-        <Input
-          id="contactName"
-          value={contact.name || ''}
-          onChange={(e) => updateContact('name', e.target.value)}
-          placeholder="Enter contact name"
-          required
-        />
-      </div>
-
-      <div>
-        <Label htmlFor="contactRole">Role</Label>
-        <Select 
-          value={contact.role || ''} 
-          onValueChange={(value) => updateContact('role', value)}
-        >
-          <SelectTrigger>
-            <SelectValue placeholder="Select role" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="Primary Contact">Primary Contact</SelectItem>
-            <SelectItem value="Dispatch">Dispatch</SelectItem>
-            <SelectItem value="Accounting">Accounting</SelectItem>
-            <SelectItem value="Operations">Operations</SelectItem>
-            <SelectItem value="Sales">Sales</SelectItem>
-            <SelectItem value="Driver">Driver</SelectItem>
-            <SelectItem value="Manager">Manager</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div>
-        <Label htmlFor="contactPhone">Phone</Label>
-        <Input
-          id="contactPhone"
-          value={contact.phone || ''}
-          onChange={(e) => updateContact('phone', e.target.value)}
-          placeholder="(555) 123-4567"
-          type="tel"
-        />
-      </div>
-
-      <div>
-        <Label htmlFor="contactEmail">Email *</Label>
-        <Input
-          id="contactEmail"
-          value={contact.email || ''}
-          onChange={(e) => updateContact('email', e.target.value)}
-          placeholder="contact@company.com"
-          type="email"
-          required
-        />
-      </div>
-
-      <div>
-        <Label htmlFor="contactNotes">Notes</Label>
-        <textarea
-          id="contactNotes"
-          value={(contact as any).notes || ''}
-          onChange={(e) => updateContact('notes' as keyof Contact, e.target.value)}
-          placeholder="Additional notes about this contact"
-          className="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          rows={3}
-        />
-      </div>
-
-      <div className="flex gap-3 pt-4">
-        <Button 
-          type="submit" 
-          disabled={saving || !contact.name?.trim() || !contact.email?.trim()} 
-          className="flex-1"
-        >
-          {saving ? 'Adding...' : 'Add Contact'}
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+    </DashboardLayout>
   )
 }
