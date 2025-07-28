@@ -199,6 +199,112 @@ export class CarrierAPI {
       method: 'DELETE'
     })
   }
+
+  /**
+   * Get carrier quotes with filters
+   */
+  static async getCarrierQuotes(carrierId: string, filters: {
+    status?: string
+    start_date?: string
+    end_date?: string
+    sort_by?: string
+    sort_order?: 'asc' | 'desc'
+    limit?: number
+    offset?: number
+  } = {}): Promise<{
+    success: boolean
+    quotes: any[]
+    total: number
+    statistics: any
+    filters: any
+  }> {
+    const queryString = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        queryString.append(key, value.toString())
+      }
+    })
+    
+    const endpoint = queryString.toString() 
+      ? `/api/admin/carriers/${carrierId}/quotes?${queryString.toString()}`
+      : `/api/admin/carriers/${carrierId}/quotes`
+    
+    return apiRequest(endpoint)
+  }
+
+  /**
+   * Get carrier active loads with filters
+   */
+  static async getCarrierActiveLoads(carrierId: string, filters: {
+    status?: string
+    customer?: string
+    route?: string
+    start_date?: string
+    end_date?: string
+    sort_by?: string
+    sort_order?: 'asc' | 'desc'
+    limit?: number
+    offset?: number
+  } = {}): Promise<{
+    success: boolean
+    loads: any[]
+    total: number
+    statistics: any
+    filters: any
+  }> {
+    const queryString = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        queryString.append(key, value.toString())
+      }
+    })
+    
+    const endpoint = queryString.toString() 
+      ? `/api/admin/carriers/${carrierId}/loads?${queryString.toString()}`
+      : `/api/admin/carriers/${carrierId}/loads`
+    
+    return apiRequest(endpoint)
+  }
+
+  /**
+   * Get carrier performance data
+   */
+  static async getCarrierPerformance(carrierId: string, filters: {
+    period?: 'monthly' | 'weekly' | 'daily'
+    months?: number
+    start_date?: string
+    end_date?: string
+    metric?: string
+  } = {}): Promise<{
+    success: boolean
+    performance: any[]
+    summary: any
+    trends: any
+    filters: any
+  }> {
+    const queryString = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        queryString.append(key, value.toString())
+      }
+    })
+    
+    const endpoint = queryString.toString() 
+      ? `/api/admin/carriers/${carrierId}/performance?${queryString.toString()}`
+      : `/api/admin/carriers/${carrierId}/performance`
+    
+    return apiRequest(endpoint)
+  }
+
+  /**
+   * Get carrier by ID (admin endpoint)
+   */
+  static async getCarrierAdmin(carrierId: string): Promise<{
+    success: boolean
+    carrier: any
+  }> {
+    return apiRequest(`/api/admin/carriers/${carrierId}`)
+  }
 }
 
 // React hooks for carrier data (if using React Query/SWR)

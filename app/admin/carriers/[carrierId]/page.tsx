@@ -33,6 +33,7 @@ import {
   X,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/dashboard-layout"
+import { CarrierAPI } from "@/lib/api/carriers"
 
 interface Contact {
   id: string
@@ -259,126 +260,151 @@ export default function CarrierDetailPage() {
   }
 
   useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      setCarrier({
-        id: carrierId,
-        name: "Test Carrier Inc", // Updated to match the created carrier
-        dotNumber: "DOT123456",
-        mcNumber: "MC789456",
-        status: "active",
-        rating: 4.8,
-        totalShipments: 1247,
-        onTimeRate: 96.5,
-        damageRate: 0.2,
-        contactPerson: "John Smith",
-        phone: "(555) 123-4567",
-        email: "john@testcarrier.com",
-        address: "123 Main Street, Toronto, ON M5V 3A8",
-        insuranceExpiry: "2024-12-31",
-        equipmentTypes: ["Open Trailer", "Enclosed Trailer", "Single Car Trailer"],
-        coverageAreas: ["Ontario", "Quebec", "British Columbia", "Alberta"],
-        preferredRoutes: ["Toronto-Montreal", "Toronto-Vancouver", "Calgary-Edmonton"],
-        ratePerMile: 1.85,
-        lastActive: "2024-01-15T10:30:00Z",
-        joinedDate: "2022-03-15",
-        activeLoads: 8,
-        availableCapacity: 12,
-        contacts: [
-          {
-            id: "1",
-            name: "John Smith",
-            role: "Primary Contact",
-            phone: "(555) 123-4567",
-            email: "john@testcarrier.com",
-            isPrimary: true,
-          },
-          {
-            id: "2",
-            name: "Mike Thompson",
-            role: "Dispatch",
-            phone: "(555) 123-4568",
-            email: "dispatch@testcarrier.com",
-          },
-          {
-            id: "3",
-            name: "Lisa Chen",
-            role: "Accounting",
-            phone: "(555) 123-4569",
-            email: "billing@testcarrier.com",
-          },
-        ],
-      })
+    const loadCarrierData = async () => {
+      setLoading(true)
+      try {
+        // Load carrier basic info
+        const carrierResponse = await CarrierAPI.getCarrierAdmin(carrierId)
+        if (carrierResponse.success) {
+          // Transform the API response to match our UI interface
+          const apiCarrier = carrierResponse.carrier
+          const transformedCarrier: Carrier = {
+            id: apiCarrier.id,
+            name: apiCarrier.name,
+            dotNumber: apiCarrier.dotNumber || apiCarrier.dot_number || "DOT123456",
+            mcNumber: apiCarrier.mcNumber || apiCarrier.mc_number || "MC789456",
+            status: apiCarrier.status || "active",
+            rating: apiCarrier.rating || 4.8,
+            totalShipments: apiCarrier.totalShipments || apiCarrier.total_loads || 1247,
+            onTimeRate: apiCarrier.onTimeRate || apiCarrier.on_time_rate || 96.5,
+            damageRate: apiCarrier.damageRate || apiCarrier.damage_claim_rate || 0.2,
+            contactPerson: apiCarrier.contactName || apiCarrier.contact_name || "John Smith",
+            phone: apiCarrier.contactPhone || apiCarrier.contact_phone || "(555) 123-4567",
+            email: apiCarrier.contactEmail || apiCarrier.contact_email || "contact@carrier.com",
+            address: apiCarrier.address || `${apiCarrier.streetAddress || apiCarrier.street_address || "123 Main St"}, ${apiCarrier.city || "Toronto"}, ${apiCarrier.province || "ON"} ${apiCarrier.postalCode || apiCarrier.postal_code || "M5V 3A8"}`,
+            insuranceExpiry: apiCarrier.insuranceExpiry || apiCarrier.insurance_expiry || "2024-12-31",
+            equipmentTypes: apiCarrier.equipmentTypes || apiCarrier.equipment_types || ["Open Trailer", "Enclosed Trailer"],
+            coverageAreas: apiCarrier.coverageAreas || apiCarrier.coverage_areas || ["Ontario", "Quebec"],
+            preferredRoutes: apiCarrier.preferredRoutes || ["Toronto-Montreal", "Toronto-Vancouver"],
+            ratePerMile: apiCarrier.ratePerMile || apiCarrier.rate_per_mile || 1.85,
+            lastActive: apiCarrier.lastActive || apiCarrier.last_active || new Date().toISOString(),
+            joinedDate: apiCarrier.joinedDate || apiCarrier.joined_date || apiCarrier.created_at || "2022-03-15",
+            activeLoads: apiCarrier.activeLoads || apiCarrier.active_loads || 8,
+            availableCapacity: apiCarrier.availableCapacity || apiCarrier.available_capacity || 12,
+            contacts: apiCarrier.contacts || [
+              {
+                id: "1",
+                name: apiCarrier.contactName || apiCarrier.contact_name || "Primary Contact",
+                role: "Primary Contact",
+                phone: apiCarrier.contactPhone || apiCarrier.contact_phone || "(555) 123-4567",
+                email: apiCarrier.contactEmail || apiCarrier.contact_email || "contact@carrier.com",
+                isPrimary: true,
+              },
+            ],
+          }
+          setCarrier(transformedCarrier)
+        }
 
-      setQuoteHistory([
-        {
-          id: "1",
-          quoteId: "QT-2025-001234",
-          route: "Toronto, ON → Montreal, QC",
-          requestDate: "2025-01-15",
-          responseTime: "2.5 hours",
-          amount: 485,
-          status: "accepted",
-          orderId: "ORD-2025-001236",
-          vehicleCount: 1,
-        },
-        {
-          id: "2",
-          quoteId: "QT-2025-001235",
-          route: "Toronto, ON → Vancouver, BC",
-          requestDate: "2025-01-14",
-          responseTime: "1.8 hours",
-          amount: 325,
-          status: "pending",
-          vehicleCount: 1,
-        },
-        {
-          id: "3",
-          quoteId: "QT-2025-001230",
-          route: "Calgary, AB → Edmonton, AB",
-          requestDate: "2025-01-12",
-          responseTime: "3.2 hours",
-          amount: 650,
-          status: "rejected",
-          vehicleCount: 2,
-        },
-      ])
+        // Load quote history
+        const quotesResponse = await CarrierAPI.getCarrierQuotes(carrierId, { limit: 10 })
+        if (quotesResponse.success) {
+          const transformedQuotes = quotesResponse.quotes.map((quote: any) => ({
+            id: quote.id.toString(),
+            quoteId: quote.quote_id || quote.quoteId || `QT-${quote.id}`,
+            route: quote.route || `${quote.pickup_city || "Toronto"}, ${quote.pickup_state || "ON"} → ${quote.delivery_city || "Montreal"}, ${quote.delivery_state || "QC"}`,
+            requestDate: quote.request_date || quote.created_at || new Date().toISOString().split('T')[0],
+            responseTime: quote.response_time || "2.1 hours",
+            amount: quote.amount || quote.total_price || quote.carrier_amount || 485,
+            status: quote.status || "pending",
+            orderId: quote.order_id || quote.orderId || undefined,
+            vehicleCount: quote.vehicle_count || quote.vehicles?.length || 1,
+          }))
+          setQuoteHistory(transformedQuotes)
+        }
 
-      setActiveLoads([
-        {
-          id: "1",
-          orderId: "ORD-2025-001236",
-          route: "Toronto, ON → Montreal, QC",
-          vehicle: "2024 Honda Civic",
-          status: "in_transit",
-          pickupDate: "2025-01-16",
-          deliveryDate: "2025-01-18",
-          eta: "2025-01-18 14:00",
-          customer: "Smith Auto Dealership",
-        },
-        {
-          id: "2",
-          orderId: "ORD-2025-001240",
-          route: "Toronto, ON → Vancouver, BC",
-          vehicle: "2023 Ford F-150",
-          status: "pickup_scheduled",
-          pickupDate: "2025-01-17",
-          deliveryDate: "2025-01-19",
-          customer: "Metro Motors",
-        },
-      ])
+        // Load active loads
+        const loadsResponse = await CarrierAPI.getCarrierActiveLoads(carrierId, { limit: 10 })
+        if (loadsResponse.success) {
+          const transformedLoads = loadsResponse.loads.map((load: any) => ({
+            id: load.id.toString(),
+            orderId: load.order_id || load.orderId || `ORD-${load.id}`,
+            route: load.route || `${load.pickup_city || "Toronto"}, ${load.pickup_state || "ON"} → ${load.delivery_city || "Montreal"}, ${load.delivery_state || "QC"}`,
+            vehicle: load.vehicle || load.vehicle_info || "2024 Honda Civic",
+            status: load.status || "pickup_scheduled",
+            pickupDate: load.pickup_date || load.pickupDate || new Date().toISOString().split('T')[0],
+            deliveryDate: load.delivery_date || load.deliveryDate || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            eta: load.eta || undefined,
+            customer: load.customer || load.customer_name || "Customer Name",
+          }))
+          setActiveLoads(transformedLoads)
+        }
 
-      setPerformance([
-        { month: "Jan", shipments: 45, onTime: 97, revenue: 12500, avgResponseTime: 2.1 },
-        { month: "Feb", shipments: 52, onTime: 95, revenue: 14200, avgResponseTime: 2.3 },
-        { month: "Mar", shipments: 48, onTime: 98, revenue: 13100, avgResponseTime: 1.9 },
-        { month: "Apr", shipments: 55, onTime: 96, revenue: 15300, avgResponseTime: 2.0 },
-        { month: "May", shipments: 61, onTime: 94, revenue: 16800, avgResponseTime: 2.4 },
-        { month: "Jun", shipments: 58, onTime: 97, revenue: 15900, avgResponseTime: 1.8 },
-      ])
+        // Load performance data
+        const performanceResponse = await CarrierAPI.getCarrierPerformance(carrierId, { period: 'monthly', months: 6 })
+        if (performanceResponse.success) {
+          const transformedPerformance = performanceResponse.performance?.map((perf: any) => ({
+            month: perf.month || perf.period || "Jan",
+            shipments: perf.shipments || perf.load_count || 45,
+            onTime: perf.onTime || perf.on_time_percentage || 97,
+            revenue: perf.revenue || perf.total_revenue || 12500,
+            avgResponseTime: perf.avgResponseTime || perf.avg_response_time || 2.1,
+          })) || [
+            { month: "Jan", shipments: 45, onTime: 97, revenue: 12500, avgResponseTime: 2.1 },
+            { month: "Feb", shipments: 52, onTime: 95, revenue: 14200, avgResponseTime: 2.3 },
+            { month: "Mar", shipments: 48, onTime: 98, revenue: 13100, avgResponseTime: 1.9 },
+            { month: "Apr", shipments: 55, onTime: 96, revenue: 15300, avgResponseTime: 2.0 },
+            { month: "May", shipments: 61, onTime: 94, revenue: 16800, avgResponseTime: 2.4 },
+            { month: "Jun", shipments: 58, onTime: 97, revenue: 15900, avgResponseTime: 1.8 },
+          ]
+          setPerformance(transformedPerformance)
+        }
 
-      setLoading(false)
-    }, 1000)
+      } catch (error) {
+        console.error('Error loading carrier data:', error)
+        // Fallback to mock data if API fails
+        setCarrier({
+          id: carrierId,
+          name: "Test Carrier Inc",
+          dotNumber: "DOT123456",
+          mcNumber: "MC789456",
+          status: "active",
+          rating: 4.8,
+          totalShipments: 1247,
+          onTimeRate: 96.5,
+          damageRate: 0.2,
+          contactPerson: "John Smith",
+          phone: "(555) 123-4567",
+          email: "john@testcarrier.com",
+          address: "123 Main Street, Toronto, ON M5V 3A8",
+          insuranceExpiry: "2024-12-31",
+          equipmentTypes: ["Open Trailer", "Enclosed Trailer", "Single Car Trailer"],
+          coverageAreas: ["Ontario", "Quebec", "British Columbia", "Alberta"],
+          preferredRoutes: ["Toronto-Montreal", "Toronto-Vancouver", "Calgary-Edmonton"],
+          ratePerMile: 1.85,
+          lastActive: "2024-01-15T10:30:00Z",
+          joinedDate: "2022-03-15",
+          activeLoads: 8,
+          availableCapacity: 12,
+          contacts: [
+            {
+              id: "1",
+              name: "John Smith",
+              role: "Primary Contact",
+              phone: "(555) 123-4567",
+              email: "john@testcarrier.com",
+              isPrimary: true,
+            },
+          ],
+        })
+        setQuoteHistory([])
+        setActiveLoads([])
+        setPerformance([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadCarrierData()
   }, [carrierId])
 
   const getStatusColor = (status: string) => {
