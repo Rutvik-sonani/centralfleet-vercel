@@ -870,14 +870,25 @@ export default function AdminQuoteDetailsPage() {
       const result = await response.json()
       
       if (result.success && result.quote) {
-        // Update local state with response data
+        // Transform API response to match our Quote interface
+        const transformedQuote = transformApiQuoteToInterface(result.quote)
+        
+        // Update local state with properly transformed data
         setQuote({
-          ...result.quote,
+          ...transformedQuote,
           statusLabel: "Ready for Review"
         })
         
         // Update carrier cost state with real data from API
-        setCarrierCost(result.quote.carrierCost || actualCarrierCost)
+        setCarrierCost(transformedQuote.carrierCost || actualCarrierCost)
+        
+        // Close modal and reset form state
+        setShowEditQuoteModal(false)
+        setEditQuoteData({
+          customerPrice: 0,
+          validUntil: null
+        })
+        setShowDatePicker(false)
         
         toast({
           title: "Quote updated",
@@ -1930,9 +1941,9 @@ export default function AdminQuoteDetailsPage() {
                 ) : 'No vehicles specified'}
                 <span className="text-gray-500 mx-2">•</span>
                 <span className="text-gray-600">
-                  {quote.route.from} → {quote.route.to}
-                  {quote.route.distance !== 'Unknown' && (
-                    <span className="text-gray-500 ml-2">({quote.route.distance})</span>
+                  {quote?.route?.from} → {quote?.route?.to}
+                  {quote?.route?.distance !== 'Unknown' && (
+                    <span className="text-gray-500 ml-2">({quote?.route?.distance})</span>
                   )}
                 </span>
               </p>
@@ -2203,12 +2214,12 @@ export default function AdminQuoteDetailsPage() {
                       <div className="mb-6">
                         <RouteMap
                           pickup={{
-                            address: quote.route.pickup.address,
-                            city: quote.route.from,
+                            address: quote?.route?.pickup.address,
+                            city: quote?.route?.from,
                           }}
                           delivery={{
-                            address: quote.route.delivery.address,
-                            city: quote.route.to,
+                            address: quote?.route?.delivery.address,
+                            city: quote?.route?.to,
                           }}
                         />
                       </div>
@@ -2216,30 +2227,30 @@ export default function AdminQuoteDetailsPage() {
 
                     <div className="border-l-4 border-green-500 pl-4">
                       <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                      <p className="text-sm text-gray-600 mb-2">{quote.route.pickup.address}</p>
+                      <p className="text-sm text-gray-600 mb-2">{quote?.route?.pickup?.address}</p>
                       <div className="space-y-1">
                         <div className="flex items-center text-sm text-gray-500">
                           <Calendar className="h-4 w-4 mr-2" />
-                          Pickup Date: {quote.route.pickup.date}
+                          Pickup Date: {quote?.route?.pickup?.date}
                         </div>
                         <div className="flex items-center text-sm text-gray-500">
                           <Phone className="h-4 w-4 mr-2" />
-                          Contact: {quote.route.pickup.contact} - {quote.route.pickup.phone}
+                          Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
                         </div>
                       </div>
                     </div>
 
                     <div className="border-l-4 border-blue-500 pl-4">
                       <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                      <p className="text-sm text-gray-600 mb-2">{quote.route.delivery.address}</p>
+                      <p className="text-sm text-gray-600 mb-2">{quote?.route?.delivery?.address}</p>
                       <div className="space-y-1">
                         <div className="flex items-center text-sm text-gray-500">
                           <Calendar className="h-4 w-4 mr-2" />
-                          Delivery Date: {quote.route.delivery.date}
+                          Delivery Date: {quote?.route?.delivery.date}
                         </div>
                         <div className="flex items-center text-sm text-gray-500">
                           <Phone className="h-4 w-4 mr-2" />
-                          Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
+                          Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}
                         </div>
                       </div>
                     </div>
@@ -2523,19 +2534,19 @@ export default function AdminQuoteDetailsPage() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
-                      <p className="text-sm text-gray-900">{quote.customer.contact.name}</p>
+                      <p className="text-sm text-gray-900">{quote?.customer?.contact?.name}</p>
                     </div>
                     <div className="space-y-2">
                       <div className="flex items-center text-sm text-gray-600">
                         <Phone className="h-4 w-4 mr-2" />
-                        <a href={`tel:${quote.customer.contact.phone}`} className="hover:text-blue-600">
-                          {quote.customer.contact.phone}
+                        <a href={`tel:${quote?.customer?.contact?.phone}`} className="hover:text-blue-600">
+                          {quote?.customer?.contact?.phone}
                         </a>
                       </div>
                       <div className="flex items-center text-sm text-gray-600">
                         <Mail className="h-4 w-4 mr-2" />
-                        <a href={`mailto:${quote.customer.contact.email}`} className="hover:text-blue-600">
-                          {quote.customer.contact.email}
+                        <a href={`mailto:${quote?.customer?.contact?.email}`} className="hover:text-blue-600">
+                          {quote?.customer?.contact?.email}
                         </a>
                       </div>
                     </div>
@@ -2867,7 +2878,7 @@ export default function AdminQuoteDetailsPage() {
                                     className="bg-blue-600 hover:bg-blue-700 text-white"
                                     onClick={() => handleCarrierSelection(carrier.id)}
                                   >
-                                    Select
+                                    Request Quote
                                   </Button>
                                 )}
                               </TableCell>
@@ -4185,8 +4196,8 @@ export default function AdminQuoteDetailsPage() {
                       {editQuoteData.validUntil ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
+                  <PopoverContent className="w-auto p-0 z-[60]" align="start">
+                    <CalendarUIComponent
                       mode="single"
                       selected={editQuoteData.validUntil}
                       onSelect={(date) => {
