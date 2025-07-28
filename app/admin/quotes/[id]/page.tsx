@@ -769,24 +769,56 @@ export default function AdminQuoteDetailsPage() {
     setShowSendQuoteConfirmation(true)
   }
 
-  const handleConfirmSendQuote = () => {
-    // Update quote status and mark as manual quote if no carrier rates were sourced
-    if (quote) {
-      const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, quote.carrierCost || 0)
-      const isManualQuote = currentQuotes.length === 0 && (!quote.carrierCost || !quote.selectedCarrierQuoteId)
+  const handleConfirmSendQuote = async () => {
+    if (!quote) return
 
-      setQuote({
-        ...quote,
-        status: "sent_to_customer",
-        statusLabel: "Awaiting Response",
-        isManualQuote: isManualQuote,
+    try {
+      // Call the API to update the quote status to "sent"
+      const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status: 'sent'
+        }),
       })
+
+      if (!response.ok) {
+        throw new Error('Failed to send quote to customer')
+      }
+
+      const result = await response.json()
+
+      // Update local state after successful API call using the updated quote from API response
+      if (result.quote) {
+        setQuote(result.quote)
+      } else {
+        // Fallback: update local state manually
+        const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, quote.carrierCost || 0)
+        const isManualQuote = currentQuotes.length === 0 && (!quote.carrierCost || !quote.selectedCarrierQuoteId)
+
+        setQuote({
+          ...quote,
+          status: "sent",
+          statusLabel: "Awaiting Response", 
+          isManualQuote: isManualQuote,
+        })
+      }
       
       toast({
         title: "Quote sent to customer",
         description: "The quote has been successfully sent to the customer.",
       })
+    } catch (error) {
+      console.error('Error sending quote to customer:', error)
+      toast({
+        title: "Error",
+        description: "Failed to send quote to customer. Please try again.",
+        variant: "destructive",
+      })
     }
+
     setShowSendQuoteConfirmation(false)
   }
 
