@@ -80,6 +80,12 @@ interface QuoteHistory {
   status: "pending" | "accepted" | "rejected" | "expired"
   orderId?: string
   vehicleCount: number
+  // Enhanced status fields
+  quoteStatus?: string
+  carrierResponseStatus?: string
+  statusDescription?: string
+  statusType?: 'order' | 'carrier_quote' | 'pending_request'
+  timeWaiting?: number
 }
 
 interface ActiveLoad {
@@ -322,6 +328,12 @@ export default function CarrierDetailPage() {
             status: quote.status || "pending",
             orderId: quote.order_id || quote.orderId || undefined,
             vehicleCount: quote.vehicleCount || quote.vehicle_count || quote.vehicles?.length || 1,
+            // Enhanced status fields from backend
+            quoteStatus: quote.quoteStatus,
+            carrierResponseStatus: quote.carrierResponseStatus,
+            statusDescription: quote.statusDescription,
+            statusType: quote.statusType,
+            timeWaiting: quote.timeWaiting
           }))
           setQuoteHistory(transformedQuotes)
         }
@@ -436,6 +448,29 @@ export default function CarrierDetailPage() {
         return "bg-gray-100 text-gray-800"
       default:
         return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const getCarrierResponseStatusColor = (status: string) => {
+    switch (status.toLowerCase()) {
+      case "order confirmed":
+        return "bg-green-100 text-green-800"
+      case "quote selected":
+        return "bg-green-100 text-green-800"
+      case "quote approved":
+        return "bg-blue-100 text-blue-800"
+      case "quote received":
+        return "bg-purple-100 text-purple-800"
+      case "under review":
+        return "bg-yellow-100 text-yellow-800"
+      case "waiting for response":
+        return "bg-orange-100 text-orange-800"
+      case "quote rejected":
+        return "bg-red-100 text-red-800"
+      case "quote expired":
+        return "bg-gray-100 text-gray-800"
+      default:
+        return "bg-blue-100 text-blue-800"
     }
   }
 
@@ -938,9 +973,30 @@ export default function CarrierDetailPage() {
                           >
                             {quote.quoteId}
                           </h4>
-                          <Badge className={getQuoteStatusColor(quote.status)}>
-                            {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
+                          
+                          {/* Primary Status Badge - Shows carrier-specific response status */}
+                          <Badge className={getCarrierResponseStatusColor(quote.carrierResponseStatus || quote.status)}>
+                            {quote.carrierResponseStatus || quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
                           </Badge>
+                          
+                          {/* Status Type Indicator */}
+                          {quote.statusType === 'order' && (
+                            <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
+                              Confirmed Order
+                            </Badge>
+                          )}
+                          {quote.statusType === 'pending_request' && (
+                            <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700">
+                              Awaiting Response
+                            </Badge>
+                          )}
+                          {quote.statusType === 'carrier_quote' && (
+                            <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                              Quote Response
+                            </Badge>
+                          )}
+                          
+                          {/* Order ID Badge */}
                           {quote.orderId && (
                             <Badge variant="outline" className="text-xs">
                               Order: {quote.orderId}
@@ -952,6 +1008,14 @@ export default function CarrierDetailPage() {
                           <p className="text-xs text-gray-500">{quote.vehicleCount} vehicle(s)</p>
                         </div>
                       </div>
+                      
+                      {/* Status Description */}
+                      {quote.statusDescription && (
+                        <div className="mb-3 p-2 bg-gray-50 rounded text-sm text-gray-700">
+                          <p className="italic">{quote.statusDescription}</p>
+                        </div>
+                      )}
+                      
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
                         <div>
                           <p className="text-gray-600">Route</p>

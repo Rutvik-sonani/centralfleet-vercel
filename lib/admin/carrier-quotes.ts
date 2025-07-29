@@ -64,6 +64,10 @@ export async function getCarrierQuotes(
             pricePerVehicle: 485.00,
             vehicleCount: 1,
             status: 'confirmed',
+            quoteStatus: 'carrier_assigned',
+            carrierResponseStatus: 'Order Confirmed',
+            statusDescription: 'This quote was accepted and converted to a confirmed order',
+            statusType: 'order',
             requestedAt: new Date('2025-01-15T09:00:00Z'),
             responseTime: 1.5, // Calculated mock response time
             estimatedPickupDate: new Date('2025-01-16'),
@@ -82,7 +86,11 @@ export async function getCarrierQuotes(
             totalPrice: 325.00,
             pricePerVehicle: 325.00,
             vehicleCount: 1,
-            status: 'pending',
+            status: 'received',
+            quoteStatus: 'sent',
+            carrierResponseStatus: 'Quote Received',
+            statusDescription: 'Carrier has submitted a quote response',
+            statusType: 'carrier_quote',
             requestedAt: new Date('2025-01-14T14:30:00Z'),
             responseTime: 3.2, // Calculated mock response time
             estimatedPickupDate: new Date('2025-01-17'),
@@ -101,7 +109,11 @@ export async function getCarrierQuotes(
             totalPrice: 650.00,
             pricePerVehicle: 325.00,
             vehicleCount: 2,
-            status: 'cancelled',
+            status: 'rejected',
+            quoteStatus: 'rejected',
+            carrierResponseStatus: 'Quote Rejected',
+            statusDescription: 'Quote was rejected by administration',
+            statusType: 'carrier_quote',
             requestedAt: new Date('2025-01-12T11:15:00Z'),
             responseTime: 0.8, // Calculated mock response time
             estimatedPickupDate: null,
@@ -223,6 +235,41 @@ export async function getCarrierQuotes(
       // CarrierQuote table might not exist yet, that's ok
       console.log('CarrierQuote table not found, using orders only')
     }
+
+    // Look for CarrierQuoteRequests that haven't received responses yet
+    let pendingRequests: any[] = []
+    try {
+      pendingRequests = await prisma.carrierQuoteRequest.findMany({
+        where: {
+          carrierId: carrierId,
+          // Only include requests that don't have corresponding CarrierQuote responses
+          carrierQuotes: {
+            none: {}
+          }
+        },
+        include: {
+          quote: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                  company: true
+                }
+              },
+              vehicles: true
+            }
+          }
+        },
+        orderBy: { sentAt: filters.sort_order || 'desc' },
+        take: filters.limit || 50,
+        skip: filters.offset || 0
+      })
+    } catch (error) {
+      console.log('CarrierQuoteRequest table not found, using orders and quotes only')
+    }
     
     // Calculate statistics from orders
     const allOrders = await prisma.order.findMany({
@@ -261,6 +308,61 @@ export async function getCarrierQuotes(
         ((allOrders.filter(o => o.status === 'CONFIRMED').length + carrierQuotes.filter(cq => cq.status === 'ACCEPTED').length) / (allOrders.length + carrierQuotes.length)) * 100 : 0
     }
     
+    // Helper function to determine carrier response status
+    const getCarrierResponseStatus = (order: any, carrierQuote?: any, isPendingRequest?: boolean) => {
+      if (isPendingRequest) {
+        return 'Waiting for Response'
+      }
+      
+      if (carrierQuote) {
+        switch (carrierQuote.status.toUpperCase()) {
+          case 'RECEIVED':
+            return 'Quote Received'
+          case 'UNDER_REVIEW':
+            return 'Under Review'
+          case 'APPROVED':
+            return 'Quote Approved'
+          case 'REJECTED':
+            return 'Quote Rejected'
+          case 'SELECTED':
+            return 'Quote Selected'
+          case 'EXPIRED':
+            return 'Quote Expired'
+          default:
+            return 'Quote Received'
+        }
+      }
+      
+      // Check if there's a carrier quote request but no response
+      return 'Order Confirmed'
+    }
+
+    // Helper function to get status description
+    const getStatusDescription = (order: any, carrierResponseStatus: string) => {
+      if (carrierResponseStatus === 'Order Confirmed') {
+        return 'This quote was accepted and converted to a confirmed order'
+      }
+      
+      switch (carrierResponseStatus) {
+        case 'Waiting for Response':
+          return 'Quote request sent to carrier, awaiting response'
+        case 'Quote Received':
+          return 'Carrier has submitted a quote response'
+        case 'Under Review':
+          return 'Quote is being reviewed by administration'
+        case 'Quote Approved':
+          return 'Quote has been approved by administration'
+        case 'Quote Rejected':
+          return 'Quote was rejected by administration'
+        case 'Quote Selected':
+          return 'This carrier was selected for the shipment'
+        case 'Quote Expired':
+          return 'Quote response has expired'
+        default:
+          return 'Processing quote'
+      }
+    }
+
     // Transform orders to quote format
     const quotesFromOrders = orders.map(order => {
       // For orders, calculate response time based on quote timestamps
@@ -272,6 +374,8 @@ export async function getCarrierQuotes(
         responseTime = diffMs / (1000 * 60 * 60) // Convert to hours
       }
       
+      const carrierResponseStatus = getCarrierResponseStatus(order)
+      
       return {
         id: order.quote.id,
         quoteId: order.quote.quoteId,
@@ -282,7 +386,12 @@ export async function getCarrierQuotes(
         totalPrice: order.quote.totalPrice,
         pricePerVehicle: order.quote.pricePerVehicle,
         vehicleCount: order.quote.vehicles.length,
+        // Enhanced status information
         status: order.status.toLowerCase(),
+        quoteStatus: order.quote.status.toLowerCase(),
+        carrierResponseStatus,
+        statusDescription: getStatusDescription(order, carrierResponseStatus),
+        statusType: 'order', // Indicates this is a confirmed order
         requestedAt: order.quote.requestedAt,
         responseTime: Math.round(responseTime * 10) / 10, // Round to 1 decimal place
         estimatedPickupDate: order.estimatedPickupDate,
@@ -304,6 +413,8 @@ export async function getCarrierQuotes(
         responseTime = diffMs / (1000 * 60 * 60) // Convert to hours
       }
       
+      const carrierResponseStatus = getCarrierResponseStatus(null, cq)
+      
       return {
         id: cq.quote.id,
         quoteId: cq.quote.quoteId,
@@ -314,7 +425,12 @@ export async function getCarrierQuotes(
         totalPrice: Number(cq.carrierAmount) || Number(cq.quote.totalPrice), // Use actual carrier amount
         pricePerVehicle: Number(cq.carrierAmount) || Number(cq.quote.pricePerVehicle), // Use actual carrier amount
         vehicleCount: cq.quote.vehicles.length,
+        // Enhanced status information
         status: cq.status.toLowerCase(),
+        quoteStatus: cq.quote.status.toLowerCase(),
+        carrierResponseStatus,
+        statusDescription: getStatusDescription(null, carrierResponseStatus),
+        statusType: 'carrier_quote', // Indicates this is a carrier quote response
         requestedAt: cq.carrierRequest ? cq.carrierRequest.sentAt : cq.quote.requestedAt,
         responseTime: Math.round(responseTime * 10) / 10, // Round to 1 decimal place
         estimatedPickupDate: null,
@@ -325,10 +441,50 @@ export async function getCarrierQuotes(
       }
     })
     
-    // Combine all quotes
-    const allQuotes = [...quotesFromOrders, ...quotesFromCarrierQuotes]
+    // Transform pending requests to quote format
+    const quotesFromPendingRequests = pendingRequests.map(request => {
+      // Calculate time since request was sent
+      let timeWaiting = 0
+      if (request.sentAt) {
+        const sentAt = new Date(request.sentAt)
+        const now = new Date()
+        const diffMs = now.getTime() - sentAt.getTime()
+        timeWaiting = diffMs / (1000 * 60 * 60) // Convert to hours
+      }
+      
+      const carrierResponseStatus = getCarrierResponseStatus(null, null, true)
+      
+      return {
+        id: request.quote.id,
+        quoteId: request.quote.quoteId,
+        orderId: null,
+        customerName: `${request.quote.user.firstName} ${request.quote.user.lastName}`,
+        customerCompany: request.quote.user.company,
+        route: `${request.quote.pickupCity}, ${request.quote.pickupState} → ${request.quote.deliveryCity}, ${request.quote.deliveryState}`,
+        totalPrice: request.quote.totalPrice,
+        pricePerVehicle: request.quote.pricePerVehicle,
+        vehicleCount: request.quote.vehicles.length,
+        // Enhanced status information
+        status: 'sent', // Default status for pending requests
+        quoteStatus: request.quote.status.toLowerCase(),
+        carrierResponseStatus,
+        statusDescription: getStatusDescription(null, carrierResponseStatus),
+        statusType: 'pending_request', // Indicates this is a pending request
+        requestedAt: request.sentAt,
+        responseTime: null, // No response yet
+        timeWaiting: Math.round(timeWaiting * 10) / 10, // Time waiting for response
+        estimatedPickupDate: null,
+        estimatedDeliveryDate: null,
+        actualPickupDate: null,
+        actualDeliveryDate: null,
+        trackingNumber: null
+      }
+    })
     
-    return { quotes: allQuotes, total: total + carrierQuotes.length, statistics }
+    // Combine all quotes
+    const allQuotes = [...quotesFromOrders, ...quotesFromCarrierQuotes, ...quotesFromPendingRequests]
+    
+    return { quotes: allQuotes, total: total + carrierQuotes.length + pendingRequests.length, statistics }
   } catch (error) {
     console.error('Error getting carrier quotes:', error)
     // Return mock data on error to ensure UI still works
@@ -345,6 +501,10 @@ export async function getCarrierQuotes(
           pricePerVehicle: 485.00,
           vehicleCount: 1,
           status: 'confirmed',
+          quoteStatus: 'carrier_assigned',
+          carrierResponseStatus: 'Order Confirmed',
+          statusDescription: 'This quote was accepted and converted to a confirmed order',
+          statusType: 'order',
           requestedAt: new Date('2025-01-15T09:00:00Z'),
           responseTime: 1.5, // Calculated mock response time
           estimatedPickupDate: new Date('2025-01-16'),
@@ -363,7 +523,11 @@ export async function getCarrierQuotes(
           totalPrice: 325.00,
           pricePerVehicle: 325.00,
           vehicleCount: 1,
-          status: 'pending',
+          status: 'received',
+          quoteStatus: 'sent',
+          carrierResponseStatus: 'Quote Received',
+          statusDescription: 'Carrier has submitted a quote response',
+          statusType: 'carrier_quote',
           requestedAt: new Date('2025-01-14T14:30:00Z'),
           responseTime: 3.2, // Calculated mock response time
           estimatedPickupDate: new Date('2025-01-17'),
@@ -382,7 +546,11 @@ export async function getCarrierQuotes(
           totalPrice: 650.00,
           pricePerVehicle: 325.00,
           vehicleCount: 2,
-          status: 'cancelled',
+          status: 'rejected',
+          quoteStatus: 'rejected',
+          carrierResponseStatus: 'Quote Rejected',
+          statusDescription: 'Quote was rejected by administration',
+          statusType: 'carrier_quote',
           requestedAt: new Date('2025-01-12T11:15:00Z'),
           responseTime: 0.8, // Calculated mock response time
           estimatedPickupDate: null,
