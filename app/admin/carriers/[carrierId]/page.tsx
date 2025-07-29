@@ -49,7 +49,8 @@ interface Carrier {
   name: string
   dotNumber: string
   mcNumber: string
-  status: "active" | "inactive" | "suspended"
+  status: "active" | "inactive" | "pending" | "suspended"
+  businessType?: string
   rating: number
   totalShipments: number
   onTimeRate: number
@@ -121,6 +122,7 @@ export default function CarrierDetailPage() {
   const [editingContact, setEditingContact] = useState<string | null>(null)
   const [editingCompany, setEditingCompany] = useState(false)
   const [editingCoverage, setEditingCoverage] = useState(false)
+  const [editingStatus, setEditingStatus] = useState(false)
   const [addContactModalOpen, setAddContactModalOpen] = useState(false)
   const [messageModalOpen, setMessageModalOpen] = useState(false)
   const [selectedContact, setSelectedContact] = useState<any>(null)
@@ -129,6 +131,7 @@ export default function CarrierDetailPage() {
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
   const [companyForm, setCompanyForm] = useState<any>({})
   const [coverageForm, setCoverageForm] = useState<any>({})
+  const [statusForm, setStatusForm] = useState<any>({})
   const [newEquipment, setNewEquipment] = useState("")
   const [newArea, setNewArea] = useState("") // Declare the setNewArea variable
 
@@ -189,6 +192,7 @@ export default function CarrierDetailPage() {
     setCompanyForm({
       dotNumber: carrier?.dotNumber,
       mcNumber: carrier?.mcNumber,
+      businessType: carrier?.businessType,
       insuranceExpiry: carrier?.insuranceExpiry,
       ratePerMile: carrier?.ratePerMile,
     })
@@ -199,12 +203,37 @@ export default function CarrierDetailPage() {
     setCompanyForm({})
   }
 
-  const saveCompany = () => {
-    if (carrier) {
-      setCarrier({ ...carrier, ...companyForm })
+  const saveCompany = async () => {
+    if (carrier && companyForm) {
+      try {
+        const response = await fetch(`/api/admin/carriers/${carrier.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            dot_number: companyForm.dotNumber,
+            mc_number: companyForm.mcNumber,
+            business_type: companyForm.businessType,
+            insurance_expiry: companyForm.insuranceExpiry,
+            rate_per_mile: companyForm.ratePerMile
+          }),
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          setCarrier({ ...carrier, ...companyForm })
+          setEditingCompany(false)
+          setCompanyForm({})
+        } else {
+          console.error('Failed to update carrier company details')
+          alert('Failed to update carrier company details')
+        }
+      } catch (error) {
+        console.error('Error updating carrier company details:', error)
+        alert('Error updating carrier company details')
+      }
     }
-    setEditingCompany(false)
-    setCompanyForm({})
   }
 
   // Coverage editing functions
@@ -233,6 +262,54 @@ export default function CarrierDetailPage() {
     setEditingCoverage(false)
     setCoverageForm({})
     setNewEquipment("")
+  }
+
+  // Status editing functions
+  const startEditingStatus = () => {
+    setEditingStatus(true)
+    setStatusForm({
+      status: carrier?.status,
+      businessType: carrier?.businessType,
+    })
+  }
+
+  const cancelEditingStatus = () => {
+    setEditingStatus(false)
+    setStatusForm({})
+  }
+
+  const saveStatus = async () => {
+    if (carrier && statusForm.status) {
+      try {
+        const response = await fetch(`/api/admin/carriers/${carrier.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            status: statusForm.status,
+            business_type: statusForm.businessType
+          }),
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          setCarrier({
+            ...carrier,
+            status: statusForm.status,
+            businessType: statusForm.businessType
+          })
+          setEditingStatus(false)
+          setStatusForm({})
+        } else {
+          console.error('Failed to update carrier status')
+          alert('Failed to update carrier status')
+        }
+      } catch (error) {
+        console.error('Error updating carrier status:', error)
+        alert('Error updating carrier status')
+      }
+    }
   }
 
   const addEquipmentType = () => {
@@ -284,6 +361,7 @@ export default function CarrierDetailPage() {
             dotNumber: apiCarrier.dotNumber || apiCarrier.dot_number || "DOT123456",
             mcNumber: apiCarrier.mcNumber || apiCarrier.mc_number || "MC789456",
             status: apiCarrier.status || "active",
+            businessType: apiCarrier.businessType || apiCarrier.business_type,
             rating: apiCarrier.rating || 4.8,
             totalShipments: apiCarrier.totalShipments || apiCarrier.total_loads || 1247,
             onTimeRate: apiCarrier.onTimeRate || apiCarrier.on_time_rate || 96.5,
@@ -431,6 +509,8 @@ export default function CarrierDetailPage() {
         return "bg-gray-100 text-gray-800"
       case "suspended":
         return "bg-red-100 text-red-800"
+      case "pending":
+        return "bg-yellow-100 text-yellow-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -525,9 +605,41 @@ export default function CarrierDetailPage() {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{carrier.name}</h1>
-                <Badge className={`${getStatusColor(carrier.status)} text-sm px-3 py-1`}>
-                  {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {editingStatus ? (
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={statusForm.status}
+                        onValueChange={(value) => setStatusForm({ ...statusForm, status: value })}
+                      >
+                        <SelectTrigger className="w-32">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="inactive">Inactive</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="suspended">Suspended</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button variant="outline" size="sm" onClick={saveStatus}>
+                        <Save className="h-4 w-4" />
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={cancelEditingStatus}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <Badge className={`${getStatusColor(carrier.status)} text-sm px-3 py-1`}>
+                        {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
+                      </Badge>
+                      <Button variant="ghost" size="sm" onClick={startEditingStatus}>
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
                 <div className="flex items-center space-x-1">
                   <Star className={`h-4 w-4 ${getRatingColor(carrier.rating)}`} fill="currentColor" />
                   <span className={`font-medium ${getRatingColor(carrier.rating)}`}>{carrier.rating}</span>
@@ -792,6 +904,27 @@ export default function CarrierDetailPage() {
                         />
                       </div>
                       <div>
+                        <Label htmlFor="businessType">Business Type</Label>
+                        <Select
+                          value={companyForm.businessType || ""}
+                          onValueChange={(value) => setCompanyForm({ ...companyForm, businessType: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select business type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="llc">LLC</SelectItem>
+                            <SelectItem value="corporation">Corporation</SelectItem>
+                            <SelectItem value="partnership">Partnership</SelectItem>
+                            <SelectItem value="sole_proprietorship">Sole Proprietorship</SelectItem>
+                            <SelectItem value="carrier">Carrier</SelectItem>
+                            <SelectItem value="broker">Broker</SelectItem>
+                            <SelectItem value="freight_forwarder">Freight Forwarder</SelectItem>
+                            <SelectItem value="other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
                         <Label htmlFor="insuranceExpiry">Insurance Expiry</Label>
                         <Input
                           id="insuranceExpiry"
@@ -821,6 +954,10 @@ export default function CarrierDetailPage() {
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-600">MC Number:</span>
                         <span className="text-sm font-medium">{carrier.mcNumber}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-sm text-gray-600">Business Type:</span>
+                        <span className="text-sm font-medium">{carrier.businessType || 'Not specified'}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-600">Insurance Expiry:</span>
