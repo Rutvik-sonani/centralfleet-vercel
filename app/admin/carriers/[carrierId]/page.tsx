@@ -144,6 +144,10 @@ export default function CarrierDetailPage() {
     router.push(`/admin/quotes/new?carrier=${carrierId}`)
   }
 
+  const handleViewQuoteDetails = (quoteId: string) => {
+    router.push(`/admin/quotes/${quoteId}`)
+  }
+
   const handleAddContact = () => {
     setAddContactModalOpen(true)
   }
@@ -928,7 +932,10 @@ export default function CarrierDetailPage() {
                     <div key={quote.id} className="border rounded-lg p-4">
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center space-x-3">
-                          <h4 className="font-medium text-blue-600 cursor-pointer hover:text-blue-800">
+                          <h4 
+                            className="font-medium text-blue-600 cursor-pointer hover:text-blue-800"
+                            onClick={() => handleViewQuoteDetails(quote.quoteId)}
+                          >
                             {quote.quoteId}
                           </h4>
                           <Badge className={getQuoteStatusColor(quote.status)}>
@@ -960,7 +967,11 @@ export default function CarrierDetailPage() {
                         </div>
                       </div>
                       <div className="flex justify-end mt-3">
-                        <Button variant="outline" size="sm">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => handleViewQuoteDetails(quote.quoteId)}
+                        >
                           <Eye className="h-4 w-4 mr-2" />
                           View Details
                         </Button>
