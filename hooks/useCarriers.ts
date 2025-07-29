@@ -27,6 +27,7 @@ export interface Carrier {
     type: string
     isPrimary: boolean
   }>
+  lastQuoteDate?: string
   createdAt: string
   updatedAt: string
 }

@@ -2997,11 +2997,19 @@ export default function AdminQuoteDetailsPage() {
                               </TableCell>
                               <TableCell>
                                 <span className="text-sm">
-                                  {formatResponseTime(carrier.avgResponseTime)}
+                                  {carrier.avgResponseTime > 0 
+                                    ? formatResponseTime(carrier.avgResponseTime)
+                                    : 'N/A'
+                                  }
                                 </span>
                               </TableCell>
                               <TableCell>
-                                <div className="text-sm text-gray-500">No history</div>
+                                <div className="text-sm text-gray-500">
+                                  {carrier.lastQuoteDate 
+                                    ? new Date(carrier.lastQuoteDate).toLocaleDateString()
+                                    : 'No history'
+                                  }
+                                </div>
                               </TableCell>
                               <TableCell>
                                 {hasBeenSent ? (

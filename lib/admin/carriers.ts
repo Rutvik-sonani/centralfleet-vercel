@@ -80,6 +80,7 @@ export interface Carrier {
   // Dates
   joined_date: string
   last_load_date?: string
+  last_quote_date?: string
   created_at: string
   updated_at: string
   
@@ -261,8 +262,25 @@ export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise
       skip: filters.offset
     })
     
-    // Transform to frontend format
-    const transformedCarriers = carriers.map(transformCarrierToFrontend)
+    // Transform to frontend format with dynamic calculations
+    const transformedCarriers = await Promise.all(
+      carriers.map(async (carrier) => {
+        // Calculate dynamic response time and last quote date
+        const [avgResponseTime, lastQuoteDate] = await Promise.all([
+          calculateCarrierResponseTime(carrier.id),
+          getCarrierLastQuoteDate(carrier.id)
+        ])
+        
+        // Update carrier with calculated values
+        const carrierWithDynamicData = {
+          ...carrier,
+          avgResponseTime: Math.round(avgResponseTime * 10) / 10, // Round to 1 decimal place
+          lastQuoteDate: lastQuoteDate
+        }
+        
+        return transformCarrierToFrontend(carrierWithDynamicData)
+      })
+    )
     
     return { carriers: transformedCarriers, total }
   } catch (error) {
@@ -539,6 +557,102 @@ export async function bulkUpdateCarrierStatus(
   }
 }
 
+// Helper function to calculate carrier response time from CarrierQuote records
+async function calculateCarrierResponseTime(carrierId: string): Promise<number> {
+  try {
+    console.log(`[DEBUG] Calculating response time for carrier: ${carrierId}`)
+    
+    const carrierQuotes = await prisma.carrierQuote.findMany({
+      where: {
+        carrierId: carrierId
+      },
+      include: {
+        carrierRequest: {
+          select: {
+            sentAt: true
+          }
+        }
+      }
+    })
+    
+    console.log(`[DEBUG] Found ${carrierQuotes.length} carrier quotes for ${carrierId}`)
+    
+    // Calculate response times where both sentAt and receivedAt exist
+    const responseTimes = carrierQuotes
+      .filter(cq => cq.carrierRequest && cq.carrierRequest.sentAt && cq.receivedAt)
+      .map(cq => {
+        const sentAt = new Date(cq.carrierRequest.sentAt)
+        const receivedAt = new Date(cq.receivedAt)
+        const diffMs = receivedAt.getTime() - sentAt.getTime()
+        const hours = diffMs / (1000 * 60 * 60) // Convert to hours
+        console.log(`[DEBUG] Response time for ${carrierId}: ${hours} hours (sent: ${sentAt}, received: ${receivedAt})`)
+        return hours
+      })
+    
+    console.log(`[DEBUG] Valid response times for ${carrierId}: ${responseTimes.length}`)
+    
+    if (responseTimes.length > 0) {
+      const avgTime = responseTimes.reduce((sum, time) => sum + time, 0) / responseTimes.length
+      console.log(`[DEBUG] Average response time for ${carrierId}: ${avgTime} hours`)
+      return avgTime
+    }
+    
+    console.log(`[DEBUG] No valid response times found for ${carrierId}`)
+    return 0 // Return 0 if no response time data available
+  } catch (error) {
+    console.error('Error calculating carrier response time:', error)
+    return 0
+  }
+}
+
+// Helper function to get last quote date for a carrier
+async function getCarrierLastQuoteDate(carrierId: string): Promise<Date | null> {
+  try {
+    console.log(`[DEBUG] Getting last quote date for carrier: ${carrierId}`)
+    
+    // Get the most recent CarrierQuote or CarrierQuoteRequest
+    const [lastCarrierQuote, lastQuoteRequest] = await Promise.all([
+      // Most recent CarrierQuote response
+      prisma.carrierQuote.findFirst({
+        where: { carrierId: carrierId },
+        orderBy: { receivedAt: 'desc' },
+        select: { receivedAt: true }
+      }),
+      // Most recent CarrierQuoteRequest sent
+      prisma.carrierQuoteRequest.findFirst({
+        where: { carrierId: carrierId },
+        orderBy: { sentAt: 'desc' },
+        select: { sentAt: true }
+      })
+    ])
+    
+    console.log(`[DEBUG] Last carrier quote for ${carrierId}:`, lastCarrierQuote)
+    console.log(`[DEBUG] Last quote request for ${carrierId}:`, lastQuoteRequest)
+    
+    // Compare dates and return the most recent
+    const quoteDate = lastCarrierQuote?.receivedAt
+    const requestDate = lastQuoteRequest?.sentAt
+    
+    if (quoteDate && requestDate) {
+      const mostRecent = quoteDate > requestDate ? quoteDate : requestDate
+      console.log(`[DEBUG] Most recent date for ${carrierId}: ${mostRecent}`)
+      return mostRecent
+    } else if (quoteDate) {
+      console.log(`[DEBUG] Only quote date found for ${carrierId}: ${quoteDate}`)
+      return quoteDate
+    } else if (requestDate) {
+      console.log(`[DEBUG] Only request date found for ${carrierId}: ${requestDate}`)
+      return requestDate
+    }
+    
+    console.log(`[DEBUG] No quote activity found for ${carrierId}`)
+    return null
+  } catch (error) {
+    console.error('Error getting carrier last quote date:', error)
+    return null
+  }
+}
+
 // Helper function to transform database carrier to frontend format
 function transformCarrierToFrontend(carrier: any): Carrier {
   return {
@@ -583,7 +697,7 @@ function transformCarrierToFrontend(carrier: any): Carrier {
     available_capacity: carrier.availableCapacity || 0,
     on_time_rate: carrier.onTimeRate || 0,
     damage_claim_rate: carrier.damageClaimRate || 0,
-    avg_response_time: carrier.avgResponseTime || 0,
+    avgResponseTime: carrier.avgResponseTime || 0,
     
     equipment_types: carrier.equipmentTypes || [],
     coverage_areas: carrier.coverageAreas || [],
@@ -609,6 +723,7 @@ function transformCarrierToFrontend(carrier: any): Carrier {
     
     joined_date: carrier.joinedDate ? carrier.joinedDate.toISOString().split('T')[0] : '',
     last_load_date: carrier.lastLoadDate ? carrier.lastLoadDate.toISOString().split('T')[0] : undefined,
+    lastQuoteDate: carrier.lastQuoteDate ? carrier.lastQuoteDate.toISOString().split('T')[0] : undefined,
     created_at: carrier.createdAt.toISOString(),
     updated_at: carrier.updatedAt.toISOString(),
     
