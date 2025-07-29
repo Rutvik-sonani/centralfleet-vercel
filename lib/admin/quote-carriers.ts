@@ -239,28 +239,38 @@ export async function requestQuoteFromCarriers(
     // Process each carrier
     for (const carrier of carriers) {
       try {
-        // In a real implementation, this would:
-        // 1. Create a quote_request record
-        // 2. Send notification to carrier (email, API, etc.)
-        // 3. Track the request status
+        // Create a proper CarrierQuoteRequest record in the database
+        const requestId = `CQR-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.slice(-3)}`
         
-        // For now, we'll simulate by updating the quote status
-        const requestId = `QR-${Date.now()}-${carrier.id.slice(-4)}`
+        // Check if request already exists to avoid duplicates
+        const existingRequest = await prisma.carrierQuoteRequest.findFirst({
+          where: {
+            quoteId: quote.id,
+            carrierId: carrier.id
+          }
+        })
         
-        // Create a mock quote request record (would be in quote_requests table)
-        const mockQuoteRequest = {
-          id: requestId,
-          quoteId: quote.id,
-          carrierId: carrier.id,
-          status: 'sent',
-          message: message || `Quote request for ${quote.vehicles.length} vehicle(s)`,
-          deadline: deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days default
-          sentAt: new Date(),
-          createdAt: new Date()
+        if (!existingRequest) {
+          // Create CarrierQuoteRequest record with proper sentAt timestamp
+          await prisma.carrierQuoteRequest.create({
+            data: {
+              quoteId: quote.id,
+              carrierId: carrier.id,
+              requestId: requestId,
+              status: 'SENT',
+              priority: 'NORMAL',
+              requestMessage: message || `Quote request for ${quote.vehicles.length} vehicle(s)`,
+              requestDeadline: deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days default
+              sentByAdminId: 1, // Default admin user
+              sentAt: new Date(), // This is the actual time when quote was sent to carrier
+              emailStatus: 'PENDING'
+            }
+          })
+          
+          console.log('CarrierQuoteRequest created:', requestId)
+        } else {
+          console.log('CarrierQuoteRequest already exists for quote', quote.id, 'and carrier', carrier.id)
         }
-        
-        // Log the request (in production, save to database)
-        console.log('Quote request sent:', mockQuoteRequest)
         
         requestIds.push(requestId)
         sentCount++

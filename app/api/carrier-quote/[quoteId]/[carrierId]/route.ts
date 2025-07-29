@@ -184,7 +184,7 @@ export async function POST(
       )
     }
 
-    // Find or create a CarrierQuoteRequest (required by schema)
+    // Find the CarrierQuoteRequest that should have been created when quote was sent to carrier
     let carrierRequest = await prisma.carrierQuoteRequest.findFirst({
       where: {
         quoteId: quote.id,
@@ -193,7 +193,10 @@ export async function POST(
     })
 
     if (!carrierRequest) {
-      // Create a CarrierQuoteRequest if none exists
+      // If no CarrierQuoteRequest exists, create one but log a warning
+      // This should not happen in normal flow - requests should be created when quotes are sent
+      console.warn(`No CarrierQuoteRequest found for quote ${quote.id} and carrier ${carrier.id}. Creating one with current timestamp.`)
+      
       carrierRequest = await prisma.carrierQuoteRequest.create({
         data: {
           quoteId: quote.id,
@@ -202,7 +205,17 @@ export async function POST(
           status: 'SENT',
           priority: 'NORMAL',
           sentByAdminId: 1, // Default admin user
-          sentAt: new Date()
+          sentAt: new Date(), // This will make response time near zero - not ideal
+          requestMessage: 'Auto-created request on carrier response'
+        }
+      })
+    } else {
+      // Update the existing request status to show response was received
+      await prisma.carrierQuoteRequest.update({
+        where: { id: carrierRequest.id },
+        data: {
+          status: 'RESPONDED',
+          responseReceivedAt: new Date()
         }
       })
     }

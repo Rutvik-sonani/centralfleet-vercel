@@ -312,12 +312,12 @@ export default function CarrierDetailPage() {
             id: quote.id.toString(),
             quoteId: quote.quote_id || quote.quoteId || `QT-${quote.id}`,
             route: quote.route || `${quote.pickup_city || "Toronto"}, ${quote.pickup_state || "ON"} → ${quote.delivery_city || "Montreal"}, ${quote.delivery_state || "QC"}`,
-            requestDate: quote.request_date || quote.created_at || new Date().toISOString().split('T')[0],
-            responseTime: quote.response_time || "2.1 hours",
-            amount: quote.amount || quote.total_price || quote.carrier_amount || 485,
+            requestDate: quote.request_date || quote.requestedAt || quote.created_at || new Date().toISOString().split('T')[0],
+            responseTime: quote.responseTime !== undefined ? `${quote.responseTime} hours` : (quote.response_time !== undefined ? `${quote.response_time} hours` : "2.1 hours"),
+            amount: quote.totalPrice || quote.amount || quote.total_price || quote.carrier_amount || 485,
             status: quote.status || "pending",
             orderId: quote.order_id || quote.orderId || undefined,
-            vehicleCount: quote.vehicle_count || quote.vehicles?.length || 1,
+            vehicleCount: quote.vehicleCount || quote.vehicle_count || quote.vehicles?.length || 1,
           }))
           setQuoteHistory(transformedQuotes)
         }
