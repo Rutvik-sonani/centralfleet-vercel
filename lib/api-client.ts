@@ -57,17 +57,7 @@ async function getUserIdFromEmail(email: string): Promise<number | null> {
 // Quotes API functions
 export async function fetchQuotesSummary(): Promise<ApiResponse<any>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/quotes?user_id=${userId}&summary=true`, {
+    const response = await fetch(`/api/quotes/summary`, {
       credentials: 'include'
     })
     const data = await response.json()
@@ -85,17 +75,7 @@ export async function fetchQuotesSummary(): Promise<ApiResponse<any>> {
 
 export async function fetchRecentQuotes(limit: number = 5): Promise<ApiResponse<any[]>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/quotes?user_id=${userId}&status=sent`, {
+    const response = await fetch(`/api/quotes/recent?limit=${limit}`, {
       credentials: 'include'
     })
     const data = await response.json()
@@ -104,21 +84,7 @@ export async function fetchRecentQuotes(limit: number = 5): Promise<ApiResponse<
       return { success: false, error: data.error || 'Failed to fetch quotes' }
     }
     
-    // Take only the first 'limit' quotes and format them for the UI
-    const recentQuotes = (data.quotes || []).slice(0, limit).map((quote: any) => ({
-      id: quote.quote_id,
-      vehicle: `${quote.vehicles?.[0]?.year} ${quote.vehicles?.[0]?.make} ${quote.vehicles?.[0]?.model}`,
-      vin: quote.vehicles?.[0]?.vin?.slice(-6) || 'N/A',
-      route: {
-        from: `${quote.pickup_city}, ${quote.pickup_state}`,
-        to: `${quote.delivery_city}, ${quote.delivery_state}`
-      },
-      amount: quote.total_price || 0,
-      expiresIn: quote.valid_until ? calculateTimeLeft(quote.valid_until) : 'No expiry',
-      urgent: quote.valid_until ? isUrgent(quote.valid_until) : false
-    }))
-    
-    return { success: true, data: recentQuotes }
+    return { success: true, data: data.quotes || [] }
   } catch (error) {
     console.error('Error fetching recent quotes:', error)
     return { success: false, error: 'Network error' }
@@ -181,17 +147,7 @@ export async function rejectQuote(quoteId: string): Promise<ApiResponse<any>> {
 // Orders API functions
 export async function fetchOrdersSummary(): Promise<ApiResponse<any>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/orders?user_id=${userId}&summary=true`, {
+    const response = await fetch(`/api/orders/summary`, {
       credentials: 'include'
     })
     const data = await response.json()
@@ -209,17 +165,7 @@ export async function fetchOrdersSummary(): Promise<ApiResponse<any>> {
 
 export async function fetchRecentOrders(limit: number = 5): Promise<ApiResponse<any[]>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/orders?user_id=${userId}`, {
+    const response = await fetch(`/api/orders/recent?limit=${limit}`, {
       credentials: 'include'
     })
     const data = await response.json()
@@ -228,36 +174,7 @@ export async function fetchRecentOrders(limit: number = 5): Promise<ApiResponse<
       return { success: false, error: data.error || 'Failed to fetch orders' }
     }
     
-    // Take only the first 'limit' orders and format them for the UI
-    const recentOrders = (data.orders || []).slice(0, limit).map((order: any) => {
-      // Get vehicle info from either the individual vehicle field or the quote vehicles array
-      const vehicle = order.vehicle || order.quote?.vehicles?.[0]
-      const vehicleDisplay = vehicle 
-        ? `${vehicle.year || ''} ${vehicle.make || ''} ${vehicle.model || ''}`.trim()
-        : 'Vehicle info not available'
-      
-      // Get route info from quote or use placeholder
-      const route = order.quote 
-        ? `${order.quote.pickupCity || order.quote.pickup_city || 'Unknown'}, ${order.quote.pickupState || order.quote.pickup_state || ''} → ${order.quote.deliveryCity || order.quote.delivery_city || 'Unknown'}, ${order.quote.deliveryState || order.quote.delivery_state || ''}`
-        : 'Route info not available'
-      
-      // Get amount from quote or order
-      const amount = order.quote?.totalPrice || order.quote?.total_price || order.totalAmount || order.amount
-      const amountDisplay = amount ? `$${amount}` : 'N/A'
-      
-      return {
-        id: order.order_id,
-        vehicle: vehicleDisplay,
-        vin: vehicle?.vin?.slice(-6) || 'N/A',
-        route: route,
-        status: order.status,
-        statusLabel: formatOrderStatus(order.status),
-        date: order.created_at ? new Date(order.created_at).toISOString().split('T')[0] : '',
-        amount: amountDisplay
-      }
-    })
-    
-    return { success: true, data: recentOrders }
+    return { success: true, data: data.orders || [] }
   } catch (error) {
     console.error('Error fetching recent orders:', error)
     return { success: false, error: 'Network error' }
@@ -267,17 +184,7 @@ export async function fetchRecentOrders(limit: number = 5): Promise<ApiResponse<
 // Invoices API functions
 export async function fetchInvoicesSummary(): Promise<ApiResponse<any>> {
   try {
-    const email = getUserEmailFromToken()
-    if (!email) {
-      return { success: false, error: 'Authentication failed' }
-    }
-
-    const userId = await getUserIdFromEmail(email)
-    if (!userId) {
-      return { success: false, error: 'Failed to get user information' }
-    }
-
-    const response = await fetch(`/api/invoices?user_id=${userId}&summary=true`, {
+    const response = await fetch(`/api/invoices/summary`, {
       credentials: 'include'
     })
     const data = await response.json()
