@@ -1146,6 +1146,19 @@ export default function AdminQuoteDetailsPage() {
     setShowEditQuoteModal(true)
   }
 
+  // Edit quote information handler
+  const handleEditQuoteInformation = () => {
+    if (!quote) return
+    
+    // Initialize editQuoteData with current quote values
+    setEditQuoteData({
+      customerPrice: quote.pricing?.pricePerVehicle || 0,
+      validUntil: quote.pricing?.validUntil ? new Date(quote.pricing.validUntil) : undefined,
+    })
+    
+    setShowEditQuoteModal(true)
+  }
+
   // Submit edit quote handler
   const handleSubmitEditQuote = async () => {
     if (!editingQuote) return
@@ -1724,8 +1737,8 @@ export default function AdminQuoteDetailsPage() {
         setActiveTab("rate-sourcing")
         break
       case "prepare_quote":
-        // Open the edit quote modal
-        setShowEditQuoteModal(true)
+        // Open the edit quote modal with current values
+        handleEditQuoteInformation()
         break
       case "send_to_customer":
         // Handle sending quote to customer
@@ -2616,7 +2629,7 @@ export default function AdminQuoteDetailsPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setShowEditQuoteModal(true)}
+                        onClick={handleEditQuoteInformation}
                         className="bg-transparent"
                       >
                         <Edit3 className="h-4 w-4" />
