@@ -20,6 +20,8 @@ export interface Order extends PrismaOrder {
     specialInstructions?: string
     validUntil?: string
     createdAt?: Date
+    selectedCarrierQuoteId?: string
+    carrierQuotes?: CarrierQuote[]
   }
   user?: {
     id: number
@@ -52,6 +54,46 @@ export interface QuoteVehicle {
   model: string
   condition: string
   transportType: string
+}
+
+export interface CarrierQuote {
+  id: string
+  carrierQuoteId: string
+  status: string
+  carrierAmount: number
+  customerAmount: number
+  margin: number
+  marginPercentage: number
+  estimatedPickupDate?: Date
+  estimatedDeliveryDate?: Date
+  transitDays?: number
+  transportType?: string
+  paymentTerms?: string
+  validUntil?: Date
+  carrier: {
+    id: string
+    name: string
+    dotNumber: string
+    mcNumber: string
+    rating: number
+    onTimeRate: number
+    contacts: Array<{
+      id: string
+      name: string
+      title: string
+      email: string
+      phone: string
+      type: string
+      isPrimary: boolean
+    }>
+  }
+  contactPerson?: {
+    id: string
+    name: string
+    title: string
+    email: string
+    phone: string
+  }
 }
 
 export interface CreateOrderData {
@@ -284,7 +326,25 @@ export async function getOrderById(id: number): Promise<Order | null> {
       include: {
         quote: {
           include: {
-            vehicles: true
+            vehicles: true,
+            carrierQuotes: {
+              include: {
+                carrier: {
+                  include: {
+                    contacts: true
+                  }
+                },
+                contactPerson: true,
+                reviewedByAdmin: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true
+                  }
+                }
+              }
+            }
           }
         },
         vehicle: true, // Include the specific vehicle for this order
@@ -319,7 +379,25 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
       include: {
         quote: {
           include: {
-            vehicles: true
+            vehicles: true,
+            carrierQuotes: {
+              include: {
+                carrier: {
+                  include: {
+                    contacts: true
+                  }
+                },
+                contactPerson: true,
+                reviewedByAdmin: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    email: true
+                  }
+                }
+              }
+            }
           }
         },
         vehicle: true, // Include the specific vehicle for this order

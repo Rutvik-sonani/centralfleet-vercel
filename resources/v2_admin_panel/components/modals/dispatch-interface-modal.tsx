@@ -6,26 +6,59 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
-import { Truck, X } from "lucide-react"
+import { Truck, X, Loader2 } from "lucide-react"
 
 interface CarrierQuote {
   id: string
   name: string
   rating: number
   onTimeRate: number
-  responseTime: string
+  responseTime?: string
   dotNumber: string
   contactPhone: string
   contactEmail: string
   status: "available" | "busy" | "unavailable"
-  activeLoads: number
-  coverage: string[]
+  activeLoads?: number
+  coverage?: string[]
   quote: {
     price: number
     pickupDate: string
     deliveryDate: string
     validUntil: string
     transitDays: string
+  }
+}
+
+interface RealCarrierData {
+  id: string
+  carrierQuoteId: string
+  status: string
+  carrier: {
+    name: string
+    dotNumber: string
+    mcNumber: string
+    rating: number
+    onTimeRate: number
+    contacts: Array<{
+      name: string
+      email: string
+      phone: string
+      isPrimary: boolean
+    }>
+  }
+  pricing: {
+    carrierAmount: number
+    customerAmount: number
+    margin: number
+    marginPercentage: number
+  }
+  service: {
+    estimatedPickupDate: string
+    estimatedDeliveryDate: string
+    transitDays: number
+  }
+  terms: {
+    validUntil: string
   }
 }
 
@@ -36,69 +69,94 @@ interface DispatchInterfaceModalProps {
   onDispatch: (dispatchData: any) => void
 }
 
-// Sample alternative carriers with quotes for dispatch management
-const sampleAlternativeCarriers: CarrierQuote[] = [
-  {
-    id: "CAR-001",
-    name: "Premium Transport Co.",
-    rating: 4.8,
-    onTimeRate: 96,
-    responseTime: "2.5 hours",
-    dotNumber: "DOT-789012",
-    contactPhone: "(416) 555-0101",
-    contactEmail: "dispatch@premiumtransport.com",
-    status: "available",
-    activeLoads: 8,
-    coverage: ["ON", "BC", "AB"],
+// Fetch real carrier data from API
+async function fetchCarrierQuote(carrierQuoteId: string): Promise<RealCarrierData | null> {
+  try {
+    const response = await fetch(`/api/admin/carrier-quotes/${carrierQuoteId}`);
+    const result = await response.json();
+    
+    if (!response.ok || !result.success) {
+      console.error('Failed to fetch carrier quote:', result.error);
+      return null;
+    }
+    
+    return result.data;
+  } catch (error) {
+    console.error('Error fetching carrier quote:', error);
+    return null;
+  }
+}
+
+// Transform carrier quote data to CarrierQuote format for modal
+function transformCarrierQuoteData(carrierQuoteData: any): CarrierQuote {
+  const primaryContact = carrierQuoteData.carrier.contacts.find((c: any) => c.isPrimary) || carrierQuoteData.carrier.contacts[0] || {};
+  
+  return {
+    id: carrierQuoteData.id,
+    name: carrierQuoteData.carrier.name,
+    rating: carrierQuoteData.carrier.rating || 4.5,
+    onTimeRate: carrierQuoteData.carrier.onTimeRate || 95,
+    dotNumber: carrierQuoteData.carrier.dotNumber,
+    contactPhone: primaryContact.phone || 'Not available',
+    contactEmail: primaryContact.email || 'Not available',
+    status: carrierQuoteData.status === 'approved' ? 'available' : 'busy',
+    activeLoads: 0, // We don't have this data in the carrier quote
     quote: {
-      price: 1425,
-      pickupDate: "March 26, 2025",
-      deliveryDate: "March 29, 2025",
-      validUntil: "March 30, 2025",
-      transitDays: "2-3 days",
+      price: carrierQuoteData.carrierAmount,
+      pickupDate: carrierQuoteData.estimatedPickupDate ? new Date(carrierQuoteData.estimatedPickupDate).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }) : 'TBD',
+      deliveryDate: carrierQuoteData.estimatedDeliveryDate ? new Date(carrierQuoteData.estimatedDeliveryDate).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }) : 'TBD',
+      validUntil: carrierQuoteData.validUntil ? new Date(carrierQuoteData.validUntil).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }) : 'TBD',
+      transitDays: carrierQuoteData.transitDays ? `${carrierQuoteData.transitDays} days` : '2-3 days',
     },
-  },
-  {
-    id: "CAR-002",
-    name: "Cross Country Logistics",
-    rating: 4.6,
-    onTimeRate: 94,
-    responseTime: "1.8 hours",
-    dotNumber: "DOT-901234",
-    contactPhone: "(514) 555-0202",
-    contactEmail: "dispatch@crosscountry.com",
-    status: "available",
-    activeLoads: 12,
-    coverage: ["ON", "QC", "BC", "AB"],
+  };
+}
+
+// Transform real carrier data to CarrierQuote format (keep for backward compatibility)
+function transformCarrierData(realData: RealCarrierData): CarrierQuote {
+  const primaryContact = realData.carrier.contacts.find(c => c.isPrimary) || realData.carrier.contacts[0] || {};
+  
+  return {
+    id: realData.id,
+    name: realData.carrier.name,
+    rating: realData.carrier.rating || 4.5,
+    onTimeRate: realData.carrier.onTimeRate || 95,
+    dotNumber: realData.carrier.dotNumber,
+    contactPhone: primaryContact.phone || 'Not available',
+    contactEmail: primaryContact.email || 'Not available',
+    status: realData.status === 'approved' ? 'available' : 'busy',
     quote: {
-      price: 1375,
-      pickupDate: "March 27, 2025",
-      deliveryDate: "March 31, 2025",
-      validUntil: "March 30, 2025",
-      transitDays: "3-4 days",
+      price: realData.pricing.carrierAmount,
+      pickupDate: new Date(realData.service.estimatedPickupDate).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }),
+      deliveryDate: new Date(realData.service.estimatedDeliveryDate).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }),
+      validUntil: new Date(realData.terms.validUntil).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }),
+      transitDays: `${realData.service.transitDays} days`,
     },
-  },
-  {
-    id: "CAR-003",
-    name: "Swift Auto Transport",
-    rating: 4.4,
-    onTimeRate: 92,
-    responseTime: "4.1 hours",
-    dotNumber: "DOT-567890",
-    contactPhone: "(905) 555-0404",
-    contactEmail: "dispatch@swiftauto.com",
-    status: "busy",
-    activeLoads: 10,
-    coverage: ["ON", "BC"],
-    quote: {
-      price: 1450,
-      pickupDate: "March 26, 2025",
-      deliveryDate: "March 29, 2025",
-      validUntil: "March 30, 2025",
-      transitDays: "2-3 days",
-    },
-  },
-]
+  };
+}
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -135,27 +193,83 @@ const calculateDatesForCarrier = (carrier: CarrierQuote, orderDate: string) => {
 }
 
 export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispatch }: DispatchInterfaceModalProps) {
-  const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("CAR-001") // Pre-select first carrier
+  const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("") 
   const [dispatchInstructions, setDispatchInstructions] = useState("")
   const [dispatchPickupDate, setDispatchPickupDate] = useState("")
   const [dispatchDeliveryDate, setDispatchDeliveryDate] = useState("")
+  const [availableCarriers, setAvailableCarriers] = useState<CarrierQuote[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
+  // Load carrier quotes when modal opens
+  useEffect(() => {
+    function loadCarrierQuotes() {
+      if (!isOpen || !order?.quote?.carrierQuotes) {
+        setAvailableCarriers([]);
+        setLoading(false);
+        return;
+      }
+      
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Transform all carrier quotes
+        const transformedCarriers = order.quote.carrierQuotes
+          .filter((quote: any) => quote && quote.carrier) // Filter out invalid quotes
+          .map((quote: any) => transformCarrierQuoteData(quote));
+        
+        if (transformedCarriers.length > 0) {
+          setAvailableCarriers(transformedCarriers);
+          
+          // Pre-select the carrier that matches selectedCarrierQuoteId if available
+          const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId;
+          const selectedCarrier = selectedCarrierQuoteId 
+            ? transformedCarriers.find(carrier => carrier.id === selectedCarrierQuoteId)
+            : transformedCarriers[0]; // Default to first carrier
+          
+          if (selectedCarrier) {
+            setSelectedDispatchCarrier(selectedCarrier.id);
+            
+            // Set initial dates from the selected carrier
+            const selectedQuote = order.quote.carrierQuotes.find((q: any) => q.id === selectedCarrier.id);
+            if (selectedQuote?.estimatedPickupDate && selectedQuote?.estimatedDeliveryDate) {
+              const pickupDate = new Date(selectedQuote.estimatedPickupDate).toISOString().split('T')[0];
+              const deliveryDate = new Date(selectedQuote.estimatedDeliveryDate).toISOString().split('T')[0];
+              setDispatchPickupDate(pickupDate);
+              setDispatchDeliveryDate(deliveryDate);
+            }
+          }
+        } else {
+          setError('No carrier quotes available for this order');
+        }
+      } catch (err) {
+        console.error('Error loading carrier quotes:', err);
+        setError('Failed to load carrier information');
+      } finally {
+        setLoading(false);
+      }
+    }
+    
+    loadCarrierQuotes();
+  }, [order?.quote?.carrierQuotes, order?.quote?.selectedCarrierQuoteId, isOpen]);
+  
   // Auto-calculate dates when carrier selection changes
   useEffect(() => {
     if (selectedDispatchCarrier && order) {
-      const selectedCarrier = sampleAlternativeCarriers.find((c) => c.id === selectedDispatchCarrier)
+      const selectedCarrier = availableCarriers.find((c) => c.id === selectedDispatchCarrier)
       if (selectedCarrier) {
         const dates = calculateDatesForCarrier(selectedCarrier, order.createdDate)
         setDispatchPickupDate(dates.pickup)
         setDispatchDeliveryDate(dates.delivery)
       }
     }
-  }, [selectedDispatchCarrier, order])
+  }, [selectedDispatchCarrier, order, availableCarriers])
 
   const handleDispatch = () => {
     if (!order || !selectedDispatchCarrier) return
 
-    const selectedCarrier = sampleAlternativeCarriers.find((c) => c.id === selectedDispatchCarrier)
+    const selectedCarrier = availableCarriers.find((c) => c.id === selectedDispatchCarrier)
     if (!selectedCarrier) return
 
     const dispatchData = {
@@ -223,8 +337,24 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           {/* Carrier Selection */}
           <div>
             <h3 className="text-lg font-medium text-gray-900 mb-4">Select Carrier</h3>
-            <div className="space-y-3">
-              {sampleAlternativeCarriers.map((carrier) => (
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                <span>Loading carrier information...</span>
+              </div>
+            ) : error ? (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                <p className="text-red-800">{error}</p>
+                <p className="text-red-600 text-sm mt-1">Please contact support if this issue persists.</p>
+              </div>
+            ) : availableCarriers.length === 0 ? (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <p className="text-yellow-800">No carrier information available for this order.</p>
+                <p className="text-yellow-600 text-sm mt-1">The selected carrier quote could not be found.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {availableCarriers.map((carrier) => (
                 <div
                   key={carrier.id}
                   className={`border rounded-lg p-4 cursor-pointer transition-all ${
@@ -271,7 +401,8 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Schedule */}
@@ -313,7 +444,11 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={handleDispatch} className="bg-blue-600 hover:bg-blue-700">
+            <Button 
+              onClick={handleDispatch} 
+              disabled={loading || error !== null || availableCarriers.length === 0}
+              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+            >
               <Truck className="h-4 w-4 mr-2" />
               Dispatch Order
             </Button>

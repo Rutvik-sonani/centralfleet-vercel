@@ -166,6 +166,10 @@ interface EnhancedOrder {
     contactEmail: string
     contactPerson: string
   }
+  quote?: {
+    selectedCarrierQuoteId?: string
+    carrierQuotes?: any[]
+  }
   invoice?: {
     id: string
     number: string
@@ -337,6 +341,10 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       contactPerson: adminOrder.carrier_contact || 'Unknown',
     } : undefined,
     timeline: createTimeline(adminOrder.status, adminOrder.pickup_date, adminOrder.delivery_date, adminOrder.created_at),
+    quote: adminOrder.quote ? {
+      selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
+      carrierQuotes: adminOrder.quote.carrierQuotes
+    } : undefined,
     internalNotes: adminOrder.admin_notes ? [{
       id: '1',
       author: 'Admin User',
