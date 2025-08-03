@@ -596,6 +596,79 @@ export async function PATCH(
           { status: 500 }
         )
       }
+    } else if (action === 'add_vehicle') {
+      console.log('Add vehicle action triggered for quote:', numericId)
+      console.log('Vehicle data received:', data.vehicle)
+      
+      if (!data.vehicle) {
+        console.error('Invalid vehicle data:', data.vehicle)
+        return NextResponse.json(
+          { error: 'Vehicle data is required' },
+          { status: 400 }
+        )
+      }
+      
+      // Validate required vehicle fields
+      const vehicle = data.vehicle
+      const requiredFields = ['year', 'make', 'model']
+      
+      for (const field of requiredFields) {
+        if (!vehicle[field]) {
+          return NextResponse.json(
+            { error: `Vehicle ${field} is required` },
+            { status: 400 }
+          )
+        }
+      }
+      
+      try {
+        // Create a new vehicle for the quote
+        await prisma.quoteVehicle.create({
+          data: {
+            quoteId: numericId,
+            year: parseInt(vehicle.year),
+            make: vehicle.make,
+            model: vehicle.model,
+            vin: vehicle.vin || null,
+            condition: vehicle.condition ? vehicle.condition.toUpperCase() : 'RUNNING',
+            transportType: vehicle.transport_type ? vehicle.transport_type.toUpperCase() : 'OPEN'
+          }
+        })
+        
+        // Get the updated quote with all vehicles
+        updatedQuote = await prisma.quote.findUnique({
+          where: { id: numericId },
+          include: {
+            user: true,
+            vehicles: true,
+            attachments: true
+          }
+        })
+        
+        if (updatedQuote) {
+          const { transformQuote } = await import('@/lib/quotes')
+          const transformedQuote = transformQuote(updatedQuote)
+          
+          // Add customer information for backward compatibility
+          transformedQuote.customer = {
+            id: updatedQuote.user.id,
+            first_name: updatedQuote.user.firstName,
+            last_name: updatedQuote.user.lastName,
+            email: updatedQuote.user.email,
+            company: updatedQuote.user.company
+          }
+          
+          updatedQuote = transformedQuote
+        }
+        
+        message = 'Vehicle added successfully'
+      } catch (vehicleAddError) {
+        console.error('Vehicle add error:', vehicleAddError)
+        return NextResponse.json(
+          { error: `Failed to add vehicle: ${vehicleAddError.message}` },
+          { status: 500 }
+        )
+      }
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },

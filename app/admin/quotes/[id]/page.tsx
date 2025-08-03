@@ -1281,23 +1281,34 @@ export default function AdminQuoteDetailsPage() {
           description: "Quote information has been successfully updated.",
         })
       } else if (editingSection === "vehicle") {
-        // Make API call to update vehicle information
+        // Determine if we're adding a new vehicle or updating an existing one
+        const isAddingNew = editingVehicleIndex === -1
+        const action = isAddingNew ? 'add_vehicle' : 'update_vehicle'
+        
+        // Prepare vehicle data
+        const vehicleData = {
+          year: editValues.year,
+          make: editValues.make,
+          model: editValues.model,
+          vin: editValues.vin,
+          condition: editValues.condition,
+          transport_type: editValues.transportType
+        }
+        
+        // Add vehicle ID for updates, but not for new vehicles
+        if (!isAddingNew) {
+          vehicleData.id = quote.vehicles[editingVehicleIndex]?.id
+        }
+        
+        // Make API call to update or add vehicle information
         const response = await fetch(`/api/admin/quotes/${quote.id}`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            action: 'update_vehicle',
-            vehicle: {
-              id: quote.vehicles[editingVehicleIndex]?.id,
-              year: editValues.year,
-              make: editValues.make,
-              model: editValues.model,
-              vin: editValues.vin,
-              condition: editValues.condition,
-              transport_type: editValues.transportType
-            }
+            action: action,
+            vehicle: vehicleData
           }),
         })
 
@@ -1315,8 +1326,10 @@ export default function AdminQuoteDetailsPage() {
         }
         
         toast({
-          title: "Vehicle updated",
-          description: "Vehicle information has been successfully updated.",
+          title: isAddingNew ? "Vehicle added" : "Vehicle updated",
+          description: isAddingNew 
+            ? "New vehicle has been successfully added to the quote." 
+            : "Vehicle information has been successfully updated.",
         })
       } else if (editingSection === "route") {
         // Make API call to update route information
@@ -2852,6 +2865,31 @@ export default function AdminQuoteDetailsPage() {
                                   </span>
                                 </label>
                               ))}
+                              <label className="flex items-center cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name="editingVehicle"
+                                  value={-1}
+                                  checked={editingVehicleIndex === -1}
+                                  onChange={() => {
+                                    setEditingVehicleIndex(-1)
+                                    // Clear form for new vehicle
+                                    setEditValues({
+                                      ...editValues,
+                                      year: "",
+                                      make: "",
+                                      model: "",
+                                      vin: "",
+                                      condition: "",
+                                      transportType: "",
+                                    })
+                                  }}
+                                  className="mr-2"
+                                />
+                                <span className="text-sm text-green-800 font-medium">
+                                  + Add New Vehicle
+                                </span>
+                              </label>
                             </div>
                           </div>
                         )}
@@ -2951,6 +2989,83 @@ export default function AdminQuoteDetailsPage() {
                             )}
                           </div>
                         ))}
+                        {editingSection === "vehicle" && editingVehicleIndex === -1 && (
+                          <div className="border rounded-lg p-4 bg-green-50 border-green-300">
+                            <div className="flex items-center justify-between mb-3">
+                              <h4 className="font-medium text-gray-900">
+                                New Vehicle #{quote.vehicles.length + 1}
+                              </h4>
+                              <Badge variant="outline" className="text-xs bg-green-100 text-green-800">
+                                Adding New
+                              </Badge>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                              <div>
+                                <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                                <div className="flex gap-2">
+                                  <Input
+                                    value={editValues.year || ""}
+                                    onChange={(e) => setEditValues({ ...editValues, year: e.target.value })}
+                                    placeholder="Year"
+                                    className="w-20"
+                                  />
+                                  <Input
+                                    value={editValues.make || ""}
+                                    onChange={(e) => setEditValues({ ...editValues, make: e.target.value })}
+                                    placeholder="Make"
+                                    className="flex-1"
+                                  />
+                                  <Input
+                                    value={editValues.model || ""}
+                                    onChange={(e) => setEditValues({ ...editValues, model: e.target.value })}
+                                    placeholder="Model"
+                                    className="flex-1"
+                                  />
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium text-gray-500">VIN</p>
+                                <Input
+                                  value={editValues.vin || ""}
+                                  onChange={(e) => setEditValues({ ...editValues, vin: e.target.value })}
+                                  placeholder="VIN (optional)"
+                                  className="font-mono"
+                                />
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium text-gray-500">Condition</p>
+                                <Select
+                                  value={editValues.condition || ""}
+                                  onValueChange={(value) => setEditValues({ ...editValues, condition: value })}
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select condition" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="running">Running</SelectItem>
+                                    <SelectItem value="non-running">Non-Running</SelectItem>
+                                    <SelectItem value="inoperable">Inoperable</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                                <Select
+                                  value={editValues.transportType || ""}
+                                  onValueChange={(value) => setEditValues({ ...editValues, transportType: value })}
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select transport type" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="open">Open Transport</SelectItem>
+                                    <SelectItem value="enclosed">Enclosed Transport</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
