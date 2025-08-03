@@ -378,6 +378,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Update quote status to 'SOURCING_RATES' if this is the first time carriers are contacted
+    if (requests.length > 0 && quote.status === 'REQUESTED') {
+      await prisma.quote.update({
+        where: { id: quote.id },
+        data: { 
+          status: 'SOURCING_RATES',
+          updatedAt: new Date()
+        }
+      })
+      console.log(`Updated quote ${quote.quoteId} status from 'REQUESTED' to 'SOURCING_RATES'`)
+    }
+
     // TODO: Queue email sending jobs
     // This would integrate with your email service (SendGrid, AWS SES, etc.)
     console.log(`Queued ${emailJobs.length} email jobs for processing`)

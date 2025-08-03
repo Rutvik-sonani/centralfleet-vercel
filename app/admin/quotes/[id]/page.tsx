@@ -1658,6 +1658,12 @@ export default function AdminQuoteDetailsPage() {
       case "sourcing_rates":
         return [
           {
+            label: "Source More Rates",
+            action: "source_rates",
+            variant: "secondary" as const,
+            icon: Search,
+          },
+          {
             label: "Prepare Customer Quote",
             action: "prepare_quote",
             variant: "primary" as const,
