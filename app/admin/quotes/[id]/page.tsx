@@ -342,6 +342,7 @@ export default function AdminQuoteDetailsPage() {
 
   // Inline editing state
   const [editingSection, setEditingSection] = useState<string | null>(null)
+  const [editingVehicleIndex, setEditingVehicleIndex] = useState<number>(0)
   const [editValues, setEditValues] = useState({
     customerPrice: 0,
     validUntil: "",
@@ -1194,16 +1195,20 @@ export default function AdminQuoteDetailsPage() {
         validUntil: quote.pricing?.validUntil || "",
       })
     } else if (section === "vehicle" && quote.vehicles.length > 0) {
-      const vehicle = quote.vehicles[0] // For single vehicle editing
-      setEditValues({
-        ...editValues,
-        year: vehicle.year || "",
-        make: vehicle.make || "",
-        model: vehicle.model || "",
-        vin: vehicle.vin || "",
-        condition: vehicle.condition || "",
-        transportType: vehicle.transportType || "",
-      })
+      // Use editingVehicleIndex for multiple vehicles, default to first vehicle
+      const vehicleIndex = editingVehicleIndex || 0
+      const vehicle = quote.vehicles[vehicleIndex]
+      if (vehicle) {
+        setEditValues({
+          ...editValues,
+          year: vehicle.year || "",
+          make: vehicle.make || "",
+          model: vehicle.model || "",
+          vin: vehicle.vin || "",
+          condition: vehicle.condition || "",
+          transportType: vehicle.transportType || "",
+        })
+      }
     } else if (section === "route") {
       setEditValues({
         ...editValues,
@@ -1285,7 +1290,7 @@ export default function AdminQuoteDetailsPage() {
           body: JSON.stringify({
             action: 'update_vehicle',
             vehicle: {
-              id: quote.vehicles[0]?.id,
+              id: quote.vehicles[editingVehicleIndex]?.id,
               year: editValues.year,
               make: editValues.make,
               model: editValues.model,
@@ -2815,8 +2820,47 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     ) : (
                       <div className="space-y-4">
+                        {editingSection === "vehicle" && (
+                          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                            <p className="text-sm font-medium text-blue-900 mb-2">Select vehicle to edit:</p>
+                            <div className="flex gap-2 flex-wrap">
+                              {quote.vehicles.map((vehicle, index) => (
+                                <label key={vehicle.id} className="flex items-center cursor-pointer">
+                                  <input
+                                    type="radio"
+                                    name="editingVehicle"
+                                    value={index}
+                                    checked={editingVehicleIndex === index}
+                                    onChange={() => {
+                                      setEditingVehicleIndex(index)
+                                      // Load the selected vehicle's data into editValues
+                                      const selectedVehicle = quote.vehicles[index]
+                                      setEditValues({
+                                        ...editValues,
+                                        year: selectedVehicle.year || "",
+                                        make: selectedVehicle.make || "",
+                                        model: selectedVehicle.model || "",
+                                        vin: selectedVehicle.vin || "",
+                                        condition: selectedVehicle.condition || "",
+                                        transportType: selectedVehicle.transportType || "",
+                                      })
+                                    }}
+                                    className="mr-2"
+                                  />
+                                  <span className="text-sm text-blue-800">
+                                    Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         {quote.vehicles.map((vehicle, index) => (
-                          <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
+                          <div key={vehicle.id} className={`border rounded-lg p-4 ${
+                            editingSection === "vehicle" && editingVehicleIndex === index 
+                              ? "bg-blue-50 border-blue-300" 
+                              : "bg-gray-50"
+                          }`}>
                             <div className="flex items-center justify-between mb-3">
                               <h4 className="font-medium text-gray-900">
                                 Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
@@ -2825,16 +2869,86 @@ export default function AdminQuoteDetailsPage() {
                                 {vehicle.transportType}
                               </Badge>
                             </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                              <div>
-                                <p className="font-medium text-gray-500">VIN</p>
-                                <p className="text-gray-900 font-mono">{vehicle.vin}</p>
+                            {editingSection === "vehicle" && editingVehicleIndex === index ? (
+                              // Inline editing UI for selected vehicle
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                  <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                                  <div className="flex gap-2">
+                                    <Input
+                                      value={editValues.year || ""}
+                                      onChange={(e) => setEditValues({ ...editValues, year: e.target.value })}
+                                      placeholder="Year"
+                                      className="w-20"
+                                    />
+                                    <Input
+                                      value={editValues.make || ""}
+                                      onChange={(e) => setEditValues({ ...editValues, make: e.target.value })}
+                                      placeholder="Make"
+                                      className="flex-1"
+                                    />
+                                    <Input
+                                      value={editValues.model || ""}
+                                      onChange={(e) => setEditValues({ ...editValues, model: e.target.value })}
+                                      placeholder="Model"
+                                      className="flex-1"
+                                    />
+                                  </div>
+                                </div>
+                                <div>
+                                  <p className="text-sm font-medium text-gray-500">VIN</p>
+                                  <Input
+                                    value={editValues.vin || ""}
+                                    onChange={(e) => setEditValues({ ...editValues, vin: e.target.value })}
+                                    placeholder="VIN"
+                                    className="font-mono"
+                                  />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-medium text-gray-500">Condition</p>
+                                  <Select
+                                    value={editValues.condition || ""}
+                                    onValueChange={(value) => setEditValues({ ...editValues, condition: value })}
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select condition" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="running">Running</SelectItem>
+                                      <SelectItem value="non-running">Non-Running</SelectItem>
+                                      <SelectItem value="inoperable">Inoperable</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div>
+                                  <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                                  <Select
+                                    value={editValues.transportType || ""}
+                                    onValueChange={(value) => setEditValues({ ...editValues, transportType: value })}
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select transport type" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="open">Open Transport</SelectItem>
+                                      <SelectItem value="enclosed">Enclosed Transport</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
                               </div>
-                              <div>
-                                <p className="font-medium text-gray-500">Condition</p>
-                                <p className="text-gray-900 capitalize">{vehicle.condition}</p>
+                            ) : (
+                              // Static display for non-selected vehicles
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                                <div>
+                                  <p className="font-medium text-gray-500">VIN</p>
+                                  <p className="text-gray-900 font-mono">{vehicle.vin}</p>
+                                </div>
+                                <div>
+                                  <p className="font-medium text-gray-500">Condition</p>
+                                  <p className="text-gray-900 capitalize">{vehicle.condition}</p>
+                                </div>
                               </div>
-                            </div>
+                            )}
                           </div>
                         ))}
                       </div>
