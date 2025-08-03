@@ -317,21 +317,135 @@ export async function PATCH(
         )
       }
       
-      // Validate required route fields
-      const requiredFields = ['pickup_address', 'pickup_city', 'pickup_state', 'pickup_zip', 
-                             'delivery_address', 'delivery_city', 'delivery_state', 'delivery_zip']
+      console.log('Update route action triggered for quote:', numericId)
+      console.log('Route data received:', route)
       
-      for (const field of requiredFields) {
-        if (!route[field]) {
+      // Handle both nested structure (from frontend) and flat structure (existing API)
+      let routeData = route
+      
+      // If we have nested pickup/delivery structure, flatten it
+      if (route.pickup || route.delivery) {
+        // Extract current quote data to preserve existing fields
+        const currentQuote = await prisma.quote.findUnique({
+          where: { id: numericId }
+        })
+        
+        if (!currentQuote) {
           return NextResponse.json(
-            { error: `${field} is required` },
-            { status: 400 }
+            { error: 'Quote not found' },
+            { status: 404 }
           )
+        }
+        
+        routeData = {
+          // Use existing values as fallback, update only provided fields
+          pickup_address: route.pickup?.address || currentQuote.pickupAddress,
+          pickup_city: currentQuote.pickupCity,
+          pickup_state: currentQuote.pickupState,
+          pickup_zip: currentQuote.pickupZip,
+          pickup_date: route.pickup?.date || currentQuote.pickupDate,
+          pickup_contact_name: route.pickup?.contact || currentQuote.pickupContactName,
+          pickup_contact_phone: route.pickup?.phone || currentQuote.pickupContactPhone,
+          
+          delivery_address: route.delivery?.address || currentQuote.deliveryAddress,
+          delivery_city: currentQuote.deliveryCity,
+          delivery_state: currentQuote.deliveryState,
+          delivery_zip: currentQuote.deliveryZip,
+          delivery_date: route.delivery?.date || currentQuote.deliveryDate,
+          delivery_contact_name: route.delivery?.contact || currentQuote.deliveryContactName,
+          delivery_contact_phone: route.delivery?.phone || currentQuote.deliveryContactPhone
         }
       }
       
-      updatedQuote = await updateQuoteRoute(numericId, route)
-      message = 'Quote route updated successfully'
+      // Validate that we have at least pickup and delivery addresses
+      if (!routeData.pickup_address && !route.pickup?.address) {
+        return NextResponse.json(
+          { error: 'Pickup address is required' },
+          { status: 400 }
+        )
+      }
+      
+      if (!routeData.delivery_address && !route.delivery?.address) {
+        return NextResponse.json(
+          { error: 'Delivery address is required' },
+          { status: 400 }
+        )
+      }
+      
+      try {
+        // Prepare update data - only include fields that are provided and not undefined
+        const updateData: any = {
+          updatedAt: new Date()
+        }
+        
+        // Only update fields that are provided
+        if (routeData.pickup_address !== undefined) {
+          updateData.pickupAddress = routeData.pickup_address
+        }
+        if (routeData.pickup_date !== undefined && routeData.pickup_date !== null && routeData.pickup_date !== '') {
+          // Only update if we have a valid date
+          if (routeData.pickup_date !== 'TBD') {
+            updateData.pickupDate = new Date(routeData.pickup_date)
+          }
+        }
+        if (routeData.pickup_contact_name !== undefined) {
+          updateData.pickupContactName = routeData.pickup_contact_name
+        }
+        if (routeData.pickup_contact_phone !== undefined) {
+          updateData.pickupContactPhone = routeData.pickup_contact_phone
+        }
+        
+        if (routeData.delivery_address !== undefined) {
+          updateData.deliveryAddress = routeData.delivery_address
+        }
+        if (routeData.delivery_date !== undefined && routeData.delivery_date !== null && routeData.delivery_date !== '') {
+          // Only update if we have a valid date
+          if (routeData.delivery_date !== 'TBD') {
+            updateData.deliveryDate = new Date(routeData.delivery_date)
+          }
+        }
+        if (routeData.delivery_contact_name !== undefined) {
+          updateData.deliveryContactName = routeData.delivery_contact_name
+        }
+        if (routeData.delivery_contact_phone !== undefined) {
+          updateData.deliveryContactPhone = routeData.delivery_contact_phone
+        }
+        
+        // Update route information directly with Prisma
+        updatedQuote = await prisma.quote.update({
+          where: { id: numericId },
+          data: updateData,
+          include: {
+            user: true,
+            vehicles: true,
+            attachments: true
+          }
+        })
+        
+        if (updatedQuote) {
+          const { transformQuote } = await import('@/lib/quotes')
+          const transformedQuote = transformQuote(updatedQuote)
+          
+          // Add customer information for backward compatibility
+          transformedQuote.customer = {
+            id: updatedQuote.user.id,
+            first_name: updatedQuote.user.firstName,
+            last_name: updatedQuote.user.lastName,
+            email: updatedQuote.user.email,
+            company: updatedQuote.user.company
+          }
+          
+          updatedQuote = transformedQuote
+        }
+        
+        message = 'Route information updated successfully'
+      } catch (routeUpdateError) {
+        console.error('Route update error:', routeUpdateError)
+        return NextResponse.json(
+          { error: `Failed to update route: ${routeUpdateError.message}` },
+          { status: 500 }
+        )
+      }
     } else if (action === 'update_instructions') {
       updatedQuote = await updateQuoteInstructions(numericId, special_instructions || '')
       message = 'Special instructions updated successfully'
@@ -396,6 +510,89 @@ export async function PATCH(
         console.error('Vehicle update error:', vehicleUpdateError)
         return NextResponse.json(
           { error: `Failed to update vehicles: ${vehicleUpdateError.message}` },
+          { status: 500 }
+        )
+      }
+    } else if (action === 'update_vehicle') {
+      console.log('Update single vehicle action triggered for quote:', numericId)
+      console.log('Vehicle data received:', data.vehicle)
+      
+      if (!data.vehicle) {
+        console.error('Invalid vehicle data:', data.vehicle)
+        return NextResponse.json(
+          { error: 'Vehicle data is required' },
+          { status: 400 }
+        )
+      }
+      
+      // Validate required vehicle fields
+      const vehicle = data.vehicle
+      const requiredFields = ['year', 'make', 'model']
+      
+      for (const field of requiredFields) {
+        if (!vehicle[field]) {
+          return NextResponse.json(
+            { error: `Vehicle ${field} is required` },
+            { status: 400 }
+          )
+        }
+      }
+      
+      try {
+        // Update the vehicle using Prisma directly
+        const vehicleId = vehicle.id
+        
+        if (!vehicleId) {
+          return NextResponse.json(
+            { error: 'Vehicle ID is required' },
+            { status: 400 }
+          )
+        }
+        
+        // Update the vehicle
+        await prisma.quoteVehicle.update({
+          where: { id: parseInt(vehicleId) },
+          data: {
+            year: parseInt(vehicle.year),
+            make: vehicle.make,
+            model: vehicle.model,
+            vin: vehicle.vin || null,
+            condition: vehicle.condition ? vehicle.condition.toUpperCase() : 'RUNNING',
+            transportType: vehicle.transport_type ? vehicle.transport_type.toUpperCase() : 'OPEN'
+          }
+        })
+        
+        // Get the updated quote with vehicles
+        updatedQuote = await prisma.quote.findUnique({
+          where: { id: numericId },
+          include: {
+            user: true,
+            vehicles: true,
+            attachments: true
+          }
+        })
+        
+        if (updatedQuote) {
+          const { transformQuote } = await import('@/lib/quotes')
+          const transformedQuote = transformQuote(updatedQuote)
+          
+          // Add customer information for backward compatibility
+          transformedQuote.customer = {
+            id: updatedQuote.user.id,
+            first_name: updatedQuote.user.firstName,
+            last_name: updatedQuote.user.lastName,
+            email: updatedQuote.user.email,
+            company: updatedQuote.user.company
+          }
+          
+          updatedQuote = transformedQuote
+        }
+        
+        message = 'Vehicle updated successfully'
+      } catch (vehicleUpdateError) {
+        console.error('Vehicle update error:', vehicleUpdateError)
+        return NextResponse.json(
+          { error: `Failed to update vehicle: ${vehicleUpdateError.message}` },
           { status: 500 }
         )
       }

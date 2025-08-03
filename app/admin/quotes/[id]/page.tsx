@@ -53,6 +53,7 @@ import {
   Users,
   User,
   Calendar,
+  Calendar as CalendarIcon,
   Star,
   X,
   Edit,
@@ -86,8 +87,7 @@ import {
   XCircle,
   CheckCircle2,
   ArrowRight,
-  Edit3,
-  CalendarIcon
+  Edit3
 } from "lucide-react"
 
 // Enhanced timeline utilities
@@ -345,6 +345,22 @@ export default function AdminQuoteDetailsPage() {
   const [editValues, setEditValues] = useState({
     customerPrice: 0,
     validUntil: "",
+    // Vehicle fields
+    year: "",
+    make: "",
+    model: "",
+    vin: "",
+    condition: "",
+    transportType: "",
+    // Route fields
+    pickupAddress: "",
+    pickupDate: "",
+    pickupContact: "",
+    pickupPhone: "",
+    deliveryAddress: "",
+    deliveryDate: "",
+    deliveryContact: "",
+    deliveryPhone: "",
   })
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [editQuoteForm, setEditQuoteForm] = useState({
@@ -1173,8 +1189,32 @@ export default function AdminQuoteDetailsPage() {
     setEditingSection(section)
     if (section === "pricing") {
       setEditValues({
+        ...editValues,
         customerPrice: quote.pricing?.pricePerVehicle || 0,
         validUntil: quote.pricing?.validUntil || "",
+      })
+    } else if (section === "vehicle" && quote.vehicles.length > 0) {
+      const vehicle = quote.vehicles[0] // For single vehicle editing
+      setEditValues({
+        ...editValues,
+        year: vehicle.year || "",
+        make: vehicle.make || "",
+        model: vehicle.model || "",
+        vin: vehicle.vin || "",
+        condition: vehicle.condition || "",
+        transportType: vehicle.transportType || "",
+      })
+    } else if (section === "route") {
+      setEditValues({
+        ...editValues,
+        pickupAddress: quote.route?.pickup?.address || "",
+        pickupDate: quote.route?.pickup?.date || "",
+        pickupContact: quote.route?.pickup?.contact || "",
+        pickupPhone: quote.route?.pickup?.phone || "",
+        deliveryAddress: quote.route?.delivery?.address || "",
+        deliveryDate: quote.route?.delivery?.date || "",
+        deliveryContact: quote.route?.delivery?.contact || "",
+        deliveryPhone: quote.route?.delivery?.phone || "",
       })
     }
   }
@@ -1235,6 +1275,87 @@ export default function AdminQuoteDetailsPage() {
           title: "Quote updated",
           description: "Quote information has been successfully updated.",
         })
+      } else if (editingSection === "vehicle") {
+        // Make API call to update vehicle information
+        const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'update_vehicle',
+            vehicle: {
+              id: quote.vehicles[0]?.id,
+              year: editValues.year,
+              make: editValues.make,
+              model: editValues.model,
+              vin: editValues.vin,
+              condition: editValues.condition,
+              transport_type: editValues.transportType
+            }
+          }),
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update vehicle information')
+        }
+
+        const result = await response.json()
+
+        // Update local state with properly transformed data
+        if (result.quote) {
+          const transformedQuote = transformApiQuoteToInterface(result.quote)
+          setQuote(transformedQuote)
+        }
+        
+        toast({
+          title: "Vehicle updated",
+          description: "Vehicle information has been successfully updated.",
+        })
+      } else if (editingSection === "route") {
+        // Make API call to update route information
+        const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'update_route',
+            route: {
+              pickup: {
+                address: editValues.pickupAddress,
+                date: editValues.pickupDate,
+                contact: editValues.pickupContact,
+                phone: editValues.pickupPhone
+              },
+              delivery: {
+                address: editValues.deliveryAddress,
+                date: editValues.deliveryDate,
+                contact: editValues.deliveryContact,
+                phone: editValues.deliveryPhone
+              }
+            }
+          }),
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update route information')
+        }
+
+        const result = await response.json()
+
+        // Update local state with properly transformed data
+        if (result.quote) {
+          const transformedQuote = transformApiQuoteToInterface(result.quote)
+          setQuote(transformedQuote)
+        }
+        
+        toast({
+          title: "Route updated",
+          description: "Route information has been successfully updated.",
+        })
       }
     } catch (error) {
       console.error('Error updating quote:', error)
@@ -1253,6 +1374,22 @@ export default function AdminQuoteDetailsPage() {
     setEditValues({
       customerPrice: 0,
       validUntil: "",
+      // Vehicle fields
+      year: "",
+      make: "",
+      model: "",
+      vin: "",
+      condition: "",
+      transportType: "",
+      // Route fields
+      pickupAddress: "",
+      pickupDate: "",
+      pickupContact: "",
+      pickupPhone: "",
+      deliveryAddress: "",
+      deliveryDate: "",
+      deliveryContact: "",
+      deliveryPhone: "",
     })
   }
 
@@ -2569,40 +2706,114 @@ export default function AdminQuoteDetailsPage() {
                 
 
                 {/* Vehicle Information */}
-                <Card>
+                <Card className="group">
                   <CardHeader>
-                    <CardTitle className="flex items-center text-lg">
-                      <Package className="h-5 w-5 mr-2" />
-                      Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
-                    </CardTitle>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <Package className="h-5 w-5 mr-2" />
+                        Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
+                      </CardTitle>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => startEditing("vehicle")}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                      >
+                        <Edit className="h-4 w-4 text-gray-400" />
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent>
                     {quote.vehicles.length === 1 ? (
-                      // Single vehicle display - matching design layout
-                      <div className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                          <p className="text-lg font-semibold text-gray-900">
-                            {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
-                          </p>
+                          {editingSection === "vehicle" ? (
+                            <div className="flex gap-2">
+                              <Input
+                                value={editValues.year || ""}
+                                onChange={(e) => setEditValues({ ...editValues, year: e.target.value })}
+                                onKeyDown={handleKeyDown}
+                                placeholder="Year"
+                                className="w-20"
+                                autoFocus
+                              />
+                              <Input
+                                value={editValues.make || ""}
+                                onChange={(e) => setEditValues({ ...editValues, make: e.target.value })}
+                                onKeyDown={handleKeyDown}
+                                placeholder="Make"
+                                className="flex-1"
+                              />
+                              <Input
+                                value={editValues.model || ""}
+                                onChange={(e) => setEditValues({ ...editValues, model: e.target.value })}
+                                onKeyDown={handleKeyDown}
+                                placeholder="Model"
+                                className="flex-1"
+                              />
+                            </div>
+                          ) : (
+                            <p className="text-lg font-semibold text-gray-900">
+                              {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
+                            </p>
+                          )}
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <p className="text-sm font-medium text-gray-500">VIN</p>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">VIN</p>
+                          {editingSection === "vehicle" ? (
+                            <Input
+                              value={editValues.vin || ""}
+                              onChange={(e) => setEditValues({ ...editValues, vin: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="VIN"
+                              className="font-mono"
+                            />
+                          ) : (
                             <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-500">Transport Type</p>
-                            <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
-                          </div>
+                          )}
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-500">Condition</p>
-                          <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
+                          {editingSection === "vehicle" ? (
+                            <Select
+                              value={editValues.condition || ""}
+                              onValueChange={(value) => setEditValues({ ...editValues, condition: value })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select condition" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="running">Running</SelectItem>
+                                <SelectItem value="non-running">Non-Running</SelectItem>
+                                <SelectItem value="inoperable">Inoperable</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                          {editingSection === "vehicle" ? (
+                            <Select
+                              value={editValues.transportType || ""}
+                              onValueChange={(value) => setEditValues({ ...editValues, transportType: value })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select transport type" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="open">Open Transport</SelectItem>
+                                <SelectItem value="enclosed">Enclosed Transport</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
+                          )}
                         </div>
                       </div>
                     ) : (
-                      // Multiple vehicles display
                       <div className="space-y-4">
                         {quote.vehicles.map((vehicle, index) => (
                           <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
@@ -2628,11 +2839,22 @@ export default function AdminQuoteDetailsPage() {
                         ))}
                       </div>
                     )}
+
+                    {editingSection === "vehicle" && (
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                          Save
+                        </Button>
+                        <Button onClick={cancelEditing} size="sm" variant="outline">
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 
                 {/* Route Information */}
-                <Card>
+                <Card className="group">
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <CardTitle className="flex items-center text-lg">
@@ -2651,6 +2873,14 @@ export default function AdminQuoteDetailsPage() {
                         >
                           <Map className="h-4 w-4 mr-2" />
                           Show Map
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditing("route")}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                        >
+                          <Edit className="h-4 w-4 text-gray-400" />
                         </Button>
                       </div>
                     </div>
@@ -2673,33 +2903,110 @@ export default function AdminQuoteDetailsPage() {
 
                     <div className="border-l-4 border-green-500 pl-4">
                       <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                      <p className="text-sm text-gray-600 mb-2">{quote?.route?.pickup?.address}</p>
-                      <div className="space-y-1">
-                        <div className="flex items-center text-sm text-gray-500">
-                          <Calendar className="h-4 w-4 mr-2" />
-                          Pickup Date: {quote?.route?.pickup?.date}
+                      {editingSection === "route" ? (
+                        <div className="space-y-2">
+                          <Input
+                            value={editValues.pickupAddress || ""}
+                            onChange={(e) => setEditValues({ ...editValues, pickupAddress: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Pickup address"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              value={editValues.pickupDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              type="date"
+                            />
+                            <Input
+                              value={editValues.pickupPhone || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupPhone: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Phone"
+                            />
+                          </div>
+                          <Input
+                            value={editValues.pickupContact || ""}
+                            onChange={(e) => setEditValues({ ...editValues, pickupContact: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Contact person"
+                          />
                         </div>
-                        <div className="flex items-center text-sm text-gray-500">
-                          <Phone className="h-4 w-4 mr-2" />
-                          Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
-                        </div>
-                      </div>
+                      ) : (
+                        <>
+                          <p className="text-sm text-gray-600 mb-2">{quote?.route?.pickup?.address}</p>
+                          <div className="space-y-1">
+                            <div className="flex items-center text-sm text-gray-500">
+                              <CalendarIcon className="h-4 w-4 mr-2" />
+                              Pickup Date: {quote?.route?.pickup?.date}
+                            </div>
+                            <div className="flex items-center text-sm text-gray-500">
+                              <Phone className="h-4 w-4 mr-2" />
+                              Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="border-l-4 border-blue-500 pl-4">
                       <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                      <p className="text-sm text-gray-600 mb-2">{quote?.route?.delivery?.address}</p>
-                      <div className="space-y-1">
-                        <div className="flex items-center text-sm text-gray-500">
-                          <Calendar className="h-4 w-4 mr-2" />
-                          Delivery Date: {quote?.route?.delivery.date}
+                      {editingSection === "route" ? (
+                        <div className="space-y-2">
+                          <Input
+                            value={editValues.deliveryAddress || ""}
+                            onChange={(e) => setEditValues({ ...editValues, deliveryAddress: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Delivery address"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              value={editValues.deliveryDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              type="date"
+                            />
+                            <Input
+                              value={editValues.deliveryPhone || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryPhone: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Phone"
+                            />
+                          </div>
+                          <Input
+                            value={editValues.deliveryContact || ""}
+                            onChange={(e) => setEditValues({ ...editValues, deliveryContact: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Contact person"
+                          />
                         </div>
-                        <div className="flex items-center text-sm text-gray-500">
-                          <Phone className="h-4 w-4 mr-2" />
-                          Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}
-                        </div>
-                      </div>
+                      ) : (
+                        <>
+                          <p className="text-sm text-gray-600 mb-2">{quote?.route?.delivery?.address}</p>
+                          <div className="space-y-1">
+                            <div className="flex items-center text-sm text-gray-500">
+                              <CalendarIcon className="h-4 w-4 mr-2" />
+                              Delivery Date: {quote?.route?.delivery.date}
+                            </div>
+                            <div className="flex items-center text-sm text-gray-500">
+                              <Phone className="h-4 w-4 mr-2" />
+                              Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
+
+                    {editingSection === "route" && (
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                          Save
+                        </Button>
+                        <Button onClick={cancelEditing} size="sm" variant="outline">
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
 
