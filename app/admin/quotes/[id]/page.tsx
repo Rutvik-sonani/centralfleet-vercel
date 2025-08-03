@@ -380,6 +380,9 @@ export default function AdminQuoteDetailsPage() {
   const [includeBonusIncentive, setIncludeBonusIncentive] = useState(false)
   const [bonusAmount, setBonusAmount] = useState('')
   
+  // Tab state for navigation
+  const [activeTab, setActiveTab] = useState("overview")
+  
   // Loading states for modal operations
   const [isSendingQuoteRequests, setIsSendingQuoteRequests] = useState(false)
   const [isSubmittingQuoteResponse, setIsSubmittingQuoteResponse] = useState(false)
@@ -1640,6 +1643,122 @@ export default function AdminQuoteDetailsPage() {
     }
   };
 
+  // Next Step Actions Functions
+  const getNextStepActions = (status: string) => {
+    switch (status) {
+      case "new_request":
+        return [
+          {
+            label: "Source Rates",
+            action: "source_rates",
+            variant: "primary" as const,
+            icon: Search,
+          }
+        ]
+      case "sourcing_rates":
+        return [
+          {
+            label: "Prepare Customer Quote",
+            action: "prepare_quote",
+            variant: "primary" as const,
+            icon: DollarSign,
+          }
+        ]
+      case "ready_for_review":
+        return [
+          {
+            label: "Send to Customer",
+            action: "send_to_customer",
+            variant: "primary" as const,
+            icon: Send,
+          },
+          {
+            label: "Request Changes",
+            action: "request_changes",
+            variant: "secondary" as const,
+            icon: Edit3,
+          },
+        ]
+      case "sent_to_customer":
+        return [
+          {
+            label: "Accept Quote",
+            action: "accept_quote",
+            variant: "accept" as const,
+            icon: CheckCircle,
+          },
+          {
+            label: "Decline Quote",
+            action: "decline_quote",
+            variant: "decline" as const,
+            icon: AlertCircle,
+          },
+          {
+            label: "Follow Up",
+            action: "follow_up",
+            variant: "secondary" as const,
+            icon: MessageCircle,
+          },
+          {
+            label: "Extend Validity",
+            action: "extend_validity",
+            variant: "secondary" as const,
+            icon: Calendar,
+          },
+        ]
+      default:
+        return []
+    }
+  }
+
+  const handleNextStepAction = (action: string) => {
+    switch (action) {
+      case "source_rates":
+        // Navigate to the rate sourcing tab
+        setActiveTab("rate-sourcing")
+        break
+      case "prepare_quote":
+        // Open the edit quote modal
+        setShowEditQuoteModal(true)
+        break
+      case "send_to_customer":
+        // Handle sending quote to customer
+        handleSendQuoteToCustomer()
+        break
+      case "request_changes":
+        // Show alert for request changes functionality
+        toast({
+          title: "Request Changes",
+          description: "Quote modification request functionality would open here.",
+        })
+        break
+      case "accept_quote":
+        // Open accept quote modal
+        setShowAcceptQuoteModal(true)
+        break
+      case "decline_quote":
+        // Open decline quote modal
+        setShowDeclineQuoteModal(true)
+        break
+      case "follow_up":
+        // Show alert for follow up functionality
+        toast({
+          title: "Follow Up",
+          description: "Customer communication functionality would open here.",
+        })
+        break
+      case "extend_validity":
+        // Show alert for extend validity functionality
+        toast({
+          title: "Extend Validity",
+          description: "Date picker to extend quote validity would open here.",
+        })
+        break
+      default:
+        break
+    }
+  }
+
   // Helper functions for backend data processing
   const calculateDistance = (apiQuote: any): string => {
     // Calculate distance based on pickup/delivery locations
@@ -2151,7 +2270,7 @@ export default function AdminQuoteDetailsPage() {
         </div>
 
         {/* Main Content Tabs */}
-        <Tabs defaultValue="overview" className="space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="rate-sourcing">Rate Sourcing</TabsTrigger>
@@ -2291,6 +2410,67 @@ export default function AdminQuoteDetailsPage() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* Enhanced Action Buttons Section */}
+                {getNextStepActions(quote.status) && (
+                  <Card className="border-2 border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 shadow-sm hover:shadow-md transition-all duration-200">
+                    <CardContent className="p-4 sm:p-6">
+                      <div className="space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">
+                          <div className="flex-1">
+                            <h3 className="text-base sm:text-lg font-semibold text-gray-900">Available Actions</h3>
+                            <p className="text-xs sm:text-sm text-gray-600 mt-1">Take the next step to move this quote forward</p>
+                          </div>
+                          <Badge variant="outline" className="bg-white border-blue-200 text-blue-700 font-medium self-start sm:self-center">
+                            {quote.statusLabel}
+                          </Badge>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3">
+                          {getNextStepActions(quote.status).map((action, index) => (
+                            <Button
+                              key={index}
+                              onClick={() => handleNextStepAction(action.action)}
+                              size="default"
+                              variant={action.variant === "primary" ? "default" : "outline"}
+                              className={`h-auto py-3 sm:py-4 px-3 sm:px-4 font-medium transition-all duration-200 transform hover:scale-105 hover:shadow-lg group min-h-[80px] sm:min-h-[90px] ${
+                                action.variant === "primary"
+                                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-blue-200"
+                                  : action.variant === "accept"
+                                    ? "bg-green-600 hover:bg-green-700 text-white border-green-600 shadow-md hover:shadow-green-200"
+                                    : action.variant === "decline"
+                                      ? "bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-md hover:shadow-red-200"
+                                      : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
+                              }`}
+                            >
+                              <div className="flex flex-col items-center space-y-1.5 sm:space-y-2 text-center">
+                                <action.icon className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
+                                <span className="text-xs sm:text-sm leading-tight break-words">{action.label}</span>
+                              </div>
+                            </Button>
+                          ))}
+                        </div>
+                        
+                        {/* Action Helper Text */}
+                        <div className="mt-4 p-3 sm:p-4 bg-white/70 border border-blue-200 rounded-lg backdrop-blur-sm">
+                          <div className="flex items-start space-x-2 sm:space-x-3">
+                            <Info className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs sm:text-sm font-medium text-blue-900 mb-1">Next Steps</p>
+                              <p className="text-xs sm:text-xs text-blue-700 leading-relaxed">
+                                {quote.status === "new_request" && "Begin by sourcing competitive rates from carriers to build a comprehensive quote for your customer."}
+                                {quote.status === "sourcing_rates" && "Review the received carrier quotes and prepare customer pricing with appropriate margins."}
+                                {quote.status === "ready_for_review" && "Your quote is prepared and ready to be sent to the customer for their review and approval."}
+                                {quote.status === "sent_to_customer" && "Monitor the customer's response and be ready to take appropriate action based on their decision."}
+                                {(quote.status === "quote_accepted" || quote.status === "quote_rejected") && "This quote has been finalized. Review the outcome details and follow up as needed."}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* Vehicle Information */}
                 <Card>
