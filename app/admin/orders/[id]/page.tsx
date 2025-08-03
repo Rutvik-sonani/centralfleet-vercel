@@ -1,45 +1,48 @@
 "use client"
 
+import type React from "react"
+
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import AdminLayout from "@/components/layout/admin-layout"
+import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
+import RouteMap from "@/components/ui/route-map"
+import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import { useToast } from "@/hooks/use-toast"
 import {
   ArrowLeft,
   MapPin,
-  DollarSign,
-  Clock,
-  CheckCircle,
-  XCircle,
-  Save,
-  Eye,
-  Edit,
-  Trash2,
-  Mail,
-  Phone,
-  User,
-  Building,
-  Car,
   Calendar,
-  FileText,
-  AlertTriangle,
-  Settings,
-  Package,
+  Phone,
   Truck,
-  Shield,
-  Navigation,
-  MapPinIcon,
-  Route,
+  Download,
+  MessageCircle,
+  CheckCircle,
+  Clock,
+  Package,
+  FileText,
+  Upload,
+  Map,
+  Edit,
+  Star,
+  User,
+  Send,
+  Plus,
+  Building,
+  Mail,
+  X,
+  Share2,
 } from "lucide-react"
 
+// Enhanced interface that combines existing backend structure with new UI features
 interface AdminOrder {
   id: number
   order_id: string
@@ -97,36 +100,396 @@ interface AdminOrder {
   vehicles?: any[]
 }
 
+// Enhanced Order interface for new UI features
+interface EnhancedOrder {
+  id: string
+  customer: {
+    name: string
+    type: string
+    contact: string
+    phone: string
+    email: string
+    billingContacts?: Array<{
+      name: string
+      email: string
+      role: string
+    }>
+  }
+  vehicle: {
+    year: string
+    make: string
+    model: string
+    vin: string
+    condition?: string
+    transportType?: string
+  }
+  route: {
+    from: string
+    to: string
+    distance: string
+    pickup?: {
+      address: string
+      date: string
+      contact: string
+      phone: string
+    }
+    delivery?: {
+      address: string
+      date: string
+      contact: string
+      phone: string
+    }
+  }
+  status: "order_received" | "dispatched" | "awaiting_pickup" | "in_transit" | "delivered" | "cancelled"
+  statusLabel: string
+  priority: "high" | "medium" | "low"
+  customerPrice: number
+  carrierCost?: number
+  margin?: number
+  marginPercent?: number
+  requestDate: string
+  pickupDate: string | null
+  deliveryDate: string | null
+  actualPickupDate?: string | null
+  actualPickupTime?: string | null
+  actualDeliveryDate?: string | null
+  actualDeliveryTime?: string | null
+  assignedVA: string
+  createdDate: string
+  carrier?: {
+    id: string
+    name: string
+    rating: number
+    onTimeRate: number
+    dotNumber: string
+    contactPhone: string
+    contactEmail: string
+    contactPerson: string
+  }
+  invoice?: {
+    id: string
+    number: string
+    paymentStatus: "unpaid" | "paid" | "processing" | "overdue"
+    invoiceStatus: "unsent" | "sent" | "completed" | "overdue"
+    amountDue: number
+    amountPaid?: number
+    dueDate: string
+    sentDate?: string
+    paidDate?: string
+    paymentMethod?: string
+    paymentNotes?: string
+  }
+  timeline?: Array<{
+    step: string
+    completed: boolean
+    date: string | null
+    time: string | null
+    current?: boolean
+    notes?: string
+  }>
+  internalNotes?: Array<{
+    id: string
+    author: string
+    content: string
+    timestamp: string
+    type:
+      | "note"
+      | "status_change"
+      | "communication"
+      | "dispatch"
+      | "customer_call"
+      | "carrier_contact"
+      | "order_creation"
+      | "pickup_confirmed"
+      | "delivery_confirmed"
+  }>
+  dispatchInfo?: {
+    dispatchedDate?: string
+    dispatchedTime?: string
+    instructions?: string
+    carrierAcknowledged?: boolean
+  }
+  transitInfo?: {
+    pickedUpDate?: string
+    pickedUpTime?: string
+    currentLocation?: string
+    eta?: string
+  }
+  deliveryInfo?: {
+    deliveredDate?: string
+    deliveredTime?: string
+    signatureReceived?: boolean
+    photos?: string[]
+  }
+}
+
+// Helper function to convert AdminOrder to EnhancedOrder
+const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
+  // Extract the order data from the API response
+  const adminOrder = apiResponse.order || apiResponse
+  
+  const statusMapping = {
+    'pending': { status: 'order_received' as const, label: 'Order Received' },
+    'confirmed': { status: 'dispatched' as const, label: 'Dispatched' },
+    'in_transit': { status: 'in_transit' as const, label: 'In Transit' },
+    'delivered': { status: 'delivered' as const, label: 'Delivered' },
+    'cancelled': { status: 'cancelled' as const, label: 'Cancelled' }
+  }
+
+  const statusInfo = statusMapping[adminOrder.status] || { status: 'order_received' as const, label: 'Order Received' }
+
+  // Create timeline based on current status
+  const createTimeline = (status: string, pickupDate?: string, deliveryDate?: string, createdAt?: string) => {
+    const timeline = [
+      { 
+        step: "Order Received", 
+        completed: true, 
+        date: createdAt ? new Date(createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
+        time: createdAt ? new Date(createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        current: status === 'pending'
+      },
+      { 
+        step: "Dispatched", 
+        completed: ['confirmed', 'in_transit', 'delivered'].includes(status), 
+        date: status === 'confirmed' ? new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
+        time: status === 'confirmed' ? new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        current: status === 'confirmed'
+      },
+      { 
+        step: "Awaiting Pickup", 
+        completed: ['in_transit', 'delivered'].includes(status), 
+        date: pickupDate ? `Est. ${new Date(pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}` : null,
+        time: null,
+        current: status === 'confirmed'
+      },
+      { 
+        step: "In Transit", 
+        completed: ['delivered'].includes(status), 
+        date: status === 'in_transit' ? `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}` : null,
+        time: null,
+        current: status === 'in_transit'
+      },
+      { 
+        step: "Delivered", 
+        completed: status === 'delivered', 
+        date: status === 'delivered' && deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
+        time: status === 'delivered' && deliveryDate ? new Date(deliveryDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        current: status === 'delivered'
+      }
+    ]
+    return timeline
+  }
+
+  return {
+    id: adminOrder.orderId || adminOrder.order_id,
+    customer: {
+      name: adminOrder.user?.company || adminOrder.customer?.company || 'Unknown Company',
+      type: 'Customer',
+      contact: `${adminOrder.user?.firstName || adminOrder.customer?.first_name || ''} ${adminOrder.user?.lastName || adminOrder.customer?.last_name || ''}`.trim() || 'Unknown Contact',
+      phone: adminOrder.quote?.pickupContactPhone || adminOrder.quote?.deliveryContactPhone || 'Not available',
+      email: adminOrder.user?.email || adminOrder.customer?.email || 'Not available',
+    },
+    vehicle: {
+      year: String(adminOrder.vehicle?.year || adminOrder.quote?.vehicles?.[0]?.year || 'Unknown'),
+      make: adminOrder.vehicle?.make || adminOrder.quote?.vehicles?.[0]?.make || 'Unknown',
+      model: adminOrder.vehicle?.model || adminOrder.quote?.vehicles?.[0]?.model || 'Unknown',
+      vin: adminOrder.vehicle?.vin || adminOrder.quote?.vehicles?.[0]?.vin || 'Not available',
+      condition: adminOrder.vehicle?.condition || adminOrder.quote?.vehicles?.[0]?.condition || 'Unknown',
+      transportType: adminOrder.vehicle?.transportType || adminOrder.quote?.vehicles?.[0]?.transportType || 'Open Transport',
+    },
+    route: {
+      from: `${adminOrder.quote?.pickupCity || 'Unknown'}, ${adminOrder.quote?.pickupState || ''}`,
+      to: `${adminOrder.quote?.deliveryCity || 'Unknown'}, ${adminOrder.quote?.deliveryState || ''}`,
+      distance: 'Not calculated',
+      pickup: {
+        address: `${adminOrder.quote?.pickupAddress || ''}, ${adminOrder.quote?.pickupCity || ''}, ${adminOrder.quote?.pickupState || ''} ${adminOrder.quote?.pickupZip || ''}`.replace(/,\s*,/g, ',').trim(),
+        date: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD',
+        contact: adminOrder.quote?.pickupContactName || `${adminOrder.user?.firstName || ''} ${adminOrder.user?.lastName || ''}`.trim() || 'Unknown',
+        phone: adminOrder.quote?.pickupContactPhone || 'Not available',
+      },
+      delivery: {
+        address: `${adminOrder.quote?.deliveryAddress || ''}, ${adminOrder.quote?.deliveryCity || ''}, ${adminOrder.quote?.deliveryState || ''} ${adminOrder.quote?.deliveryZip || ''}`.replace(/,\s*,/g, ',').trim(),
+        date: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD',
+        contact: adminOrder.quote?.deliveryContactName || `${adminOrder.user?.firstName || ''} ${adminOrder.user?.lastName || ''}`.trim() || 'Unknown',
+        phone: adminOrder.quote?.deliveryContactPhone || 'Not available',
+      },
+    },
+    status: statusInfo.status,
+    statusLabel: statusInfo.label,
+    priority: 'medium' as const,
+    customerPrice: parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
+    carrierCost: parseInt(adminOrder.quote?.carrierCost) || undefined,
+    margin: parseInt(adminOrder.quote?.margin) || undefined,
+    marginPercent: parseFloat(adminOrder.quote?.marginPercentage) || undefined,
+    requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+    pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
+    deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,
+    assignedVA: 'Admin User',
+    createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+    carrier: adminOrder.carrier_name ? {
+      id: `carrier-${adminOrder.id}`,
+      name: adminOrder.carrier_name,
+      rating: 4.5,
+      onTimeRate: 95,
+      dotNumber: 'DOT-123456',
+      contactPhone: adminOrder.carrier_phone || 'Not available',
+      contactEmail: 'Not available',
+      contactPerson: adminOrder.carrier_contact || 'Unknown',
+    } : undefined,
+    timeline: createTimeline(adminOrder.status, adminOrder.pickup_date, adminOrder.delivery_date, adminOrder.created_at),
+    internalNotes: adminOrder.admin_notes ? [{
+      id: '1',
+      author: 'Admin User',
+      content: adminOrder.admin_notes,
+      timestamp: new Date(adminOrder.updated_at).toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }),
+      type: 'note' as const,
+    }] : [],
+  }
+}
+
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case "delivered":
+      return "bg-green-100 text-green-800"
+    case "in_transit":
+      return "bg-purple-100 text-purple-800"
+    case "awaiting_pickup":
+      return "bg-orange-100 text-orange-800"
+    case "dispatched":
+      return "bg-blue-100 text-blue-800"
+    case "order_received":
+      return "bg-blue-100 text-blue-800"
+    case "cancelled":
+      return "bg-red-100 text-red-800"
+    default:
+      return "bg-gray-100 text-gray-800"
+  }
+}
+
+const getInvoiceStatusColor = (status: string) => {
+  switch (status) {
+    case "unsent":
+      return "bg-gray-100 text-gray-800"
+    case "sent":
+      return "bg-blue-100 text-blue-800"
+    case "completed":
+      return "bg-green-100 text-green-800"
+    case "overdue":
+      return "bg-red-100 text-red-800"
+    default:
+      return "bg-gray-100 text-gray-800"
+  }
+}
+
+const getPaymentStatusColor = (status: string) => {
+  switch (status) {
+    case "paid":
+      return "bg-green-100 text-green-800"
+    case "unpaid":
+      return "bg-orange-100 text-orange-800"
+    case "processing":
+      return "bg-blue-100 text-blue-800"
+    case "overdue":
+      return "bg-red-100 text-red-800"
+    default:
+      return "bg-gray-100 text-gray-800"
+  }
+}
+
+// Helper functions for dynamic date labeling
+const getPickupLabel = (orderStatus: string, isPickedUp: boolean) => {
+  return isPickedUp ? "Pickup Date" : "Est. Pickup Date"
+}
+
+const getDeliveryLabel = (orderStatus: string, isDelivered: boolean) => {
+  return isDelivered ? "Delivery Date" : "Est. Delivery Date"
+}
+
+const getNoteTypeLabel = (type: string) => {
+  switch (type) {
+    case "note":
+      return "note"
+    case "dispatch":
+      return "dispatch"
+    case "status_change":
+      return "status change"
+    case "customer_call":
+      return "customer call"
+    case "carrier_contact":
+      return "carrier contact"
+    case "order_creation":
+      return "order creation"
+    case "pickup_confirmed":
+      return "pickup confirmed"
+    case "delivery_confirmed":
+      return "delivery confirmed"
+    default:
+      return type.replace("_", " ")
+  }
+}
+
 export default function AdminOrderDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const orderId = params.id as string
   const { toast } = useToast()
   
-  const [order, setOrder] = useState<AdminOrder | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [editSections, setEditSections] = useState<{[key: string]: boolean}>({
-    status: false,
-    carrier: false,
-    tracking: false,
-    notes: false
-  })
-  
-  // Edit form state
-  const [editData, setEditData] = useState({
-    status: '',
-    carrier_name: '',
-    carrier_contact: '',
-    carrier_phone: '',
-    driver_name: '',
-    driver_phone: '',
-    tracking_number: '',
-    pickup_date: '',
-    delivery_date: '',
-    estimated_delivery: '',
-    admin_notes: ''
-  })
+  const [adminOrder, setAdminOrder] = useState<AdminOrder | null>(null)
+  const [order, setOrder] = useState<EnhancedOrder | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [showMap, setShowMap] = useState(false)
+  const [newNote, setNewNote] = useState("")
+
+  // Inline editing states
+  const [editingSection, setEditingSection] = useState<string | null>(null)
+  const [editingField, setEditingField] = useState<string | null>(null)
+  const [editValues, setEditValues] = useState<Record<string, any>>({})
+
+  // Dispatch modal state
+  const [showDispatchModal, setShowDispatchModal] = useState(false)
+
+  // New state for pickup and delivery modals
+  const [showPickupModal, setShowPickupModal] = useState(false)
+  const [showDeliveryModal, setShowDeliveryModal] = useState(false)
+  const [showPickupSuccess, setShowPickupSuccess] = useState(false)
+  const [showDeliverySuccess, setShowDeliverySuccess] = useState(false)
+  const [pickupDate, setPickupDate] = useState("")
+  const [pickupTime, setPickupTime] = useState("")
+  const [pickupNotes, setPickupNotes] = useState("")
+  const [deliveryDate, setDeliveryDate] = useState("")
+  const [deliveryTime, setDeliveryTime] = useState("")
+  const [deliveryNotes, setDeliveryNotes] = useState("")
+
+  // Communication modal states
+  const [showSendUpdateModal, setShowSendUpdateModal] = useState(false)
+  const [showEmailCustomerModal, setShowEmailCustomerModal] = useState(false)
+  const [showContactCarrierModal, setShowContactCarrierModal] = useState(false)
+  const [showShareOrderModal, setShowShareOrderModal] = useState(false)
+
+  // Success states
+  const [showUpdateSuccess, setShowUpdateSuccess] = useState(false)
+  const [showEmailSuccess, setShowEmailSuccess] = useState(false)
+  const [showCarrierContactSuccess, setShowCarrierContactSuccess] = useState(false)
+
+  // Communication form states
+  const [updateSubject, setUpdateSubject] = useState("")
+  const [updateMessage, setUpdateMessage] = useState("")
+  const [updateTemplate, setUpdateTemplate] = useState("status_update")
+  const [emailSubject, setEmailSubject] = useState("")
+  const [emailMessage, setEmailMessage] = useState("")
+  const [carrierSubject, setCarrierSubject] = useState("")
+  const [carrierMessage, setCarrierMessage] = useState("")
+  const [carrierTemplate, setCarrierTemplate] = useState("pickup_update")
+  const [shareEmails, setShareEmails] = useState([""])
+  const [shareIncludeNotes, setShareIncludeNotes] = useState(false)
+  const [shareMessage, setShareMessage] = useState("")
 
   useEffect(() => {
     loadOrder()
@@ -134,55 +497,74 @@ export default function AdminOrderDetailsPage() {
 
   const loadOrder = async () => {
     try {
-      setLoading(true)
+      setIsLoading(true)
       const response = await fetch(`/api/admin/orders/${orderId}`)
       const result = await response.json()
       
-      if (result.success) {
-        setOrder(result.order)
-        setEditData({
-          status: result.order.status,
-          carrier_name: result.order.carrier_name || '',
-          carrier_contact: result.order.carrier_contact || '',
-          carrier_phone: result.order.carrier_phone || '',
-          driver_name: result.order.driver_name || '',
-          driver_phone: result.order.driver_phone || '',
-          tracking_number: result.order.tracking_number || '',
-          pickup_date: result.order.pickup_date ? result.order.pickup_date.split('T')[0] : '',
-          delivery_date: result.order.delivery_date ? result.order.delivery_date.split('T')[0] : '',
-          estimated_delivery: result.order.estimated_delivery ? result.order.estimated_delivery.split('T')[0] : '',
-          admin_notes: result.order.admin_notes || ''
-        })
+      if (result.success && result.order) {
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
+        setOrder(enhancedOrder)
+        
+        // Initialize form states
+        const today = new Date()
+        const currentDate = today.toISOString().split("T")[0]
+        const currentTime = today.toTimeString().slice(0, 5)
+        
+        setPickupDate(enhancedOrder.pickupDate || currentDate)
+        setPickupTime(currentTime)
+        setDeliveryDate(enhancedOrder.deliveryDate || currentDate)
+        setDeliveryTime(currentTime)
+        
+        // Initialize communication form states
+        setUpdateSubject(`Order Update - ${enhancedOrder.id}`)
+        setUpdateMessage(
+          `Your order ${enhancedOrder.id} has been updated.\n\nCurrent Status: ${enhancedOrder.statusLabel}\nEstimated Pickup: ${enhancedOrder.pickupDate || "TBD"}\n\nWe'll keep you updated on any changes.`,
+        )
+        setEmailSubject(`Regarding Your Transport Order ${enhancedOrder.id}`)
+        setEmailMessage(
+          `Hi ${enhancedOrder.customer.contact},\n\nI wanted to reach out regarding your transport order ${enhancedOrder.id} for the ${enhancedOrder.vehicle.year} ${enhancedOrder.vehicle.make} ${enhancedOrder.vehicle.model}.\n\n[Add your message here]\n\nBest regards,\n${enhancedOrder.assignedVA}\nCentral Fleet Transport`,
+        )
+        setCarrierSubject(`Order ${enhancedOrder.id} - ${enhancedOrder.carrier?.name || "Carrier"}`)
+        setCarrierMessage(`Please confirm pickup schedule for ${enhancedOrder.id}`)
+        setShareMessage("Sharing order details for your reference.")
       }
     } catch (error) {
       console.error('Failed to load order:', error)
+      toast({
+        title: "Error",
+        description: "Failed to load order details",
+        variant: "destructive",
+      })
     } finally {
-      setLoading(false)
+      setIsLoading(false)
     }
   }
 
-  const handleStatusUpdate = async () => {
+  const handleBack = () => {
+    router.push("/admin/orders")
+  }
+
+  const handleStatusUpdate = async (newStatus: string, additionalData?: any) => {
+    if (!adminOrder) return
+
     try {
-      setSaving(true)
       const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update_status',
-          status: editData.status,
-          tracking_data: {
-            pickup_date: editData.pickup_date || null,
-            delivery_date: editData.delivery_date || null,
-            estimated_delivery: editData.estimated_delivery || null,
-            admin_notes: editData.admin_notes
-          }
+          status: newStatus,
+          ...additionalData
         })
       })
 
       const result = await response.json()
-      if (result.success) {
-        setOrder(result.order)
-        setEditSections(prev => ({ ...prev, status: false }))
+      if (result.success && result.order) {
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
+        setOrder(enhancedOrder)
+        
         toast({
           title: "Success",
           description: "Order status updated successfully!",
@@ -198,149 +580,346 @@ export default function AdminOrderDetailsPage() {
       console.error('Status update failed:', error)
       toast({
         title: "Error",
-        description: 'Failed to update status: ' + error.message,
+        description: 'Failed to update status',
         variant: "destructive",
       })
-    } finally {
-      setSaving(false)
     }
   }
 
-  const handleCarrierUpdate = async () => {
+  // Inline editing functions
+  const startEditing = (section: string, field?: string) => {
+    setEditingSection(section)
+    setEditingField(field || null)
+
+    // Initialize edit values with current data
+    if (order) {
+      switch (section) {
+        case "vehicle":
+          setEditValues({
+            year: order.vehicle.year || "",
+            make: order.vehicle.make || "",
+            model: order.vehicle.model || "",
+            vin: order.vehicle.vin || "",
+            condition: order.vehicle.condition || "",
+            transportType: order.vehicle.transportType || "",
+          })
+          break
+        case "customer":
+          setEditValues({
+            name: order.customer.name,
+            contact: order.customer.contact,
+            phone: order.customer.phone,
+            email: order.customer.email,
+          })
+          break
+        case "route":
+          setEditValues({
+            pickupAddress: order.route.pickup?.address || "",
+            pickupDate: order.route.pickup?.date || "",
+            pickupContact: order.route.pickup?.contact || "",
+            pickupPhone: order.route.pickup?.phone || "",
+            deliveryAddress: order.route.delivery?.address || "",
+            deliveryDate: order.route.delivery?.date || "",
+            deliveryContact: order.route.delivery?.contact || "",
+            deliveryPhone: order.route.delivery?.phone || "",
+          })
+          break
+        case "summary":
+          setEditValues({
+            customerPrice: order.customerPrice || 0,
+            carrierCost: order.carrierCost || 0,
+            pickupDate: order.pickupDate || "",
+            deliveryDate: order.deliveryDate || "",
+          })
+          break
+      }
+    }
+  }
+
+  const saveEditing = async () => {
+    if (!order || !editingSection || !adminOrder) return
+
+    // Update the enhanced order state immediately for UI responsiveness
+    const updatedOrder = { ...order }
+
+    switch (editingSection) {
+      case "vehicle":
+        updatedOrder.vehicle = {
+          ...updatedOrder.vehicle,
+          year: editValues.year,
+          make: editValues.make,
+          model: editValues.model,
+          vin: editValues.vin,
+          condition: editValues.condition,
+          transportType: editValues.transportType,
+        }
+        break
+      case "customer":
+        updatedOrder.customer = {
+          ...updatedOrder.customer,
+          name: editValues.name,
+          contact: editValues.contact,
+          phone: editValues.phone,
+          email: editValues.email,
+        }
+        break
+      case "route":
+        updatedOrder.route = {
+          ...updatedOrder.route,
+          pickup: {
+            ...updatedOrder.route.pickup!,
+            address: editValues.pickupAddress,
+            date: editValues.pickupDate,
+            contact: editValues.pickupContact,
+            phone: editValues.pickupPhone,
+          },
+          delivery: {
+            ...updatedOrder.route.delivery!,
+            address: editValues.deliveryAddress,
+            date: editValues.deliveryDate,
+            contact: editValues.deliveryContact,
+            phone: editValues.deliveryPhone,
+          },
+        }
+        break
+      case "summary":
+        updatedOrder.customerPrice = editValues.customerPrice
+        updatedOrder.carrierCost = editValues.carrierCost
+        updatedOrder.pickupDate = editValues.pickupDate
+        updatedOrder.deliveryDate = editValues.deliveryDate
+        // Recalculate margin
+        if (editValues.customerPrice && editValues.carrierCost) {
+          updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
+          updatedOrder.marginPercent = Math.round(
+            ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
+          )
+        }
+        break
+    }
+
+    setOrder(updatedOrder)
+    cancelEditing()
+
+    // Show success message
+    toast({
+      title: "Success",
+      description: "Order updated successfully!",
+    })
+  }
+
+  const cancelEditing = () => {
+    setEditingSection(null)
+    setEditingField(null)
+    setEditValues({})
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      saveEditing()
+    } else if (e.key === "Escape") {
+      cancelEditing()
+    }
+  }
+
+  const handleAddNote = async () => {
+    if (!newNote.trim() || !order || !adminOrder) return
+
+    // Update admin notes in backend
     try {
-      setSaving(true)
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_notes',
+          admin_notes: adminOrder.admin_notes ? `${adminOrder.admin_notes}\n\n${newNote.trim()}` : newNote.trim()
+        })
+      })
+
+      const result = await response.json()
+      if (result.success && result.order) {
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
+        setOrder(enhancedOrder)
+        setNewNote("")
+        
+        toast({
+          title: "Success",
+          description: "Note added successfully!",
+        })
+      }
+    } catch (error) {
+      console.error('Failed to add note:', error)
+      toast({
+        title: "Error",
+        description: "Failed to add note",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleDispatch = async (dispatchData: any) => {
+    if (!order || !adminOrder) return
+
+    try {
+      // Update order status to confirmed (dispatched)
       const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update_carrier',
+          status: 'confirmed',
           carrier_data: {
-            carrier_name: editData.carrier_name,
-            carrier_contact: editData.carrier_contact,
-            carrier_phone: editData.carrier_phone,
-            driver_name: editData.driver_name,
-            driver_phone: editData.driver_phone,
-            tracking_number: editData.tracking_number
+            carrier_name: dispatchData.carrier.name,
+            carrier_contact: dispatchData.carrier.contactPerson,
+            carrier_phone: dispatchData.carrier.contactPhone,
+            driver_name: '',
+            driver_phone: '',
+            tracking_number: ''
+          },
+          tracking_data: {
+            pickup_date: dispatchData.pickupDate,
+            delivery_date: dispatchData.deliveryDate,
+            estimated_delivery: dispatchData.deliveryDate,
+            admin_notes: adminOrder.admin_notes ? `${adminOrder.admin_notes}\n\nDispatched to ${dispatchData.carrier.name}. ${dispatchData.instructions || ''}` : `Dispatched to ${dispatchData.carrier.name}. ${dispatchData.instructions || ''}`
           }
         })
       })
 
       const result = await response.json()
-      if (result.success) {
-        setOrder(result.order)
-        setEditSections(prev => ({ ...prev, carrier: false }))
+      if (result.success && result.order) {
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
+        setOrder(enhancedOrder)
+        setShowDispatchModal(false)
+        
         toast({
           title: "Success",
-          description: "Carrier information updated successfully!",
+          description: "Order dispatched successfully!",
         })
       } else {
         toast({
           title: "Error",
-          description: 'Failed to update carrier: ' + (result.error || 'Unknown error'),
+          description: 'Failed to dispatch order: ' + (result.error || 'Unknown error'),
           variant: "destructive",
         })
       }
     } catch (error) {
-      console.error('Carrier update failed:', error)
+      console.error('Dispatch failed:', error)
       toast({
         title: "Error",
-        description: 'Failed to update carrier information',
+        description: "Failed to dispatch order",
         variant: "destructive",
       })
-    } finally {
-      setSaving(false)
     }
   }
 
-  const toggleSectionEdit = (section: string) => {
-    setEditSections(prev => ({
-      ...prev,
-      [section]: !prev[section]
-    }))
-  }
+  const handleConfirmPickup = async () => {
+    if (!order) return
 
-  const cancelSectionEdit = (section: string) => {
-    setEditSections(prev => ({
-      ...prev,
-      [section]: false
-    }))
-    // Reset form data to original values
-    if (order) {
-      setEditData({
-        status: order.status,
-        carrier_name: order.carrier_name || '',
-        carrier_contact: order.carrier_contact || '',
-        carrier_phone: order.carrier_phone || '',
-        driver_name: order.driver_name || '',
-        driver_phone: order.driver_phone || '',
-        tracking_number: order.tracking_number || '',
-        pickup_date: order.pickup_date ? order.pickup_date.split('T')[0] : '',
-        delivery_date: order.delivery_date ? order.delivery_date.split('T')[0] : '',
-        estimated_delivery: order.estimated_delivery ? order.estimated_delivery.split('T')[0] : '',
-        admin_notes: order.admin_notes || ''
-      })
-    }
-  }
-
-  const handleDeleteOrder = async () => {
-    if (!confirm('Are you sure you want to delete this order? This action cannot be undone.')) {
-      return
-    }
-
-    try {
-      const response = await fetch(`/api/admin/orders/${orderId}`, {
-        method: 'DELETE'
-      })
-
-      if (response.ok) {
-        toast({
-          title: "Success",
-          description: "Order deleted successfully!",
-        })
-        router.push('/admin/orders')
+    await handleStatusUpdate('in_transit', {
+      tracking_data: {
+        pickup_date: pickupDate,
+        admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
       }
-    } catch (error) {
-      console.error('Delete failed:', error)
-      toast({
-        title: "Error",
-        description: "Failed to delete order",
-        variant: "destructive",
-      })
-    }
+    })
+
+    setShowPickupModal(false)
+    setShowPickupSuccess(true)
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "pending":
-        return "bg-yellow-100 text-yellow-800"
-      case "confirmed":
-        return "bg-blue-100 text-blue-800"
-      case "in_transit":
-        return "bg-purple-100 text-purple-800"
-      case "delivered":
-        return "bg-green-100 text-green-800"
-      case "cancelled":
-        return "bg-red-100 text-red-800"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
+  const handleConfirmDelivery = async () => {
+    if (!order) return
+
+    await handleStatusUpdate('delivered', {
+      tracking_data: {
+        delivery_date: deliveryDate,
+        admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
+      }
+    })
+
+    setShowDeliveryModal(false)
+    setShowDeliverySuccess(true)
   }
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "pending":
-        return <Clock className="h-4 w-4" />
-      case "confirmed":
-        return <CheckCircle className="h-4 w-4" />
-      case "in_transit":
-        return <Truck className="h-4 w-4" />
-      case "delivered":
-        return <Package className="h-4 w-4" />
-      case "cancelled":
-        return <XCircle className="h-4 w-4" />
-      default:
-        return <AlertTriangle className="h-4 w-4" />
+  const handleSendUpdate = () => {
+    if (!order) return
+
+    const note = {
+      id: Date.now().toString(),
+      author: order.assignedVA,
+      content: `Sent status update to customer: "${updateSubject}"`,
+      timestamp: new Date().toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }),
+      type: "communication" as const,
     }
+
+    setOrder({
+      ...order,
+      internalNotes: [note, ...(order.internalNotes || [])],
+    })
+
+    setShowSendUpdateModal(false)
+    setShowUpdateSuccess(true)
+  }
+
+  const handleEmailCustomer = () => {
+    if (!order) return
+
+    const note = {
+      id: Date.now().toString(),
+      author: order.assignedVA,
+      content: `Sent email to customer: "${emailSubject}"`,
+      timestamp: new Date().toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }),
+      type: "communication" as const,
+    }
+
+    setOrder({
+      ...order,
+      internalNotes: [note, ...(order.internalNotes || [])],
+    })
+
+    setShowEmailCustomerModal(false)
+    setShowEmailSuccess(true)
+  }
+
+  const handleContactCarrier = () => {
+    if (!order) return
+
+    const note = {
+      id: Date.now().toString(),
+      author: order.assignedVA,
+      content: `Contacted carrier ${order.carrier?.name}: "${carrierSubject}"`,
+      timestamp: new Date().toLocaleString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }),
+      type: "carrier_contact" as const,
+    }
+
+    setOrder({
+      ...order,
+      internalNotes: [note, ...(order.internalNotes || [])],
+    })
+
+    setShowContactCarrierModal(false)
+    setShowCarrierContactSuccess(true)
   }
 
   const formatCurrency = (amount?: number) => {
@@ -351,638 +930,1343 @@ export default function AdminOrderDetailsPage() {
     return dateString ? new Date(dateString).toLocaleString() : 'Not set'
   }
 
-  if (loading) {
+  if (isLoading) {
     return (
-      <AdminLayout>
+      <DashboardLayout currentPage="orders">
         <div className="space-y-6">
           <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-1/3 mb-4"></div>
+            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
+            <div className="h-32 bg-gray-200 rounded mb-6"></div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-6">
-                <div className="h-64 bg-gray-200 rounded"></div>
-                <div className="h-48 bg-gray-200 rounded"></div>
-              </div>
-              <div className="space-y-6">
+              <div className="lg:col-span-2 space-y-4">
                 <div className="h-48 bg-gray-200 rounded"></div>
                 <div className="h-32 bg-gray-200 rounded"></div>
+              </div>
+              <div className="space-y-4">
+                <div className="h-32 bg-gray-200 rounded"></div>
+                <div className="h-24 bg-gray-200 rounded"></div>
               </div>
             </div>
           </div>
         </div>
-      </AdminLayout>
+      </DashboardLayout>
     )
   }
 
   if (!order) {
     return (
-      <AdminLayout>
-        <div className="text-center py-12">
-          <AlertTriangle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">Order not found</h3>
-          <p className="text-gray-500 mb-4">The order you're looking for doesn't exist.</p>
-          <Button onClick={() => router.push('/admin/orders')}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Orders
-          </Button>
+      <DashboardLayout currentPage="orders">
+        <div className="space-y-6">
+          <Breadcrumbs
+            items={[
+              { label: "Orders", href: "/admin/orders" },
+              { label: orderId, href: `/admin/orders/${orderId}` },
+            ]}
+          />
+          <div className="text-center py-12">
+            <h1 className="text-2xl font-bold text-gray-900 mb-4">Order Not Found</h1>
+            <p className="text-gray-600 mb-6">The order you're looking for doesn't exist or has been removed.</p>
+            <Button onClick={handleBack} variant="outline">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Orders
+            </Button>
+          </div>
         </div>
-      </AdminLayout>
+      </DashboardLayout>
     )
   }
 
   return (
-    <AdminLayout>
+    <DashboardLayout currentPage="orders">
       <div className="space-y-6">
-        {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Button
-                variant="ghost"
-                onClick={() => router.push('/admin/orders')}
-                className="hover:bg-gray-100 -ml-2"
-              >
+        {/* Breadcrumbs */}
+        <Breadcrumbs
+          items={[
+            { label: "Orders", href: "/admin/orders" },
+            { label: order.id, href: `/admin/orders/${order.id}` },
+          ]}
+        />
+
+        {/* Page Header */}
+        <div className="bg-white rounded-lg border p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex-1">
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-2xl font-bold text-gray-900">{order.id}</h1>
+                <Badge className={`${getStatusColor(order.status)} text-sm px-3 py-1`}>{order.statusLabel}</Badge>
+                <Badge
+                  className={`${
+                    order.priority === "high"
+                      ? "bg-red-100 text-red-800"
+                      : order.priority === "medium"
+                        ? "bg-orange-100 text-orange-800"
+                        : "bg-gray-100 text-gray-800"
+                  } text-xs px-2 py-1`}
+                >
+                  {order.priority.toUpperCase()}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
+                <div className="flex items-center gap-1">
+                  <Building className="h-4 w-4" />
+                  <span className="hover:text-blue-600 cursor-pointer">
+                    {order.customer.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <User className="h-4 w-4" />
+                  <span>VA: {order.assignedVA}</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Calendar className="h-4 w-4" />
+                  <span>Created: {order.createdDate}</span>
+                </div>
+              </div>
+
+              <p className="text-lg text-gray-700">
+                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                <span className="text-gray-500 mx-2">•</span>
+                <span className="text-gray-600">
+                  {order.route.from} → {order.route.to}
+                </span>
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Orders
               </Button>
-              <div className="h-8 w-px bg-gray-300"></div>
-              <div>
-                <div className="flex items-center space-x-3">
-                  <h1 className="text-3xl font-bold text-gray-900">{order.order_id}</h1>
-                  <Badge className={`${getStatusColor(order.status)} flex items-center space-x-1 px-3 py-1`}>
-                    {getStatusIcon(order.status)}
-                    <span className="capitalize font-medium">{order.status.replace('_', ' ')}</span>
-                  </Badge>
-                </div>
-                <Breadcrumbs 
-                  items={[
-                    { label: "Admin", href: "/admin" },
-                    { label: "Orders", href: "/admin/orders" },
-                    { label: order.order_id, href: "" }
-                  ]}
-                />
-              </div>
-            </div>
-            
-            <div className="flex items-center space-x-3">
-              <div className="flex items-center space-x-2 text-sm text-gray-500">
-                <Clock className="h-4 w-4" />
-                <span>Last updated {formatDate(order.updated_at)}</span>
-              </div>
-              
-              <div className="h-8 w-px bg-gray-300"></div>
-              
-              {order.quote && (
-                <Button 
-                  variant="outline"
-                  onClick={() => router.push(`/admin/quotes/${order.quote?.id}`)}
-                >
-                  <FileText className="h-4 w-4 mr-2" />
-                  View Quote
-                </Button>
-              )}
-              
-              <Button
-                variant="destructive"
-                onClick={handleDeleteOrder}
-                className="hover:bg-red-600"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete Order
-              </Button>
-            </div>
-          </div>
-          
-          {/* Quick Info Bar */}
-          <div className="flex items-center justify-between mt-6 pt-6 border-t border-gray-200">
-            <div className="flex items-center space-x-4">
-              <div className="text-sm">
-                <span className="text-gray-500">Customer:</span>
-                <span className="ml-2 font-medium text-gray-900">
-                  {order.customer?.first_name} {order.customer?.last_name}
-                </span>
-                <span className="ml-2 text-gray-500">({order.customer?.company})</span>
-              </div>
-              <div className="h-4 w-px bg-gray-300"></div>
-              <div className="text-sm">
-                <span className="text-gray-500">Total:</span>
-                <span className="ml-2 font-medium text-gray-900">
-                  {formatCurrency(order.total_amount || order.quote?.total_price)}
-                </span>
-              </div>
-              {order.tracking_number && (
-                <>
-                  <div className="h-4 w-px bg-gray-300"></div>
-                  <div className="text-sm">
-                    <span className="text-gray-500">Tracking:</span>
-                    <span className="ml-2 font-medium text-gray-900 font-mono">
-                      {order.tracking_number}
-                    </span>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Customer Information */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <User className="h-5 w-5" />
-                  <span>Customer Information</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Customer Name</Label>
-                    <p className="text-sm text-gray-900 mt-1">
-                      {order.customer?.first_name && order.customer?.last_name 
-                        ? `${order.customer.first_name} ${order.customer.last_name}`
-                        : 'Not available'
-                      }
-                    </p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Company</Label>
-                    <p className="text-sm text-gray-900 mt-1">{order.customer?.company || 'Not specified'}</p>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Email</Label>
-                    <div className="flex items-center space-x-2 mt-1">
-                      <Mail className="h-4 w-4 text-gray-400" />
-                      {order.customer?.email ? (
-                        <a href={`mailto:${order.customer.email}`} className="text-sm text-blue-600 hover:text-blue-800">
-                          {order.customer.email}
-                        </a>
-                      ) : (
-                        <span className="text-sm text-gray-500">Not available</span>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium text-gray-600">Customer ID</Label>
-                    <p className="text-sm text-gray-900 mt-1">#{order.customer?.id || order.user_id}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        {/* Main Content */}
+        <Tabs defaultValue="overview" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="communication">Communication</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger>
+          </TabsList>
 
-            {/* Route Information */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Route className="h-5 w-5 text-blue-600" />
-                  <span>Route Information</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-6">
-                  {/* Pickup Information */}
-                  <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-                    <div className="flex items-center space-x-2 mb-4">
-                      <div className="h-8 w-8 bg-green-100 rounded-full flex items-center justify-center">
-                        <Package className="h-4 w-4 text-green-600" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-green-900">Pickup Location</h3>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-green-900">
-                        {order.quote?.pickupAddress || 'Address not available'}
-                      </p>
-                      <p className="text-sm text-green-700">
-                        {order.quote?.pickupCity}, {order.quote?.pickupState} {order.quote?.pickupZip}
-                      </p>
-                      {(order.actual_pickup_date || order.estimated_pickup_date) && (
-                        <div className="flex items-center space-x-2 mt-2">
-                          <Calendar className="h-4 w-4 text-green-600" />
-                          <span className="text-sm text-green-700">
-                            {order.actual_pickup_date ? 'Picked up:' : 'Estimated Pickup:'} {formatDate(order.actual_pickup_date || order.estimated_pickup_date)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Delivery Information */}
-                  <div className="bg-red-50 rounded-lg p-4 border border-red-200">
-                    <div className="flex items-center space-x-2 mb-4">
-                      <div className="h-8 w-8 bg-red-100 rounded-full flex items-center justify-center">
-                        <Truck className="h-4 w-4 text-red-600" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-red-900">Delivery Location</h3>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-red-900">
-                        {order.quote?.deliveryAddress || 'Address not available'}
-                      </p>
-                      <p className="text-sm text-red-700">
-                        {order.quote?.deliveryCity}, {order.quote?.deliveryState} {order.quote?.deliveryZip}
-                      </p>
-                      {order.actual_delivery_date && (
-                        <div className="flex items-center space-x-2 mt-2">
-                          <Calendar className="h-4 w-4 text-red-600" />
-                          <span className="text-sm text-red-700">
-                            Delivered: {formatDate(order.actual_delivery_date)}
-                          </span>
-                        </div>
-                      )}
-                      {order.estimated_delivery_date && !order.actual_delivery_date && (
-                        <div className="flex items-center space-x-2 mt-2">
-                          <Clock className="h-4 w-4 text-red-600" />
-                          <span className="text-sm text-red-700">
-                            Estimated: {formatDate(order.estimated_delivery_date)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Carrier Information */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <Truck className="h-5 w-5 text-purple-600" />
-                    <span>Carrier Information</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.carrier ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('carrier')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={handleCarrierUpdate}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Carrier'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('carrier')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Carrier
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label className="text-sm font-medium text-purple-700">Carrier Name</Label>
-                      {editSections.carrier ? (
-                        <Input
-                          value={editData.carrier_name}
-                          onChange={(e) => setEditData({...editData, carrier_name: e.target.value})}
-                          className="mt-1 border-purple-300 focus:border-purple-500"
-                          placeholder="Enter carrier name"
-                        />
-                      ) : (
-                        <p className="text-sm text-purple-900 mt-1">{order.carrier_name || 'Not assigned'}</p>
-                      )}
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium text-purple-700">Carrier Contact</Label>
-                      {editSections.carrier ? (
-                        <Input
-                          value={editData.carrier_contact}
-                          onChange={(e) => setEditData({...editData, carrier_contact: e.target.value})}
-                          className="mt-1 border-purple-300 focus:border-purple-500"
-                          placeholder="Enter contact person"
-                        />
-                      ) : (
-                        <p className="text-sm text-purple-900 mt-1">{order.carrier_contact || 'Not specified'}</p>
-                      )}
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium text-purple-700">Carrier Phone</Label>
-                      {editSections.carrier ? (
-                        <Input
-                          value={editData.carrier_phone}
-                          onChange={(e) => setEditData({...editData, carrier_phone: e.target.value})}
-                          className="mt-1 border-purple-300 focus:border-purple-500"
-                          placeholder="Enter carrier phone"
-                        />
-                      ) : (
-                        <p className="text-sm text-purple-900 mt-1">{order.carrier_phone || 'Not specified'}</p>
-                      )}
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium text-purple-700">Driver Name</Label>
-                      {editSections.carrier ? (
-                        <Input
-                          value={editData.driver_name}
-                          onChange={(e) => setEditData({...editData, driver_name: e.target.value})}
-                          className="mt-1 border-purple-300 focus:border-purple-500"
-                          placeholder="Enter driver name"
-                        />
-                      ) : (
-                        <p className="text-sm text-purple-900 mt-1">{order.driver_name || 'Not assigned'}</p>
-                      )}
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium text-purple-700">Driver Phone</Label>
-                      {editSections.carrier ? (
-                        <Input
-                          value={editData.driver_phone}
-                          onChange={(e) => setEditData({...editData, driver_phone: e.target.value})}
-                          className="mt-1 border-purple-300 focus:border-purple-500"
-                          placeholder="Enter driver phone"
-                        />
-                      ) : (
-                        <p className="text-sm text-purple-900 mt-1">{order.driver_phone || 'Not specified'}</p>
-                      )}
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium text-purple-700">Tracking Number</Label>
-                      {editSections.carrier ? (
-                        <Input
-                          value={editData.tracking_number}
-                          onChange={(e) => setEditData({...editData, tracking_number: e.target.value})}
-                          className="mt-1 border-purple-300 focus:border-purple-500 font-mono"
-                          placeholder="Enter tracking number"
-                        />
-                      ) : (
-                        <p className="text-sm text-purple-900 mt-1 font-mono">{order.tracking_number || 'Not provided'}</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Status Management */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <Settings className="h-5 w-5 text-indigo-600" />
-                    <span>Status Management</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.status ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('status')}
-                          disabled={saving}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={handleStatusUpdate}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Update Status'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('status')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Status
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="bg-indigo-50 rounded-lg p-4 border border-indigo-200">
-                    <Label className="text-sm font-medium text-indigo-700">Current Status</Label>
-                    {editSections.status ? (
-                      <Select value={editData.status} onValueChange={(value) => setEditData({...editData, status: value})}>
-                        <SelectTrigger className="mt-1 border-indigo-300 focus:border-indigo-500">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="pending">Pending</SelectItem>
-                          <SelectItem value="confirmed">Confirmed</SelectItem>
-                          <SelectItem value="in_transit">In Transit</SelectItem>
-                          <SelectItem value="delivered">Delivered</SelectItem>
-                          <SelectItem value="cancelled">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="flex items-center space-x-2 mt-1">
-                        <Badge className={`${getStatusColor(order.status)} flex items-center space-x-1`}>
-                          {getStatusIcon(order.status)}
-                          <span className="capitalize">{order.status.replace('_', ' ')}</span>
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-                  
-                  {editSections.status && (
-                    <div className="space-y-3">
-                      <div>
-                        <Label className="text-sm font-medium text-indigo-700">Pickup Date</Label>
-                        <Input
-                          type="date"
-                          value={editData.pickup_date}
-                          onChange={(e) => setEditData({...editData, pickup_date: e.target.value})}
-                          className="mt-1 border-indigo-300 focus:border-indigo-500"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-indigo-700">Delivery Date</Label>
-                        <Input
-                          type="date"
-                          value={editData.delivery_date}
-                          onChange={(e) => setEditData({...editData, delivery_date: e.target.value})}
-                          className="mt-1 border-indigo-300 focus:border-indigo-500"
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-sm font-medium text-indigo-700">Estimated Delivery</Label>
-                        <Input
-                          type="date"
-                          value={editData.estimated_delivery}
-                          onChange={(e) => setEditData({...editData, estimated_delivery: e.target.value})}
-                          className="mt-1 border-indigo-300 focus:border-indigo-500"
-                        />
-                      </div>
-                    </div>
-                  )}
-                  
-                  <div className="text-xs text-gray-500">
-                    <p>Created: {formatDate(order.created_at)}</p>
-                    <p>Updated: {formatDate(order.updated_at)}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Vehicles Information */}
-            {order.vehicles && order.vehicles.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2">
-                    <Car className="h-5 w-5 text-blue-600" />
-                    <span>Vehicles ({order.vehicles.length})</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {order.vehicles.map((vehicle, index) => (
-                      <div key={vehicle.id || index} className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-                        <div className="text-sm">
-                          <p className="font-semibold text-blue-900">
-                            {vehicle.year} {vehicle.make} {vehicle.model}
-                          </p>
-                          {vehicle.vin && (
-                            <p className="text-blue-700 font-mono text-xs">{vehicle.vin}</p>
-                          )}
-                          <div className="flex items-center space-x-2 mt-1">
-                            <Badge variant="secondary" className="text-xs">
-                              {vehicle.condition}
-                            </Badge>
-                            <Badge variant="outline" className="text-xs">
-                              {vehicle.transport_type}
-                            </Badge>
+          <TabsContent value="overview" className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column - Main Content */}
+              <div className="lg:col-span-2 space-y-6">
+                {/* Order Timeline */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Order Timeline</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {order.timeline?.map((step, index, steps) => (
+                        <div key={step.step} className="flex items-start">
+                          <div className="flex flex-col items-center mr-4">
+                            <div
+                              className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
+                                step.completed
+                                  ? step.current
+                                    ? "bg-blue-600 border-blue-600 text-white"
+                                    : "bg-green-600 border-green-600 text-white"
+                                  : "bg-white border-gray-300 text-gray-400"
+                              }`}
+                            >
+                              {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                            </div>
+                            {index < steps.length - 1 && (
+                              <div
+                                className={`w-0.5 h-8 mt-2 ${
+                                  steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"
+                                }`}
+                              />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0 pt-1">
+                            <p
+                              className={`text-sm font-medium ${
+                                step.completed ? (step.current ? "text-blue-600" : "text-gray-900") : "text-gray-400"
+                              }`}
+                            >
+                              {step.step}
+                            </p>
+                            {step.date && (
+                              <p className="text-xs text-gray-500 mt-1">
+                                {step.date}
+                                {step.time && ` at ${step.time}`}
+                              </p>
+                            )}
+                            {step.notes && <p className="text-xs text-gray-600 mt-1">{step.notes}</p>}
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Pricing Information */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <DollarSign className="h-5 w-5 text-green-600" />
-                  <span>Pricing</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="bg-green-50 rounded-lg p-4 border border-green-200">
-                  <div className="space-y-3">
-                    <div className="flex justify-between">
-                      <span className="text-sm text-green-700">Total Amount:</span>
-                      <span className="text-sm font-semibold text-green-900">
-                        {formatCurrency(order.total_amount || order.quote?.total_price)}
-                      </span>
+                      ))}
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-sm text-green-700">Payment Status:</span>
-                      <span className="text-sm font-medium text-green-900">
-                        {order.payment_status || 'Pending'}
-                      </span>
-                    </div>
-                    {order.quote && (
-                      <div className="flex justify-between">
-                        <span className="text-sm text-green-700">Quote ID:</span>
-                        <span className="text-sm font-mono text-green-900">
-                          {order.quote.quote_id}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
 
-            {/* Admin Notes */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <Shield className="h-5 w-5 text-gray-600" />
-                    <span>Admin Notes</span>
-                  </CardTitle>
-                  <div className="flex items-center space-x-2">
-                    {editSections.notes ? (
-                      <>
+                    {/* Action Buttons Based on Status */}
+                    <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t">
+                      {order.status === "order_received" && (
                         <Button
+                          onClick={() => setShowDispatchModal(true)}
                           size="sm"
-                          variant="outline"
-                          onClick={() => cancelSectionEdit('notes')}
-                          disabled={saving}
+                          className="bg-blue-600 hover:bg-blue-700"
                         >
+                          <Truck className="h-4 w-4 mr-2" />
+                          Dispatch Order
+                        </Button>
+                      )}
+                      {order.status === "awaiting_pickup" && (
+                        <Button
+                          onClick={() => setShowPickupModal(true)}
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700"
+                        >
+                          <CheckCircle className="h-4 w-4 mr-2" />
+                          Confirm Pickup
+                        </Button>
+                      )}
+                      {order.status === "in_transit" && (
+                        <Button
+                          onClick={() => setShowDeliveryModal(true)}
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700"
+                        >
+                          <CheckCircle className="h-4 w-4 mr-2" />
+                          Confirm Delivery
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Vehicle Information */}
+                <Card className="group">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <Package className="h-5 w-5 mr-2" />
+                        Vehicle Information
+                      </CardTitle>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => startEditing("vehicle")}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                      >
+                        <Edit className="h-4 w-4 text-gray-400" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Vehicle</p>
+                        {editingSection === "vehicle" ? (
+                          <div className="flex gap-2">
+                            <Input
+                              value={editValues.year || ""}
+                              onChange={(e) => setEditValues({ ...editValues, year: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Year"
+                              className="w-20"
+                              autoFocus
+                            />
+                            <Input
+                              value={editValues.make || ""}
+                              onChange={(e) => setEditValues({ ...editValues, make: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Make"
+                              className="flex-1"
+                            />
+                            <Input
+                              value={editValues.model || ""}
+                              onChange={(e) => setEditValues({ ...editValues, model: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Model"
+                              className="flex-1"
+                            />
+                          </div>
+                        ) : (
+                          <p className="text-lg font-semibold text-gray-900">
+                            {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">VIN</p>
+                        {editingSection === "vehicle" ? (
+                          <Input
+                            value={editValues.vin || ""}
+                            onChange={(e) => setEditValues({ ...editValues, vin: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="VIN"
+                            className="font-mono"
+                          />
+                        ) : (
+                          <p className="text-sm text-gray-900 font-mono">{order.vehicle.vin}</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Condition</p>
+                        {editingSection === "vehicle" ? (
+                          <Select
+                            value={editValues.condition || ""}
+                            onValueChange={(value) => setEditValues({ ...editValues, condition: value })}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select condition" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Running">Running</SelectItem>
+                              <SelectItem value="Non-Running">Non-Running</SelectItem>
+                              <SelectItem value="Inoperable">Inoperable</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <p className="text-sm text-gray-900">{order.vehicle.condition}</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Transport Type</p>
+                        {editingSection === "vehicle" ? (
+                          <Select
+                            value={editValues.transportType || ""}
+                            onValueChange={(value) => setEditValues({ ...editValues, transportType: value })}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select transport type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Open Transport">Open Transport</SelectItem>
+                              <SelectItem value="Enclosed Transport">Enclosed Transport</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <p className="text-sm text-gray-900">{order.vehicle.transportType}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {editingSection === "vehicle" && (
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                          Save
+                        </Button>
+                        <Button onClick={cancelEditing} size="sm" variant="outline">
                           Cancel
                         </Button>
-                        <Button
-                          size="sm"
-                          onClick={handleStatusUpdate}
-                          disabled={saving}
-                        >
-                          {saving ? 'Saving...' : 'Save Notes'}
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => toggleSectionEdit('notes')}
-                      >
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit Notes
-                      </Button>
+                      </div>
                     )}
-                  </div>
-                </div>
+                  </CardContent>
+                </Card>
+
+                {/* Route Information */}
+                <Card className="group">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <MapPin className="h-5 w-5 mr-2" />
+                        Route Information
+                      </CardTitle>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          {order.route.distance}
+                        </Badge>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowMap(!showMap)}
+                          className="bg-transparent"
+                        >
+                          <Map className="h-4 w-4 mr-2" />
+                          {showMap ? "Hide Map" : "Show Map"}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditing("route")}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                        >
+                          <Edit className="h-4 w-4 text-gray-400" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    {showMap && (
+                      <div className="mb-6">
+                        <RouteMap
+                          pickup={{
+                            address: order.route.pickup?.address || "",
+                            city: order.route.from,
+                          }}
+                          delivery={{
+                            address: order.route.delivery?.address || "",
+                            city: order.route.to,
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    <div className="border-l-4 border-green-500 pl-4">
+                      <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
+                      {editingSection === "route" ? (
+                        <div className="space-y-2">
+                          <Input
+                            value={editValues.pickupAddress || ""}
+                            onChange={(e) => setEditValues({ ...editValues, pickupAddress: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Pickup address"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              value={editValues.pickupDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              type="date"
+                            />
+                            <Input
+                              value={editValues.pickupPhone || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupPhone: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Phone"
+                            />
+                          </div>
+                          <Input
+                            value={editValues.pickupContact || ""}
+                            onChange={(e) => setEditValues({ ...editValues, pickupContact: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Contact person"
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-sm text-gray-600 mb-2">{order.route.pickup?.address}</p>
+                          <div className="space-y-1">
+                            <div className="flex items-center text-sm text-gray-500">
+                              <Calendar className="h-4 w-4 mr-2" />
+                              {getPickupLabel(order.status, !!order.actualPickupDate)}: {order.route.pickup?.date}
+                              {order.actualPickupDate && order.actualPickupDate !== order.route.pickup?.date && (
+                                <span className="ml-2 text-green-600 font-medium">
+                                  (Actual: {order.actualPickupDate} at {order.actualPickupTime})
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center text-sm text-gray-500">
+                              <Phone className="h-4 w-4 mr-2" />
+                              Contact: {order.route.pickup?.contact} - {order.route.pickup?.phone}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="border-l-4 border-blue-500 pl-4">
+                      <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
+                      {editingSection === "route" ? (
+                        <div className="space-y-2">
+                          <Input
+                            value={editValues.deliveryAddress || ""}
+                            onChange={(e) => setEditValues({ ...editValues, deliveryAddress: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Delivery address"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              value={editValues.deliveryDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              type="date"
+                            />
+                            <Input
+                              value={editValues.deliveryPhone || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryPhone: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Phone"
+                            />
+                          </div>
+                          <Input
+                            value={editValues.deliveryContact || ""}
+                            onChange={(e) => setEditValues({ ...editValues, deliveryContact: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Contact person"
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-sm text-gray-600 mb-2">{order.route.delivery?.address}</p>
+                          <div className="space-y-1">
+                            <div className="flex items-center text-sm text-gray-500">
+                              <Calendar className="h-4 w-4 mr-2" />
+                              {getDeliveryLabel(order.status, !!order.actualDeliveryDate)}: {order.route.delivery?.date}
+                              {order.actualDeliveryDate && order.actualDeliveryDate !== order.route.delivery?.date && (
+                                <span className="ml-2 text-green-600 font-medium">
+                                  (Actual: {order.actualDeliveryDate} at {order.actualDeliveryTime})
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center text-sm text-gray-500">
+                              <Phone className="h-4 w-4 mr-2" />
+                              Contact: {order.route.delivery?.contact} - {order.route.delivery?.phone}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {editingSection === "route" && (
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                          Save
+                        </Button>
+                        <Button onClick={cancelEditing} size="sm" variant="outline">
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Carrier Information */}
+                {order.carrier && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <Truck className="h-5 w-5 mr-2" />
+                        Carrier Information
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Carrier</p>
+                          <p className="text-lg font-semibold text-gray-900">{order.carrier.name}</p>
+                          <p className="text-sm text-gray-600">{order.carrier.dotNumber}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Performance</p>
+                          <div className="flex items-center gap-2">
+                            <div className="flex">
+                              {[...Array(5)].map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`h-4 w-4 ${
+                                    i < Math.floor(order.carrier!.rating)
+                                      ? "text-yellow-400 fill-current"
+                                      : "text-gray-300"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-sm text-gray-900">{order.carrier.rating}</span>
+                          </div>
+                          <p className="text-sm text-gray-600">{order.carrier.onTimeRate}% on-time rate</p>
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-gray-500">Contact Person</p>
+                          <p className="text-sm text-gray-900">{order.carrier.contactPerson}</p>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-500">Phone</p>
+                            <p className="text-sm text-gray-900">{order.carrier.contactPhone}</p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => (window.location.href = `tel:${order.carrier?.contactPhone}`)}
+                            className="text-blue-600 hover:text-blue-800"
+                          >
+                            <Phone className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-500">Email</p>
+                            <p className="text-sm text-gray-900">{order.carrier.contactEmail}</p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => (window.location.href = `mailto:${order.carrier?.contactEmail}`)}
+                            className="text-blue-600 hover:text-blue-800"
+                          >
+                            <Mail className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Internal Notes */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Internal Notes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {/* Add Note Form */}
+                      <div className="border rounded-lg p-4 bg-gray-50">
+                        <div className="flex gap-3">
+                          <Textarea
+                            placeholder="Add a note about this order..."
+                            value={newNote}
+                            onChange={(e) => setNewNote(e.target.value)}
+                            rows={3}
+                            className="flex-1"
+                          />
+                          <Button
+                            onClick={handleAddNote}
+                            disabled={!newNote.trim()}
+                            size="sm"
+                            className="bg-blue-600 hover:bg-blue-700"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Note
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Notes List */}
+                      <div className="space-y-3">
+                        {order.internalNotes && order.internalNotes.length > 0 ? (
+                          order.internalNotes.map((note) => (
+                            <div key={note.id} className="border rounded-lg p-4 bg-white">
+                              <div className="flex items-start justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-gray-900">{note.author}</span>
+                                  <Badge variant="outline" className="text-xs">
+                                    {getNoteTypeLabel(note.type)}
+                                  </Badge>
+                                </div>
+                                <span className="text-xs text-gray-500">{note.timestamp}</span>
+                              </div>
+                              <p className="text-sm text-gray-700">{note.content}</p>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="text-center py-8 text-gray-500">
+                            <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                            <p>No notes yet. Add the first note above.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Right Column - Sidebar */}
+              <div className="space-y-6">
+                {/* Order Summary */}
+                <Card className="group">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-lg">Order Summary</CardTitle>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => startEditing("summary")}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                      >
+                        <Edit className="h-4 w-4 text-gray-400" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Customer Price</p>
+                        {editingSection === "summary" ? (
+                          <Input
+                            type="number"
+                            value={editValues.customerPrice || ""}
+                            onChange={(e) =>
+                              setEditValues({ ...editValues, customerPrice: Number.parseFloat(e.target.value) || 0 })
+                            }
+                            onKeyDown={handleKeyDown}
+                            placeholder="Enter customer price"
+                            autoFocus
+                          />
+                        ) : (
+                          <p className="text-2xl font-bold text-gray-900">${order.customerPrice.toLocaleString()}</p>
+                        )}
+                      </div>
+
+                      {order.carrierCost && (
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <p className="font-medium text-gray-500">Carrier Cost</p>
+                            {editingSection === "summary" ? (
+                              <Input
+                                type="number"
+                                value={editValues.carrierCost || ""}
+                                onChange={(e) =>
+                                  setEditValues({ ...editValues, carrierCost: Number.parseFloat(e.target.value) || 0 })
+                                }
+                                onKeyDown={handleKeyDown}
+                                placeholder="Enter carrier cost"
+                              />
+                            ) : (
+                              <p className="text-gray-900 font-semibold">${order.carrierCost.toLocaleString()}</p>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-500">Margin</p>
+                            <p className="text-green-600 font-semibold">
+                              ${order.margin?.toLocaleString()} ({order.marginPercent}%)
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="font-medium text-gray-500">
+                            {getPickupLabel(order.status, !!order.actualPickupDate)}
+                          </p>
+                          {editingSection === "summary" ? (
+                            <Input
+                              type="date"
+                              value={editValues.pickupDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                            />
+                          ) : (
+                            <p className="text-gray-900">
+                              {order.actualPickupDate || order.pickupDate}
+                              {order.actualPickupTime && ` at ${order.actualPickupTime}`}
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-500">
+                            {getDeliveryLabel(order.status, !!order.actualDeliveryDate)}
+                          </p>
+                          {editingSection === "summary" ? (
+                            <Input
+                              type="date"
+                              value={editValues.deliveryDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                            />
+                          ) : (
+                            <p className="text-gray-900">
+                              {order.actualDeliveryDate || order.deliveryDate}
+                              {order.actualDeliveryTime && ` at ${order.actualDeliveryTime}`}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {editingSection === "summary" && (
+                        <div className="flex gap-2 mt-4 pt-4 border-t">
+                          <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                            Save
+                          </Button>
+                          <Button onClick={cancelEditing} size="sm" variant="outline">
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Customer Information */}
+                <Card className="group">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <User className="h-5 w-5 mr-2" />
+                        Customer Information
+                      </CardTitle>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => startEditing("customer")}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                      >
+                        <Edit className="h-4 w-4 text-gray-400" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Company</p>
+                        {editingSection === "customer" ? (
+                          <Input
+                            value={editValues.name || ""}
+                            onChange={(e) => setEditValues({ ...editValues, name: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Company name"
+                            autoFocus
+                          />
+                        ) : (
+                          <p className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer">
+                            {order.customer.name}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Contact Person</p>
+                        {editingSection === "customer" ? (
+                          <Input
+                            value={editValues.contact || ""}
+                            onChange={(e) => setEditValues({ ...editValues, contact: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Contact person"
+                          />
+                        ) : (
+                          <p className="text-sm text-gray-900">{order.customer.contact}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-gray-500">Phone</p>
+                          {editingSection === "customer" ? (
+                            <Input
+                              value={editValues.phone || ""}
+                              onChange={(e) => setEditValues({ ...editValues, phone: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Phone number"
+                            />
+                          ) : (
+                            <p className="text-sm text-gray-900">{order.customer.phone}</p>
+                          )}
+                        </div>
+                        {editingSection !== "customer" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => (window.location.href = `tel:${order.customer.phone}`)}
+                            className="text-blue-600 hover:text-blue-800"
+                          >
+                            <Phone className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-gray-500">Email</p>
+                          {editingSection === "customer" ? (
+                            <Input
+                              value={editValues.email || ""}
+                              onChange={(e) => setEditValues({ ...editValues, email: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Email address"
+                              type="email"
+                            />
+                          ) : (
+                            <p className="text-sm text-gray-900">{order.customer.email}</p>
+                          )}
+                        </div>
+                        {editingSection !== "customer" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => (window.location.href = `mailto:${order.customer.email}`)}
+                            className="text-blue-600 hover:text-blue-800"
+                          >
+                            <Mail className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {editingSection === "customer" && (
+                      <div className="flex gap-2 mt-4 pt-4 border-t">
+                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                          Save
+                        </Button>
+                        <Button onClick={cancelEditing} size="sm" variant="outline">
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Quick Actions */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Quick Actions</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={() => setShowSendUpdateModal(true)}
+                      >
+                        <Send className="h-4 w-4 mr-2" />
+                        Send Update
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={() => setShowEmailCustomerModal(true)}
+                      >
+                        <MessageCircle className="h-4 w-4 mr-2" />
+                        Email Customer
+                      </Button>
+                      {order.carrier && (
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start bg-transparent"
+                          onClick={() => setShowContactCarrierModal(true)}
+                        >
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact Carrier
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={() => setShowShareOrderModal(true)}
+                      >
+                        <Share2 className="h-4 w-4 mr-2" />
+                        Share Order
+                      </Button>
+                      <Button variant="outline" className="w-full justify-start bg-transparent">
+                        <Download className="h-4 w-4 mr-2" />
+                        Export Order
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="communication" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Communication History</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                  <Label className="text-sm font-medium text-gray-700">Internal Notes</Label>
-                  {editSections.notes ? (
-                    <Textarea
-                      value={editData.admin_notes}
-                      onChange={(e) => setEditData({...editData, admin_notes: e.target.value})}
-                      className="mt-1 border-gray-300 focus:border-gray-500"
-                      placeholder="Enter internal notes (not visible to customer)"
-                      rows={4}
-                    />
-                  ) : (
-                    <p className="text-sm text-gray-900 mt-1 whitespace-pre-wrap">
-                      {order.admin_notes || 'No admin notes'}
-                    </p>
-                  )}
-                </div>
-                
-                {order.special_instructions && (
-                  <div className="bg-blue-50 rounded-lg p-4 border border-blue-200 mt-4">
-                    <Label className="text-sm font-medium text-blue-700">Customer Instructions</Label>
-                    <p className="text-sm text-blue-900 mt-1 whitespace-pre-wrap">
-                      {order.special_instructions}
-                    </p>
+                <div className="text-center py-12">
+                  <div className="text-gray-400 mb-4">
+                    <MessageCircle className="h-12 w-12 mx-auto" />
                   </div>
-                )}
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No communications yet</h3>
+                  <p className="text-gray-500 mb-4">
+                    All emails, calls, and messages related to this order will appear here.
+                  </p>
+                  <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setShowEmailCustomerModal(true)}>
+                    <MessageCircle className="h-4 w-4 mr-2" />
+                    Send Message
+                  </Button>
+                </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="documents" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Documents & Files</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-12">
+                  <div className="text-gray-400 mb-4">
+                    <FileText className="h-12 w-12 mx-auto" />
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No documents uploaded</h3>
+                  <p className="text-gray-500 mb-4">
+                    Upload contracts, photos, or other documents related to this order.
+                  </p>
+                  <Button className="bg-blue-600 hover:bg-blue-700">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Upload Document
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        {/* Dispatch Modal */}
+        <DispatchInterfaceModal
+          isOpen={showDispatchModal}
+          onClose={() => setShowDispatchModal(false)}
+          onDispatch={handleDispatch}
+          order={order}
+        />
+
+        {/* Success Modals */}
+        {showPickupSuccess && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Pickup Confirmed</h3>
+                <p className="text-gray-600 mb-4">
+                  The vehicle pickup has been confirmed and the order status has been updated to "In Transit".
+                </p>
+                <Button onClick={() => setShowPickupSuccess(false)} className="bg-blue-600 hover:bg-blue-700">
+                  Got it
+                </Button>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
+
+        {showDeliverySuccess && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Delivery Confirmed</h3>
+                <p className="text-gray-600 mb-4">
+                  The vehicle delivery has been confirmed and the order has been marked as completed.
+                </p>
+                <Button onClick={() => setShowDeliverySuccess(false)} className="bg-blue-600 hover:bg-blue-700">
+                  Got it
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Pickup Confirmation Modal */}
+        {showPickupModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Confirm Vehicle Pickup</h3>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="pickupDate">Pickup Date</Label>
+                  <Input
+                    id="pickupDate"
+                    type="date"
+                    value={pickupDate}
+                    onChange={(e) => setPickupDate(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="pickupTime">Pickup Time</Label>
+                  <Input
+                    id="pickupTime"
+                    type="time"
+                    value={pickupTime}
+                    onChange={(e) => setPickupTime(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="pickupNotes">Notes (Optional)</Label>
+                  <Textarea
+                    id="pickupNotes"
+                    value={pickupNotes}
+                    onChange={(e) => setPickupNotes(e.target.value)}
+                    placeholder="Add any notes about the pickup..."
+                    rows={3}
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowPickupModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleConfirmPickup} className="bg-green-600 hover:bg-green-700">
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Confirm Pickup
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delivery Confirmation Modal */}
+        {showDeliveryModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Confirm Vehicle Delivery</h3>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="deliveryDate">Delivery Date</Label>
+                  <Input
+                    id="deliveryDate"
+                    type="date"
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="deliveryTime">Delivery Time</Label>
+                  <Input
+                    id="deliveryTime"
+                    type="time"
+                    value={deliveryTime}
+                    onChange={(e) => setDeliveryTime(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="deliveryNotes">Notes (Optional)</Label>
+                  <Textarea
+                    id="deliveryNotes"
+                    value={deliveryNotes}
+                    onChange={(e) => setDeliveryNotes(e.target.value)}
+                    placeholder="Add any notes about the delivery..."
+                    rows={3}
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowDeliveryModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleConfirmDelivery} className="bg-green-600 hover:bg-green-700">
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Confirm Delivery
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Communication Modals - Simplified versions */}
+        {showSendUpdateModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Send Status Update</h3>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="updateSubject">Subject</Label>
+                  <Input id="updateSubject" value={updateSubject} onChange={(e) => setUpdateSubject(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="updateMessage">Message</Label>
+                  <Textarea
+                    id="updateMessage"
+                    value={updateMessage}
+                    onChange={(e) => setUpdateMessage(e.target.value)}
+                    rows={8}
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowSendUpdateModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleSendUpdate} className="bg-blue-600 hover:bg-blue-700">
+                    <Send className="h-4 w-4 mr-2" />
+                    Send Update
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showEmailCustomerModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Email Customer</h3>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="emailSubject">Subject</Label>
+                  <Input id="emailSubject" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="emailMessage">Message</Label>
+                  <Textarea
+                    id="emailMessage"
+                    value={emailMessage}
+                    onChange={(e) => setEmailMessage(e.target.value)}
+                    rows={8}
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowEmailCustomerModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleEmailCustomer} className="bg-blue-600 hover:bg-blue-700">
+                    <Send className="h-4 w-4 mr-2" />
+                    Send Email
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showContactCarrierModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Contact Carrier</h3>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="carrierSubject">Subject</Label>
+                  <Input
+                    id="carrierSubject"
+                    value={carrierSubject}
+                    onChange={(e) => setCarrierSubject(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="carrierMessage">Message</Label>
+                  <Textarea
+                    id="carrierMessage"
+                    value={carrierMessage}
+                    onChange={(e) => setCarrierMessage(e.target.value)}
+                    rows={8}
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowContactCarrierModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleContactCarrier} className="bg-blue-600 hover:bg-blue-700">
+                    <Send className="h-4 w-4 mr-2" />
+                    Send Message
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showShareOrderModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Share Order Details</h3>
+              <div className="space-y-4">
+                <div>
+                  <Label>Email Recipients</Label>
+                  {shareEmails.map((email, index) => (
+                    <div key={index} className="flex gap-2 mt-2">
+                      <Input
+                        value={email}
+                        onChange={(e) => {
+                          const newEmails = [...shareEmails]
+                          newEmails[index] = e.target.value
+                          setShareEmails(newEmails)
+                        }}
+                        placeholder="Enter email address"
+                        type="email"
+                      />
+                      {shareEmails.length > 1 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const newEmails = shareEmails.filter((_, i) => i !== index)
+                            setShareEmails(newEmails)
+                          }}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShareEmails([...shareEmails, ""])}
+                    className="mt-2 bg-transparent"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Email
+                  </Button>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id="shareIncludeNotes"
+                    checked={shareIncludeNotes}
+                    onChange={(e) => setShareIncludeNotes(e.target.checked)}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor="shareIncludeNotes" className="text-sm">
+                    Include internal notes
+                  </Label>
+                </div>
+                <div>
+                  <Label htmlFor="shareMessage">Message (Optional)</Label>
+                  <Textarea
+                    id="shareMessage"
+                    value={shareMessage}
+                    onChange={(e) => setShareMessage(e.target.value)}
+                    placeholder="Add a message to include with the order details..."
+                    rows={3}
+                  />
+                </div>
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowShareOrderModal(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setShowShareOrderModal(false)
+                      // Handle share logic here
+                    }}
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    <Share2 className="h-4 w-4 mr-2" />
+                    Share Order
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Success Modals for Communication Actions */}
+        {showUpdateSuccess && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Update Sent</h3>
+                <p className="text-gray-600 mb-4">The status update has been sent to the customer successfully.</p>
+                <Button onClick={() => setShowUpdateSuccess(false)} className="bg-blue-600 hover:bg-blue-700">
+                  Got it
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showEmailSuccess && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Email Sent</h3>
+                <p className="text-gray-600 mb-4">Your email has been sent to the customer successfully.</p>
+                <Button onClick={() => setShowEmailSuccess(false)} className="bg-blue-600 hover:bg-blue-700">
+                  Got it
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showCarrierContactSuccess && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle className="h-8 w-8 text-green-600" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Message Sent</h3>
+                <p className="text-gray-600 mb-4">Your message has been sent to the carrier successfully.</p>
+                <Button onClick={() => setShowCarrierContactSuccess(false)} className="bg-blue-600 hover:bg-blue-700">
+                  Got it
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    </AdminLayout>
+    </DashboardLayout>
   )
 }
