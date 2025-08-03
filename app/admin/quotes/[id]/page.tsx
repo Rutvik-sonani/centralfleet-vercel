@@ -339,6 +339,13 @@ export default function AdminQuoteDetailsPage() {
     customerPrice: 0,
     validUntil: undefined,
   })
+
+  // Inline editing state
+  const [editingSection, setEditingSection] = useState<string | null>(null)
+  const [editValues, setEditValues] = useState({
+    customerPrice: 0,
+    validUntil: "",
+  })
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [editQuoteForm, setEditQuoteForm] = useState({
     carrierAmount: '',
@@ -1158,6 +1165,105 @@ export default function AdminQuoteDetailsPage() {
     
     setShowEditQuoteModal(true)
   }
+
+  // Inline editing functions
+  const startEditing = (section: string) => {
+    if (!quote) return
+    
+    setEditingSection(section)
+    if (section === "pricing") {
+      setEditValues({
+        customerPrice: quote.pricing?.pricePerVehicle || 0,
+        validUntil: quote.pricing?.validUntil || "",
+      })
+    }
+  }
+
+  const saveEditing = async () => {
+    if (!quote || !editingSection) return
+
+    try {
+      if (editingSection === "pricing") {
+        // Convert date string to ISO format if provided
+        const validUntilISO = editValues.validUntil 
+          ? new Date(editValues.validUntil).toISOString()
+          : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+
+        // Prepare pricing data for API (matching the working pattern)
+        const pricingData = {
+          price_per_vehicle: editValues.customerPrice,
+          total_price: editValues.customerPrice * quote.vehicles.length,
+          valid_until: validUntilISO
+        }
+
+        // When customer price is set, always move to ready_for_review regardless of carrier cost
+        const newStatus = "ready_for_review"
+
+        // Make API call to update pricing (matching the working pattern)
+        const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'update_pricing',  // This was missing!
+            pricing: pricingData,
+            status: newStatus
+          }),
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update quote')
+        }
+
+        const result = await response.json()
+
+        // Update local state with properly transformed data
+        if (result.quote) {
+          const transformedQuote = transformApiQuoteToInterface(result.quote)
+          setQuote({
+            ...transformedQuote,
+            statusLabel: "Ready for Review"
+          })
+          
+          // Refresh carrier cost hook to update margin and profit calculations
+          await carrierCostHook.refreshData()
+        }
+        
+        toast({
+          title: "Quote updated",
+          description: "Quote information has been successfully updated.",
+        })
+      }
+    } catch (error) {
+      console.error('Error updating quote:', error)
+      toast({
+        title: "Error",
+        description: "Failed to update quote. Please try again.",
+        variant: "destructive",
+      })
+    }
+
+    setEditingSection(null)
+  }
+
+  const cancelEditing = () => {
+    setEditingSection(null)
+    setEditValues({
+      customerPrice: 0,
+      validUntil: "",
+    })
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      saveEditing()
+    } else if (e.key === 'Escape') {
+      cancelEditing()
+    }
+  }
+
 
   // Submit edit quote handler
   const handleSubmitEditQuote = async () => {
@@ -2619,7 +2725,7 @@ export default function AdminQuoteDetailsPage() {
               {/* Right Column - Sidebar */}
               <div className="space-y-6">
                 {/* Quote Information */}
-                <Card>
+                <Card className="group">
                   <CardHeader>
                     <div className="flex items-center justify-between">
                       <CardTitle className="flex items-center text-lg">
@@ -2627,12 +2733,12 @@ export default function AdminQuoteDetailsPage() {
                         Quote Information
                       </CardTitle>
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        onClick={handleEditQuoteInformation}
-                        className="bg-transparent"
+                        onClick={() => startEditing("pricing")}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
                       >
-                        <Edit3 className="h-4 w-4" />
+                        <Edit className="h-4 w-4 text-gray-400" />
                       </Button>
                     </div>
                   </CardHeader>
@@ -2640,14 +2746,41 @@ export default function AdminQuoteDetailsPage() {
                     <div className="space-y-4">
                       <div>
                         <p className="text-sm font-medium text-gray-500">Customer Price</p>
-                        <p className="text-2xl font-bold text-gray-900">
-                          {quote.pricing?.totalPrice ? `$${quote.pricing.totalPrice.toLocaleString()}` : "--"}
-                          {quote.vehicles.length > 1 && quote.pricing?.pricePerVehicle && (
-                            <span className="text-sm font-normal text-gray-600 ml-2">
-                              (${quote.pricing.pricePerVehicle.toLocaleString()} per vehicle)
-                            </span>
-                          )}
-                        </p>
+                        {editingSection === "pricing" ? (
+                          <Input
+                            type="number"
+                            value={editValues.customerPrice || ""}
+                            onChange={(e) =>
+                              setEditValues({ ...editValues, customerPrice: Number.parseFloat(e.target.value) || 0 })
+                            }
+                            onKeyDown={handleKeyDown}
+                            placeholder="Enter customer price"
+                            autoFocus
+                          />
+                        ) : (
+                          <p className="text-2xl font-bold text-gray-900">
+                            {quote.pricing?.totalPrice ? `$${quote.pricing.totalPrice.toLocaleString()}` : "--"}
+                            {quote.vehicles.length > 1 && quote.pricing?.pricePerVehicle && (
+                              <span className="text-sm font-normal text-gray-600 ml-2">
+                                (${quote.pricing.pricePerVehicle.toLocaleString()} per vehicle)
+                              </span>
+                            )}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Valid Until</p>
+                        {editingSection === "pricing" ? (
+                          <Input
+                            type="date"
+                            value={editValues.validUntil || ""}
+                            onChange={(e) => setEditValues({ ...editValues, validUntil: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                          />
+                        ) : (
+                          <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "--"}</p>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-2 gap-4 text-sm">
@@ -2680,16 +2813,23 @@ export default function AdminQuoteDetailsPage() {
                           </p>
                         </div>
                         <div>
-                          <p className="font-medium text-gray-500">Valid Until</p>
-                          <p className="text-gray-900">{quote.pricing?.validUntil || "--"}</p>
-                        </div>
-                        <div>
                           <p className="font-medium text-gray-500">Profit</p>
                           <p className="text-green-600 font-semibold">
                             {carrierCostHook.displayValues.profit}
                           </p>
                         </div>
                       </div>
+
+                      {editingSection === "pricing" && (
+                        <div className="flex gap-2 mt-4 pt-4 border-t">
+                          <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
+                            Save
+                          </Button>
+                          <Button onClick={cancelEditing} size="sm" variant="outline">
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
 
                       {/* Status-specific content */}
                       {quote.status === "new_request" && (
