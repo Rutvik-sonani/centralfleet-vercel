@@ -305,6 +305,30 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     return timeline
   }
 
+  // Generate unique times based on order ID for realistic mock data
+  const generateUniqueTime = (orderId: string, type: 'pickup' | 'delivery') => {
+    const id = parseInt(orderId.toString()) || 1
+    const baseHour = type === 'pickup' ? 8 : 14 // 8 AM for pickup, 2 PM for delivery
+    const hourOffset = (id * 2) % 6 // Vary hours by 0-5
+    const minuteOffset = (id * 15) % 60 // Vary minutes by 0-45 in 15min increments
+    const finalHour = baseHour + hourOffset
+    const finalMinute = minuteOffset
+    
+    // Format time as 12-hour format
+    const hour12 = finalHour > 12 ? finalHour - 12 : finalHour
+    const ampm = finalHour >= 12 ? 'PM' : 'AM'
+    const minuteStr = finalMinute.toString().padStart(2, '0')
+    
+    return `${hour12}:${minuteStr} ${ampm}`
+  }
+
+  const generateUniqueDate = (orderId: string, baseDate: string, offsetDays: number = 0) => {
+    const id = parseInt(orderId.toString()) || 1
+    const date = new Date(baseDate)
+    date.setDate(date.getDate() + offsetDays + (id % 3)) // Vary by 0-2 days based on order ID
+    return date.toISOString().split('T')[0]
+  }
+
   return {
     id: adminOrder.orderId || adminOrder.order_id,
     customer: {
@@ -352,17 +376,17 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     actualPickupDate: adminOrder.actual_pickup_date 
       ? new Date(adminOrder.actual_pickup_date).toISOString().split('T')[0] 
       : adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' 
-        ? (adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : '2025-08-06')
+        ? (adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-06'))
         : null,
     actualPickupTime: adminOrder.actual_pickup_time 
-      || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? '10:30 AM' : null),
+      || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'pickup') : null),
     actualDeliveryDate: adminOrder.actual_delivery_date 
       ? new Date(adminOrder.actual_delivery_date).toISOString().split('T')[0] 
       : adminOrder.status === 'delivered' 
-        ? (adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : '2025-08-09')
+        ? (adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-09'))
         : null,
     actualDeliveryTime: adminOrder.actual_delivery_time 
-      || (adminOrder.status === 'delivered' ? '2:45 PM' : null),
+      || (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
     assignedVA: 'Admin User',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     carrier: adminOrder.carrier_name ? {
