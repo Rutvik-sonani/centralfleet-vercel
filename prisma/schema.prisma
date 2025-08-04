@@ -154,9 +154,9 @@ model Order {
   // Tracking
   trackingNumber          String?     @map("tracking_number") @db.VarChar(100)
   estimatedPickupDate     DateTime?   @map("estimated_pickup_date") @db.Date
-  actualPickupDate        DateTime?   @map("actual_pickup_date") @db.Date
+  actualPickupDate        DateTime?   @map("actual_pickup_date") @db.Timestamp
   estimatedDeliveryDate   DateTime?   @map("estimated_delivery_date") @db.Date
-  actualDeliveryDate      DateTime?   @map("actual_delivery_date") @db.Date
+  actualDeliveryDate      DateTime?   @map("actual_delivery_date") @db.Timestamp
   
   createdAt               DateTime    @default(now()) @map("created_at")
   updatedAt               DateTime    @updatedAt @map("updated_at")

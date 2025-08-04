@@ -258,13 +258,33 @@ export async function updateOrderStatus(
         updateData.estimatedPickupDate = trackingData.estimated_pickup_date ? new Date(trackingData.estimated_pickup_date) : null
       }
       if (trackingData.actual_pickup_date !== undefined) {
-        updateData.actualPickupDate = trackingData.actual_pickup_date ? new Date(trackingData.actual_pickup_date) : null
+        if (trackingData.actual_pickup_date) {
+          // Parse as local time to prevent timezone conversion issues
+          const dateTimeStr = trackingData.actual_pickup_date
+          // Create date by parsing components to avoid timezone interpretation
+          const [datePart, timePart] = dateTimeStr.split('T')
+          const [year, month, day] = datePart.split('-').map(Number)
+          const [hour, minute] = timePart.split(':').map(Number)
+          updateData.actualPickupDate = new Date(year, month - 1, day, hour, minute)
+        } else {
+          updateData.actualPickupDate = null
+        }
       }
       if (trackingData.estimated_delivery_date !== undefined) {
         updateData.estimatedDeliveryDate = trackingData.estimated_delivery_date ? new Date(trackingData.estimated_delivery_date) : null
       }
       if (trackingData.actual_delivery_date !== undefined) {
-        updateData.actualDeliveryDate = trackingData.actual_delivery_date ? new Date(trackingData.actual_delivery_date) : null
+        if (trackingData.actual_delivery_date) {
+          // Parse as local time to prevent timezone conversion issues
+          const dateTimeStr = trackingData.actual_delivery_date
+          // Create date by parsing components to avoid timezone interpretation
+          const [datePart, timePart] = dateTimeStr.split('T')
+          const [year, month, day] = datePart.split('-').map(Number)
+          const [hour, minute] = timePart.split(':').map(Number)
+          updateData.actualDeliveryDate = new Date(year, month - 1, day, hour, minute)
+        } else {
+          updateData.actualDeliveryDate = null
+        }
       }
     }
     

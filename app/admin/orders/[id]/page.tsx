@@ -231,6 +231,39 @@ interface EnhancedOrder {
   }
 }
 
+// Helper function to convert 12-hour time to 24-hour time
+const convertTo24Hour = (time12h: string): string => {
+  if (!time12h) return '00:00'
+  
+  const [time, modifier] = time12h.split(' ')
+  let [hours, minutes] = time.split(':')
+  
+  if (hours === '12') {
+    hours = '00'
+  }
+  
+  if (modifier === 'PM' || modifier === 'pm') {
+    hours = (parseInt(hours, 10) + 12).toString()
+  }
+  
+  return `${hours.padStart(2, '0')}:${minutes.padStart(2, '0')}`
+}
+
+// Helper function to extract time from datetime
+const extractTimeFrom = (datetime: string | Date | null): string | null => {
+  if (!datetime) return null
+  
+  const date = new Date(datetime)
+  if (isNaN(date.getTime())) return null
+  
+  const hours = date.getHours()
+  const minutes = date.getMinutes()
+  const ampm = hours >= 12 ? 'PM' : 'AM'
+  const displayHours = hours % 12 || 12
+  
+  return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`
+}
+
 // Helper function to convert AdminOrder to EnhancedOrder
 const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
   // Extract the order data from the API response
@@ -266,11 +299,9 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       { 
         step: "Awaiting Pickup", 
         completed: ['in_transit', 'delivered'].includes(status), 
-        date: actualPickupDate 
-          ? new Date(actualPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-          : pickupDate 
-            ? `Est. ${new Date(pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}` 
-            : null,
+        date: (actualPickupDate || pickupDate)
+          ? new Date(actualPickupDate || pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+          : null,
         time: actualPickupTime || null,
         current: status === 'confirmed'  // Current when order is dispatched/confirmed and awaiting pickup
       },
@@ -278,11 +309,11 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         step: "In Transit", 
         completed: ['delivered'].includes(status), 
         date: ['in_transit', 'delivered'].includes(status)
-          ? (actualPickupDate 
-              ? `Picked up ${new Date(actualPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}${actualPickupTime ? ` at ${actualPickupTime}` : ''}` 
-              : `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}`)
+          ? (actualPickupDate || pickupDate)
+              ? `Picked up ${new Date(actualPickupDate || pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`
+              : `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}`
           : null,
-        time: null,
+        time: actualPickupTime || null,
         current: status === 'in_transit'
       },
       { 
@@ -378,15 +409,17 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       : adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' 
         ? (adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-06'))
         : null,
-    actualPickupTime: adminOrder.actual_pickup_time 
-      || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'pickup') : null),
+    actualPickupTime: adminOrder.actual_pickup_date 
+      ? extractTimeFrom(adminOrder.actual_pickup_date)
+      : (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'pickup') : null),
     actualDeliveryDate: adminOrder.actual_delivery_date 
       ? new Date(adminOrder.actual_delivery_date).toISOString().split('T')[0] 
       : adminOrder.status === 'delivered' 
         ? (adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-09'))
         : null,
-    actualDeliveryTime: adminOrder.actual_delivery_time 
-      || (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
+    actualDeliveryTime: adminOrder.actual_delivery_date 
+      ? extractTimeFrom(adminOrder.actual_delivery_date)
+      : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
     assignedVA: 'Admin User',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     carrier: adminOrder.carrier_name ? {
@@ -404,8 +437,14 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       adminOrder.pickup_date, 
       adminOrder.delivery_date, 
       adminOrder.created_at, 
-      adminOrder.actual_pickup_date || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? '2025-08-06' : null),
-      adminOrder.actual_pickup_time || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? '10:30 AM' : null),
+      adminOrder.actual_pickup_date 
+        ? new Date(adminOrder.actualPickupDate).toISOString().split('T')[0] 
+        : adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' 
+          ? (adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-06'))
+          : null,
+      adminOrder.actual_pickup_date 
+        ? extractTimeFrom(adminOrder.actual_pickup_date)
+        : (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'pickup') : null),
       adminOrder.actual_delivery_date, 
       adminOrder.actual_delivery_time
     ),
@@ -620,6 +659,7 @@ export default function AdminOrderDetailsPage() {
   const handleBack = () => {
     router.push("/admin/orders")
   }
+
 
   const handleStatusUpdate = async (newStatus: string, additionalData?: any) => {
     if (!adminOrder) return
@@ -902,9 +942,14 @@ export default function AdminOrderDetailsPage() {
   const handleConfirmPickup = async () => {
     if (!order) return
 
+    // Combine date and time into a single datetime (treat as local time)
+    const combinedDateTime = pickupDate && pickupTime 
+      ? `${pickupDate}T${pickupTime}:00` 
+      : pickupDate
+
     await handleStatusUpdate('in_transit', {
       tracking_data: {
-        pickup_date: pickupDate,
+        actual_pickup_date: combinedDateTime,
         admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
       }
     })
@@ -916,9 +961,14 @@ export default function AdminOrderDetailsPage() {
   const handleConfirmDelivery = async () => {
     if (!order) return
 
+    // Combine date and time into a single datetime
+    const combinedDateTime = deliveryDate && deliveryTime 
+      ? `${deliveryDate}T${convertTo24Hour(deliveryTime)}:00` 
+      : deliveryDate
+
     await handleStatusUpdate('delivered', {
       tracking_data: {
-        delivery_date: deliveryDate,
+        actual_delivery_date: combinedDateTime,
         admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
       }
     })
