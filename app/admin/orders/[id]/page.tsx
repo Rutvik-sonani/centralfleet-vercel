@@ -446,7 +446,9 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         ? extractTimeFrom(adminOrder.actual_pickup_date)
         : (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'pickup') : null),
       adminOrder.actual_delivery_date, 
-      adminOrder.actual_delivery_time
+      adminOrder.actual_delivery_date 
+        ? extractTimeFrom(adminOrder.actual_delivery_date)
+        : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null)
     ),
     quote: adminOrder.quote ? {
       selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
