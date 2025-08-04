@@ -299,7 +299,7 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
           ? (actualDeliveryTime 
               || (deliveryDate ? new Date(deliveryDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null))
           : null,
-        current: status === 'delivered'
+        current: false  // Delivered is final state - never current, only completed
       }
     ]
     return timeline
