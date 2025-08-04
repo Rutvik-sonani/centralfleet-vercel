@@ -1131,7 +1131,7 @@ export default function AdminOrderDetailsPage() {
                           Dispatch Order
                         </Button>
                       )}
-                      {order.status === "awaiting_pickup" && (
+                      {order.status === "dispatched" && (
                         <Button
                           onClick={() => setShowPickupModal(true)}
                           size="sm"
@@ -1144,7 +1144,7 @@ export default function AdminOrderDetailsPage() {
                       {order.status === "in_transit" && (
                         <Button
                           onClick={() => setShowDeliveryModal(true)}
-                          size="sm"
+                          size="sm"  
                           className="bg-green-600 hover:bg-green-700"
                         >
                           <CheckCircle className="h-4 w-4 mr-2" />
