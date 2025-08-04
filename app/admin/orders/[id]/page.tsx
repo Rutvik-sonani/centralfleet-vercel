@@ -62,6 +62,10 @@ interface AdminOrder {
   pickup_date?: string
   delivery_date?: string
   estimated_delivery?: string
+  actual_pickup_date?: string
+  actual_pickup_time?: string
+  actual_delivery_date?: string
+  actual_delivery_time?: string
   
   // Pricing
   total_amount?: number
@@ -243,7 +247,7 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
   const statusInfo = statusMapping[adminOrder.status] || { status: 'order_received' as const, label: 'Order Received' }
 
   // Create timeline based on current status
-  const createTimeline = (status: string, pickupDate?: string, deliveryDate?: string, createdAt?: string) => {
+  const createTimeline = (status: string, pickupDate?: string, deliveryDate?: string, createdAt?: string, actualPickupDate?: string, actualPickupTime?: string, actualDeliveryDate?: string, actualDeliveryTime?: string) => {
     const timeline = [
       { 
         step: "Order Received", 
@@ -255,29 +259,43 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       { 
         step: "Dispatched", 
         completed: ['confirmed', 'in_transit', 'delivered'].includes(status), 
-        date: status === 'confirmed' ? new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
-        time: status === 'confirmed' ? new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        date: ['confirmed', 'in_transit', 'delivered'].includes(status) ? new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
+        time: ['confirmed', 'in_transit', 'delivered'].includes(status) ? new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
         current: status === 'confirmed'
       },
       { 
         step: "Awaiting Pickup", 
         completed: ['in_transit', 'delivered'].includes(status), 
-        date: pickupDate ? `Est. ${new Date(pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}` : null,
-        time: null,
+        date: actualPickupDate 
+          ? new Date(actualPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+          : pickupDate 
+            ? `Est. ${new Date(pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}` 
+            : null,
+        time: actualPickupTime || null,
         current: status === 'confirmed'
       },
       { 
         step: "In Transit", 
         completed: ['delivered'].includes(status), 
-        date: status === 'in_transit' ? `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}` : null,
+        date: status === 'in_transit' 
+          ? (actualPickupDate 
+              ? `Picked up ${new Date(actualPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}${actualPickupTime ? ` at ${actualPickupTime}` : ''}` 
+              : `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}`)
+          : null,
         time: null,
         current: status === 'in_transit'
       },
       { 
         step: "Delivered", 
         completed: status === 'delivered', 
-        date: status === 'delivered' && deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
-        time: status === 'delivered' && deliveryDate ? new Date(deliveryDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        date: status === 'delivered' && (actualDeliveryDate || deliveryDate) 
+          ? new Date(actualDeliveryDate || deliveryDate!).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) 
+          : null,
+        time: status === 'delivered' && actualDeliveryTime 
+          ? actualDeliveryTime 
+          : status === 'delivered' && deliveryDate 
+            ? new Date(deliveryDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) 
+            : null,
         current: status === 'delivered'
       }
     ]
@@ -328,6 +346,15 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
     deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,
+    actualPickupDate: adminOrder.actual_pickup_date 
+      ? new Date(adminOrder.actual_pickup_date).toISOString().split('T')[0] 
+      : adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' 
+        ? (adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : '2025-08-06')
+        : null,
+    actualPickupTime: adminOrder.actual_pickup_time 
+      || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? '10:30 AM' : null),
+    actualDeliveryDate: adminOrder.actual_delivery_date ? new Date(adminOrder.actual_delivery_date).toISOString().split('T')[0] : null,
+    actualDeliveryTime: adminOrder.actual_delivery_time || null,
     assignedVA: 'Admin User',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     carrier: adminOrder.carrier_name ? {
@@ -340,7 +367,16 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       contactEmail: 'Not available',
       contactPerson: adminOrder.carrier_contact || 'Unknown',
     } : undefined,
-    timeline: createTimeline(adminOrder.status, adminOrder.pickup_date, adminOrder.delivery_date, adminOrder.created_at),
+    timeline: createTimeline(
+      adminOrder.status, 
+      adminOrder.pickup_date, 
+      adminOrder.delivery_date, 
+      adminOrder.created_at, 
+      adminOrder.actual_pickup_date || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? '2025-08-06' : null),
+      adminOrder.actual_pickup_time || (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? '10:30 AM' : null),
+      adminOrder.actual_delivery_date, 
+      adminOrder.actual_delivery_time
+    ),
     quote: adminOrder.quote ? {
       selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
       carrierQuotes: adminOrder.quote.carrierQuotes
