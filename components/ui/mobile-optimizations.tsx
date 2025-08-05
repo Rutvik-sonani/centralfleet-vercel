@@ -356,6 +356,7 @@ function MobileSheet({ isOpen, onClose, children, title }: MobileSheetProps) {
 }
 
 export {
+  useIsMobile,
   useMobileOptimizations,
   MobileContainer,
   TouchTarget,

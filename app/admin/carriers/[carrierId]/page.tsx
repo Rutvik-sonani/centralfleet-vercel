@@ -416,21 +416,78 @@ export default function CarrierDetailPage() {
           setQuoteHistory(transformedQuotes)
         }
 
-        // Load active loads
-        const loadsResponse = await CarrierAPI.getCarrierActiveLoads(carrierId, { limit: 10 })
-        if (loadsResponse.success) {
-          const transformedLoads = loadsResponse.loads.map((load: any) => ({
-            id: load.id.toString(),
-            orderId: load.order_id || load.orderId || `ORD-${load.id}`,
-            route: load.route || `${load.pickup_city || "Toronto"}, ${load.pickup_state || "ON"} → ${load.delivery_city || "Montreal"}, ${load.delivery_state || "QC"}`,
-            vehicle: load.vehicle || load.vehicle_info || "2024 Honda Civic",
-            status: load.status || "pickup_scheduled",
-            pickupDate: load.pickup_date || load.pickupDate || new Date().toISOString().split('T')[0],
-            deliveryDate: load.delivery_date || load.deliveryDate || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            eta: load.eta || undefined,
-            customer: load.customer || load.customer_name || "Customer Name",
+        // Load active loads - fetch orders with 'dispatched' or 'in_transit' status assigned to this carrier
+        try {
+          // First get carrier info to use carrier name for filtering orders
+          const carrierName = carrierResponse.carrier?.name || transformedCarrier.name
+          
+          // Import orders API to fetch orders assigned to this carrier
+          const { getAllOrders } = await import('@/lib/api/orders')
+          
+          // Fetch orders with dispatched and in_transit statuses for this carrier
+          const dispatchedOrders = await getAllOrders({
+            status: 'dispatched',
+            search: carrierName, // Filter by carrier name
+            limit: 50
+          })
+          
+          const inTransitOrders = await getAllOrders({
+            status: 'in_transit', 
+            search: carrierName, // Filter by carrier name
+            limit: 50
+          })
+          
+          // Combine and filter orders that actually belong to this carrier
+          const allActiveOrders = [...dispatchedOrders.orders, ...inTransitOrders.orders]
+          const carrierOrders = allActiveOrders.filter(order => 
+            order.carrier_name === carrierName || 
+            (order.carrier_name && order.carrier_name.toLowerCase().includes(carrierName.toLowerCase()))
+          )
+          
+          // Transform orders to match ActiveLoad interface
+          const transformedLoads = carrierOrders.map((order: any) => ({
+            id: order.id.toString(),
+            orderId: order.order_id || order.orderId || `ORD-${order.id}`,
+            route: order.quote ? 
+              `${order.quote.pickupCity || 'Unknown'}, ${order.quote.pickupState || ''} → ${order.quote.deliveryCity || 'Unknown'}, ${order.quote.deliveryState || ''}` :
+              `Pickup → Delivery`,
+            vehicle: order.quote?.vehicles?.[0] ? 
+              `${order.quote.vehicles[0].year || ''} ${order.quote.vehicles[0].make || ''} ${order.quote.vehicles[0].model || ''}`.trim() :
+              order.vehicle ? `${order.vehicle.year || ''} ${order.vehicle.make || ''} ${order.vehicle.model || ''}`.trim() : 
+              "Vehicle Info N/A",
+            status: order.status === 'dispatched' ? 'pickup_scheduled' : 'in_transit', // Map status to expected format
+            pickupDate: order.estimated_pickup_date || new Date().toISOString().split('T')[0],
+            deliveryDate: order.estimated_delivery_date || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            eta: order.status === 'in_transit' ? order.estimated_delivery_date : undefined,
+            customer: order.customer ? 
+              `${order.customer.first_name || ''} ${order.customer.last_name || ''}`.trim() || order.customer.company || 'Customer' :
+              'Customer Name',
           }))
+          
           setActiveLoads(transformedLoads)
+        } catch (loadError) {
+          console.error('Failed to load active orders for carrier:', loadError)
+          // Fallback to original API call if the new approach fails
+          const loadsResponse = await CarrierAPI.getCarrierActiveLoads(carrierId, { 
+            status: 'dispatched,in_transit', // Try to filter by status
+            limit: 20 
+          })
+          if (loadsResponse.success) {
+            const transformedLoads = loadsResponse.loads.map((load: any) => ({
+              id: load.id.toString(),
+              orderId: load.order_id || load.orderId || `ORD-${load.id}`,
+              route: load.route || `${load.pickup_city || "Unknown"} → ${load.delivery_city || "Unknown"}`,
+              vehicle: load.vehicle || load.vehicle_info || "Vehicle Info N/A",
+              status: load.status === 'dispatched' ? 'pickup_scheduled' : 'in_transit',
+              pickupDate: load.pickup_date || load.pickupDate || new Date().toISOString().split('T')[0],
+              deliveryDate: load.delivery_date || load.deliveryDate || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+              eta: load.eta || undefined,
+              customer: load.customer || load.customer_name || "Customer Name",
+            }))
+            setActiveLoads(transformedLoads)
+          } else {
+            setActiveLoads([])
+          }
         }
 
         // Load performance data
@@ -1190,54 +1247,112 @@ export default function CarrierDetailPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle>Active Loads</CardTitle>
-                    <CardDescription>Current shipments assigned to this carrier</CardDescription>
+                    <CardDescription>Orders dispatched (awaiting pickup) or in transit assigned to this carrier</CardDescription>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <Badge variant="secondary">{activeLoads.length} Active</Badge>
-                    <Badge variant="outline">{carrier.availableCapacity} Available</Badge>
+                    <Badge variant="secondary">{activeLoads.length} Active Loads</Badge>
+                    <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                      {activeLoads.filter(load => load.status === 'pickup_scheduled').length} Dispatched
+                    </Badge>
+                    <Badge variant="outline" className="bg-purple-50 text-purple-700">
+                      {activeLoads.filter(load => load.status === 'in_transit').length} In Transit
+                    </Badge>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {activeLoads.map((load) => (
-                    <div key={load.id} className="border rounded-lg p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center space-x-3">
-                          <h4 className="font-medium text-blue-600 cursor-pointer hover:text-blue-800">
-                            {load.orderId}
-                          </h4>
-                          <Badge className={getLoadStatusColor(load.status)}>
-                            {load.status.replace("_", " ").charAt(0).toUpperCase() +
-                              load.status.replace("_", " ").slice(1)}
-                          </Badge>
+                {activeLoads.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">No Active Loads</h3>
+                    <p className="text-gray-500">
+                      This carrier currently has no orders that are dispatched or in transit.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {activeLoads.map((load) => (
+                      <div key={load.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center space-x-3">
+                            <h4 
+                              className="font-medium text-blue-600 cursor-pointer hover:text-blue-800"
+                              onClick={() => router.push(`/admin/orders/${load.id}`)}
+                            >
+                              {load.orderId}
+                            </h4>
+                            <Badge className={getLoadStatusColor(load.status)}>
+                              {load.status === 'pickup_scheduled' ? 'Dispatched (Awaiting Pickup)' : 'In Transit'}
+                            </Badge>
+                            {load.status === 'in_transit' && (
+                              <Badge variant="outline" className="bg-green-50 text-green-700">
+                                Moving
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => router.push(`/admin/orders/${load.id}`)}
+                            >
+                              <Eye className="h-4 w-4 mr-2" />
+                              View Order
+                            </Button>
+                            <Button variant="outline" size="sm">
+                              <MessageSquare className="h-4 w-4 mr-2" />
+                              Contact
+                            </Button>
+                          </div>
                         </div>
-                        <Button variant="outline" size="sm">
-                          <Eye className="h-4 w-4 mr-2" />
-                          Track
-                        </Button>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                          <div>
+                            <p className="text-gray-600 font-medium">Customer</p>
+                            <p className="text-gray-900">{load.customer}</p>
+                          </div>
+                          <div>
+                            <p className="text-gray-600 font-medium">Route</p>
+                            <p className="text-gray-900">{load.route}</p>
+                          </div>
+                          <div>
+                            <p className="text-gray-600 font-medium">Vehicle</p>
+                            <p className="text-gray-900">{load.vehicle}</p>
+                          </div>
+                          <div>
+                            <p className="text-gray-600 font-medium">
+                              {load.status === "in_transit" ? "Estimated Delivery" : "Pickup Date"}
+                            </p>
+                            <p className="text-gray-900 font-medium">
+                              {load.status === "in_transit" ? 
+                                (load.eta ? new Date(load.eta).toLocaleDateString() : 'TBD') : 
+                                new Date(load.pickupDate).toLocaleDateString()
+                              }
+                            </p>
+                          </div>
+                        </div>
+                        
+                        {/* Status-specific additional info */}
+                        {load.status === 'pickup_scheduled' && (
+                          <div className="mt-3 p-2 bg-blue-50 rounded text-sm">
+                            <p className="text-blue-800">
+                              <Clock className="h-4 w-4 inline mr-1" />
+                              Ready for pickup - Carrier should schedule pickup with customer
+                            </p>
+                          </div>
+                        )}
+                        
+                        {load.status === 'in_transit' && (
+                          <div className="mt-3 p-2 bg-purple-50 rounded text-sm">
+                            <p className="text-purple-800">
+                              <Truck className="h-4 w-4 inline mr-1" />
+                              Vehicle is currently in transit to delivery location
+                            </p>
+                          </div>
+                        )}
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-gray-600">Customer</p>
-                          <p className="font-medium">{load.customer}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-600">Route</p>
-                          <p className="font-medium">{load.route}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-600">Vehicle</p>
-                          <p className="font-medium">{load.vehicle}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-600">{load.status === "in_transit" ? "ETA" : "Pickup Date"}</p>
-                          <p className="font-medium">{load.status === "in_transit" ? load.eta : load.pickupDate}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

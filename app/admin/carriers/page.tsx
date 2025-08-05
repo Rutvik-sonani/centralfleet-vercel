@@ -314,6 +314,43 @@ export default function CarriersPage() {
   const [isUsingMockData, setIsUsingMockData] = useState(false)
   const router = useRouter()
 
+  // Function to calculate active loads for carriers based on dispatched and in-transit orders
+  const calculateActiveLoadsForCarriers = async (carriersList: Carrier[]) => {
+    try {
+      // Import orders API
+      const { getAllOrders } = await import('@/lib/api/orders')
+      
+      // Fetch all dispatched and in-transit orders
+      const [dispatchedOrders, inTransitOrders] = await Promise.all([
+        getAllOrders({ status: 'dispatched', limit: 1000 }),
+        getAllOrders({ status: 'in_transit', limit: 1000 })
+      ])
+      
+      // Combine all active orders
+      const allActiveOrders = [...dispatchedOrders.orders, ...inTransitOrders.orders]
+      
+      // Calculate active loads for each carrier
+      const carriersWithActiveLoads = carriersList.map(carrier => {
+        // Count orders assigned to this carrier
+        const carrierActiveLoads = allActiveOrders.filter(order => 
+          order.carrier_name === carrier.name || 
+          (order.carrier_name && order.carrier_name.toLowerCase().includes(carrier.name.toLowerCase()))
+        ).length
+        
+        return {
+          ...carrier,
+          active_loads: carrierActiveLoads
+        }
+      })
+      
+      return carriersWithActiveLoads
+    } catch (error) {
+      console.error('Error calculating active loads:', error)
+      // Return carriers with existing active_loads if calculation fails
+      return carriersList
+    }
+  }
+
   // Load carriers data
   useEffect(() => {
     const loadCarriers = async () => {
@@ -324,7 +361,9 @@ export default function CarriersPage() {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL
         if (!apiUrl) {
           console.warn('NEXT_PUBLIC_API_URL not configured, using mock data')
-          setCarriers(carriersData)
+          // Calculate active loads for mock data
+          const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
+          setCarriers(carriersWithActiveLoads)
           setIsUsingMockData(true)
           return
         }
@@ -334,18 +373,22 @@ export default function CarriersPage() {
         const response = await CarrierAPI.getCarriers()
         
         if (response.success) {
-          setCarriers(response.carriers)
+          // Calculate real active loads for each carrier
+          const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(response.carriers)
+          setCarriers(carriersWithActiveLoads)
         } else {
           console.error('API returned error:', response.error)
-          // Fallback to mock data
-          setCarriers(carriersData)
+          // Fallback to mock data with calculated active loads
+          const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
+          setCarriers(carriersWithActiveLoads)
           setIsUsingMockData(true)
         }
       } catch (error) {
         console.error('Error loading carriers:', error)
         console.warn('Falling back to mock data due to API error')
-        // Fallback to mock data
-        setCarriers(carriersData)
+        // Fallback to mock data with calculated active loads
+        const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
+        setCarriers(carriersWithActiveLoads)
         setIsUsingMockData(true)
       } finally {
         setIsLoading(false)
@@ -560,7 +603,9 @@ export default function CarriersPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-green-600 mb-1">Active Carriers</p>
-                  <p className="text-3xl font-bold text-green-900">4</p>
+                  <p className="text-3xl font-bold text-green-900">
+                    {carriers.filter(carrier => carrier.status === 'active').length}
+                  </p>
                   <p className="text-sm text-green-600 mt-1">Available now</p>
                 </div>
                 <div className="h-12 w-12 bg-green-200 rounded-lg flex items-center justify-center">
@@ -575,8 +620,10 @@ export default function CarriersPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-purple-600 mb-1">Active Loads</p>
-                  <p className="text-3xl font-bold text-purple-900">11</p>
-                  <p className="text-sm text-purple-600 mt-1">In progress</p>
+                  <p className="text-3xl font-bold text-purple-900">
+                    {carriers.reduce((total, carrier) => total + (carrier.active_loads || 0), 0)}
+                  </p>
+                  <p className="text-sm text-purple-600 mt-1">Dispatched & In Transit</p>
                 </div>
                 <div className="h-12 w-12 bg-purple-200 rounded-lg flex items-center justify-center">
                   <Package className="h-6 w-6 text-purple-700" />
@@ -622,11 +669,11 @@ export default function CarriersPage() {
             {/* Status Tabs */}
             <div className="flex flex-wrap gap-2 mb-6">
               {[
-                { key: "all", label: "All", count: 4, icon: Truck },
-                { key: "active", label: "Active", count: 4, icon: CheckCircle },
-                { key: "inactive", label: "Inactive", count: 0, icon: Clock },
-                { key: "pending", label: "Pending", count: 0, icon: AlertTriangle },
-                { key: "suspended", label: "Suspended", count: 0, icon: X },
+                { key: "all", label: "All", count: carriers.length, icon: Truck },
+                { key: "active", label: "Active", count: carriers.filter(c => c.status === 'active').length, icon: CheckCircle },
+                { key: "inactive", label: "Inactive", count: carriers.filter(c => c.status === 'inactive').length, icon: Clock },
+                { key: "pending", label: "Pending", count: carriers.filter(c => c.status === 'pending').length, icon: AlertTriangle },
+                { key: "suspended", label: "Suspended", count: carriers.filter(c => c.status === 'suspended').length, icon: X },
               ].map((tab) => {
                 const Icon = tab.icon
                 return (
