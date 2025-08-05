@@ -34,6 +34,7 @@ import {
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { CarrierAPI } from "@/lib/api/carriers"
+import { getAllOrders } from "@/lib/api/orders"
 
 interface Contact {
   id: string
@@ -134,6 +135,7 @@ export default function CarrierDetailPage() {
   const [statusForm, setStatusForm] = useState<any>({})
   const [newEquipment, setNewEquipment] = useState("")
   const [newArea, setNewArea] = useState("") // Declare the setNewArea variable
+  const [avgResponseTime, setAvgResponseTime] = useState<string>('2.1hrs')
 
   const router = useRouter()
 
@@ -350,8 +352,153 @@ export default function CarrierDetailPage() {
     const loadCarrierData = async () => {
       setLoading(true)
       try {
+        // Load all data in parallel for better performance
+        const [carrierResponse, ordersResponse, quotesResponse] = await Promise.all([
+          CarrierAPI.getCarrierAdmin(carrierId),
+          getAllOrders({ limit: 500 }), // Get more orders for accurate calculations
+          CarrierAPI.getCarrierQuotes(carrierId, { limit: 100 }) // Get more quotes for better avg calculation
+        ])
+
+        // Calculate metrics from real data
+        let calculatedMetrics = {
+          totalShipments: 0,
+          onTimeRate: 95, // Default for new carriers
+          activeLoads: 0,
+          avgResponseTime: '2.1hrs'
+        }
+
+        // Calculate metrics from orders data
+        if (ordersResponse.orders && ordersResponse.orders.length > 0) {
+          // Find orders for this carrier by matching carrier name or ID
+          const carrierOrders = ordersResponse.orders.filter(order => {
+            const carrierName = carrierResponse.carrier?.name?.toLowerCase() || carrierId.toLowerCase()
+            return (
+              order.carrier_name?.toLowerCase().includes(carrierName) ||
+              order.carrier_name?.toLowerCase() === carrierId.toLowerCase() ||
+              order.id.toString().includes(carrierId) ||
+              order.order_id?.includes(carrierId)
+            )
+          })
+          
+          // Total completed shipments - include confirmed orders as completed
+          const completedStatuses = ['delivered', 'completed', 'confirmed']
+          const completedOrders = carrierOrders.filter(order => 
+            completedStatuses.includes(order.status.toLowerCase())
+          )
+          calculatedMetrics.totalShipments = completedOrders.length
+          
+          // On-Time Rate calculation
+          const ordersWithDates = completedOrders.filter(order => 
+            order.actual_delivery_date && order.estimated_delivery_date
+          )
+          
+          if (ordersWithDates.length > 0) {
+            const onTimeDeliveries = ordersWithDates.filter(order => {
+              try {
+                const actualDate = new Date(order.actual_delivery_date!)
+                const estimatedDate = new Date(order.estimated_delivery_date!)
+                return actualDate <= estimatedDate
+              } catch {
+                return false // Skip invalid dates
+              }
+            })
+            calculatedMetrics.onTimeRate = Math.round((onTimeDeliveries.length / ordersWithDates.length) * 100)
+          }
+          
+          // Active Loads calculation
+          const activeStatuses = ['dispatched', 'pickup_scheduled', 'in_transit']
+          const activeOrders = carrierOrders.filter(order => 
+            activeStatuses.includes(order.status.toLowerCase())
+          )
+          calculatedMetrics.activeLoads = activeOrders.length
+        }
+
+        // Calculate Average Response Time from quotes
+        if (quotesResponse.success && quotesResponse.quotes?.length > 0) {
+          // Look for actual response time values that are already calculated
+          const quotesWithResponseTime = quotesResponse.quotes.filter((quote: any) => {
+            return quote.responseTime !== undefined || quote.response_time !== undefined
+          })
+          
+          if (quotesWithResponseTime.length > 0) {
+            let validResponseTimes: number[] = []
+            
+            quotesWithResponseTime.forEach((quote: any) => {
+              const responseTime = quote.responseTime || quote.response_time
+              if (typeof responseTime === 'number' && responseTime > 0 && responseTime <= 720) {
+                validResponseTimes.push(responseTime)
+              } else if (typeof responseTime === 'string') {
+                // Try to extract number from string like "12.7 hours"
+                const match = responseTime.match(/(\d+\.?\d*)/);
+                if (match) {
+                  const numericTime = parseFloat(match[1])
+                  if (numericTime > 0 && numericTime <= 720) {
+                    validResponseTimes.push(numericTime)
+                  }
+                }
+              }
+            })
+            
+            if (validResponseTimes.length > 0) {
+              const avgResponseTimeHours = validResponseTimes.reduce((sum, time) => sum + time, 0) / validResponseTimes.length
+              calculatedMetrics.avgResponseTime = `${avgResponseTimeHours.toFixed(1)}hrs`
+            }
+          }
+          
+          // Fallback: Try multiple field combinations for timestamps
+          if (calculatedMetrics.avgResponseTime === '2.1hrs') {
+            const quotesWithTiming = quotesResponse.quotes.filter((quote: any) => {
+              const hasValidTiming = (
+                (quote.created_at && quote.updated_at) ||
+                (quote.request_date && quote.response_date) ||
+                (quote.requestedAt && quote.respondedAt)
+              )
+              return hasValidTiming
+            })
+          
+            if (quotesWithTiming.length > 0) {
+              let validResponseTimes: number[] = []
+              
+              quotesWithTiming.forEach((quote: any) => {
+                try {
+                  let responseTimeHours = 0
+                  
+                  // Try different timestamp field combinations
+                  if (quote.created_at && quote.updated_at) {
+                    const createdAt = new Date(quote.created_at)
+                    const updatedAt = new Date(quote.updated_at)
+                    responseTimeHours = (updatedAt.getTime() - createdAt.getTime()) / (1000 * 60 * 60)
+                  } else if (quote.request_date && quote.response_date) {
+                    const requestDate = new Date(quote.request_date)
+                    const responseDate = new Date(quote.response_date)
+                    responseTimeHours = (responseDate.getTime() - requestDate.getTime()) / (1000 * 60 * 60)
+                  } else if (quote.requestedAt && quote.respondedAt) {
+                    const requestedAt = new Date(quote.requestedAt)
+                    const respondedAt = new Date(quote.respondedAt)
+                    responseTimeHours = (respondedAt.getTime() - requestedAt.getTime()) / (1000 * 60 * 60)
+                  }
+                  
+                  // Only include reasonable response times (0.1 to 720 hours = 30 days max)
+                  if (responseTimeHours >= 0.1 && responseTimeHours <= 720) {
+                    validResponseTimes.push(responseTimeHours)
+                  }
+                } catch (error) {
+                  // Skip invalid timestamps
+                }
+              })
+              
+              if (validResponseTimes.length > 0) {
+                const avgResponseTimeHours = validResponseTimes.reduce((sum, time) => sum + time, 0) / validResponseTimes.length
+                calculatedMetrics.avgResponseTime = `${avgResponseTimeHours.toFixed(1)}hrs`
+              }
+            }
+          }
+        }
+
+        // Store calculated response time for the metric card
+        setAvgResponseTime(calculatedMetrics.avgResponseTime)
+
         // Load carrier basic info
-        const carrierResponse = await CarrierAPI.getCarrierAdmin(carrierId)
         if (carrierResponse.success) {
           // Transform the API response to match our UI interface
           const apiCarrier = carrierResponse.carrier
@@ -363,8 +510,8 @@ export default function CarrierDetailPage() {
             status: apiCarrier.status || "active",
             businessType: apiCarrier.businessType || apiCarrier.business_type,
             rating: apiCarrier.rating || 4.8,
-            totalShipments: apiCarrier.totalShipments || apiCarrier.total_loads || 1247,
-            onTimeRate: apiCarrier.onTimeRate || apiCarrier.on_time_rate || 96.5,
+            totalShipments: calculatedMetrics.totalShipments,
+            onTimeRate: calculatedMetrics.onTimeRate,
             damageRate: apiCarrier.damageRate || apiCarrier.damage_claim_rate || 0.2,
             contactPerson: apiCarrier.contactName || apiCarrier.contact_name || "John Smith",
             phone: apiCarrier.contactPhone || apiCarrier.contact_phone || "(555) 123-4567",
@@ -377,8 +524,8 @@ export default function CarrierDetailPage() {
             ratePerMile: apiCarrier.ratePerMile || apiCarrier.rate_per_mile || 1.85,
             lastActive: apiCarrier.lastActive || apiCarrier.last_active || new Date().toISOString(),
             joinedDate: apiCarrier.joinedDate || apiCarrier.joined_date || apiCarrier.created_at || "2022-03-15",
-            activeLoads: apiCarrier.activeLoads || apiCarrier.active_loads || 8,
-            availableCapacity: apiCarrier.availableCapacity || apiCarrier.available_capacity || 12,
+            activeLoads: calculatedMetrics.activeLoads,
+            availableCapacity: Math.max((apiCarrier.available_capacity || 12) - calculatedMetrics.activeLoads, 0),
             contacts: apiCarrier.contacts || [
               {
                 id: "1",
@@ -393,9 +540,8 @@ export default function CarrierDetailPage() {
           setCarrier(transformedCarrier)
         }
 
-        // Load quote history
-        const quotesResponse = await CarrierAPI.getCarrierQuotes(carrierId, { limit: 10 })
-        if (quotesResponse.success) {
+        // Transform quote history (quotesResponse already loaded in parallel above)
+        if (quotesResponse.success && quotesResponse.quotes) {
           const transformedQuotes = quotesResponse.quotes.map((quote: any) => ({
             id: quote.id.toString(),
             quoteId: quote.quote_id || quote.quoteId || `QT-${quote.id}`,
@@ -416,36 +562,26 @@ export default function CarrierDetailPage() {
           setQuoteHistory(transformedQuotes)
         }
 
-        // Load active loads - fetch orders with 'dispatched' or 'in_transit' status assigned to this carrier
-        try {
-          // First get carrier info to use carrier name for filtering orders
-          const carrierName = carrierResponse.carrier?.name || transformedCarrier.name
-          
-          // Import orders API to fetch orders assigned to this carrier
-          const { getAllOrders } = await import('@/lib/api/orders')
-          
-          // Fetch orders with dispatched and in_transit statuses for this carrier
-          const dispatchedOrders = await getAllOrders({
-            status: 'dispatched',
-            search: carrierName, // Filter by carrier name
-            limit: 50
+        // Transform active loads from the orders data we already loaded
+        if (ordersResponse.orders && ordersResponse.orders.length > 0) {
+          const carrierName = carrierResponse.carrier?.name?.toLowerCase() || carrierId.toLowerCase()
+          const carrierOrders = ordersResponse.orders.filter(order => {
+            return (
+              order.carrier_name?.toLowerCase().includes(carrierName) ||
+              order.carrier_name?.toLowerCase() === carrierId.toLowerCase() ||
+              order.id.toString().includes(carrierId) ||
+              order.order_id?.includes(carrierId)
+            )
           })
           
-          const inTransitOrders = await getAllOrders({
-            status: 'in_transit', 
-            search: carrierName, // Filter by carrier name
-            limit: 50
-          })
-          
-          // Combine and filter orders that actually belong to this carrier
-          const allActiveOrders = [...dispatchedOrders.orders, ...inTransitOrders.orders]
-          const carrierOrders = allActiveOrders.filter(order => 
-            order.carrier_name === carrierName || 
-            (order.carrier_name && order.carrier_name.toLowerCase().includes(carrierName.toLowerCase()))
+          // Filter for active orders only
+          const activeStatuses = ['dispatched', 'pickup_scheduled', 'in_transit']
+          const activeOrders = carrierOrders.filter(order => 
+            activeStatuses.includes(order.status.toLowerCase())
           )
           
           // Transform orders to match ActiveLoad interface
-          const transformedLoads = carrierOrders.map((order: any) => ({
+          const transformedLoads = activeOrders.map((order: any) => ({
             id: order.id.toString(),
             orderId: order.order_id || order.orderId || `ORD-${order.id}`,
             route: order.quote ? 
@@ -455,7 +591,7 @@ export default function CarrierDetailPage() {
               `${order.quote.vehicles[0].year || ''} ${order.quote.vehicles[0].make || ''} ${order.quote.vehicles[0].model || ''}`.trim() :
               order.vehicle ? `${order.vehicle.year || ''} ${order.vehicle.make || ''} ${order.vehicle.model || ''}`.trim() : 
               "Vehicle Info N/A",
-            status: order.status === 'dispatched' ? 'pickup_scheduled' : 'in_transit', // Map status to expected format
+            status: order.status === 'dispatched' ? 'pickup_scheduled' : order.status.toLowerCase() as 'pickup_scheduled' | 'in_transit' | 'delivered',
             pickupDate: order.estimated_pickup_date || new Date().toISOString().split('T')[0],
             deliveryDate: order.estimated_delivery_date || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
             eta: order.status === 'in_transit' ? order.estimated_delivery_date : undefined,
@@ -465,27 +601,31 @@ export default function CarrierDetailPage() {
           }))
           
           setActiveLoads(transformedLoads)
-        } catch (loadError) {
-          console.error('Failed to load active orders for carrier:', loadError)
-          // Fallback to original API call if the new approach fails
-          const loadsResponse = await CarrierAPI.getCarrierActiveLoads(carrierId, { 
-            status: 'dispatched,in_transit', // Try to filter by status
-            limit: 20 
-          })
-          if (loadsResponse.success) {
-            const transformedLoads = loadsResponse.loads.map((load: any) => ({
-              id: load.id.toString(),
-              orderId: load.order_id || load.orderId || `ORD-${load.id}`,
-              route: load.route || `${load.pickup_city || "Unknown"} → ${load.delivery_city || "Unknown"}`,
-              vehicle: load.vehicle || load.vehicle_info || "Vehicle Info N/A",
-              status: load.status === 'dispatched' ? 'pickup_scheduled' : 'in_transit',
-              pickupDate: load.pickup_date || load.pickupDate || new Date().toISOString().split('T')[0],
-              deliveryDate: load.delivery_date || load.deliveryDate || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-              eta: load.eta || undefined,
-              customer: load.customer || load.customer_name || "Customer Name",
-            }))
-            setActiveLoads(transformedLoads)
-          } else {
+        } else {
+          // Fallback to carrier API if no orders data
+          try {
+            const loadsResponse = await CarrierAPI.getCarrierActiveLoads(carrierId, { 
+              status: 'dispatched,in_transit',
+              limit: 20 
+            })
+            if (loadsResponse.success) {
+              const transformedLoads = loadsResponse.loads.map((load: any) => ({
+                id: load.id.toString(),
+                orderId: load.order_id || load.orderId || `ORD-${load.id}`,
+                route: load.route || `${load.pickup_city || "Unknown"} → ${load.delivery_city || "Unknown"}`,
+                vehicle: load.vehicle || load.vehicle_info || "Vehicle Info N/A",
+                status: load.status === 'dispatched' ? 'pickup_scheduled' : 'in_transit',
+                pickupDate: load.pickup_date || load.pickupDate || new Date().toISOString().split('T')[0],
+                deliveryDate: load.delivery_date || load.deliveryDate || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                eta: load.eta || undefined,
+                customer: load.customer || load.customer_name || "Customer Name",
+              }))
+              setActiveLoads(transformedLoads)
+            } else {
+              setActiveLoads([])
+            }
+          } catch (error) {
+            console.error('Failed to load active loads:', error)
             setActiveLoads([])
           }
         }
@@ -771,7 +911,7 @@ export default function CarrierDetailPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Avg Response</p>
-                  <p className="text-2xl font-bold text-orange-600">2.1hrs</p>
+                  <p className="text-2xl font-bold text-orange-600">{avgResponseTime}</p>
                   <p className="text-xs text-gray-500 mt-1">Target: 4hrs</p>
                 </div>
                 <Clock className="h-8 w-8 text-orange-600" />
