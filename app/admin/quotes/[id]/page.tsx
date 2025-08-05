@@ -3816,15 +3816,25 @@ export default function AdminQuoteDetailsPage() {
                                 }
 
                                 // Helper function to format response time
-                                const formatResponseTime = (minutes: number) => {
-                                  if(!minutes) return "N/A";
-
-                                  const hours = Math.floor(minutes / 60)
-                                  const mins = minutes % 60
-                                  if (hours > 0) {
-                                    return `${hours}.${Math.round(mins / 6)} hours`
+                                const formatResponseTime = (responseTime: any) => {
+                                  if (!responseTime || responseTime === 'N/A') return "N/A"
+                                  
+                                  // If it's already formatted as a string (e.g., "50.8hrs"), return as is
+                                  if (typeof responseTime === 'string') {
+                                    return responseTime
                                   }
-                                  return `${minutes} min`
+                                  
+                                  // Legacy handling for raw numbers (assumed to be in minutes)
+                                  if (typeof responseTime === 'number') {
+                                    const hours = Math.floor(responseTime / 60)
+                                    const mins = responseTime % 60
+                                    if (hours > 0) {
+                                      return `${hours}.${Math.round(mins / 6)}hrs`
+                                    }
+                                    return `${responseTime} min`
+                                  }
+                                  
+                                  return "N/A"
                                 }
 
                                 // Helper function to get request status color
