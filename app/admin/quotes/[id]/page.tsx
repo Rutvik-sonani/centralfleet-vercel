@@ -1973,18 +1973,18 @@ export default function AdminQuoteDetailsPage() {
             variant: "decline" as const,
             icon: AlertCircle,
           },
-          {
-            label: "Follow Up",
-            action: "follow_up",
-            variant: "secondary" as const,
-            icon: MessageCircle,
-          },
-          {
-            label: "Extend Validity",
-            action: "extend_validity",
-            variant: "secondary" as const,
-            icon: Calendar,
-          },
+          // {
+          //   label: "Follow Up",
+          //   action: "follow_up",
+          //   variant: "secondary" as const,
+          //   icon: MessageCircle,
+          // },
+          // {
+          //   label: "Extend Validity",
+          //   action: "extend_validity",
+          //   variant: "secondary" as const,
+          //   icon: Calendar,
+          // },
         ]
       default:
         return []
@@ -3370,7 +3370,7 @@ export default function AdminQuoteDetailsPage() {
                       {/* Status-specific content */}
                       {quote.status === "new_request" && (
                         <div className="pt-4 border-t">
-                          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+                          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
                               <Clock className="h-4 w-4 text-blue-600" />
                               <span className="text-sm font-medium text-blue-900">Ready to Begin</span>
@@ -3379,21 +3379,13 @@ export default function AdminQuoteDetailsPage() {
                               Set customer price and valid until date to send quote to customer.
                             </p>
                           </div>
-                          {quote.pricing && (
-                            <Button
-                              className="w-full bg-blue-600 hover:bg-blue-700"
-                              onClick={handleSendQuoteToCustomer}
-                            >
-                              <Send className="h-4 w-4 mr-2" />
-                              Send Quote to Customer
-                            </Button>
-                          )}
+                          
                         </div>
                       )}
 
                       {quote.status === "sourcing_rates" && (
                         <div className="pt-4 border-t">
-                          <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-4">
+                          <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
                               <Clock className="h-4 w-4 text-orange-600" />
                               <span className="text-sm font-medium text-orange-900">Sourcing in Progress</span>
@@ -3402,15 +3394,7 @@ export default function AdminQuoteDetailsPage() {
                               Carrier cost will auto-update as quotes are received.
                             </p>
                           </div>
-                          {quote.pricing && (
-                            <Button
-                              className="w-full bg-blue-600 hover:bg-blue-700"
-                              onClick={handleSendQuoteToCustomer}
-                            >
-                              <Send className="h-4 w-4 mr-2" />
-                              Send Quote to Customer
-                            </Button>
-                          )}
+                          
                         </div>
                       )}
 
@@ -3418,7 +3402,7 @@ export default function AdminQuoteDetailsPage() {
                         <div className="pt-4 border-t">
                           {quote.pricing?.totalPrice && (!quote.carrierCost || !quote.selectedCarrierQuoteId) ? (
                             // Manual Quote Warning
-                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 mb-4">
+                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
                               <div className="flex items-center gap-2 mb-2">
                                 <AlertCircle className="h-4 w-4 text-orange-600" />
                                 <span className="text-sm font-medium text-orange-900">
@@ -3431,7 +3415,7 @@ export default function AdminQuoteDetailsPage() {
                             </div>
                           ) : (
                             // Normal Ready for Review
-                            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-4">
+                            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
                               <div className="flex items-center gap-2 mb-2">
                                 <CheckCircle className="h-4 w-4 text-purple-600" />
                                 <span className="text-sm font-medium text-purple-900">Ready for Review</span>
@@ -3439,16 +3423,13 @@ export default function AdminQuoteDetailsPage() {
                               <p className="text-sm text-purple-700">Quote prepared and ready to send to customer.</p>
                             </div>
                           )}
-                          <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={handleSendQuoteToCustomer}>
-                            <Send className="h-4 w-4 mr-2" />
-                            Send to Customer
-                          </Button>
+                          
                         </div>
                       )}
 
                       {quote.status === "sent_to_customer" && (
                         <div className="pt-4 border-t">
-                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
                               <Clock className="h-4 w-4 text-yellow-600" />
                               <span className="text-sm font-medium text-yellow-900">Awaiting Customer Response</span>
@@ -3456,23 +3437,6 @@ export default function AdminQuoteDetailsPage() {
                             <p className="text-sm text-yellow-700">
                               Quote sent to customer. Waiting for acceptance or decline.
                             </p>
-                          </div>
-                          <div className="space-y-2">
-                            <Button
-                              className="w-full bg-green-600 hover:bg-green-700"
-                              onClick={() => setShowAcceptQuoteModal(true)}
-                            >
-                              <CheckCircle className="h-4 w-4 mr-2" />
-                              Accept (Admin Override)
-                            </Button>
-                            <Button
-                              variant="outline"
-                              className="w-full border-red-300 text-red-700 hover:bg-red-50 bg-transparent"
-                              onClick={() => setShowDeclineQuoteModal(true)}
-                            >
-                              <AlertCircle className="h-4 w-4 mr-2" />
-                              Decline (Admin Override)
-                            </Button>
                           </div>
                         </div>
                       )}
@@ -3505,7 +3469,7 @@ export default function AdminQuoteDetailsPage() {
 
                       {quote.status === "quote_rejected" && (
                         <div className="pt-4 border-t">
-                          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+                          <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
                               <AlertCircle className="h-4 w-4 text-red-600" />
                               <span className="text-sm font-medium text-red-900">Quote Declined</span>
@@ -3818,10 +3782,15 @@ export default function AdminQuoteDetailsPage() {
                                 // Helper function to format response time
                                 const formatResponseTime = (responseTime: any) => {
                                   if (!responseTime || responseTime === 'N/A') return "N/A"
+
                                   
                                   // If it's already formatted as a string (e.g., "50.8hrs"), return as is
-                                  if (typeof responseTime === 'string') {
+                                  if (typeof responseTime === 'string' && !responseTime.includes('hrs') ) {
                                     return responseTime
+                                  }
+
+                                  if(responseTime.includes('hrs')) {
+                                    responseTime = Number(responseTime.replace('hrs', '')) * 60 || 'N/A'
                                   }
                                   
                                   // Legacy handling for raw numbers (assumed to be in minutes)
@@ -3831,7 +3800,7 @@ export default function AdminQuoteDetailsPage() {
                                     if (hours > 0) {
                                       return `${hours}.${Math.round(mins / 6)}hrs`
                                     }
-                                    return `${responseTime} min`
+                                    return `${responseTime}mins`
                                   }
                                   
                                   return "N/A"
@@ -3900,14 +3869,14 @@ export default function AdminQuoteDetailsPage() {
                                             style={{ width: `${Math.min(carrier.performanceScore || 0, 100)}%` }}
                                           />
                                         </div>
-                                        <span className="text-sm text-gray-900">{carrier.performanceScore || 'N/A'}%</span>
+                                        <span className="text-sm text-gray-900">{carrier.performanceScore || 0}%</span>
                                       </div>
                                       <p className="text-xs text-gray-500">{carrier.totalLoads || 0} loads</p>
                                     </td>
                                     <td className="py-3 px-4">
                                       <p className="text-sm text-gray-900">
                                         {carrier.avgResponseTime && carrier.avgResponseTime !== 'N/A' 
-                                          ? carrier.avgResponseTime
+                                          ? formatResponseTime(carrier.avgResponseTime)
                                           : 'N/A'
                                         }
                                       </p>
@@ -4050,13 +4019,18 @@ export default function AdminQuoteDetailsPage() {
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2">
                                   <h3 className="font-semibold text-gray-900">{quote.carrier.name}</h3>
-                                  {isFastest && !isCheapest && (
-                                    <Badge className="bg-orange-100 text-orange-800 text-xs font-medium px-2 py-1">
+                                  {isSelected && (
+                                    <Badge className="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-gray-600 text-white text-xs px-2 py-0">
+                                      SELECTED
+                                    </Badge>
+                                  )}
+                                  {isFastest && (
+                                    <Badge className="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-orange-600 text-white text-xs px-2 py-0">
                                       FASTEST
                                     </Badge>
                                   )}
                                   {isCheapest && (
-                                    <Badge className="bg-green-100 text-green-800 text-xs font-medium px-2 py-1">
+                                    <Badge className="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-green-600 text-white text-xs px-2 py-0">
                                       CHEAPEST
                                     </Badge>
                                   )}
