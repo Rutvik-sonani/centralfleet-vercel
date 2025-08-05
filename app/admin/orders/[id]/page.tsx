@@ -454,20 +454,7 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
       carrierQuotes: adminOrder.quote.carrierQuotes
     } : undefined,
-    internalNotes: adminOrder.admin_notes ? [{
-      id: '1',
-      author: 'Admin User',
-      content: adminOrder.admin_notes,
-      timestamp: new Date(adminOrder.updated_at).toLocaleString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      }),
-      type: 'note' as const,
-    }] : [],
+    internalNotes: adminOrder.internalNotes || [],
   }
 }
 
@@ -848,22 +835,36 @@ export default function AdminOrderDetailsPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'update_notes',
-          admin_notes: adminOrder.admin_notes ? `${adminOrder.admin_notes}\n\n${newNote.trim()}` : newNote.trim()
+          action: 'add_note',
+          content: newNote.trim(),
+          author_id: 1, // TODO: Get from auth context
+          author_name: 'Admin User' // TODO: Get from auth context
         })
       })
 
       const result = await response.json()
-      if (result.success && result.order) {
-        setAdminOrder(result.order)
-        const enhancedOrder = convertToEnhancedOrder(result)
-        setOrder(enhancedOrder)
+      if (result.success && result.note) {
+        // Add the new note to the existing notes list
+        if (order.internalNotes) {
+          setOrder({
+            ...order,
+            internalNotes: [result.note, ...order.internalNotes]
+          })
+        } else {
+          setOrder({
+            ...order,
+            internalNotes: [result.note]
+          })
+        }
+        
         setNewNote("")
         
         toast({
           title: "Success",
           description: "Note added successfully!",
         })
+      } else {
+        throw new Error(result.error || 'Failed to add note')
       }
     } catch (error) {
       console.error('Failed to add note:', error)

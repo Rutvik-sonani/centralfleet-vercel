@@ -1,6 +1,7 @@
 import { prisma } from '../prisma'
 import { Prisma } from '@prisma/client'
 import { Order } from '../orders'
+import { logStatusChange } from './order-notes'
 
 export interface AdminOrderFilters {
   status?: string
@@ -243,9 +244,22 @@ export async function updateOrderStatus(
     actual_pickup_date?: string
     estimated_delivery_date?: string
     actual_delivery_date?: string
-  }
+  },
+  authorId?: number,
+  authorName?: string
 ): Promise<Order | null> {
   try {
+    // Get current order to log the status change
+    const currentOrder = await prisma.order.findUnique({
+      where: { id: orderId }
+    })
+
+    if (!currentOrder) {
+      return null
+    }
+
+    const oldStatus = currentOrder.status.toLowerCase()
+    
     const updateData: Prisma.OrderUpdateInput = {
       status: status.toUpperCase() as any
     }
@@ -338,6 +352,16 @@ export async function updateOrderStatus(
       console.log(`✅ Notification created for order ${updatedOrder.orderId} status: ${status}`)
     } catch (notifError) {
       console.error('Error creating order status notification:', notifError)
+    }
+
+    // Log the status change activity
+    if (oldStatus !== status) {
+      try {
+        await logStatusChange(orderId, oldStatus, status, authorId, authorName)
+        console.log(`✅ Status change logged for order ${updatedOrder.orderId}: ${oldStatus} → ${status}`)
+      } catch (logError) {
+        console.error('Error logging status change:', logError)
+      }
     }
     
     const transformed = transformOrder(updatedOrder)

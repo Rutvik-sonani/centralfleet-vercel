@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateOrderStatus, updateOrderCarrier, deleteOrder } from '@/lib/admin/orders'
 import { getOrderById } from '@/lib/orders'
+import { getOrderNotes } from '@/lib/admin/order-notes'
+import { prisma } from '@/lib/prisma'
 
 export async function GET(
   request: NextRequest,
@@ -24,10 +26,16 @@ export async function GET(
         { status: 404 }
       )
     }
+
+    // Get order notes
+    const notes = await getOrderNotes(orderId)
     
     return NextResponse.json({
       success: true,
-      order
+      order: {
+        ...order,
+        internalNotes: notes
+      }
     })
   } catch (error) {
     console.error('Admin get order error:', error)
@@ -53,11 +61,54 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, carrier_data, tracking_data } = data
+    const { action, status, carrier_data, tracking_data, content, author_id, author_name } = data
     
     let updatedOrder = null
     
-    if (action === 'update_status') {
+    if (action === 'add_note') {
+      if (!content || !content.trim()) {
+        return NextResponse.json(
+          { error: 'Note content is required' },
+          { status: 400 }
+        )
+      }
+
+      // Create note directly with Prisma
+      const note = await prisma.orderNote.create({
+        data: {
+          orderId,
+          content: content.trim(),
+          type: 'MANUAL',
+          authorId: author_id,
+          authorName: author_name || 'Admin',
+          isInternal: true
+        }
+      })
+
+      // Transform note for frontend
+      const transformedNote = {
+        id: note.id,
+        content: note.content,
+        type: note.type,
+        authorName: note.authorName,
+        timestamp: note.createdAt.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long', 
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        }),
+        author: note.authorName,
+        createdAt: note.createdAt.toISOString()
+      }
+      
+      return NextResponse.json({
+        success: true,
+        note: transformedNote,
+        message: 'Note added successfully'
+      })
+    } else if (action === 'update_status') {
       if (!status) {
         return NextResponse.json(
           { error: 'Status is required' },
@@ -73,7 +124,7 @@ export async function PATCH(
         )
       }
       
-      updatedOrder = await updateOrderStatus(orderId, status, tracking_data)
+      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name)
     } else if (action === 'update_carrier') {
       if (!carrier_data || !carrier_data.carrier_name) {
         return NextResponse.json(
@@ -104,8 +155,12 @@ export async function PATCH(
     })
   } catch (error) {
     console.error('Admin update order error:', error)
+    console.error('Error details:', {
+      message: error.message,
+      stack: error.stack
+    })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: 'Internal server error', details: error.message },
       { status: 500 }
     )
   }

@@ -27,6 +27,7 @@ model User {
   invoices      Invoice[]
   attachments   QuoteAttachment[]
   notifications Notification[]
+  orderNotes    OrderNote[]
   sentCarrierRequests     CarrierQuoteRequest[] @relation("RequestSentBy")
   actionedCarrierRequests CarrierQuoteRequest[] @relation("RequestLastActionBy")
   reviewedCarrierQuotes   CarrierQuote[]       @relation("QuoteReviewedBy")
@@ -166,6 +167,7 @@ model Order {
   user                    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                 QuoteVehicle? @relation(fields: [vehicleId], references: [id])
   invoices                Invoice[]
+  notes                   OrderNote[]
 
   @@index([quoteId])
   @@index([userId])
@@ -753,4 +755,54 @@ model CarrierQuote {
   @@index([assignedToQuote, assignmentPriority])
   @@index([assignedAt])
   @@map("carrier_quotes")
+}
+
+// ===============================
+// ORDER NOTES AND ACTIVITY LOG
+// ===============================
+
+model OrderNote {
+  id          String      @id @default(cuid()) @db.VarChar(30)
+  orderId     Int         @map("order_id")
+  
+  // Note Content
+  content     String      @db.Text
+  type        NoteType    @default(MANUAL)
+  
+  // Author Information
+  authorId    Int?        @map("author_id") // null for system notes
+  authorName  String      @map("author_name") @db.VarChar(255) // e.g., "Maria Rodriguez" or "System"
+  
+  // System Activity Details (for activity logs)
+  activityType String?    @map("activity_type") @db.VarChar(50) // e.g., "status_change", "dispatch", "order_creation"
+  oldValue     String?    @map("old_value") @db.VarChar(255) // previous status/value
+  newValue     String?    @map("new_value") @db.VarChar(255) // new status/value
+  
+  // Metadata
+  isInternal   Boolean    @map("is_internal") @default(true) // internal vs customer-visible
+  priority     String?    @db.VarChar(20) // low, medium, high
+  
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  order        Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  author       User?      @relation(fields: [authorId], references: [id])
+
+  @@index([orderId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([authorId])
+  @@map("order_notes")
+}
+
+enum NoteType {
+  MANUAL           @map("note")
+  STATUS_CHANGE    @map("status_change")
+  DISPATCH         @map("dispatch")
+  ORDER_CREATION   @map("order_creation")
+  CUSTOMER_CALL    @map("customer_call")
+  PICKUP_COMPLETE  @map("pickup_complete")
+  DELIVERY_COMPLETE @map("delivery_complete")
+  SYSTEM_UPDATE    @map("system_update")
 }
