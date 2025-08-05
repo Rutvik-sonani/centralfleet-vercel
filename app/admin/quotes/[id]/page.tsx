@@ -3906,8 +3906,8 @@ export default function AdminQuoteDetailsPage() {
                                     </td>
                                     <td className="py-3 px-4">
                                       <p className="text-sm text-gray-900">
-                                        {carrier.avgResponseTime > 0 
-                                          ? formatResponseTime(carrier.avgResponseTime)
+                                        {carrier.avgResponseTime && carrier.avgResponseTime !== 'N/A' 
+                                          ? carrier.avgResponseTime
                                           : 'N/A'
                                         }
                                       </p>
