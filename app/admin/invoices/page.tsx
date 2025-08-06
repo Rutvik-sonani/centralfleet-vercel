@@ -27,6 +27,7 @@ import {
   Eye,
   Mail,
   Plus,
+  Calendar,
 } from "lucide-react"
 import { 
   getAllInvoices, 
@@ -49,9 +50,28 @@ const getStatusColor = (status: string) => {
     case "processing":
       return "bg-blue-100 text-blue-800"
     case "cancelled":
+    case "refunded":
       return "bg-gray-100 text-gray-800"
     default:
       return "bg-gray-100 text-gray-800"
+  }
+}
+
+const getStatusIcon = (status: string) => {
+  switch (status) {
+    case "paid":
+      return <CheckCircle className="h-3 w-3" />
+    case "unpaid":
+      return <Clock className="h-3 w-3" />
+    case "overdue":
+      return <AlertTriangle className="h-3 w-3" />
+    case "processing":
+      return <Clock className="h-3 w-3" />
+    case "cancelled":
+    case "refunded":
+      return <FileText className="h-3 w-3" />
+    default:
+      return <FileText className="h-3 w-3" />
   }
 }
 
@@ -82,6 +102,8 @@ export default function AdminInvoicesPage() {
   // Filter state
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
+  const [customerFilter, setCustomerFilter] = useState("all")
+  const [dateRangeFilter, setDateRangeFilter] = useState("all")
   const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
     from: undefined,
     to: undefined,
@@ -100,6 +122,76 @@ export default function AdminInvoicesPage() {
   const [isBulkActionLoading, setIsBulkActionLoading] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [isMarkingOverdue, setIsMarkingOverdue] = useState(false)
+
+  // Enhanced filtering with customer and date range filters
+  const filteredInvoices = useMemo(() => {
+    let filtered = invoices
+
+    // Apply search filter (enhanced to include VIN and vehicle info)
+    if (searchTerm.trim()) {
+      const searchLower = searchTerm.toLowerCase()
+      filtered = filtered.filter((invoice) => {
+        const customerName = invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''
+        const vehicleInfo = invoice.order?.vehicle 
+          ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}`
+          : ''
+        const vinLast6 = invoice.order?.vehicle?.vin?.slice(-6) || ''
+        
+        const searchableText = [
+          invoice.invoice_id,
+          invoice.order?.order_id || '',
+          customerName,
+          invoice.customer?.email || '',
+          vehicleInfo,
+          vinLast6,
+        ].join(" ").toLowerCase()
+
+        return searchableText.includes(searchLower)
+      })
+    }
+
+    // Apply customer filter
+    if (customerFilter !== "all") {
+      filtered = filtered.filter((invoice) => {
+        const customerName = invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''
+        return customerName === customerFilter
+      })
+    }
+
+    // Apply date range filter
+    if (dateRangeFilter !== "all") {
+      const now = new Date()
+      const filterDate = new Date()
+
+      switch (dateRangeFilter) {
+        case "last_30_days":
+          filterDate.setDate(now.getDate() - 30)
+          break
+        case "last_90_days":
+          filterDate.setDate(now.getDate() - 90)
+          break
+        case "this_year":
+          filterDate.setFullYear(now.getFullYear(), 0, 1)
+          break
+      }
+
+      if (dateRangeFilter !== "all") {
+        filtered = filtered.filter((invoice) => new Date(invoice.issue_date) >= filterDate)
+      }
+    }
+
+    return filtered
+  }, [invoices, searchTerm, customerFilter, dateRangeFilter])
+
+  // Get unique customers for filter dropdown
+  const uniqueCustomers = useMemo(() => {
+    const customers = invoices
+      .filter(invoice => invoice.customer)
+      .map(invoice => `${invoice.customer!.first_name} ${invoice.customer!.last_name}`)
+      .filter((name, index, arr) => arr.indexOf(name) === index)
+      .sort()
+    return customers
+  }, [invoices])
 
   // Load data
   const loadData = async () => {
@@ -136,6 +228,14 @@ export default function AdminInvoicesPage() {
     loadData()
   }, [currentPage, statusFilter, searchTerm, dateRange])
 
+  const clearFilters = () => {
+    setSearchTerm("")
+    setStatusFilter("all")
+    setCustomerFilter("all")
+    setDateRangeFilter("all")
+    setDateRange({ from: undefined, to: undefined })
+  }
+
   // Selection handlers
   const handleSelectInvoice = (invoiceId: number, checked: boolean) => {
     const newSelected = new Set(selectedInvoices)
@@ -157,7 +257,7 @@ export default function AdminInvoicesPage() {
     setIsSelectAll(checked)
   }
 
-  // Bulk actions
+  // Enhanced bulk actions
   const handleBulkStatusUpdate = async (status: string) => {
     if (selectedInvoices.size === 0) return
     
@@ -178,6 +278,27 @@ export default function AdminInvoicesPage() {
       alert('Failed to update invoices')
     } finally {
       setIsBulkActionLoading(false)
+    }
+  }
+
+  const handleBulkAction = (action: string) => {
+    if (selectedInvoices.size === 0) {
+      alert("Please select invoices first")
+      return
+    }
+    
+    switch (action) {
+      case "send_reminder":
+        alert(`Sending payment reminders for ${selectedInvoices.size} invoices`)
+        break
+      case "mark_paid":
+        handleBulkStatusUpdate("paid")
+        break
+      case "export":
+        handleExport()
+        break
+      default:
+        alert(`Bulk action: ${action} for ${selectedInvoices.size} invoices`)
     }
   }
 
@@ -236,47 +357,41 @@ export default function AdminInvoicesPage() {
     }
   }
 
-  // Status tabs
+  // Enhanced status tabs
   const statusTabs = [
-    { key: "all", label: "All", count: stats?.total_invoices || 0, icon: FileText },
-    { key: "unpaid", label: "Unpaid", count: stats?.unpaid_invoices || 0, icon: Clock },
-    { key: "paid", label: "Paid", count: stats?.paid_invoices || 0, icon: CheckCircle },
-    { key: "overdue", label: "Overdue", count: stats?.overdue_invoices || 0, icon: AlertTriangle },
-    { key: "processing", label: "Processing", count: stats?.processing_invoices || 0, icon: CreditCard },
-    { key: "cancelled", label: "Cancelled", count: stats?.cancelled_invoices || 0, icon: X },
+    { key: "all", label: "All", count: filteredInvoices.length, icon: FileText },
+    { key: "unpaid", label: "Unpaid", count: filteredInvoices.filter(i => i.status === "unpaid").length, icon: Clock },
+    { key: "paid", label: "Paid", count: filteredInvoices.filter(i => i.status === "paid").length, icon: CheckCircle },
+    { key: "overdue", label: "Overdue", count: filteredInvoices.filter(i => i.status === "overdue").length, icon: AlertTriangle },
+    { key: "processing", label: "Processing", count: filteredInvoices.filter(i => i.status === "processing").length, icon: CreditCard },
+    { key: "cancelled", label: "Cancelled", count: filteredInvoices.filter(i => i.status === "cancelled").length, icon: X },
   ]
 
-  // Summary stats
-  const summaryStats = [
-    {
-      title: "Total Revenue",
-      value: formatCurrency(stats?.total_revenue || 0),
-      icon: DollarSign,
-      color: "text-green-600",
-      bgColor: "bg-green-50",
-    },
-    {
-      title: "Unpaid Amount",
-      value: formatCurrency(stats?.unpaid_amount || 0),
-      icon: AlertTriangle,
-      color: "text-red-600",
-      bgColor: "bg-red-50",
-    },
-    {
-      title: "This Month Revenue",
-      value: formatCurrency(stats?.this_month_revenue || 0),
-      icon: CheckCircle,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50",
-    },
-    {
-      title: "Collection Rate",
-      value: `${stats?.collection_rate || 0}%`,
-      icon: CheckCircle,
-      color: "text-green-600",
-      bgColor: "bg-green-50",
-    },
-  ]
+  // Enhanced summary stats
+  const totalOutstanding = invoices
+    .filter((i) => i.status === "unpaid" || i.status === "overdue")
+    .reduce((sum, i) => sum + i.total_amount, 0)
+
+  const overdueInvoices = invoices.filter((i) => i.status === "overdue")
+  const overdueAmount = overdueInvoices.reduce((sum, i) => sum + i.total_amount, 0)
+
+  const paidThisMonth = invoices
+    .filter(
+      (i) =>
+        i.status === "paid" && 
+        i.paid_date && 
+        new Date(i.paid_date).getMonth() === new Date().getMonth() &&
+        new Date(i.paid_date).getFullYear() === new Date().getFullYear()
+    )
+    .reduce((sum, i) => sum + i.total_amount, 0)
+
+  const paidThisMonthCount = invoices.filter(
+    (i) =>
+      i.status === "paid" && 
+      i.paid_date && 
+      new Date(i.paid_date).getMonth() === new Date().getMonth() &&
+      new Date(i.paid_date).getFullYear() === new Date().getFullYear()
+  ).length
 
   const totalPages = Math.ceil(totalCount / pageSize)
 
@@ -298,17 +413,18 @@ export default function AdminInvoicesPage() {
   return (
     <AdminLayout currentPage="invoices">
       <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        {/* Enhanced Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Invoice Management</h1>
-            <p className="text-gray-600 mt-1">Manage and track all customer invoices</p>
+            <h1 className="text-2xl font-bold text-gray-900">Finance & Invoicing</h1>
+            <p className="text-gray-600 mt-1">Manage invoices, payments, and financial operations</p>
           </div>
-          <div className="flex gap-3 mt-4 sm:mt-0">
+          <div className="flex space-x-3">
             <Button 
               onClick={handleMarkOverdue} 
               variant="outline"
               disabled={isMarkingOverdue}
+              className="bg-transparent"
             >
               {isMarkingOverdue && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Mark Overdue
@@ -317,38 +433,72 @@ export default function AdminInvoicesPage() {
               onClick={handleExport} 
               variant="outline"
               disabled={isExporting}
+              className="bg-transparent"
             >
               {isExporting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-              Export
+              Export Report
+            </Button>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Invoice
             </Button>
           </div>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {summaryStats.map((stat) => {
-            const Icon = stat.icon
-            return (
-              <Card key={stat.title} className="card">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">{stat.title}</p>
-                      <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                    </div>
-                    <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                      <Icon className={`h-6 w-6 ${stat.color}`} />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
+        {/* Enhanced Summary Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Card className="card">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Total Outstanding</p>
+                  <p className="text-2xl font-bold text-gray-900">{formatCurrency(totalOutstanding)}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {invoices.filter((i) => i.status === "unpaid" || i.status === "overdue").length} invoices
+                  </p>
+                </div>
+                <div className="h-12 w-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                  <DollarSign className="h-6 w-6 text-orange-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Overdue Invoices</p>
+                  <p className="text-2xl font-bold text-gray-900">{overdueInvoices.length}</p>
+                  <p className="text-xs text-gray-500 mt-1">{formatCurrency(overdueAmount)}</p>
+                </div>
+                <div className="h-12 w-12 bg-red-100 rounded-lg flex items-center justify-center">
+                  <AlertTriangle className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="card">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Paid This Month</p>
+                  <p className="text-2xl font-bold text-gray-900">{formatCurrency(paidThisMonth)}</p>
+                  <p className="text-xs text-gray-500 mt-1">{paidThisMonthCount} invoices</p>
+                </div>
+                <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <CheckCircle className="h-6 w-6 text-green-600" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        {/* Status Tabs */}
+        {/* Enhanced Filters */}
         <Card className="card">
           <CardContent className="p-6">
+            {/* Status Tabs */}
             <div className="flex flex-wrap gap-2 mb-4">
               {statusTabs.map((tab) => {
                 const Icon = tab.icon
@@ -360,8 +510,8 @@ export default function AdminInvoicesPage() {
                     onClick={() => setStatusFilter(tab.key)}
                     className={`flex items-center space-x-2 ${
                       statusFilter === tab.key
-                        ? "bg-blue-100 text-blue-700 border-blue-200"
-                        : "bg-white text-gray-600 border-gray-200"
+                        ? "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100"
+                        : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -374,93 +524,120 @@ export default function AdminInvoicesPage() {
               })}
             </div>
 
-            {/* Search and Filters */}
-            <div className="flex flex-col sm:flex-row gap-4">
+            {/* Enhanced Search and Filters */}
+            <div className="flex flex-col lg:flex-row gap-4">
               <div className="flex-1">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Search by invoice ID, order ID, customer name, email..."
+                    placeholder="Search by invoice number, order ID, customer, or VIN..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10"
+                    className="pl-10 pr-10"
                   />
+                  {searchTerm && (
+                    <button
+                      onClick={() => setSearchTerm("")}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               </div>
+
               <div className="flex gap-2">
-                <DatePicker
-                  selected={dateRange.from}
-                  onSelect={(date) => setDateRange(prev => ({ ...prev, from: date }))}
-                  placeholderText="Start Date"
-                />
-                <DatePicker
-                  selected={dateRange.to}
-                  onSelect={(date) => setDateRange(prev => ({ ...prev, to: date }))}
-                  placeholderText="End Date"
-                />
+                <select
+                  value={customerFilter}
+                  onChange={(e) => setCustomerFilter(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                >
+                  <option value="all">All Customers</option>
+                  {uniqueCustomers.map((customer) => (
+                    <option key={customer} value={customer}>
+                      {customer}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={dateRangeFilter}
+                  onChange={(e) => setDateRangeFilter(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                >
+                  <option value="all">All Time</option>
+                  <option value="last_30_days">Last 30 Days</option>
+                  <option value="last_90_days">Last 90 Days</option>
+                  <option value="this_year">This Year</option>
+                </select>
+
+                {(searchTerm || statusFilter !== "all" || customerFilter !== "all" || dateRangeFilter !== "all") && (
+                  <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
+                    <X className="h-4 w-4 mr-2" />
+                    Clear Filters
+                  </Button>
+                )}
               </div>
             </div>
+
+            {/* Filter Summary */}
+            {(searchTerm || statusFilter !== "all" || customerFilter !== "all" || dateRangeFilter !== "all") && (
+              <div className="mt-3 text-sm text-gray-600">
+                Showing {filteredInvoices.length} of {invoices.length} invoices
+                {searchTerm && ` matching "${searchTerm}"`}
+                {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                {customerFilter !== "all" && ` for "${customerFilter}"`}
+                {dateRangeFilter !== "all" && ` from "${dateRangeFilter.replace("_", " ")}"`}
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        {/* Bulk Actions */}
+        {/* Enhanced Bulk Actions */}
         {selectedInvoices.size > 0 && (
-          <Card className="card border-blue-200 bg-blue-50">
+          <Card className="card bg-blue-50 border-blue-200">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center space-x-4">
                   <span className="text-sm font-medium text-blue-900">
-                    {selectedInvoices.size} invoice{selectedInvoices.size !== 1 ? 's' : ''} selected
+                    {selectedInvoices.size} invoice{selectedInvoices.size !== 1 ? "s" : ""} selected
                   </span>
-                  <div className="flex gap-2">
-                    <Button 
-                      size="sm" 
-                      onClick={() => handleBulkStatusUpdate('paid')}
-                      disabled={isBulkActionLoading}
-                    >
-                      Mark as Paid
-                    </Button>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => handleBulkStatusUpdate('processing')}
-                      disabled={isBulkActionLoading}
-                    >
-                      Mark as Processing
-                    </Button>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => handleBulkStatusUpdate('cancelled')}
-                      disabled={isBulkActionLoading}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
                 </div>
-                <Button 
-                  size="sm" 
-                  variant="ghost" 
-                  onClick={() => {
-                    setSelectedInvoices(new Set())
-                    setIsSelectAll(false)
-                  }}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+                <div className="flex space-x-2">
+                  <Button size="sm" variant="outline" onClick={() => handleBulkAction("send_reminder")}>
+                    Send Reminder
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => handleBulkAction("mark_paid")}>
+                    Mark as Paid
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => handleBulkAction("export")}>
+                    Export Selected
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    onClick={() => {
+                      setSelectedInvoices(new Set())
+                      setIsSelectAll(false)
+                    }}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
         )}
 
-        {/* Invoices Table */}
+        {/* Enhanced Invoices Table */}
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Invoices ({totalCount})</span>
-              <div className="text-sm text-gray-500">
-                Page {currentPage} of {totalPages}
-              </div>
+              <span>Invoices ({filteredInvoices.length})</span>
+              <Button variant="outline" size="sm">
+                <Filter className="h-4 w-4 mr-2" />
+                More Filters
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -477,132 +654,193 @@ export default function AdminInvoicesPage() {
             {!error && (
               <div className="overflow-x-auto">
                 <table className="w-full">
-                  <thead className="bg-gray-50 border-b">
+                  <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
-                      <th className="text-left py-3 px-6 w-12">
-                        <Checkbox
-                          checked={isSelectAll}
-                          onCheckedChange={handleSelectAll}
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <input
+                          type="checkbox"
+                          checked={selectedInvoices.size === filteredInvoices.length && filteredInvoices.length > 0}
+                          onChange={(e) => handleSelectAll(e.target.checked)}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
-                        Invoice
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Invoice Details
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Order ID
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Customer
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
-                        Order
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Vehicle
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Amount
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Due Date
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
-                        Status
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Payment Status
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase">
-                        Actions
+                      <th className="relative py-3 px-6">
+                        <span className="sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
+                  <tbody className="bg-white divide-y divide-gray-200">
                     {isLoading ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center">
+                        <td colSpan={9} className="py-12 text-center">
                           <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto" />
                           <p className="text-gray-600 mt-2">Loading invoices...</p>
                         </td>
                       </tr>
-                    ) : invoices.length === 0 ? (
+                    ) : filteredInvoices.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center">
-                          <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <td colSpan={9} className="py-12 text-center">
+                          <div className="text-gray-400 mb-4">
+                            <FileText className="h-12 w-12 mx-auto" />
+                          </div>
                           <h3 className="text-lg font-medium text-gray-900 mb-2">No invoices found</h3>
-                          <p className="text-gray-500">
-                            {searchTerm || statusFilter !== 'all' || dateRange.from || dateRange.to
+                          <p className="text-gray-500 mb-4">
+                            {searchTerm || statusFilter !== "all" || customerFilter !== "all" || dateRangeFilter !== "all"
                               ? "Try adjusting your search or filter criteria."
-                              : "Invoices will appear here once orders are completed."}
+                              : "Invoices will appear here as they are generated."}
                           </p>
+                          {searchTerm || statusFilter !== "all" || customerFilter !== "all" || dateRangeFilter !== "all" ? (
+                            <Button variant="outline" onClick={clearFilters}>
+                              <X className="h-4 w-4 mr-2" />
+                              Clear Filters
+                            </Button>
+                          ) : (
+                            <Button className="bg-blue-600 hover:bg-blue-700 text-white">
+                              <Plus className="h-4 w-4 mr-2" />
+                              Create Invoice
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     ) : (
-                      invoices.map((invoice) => (
-                        <tr key={invoice.id} className="hover:bg-gray-50">
-                          <td className="py-4 px-6">
-                            <Checkbox
+                      filteredInvoices.map((invoice) => (
+                        <tr
+                          key={invoice.id}
+                          className={`hover:bg-gray-50 h-16 ${selectedInvoices.has(invoice.id) ? "bg-blue-50" : ""}`}
+                        >
+                          <td className="py-3 px-6">
+                            <input
+                              type="checkbox"
                               checked={selectedInvoices.has(invoice.id)}
-                              onCheckedChange={(checked) => handleSelectInvoice(invoice.id, !!checked)}
+                              onChange={(e) => handleSelectInvoice(invoice.id, e.target.checked)}
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                           </td>
-                          <td className="py-4 px-6">
-                            <div>
-                              <p 
-                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <p
+                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
                                 onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
                               >
                                 {invoice.invoice_id}
                               </p>
-                              <p className="text-xs text-gray-500">
+                              <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                <Calendar className="h-3 w-3 mr-1" />
                                 Issued: {formatDate(invoice.issue_date)}
-                              </p>
+                              </div>
+                              <p className="text-xs text-gray-500 leading-tight">Terms: {invoice.terms || 'Net 30'}</p>
                             </div>
                           </td>
-                          <td className="py-4 px-6">
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">
-                                {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
-                              </p>
-                              <p className="text-xs text-gray-500">{invoice.customer?.email || 'N/A'}</p>
-                              <p className="text-xs text-gray-500">{invoice.customer?.company || 'N/A'}</p>
-                            </div>
-                          </td>
-                          <td className="py-4 px-6">
-                            <p 
-                              className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
+                          <td className="py-3 px-6">
+                            <p
+                              className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]"
                               onClick={() => router.push(`/admin/orders/${invoice.order?.order_id}`)}
                             >
                               {invoice.order?.order_id || 'N/A'}
                             </p>
                           </td>
-                          <td className="py-4 px-6">
-                            <p className="text-sm font-medium text-gray-900">
-                              {formatCurrency(invoice.total_amount)}
-                            </p>
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
+                              </p>
+                            </div>
                           </td>
-                          <td className="py-4 px-6">
-                            <div>
-                              <p className="text-sm text-gray-900">{formatDate(invoice.due_date)}</p>
-                              {invoice.status === 'overdue' && (
-                                <p className="text-xs text-red-600 flex items-center mt-1">
-                                  <AlertTriangle className="h-3 w-3 mr-1" />
-                                  Overdue
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                {invoice.order?.vehicle 
+                                  ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}`
+                                  : 'N/A'
+                                }
+                              </p>
+                              {invoice.order?.vehicle?.vin && (
+                                <p className="text-xs text-gray-500 leading-tight">
+                                  VIN: ...{invoice.order.vehicle.vin.slice(-6)}
                                 </p>
                               )}
                             </div>
                           </td>
-                          <td className="py-4 px-6">
-                            <Badge className={`${getStatusColor(invoice.status)}`}>
-                              {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                            </Badge>
+                          <td className="py-3 px-6">
+                            <p className="text-sm font-medium text-gray-900 leading-tight">
+                              {formatCurrency(invoice.total_amount)}
+                            </p>
                           </td>
-                          <td className="py-4 px-6">
-                            <div className="flex items-center space-x-2">
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <p
+                                className={`text-sm leading-tight ${
+                                  invoice.status === "overdue" ? "text-red-600 font-medium" : "text-gray-900"
+                                }`}
+                              >
+                                {formatDate(invoice.due_date)}
+                              </p>
+                              {invoice.status === 'overdue' && (
+                                <p className="text-xs text-red-500 leading-tight">Overdue</p>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <Badge
+                                className={`status-badge ${getStatusColor(invoice.status)} text-xs px-2 py-1 whitespace-nowrap flex items-center space-x-1`}
+                              >
+                                {getStatusIcon(invoice.status)}
+                                <span>
+                                  {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                                </span>
+                              </Badge>
+                              {invoice.paid_date && (
+                                <p className="text-xs text-gray-500 leading-tight">Paid: {formatDate(invoice.paid_date)}</p>
+                              )}
+                              {invoice.payment_method && (
+                                <p className="text-xs text-gray-500 leading-tight">{invoice.payment_method}</p>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-6">
+                            <div className="flex items-center space-x-1">
                               <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
                                 onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
+                                title="View Details"
+                                className="h-8 px-3 text-xs"
                               >
-                                <Eye className="h-4 w-4" />
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
                               </Button>
                               <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                onClick={() => alert(`Email invoice ${invoice.invoice_id}`)}
+                                title="Download PDF"
+                                className="h-8 px-3 text-xs bg-transparent"
                               >
-                                <Mail className="h-4 w-4" />
+                                <Download className="h-3 w-3" />
+                              </Button>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </div>
                           </td>

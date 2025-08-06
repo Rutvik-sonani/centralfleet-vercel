@@ -32,7 +32,7 @@ import {
   Save,
   X,
 } from "lucide-react"
-import DashboardLayout from "@/components/layout/dashboard-layout"
+import DashboardLayout from "@/components/layout/admin-layout"
 import { CarrierAPI } from "@/lib/api/carriers"
 import { getAllOrders } from "@/lib/api/orders"
 

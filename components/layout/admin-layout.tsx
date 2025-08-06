@@ -79,9 +79,9 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
     },
     {
       name: "Finance",
-      href: "/admin/finance",
+      href: "/admin/invoices",
       icon: CreditCard,
-      id: "finance",
+      id: "invoices",
       count: 8,
     },
     {
