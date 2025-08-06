@@ -148,6 +148,14 @@ export default function AdminInvoiceDetailsPage() {
     notes: ''
   })
 
+  // Tax rates form for customizable GST/PST
+  const [taxRatesForm, setTaxRatesForm] = useState({
+    gst_rate: 5, // Default GST rate
+    pst_rate: 3, // Default PST rate
+    gst_amount: 0,
+    pst_amount: 0
+  })
+
   const [customerInfoForm, setCustomerInfoForm] = useState({
     first_name: '',
     last_name: '',
@@ -166,6 +174,7 @@ export default function AdminInvoiceDetailsPage() {
   const [lineItemsForm, setLineItemsForm] = useState([{
     id: 0,
     description: '',
+    details: '',
     quantity: 1,
     unit_price: 0,
     total_price: 0
@@ -218,6 +227,19 @@ export default function AdminInvoiceDetailsPage() {
             notes: invoiceData.notes || ''
           })
 
+          // Initialize tax rates form from database values or defaults
+          const gstRate = (invoiceData as any).gst_rate || 5
+          const pstRate = (invoiceData as any).pst_rate || 3
+          const gstAmount = (invoiceData as any).gst_amount || (invoiceData.tax_amount * 0.625)
+          const pstAmount = (invoiceData as any).pst_amount || (invoiceData.tax_amount * 0.375)
+          
+          setTaxRatesForm({
+            gst_rate: gstRate,
+            pst_rate: pstRate,
+            gst_amount: gstAmount,
+            pst_amount: pstAmount
+          })
+
           setCustomerInfoForm({
             first_name: invoiceData.customer?.first_name || '',
             last_name: invoiceData.customer?.last_name || '',
@@ -237,6 +259,7 @@ export default function AdminInvoiceDetailsPage() {
             setLineItemsForm(invoiceData.lineItems.map(item => ({
               id: item.id,
               description: item.description,
+              details: `Details for ${item.description}`,
               quantity: item.quantity,
               unit_price: item.unit_price,
               total_price: item.total_price
@@ -246,6 +269,7 @@ export default function AdminInvoiceDetailsPage() {
             setLineItemsForm([{
               id: 0,
               description: 'Vehicle Transport Service',
+              details: `${invoiceData.order?.vehicle?.year || 'Vehicle'} ${invoiceData.order?.vehicle?.make || ''} ${invoiceData.order?.vehicle?.model || ''} - Transport Service`,
               quantity: 1,
               unit_price: invoiceData.subtotal,
               total_price: invoiceData.subtotal
@@ -440,26 +464,43 @@ export default function AdminInvoiceDetailsPage() {
           break
           
         case 'services':
-          // Recalculate totals based on line items
+          // Recalculate totals based on line items and tax rates
           const updatedLineItems = lineItemsForm.map(item => ({
             ...item,
             total_price: item.quantity * item.unit_price
           }))
           const newSubtotal = updatedLineItems.reduce((sum, item) => sum + item.total_price, 0)
-          const newTaxAmount = newSubtotal * (invoice.tax_rate / 100)
+          
+          // Calculate tax amounts based on custom rates
+          const gstAmount = newSubtotal * (taxRatesForm.gst_rate / 100)
+          const pstAmount = newSubtotal * (taxRatesForm.pst_rate / 100)
+          const newTaxAmount = gstAmount + pstAmount
+          const newTotalTaxRate = taxRatesForm.gst_rate + taxRatesForm.pst_rate
           const newTotal = newSubtotal + newTaxAmount
           
           // Update line items first
           updatedInvoice = await updateLineItems(invoiceId, updatedLineItems)
           
-          // Then update totals
+          // Then update totals with new tax calculations
           if (updatedInvoice) {
             updatedInvoice = await updateInvoiceDetails(invoiceId, {
               subtotal: newSubtotal,
+              tax_rate: newTotalTaxRate,
               tax_amount: newTaxAmount,
+              gst_rate: taxRatesForm.gst_rate,
+              gst_amount: gstAmount,
+              pst_rate: taxRatesForm.pst_rate,
+              pst_amount: pstAmount,
               total_amount: newTotal
             })
           }
+          
+          // Update local tax form state
+          setTaxRatesForm(prev => ({
+            ...prev,
+            gst_amount: gstAmount,
+            pst_amount: pstAmount
+          }))
           break
           
         case 'terms':
@@ -1022,10 +1063,14 @@ export default function AdminInvoiceDetailsPage() {
                                     className="text-sm" 
                                   />
                                   <Input 
-                                    value={`Details for ${lineItemsForm[index]?.description || item.description}`} 
-                                    placeholder="Details" 
+                                    value={lineItemsForm[index]?.details || `Details for ${item.description}`} 
+                                    onChange={(e) => {
+                                      const updatedItems = [...lineItemsForm]
+                                      updatedItems[index] = { ...updatedItems[index], details: e.target.value }
+                                      setLineItemsForm(updatedItems)
+                                    }}
+                                    placeholder="Item details" 
                                     className="text-xs"
-                                    readOnly 
                                   />
                                 </div>
                               ) : (
@@ -1043,12 +1088,22 @@ export default function AdminInvoiceDetailsPage() {
                                   onChange={(e) => {
                                     const updatedItems = [...lineItemsForm]
                                     const quantity = parseInt(e.target.value) || 1
+                                    const unitPrice = updatedItems[index]?.unit_price || item.unit_price
                                     updatedItems[index] = { 
                                       ...updatedItems[index], 
                                       quantity,
-                                      total_price: quantity * updatedItems[index].unit_price
+                                      unit_price: unitPrice,
+                                      total_price: quantity * unitPrice
                                     }
                                     setLineItemsForm(updatedItems)
+                                    
+                                    // Recalculate tax amounts
+                                    const newSubtotal = updatedItems.reduce((sum, item) => sum + item.total_price, 0)
+                                    setTaxRatesForm(prev => ({
+                                      ...prev,
+                                      gst_amount: newSubtotal * (prev.gst_rate / 100),
+                                      pst_amount: newSubtotal * (prev.pst_rate / 100)
+                                    }))
                                   }}
                                   className="w-16 text-center text-sm" 
                                 />
@@ -1064,12 +1119,22 @@ export default function AdminInvoiceDetailsPage() {
                                   onChange={(e) => {
                                     const updatedItems = [...lineItemsForm]
                                     const unitPrice = parseFloat(e.target.value) || 0
+                                    const quantity = updatedItems[index]?.quantity || item.quantity
                                     updatedItems[index] = { 
                                       ...updatedItems[index], 
                                       unit_price: unitPrice,
-                                      total_price: updatedItems[index].quantity * unitPrice
+                                      quantity: quantity,
+                                      total_price: quantity * unitPrice
                                     }
                                     setLineItemsForm(updatedItems)
+                                    
+                                    // Recalculate tax amounts
+                                    const newSubtotal = updatedItems.reduce((sum, item) => sum + item.total_price, 0)
+                                    setTaxRatesForm(prev => ({
+                                      ...prev,
+                                      gst_amount: newSubtotal * (prev.gst_rate / 100),
+                                      pst_amount: newSubtotal * (prev.pst_rate / 100)
+                                    }))
                                   }}
                                   className="w-24 text-right text-sm" 
                                 />
@@ -1078,7 +1143,24 @@ export default function AdminInvoiceDetailsPage() {
                               )}
                             </td>
                             <td className="py-3 px-3 text-right text-sm font-medium text-gray-900">
-                              {formatCurrency(item.total_price)}
+                              {editingSections.services ? (
+                                <div className="flex items-center justify-end gap-2">
+                                  <span>{formatCurrency(lineItemsForm[index]?.total_price || item.total_price)}</span>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    onClick={() => {
+                                      const updatedItems = lineItemsForm.filter((_, i) => i !== index)
+                                      setLineItemsForm(updatedItems)
+                                    }}
+                                    className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                formatCurrency(item.total_price)
+                              )}
                             </td>
                           </tr>
                         ))
@@ -1118,6 +1200,29 @@ export default function AdminInvoiceDetailsPage() {
                       )}
                     </tbody>
                   </table>
+                  
+                  {editingSections.services && (
+                    <div className="mt-4">
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => {
+                          setLineItemsForm(prev => [...prev, {
+                            id: 0,
+                            description: 'New Service',
+                            details: 'Service details',
+                            quantity: 1,
+                            unit_price: 0,
+                            total_price: 0
+                          }])
+                        }}
+                        className="bg-transparent"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Line Item
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Totals */}
@@ -1125,28 +1230,102 @@ export default function AdminInvoiceDetailsPage() {
                   <div className="space-y-2 max-w-sm ml-auto">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Subtotal:</span>
-                      {editingSections.services ? (
-                        <Input type="number" defaultValue={invoice.subtotal} className="w-24 text-right text-sm" />
-                      ) : (
-                        <span className="text-gray-900">{formatCurrency(invoice.subtotal)}</span>
-                      )}
+                      <span className="text-gray-900">
+                        {formatCurrency(editingSections.services ? 
+                          lineItemsForm.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0) : 
+                          invoice.subtotal
+                        )}
+                      </span>
                     </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">GST (5%):</span>
-                      <span className="text-gray-900">{formatCurrency(invoice.tax_amount * 0.625)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">PST (3%):</span>
-                      <span className="text-gray-900">{formatCurrency(invoice.tax_amount * 0.375)}</span>
-                    </div>
+                    
+                    {editingSections.services ? (
+                      <>
+                        <div className="flex justify-between items-center text-sm">
+                          <div className="flex items-center gap-2">
+                            <span className="text-gray-600">GST:</span>
+                            <Input
+                              type="number"
+                              value={taxRatesForm.gst_rate}
+                              onChange={(e) => {
+                                const gstRate = parseFloat(e.target.value) || 0
+                                const subtotal = lineItemsForm.reduce((sum, item) => sum + item.total_price, 0)
+                                const gstAmount = subtotal * (gstRate / 100)
+                                setTaxRatesForm(prev => ({
+                                  ...prev,
+                                  gst_rate: gstRate,
+                                  gst_amount: gstAmount
+                                }))
+                              }}
+                              className="w-16 text-center text-sm"
+                              step="0.1"
+                              min="0"
+                              max="20"
+                            />
+                            <span className="text-gray-600">%</span>
+                          </div>
+                          <span className="text-gray-900">
+                            {formatCurrency(taxRatesForm.gst_amount)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <div className="flex items-center gap-2">
+                            <span className="text-gray-600">PST:</span>
+                            <Input
+                              type="number"
+                              value={taxRatesForm.pst_rate}
+                              onChange={(e) => {
+                                const pstRate = parseFloat(e.target.value) || 0
+                                const subtotal = lineItemsForm.reduce((sum, item) => sum + item.total_price, 0)
+                                const pstAmount = subtotal * (pstRate / 100)
+                                setTaxRatesForm(prev => ({
+                                  ...prev,
+                                  pst_rate: pstRate,
+                                  pst_amount: pstAmount
+                                }))
+                              }}
+                              className="w-16 text-center text-sm"
+                              step="0.1"
+                              min="0"
+                              max="20"
+                            />
+                            <span className="text-gray-600">%</span>
+                          </div>
+                          <span className="text-gray-900">
+                            {formatCurrency(taxRatesForm.pst_amount)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">GST ({taxRatesForm.gst_rate}%):</span>
+                          <span className="text-gray-900">{formatCurrency(taxRatesForm.gst_amount)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">PST ({taxRatesForm.pst_rate}%):</span>
+                          <span className="text-gray-900">{formatCurrency(taxRatesForm.pst_amount)}</span>
+                        </div>
+                      </>
+                    )}
+                    
                     <div className="flex justify-between text-sm font-medium">
                       <span className="text-gray-600">Total Tax:</span>
-                      <span className="text-gray-900">{formatCurrency(invoice.tax_amount)}</span>
+                      <span className="text-gray-900">
+                        {formatCurrency(editingSections.services ? 
+                          taxRatesForm.gst_amount + taxRatesForm.pst_amount : 
+                          invoice.tax_amount
+                        )}
+                      </span>
                     </div>
                     <Separator />
                     <div className="flex justify-between text-lg font-semibold">
                       <span className="text-gray-900">Total:</span>
-                      <span className="text-gray-900">{formatCurrency(invoice.total_amount)}</span>
+                      <span className="text-gray-900">
+                        {formatCurrency(editingSections.services ? 
+                          lineItemsForm.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0) + taxRatesForm.gst_amount + taxRatesForm.pst_amount :
+                          invoice.total_amount
+                        )}
+                      </span>
                     </div>
                   </div>
                 </div>

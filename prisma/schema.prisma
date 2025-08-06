@@ -192,6 +192,10 @@ model Invoice {
   subtotal                Decimal       @db.Decimal(10, 2)
   taxRate                 Decimal       @map("tax_rate") @db.Decimal(5, 2)
   taxAmount               Decimal       @map("tax_amount") @db.Decimal(10, 2)
+  gstRate                 Decimal?      @map("gst_rate") @db.Decimal(5, 2)
+  gstAmount               Decimal?      @map("gst_amount") @db.Decimal(10, 2)
+  pstRate                 Decimal?      @map("pst_rate") @db.Decimal(5, 2)
+  pstAmount               Decimal?      @map("pst_amount") @db.Decimal(10, 2)
   totalAmount             Decimal       @map("total_amount") @db.Decimal(10, 2)
   
   // Payment information

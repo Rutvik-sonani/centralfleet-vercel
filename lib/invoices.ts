@@ -607,6 +607,10 @@ function transformInvoice(invoice: any): Invoice {
     subtotal: invoice.subtotal.toNumber(),
     tax_rate: invoice.taxRate.toNumber(),
     tax_amount: invoice.taxAmount.toNumber(),
+    gst_rate: invoice.gstRate?.toNumber(),
+    gst_amount: invoice.gstAmount?.toNumber(),
+    pst_rate: invoice.pstRate?.toNumber(),
+    pst_amount: invoice.pstAmount?.toNumber(),
     total_amount: invoice.totalAmount.toNumber(),
     payment_method: invoice.paymentMethod,
     payment_reference: invoice.paymentReference,
@@ -641,6 +645,10 @@ export async function updateInvoiceDetails(
     subtotal?: number
     tax_rate?: number
     tax_amount?: number
+    gst_rate?: number
+    gst_amount?: number
+    pst_rate?: number
+    pst_amount?: number
     total_amount?: number
     terms?: string
     notes?: string
@@ -663,6 +671,18 @@ export async function updateInvoiceDetails(
     }
     if (updateData.tax_amount !== undefined) {
       data.taxAmount = updateData.tax_amount
+    }
+    if (updateData.gst_rate !== undefined) {
+      data.gstRate = updateData.gst_rate
+    }
+    if (updateData.gst_amount !== undefined) {
+      data.gstAmount = updateData.gst_amount
+    }
+    if (updateData.pst_rate !== undefined) {
+      data.pstRate = updateData.pst_rate
+    }
+    if (updateData.pst_amount !== undefined) {
+      data.pstAmount = updateData.pst_amount
     }
     if (updateData.total_amount !== undefined) {
       data.totalAmount = updateData.total_amount

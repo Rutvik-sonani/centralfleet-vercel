@@ -369,6 +369,10 @@ export async function updateInvoiceDetails(
     subtotal?: number
     tax_rate?: number
     tax_amount?: number
+    gst_rate?: number
+    gst_amount?: number
+    pst_rate?: number
+    pst_amount?: number
     total_amount?: number
     terms?: string
     notes?: string
@@ -446,6 +450,7 @@ export async function updateLineItems(
   lineItems: Array<{
     id?: number
     description: string
+    details?: string
     quantity: number
     unit_price: number
     total_price: number
