@@ -358,3 +358,149 @@ export async function markOverdueInvoices(): Promise<{ success: boolean; count: 
     return { success: false, count: 0 }
   }
 }
+
+// Enhanced invoice update functions for section editing
+
+export async function updateInvoiceDetails(
+  invoiceId: string,
+  updateData: {
+    issue_date?: string
+    due_date?: string
+    subtotal?: number
+    tax_rate?: number
+    tax_amount?: number
+    total_amount?: number
+    terms?: string
+    notes?: string
+  }
+): Promise<Invoice | null> {
+  try {
+    const response = await fetch(`/api/invoices/${invoiceId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: 'update_details',
+        ...updateData
+      })
+    })
+    
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to update invoice details')
+    }
+    
+    return result.invoice
+  } catch (error) {
+    console.error('Error updating invoice details:', error)
+    return null
+  }
+}
+
+export async function updateCustomerInfo(
+  invoiceId: string,
+  customerData: {
+    first_name?: string
+    last_name?: string
+    email?: string
+    company?: string
+    billing_address?: {
+      street?: string
+      city?: string
+      province?: string
+      postal_code?: string
+      country?: string
+    }
+    phone?: string
+  }
+): Promise<Invoice | null> {
+  try {
+    const response = await fetch(`/api/invoices/${invoiceId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: 'update_customer',
+        customer_data: customerData
+      })
+    })
+    
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to update customer information')
+    }
+    
+    return result.invoice
+  } catch (error) {
+    console.error('Error updating customer information:', error)
+    return null
+  }
+}
+
+export async function updateLineItems(
+  invoiceId: string,
+  lineItems: Array<{
+    id?: number
+    description: string
+    quantity: number
+    unit_price: number
+    total_price: number
+  }>
+): Promise<Invoice | null> {
+  try {
+    const response = await fetch(`/api/invoices/${invoiceId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: 'update_line_items',
+        line_items: lineItems
+      })
+    })
+    
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to update line items')
+    }
+    
+    return result.invoice
+  } catch (error) {
+    console.error('Error updating line items:', error)
+    return null
+  }
+}
+
+export async function updateInvoiceTerms(
+  invoiceId: string,
+  terms: string[]
+): Promise<Invoice | null> {
+  try {
+    const response = await fetch(`/api/invoices/${invoiceId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        action: 'update_terms',
+        terms: terms
+      })
+    })
+    
+    const result = await response.json()
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to update terms')
+    }
+    
+    return result.invoice
+  } catch (error) {
+    console.error('Error updating terms:', error)
+    return null
+  }
+}

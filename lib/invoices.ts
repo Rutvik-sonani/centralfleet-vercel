@@ -631,6 +631,174 @@ function transformInvoice(invoice: any): Invoice {
   }
 }
 
+// Section-specific update functions for invoice editing
+
+export async function updateInvoiceDetails(
+  id: number,
+  updateData: {
+    issue_date?: string
+    due_date?: string
+    subtotal?: number
+    tax_rate?: number
+    tax_amount?: number
+    total_amount?: number
+    terms?: string
+    notes?: string
+  }
+): Promise<Invoice | null> {
+  try {
+    const data: Prisma.InvoiceUpdateInput = {}
+    
+    if (updateData.issue_date) {
+      data.issueDate = new Date(updateData.issue_date)
+    }
+    if (updateData.due_date) {
+      data.dueDate = new Date(updateData.due_date)
+    }
+    if (updateData.subtotal !== undefined) {
+      data.subtotal = updateData.subtotal
+    }
+    if (updateData.tax_rate !== undefined) {
+      data.taxRate = updateData.tax_rate
+    }
+    if (updateData.tax_amount !== undefined) {
+      data.taxAmount = updateData.tax_amount
+    }
+    if (updateData.total_amount !== undefined) {
+      data.totalAmount = updateData.total_amount
+    }
+    if (updateData.terms !== undefined) {
+      data.terms = updateData.terms
+    }
+    if (updateData.notes !== undefined) {
+      data.notes = updateData.notes
+    }
+
+    await prisma.invoice.update({
+      where: { id },
+      data
+    })
+
+    return await getInvoiceById(id)
+  } catch (error) {
+    console.error('Error updating invoice details:', error)
+    return null
+  }
+}
+
+export async function updateCustomerInfo(
+  invoiceId: number,
+  customerData: {
+    first_name?: string
+    last_name?: string
+    email?: string
+    company?: string
+    phone?: string
+  }
+): Promise<Invoice | null> {
+  try {
+    // Get invoice to find the associated user
+    const invoice = await prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      include: { user: true }
+    })
+
+    if (!invoice) {
+      console.error('Invoice not found for customer update')
+      return null
+    }
+
+    // Update user information
+    const userData: Prisma.UserUpdateInput = {}
+    
+    if (customerData.first_name !== undefined) {
+      userData.firstName = customerData.first_name
+    }
+    if (customerData.last_name !== undefined) {
+      userData.lastName = customerData.last_name
+    }
+    if (customerData.email !== undefined) {
+      userData.email = customerData.email
+    }
+    if (customerData.company !== undefined) {
+      userData.company = customerData.company
+    }
+    if (customerData.phone !== undefined) {
+      userData.phone = customerData.phone
+    }
+
+    await prisma.user.update({
+      where: { id: invoice.userId },
+      data: userData
+    })
+
+    return await getInvoiceById(invoiceId)
+  } catch (error) {
+    console.error('Error updating customer information:', error)
+    return null
+  }
+}
+
+export async function updateInvoiceLineItems(
+  invoiceId: number,
+  lineItems: Array<{
+    id?: number
+    description: string
+    details?: string
+    quantity: number
+    unit_price: number
+    total_price: number
+  }>
+): Promise<Invoice | null> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Delete existing line items
+      await tx.invoiceLineItem.deleteMany({
+        where: { invoiceId }
+      })
+
+      // Create new line items
+      for (const item of lineItems) {
+        await tx.invoiceLineItem.create({
+          data: {
+            invoiceId,
+            description: item.description,
+            details: item.details,
+            quantity: item.quantity,
+            unitPrice: item.unit_price,
+            totalPrice: item.total_price
+          }
+        })
+      }
+    })
+
+    return await getInvoiceById(invoiceId)
+  } catch (error) {
+    console.error('Error updating invoice line items:', error)
+    return null
+  }
+}
+
+export async function updateInvoiceTermsOnly(
+  invoiceId: number,
+  terms: string[]
+): Promise<Invoice | null> {
+  try {
+    // Convert array of terms to a single string
+    const termsString = terms.join('. ')
+
+    await prisma.invoice.update({
+      where: { id: invoiceId },
+      data: { terms: termsString }
+    })
+
+    return await getInvoiceById(invoiceId)
+  } catch (error) {
+    console.error('Error updating invoice terms:', error)
+    return null
+  }
+}
+
 // Helper function to transform Prisma invoice line item to legacy format
 function transformInvoiceLineItem(lineItem: any): InvoiceLineItem {
   return {

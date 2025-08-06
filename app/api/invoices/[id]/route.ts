@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getInvoiceById, getInvoiceByInvoiceId, updateInvoiceStatus } from '@/lib/invoices'
+import { 
+  getInvoiceById, 
+  getInvoiceByInvoiceId, 
+  updateInvoiceStatus,
+  updateInvoiceDetails,
+  updateCustomerInfo,
+  updateInvoiceLineItems,
+  updateInvoiceTermsOnly
+} from '@/lib/invoices'
 
 export async function GET(
   request: NextRequest,
@@ -72,6 +80,69 @@ export async function PATCH(
           { error: 'Invalid invoice ID' },
           { status: 400 }
         )
+      }
+    }
+    
+    // Handle section-specific updates
+    if (data.action) {
+      switch (data.action) {
+        case 'update_customer':
+          const updatedCustomerInvoice = await updateCustomerInfo(numericId, data.customer_data)
+          if (!updatedCustomerInvoice) {
+            return NextResponse.json(
+              { error: 'Failed to update customer information' },
+              { status: 500 }
+            )
+          }
+          return NextResponse.json({
+            success: true,
+            invoice: updatedCustomerInvoice
+          })
+        
+        case 'update_details':
+          const updatedDetailsInvoice = await updateInvoiceDetails(numericId, data)
+          if (!updatedDetailsInvoice) {
+            return NextResponse.json(
+              { error: 'Failed to update invoice details' },
+              { status: 500 }
+            )
+          }
+          return NextResponse.json({
+            success: true,
+            invoice: updatedDetailsInvoice
+          })
+        
+        case 'update_line_items':
+          const updatedLineItemsInvoice = await updateInvoiceLineItems(numericId, data.line_items)
+          if (!updatedLineItemsInvoice) {
+            return NextResponse.json(
+              { error: 'Failed to update line items' },
+              { status: 500 }
+            )
+          }
+          return NextResponse.json({
+            success: true,
+            invoice: updatedLineItemsInvoice
+          })
+        
+        case 'update_terms':
+          const updatedTermsInvoice = await updateInvoiceTermsOnly(numericId, data.terms)
+          if (!updatedTermsInvoice) {
+            return NextResponse.json(
+              { error: 'Failed to update terms' },
+              { status: 500 }
+            )
+          }
+          return NextResponse.json({
+            success: true,
+            invoice: updatedTermsInvoice
+          })
+        
+        default:
+          return NextResponse.json(
+            { error: `Unknown action: ${data.action}` },
+            { status: 400 }
+          )
       }
     }
     

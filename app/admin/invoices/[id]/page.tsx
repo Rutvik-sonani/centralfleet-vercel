@@ -1,11 +1,14 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import "@/app/globals.css"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -32,8 +35,20 @@ import {
   MessageCircle,
   Eye,
   CreditCard,
+  Trash2,
+  Send,
+  Edit,
+  Plus,
 } from "lucide-react"
-import { getInvoiceById, updateInvoiceStatus, Invoice } from "@/lib/api/invoices"
+import { 
+  getInvoiceById, 
+  updateInvoiceStatus, 
+  updateInvoiceDetails,
+  updateCustomerInfo,
+  updateLineItems,
+  updateInvoiceTerms,
+  Invoice 
+} from "@/lib/api/invoices"
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -86,6 +101,83 @@ export default function AdminInvoiceDetailsPage() {
   })
   const [isSaving, setIsSaving] = useState(false)
 
+  // Modal states
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+  const [isVoidModalOpen, setIsVoidModalOpen] = useState(false)
+  const [isReminderModalOpen, setIsReminderModalOpen] = useState(false)
+
+  // Section editing states
+  const [editingSections, setEditingSections] = useState({
+    customer: false,
+    company: false,
+    payment: false,
+    invoiceDetails: false,
+    services: false,
+    terms: false,
+    invoiceSummary: false,
+    paymentStatus: false
+  })
+
+  // Modal form states
+  const [paymentForm, setPaymentForm] = useState({
+    amount: '',
+    method: '',
+    reference: '',
+    date: new Date().toISOString().split('T')[0]
+  })
+
+  const [voidForm, setVoidForm] = useState({
+    reason: '',
+    notes: ''
+  })
+
+  const [reminderForm, setReminderForm] = useState({
+    message: '',
+    email: ''
+  })
+
+  // Form states for section editing
+  const [invoiceDetailsForm, setInvoiceDetailsForm] = useState({
+    issue_date: '',
+    due_date: '',
+    subtotal: 0,
+    tax_rate: 0,
+    tax_amount: 0,
+    total_amount: 0,
+    terms: '',
+    notes: ''
+  })
+
+  const [customerInfoForm, setCustomerInfoForm] = useState({
+    first_name: '',
+    last_name: '',
+    email: '',
+    company: '',
+    phone: '',
+    billing_address: {
+      street: '',
+      city: '',
+      province: '',
+      postal_code: '',
+      country: ''
+    }
+  })
+
+  const [lineItemsForm, setLineItemsForm] = useState([{
+    id: 0,
+    description: '',
+    quantity: 1,
+    unit_price: 0,
+    total_price: 0
+  }])
+
+  const [termsForm, setTermsForm] = useState<string[]>([
+    'Payment is due within 30 days of invoice date',
+    'Late payments may incur additional fees',
+    'All services are subject to our Terms of Service',
+    'Insurance coverage: $100,000 per vehicle'
+  ])
+
   useEffect(() => {
     const fetchInvoice = async () => {
       try {
@@ -101,6 +193,64 @@ export default function AdminInvoiceDetailsPage() {
             payment_reference: invoiceData.payment_reference || '',
             paid_date: invoiceData.paid_date ? invoiceData.paid_date.split('T')[0] : '',
           })
+          
+          // Initialize payment form with invoice total
+          setPaymentForm(prev => ({
+            ...prev,
+            amount: invoiceData.total_amount.toString()
+          }))
+          
+          // Initialize reminder form with customer email
+          setReminderForm(prev => ({
+            ...prev,
+            email: invoiceData.customer?.email || ''
+          }))
+
+          // Initialize all form states with invoice data
+          setInvoiceDetailsForm({
+            issue_date: invoiceData.issue_date.split('T')[0],
+            due_date: invoiceData.due_date.split('T')[0],
+            subtotal: invoiceData.subtotal,
+            tax_rate: invoiceData.tax_rate,
+            tax_amount: invoiceData.tax_amount,
+            total_amount: invoiceData.total_amount,
+            terms: invoiceData.terms || '',
+            notes: invoiceData.notes || ''
+          })
+
+          setCustomerInfoForm({
+            first_name: invoiceData.customer?.first_name || '',
+            last_name: invoiceData.customer?.last_name || '',
+            email: invoiceData.customer?.email || '',
+            company: invoiceData.customer?.company || '',
+            phone: '(416) 555-0123', // Default phone from sample
+            billing_address: {
+              street: '123 Business Ave',
+              city: 'Toronto',
+              province: 'ON',
+              postal_code: 'M5V 3A8',
+              country: 'Canada'
+            }
+          })
+
+          if (invoiceData.lineItems && invoiceData.lineItems.length > 0) {
+            setLineItemsForm(invoiceData.lineItems.map(item => ({
+              id: item.id,
+              description: item.description,
+              quantity: item.quantity,
+              unit_price: item.unit_price,
+              total_price: item.total_price
+            })))
+          } else {
+            // Default line item for vehicle transport
+            setLineItemsForm([{
+              id: 0,
+              description: 'Vehicle Transport Service',
+              quantity: 1,
+              unit_price: invoiceData.subtotal,
+              total_price: invoiceData.subtotal
+            }])
+          }
         } else {
           setError('Invoice not found')
         }
@@ -178,6 +328,220 @@ export default function AdminInvoiceDetailsPage() {
 
   const handleEmailInvoice = () => {
     alert(`📧 Invoice emailed for ${invoiceId}`)
+  }
+
+  // Modal handlers
+  const handleProcessPayment = async () => {
+    if (!invoice || !paymentForm.amount) return
+    
+    try {
+      setIsSaving(true)
+      const updateData = {
+        status: 'paid',
+        payment_data: {
+          payment_method: paymentForm.method,
+          payment_reference: paymentForm.reference,
+          paid_date: paymentForm.date,
+        }
+      }
+      
+      const updatedInvoice = await updateInvoiceStatus(invoiceId, updateData)
+      
+      if (updatedInvoice) {
+        setInvoice(updatedInvoice)
+        setIsPaymentModalOpen(false)
+        setPaymentForm({
+          amount: '',
+          method: '',
+          reference: '',
+          date: new Date().toISOString().split('T')[0]
+        })
+        alert('Payment processed successfully')
+      } else {
+        alert('Failed to process payment')
+      }
+    } catch (error) {
+      console.error('Error processing payment:', error)
+      alert('Failed to process payment')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleVoidInvoice = async () => {
+    if (!invoice || !voidForm.reason) return
+    
+    try {
+      setIsSaving(true)
+      const updateData = {
+        status: 'cancelled',
+        notes: `Voided: ${voidForm.reason}. ${voidForm.notes}`
+      }
+      
+      const updatedInvoice = await updateInvoiceStatus(invoiceId, updateData)
+      
+      if (updatedInvoice) {
+        setInvoice(updatedInvoice)
+        setIsVoidModalOpen(false)
+        setVoidForm({ reason: '', notes: '' })
+        alert('Invoice voided successfully')
+      } else {
+        alert('Failed to void invoice')
+      }
+    } catch (error) {
+      console.error('Error voiding invoice:', error)
+      alert('Failed to void invoice')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleSendReminder = async () => {
+    if (!invoice || !reminderForm.email) return
+    
+    try {
+      setIsSaving(true)
+      // This would call an API to send reminder email
+      alert(`Reminder sent to ${reminderForm.email}`)
+      setIsReminderModalOpen(false)
+      setReminderForm({ message: '', email: '' })
+    } catch (error) {
+      console.error('Error sending reminder:', error)
+      alert('Failed to send reminder')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  // Section editing handlers
+  const handleEditSection = (section: string) => {
+    setEditingSections(prev => ({
+      ...prev,
+      [section]: true
+    }))
+  }
+
+  const handleSaveSection = async (section: string) => {
+    if (!invoice) return
+    
+    try {
+      setIsSaving(true)
+      let updatedInvoice: Invoice | null = null
+
+      switch (section) {
+        case 'invoiceDetails':
+        case 'invoiceSummary':
+          updatedInvoice = await updateInvoiceDetails(invoiceId, invoiceDetailsForm)
+          break
+          
+        case 'billTo':
+        case 'customer':
+          updatedInvoice = await updateCustomerInfo(invoiceId, customerInfoForm)
+          break
+          
+        case 'services':
+          // Recalculate totals based on line items
+          const updatedLineItems = lineItemsForm.map(item => ({
+            ...item,
+            total_price: item.quantity * item.unit_price
+          }))
+          const newSubtotal = updatedLineItems.reduce((sum, item) => sum + item.total_price, 0)
+          const newTaxAmount = newSubtotal * (invoice.tax_rate / 100)
+          const newTotal = newSubtotal + newTaxAmount
+          
+          // Update line items first
+          updatedInvoice = await updateLineItems(invoiceId, updatedLineItems)
+          
+          // Then update totals
+          if (updatedInvoice) {
+            updatedInvoice = await updateInvoiceDetails(invoiceId, {
+              subtotal: newSubtotal,
+              tax_amount: newTaxAmount,
+              total_amount: newTotal
+            })
+          }
+          break
+          
+        case 'terms':
+          updatedInvoice = await updateInvoiceTerms(invoiceId, termsForm)
+          break
+          
+        case 'paymentStatus':
+          updatedInvoice = await updateInvoiceStatus(invoiceId, {
+            status: editForm.status,
+            payment_data: {
+              payment_method: editForm.payment_method,
+              payment_reference: editForm.payment_reference,
+              paid_date: editForm.paid_date
+            }
+          })
+          break
+          
+        default:
+          console.warn('Unknown section:', section)
+          return
+      }
+
+      if (updatedInvoice) {
+        setInvoice(updatedInvoice)
+        setEditingSections(prev => ({
+          ...prev,
+          [section]: false
+        }))
+        alert(`${section.charAt(0).toUpperCase() + section.slice(1)} updated successfully`)
+      } else {
+        alert(`Failed to update ${section}`)
+      }
+    } catch (error) {
+      console.error(`Error updating ${section}:`, error)
+      alert(`Failed to update ${section}`)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancelEdit = (section: string) => {
+    // Reset form data to original values
+    if (invoice) {
+      switch (section) {
+        case 'invoiceDetails':
+        case 'invoiceSummary':
+          setInvoiceDetailsForm({
+            issue_date: invoice.issue_date.split('T')[0],
+            due_date: invoice.due_date.split('T')[0],
+            subtotal: invoice.subtotal,
+            tax_rate: invoice.tax_rate,
+            tax_amount: invoice.tax_amount,
+            total_amount: invoice.total_amount,
+            terms: invoice.terms || '',
+            notes: invoice.notes || ''
+          })
+          break
+          
+        case 'billTo':
+        case 'customer':
+          setCustomerInfoForm({
+            first_name: invoice.customer?.first_name || '',
+            last_name: invoice.customer?.last_name || '',
+            email: invoice.customer?.email || '',
+            company: invoice.customer?.company || '',
+            phone: '(416) 555-0123',
+            billing_address: {
+              street: '123 Business Ave',
+              city: 'Toronto',
+              province: 'ON',
+              postal_code: 'M5V 3A8',
+              country: 'Canada'
+            }
+          })
+          break
+      }
+    }
+    
+    setEditingSections(prev => ({
+      ...prev,
+      [section]: false
+    }))
   }
 
   if (isLoading) {
@@ -306,113 +670,247 @@ export default function AdminInvoiceDetailsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Main Content */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Invoice Status and Payment Management */}
+
+            {/* Invoice Details Section */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <CreditCard className="h-5 w-5 mr-2" />
-                  Payment & Status Management
-                </CardTitle>
+                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('invoiceDetails')}>
+                  <CardTitle className="flex items-center">
+                    <FileText className="h-5 w-5 mr-2" />
+                    Invoice Details
+                  </CardTitle>
+                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {/* Company Info */}
                   <div>
-                    <Label className="text-sm font-medium text-gray-700">Status</Label>
-                    {isEditing ? (
-                      <Select 
-                        value={editForm.status} 
-                        onValueChange={(value) => setEditForm(prev => ({ ...prev, status: value }))}
-                      >
-                        <SelectTrigger className="mt-1">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="unpaid">Unpaid</SelectItem>
-                          <SelectItem value="paid">Paid</SelectItem>
-                          <SelectItem value="overdue">Overdue</SelectItem>
-                          <SelectItem value="processing">Processing</SelectItem>
-                          <SelectItem value="cancelled">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <div className="mt-1">
-                        <Badge className={`${getStatusColor(invoice.status)}`}>
-                          {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                        </Badge>
-                      </div>
-                    )}
+                    <h3 className="text-sm font-medium text-gray-900 mb-3">From</h3>
+                    <div className="space-y-2">
+                      {editingSections.invoiceDetails ? (
+                        <div className="space-y-3">
+                          <Input defaultValue="Central Fleet Transport" placeholder="Company name" />
+                          <Input defaultValue="456 Transport Way" placeholder="Street address" />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input defaultValue="Montreal" placeholder="City" />
+                            <Input defaultValue="QC" placeholder="Province" />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input defaultValue="H3B 2Y7" placeholder="Postal code" />
+                            <Input defaultValue="Canada" placeholder="Country" />
+                          </div>
+                          <Input defaultValue="(514) 556-3597" placeholder="Phone" />
+                          <Input defaultValue="billing@centralfleet.ca" placeholder="Email" />
+                          <Input defaultValue="123456789 RT0001" placeholder="Tax ID" />
+                        </div>
+                      ) : (
+                        <>
+                          <p className="font-medium text-gray-900">Central Fleet Transport</p>
+                          <div className="text-sm text-gray-600">
+                            <p>456 Transport Way</p>
+                            <p>Montreal, QC H3B 2Y7</p>
+                            <p>Canada</p>
+                          </div>
+                          <div className="text-sm text-gray-600 mt-3">
+                            <div className="flex items-center">
+                              <Phone className="h-4 w-4 mr-2" />
+                              (514) 556-3597
+                            </div>
+                            <div className="flex items-center mt-1">
+                              <Mail className="h-4 w-4 mr-2" />
+                              billing@centralfleet.ca
+                            </div>
+                          </div>
+                          <p className="text-xs text-gray-500 mt-2">Tax ID: 123456789 RT0001</p>
+                        </>
+                      )}
+                    </div>
                   </div>
 
+                  {/* Customer Info */}
                   <div>
-                    <Label className="text-sm font-medium text-gray-700">Payment Method</Label>
-                    {isEditing ? (
-                      <Input
-                        value={editForm.payment_method}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, payment_method: e.target.value }))}
-                        placeholder="e.g., Credit Card, Bank Transfer"
-                        className="mt-1"
-                      />
-                    ) : (
-                      <p className="mt-1 text-sm text-gray-900">{invoice.payment_method || 'Not specified'}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <Label className="text-sm font-medium text-gray-700">Payment Reference</Label>
-                    {isEditing ? (
-                      <Input
-                        value={editForm.payment_reference}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, payment_reference: e.target.value }))}
-                        placeholder="Transaction reference or check number"
-                        className="mt-1"
-                      />
-                    ) : (
-                      <p className="mt-1 text-sm text-gray-900">{invoice.payment_reference || 'Not specified'}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <Label className="text-sm font-medium text-gray-700">Paid Date</Label>
-                    {isEditing ? (
-                      <Input
-                        type="date"
-                        value={editForm.paid_date}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, paid_date: e.target.value }))}
-                        className="mt-1"
-                      />
-                    ) : (
-                      <p className="mt-1 text-sm text-gray-900">
-                        {invoice.paid_date ? formatDate(invoice.paid_date) : 'Not paid'}
-                      </p>
-                    )}
+                    <div className="section-header group cursor-pointer" onClick={() => handleEditSection('billTo')}>
+                      <h3 className="text-sm font-medium text-gray-900 mb-3">Bill To</h3>
+                      <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
+                    <div className="space-y-2">
+                      {editingSections.billTo ? (
+                        <div className="space-y-3">
+                          <Input 
+                            value={customerInfoForm.company} 
+                            onChange={(e) => setCustomerInfoForm(prev => ({ ...prev, company: e.target.value }))}
+                            placeholder="Company name" 
+                          />
+                          <Input 
+                            value={`${customerInfoForm.first_name} ${customerInfoForm.last_name}`}
+                            onChange={(e) => {
+                              const [first = '', ...rest] = e.target.value.split(' ')
+                              const last = rest.join(' ')
+                              setCustomerInfoForm(prev => ({ ...prev, first_name: first, last_name: last }))
+                            }}
+                            placeholder="Contact name" 
+                          />
+                          <Input 
+                            value={customerInfoForm.email}
+                            onChange={(e) => setCustomerInfoForm(prev => ({ ...prev, email: e.target.value }))}
+                            placeholder="Email" 
+                          />
+                          <Input 
+                            value={customerInfoForm.phone}
+                            onChange={(e) => setCustomerInfoForm(prev => ({ ...prev, phone: e.target.value }))}
+                            placeholder="Phone" 
+                          />
+                          <Input 
+                            value={customerInfoForm.billing_address.street}
+                            onChange={(e) => setCustomerInfoForm(prev => ({ 
+                              ...prev, 
+                              billing_address: { ...prev.billing_address, street: e.target.value }
+                            }))}
+                            placeholder="Street address" 
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input 
+                              value={customerInfoForm.billing_address.city}
+                              onChange={(e) => setCustomerInfoForm(prev => ({ 
+                                ...prev, 
+                                billing_address: { ...prev.billing_address, city: e.target.value }
+                              }))}
+                              placeholder="City" 
+                            />
+                            <Input 
+                              value={customerInfoForm.billing_address.province}
+                              onChange={(e) => setCustomerInfoForm(prev => ({ 
+                                ...prev, 
+                                billing_address: { ...prev.billing_address, province: e.target.value }
+                              }))}
+                              placeholder="Province" 
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input 
+                              value={customerInfoForm.billing_address.postal_code}
+                              onChange={(e) => setCustomerInfoForm(prev => ({ 
+                                ...prev, 
+                                billing_address: { ...prev.billing_address, postal_code: e.target.value }
+                              }))}
+                              placeholder="Postal code" 
+                            />
+                            <Input 
+                              value={customerInfoForm.billing_address.country}
+                              onChange={(e) => setCustomerInfoForm(prev => ({ 
+                                ...prev, 
+                                billing_address: { ...prev.billing_address, country: e.target.value }
+                              }))}
+                              placeholder="Country" 
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="font-medium text-gray-900">{invoice.customer?.company || 'N/A'}</p>
+                          <p className="text-gray-700">{invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}</p>
+                          <div className="text-sm text-gray-600">
+                            <p>123 Business Ave</p>
+                            <p>Toronto, ON M5V 3A8</p>
+                            <p>Canada</p>
+                          </div>
+                          <div className="text-sm text-gray-600 mt-3">
+                            <div className="flex items-center">
+                              <Phone className="h-4 w-4 mr-2" />
+                              (416) 555-0123
+                            </div>
+                            <div className="flex items-center mt-1">
+                              <Mail className="h-4 w-4 mr-2" />
+                              {invoice.customer?.email || 'N/A'}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {(editingSections.invoiceDetails || editingSections.billTo) && (
+                  <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                    <Button variant="outline" onClick={() => {
+                      handleCancelEdit('invoiceDetails')
+                      handleCancelEdit('billTo')
+                    }}>
+                      Cancel
+                    </Button>
+                    <Button onClick={() => {
+                      handleSaveSection('invoiceDetails')
+                      handleSaveSection('billTo')
+                    }} className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Changes
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
             {/* Customer Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <User className="h-5 w-5 mr-2" />
-                  Customer Information
-                </CardTitle>
+                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('customer')}>
+                  <CardTitle className="flex items-center">
+                    <User className="h-5 w-5 mr-2" />
+                    Customer Information
+                  </CardTitle>
+                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
                     <h3 className="text-sm font-medium text-gray-900 mb-3">Customer Details</h3>
-                    <div className="space-y-2">
-                      <p className="font-medium text-gray-900">
-                        {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
-                      </p>
-                      <p className="text-sm text-gray-600">{invoice.customer?.company || 'N/A'}</p>
-                      <div className="text-sm text-gray-600">
-                        <div className="flex items-center">
-                          <Mail className="h-4 w-4 mr-2" />
-                          {invoice.customer?.email || 'N/A'}
-                        </div>
-                      </div>
+                    <div className="space-y-3">
+                      {editingSections.customer ? (
+                        <>
+                          <div>
+                            <Label className="text-sm font-medium text-gray-700">Customer Name</Label>
+                            <Input
+                              value={invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''}
+                              placeholder="Customer name"
+                              className="mt-1"
+                              readOnly
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-sm font-medium text-gray-700">Company</Label>
+                            <Input
+                              value={invoice.customer?.company || ''}
+                              placeholder="Company name"
+                              className="mt-1"
+                              readOnly
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-sm font-medium text-gray-700">Email</Label>
+                            <Input
+                              value={invoice.customer?.email || ''}
+                              placeholder="Email address"
+                              className="mt-1"
+                              readOnly
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-medium text-gray-900">
+                            {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
+                          </p>
+                          <p className="text-sm text-gray-600">{invoice.customer?.company || 'N/A'}</p>
+                          <div className="text-sm text-gray-600">
+                            <div className="flex items-center">
+                              <Mail className="h-4 w-4 mr-2" />
+                              {invoice.customer?.email || 'N/A'}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -484,10 +982,16 @@ export default function AdminInvoiceDetailsPage() {
               </CardContent>
             </Card>
 
-            {/* Line Items */}
+            {/* Services Section */}
             <Card>
               <CardHeader>
-                <CardTitle>Services</CardTitle>
+                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('services')}>
+                  <CardTitle className="flex items-center">
+                    <DollarSign className="h-5 w-5 mr-2" />
+                    Services
+                  </CardTitle>
+                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
@@ -505,14 +1009,73 @@ export default function AdminInvoiceDetailsPage() {
                         invoice.lineItems.map((item, index) => (
                           <tr key={index} className="border-b">
                             <td className="py-3 px-3">
-                              <div>
-                                <p className="text-sm font-medium text-gray-900">{item.description}</p>
-                                <p className="text-xs text-gray-500">Quantity: {item.quantity}</p>
-                              </div>
+                              {editingSections.services ? (
+                                <div className="space-y-2">
+                                  <Input 
+                                    value={lineItemsForm[index]?.description || item.description} 
+                                    onChange={(e) => {
+                                      const updatedItems = [...lineItemsForm]
+                                      updatedItems[index] = { ...updatedItems[index], description: e.target.value }
+                                      setLineItemsForm(updatedItems)
+                                    }}
+                                    placeholder="Description" 
+                                    className="text-sm" 
+                                  />
+                                  <Input 
+                                    value={`Details for ${lineItemsForm[index]?.description || item.description}`} 
+                                    placeholder="Details" 
+                                    className="text-xs"
+                                    readOnly 
+                                  />
+                                </div>
+                              ) : (
+                                <div>
+                                  <p className="text-sm font-medium text-gray-900">{item.description}</p>
+                                  <p className="text-xs text-gray-500">Details for {item.description}</p>
+                                </div>
+                              )}
                             </td>
-                            <td className="py-3 px-3 text-center text-sm text-gray-900">{item.quantity}</td>
-                            <td className="py-3 px-3 text-right text-sm text-gray-900">
-                              {formatCurrency(item.unit_price)}
+                            <td className="py-3 px-3 text-center">
+                              {editingSections.services ? (
+                                <Input 
+                                  type="number" 
+                                  value={lineItemsForm[index]?.quantity || item.quantity} 
+                                  onChange={(e) => {
+                                    const updatedItems = [...lineItemsForm]
+                                    const quantity = parseInt(e.target.value) || 1
+                                    updatedItems[index] = { 
+                                      ...updatedItems[index], 
+                                      quantity,
+                                      total_price: quantity * updatedItems[index].unit_price
+                                    }
+                                    setLineItemsForm(updatedItems)
+                                  }}
+                                  className="w-16 text-center text-sm" 
+                                />
+                              ) : (
+                                <span className="text-sm text-gray-900">{item.quantity}</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              {editingSections.services ? (
+                                <Input 
+                                  type="number" 
+                                  value={lineItemsForm[index]?.unit_price || item.unit_price} 
+                                  onChange={(e) => {
+                                    const updatedItems = [...lineItemsForm]
+                                    const unitPrice = parseFloat(e.target.value) || 0
+                                    updatedItems[index] = { 
+                                      ...updatedItems[index], 
+                                      unit_price: unitPrice,
+                                      total_price: updatedItems[index].quantity * unitPrice
+                                    }
+                                    setLineItemsForm(updatedItems)
+                                  }}
+                                  className="w-24 text-right text-sm" 
+                                />
+                              ) : (
+                                <span className="text-sm text-gray-900">{formatCurrency(item.unit_price)}</span>
+                              )}
                             </td>
                             <td className="py-3 px-3 text-right text-sm font-medium text-gray-900">
                               {formatCurrency(item.total_price)}
@@ -522,14 +1085,31 @@ export default function AdminInvoiceDetailsPage() {
                       ) : (
                         <tr className="border-b">
                           <td className="py-3 px-3">
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">Vehicle Transport Service</p>
-                              <p className="text-xs text-gray-500">{vehicleInfo}</p>
-                            </div>
+                            {editingSections.services ? (
+                              <div className="space-y-2">
+                                <Input defaultValue="Vehicle Transport Service" placeholder="Description" className="text-sm" />
+                                <Input defaultValue={vehicleInfo} placeholder="Details" className="text-xs" />
+                              </div>
+                            ) : (
+                              <div>
+                                <p className="text-sm font-medium text-gray-900">Vehicle Transport Service</p>
+                                <p className="text-xs text-gray-500">{vehicleInfo}</p>
+                              </div>
+                            )}
                           </td>
-                          <td className="py-3 px-3 text-center text-sm text-gray-900">1</td>
-                          <td className="py-3 px-3 text-right text-sm text-gray-900">
-                            {formatCurrency(invoice.subtotal)}
+                          <td className="py-3 px-3 text-center">
+                            {editingSections.services ? (
+                              <Input type="number" defaultValue={1} className="w-16 text-center text-sm" />
+                            ) : (
+                              <span className="text-sm text-gray-900">1</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-right">
+                            {editingSections.services ? (
+                              <Input type="number" defaultValue={invoice.subtotal} className="w-24 text-right text-sm" />
+                            ) : (
+                              <span className="text-sm text-gray-900">{formatCurrency(invoice.subtotal)}</span>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-right text-sm font-medium text-gray-900">
                             {formatCurrency(invoice.subtotal)}
@@ -545,10 +1125,22 @@ export default function AdminInvoiceDetailsPage() {
                   <div className="space-y-2 max-w-sm ml-auto">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Subtotal:</span>
-                      <span className="text-gray-900">{formatCurrency(invoice.subtotal)}</span>
+                      {editingSections.services ? (
+                        <Input type="number" defaultValue={invoice.subtotal} className="w-24 text-right text-sm" />
+                      ) : (
+                        <span className="text-gray-900">{formatCurrency(invoice.subtotal)}</span>
+                      )}
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Tax ({invoice.tax_rate}%):</span>
+                      <span className="text-gray-600">GST (5%):</span>
+                      <span className="text-gray-900">{formatCurrency(invoice.tax_amount * 0.625)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">PST (3%):</span>
+                      <span className="text-gray-900">{formatCurrency(invoice.tax_amount * 0.375)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-medium">
+                      <span className="text-gray-600">Total Tax:</span>
                       <span className="text-gray-900">{formatCurrency(invoice.tax_amount)}</span>
                     </div>
                     <Separator />
@@ -558,6 +1150,92 @@ export default function AdminInvoiceDetailsPage() {
                     </div>
                   </div>
                 </div>
+
+                {editingSections.services && (
+                  <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                    <Button variant="outline" onClick={() => handleCancelEdit('services')}>
+                      Cancel
+                    </Button>
+                    <Button onClick={() => handleSaveSection('services')} className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Changes
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Terms and Conditions */}
+            <Card>
+              <CardHeader>
+                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('terms')}>
+                  <CardTitle className="flex items-center">
+                    <FileText className="h-5 w-5 mr-2" />
+                    Terms & Conditions
+                  </CardTitle>
+                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
+              </CardHeader>
+              <CardContent>
+                {editingSections.terms ? (
+                  <div className="space-y-3">
+                    {termsForm.map((term, index) => (
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="text-gray-400 mt-2">•</span>
+                        <Input 
+                          value={term} 
+                          onChange={(e) => {
+                            const updatedTerms = [...termsForm]
+                            updatedTerms[index] = e.target.value
+                            setTermsForm(updatedTerms)
+                          }}
+                          className="flex-1 text-sm" 
+                        />
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="mt-1"
+                          onClick={() => {
+                            const updatedTerms = termsForm.filter((_, i) => i !== index)
+                            setTermsForm(updatedTerms)
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </div>
+                    ))}
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="mt-2 bg-transparent"
+                      onClick={() => setTermsForm(prev => [...prev, 'New term...'])}
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Term
+                    </Button>
+                  </div>
+                ) : (
+                  <ul className="space-y-2 text-sm text-gray-600">
+                    {termsForm.map((term, index) => (
+                      <li key={index} className="flex items-start">
+                        <span className="text-gray-400 mr-2">•</span>
+                        {term}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {editingSections.terms && (
+                  <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                    <Button variant="outline" onClick={() => handleCancelEdit('terms')}>
+                      Cancel
+                    </Button>
+                    <Button onClick={() => handleSaveSection('terms')} className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Changes
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -567,10 +1245,13 @@ export default function AdminInvoiceDetailsPage() {
             {/* Invoice Summary */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <FileText className="h-5 w-5 mr-2" />
-                  Invoice Summary
-                </CardTitle>
+                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('invoiceSummary')}>
+                  <CardTitle className="flex items-center">
+                    <FileText className="h-5 w-5 mr-2" />
+                    Invoice Summary
+                  </CardTitle>
+                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
@@ -580,74 +1261,402 @@ export default function AdminInvoiceDetailsPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Issue Date:</span>
-                    <span className="text-sm text-gray-900">{formatDate(invoice.issue_date)}</span>
+                    {editingSections.invoiceSummary ? (
+                      <Input 
+                        type="date" 
+                        value={invoiceDetailsForm.issue_date} 
+                        onChange={(e) => setInvoiceDetailsForm(prev => ({ ...prev, issue_date: e.target.value }))}
+                        className="w-32 text-sm" 
+                      />
+                    ) : (
+                      <span className="text-sm text-gray-900">{formatDate(invoice.issue_date)}</span>
+                    )}
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Due Date:</span>
-                    <span className="text-sm text-gray-900">{formatDate(invoice.due_date)}</span>
+                    {editingSections.invoiceSummary ? (
+                      <Input 
+                        type="date" 
+                        value={invoiceDetailsForm.due_date} 
+                        onChange={(e) => setInvoiceDetailsForm(prev => ({ ...prev, due_date: e.target.value }))}
+                        className="w-32 text-sm" 
+                      />
+                    ) : (
+                      <span className="text-sm text-gray-900">{formatDate(invoice.due_date)}</span>
+                    )}
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{formatCurrency(invoice.total_amount)}</span>
+                    {editingSections.invoiceSummary ? (
+                      <Input 
+                        type="number" 
+                        value={invoiceDetailsForm.total_amount} 
+                        onChange={(e) => setInvoiceDetailsForm(prev => ({ ...prev, total_amount: parseFloat(e.target.value) || 0 }))}
+                        className="w-32 text-sm text-right" 
+                      />
+                    ) : (
+                      <span className="text-lg font-bold text-gray-900">{formatCurrency(invoice.total_amount)}</span>
+                    )}
                   </div>
                 </div>
+
+                {editingSections.invoiceSummary && (
+                  <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                    <Button variant="outline" onClick={() => handleCancelEdit('invoiceSummary')}>
+                      Cancel
+                    </Button>
+                    <Button onClick={() => handleSaveSection('invoiceSummary')} className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Changes
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
             {/* Payment Status */}
-            <Card className={`${invoice.status === "paid" ? "border-green-200" : "border-orange-200"}`}>
+            <Card className={`${invoice.status === "paid" ? "border-green-200" : invoice.status === "overdue" ? "border-red-200" : "border-orange-200"}`}>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  {invoice.status === "paid" ? (
-                    <CheckCircle className="h-5 w-5 mr-2 text-green-600" />
-                  ) : (
-                    <Clock className="h-5 w-5 mr-2 text-orange-600" />
-                  )}
-                  Payment Status
-                </CardTitle>
+                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('paymentStatus')}>
+                  <CardTitle className="flex items-center">
+                    {invoice.status === "paid" ? (
+                      <CheckCircle className="h-5 w-5 mr-2 text-green-600" />
+                    ) : invoice.status === "overdue" ? (
+                      <AlertTriangle className="h-5 w-5 mr-2 text-red-600" />
+                    ) : (
+                      <Clock className="h-5 w-5 mr-2 text-orange-600" />
+                    )}
+                    Payment Status
+                  </CardTitle>
+                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                </div>
               </CardHeader>
               <CardContent>
-                <Badge className={`${getStatusColor(invoice.status)} text-sm px-3 py-1 mb-3`}>
-                  {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                </Badge>
-
-                {invoice.status === "paid" && invoice.payment_method && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center text-green-800">
-                        <CheckCircle className="h-4 w-4 mr-2" />
-                        <span className="text-sm font-medium">Payment Received</span>
-                      </div>
-                      <div className="text-sm text-green-700">
-                        <p>Amount: {formatCurrency(invoice.total_amount)}</p>
-                        <p>Method: {invoice.payment_method}</p>
-                        {invoice.paid_date && <p>Date: {formatDate(invoice.paid_date)}</p>}
-                        {invoice.payment_reference && <p>Reference: {invoice.payment_reference}</p>}
-                      </div>
+                {editingSections.paymentStatus ? (
+                  <div className="space-y-3">
+                    <div>
+                      <Label htmlFor="paymentStatus">Status</Label>
+                      <Select 
+                        value={editForm.status} 
+                        onValueChange={(value) => setEditForm(prev => ({ ...prev, status: value }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unpaid">Unpaid</SelectItem>
+                          <SelectItem value="paid">Paid</SelectItem>
+                          <SelectItem value="overdue">Overdue</SelectItem>
+                          <SelectItem value="processing">Processing</SelectItem>
+                          <SelectItem value="cancelled">Voided</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="paymentMethod">Payment Method</Label>
+                      <Input 
+                        value={editForm.payment_method}
+                        onChange={(e) => setEditForm(prev => ({ ...prev, payment_method: e.target.value }))}
+                        placeholder="e.g., Credit Card, Bank Transfer"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="paymentReference">Reference</Label>
+                      <Input 
+                        value={editForm.payment_reference}
+                        onChange={(e) => setEditForm(prev => ({ ...prev, payment_reference: e.target.value }))}
+                        placeholder="Transaction reference"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="paymentDate">Payment Date</Label>
+                      <Input 
+                        type="date" 
+                        value={editForm.paid_date}
+                        onChange={(e) => setEditForm(prev => ({ ...prev, paid_date: e.target.value }))}
+                      />
                     </div>
                   </div>
+                ) : (
+                  <>
+                    <Badge className={`${getStatusColor(invoice.status)} text-sm px-3 py-1 mb-3`}>
+                      {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                    </Badge>
+
+                    {invoice.status === "paid" && invoice.payment_method && (
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                        <div className="space-y-2">
+                          <div className="flex items-center text-green-800">
+                            <CheckCircle className="h-4 w-4 mr-2" />
+                            <span className="text-sm font-medium">Payment Received</span>
+                          </div>
+                          <div className="text-sm text-green-700">
+                            <p>Amount: {formatCurrency(invoice.total_amount)}</p>
+                            <p>Method: {invoice.payment_method}</p>
+                            {invoice.paid_date && <p>Date: {formatDate(invoice.paid_date)}</p>}
+                            {invoice.payment_reference && <p>Reference: {invoice.payment_reference}</p>}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {invoice.status === "overdue" && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                        <div className="flex items-center text-red-800">
+                          <AlertTriangle className="h-4 w-4 mr-2" />
+                          <span className="text-sm font-medium">Payment Overdue</span>
+                        </div>
+                        <p className="text-sm text-red-700 mt-1">
+                          This invoice is past due. Follow up with customer for payment.
+                        </p>
+                      </div>
+                    )}
+
+                    {invoice.status === "processing" && invoice.payment_method && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                        <div className="space-y-2">
+                          <div className="flex items-center text-blue-800">
+                            <Clock className="h-4 w-4 mr-2" />
+                            <span className="text-sm font-medium">Payment Processing</span>
+                          </div>
+                          <div className="text-sm text-blue-700">
+                            <p>Amount: {formatCurrency(invoice.total_amount)}</p>
+                            <p>Method: {invoice.payment_method}</p>
+                            {invoice.payment_reference && <p>Reference: {invoice.payment_reference}</p>}
+                            {invoice.paid_date && <p>Processing since: {formatDate(invoice.paid_date)}</p>}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {invoice.status === "unpaid" && (
+                      <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
+                        <div className="flex items-center text-orange-800">
+                          <Clock className="h-4 w-4 mr-2" />
+                          <span className="text-sm font-medium">Payment Pending</span>
+                        </div>
+                        <p className="text-sm text-orange-700 mt-1">
+                          Payment is due by {formatDate(invoice.due_date)}.
+                        </p>
+                      </div>
+                    )}
+                  </>
                 )}
 
-                {invoice.status === "overdue" && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                    <div className="flex items-center text-red-800">
-                      <AlertTriangle className="h-4 w-4 mr-2" />
-                      <span className="text-sm font-medium">Payment Overdue</span>
-                    </div>
-                    <p className="text-sm text-red-700 mt-1">
-                      This invoice is past due. Follow up with customer for payment.
-                    </p>
+                {editingSections.paymentStatus && (
+                  <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
+                    <Button variant="outline" onClick={() => handleCancelEdit('paymentStatus')}>
+                      Cancel
+                    </Button>
+                    <Button onClick={() => handleSaveSection('paymentStatus')} className="bg-blue-600 hover:bg-blue-700 text-white">
+                      <Save className="h-4 w-4 mr-2" />
+                      Save Changes
+                    </Button>
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* Quick Actions */}
+            {/* Enhanced Admin Actions */}
             <Card>
               <CardHeader>
                 <CardTitle>Admin Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
+                {/* Payment Actions */}
+                {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (
+                  <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="w-full justify-start bg-green-600 hover:bg-green-700 text-white">
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        Process Payment
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Process Payment</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Payment Amount</Label>
+                          <Input
+                            type="number"
+                            value={paymentForm.amount}
+                            onChange={(e) => setPaymentForm(prev => ({ ...prev, amount: e.target.value }))}
+                            placeholder={formatCurrency(invoice.total_amount)}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label>Payment Method</Label>
+                          <Select 
+                            value={paymentForm.method} 
+                            onValueChange={(value) => setPaymentForm(prev => ({ ...prev, method: value }))}
+                          >
+                            <SelectTrigger className="mt-1">
+                              <SelectValue placeholder="Select payment method" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="credit_card">Credit Card</SelectItem>
+                              <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                              <SelectItem value="check">Check</SelectItem>
+                              <SelectItem value="cash">Cash</SelectItem>
+                              <SelectItem value="wire_transfer">Wire Transfer</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Payment Reference</Label>
+                          <Input
+                            value={paymentForm.reference}
+                            onChange={(e) => setPaymentForm(prev => ({ ...prev, reference: e.target.value }))}
+                            placeholder="Transaction ID, check number, etc."
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label>Payment Date</Label>
+                          <Input
+                            type="date"
+                            value={paymentForm.date}
+                            onChange={(e) => setPaymentForm(prev => ({ ...prev, date: e.target.value }))}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div className="flex gap-2 pt-4">
+                          <Button 
+                            onClick={handleProcessPayment} 
+                            disabled={!paymentForm.amount || !paymentForm.method || isSaving}
+                            className="flex-1"
+                          >
+                            {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                            Process Payment
+                          </Button>
+                          <Button variant="outline" onClick={() => setIsPaymentModalOpen(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+
+                {/* Void Invoice */}
+                {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (
+                  <Dialog open={isVoidModalOpen} onOpenChange={setIsVoidModalOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start text-red-600 hover:text-red-700 hover:bg-red-50">
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Void Invoice
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Void Invoice</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Reason for Voiding</Label>
+                          <Select 
+                            value={voidForm.reason} 
+                            onValueChange={(value) => setVoidForm(prev => ({ ...prev, reason: value }))}
+                          >
+                            <SelectTrigger className="mt-1">
+                              <SelectValue placeholder="Select reason" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="customer_request">Customer Request</SelectItem>
+                              <SelectItem value="billing_error">Billing Error</SelectItem>
+                              <SelectItem value="service_cancelled">Service Cancelled</SelectItem>
+                              <SelectItem value="duplicate_invoice">Duplicate Invoice</SelectItem>
+                              <SelectItem value="other">Other</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>Additional Notes</Label>
+                          <Textarea
+                            value={voidForm.notes}
+                            onChange={(e) => setVoidForm(prev => ({ ...prev, notes: e.target.value }))}
+                            placeholder="Optional additional notes..."
+                            className="mt-1"
+                            rows={3}
+                          />
+                        </div>
+                        <div className="flex gap-2 pt-4">
+                          <Button 
+                            onClick={handleVoidInvoice} 
+                            disabled={!voidForm.reason || isSaving}
+                            variant="destructive"
+                            className="flex-1"
+                          >
+                            {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Trash2 className="h-4 w-4 mr-2" />}
+                            Void Invoice
+                          </Button>
+                          <Button variant="outline" onClick={() => setIsVoidModalOpen(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+
+                {/* Send Reminder */}
+                {invoice.status === 'unpaid' || invoice.status === 'overdue' && (
+                  <Dialog open={isReminderModalOpen} onOpenChange={setIsReminderModalOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" className="w-full justify-start">
+                        <Send className="h-4 w-4 mr-2" />
+                        Send Payment Reminder
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader>
+                        <DialogTitle>Send Payment Reminder</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div>
+                          <Label>Email Address</Label>
+                          <Input
+                            type="email"
+                            value={reminderForm.email}
+                            onChange={(e) => setReminderForm(prev => ({ ...prev, email: e.target.value }))}
+                            placeholder={invoice.customer?.email || "customer@example.com"}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label>Custom Message (Optional)</Label>
+                          <Textarea
+                            value={reminderForm.message}
+                            onChange={(e) => setReminderForm(prev => ({ ...prev, message: e.target.value }))}
+                            placeholder="Add a custom message to the reminder email..."
+                            className="mt-1"
+                            rows={3}
+                          />
+                        </div>
+                        <div className="flex gap-2 pt-4">
+                          <Button 
+                            onClick={handleSendReminder} 
+                            disabled={!reminderForm.email || isSaving}
+                            className="flex-1"
+                          >
+                            {isSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+                            Send Reminder
+                          </Button>
+                          <Button variant="outline" onClick={() => setIsReminderModalOpen(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                )}
+
+                <Separator className="my-3" />
+
+                {/* Standard Actions */}
                 <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start">
                   <Download className="h-4 w-4 mr-2" />
                   Download PDF
@@ -656,15 +1665,6 @@ export default function AdminInvoiceDetailsPage() {
                 <Button onClick={handleEmailInvoice} variant="outline" className="w-full justify-start">
                   <Mail className="h-4 w-4 mr-2" />
                   Email to Customer
-                </Button>
-
-                <Button 
-                  onClick={() => alert('Contact customer functionality coming soon')} 
-                  variant="outline" 
-                  className="w-full justify-start"
-                >
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Contact Customer
                 </Button>
 
                 <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start">
