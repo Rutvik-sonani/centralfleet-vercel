@@ -1152,6 +1152,14 @@ export default function AdminInvoiceDetailsPage() {
                                     onClick={() => {
                                       const updatedItems = lineItemsForm.filter((_, i) => i !== index)
                                       setLineItemsForm(updatedItems)
+                                      
+                                      // Recalculate tax amounts
+                                      const newSubtotal = updatedItems.reduce((sum, item) => sum + item.total_price, 0)
+                                      setTaxRatesForm(prev => ({
+                                        ...prev,
+                                        gst_amount: newSubtotal * (prev.gst_rate / 100),
+                                        pst_amount: newSubtotal * (prev.pst_rate / 100)
+                                      }))
                                     }}
                                     className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
                                   >
@@ -1207,14 +1215,24 @@ export default function AdminInvoiceDetailsPage() {
                         variant="outline" 
                         size="sm" 
                         onClick={() => {
-                          setLineItemsForm(prev => [...prev, {
+                          const newItem = {
                             id: 0,
                             description: 'New Service',
                             details: 'Service details',
                             quantity: 1,
-                            unit_price: 0,
-                            total_price: 0
-                          }])
+                            unit_price: 2000,
+                            total_price: 2000
+                          }
+                          const updatedItems = [...lineItemsForm, newItem]
+                          setLineItemsForm(updatedItems)
+                          
+                          // Recalculate tax amounts
+                          const newSubtotal = updatedItems.reduce((sum, item) => sum + item.total_price, 0)
+                          setTaxRatesForm(prev => ({
+                            ...prev,
+                            gst_amount: newSubtotal * (prev.gst_rate / 100),
+                            pst_amount: newSubtotal * (prev.pst_rate / 100)
+                          }))
                         }}
                         className="bg-transparent"
                       >
