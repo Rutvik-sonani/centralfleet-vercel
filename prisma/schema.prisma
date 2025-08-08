@@ -28,6 +28,7 @@ model User {
   attachments   QuoteAttachment[]
   notifications Notification[]
   orderNotes    OrderNote[]
+  addresses     Address[]
   sentCarrierRequests     CarrierQuoteRequest[] @relation("RequestSentBy")
   actionedCarrierRequests CarrierQuoteRequest[] @relation("RequestLastActionBy")
   reviewedCarrierQuotes   CarrierQuote[]       @relation("QuoteReviewedBy")
@@ -809,4 +810,27 @@ enum NoteType {
   PICKUP_COMPLETE  @map("pickup_complete")
   DELIVERY_COMPLETE @map("delivery_complete")
   SYSTEM_UPDATE    @map("system_update")
+}
+
+// ===============================
+// USER ADDRESSES
+// ===============================
+
+model Address {
+  id           String    @id @default(cuid()) @db.VarChar(30)
+  userId       Int       @map("user_id")
+  name         String    @db.VarChar(255)
+  address      String    @db.VarChar(1000)
+  isMain       Boolean   @map("is_main") @default(false)
+  placeDetails Json?     @map("place_details") // Store Google Maps place details as JSON
+  
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isMain])
+  @@map("addresses")
 }

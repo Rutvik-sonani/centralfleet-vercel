@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { PrismaClient } from '@prisma/client'
+import { getAuth } from '@/lib/auth'
+
+const prisma = new PrismaClient()
 
 export async function PUT(request: NextRequest) {
   try {
@@ -8,84 +11,136 @@ export async function PUT(request: NextRequest) {
       lastName, 
       company, 
       phone, 
-      address, 
       city, 
       province, 
       postalCode, 
       businessType, 
-      taxId 
+      taxId,
+      addresses
     } = await request.json()
 
-    // Get auth token from cookies (matching your existing auth system)
-    const authToken = request.cookies.get('auth-token')?.value
-    
-    if (!authToken) {
+    // Get authenticated user
+    const { user } = await getAuth()
+    console.log('Profile Update API: Auth result:', user ? { id: user.id, email: user.email } : 'No user')
+
+    if (!user) {
+      console.log('Profile Update API: Authentication failed - no user')
       return NextResponse.json(
         { error: 'Authentication required' },
         { status: 401 }
       )
     }
 
-    // For demo purposes, we'll extract user info from the existing auth system
-    // In production, you would decode the JWT token to get the actual user ID
-    let userId: number
-    let userEmail: string
-    
-    try {
-      // Mock JWT decode - in production use proper JWT library
-      const payload = JSON.parse(atob(authToken.split('.')[1]))
-      userEmail = payload.email
-      
-      // Get user ID from database using email, or create user if doesn't exist
-      let userResult = await pool.query(
-        'SELECT id FROM users WHERE email = $1',
-        [userEmail]
+    // Convert user.id from string to integer for Prisma
+    const userId = parseInt(user.id, 10)
+    if (isNaN(userId)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 400 }
       )
-      
-      if (userResult.rows.length === 0) {
-        // Create user if they don't exist (for existing JWT users)
-        const insertResult = await pool.query(
-          `INSERT INTO users (email, password_hash, first_name, last_name, company, role)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           RETURNING id`,
-          [userEmail, 'temp_hash', firstName || 'User', lastName || 'Name', company || 'Company', 'customer']
-        )
-        userId = insertResult.rows[0].id
-      } else {
-        userId = userResult.rows[0].id
+    }
+
+    // Update user basic information
+    const updatedUser = await prisma.user.update({
+      where: {
+        id: userId
+      },
+      data: {
+        firstName: firstName || user.firstName,
+        lastName: lastName || user.lastName,
+        company: company || user.company
       }
-    } catch (jwtError) {
-      console.error('JWT Error:', jwtError)
-      return NextResponse.json(
-        { error: 'Invalid authentication token' },
-        { status: 401 }
+    })
+
+    // Handle address updates if provided
+    if (addresses && Array.isArray(addresses)) {
+      console.log('Profile Update API: Updating addresses:', addresses.length)
+      
+      // Get current addresses
+      const currentAddresses = await prisma.address.findMany({
+        where: { userId: userId }
+      })
+
+      // Delete addresses that are no longer in the list
+      const addressIdsToKeep = addresses.filter(addr => addr.id && addr.id.startsWith('addr-')).map(addr => addr.id)
+      const addressesToDelete = currentAddresses.filter(addr => 
+        !addressIdsToKeep.includes(addr.id) && 
+        !addresses.some(newAddr => newAddr.id === addr.id)
       )
+
+      for (const addrToDelete of addressesToDelete) {
+        await prisma.address.delete({
+          where: { id: addrToDelete.id }
+        })
+      }
+
+      // Reset all main addresses first if we have a new main
+      const newMainAddress = addresses.find(addr => addr.isMain)
+      if (newMainAddress) {
+        await prisma.address.updateMany({
+          where: { userId: userId },
+          data: { isMain: false }
+        })
+      }
+
+      // Update or create addresses
+      for (const addressData of addresses) {
+        if (addressData.id && !addressData.id.startsWith('addr-')) {
+          // Update existing address
+          await prisma.address.update({
+            where: { id: addressData.id },
+            data: {
+              name: addressData.name,
+              address: addressData.address,
+              isMain: addressData.isMain || false,
+              placeDetails: addressData.placeDetails || null
+            }
+          })
+        } else {
+          // Create new address
+          await prisma.address.create({
+            data: {
+              userId: userId,
+              name: addressData.name,
+              address: addressData.address,
+              isMain: addressData.isMain || false,
+              placeDetails: addressData.placeDetails || null
+            }
+          })
+        }
+      }
     }
 
-    // Update user in database
-    const result = await pool.query(
-      `UPDATE users 
-       SET first_name = $1, 
-           last_name = $2, 
-           company = $3,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4
-       RETURNING id, email, first_name as "firstName", last_name as "lastName", company, role`,
-      [firstName, lastName, company, userId]
-    )
-
-    if (result.rows.length === 0) {
-      return NextResponse.json(
-        { error: 'User not found' },
-        { status: 404 }
-      )
-    }
-
-    const updatedUser = result.rows[0]
+    // Get updated user with addresses
+    const finalUser = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        addresses: {
+          orderBy: [
+            { isMain: 'desc' },
+            { createdAt: 'asc' }
+          ]
+        }
+      }
+    })
 
     return NextResponse.json({
       success: true,
-      user: updatedUser,
+      user: {
+        id: finalUser?.id,
+        email: finalUser?.email,
+        firstName: finalUser?.firstName,
+        lastName: finalUser?.lastName,
+        company: finalUser?.company,
+        role: finalUser?.role,
+        addresses: finalUser?.addresses?.map(addr => ({
+          id: addr.id,
+          name: addr.name,
+          address: addr.address,
+          isMain: addr.isMain,
+          placeDetails: addr.placeDetails
+        })) || []
+      },
       message: 'Profile updated successfully'
     })
 
@@ -95,5 +150,7 @@ export async function PUT(request: NextRequest) {
       { error: 'Internal server error' },
       { status: 500 }
     )
+  } finally {
+    await prisma.$disconnect()
   }
 }

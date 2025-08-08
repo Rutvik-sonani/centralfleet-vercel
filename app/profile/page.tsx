@@ -8,10 +8,12 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/dashboard-layout"
-import { User, Building, Bell, Shield, CreditCard, Save, Edit, Loader2 } from "lucide-react"
+import { User, Building, Bell, Shield, CreditCard, Save, Edit, Loader2, Plus, MapPin } from "lucide-react"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/contexts/auth-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import AddressModal, { Address } from "@/components/ui/address-modal"
+import AddressCard from "@/components/ui/address-card"
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth()
@@ -32,7 +34,6 @@ export default function ProfilePage() {
     email: "",
     phone: "",
     company: "",
-    address: "",
     city: "",
     province: "",
     postalCode: "",
@@ -48,6 +49,11 @@ export default function ProfilePage() {
     smsPaymentOverdue: true,
     smsEmergency: true,
   })
+
+  // Address management state
+  const [addresses, setAddresses] = useState<Address[]>([])
+  const [isAddressModalOpen, setIsAddressModalOpen] = useState(false)
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null)
 
   // Load user data from database when component mounts
   useEffect(() => {
@@ -68,6 +74,20 @@ export default function ProfilePage() {
                 email: data.user.email || "",
                 company: data.user.company || "",
               }))
+              
+              // Load addresses if they exist
+              if (data.user.addresses && Array.isArray(data.user.addresses)) {
+                setAddresses(data.user.addresses)
+              } else if (data.user.address) {
+                // Migrate old single address to new format
+                const defaultAddress: Address = {
+                  id: 'default-' + Date.now(),
+                  name: 'Business Address',
+                  address: data.user.address,
+                  isMain: true
+                }
+                setAddresses([defaultAddress])
+              }
             }
           }
         } catch (error) {
@@ -106,12 +126,12 @@ export default function ProfilePage() {
           lastName: formData.lastName,
           company: formData.company,
           phone: formData.phone,
-          address: formData.address,
           city: formData.city,
           province: formData.province,
           postalCode: formData.postalCode,
           businessType: formData.businessType,
           taxId: formData.taxId,
+          addresses: addresses,
         }),
       })
 
@@ -176,6 +196,73 @@ export default function ProfilePage() {
       setError("An unexpected error occurred")
     } finally {
       setPasswordLoading(false)
+    }
+  }
+
+  // Address management functions
+  const handleAddAddress = () => {
+    setEditingAddress(null)
+    setIsAddressModalOpen(true)
+  }
+
+  const handleEditAddress = (address: Address) => {
+    setEditingAddress(address)
+    setIsAddressModalOpen(true)
+  }
+
+  const handleDeleteAddress = (addressId: string) => {
+    if (addresses.length === 1) {
+      alert("You must have at least one address.")
+      return
+    }
+    
+    const addressToDelete = addresses.find(addr => addr.id === addressId)
+    if (addressToDelete?.isMain && addresses.length > 1) {
+      // If deleting main address and there are others, set the first remaining as main
+      const remainingAddresses = addresses.filter(addr => addr.id !== addressId)
+      remainingAddresses[0].isMain = true
+      setAddresses(remainingAddresses)
+    } else {
+      setAddresses(prev => prev.filter(addr => addr.id !== addressId))
+    }
+  }
+
+  const handleSetMainAddress = (addressId: string) => {
+    setAddresses(prev => prev.map(addr => ({
+      ...addr,
+      isMain: addr.id === addressId
+    })))
+  }
+
+  const handleSaveAddress = (addressData: Omit<Address, 'id'>) => {
+    if (editingAddress) {
+      // Editing existing address
+      setAddresses(prev => prev.map(addr => 
+        addr.id === editingAddress.id 
+          ? { ...addressData, id: editingAddress.id }
+          : addressData.isMain ? { ...addr, isMain: false } : addr
+      ))
+    } else {
+      // Adding new address
+      const newAddress: Address = {
+        ...addressData,
+        id: 'addr-' + Date.now()
+      }
+      
+      // If this is the first address, make it main
+      if (addresses.length === 0) {
+        newAddress.isMain = true
+      }
+      
+      // If setting as main, unset others
+      if (addressData.isMain) {
+        setAddresses(prev => [
+          ...prev.map(addr => ({ ...addr, isMain: false })),
+          newAddress
+        ])
+      } else {
+        setAddresses(prev => [...prev, newAddress])
+      }
     }
   }
 
@@ -419,14 +506,56 @@ export default function ProfilePage() {
                     </Select>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="address">Business Address</Label>
-                    <Input
-                      id="address"
-                      value={formData.address}
-                      onChange={(e) => handleInputChange("address", e.target.value)}
-                      disabled={!isEditing}
-                    />
+                  {/* Address Management Section */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label className="text-base font-medium flex items-center gap-2">
+                          <MapPin className="h-4 w-4" />
+                          Manage Addresses
+                        </Label>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Add and manage your business addresses. Select one as your main address.
+                        </p>
+                      </div>
+                      {isEditing && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleAddAddress}
+                          className="flex items-center gap-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          Add Address
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      {addresses.length > 0 ? (
+                        addresses.map((address) => (
+                          <AddressCard
+                            key={address.id}
+                            address={address}
+                            onEdit={handleEditAddress}
+                            onDelete={handleDeleteAddress}
+                            onSetMain={handleSetMainAddress}
+                            isEditing={isEditing}
+                          />
+                        ))
+                      ) : (
+                        <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
+                          <MapPin className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                          <p className="text-gray-500 mb-2">No addresses added yet</p>
+                          {isEditing && (
+                            <Button variant="outline" size="sm" onClick={handleAddAddress}>
+                              <Plus className="h-4 w-4 mr-2" />
+                              Add Your First Address
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-2">
@@ -732,6 +861,15 @@ export default function ProfilePage() {
             )}
           </div>
         </div>
+        
+        {/* Address Modal */}
+        <AddressModal
+          isOpen={isAddressModalOpen}
+          onClose={() => setIsAddressModalOpen(false)}
+          onSave={handleSaveAddress}
+          editingAddress={editingAddress}
+          title={editingAddress ? "Edit Address" : "Add New Address"}
+        />
       </div>
     </DashboardLayout>
   )

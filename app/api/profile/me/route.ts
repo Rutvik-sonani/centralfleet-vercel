@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import pool from '@/lib/db'
 import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -17,7 +18,18 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    console.log('Profile API: User found successfully')
+    // Get user addresses using raw SQL
+    const addressResult = await pool.query(
+      `SELECT id, name, address, is_main as "isMain", place_details as "placeDetails" 
+       FROM addresses 
+       WHERE user_id = $1 
+       ORDER BY is_main DESC, created_at ASC`,
+      [user.id]
+    )
+
+    const addresses = addressResult.rows
+
+    console.log('Profile API: User found successfully with', addresses.length, 'addresses')
     return NextResponse.json({
       success: true,
       user: {
@@ -28,7 +40,8 @@ export async function GET(request: NextRequest) {
         company: user.company,
         role: user.role,
         created_at: user.created_at,
-        updated_at: user.updated_at
+        updated_at: user.updated_at,
+        addresses: addresses
       }
     })
 

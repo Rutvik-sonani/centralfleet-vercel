@@ -27,13 +27,17 @@ export default function GoogleMapsAutocomplete({
   className = "",
   required = false
 }: GoogleMapsAutocompleteProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const autocompleteElementRef = useRef<HTMLElement | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const isInitializedRef = useRef(false)
 
   useEffect(() => {
     const initializeAutocomplete = async () => {
+      // Prevent re-initialization if already done
+      if (isInitializedRef.current || !inputRef.current) return
+      
       try {
         const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
         
@@ -44,71 +48,72 @@ export default function GoogleMapsAutocomplete({
         const loader = new Loader({
           apiKey,
           version: "weekly",
-          libraries: ["places", "marker"]
+          libraries: ["places"]
         })
 
         await loader.load()
+        
+        // Add a small delay to ensure DOM is ready, especially in modals
+        await new Promise(resolve => setTimeout(resolve, 200))
+        
         setIsLoaded(true)
         setIsLoading(false)
 
-        if (containerRef.current && !autocompleteElementRef.current) {
-          // Create the new PlaceAutocompleteElement
-          const autocompleteElement = document.createElement('gmp-place-autocomplete')
+        // Wait for input to be available and ensure it's visible
+        let retries = 0
+        const maxRetries = 10
+        
+        const tryCreateAutocomplete = () => {
+          if (!inputRef.current || autocompleteRef.current) return
           
-          // Set attributes for country restriction and field types
-          autocompleteElement.setAttribute('countries', 'ca,us')
-          autocompleteElement.setAttribute('fields', 'address_components,formatted_address,geometry,place_id')
-          autocompleteElement.setAttribute('type', 'address')
+          // Check if input is visible (important for modal contexts)
+          const input = inputRef.current
+          const rect = input.getBoundingClientRect()
           
-          // Style the autocomplete element
-          autocompleteElement.style.width = '100%'
-          autocompleteElement.style.marginTop = '4px'
-          
-          // Set placeholder if provided
-          if (placeholder) {
-            autocompleteElement.setAttribute('placeholder', placeholder)
+          if (rect.width === 0 || rect.height === 0) {
+            if (retries < maxRetries) {
+              retries++
+              setTimeout(tryCreateAutocomplete, 200)
+              return
+            }
           }
 
-          // Set initial value if provided
-          if (value) {
-            autocompleteElement.setAttribute('value', value)
-          }
+          // Create the traditional Google Places Autocomplete
+          const autocomplete = new google.maps.places.Autocomplete(input, {
+            types: ['address'],
+            componentRestrictions: { country: ['ca', 'us'] },
+            fields: ['address_components', 'formatted_address', 'geometry', 'place_id']
+          })
 
-          // Add event listener for place selection
-          autocompleteElement.addEventListener('gmp-placeselect', (event: any) => {
-            const place = event.detail.place
+          // Handle place selection
+          autocomplete.addListener('place_changed', () => {
+            const place = autocomplete.getPlace()
             
-            if (place && place.formattedAddress) {
+            if (place && place.formatted_address) {
               // Validate that the place is in Canada or USA
-              const isValidCountry = place.addressComponents?.some((component: any) =>
+              const isValidCountry = place.address_components?.some((component: google.maps.GeocoderAddressComponent) =>
                 component.types.includes("country") &&
-                (component.shortText === "CA" || component.shortText === "US")
+                (component.short_name === "CA" || component.short_name === "US")
               )
 
               if (isValidCountry) {
-                onChange(place.formattedAddress, place)
+                onChange(place.formatted_address, place)
               } else {
                 // Clear the input if not in allowed countries
                 onChange("", undefined)
-                autocompleteElement.setAttribute('value', '')
+                input.value = ''
                 alert("Please select an address in Canada or the United States only.")
               }
             }
           })
 
-          // Add input event listener for manual typing
-          autocompleteElement.addEventListener('input', (event: any) => {
-            onChange(event.target.value)
-          })
-
-          // Disable if needed
-          if (disabled) {
-            autocompleteElement.setAttribute('disabled', 'true')
-          }
-
-          containerRef.current.appendChild(autocompleteElement)
-          autocompleteElementRef.current = autocompleteElement
+          autocompleteRef.current = autocomplete
+          isInitializedRef.current = true
+          
+          console.log('Google Places Autocomplete initialized successfully')
         }
+        
+        tryCreateAutocomplete()
       } catch (error) {
         console.error("Error loading Google Maps:", error)
         setIsLoading(false)
@@ -119,30 +124,29 @@ export default function GoogleMapsAutocomplete({
 
     // Cleanup function
     return () => {
-      if (autocompleteElementRef.current && containerRef.current) {
-        containerRef.current.removeChild(autocompleteElementRef.current)
-        autocompleteElementRef.current = null
+      if (autocompleteRef.current) {
+        google.maps.event.clearInstanceListeners(autocompleteRef.current)
+        autocompleteRef.current = null
       }
+      isInitializedRef.current = false
     }
-  }, [onChange, placeholder, disabled])
+  }, []) // Empty dependency array to prevent recreation
 
-  // Update value when prop changes
+  // Handle manual input changes (typing)
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newValue = e.target.value
+    onChange(newValue)
+  }
+
+  // Update input value when prop changes
   useEffect(() => {
-    if (autocompleteElementRef.current && value !== undefined) {
-      autocompleteElementRef.current.setAttribute('value', value)
+    if (inputRef.current && value !== undefined) {
+      const currentValue = inputRef.current.value
+      if (currentValue !== value) {
+        inputRef.current.value = value
+      }
     }
   }, [value])
-
-  // Update disabled state when prop changes
-  useEffect(() => {
-    if (autocompleteElementRef.current) {
-      if (disabled) {
-        autocompleteElementRef.current.setAttribute('disabled', 'true')
-      } else {
-        autocompleteElementRef.current.removeAttribute('disabled')
-      }
-    }
-  }, [disabled])
 
   return (
     <div className={className}>
@@ -156,10 +160,17 @@ export default function GoogleMapsAutocomplete({
             <span className="text-sm text-gray-500">Loading autocomplete...</span>
           </div>
         )}
-        <div 
-          ref={containerRef}
-          className={`${isLoading ? 'hidden' : ''}`}
-          style={{ minHeight: isLoading ? '0' : '40px' }}
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          placeholder={placeholder}
+          value={value}
+          onChange={handleInputChange}
+          disabled={disabled || isLoading}
+          className={`mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm ${
+            error ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''
+          } ${isLoading ? 'hidden' : ''}`}
         />
       </div>
       {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
