@@ -885,9 +885,10 @@ export default function AdminQuoteDetailsPage() {
       const newStatus = "ready_for_review"
 
       // Prepare pricing data for API
+      // Treat customerPrice as total price, calculate per-vehicle price
       const pricingData = {
-        price_per_vehicle: editQuoteData.customerPrice,
-        total_price: editQuoteData.customerPrice * quote.vehicles.length,
+        price_per_vehicle: editQuoteData.customerPrice / quote.vehicles.length,
+        total_price: editQuoteData.customerPrice,
         valid_until: editQuoteData.validUntil?.toISOString() || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
       }
 
@@ -1191,7 +1192,7 @@ export default function AdminQuoteDetailsPage() {
     if (section === "pricing") {
       setEditValues({
         ...editValues,
-        customerPrice: quote.pricing?.pricePerVehicle || 0,
+        customerPrice: quote.pricing?.totalPrice || 0,
         validUntil: quote.pricing?.validUntil || "",
       })
     } else if (section === "vehicle" && quote.vehicles.length > 0) {
@@ -1235,9 +1236,10 @@ export default function AdminQuoteDetailsPage() {
           : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
         // Prepare pricing data for API (matching the working pattern)
+        // Treat customerPrice as total price, calculate per-vehicle price
         const pricingData = {
-          price_per_vehicle: editValues.customerPrice,
-          total_price: editValues.customerPrice * quote.vehicles.length,
+          price_per_vehicle: editValues.customerPrice / quote.vehicles.length,
+          total_price: editValues.customerPrice,
           valid_until: validUntilISO
         }
 
