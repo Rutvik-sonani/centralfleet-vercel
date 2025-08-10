@@ -184,6 +184,9 @@ export default function QuoteRequestPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [quoteRequestId, setQuoteRequestId] = useState("")
+  
+  // VIN Lookup state
+  const [vinLookupLoading, setVinLookupLoading] = useState<Record<string, boolean>>({})
 
   // Bulk Upload state
   const [bulkPhase, setBulkPhase] = useState<"upload" | "processing" | "review" | "summary" | "quotes">("upload")
@@ -356,16 +359,95 @@ export default function QuoteRequestPage() {
     const vehicle = standardFormData.vehicles[index]
     if (!vehicle.vin || vehicle.vin.length !== 17) return
 
-    // Simulate VIN lookup API call
-    const mockData = {
-      year: "2023",
-      make: "Honda",
-      model: "Civic",
-    }
+    const vehicleId = vehicle.id
+    setVinLookupLoading(prev => ({ ...prev, [vehicleId]: true }))
 
-    updateVehicle(index, "year", mockData.year)
-    updateVehicle(index, "make", mockData.make)
-    updateVehicle(index, "model", mockData.model)
+    // Clear any previous VIN-related errors
+    setErrors(prev => {
+      const newErrors = { ...prev }
+      delete newErrors[`vehicle_${index}_vin`]
+      delete newErrors[`vehicle_${index}_year`]
+      delete newErrors[`vehicle_${index}_make`]
+      delete newErrors[`vehicle_${index}_model`]
+      delete newErrors[`vin_lookup_${index}`]
+      return newErrors
+    })
+
+    try {
+      const response = await fetch('/api/vin-lookup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ vin: vehicle.vin }),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        // Convert make to proper case to match dropdown options
+        const makeFromApi = data.vehicle.make
+        const properCaseMake = carMakes.find(make => 
+          make.toLowerCase() === makeFromApi.toLowerCase()
+        )
+        
+        const finalMake = properCaseMake || makeFromApi
+        
+        // Update all vehicle properties in a single state update to prevent race conditions
+        setStandardFormData((prev) => {
+          const updatedVehicles = [...prev.vehicles]
+          updatedVehicles[index] = {
+            ...updatedVehicles[index],
+            year: data.vehicle.year,
+            make: finalMake,
+            model: data.vehicle.model
+          }
+          
+          return { ...prev, vehicles: updatedVehicles }
+        })
+
+        // Clear any previous VIN-related errors
+        setErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors[`vehicle_${index}_vin`]
+          delete newErrors[`vehicle_${index}_year`]
+          delete newErrors[`vehicle_${index}_make`]
+          delete newErrors[`vehicle_${index}_model`]
+          delete newErrors[`vin_lookup_${index}`]
+          return newErrors
+        })
+
+        // Show make warning if not found in dropdown
+        if (!properCaseMake) {
+          setErrors(prev => ({
+            ...prev,
+            [`vin_lookup_${index}`]: `Warning: Make "${makeFromApi}" not found in dropdown options`
+          }))
+        }
+
+        // Show additional warnings if any (will override make warning if both exist)
+        if (data.warnings && data.warnings.length > 0) {
+          setErrors(prev => ({
+            ...prev,
+            [`vin_lookup_${index}`]: `Warning: ${data.warnings[0]}`
+          }))
+        }
+      } else {
+        // Handle error response
+        setErrors(prev => ({
+          ...prev,
+          [`vin_lookup_${index}`]: data.error || 'VIN lookup failed'
+        }))
+      }
+    } catch (error) {
+      console.error('VIN lookup error:', error)
+      setErrors(prev => ({
+        ...prev,
+        [`vin_lookup_${index}`]: 'Network error. Please check your connection and try again.'
+      }))
+    } finally {
+      setVinLookupLoading(prev => ({ ...prev, [vehicleId]: false }))
+    }
   }
 
   const handleUseRegisteredAddress = (checked: boolean) => {
@@ -1002,14 +1084,26 @@ export default function QuoteRequestPage() {
                                 type="button"
                                 variant="outline"
                                 onClick={() => handleVinLookup(index)}
-                                disabled={!vehicle.vin || vehicle.vin.length !== 17}
+                                disabled={!vehicle.vin || vehicle.vin.length !== 17 || vinLookupLoading[vehicle.id]}
                                 className="px-4"
                               >
-                                Lookup
+                                {vinLookupLoading[vehicle.id] ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
+                                    Looking up...
+                                  </>
+                                ) : (
+                                  'Lookup'
+                                )}
                               </Button>
                             </div>
                             {errors[`vehicle_${index}_vin`] && (
                               <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_vin`]}</p>
+                            )}
+                            {errors[`vin_lookup_${index}`] && (
+                              <p className={`text-xs mt-1 ${errors[`vin_lookup_${index}`].startsWith('Warning:') ? 'text-amber-600' : 'text-red-500'}`}>
+                                {errors[`vin_lookup_${index}`]}
+                              </p>
                             )}
                             <p className="text-xs text-gray-500 mt-1">
                               <Info className="h-3 w-3 inline mr-1" />
