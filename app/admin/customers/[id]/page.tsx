@@ -259,10 +259,36 @@ export default function CustomerDetailPage() {
     setEditSectionModalOpen(true)
   }
 
-  const handleSaveSection = (updatedData: any) => {
-    if (customer) {
-      setCustomer({ ...customer, ...updatedData })
+  const handleSaveSection = async (section: string, updatedData: any) => {
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updatedData),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to update customer')
+      }
+
+      const result = await response.json()
+      
+      if (result.success && result.customer) {
+        // Update the customer state with the response from the server
+        setCustomer(prevCustomer => ({
+          ...prevCustomer,
+          ...updatedData
+        }))
+      } else {
+        throw new Error(result.error || 'Failed to update customer')
+      }
+    } catch (error) {
+      console.error('Error updating customer:', error)
+      alert('Failed to save changes. Please try again.')
     }
+    
     setEditSectionModalOpen(false)
     setEditingSection("")
   }
@@ -349,200 +375,55 @@ export default function CustomerDetailPage() {
   }
 
   useEffect(() => {
-    // Simulate API call - using reference data structure
-    setTimeout(() => {
-      setCustomer({
-        id: customerId,
-        name: "Premier Auto Dealership",
-        type: "dealership",
-        status: "active",
-        rating: 4.7,
-        totalOrders: 342,
-        totalSpent: 89750,
-        averageOrderValue: 262,
-        contactPerson: "Sarah Johnson",
-        phone: "(555) 987-6543",
-        email: "sarah@premierauto.com",
-        address: "456 Dealer Blvd, Austin, TX 78701",
-        paymentTerms: "Net 30",
-        creditLimit: 25000,
-        currentBalance: 3250,
-        preferredCarriers: ["Reliable Transport Co.", "Swift Auto Movers", "Elite Car Carriers"],
-        lastOrderDate: "2024-01-15T14:30:00Z",
-        joinedDate: "2022-03-15",
-        accountManager: "Mike Rodriguez",
-        activeQuotes: 3,
-        activeOrders: 5,
-        overdueInvoices: 1,
-        paymentVelocity: 28,
-        creditStatus: "Good",
-        preferredService: "Mixed",
-        portalAccess: {
-          status: "active",
-          lastLogin: "3 days ago",
-          userCount: 4,
-        },
-        contacts: [
-          {
-            id: "1",
-            name: "Sarah Johnson",
-            role: "Primary Contact",
-            phone: "(555) 987-6543",
-            email: "sarah@premierauto.com",
-            isPrimary: true,
-          },
-          {
-            id: "2",
-            name: "David Martinez",
-            role: "Fleet Manager",
-            phone: "(555) 987-6544",
-            email: "fleet@premierauto.com",
-          },
-          {
-            id: "3",
-            name: "Jennifer Wong",
-            role: "Accounting",
-            phone: "(555) 987-6545",
-            email: "accounting@premierauto.com",
-          },
-        ],
-        savedAddresses: [
-          {
-            id: "1",
-            label: "Main Location",
-            address: "456 Dealer Blvd, Austin, TX 78701",
-            isMain: true,
-          },
-          {
-            id: "2",
-            label: "North Branch",
-            address: "789 Commerce St, Austin, TX 78702",
-            isMain: false,
-          },
-          {
-            id: "3",
-            label: "Service Center",
-            address: "123 Industrial Way, Austin, TX 78703",
-            isMain: false,
-          },
-        ],
-      })
+    const fetchCustomerData = async () => {
+      try {
+        setLoading(true)
+        const response = await fetch(`/api/admin/customers/${customerId}`)
+        
+        if (!response.ok) {
+          throw new Error(`Failed to fetch customer: ${response.status}`)
+        }
+        
+        const data = await response.json()
+        
+        if (!data.success || !data.customer) {
+          throw new Error(data.error || 'Customer not found')
+        }
 
-      setRecentOrders([
-        {
-          id: "ORD-2024-001",
-          date: "2024-01-12",
-          route: "Austin, TX → Dallas, TX",
-          vehicle: "2024 Honda Accord",
-          status: "delivered",
-          amount: 285,
-        },
-        {
-          id: "ORD-2024-002",
-          date: "2024-01-10",
-          route: "Houston, TX → San Antonio, TX",
-          vehicle: "2023 Toyota Camry",
-          status: "in-transit",
-          amount: 245,
-        },
-        {
-          id: "ORD-2024-003",
-          date: "2024-01-08",
-          route: "Dallas, TX → Fort Worth, TX",
-          vehicle: "2024 Ford F-150",
-          status: "delivered",
-          amount: 195,
-        },
-      ])
+        const customerData = data.customer
+        
+        // Set customer data - API response already matches our interface structure
+        setCustomer(customerData)
+        
+        // Set related data from customer response
+        if (customerData.recentOrders) {
+          setRecentOrders(customerData.recentOrders)
+        }
+        
+        if (customerData.currentActivity) {
+          setCurrentActivity(customerData.currentActivity)
+        }
+        
+        if (customerData.customerInvoices) {
+          setCustomerInvoices(customerData.customerInvoices)
+        }
+        
+        if (customerData.stats) {
+          setStats(customerData.stats)
+        }
+        
+      } catch (error) {
+        console.error('Error fetching customer data:', error)
+        // Handle error - you might want to show an error message to user
+        setCustomer(null)
+      } finally {
+        setLoading(false)
+      }
+    }
 
-      setCurrentActivity([
-        {
-          id: "1",
-          type: "quote",
-          title: "Quote Request - Dallas to Houston",
-          description: "2024 BMW X5, Open Transport",
-          date: "2025-01-15",
-          status: "pending",
-          amount: 485,
-        },
-        {
-          id: "2",
-          type: "order",
-          title: "Order in Transit",
-          description: "ORD-2025-001240 - Austin to Dallas",
-          date: "2025-01-14",
-          status: "in_transit",
-          amount: 325,
-        },
-        {
-          id: "3",
-          type: "invoice",
-          title: "Overdue Invoice",
-          description: "INV-2025-001235 - Payment due",
-          date: "2025-01-10",
-          status: "overdue",
-          amount: 450,
-        },
-        {
-          id: "4",
-          type: "communication",
-          title: "Customer Called",
-          description: "Inquiry about delivery schedule",
-          date: "2025-01-13",
-          status: "completed",
-        },
-      ])
-
-      setCustomerInvoices([
-        {
-          id: "INV-001",
-          invoice_number: "INV-2025-001234",
-          order_id: "CF-2025-001236",
-          amount: 1850.0,
-          due_date: "2025-02-15",
-          issue_date: "2025-01-16",
-          payment_status: "unpaid",
-        },
-        {
-          id: "INV-002",
-          invoice_number: "INV-2025-001235",
-          order_id: "CF-2025-001238",
-          amount: 1650.0,
-          due_date: "2025-01-27",
-          issue_date: "2025-01-12",
-          payment_status: "overdue",
-        },
-        {
-          id: "INV-003",
-          invoice_number: "INV-2025-001236",
-          order_id: "CF-2025-001239",
-          amount: 2100.0,
-          due_date: "2025-02-24",
-          issue_date: "2025-01-25",
-          payment_status: "paid",
-        },
-        {
-          id: "INV-004",
-          invoice_number: "INV-2025-001237",
-          order_id: "CF-2025-001240",
-          amount: 1750.0,
-          due_date: "2025-02-10",
-          issue_date: "2025-01-11",
-          payment_status: "processing",
-        },
-      ])
-
-      setStats([
-        { month: "Jan", orders: 28, revenue: 7350, satisfaction: 4.8 },
-        { month: "Feb", orders: 32, revenue: 8420, satisfaction: 4.6 },
-        { month: "Mar", orders: 29, revenue: 7890, satisfaction: 4.9 },
-        { month: "Apr", orders: 35, revenue: 9180, satisfaction: 4.7 },
-        { month: "May", orders: 31, revenue: 8150, satisfaction: 4.8 },
-        { month: "Jun", orders: 33, revenue: 8640, satisfaction: 4.7 },
-      ])
-
-      setLoading(false)
-    }, 1000)
+    if (customerId) {
+      fetchCustomerData()
+    }
   }, [customerId])
 
   if (loading || !customer) {
@@ -1002,7 +883,7 @@ export default function CustomerDetailPage() {
               {/* Company Details */}
               <Card>
                 <CardHeader>
-                  <div className="section-header" onClick={() => handleEditSection("company")}>
+                  <div className="section-header" onClick={() => handleEditSection("info")}>
                     <CardTitle>Company Details</CardTitle>
                     <Edit className="section-edit-icon h-4 w-4" />
                   </div>
@@ -1491,7 +1372,7 @@ export default function CustomerDetailPage() {
             setEditSectionModalOpen(false)
             setEditingSection("")
           }}
-          section={editingSection as 'info' | 'billing' | 'notes'}
+          section={editingSection as 'info' | 'billing' | 'notes' | 'carriers'}
           customerData={customer}
           onSave={handleSaveSection}
         />
@@ -1502,10 +1383,36 @@ export default function CustomerDetailPage() {
         <AddContactModal
           isOpen={addContactModalOpen}
           onClose={() => setAddContactModalOpen(false)}
-          onSave={(newContact) => {
-            // Handle adding new contact
-            console.log("Adding contact:", newContact)
-            setAddContactModalOpen(false)
+          onSave={async (newContact) => {
+            try {
+              const response = await fetch(`/api/admin/customers/${customerId}/contacts`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(newContact),
+              })
+
+              if (!response.ok) {
+                throw new Error('Failed to add contact')
+              }
+
+              const result = await response.json()
+              
+              if (result.success && result.contact) {
+                // Add the new contact to the customer's contacts list
+                setCustomer(prevCustomer => ({
+                  ...prevCustomer!,
+                  contacts: [...prevCustomer!.contacts, result.contact]
+                }))
+                setAddContactModalOpen(false)
+              } else {
+                throw new Error(result.error || 'Failed to add contact')
+              }
+            } catch (error) {
+              console.error('Error adding contact:', error)
+              alert('Failed to add contact. Please try again.')
+            }
           }}
         />
       )}

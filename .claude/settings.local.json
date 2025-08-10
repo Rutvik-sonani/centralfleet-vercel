@@ -27,7 +27,10 @@
       "Bash(npx prisma migrate dev:*)",
       "Bash(npm run dev:*)",
       "Bash(node:*)",
-      "WebFetch(domain:vpic.nhtsa.dot.gov)"
+      "WebFetch(domain:vpic.nhtsa.dot.gov)",
+      "Bash(npx prisma:*)",
+      "Bash(npx tsx:*)",
+      "Bash(mkdir:*)"
     ],
     "deny": []
   }

@@ -480,8 +480,8 @@ export interface DetailedCustomer extends Customer {
   internal_notes?: string
 }
 
-// Get detailed customer information
-export async function getDetailedCustomer(customerId: number): Promise<DetailedCustomer | null> {
+// Get detailed customer information with all related data
+export async function getDetailedCustomer(customerId: number) {
   try {
     const user = await prisma.user.findUnique({
       where: { 
@@ -489,6 +489,15 @@ export async function getDetailedCustomer(customerId: number): Promise<DetailedC
         role: 'CUSTOMER'
       },
       include: {
+        customerContacts: true,
+        customerActivities: {
+          orderBy: { createdAt: 'desc' },
+          take: 10
+        },
+        customerStats: {
+          orderBy: { year: 'desc' }
+        },
+        addresses: true,
         quotes: {
           include: {
             orders: {
@@ -503,7 +512,9 @@ export async function getDetailedCustomer(customerId: number): Promise<DetailedC
             invoices: true
           }
         },
-        invoices: true
+        invoices: {
+          orderBy: { createdAt: 'desc' }
+        }
       }
     })
     
@@ -511,19 +522,95 @@ export async function getDetailedCustomer(customerId: number): Promise<DetailedC
       return null
     }
     
-    const baseCustomer = await transformUserToCustomer(user)
-    
-    // Add detailed customer fields (these would come from a customer profile table in a real app)
-    return {
-      ...baseCustomer,
-      billing_email: user.email, // Default to primary email
-      billing_address: undefined, // Would come from customer profile
-      billing_city: undefined,
-      billing_state: undefined,
-      billing_zip: undefined,
-      notes: undefined, // Would come from customer profile
-      internal_notes: undefined
+    // Transform the user data to match frontend interface
+    const customer = {
+      id: user.id.toString(),
+      name: user.company || `${user.firstName} ${user.lastName}`,
+      type: user.customerType?.toLowerCase() || 'individual',
+      status: user.status?.toLowerCase() || 'active',
+      rating: user.rating ? parseFloat(user.rating.toString()) : 0,
+      totalOrders: user.totalOrders,
+      totalSpent: parseFloat(user.totalSpent.toString()),
+      averageOrderValue: parseFloat(user.averageOrderValue.toString()),
+      contactPerson: user.contactPerson || `${user.firstName} ${user.lastName}`,
+      phone: user.phone || '',
+      email: user.email,
+      address: user.address || '',
+      paymentTerms: user.paymentTerms || 'Net 30',
+      creditLimit: user.creditLimit ? parseFloat(user.creditLimit.toString()) : 0,
+      currentBalance: parseFloat(user.currentBalance.toString()),
+      preferredCarriers: user.preferredCarriers,
+      lastOrderDate: user.lastOrderDate?.toISOString() || '',
+      joinedDate: user.createdAt.toISOString().split('T')[0],
+      accountManager: user.accountManager || '',
+      activeQuotes: user.activeQuotes,
+      activeOrders: user.activeOrders,
+      overdueInvoices: user.overdueInvoices,
+      paymentVelocity: user.paymentVelocity,
+      creditStatus: user.creditStatus,
+      preferredService: user.preferredService || '',
+      portalAccess: {
+        status: user.portalStatus?.toLowerCase() || 'active',
+        lastLogin: user.lastLogin ? 
+          Math.floor((Date.now() - new Date(user.lastLogin).getTime()) / (1000 * 60 * 60 * 24)) + ' days ago' : 
+          'Never',
+        userCount: user.portalUserCount
+      },
+      contacts: user.customerContacts.map(contact => ({
+        id: contact.id,
+        name: contact.name,
+        role: contact.role,
+        phone: contact.phone || '',
+        email: contact.email,
+        isPrimary: contact.isPrimary,
+        hasPortalAccess: contact.hasPortalAccess
+      })),
+      savedAddresses: user.addresses.map(address => ({
+        id: address.id,
+        label: address.name,
+        address: address.address,
+        isMain: address.isMain
+      })),
+      // Transform activities
+      currentActivity: user.customerActivities.map(activity => ({
+        id: activity.id,
+        type: activity.type.toLowerCase(),
+        title: activity.title,
+        description: activity.description,
+        date: activity.createdAt.toISOString().split('T')[0],
+        status: activity.status,
+        amount: activity.amount ? parseFloat(activity.amount.toString()) : undefined
+      })),
+      // Transform stats
+      stats: user.customerStats.map(stat => ({
+        month: stat.month,
+        orders: stat.orders,
+        revenue: parseFloat(stat.revenue.toString()),
+        satisfaction: parseFloat(stat.satisfaction.toString())
+      })),
+      // Recent orders for order history tab
+      recentOrders: user.orders.slice(0, 5).map(order => ({
+        id: order.orderId,
+        date: order.createdAt.toISOString().split('T')[0],
+        route: `${order.quote?.pickupCity}, ${order.quote?.pickupState} → ${order.quote?.deliveryCity}, ${order.quote?.deliveryState}` || '',
+        vehicle: `Order ${order.orderId}`,
+        status: order.status.toLowerCase().replace('_', '-'),
+        amount: order.invoices.length > 0 ? 
+          parseFloat(order.invoices[0].totalAmount.toString()) : 0
+      })),
+      // Customer invoices for billing tab
+      customerInvoices: user.invoices.map(invoice => ({
+        id: invoice.invoiceId,
+        invoice_number: invoice.invoiceId,
+        order_id: `CF-${invoice.orderId}`,
+        amount: parseFloat(invoice.totalAmount.toString()),
+        due_date: invoice.dueDate.toISOString().split('T')[0],
+        issue_date: invoice.issueDate.toISOString().split('T')[0],
+        payment_status: invoice.status.toLowerCase()
+      }))
     }
+    
+    return customer
   } catch (error) {
     console.error('Error getting detailed customer:', error)
     return null
@@ -535,10 +622,39 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
   try {
     const updateFields: any = {}
     
+    // Basic info fields
     if (updateData.first_name) updateFields.firstName = updateData.first_name
     if (updateData.last_name) updateFields.lastName = updateData.last_name
     if (updateData.email) updateFields.email = updateData.email
+    if (updateData.phone !== undefined) updateFields.phone = updateData.phone
     if (updateData.company !== undefined) updateFields.company = updateData.company
+    
+    // Customer type
+    if (updateData.customer_type) {
+      if (updateData.customer_type === 'business') {
+        updateFields.customerType = 'BUSINESS'
+      } else if (updateData.customer_type === 'individual') {
+        updateFields.customerType = 'INDIVIDUAL'
+      }
+    }
+    
+    // Billing fields
+    if (updateData.billing_email !== undefined) updateFields.billingEmail = updateData.billing_email
+    if (updateData.credit_limit !== undefined) updateFields.creditLimit = parseFloat(updateData.credit_limit) || 0
+    if (updateData.payment_method !== undefined) updateFields.paymentMethod = updateData.payment_method
+    if (updateData.billing_address !== undefined) updateFields.billingAddress = updateData.billing_address
+    if (updateData.billing_city !== undefined) updateFields.billingCity = updateData.billing_city
+    if (updateData.billing_state !== undefined) updateFields.billingState = updateData.billing_state
+    if (updateData.billing_zip !== undefined) updateFields.billingZip = updateData.billing_zip
+    
+    // Notes
+    if (updateData.notes !== undefined) updateFields.notes = updateData.notes
+    if (updateData.internal_notes !== undefined) updateFields.internalNotes = updateData.internal_notes
+    
+    // Preferred carriers - stored as JSON array
+    if (updateData.preferredCarriers !== undefined) {
+      updateFields.preferredCarriers = updateData.preferredCarriers
+    }
     
     await prisma.user.update({
       where: { id: customerId },
@@ -578,22 +694,32 @@ export async function getCustomerContacts(customerId: number): Promise<CustomerC
   }
 }
 
-// Add customer contact (mock implementation)
+// Add customer contact
 export async function addCustomerContact(customerId: number, contactData: any): Promise<CustomerContact | null> {
   try {
-    // In a real app, this would insert into customer_contacts table
-    const contact: CustomerContact = {
-      id: `${customerId}-${Date.now()}`,
-      name: contactData.name,
-      role: contactData.role || 'Contact',
-      phone: contactData.phone || '',
-      email: contactData.email,
-      isPrimary: false,
+    // Create new contact in database
+    const newContact = await prisma.customerContact.create({
+      data: {
+        userId: customerId,
+        name: contactData.name,
+        role: contactData.role || 'Contact',
+        phone: contactData.phone || '',
+        email: contactData.email,
+        isPrimary: false, // New contacts are never primary by default
+        hasPortalAccess: false
+      }
+    })
+
+    return {
+      id: newContact.id,
+      name: newContact.name,
+      role: newContact.role,
+      phone: newContact.phone || '',
+      email: newContact.email,
+      isPrimary: newContact.isPrimary,
       customerId: customerId,
-      created_at: new Date().toISOString()
+      created_at: newContact.createdAt.toISOString()
     }
-    
-    return contact
   } catch (error) {
     console.error('Error adding customer contact:', error)
     return null

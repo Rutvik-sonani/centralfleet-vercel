@@ -21,6 +21,34 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
+  // Customer-specific fields
+  customerType          CustomerType? @map("customer_type")
+  status               CustomerStatus @default(ACTIVE)
+  rating               Decimal?      @db.Decimal(3, 2)
+  totalOrders          Int           @map("total_orders") @default(0)
+  totalSpent           Decimal       @map("total_spent") @db.Decimal(12, 2) @default(0)
+  averageOrderValue    Decimal       @map("average_order_value") @db.Decimal(10, 2) @default(0)
+  contactPerson        String?       @map("contact_person") @db.VarChar(255)
+  phone                String?       @db.VarChar(50)
+  address              String?       @db.VarChar(500)
+  paymentTerms         String?       @map("payment_terms") @db.VarChar(50)
+  creditLimit          Decimal?      @map("credit_limit") @db.Decimal(12, 2)
+  currentBalance       Decimal       @map("current_balance") @db.Decimal(12, 2) @default(0)
+  preferredCarriers    String[]      @map("preferred_carriers") @default([])
+  lastOrderDate        DateTime?     @map("last_order_date")
+  accountManager       String?       @map("account_manager") @db.VarChar(255)
+  activeQuotes         Int           @map("active_quotes") @default(0)
+  activeOrders         Int           @map("active_orders") @default(0)
+  overdueInvoices      Int           @map("overdue_invoices") @default(0)
+  paymentVelocity      Int           @map("payment_velocity") @default(30) // Average days to pay
+  creditStatus         String        @map("credit_status") @db.VarChar(50) @default("Good")
+  preferredService     String?       @map("preferred_service") @db.VarChar(100)
+  
+  // Portal access information
+  portalStatus         PortalStatus  @map("portal_status") @default(ACTIVE)
+  lastLogin            DateTime?     @map("last_login")
+  portalUserCount      Int           @map("portal_user_count") @default(1)
+
   // Relations
   quotes        Quote[]
   orders        Order[]
@@ -34,6 +62,11 @@ model User {
   reviewedCarrierQuotes   CarrierQuote[]       @relation("QuoteReviewedBy")
   assignedCarrierQuotes   CarrierQuote[]       @relation("QuoteAssignedBy")
   sentFollowUps          CarrierRequestFollowUp[]
+  
+  // Customer-specific relations
+  customerContacts       CustomerContact[]
+  customerActivities     CustomerActivity[]
+  customerStats          CustomerStats[]
 
   @@map("users")
 }
@@ -833,4 +866,101 @@ model Address {
   @@index([userId])
   @@index([isMain])
   @@map("addresses")
+}
+
+// ===============================
+// CUSTOMER MANAGEMENT MODELS
+// ===============================
+
+model CustomerContact {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  userId       Int      @map("user_id")
+  name         String   @db.VarChar(255)
+  role         String   @db.VarChar(100)
+  phone        String?  @db.VarChar(50)
+  email        String   @db.VarChar(255)
+  isPrimary    Boolean  @map("is_primary") @default(false)
+  hasPortalAccess Boolean @map("has_portal_access") @default(false)
+  
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, email], name: "unique_customer_contact")
+  @@index([userId])
+  @@index([email])
+  @@map("customer_contacts")
+}
+
+model CustomerActivity {
+  id           String         @id @default(cuid()) @db.VarChar(30)
+  userId       Int            @map("user_id")
+  type         ActivityType
+  title        String         @db.VarChar(255)
+  description  String         @db.Text
+  status       String         @db.VarChar(50)
+  amount       Decimal?       @db.Decimal(10, 2)
+  
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("customer_activities")
+}
+
+model CustomerStats {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  userId       Int      @map("user_id")
+  month        String   @db.VarChar(20) // e.g., "2024-01", "Jan"
+  year         Int
+  orders       Int      @default(0)
+  revenue      Decimal  @db.Decimal(12, 2) @default(0)
+  satisfaction Decimal  @db.Decimal(3, 2) @default(0) // Rating out of 5
+  
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, year], name: "unique_user_month_year")
+  @@index([userId])
+  @@index([year])
+  @@map("customer_stats")
+}
+
+// ===============================
+// CUSTOMER ENUMS
+// ===============================
+
+enum CustomerType {
+  DEALERSHIP  @map("dealership")
+  INDIVIDUAL  @map("individual")
+  FLEET       @map("fleet")
+}
+
+enum CustomerStatus {
+  ACTIVE      @map("active")
+  INACTIVE    @map("inactive")
+  SUSPENDED   @map("suspended")
+}
+
+enum PortalStatus {
+  ACTIVE      @map("active")
+  INACTIVE    @map("inactive")
+  SUSPENDED   @map("suspended")
+}
+
+enum ActivityType {
+  QUOTE         @map("quote")
+  ORDER         @map("order")
+  INVOICE       @map("invoice")
+  COMMUNICATION @map("communication")
 }

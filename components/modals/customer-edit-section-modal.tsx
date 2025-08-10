@@ -10,7 +10,7 @@ import { Edit3 } from "lucide-react"
 interface CustomerEditSectionModalProps {
   isOpen: boolean
   onClose: () => void
-  section: 'info' | 'billing' | 'notes' | null
+  section: 'info' | 'billing' | 'notes' | 'carriers' | null
   customerData: any
   onSave: (section: string, data: any) => void
 }
@@ -54,6 +54,11 @@ export default function CustomerEditSectionModal({
             internal_notes: customerData.internal_notes || ''
           })
           break
+        case 'carriers':
+          setForm({
+            preferredCarriers: customerData.preferredCarriers || []
+          })
+          break
       }
     }
   }, [section, customerData])
@@ -69,6 +74,7 @@ export default function CustomerEditSectionModal({
       case 'info': return 'Edit Customer Information'
       case 'billing': return 'Edit Billing Information'
       case 'notes': return 'Edit Notes'
+      case 'carriers': return 'Edit Preferred Carriers'
       default: return 'Edit Customer'
     }
   }
@@ -261,6 +267,53 @@ export default function CustomerEditSectionModal({
                 placeholder="Enter internal notes (not visible to customer)..."
                 rows={4}
               />
+            </div>
+          </div>
+        )
+
+      case 'carriers':
+        return (
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="carriers">Preferred Carriers</Label>
+              <div className="space-y-2">
+                {form.preferredCarriers?.map((carrier: string, index: number) => (
+                  <div key={index} className="flex items-center space-x-2">
+                    <Input
+                      value={carrier}
+                      onChange={(e) => {
+                        const updatedCarriers = [...(form.preferredCarriers || [])]
+                        updatedCarriers[index] = e.target.value
+                        setForm({ ...form, preferredCarriers: updatedCarriers })
+                      }}
+                      placeholder="Enter carrier name"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const updatedCarriers = form.preferredCarriers?.filter((_: string, i: number) => i !== index)
+                        setForm({ ...form, preferredCarriers: updatedCarriers })
+                      }}
+                      className="text-red-600 hover:text-red-700"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const updatedCarriers = [...(form.preferredCarriers || []), '']
+                    setForm({ ...form, preferredCarriers: updatedCarriers })
+                  }}
+                >
+                  Add Carrier
+                </Button>
+              </div>
             </div>
           </div>
         )
