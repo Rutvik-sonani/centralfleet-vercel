@@ -749,7 +749,7 @@ export default function AdminInvoicesPage() {
                                 <Calendar className="h-3 w-3 mr-1" />
                                 Issued: {formatDate(invoice.issue_date)}
                               </div>
-                              <p className="text-xs text-gray-500 leading-tight">Terms: {invoice.terms || 'Net 30'}</p>
+                              {/* <p className="text-xs text-gray-500 leading-tight">Terms: {invoice.terms || 'Net 30'}</p> */}
                             </div>
                           </td>
                           <td className="py-3 px-6">

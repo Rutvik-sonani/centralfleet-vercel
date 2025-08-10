@@ -1,0 +1,828 @@
+import { prisma } from '../prisma'
+import { Prisma } from '@prisma/client'
+
+export interface Customer {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  phone?: string
+  company?: string
+  status: 'active' | 'inactive' | 'suspended'
+  address?: string
+  city?: string
+  state?: string
+  zip?: string
+  total_quotes: number
+  total_orders: number
+  total_spent: number
+  avg_order_value: number
+  last_order_date?: string
+  last_login?: string
+  created_at: string
+  updated_at: string
+  customer_type: 'individual' | 'business'
+  credit_limit?: number
+  payment_method?: string
+}
+
+export interface CustomerFilters {
+  status?: string
+  customer_type?: 'individual' | 'business'
+  search?: string
+  sort_by?: 'created_at' | 'updated_at' | 'first_name' | 'last_name' | 'company' | 'total_spent' | 'total_orders'
+  sort_order?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+  date_range?: {
+    start: string
+    end: string
+  }
+}
+
+export interface CustomerStats {
+  total_customers: number
+  active_customers: number
+  inactive_customers: number
+  suspended_customers: number
+  business_customers: number
+  individual_customers: number
+  total_revenue: number
+  avg_order_value: number
+  customers_this_month: number
+  avg_quotes_per_customer: number
+}
+
+export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
+  customers: Customer[]
+  total: number
+}> {
+  try {
+    // Build where clause - only get users with CUSTOMER role
+    const whereClause: Prisma.UserWhereInput = {
+      role: 'CUSTOMER'
+    }
+    
+    // Add additional filters
+    if (filters.search) {
+      whereClause.OR = [
+        { firstName: { contains: filters.search, mode: 'insensitive' } },
+        { lastName: { contains: filters.search, mode: 'insensitive' } },
+        { email: { contains: filters.search, mode: 'insensitive' } },
+        { company: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    }
+    
+    if (filters.date_range) {
+      whereClause.createdAt = {
+        gte: new Date(filters.date_range.start),
+        lte: new Date(filters.date_range.end)
+      }
+    }
+    
+    // Build order by clause
+    const orderBy: Prisma.UserOrderByWithRelationInput = {}
+    const sortBy = filters.sort_by || 'created_at'
+    const sortOrder = filters.sort_order || 'desc'
+    
+    switch (sortBy) {
+      case 'created_at':
+        orderBy.createdAt = sortOrder
+        break
+      case 'updated_at':
+        orderBy.updatedAt = sortOrder
+        break
+      case 'first_name':
+        orderBy.firstName = sortOrder
+        break
+      case 'last_name':
+        orderBy.lastName = sortOrder
+        break
+      case 'company':
+        orderBy.company = sortOrder
+        break
+      default:
+        orderBy.createdAt = sortOrder
+    }
+    
+    // Get total count
+    const total = await prisma.user.count({ where: whereClause })
+    
+    // Get users with relations to calculate aggregated data
+    const users = await prisma.user.findMany({
+      where: whereClause,
+      include: {
+        quotes: {
+          include: {
+            orders: {
+              include: {
+                invoices: true
+              }
+            }
+          }
+        },
+        orders: {
+          include: {
+            invoices: true
+          }
+        },
+        invoices: true
+      },
+      orderBy,
+      take: filters.limit,
+      skip: filters.offset
+    })
+    
+    // Transform users to customers with calculated metrics
+    const customers = await Promise.all(
+      users.map(async (user) => {
+        const customer = await transformUserToCustomer(user)
+        
+        // Apply status filter after transformation (since status is derived)
+        if (filters.status && customer.status !== filters.status) {
+          return null
+        }
+        
+        // Apply customer type filter
+        if (filters.customer_type && customer.customer_type !== filters.customer_type) {
+          return null
+        }
+        
+        return customer
+      })
+    )
+    
+    // Filter out null results and recalculate total if needed
+    const filteredCustomers = customers.filter(customer => customer !== null) as Customer[]
+    const finalTotal = filters.status || filters.customer_type ? filteredCustomers.length : total
+    
+    return { customers: filteredCustomers, total: finalTotal }
+  } catch (error) {
+    console.error('Error getting all customers:', error)
+    return { customers: [], total: 0 }
+  }
+}
+
+export async function getCustomerStats(): Promise<CustomerStats> {
+  try {
+    const startOfMonth = new Date()
+    startOfMonth.setDate(1)
+    startOfMonth.setHours(0, 0, 0, 0)
+    
+    // Get all customers with their related data
+    const customers = await prisma.user.findMany({
+      where: { role: 'CUSTOMER' },
+      include: {
+        quotes: true,
+        orders: {
+          include: {
+            invoices: true
+          }
+        },
+        invoices: true
+      }
+    })
+    
+    // Calculate stats
+    let totalRevenue = 0
+    let totalOrderValues = 0
+    let totalOrderCount = 0
+    let totalQuotes = 0
+    let activeCustomers = 0
+    let inactiveCustomers = 0
+    let suspendedCustomers = 0
+    let businessCustomers = 0
+    let individualCustomers = 0
+    let customersThisMonth = 0
+    
+    for (const user of customers) {
+      // Calculate customer metrics
+      const customerData = await transformUserToCustomer(user)
+      
+      // Count by status
+      switch (customerData.status) {
+        case 'active':
+          activeCustomers++
+          break
+        case 'inactive':
+          inactiveCustomers++
+          break
+        case 'suspended':
+          suspendedCustomers++
+          break
+      }
+      
+      // Count by type
+      if (customerData.customer_type === 'business') {
+        businessCustomers++
+      } else {
+        individualCustomers++
+      }
+      
+      // Revenue and orders
+      totalRevenue += customerData.total_spent
+      totalOrderCount += customerData.total_orders
+      if (customerData.total_orders > 0) {
+        totalOrderValues += (customerData.total_spent)
+      }
+      
+      totalQuotes += customerData.total_quotes
+      
+      // Customers this month
+      if (user.createdAt >= startOfMonth) {
+        customersThisMonth++
+      }
+    }
+    
+    const avgOrderValue = totalOrderCount > 0 ? Math.round(totalRevenue / totalOrderCount) : 0
+    const avgQuotesPerCustomer = customers.length > 0 ? Math.round(totalQuotes / customers.length) : 0
+    
+    return {
+      total_customers: customers.length,
+      active_customers: activeCustomers,
+      inactive_customers: inactiveCustomers,
+      suspended_customers: suspendedCustomers,
+      business_customers: businessCustomers,
+      individual_customers: individualCustomers,
+      total_revenue: Math.round(totalRevenue),
+      avg_order_value: avgOrderValue,
+      customers_this_month: customersThisMonth,
+      avg_quotes_per_customer: avgQuotesPerCustomer
+    }
+  } catch (error) {
+    console.error('Error getting customer stats:', error)
+    return {
+      total_customers: 0,
+      active_customers: 0,
+      inactive_customers: 0,
+      suspended_customers: 0,
+      business_customers: 0,
+      individual_customers: 0,
+      total_revenue: 0,
+      avg_order_value: 0,
+      customers_this_month: 0,
+      avg_quotes_per_customer: 0
+    }
+  }
+}
+
+export async function getCustomerById(customerId: number): Promise<Customer | null> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { 
+        id: customerId,
+        role: 'CUSTOMER'
+      },
+      include: {
+        quotes: {
+          include: {
+            orders: {
+              include: {
+                invoices: true
+              }
+            }
+          }
+        },
+        orders: {
+          include: {
+            invoices: true
+          }
+        },
+        invoices: true
+      }
+    })
+    
+    if (!user) {
+      return null
+    }
+    
+    return await transformUserToCustomer(user)
+  } catch (error) {
+    console.error('Error getting customer by ID:', error)
+    return null
+  }
+}
+
+export async function updateCustomerStatus(
+  customerId: number,
+  status: 'active' | 'inactive' | 'suspended'
+): Promise<Customer | null> {
+  try {
+    // For this implementation, we'll use a simple heuristic for status based on activity
+    // In a real implementation, you might want to add a separate status field to the User model
+    
+    const customer = await getCustomerById(customerId)
+    if (!customer) {
+      return null
+    }
+    
+    // Since we don't have a status field in User model, we simulate by updating updatedAt
+    // In a real app, you'd add a status field to the User model
+    await prisma.user.update({
+      where: { id: customerId },
+      data: { updatedAt: new Date() }
+    })
+    
+    return await getCustomerById(customerId)
+  } catch (error) {
+    console.error('Error updating customer status:', error)
+    return null
+  }
+}
+
+export async function createCustomer(customerData: {
+  first_name: string
+  last_name: string
+  email: string
+  phone?: string
+  company?: string
+  customer_type?: 'individual' | 'business'
+  additional_data?: any
+}): Promise<Customer | null> {
+  try {
+    // Create the user record
+    const user = await prisma.user.create({
+      data: {
+        email: customerData.email,
+        firstName: customerData.first_name,
+        lastName: customerData.last_name,
+        company: customerData.company || '',
+        role: 'CUSTOMER',
+        passwordHash: 'temp_password_hash' // In real app, generate proper hash
+      },
+      include: {
+        quotes: {
+          include: {
+            orders: {
+              include: {
+                invoices: true
+              }
+            }
+          }
+        },
+        orders: {
+          include: {
+            invoices: true
+          }
+        },
+        invoices: true,
+        addresses: true
+      }
+    })
+    
+    // If additional data is provided, create addresses
+    if (customerData.additional_data?.addresses) {
+      const addresses = customerData.additional_data.addresses
+      for (const address of addresses) {
+        if (address.street && address.city && address.province && address.postalCode) {
+          await prisma.address.create({
+            data: {
+              userId: user.id,
+              name: address.label || 'Address',
+              address: `${address.street}, ${address.city}, ${address.province} ${address.postalCode}`,
+              isMain: address.isPrimary || false,
+              placeDetails: {
+                street: address.street,
+                city: address.city,
+                province: address.province,
+                postalCode: address.postalCode,
+                label: address.label
+              }
+            }
+          })
+        }
+      }
+    }
+    
+    // Fetch the complete user with addresses
+    const completeUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      include: {
+        quotes: {
+          include: {
+            orders: {
+              include: {
+                invoices: true
+              }
+            }
+          }
+        },
+        orders: {
+          include: {
+            invoices: true
+          }
+        },
+        invoices: true,
+        addresses: true
+      }
+    })
+    
+    if (!completeUser) {
+      return null
+    }
+    
+    return await transformUserToCustomer(completeUser)
+  } catch (error) {
+    console.error('Error creating customer:', error)
+    return null
+  }
+}
+
+// Enhanced customer interfaces for detailed views
+export interface CustomerContact {
+  id: string
+  name: string
+  role: string
+  phone: string
+  email: string
+  isPrimary?: boolean
+  customerId: number
+  created_at: string
+}
+
+export interface CustomerAddress {
+  id: string
+  label: string
+  address: string
+  isMain?: boolean
+  customerId: number
+  created_at: string
+}
+
+export interface CustomerOrder {
+  id: number
+  orderNumber: string
+  date: string
+  total: number
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+  items: number
+  customerId: number
+}
+
+export interface CustomerInvoice {
+  id: number
+  invoiceNumber: string
+  date: string
+  dueDate: string
+  amount: number
+  status: 'paid' | 'pending' | 'overdue' | 'cancelled'
+  customerId: number
+}
+
+// Enhanced customer interface for detailed view
+export interface DetailedCustomer extends Customer {
+  billing_email?: string
+  billing_address?: string
+  billing_city?: string
+  billing_state?: string
+  billing_zip?: string
+  notes?: string
+  internal_notes?: string
+}
+
+// Get detailed customer information
+export async function getDetailedCustomer(customerId: number): Promise<DetailedCustomer | null> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { 
+        id: customerId,
+        role: 'CUSTOMER'
+      },
+      include: {
+        quotes: {
+          include: {
+            orders: {
+              include: {
+                invoices: true
+              }
+            }
+          }
+        },
+        orders: {
+          include: {
+            invoices: true
+          }
+        },
+        invoices: true
+      }
+    })
+    
+    if (!user) {
+      return null
+    }
+    
+    const baseCustomer = await transformUserToCustomer(user)
+    
+    // Add detailed customer fields (these would come from a customer profile table in a real app)
+    return {
+      ...baseCustomer,
+      billing_email: user.email, // Default to primary email
+      billing_address: undefined, // Would come from customer profile
+      billing_city: undefined,
+      billing_state: undefined,
+      billing_zip: undefined,
+      notes: undefined, // Would come from customer profile
+      internal_notes: undefined
+    }
+  } catch (error) {
+    console.error('Error getting detailed customer:', error)
+    return null
+  }
+}
+
+// Update customer information
+export async function updateCustomer(customerId: number, updateData: any): Promise<Customer | null> {
+  try {
+    const updateFields: any = {}
+    
+    if (updateData.first_name) updateFields.firstName = updateData.first_name
+    if (updateData.last_name) updateFields.lastName = updateData.last_name
+    if (updateData.email) updateFields.email = updateData.email
+    if (updateData.company !== undefined) updateFields.company = updateData.company
+    
+    await prisma.user.update({
+      where: { id: customerId },
+      data: updateFields
+    })
+    
+    return await getCustomerById(customerId)
+  } catch (error) {
+    console.error('Error updating customer:', error)
+    return null
+  }
+}
+
+// Get customer contacts (mock implementation)
+export async function getCustomerContacts(customerId: number): Promise<CustomerContact[]> {
+  try {
+    // In a real app, this would query a customer_contacts table
+    // For now, return the customer as the primary contact
+    const customer = await getCustomerById(customerId)
+    if (!customer) return []
+    
+    return [
+      {
+        id: `${customerId}-primary`,
+        name: `${customer.first_name} ${customer.last_name}`,
+        role: 'Primary Contact',
+        phone: customer.phone || '',
+        email: customer.email,
+        isPrimary: true,
+        customerId: customerId,
+        created_at: customer.created_at
+      }
+    ]
+  } catch (error) {
+    console.error('Error getting customer contacts:', error)
+    return []
+  }
+}
+
+// Add customer contact (mock implementation)
+export async function addCustomerContact(customerId: number, contactData: any): Promise<CustomerContact | null> {
+  try {
+    // In a real app, this would insert into customer_contacts table
+    const contact: CustomerContact = {
+      id: `${customerId}-${Date.now()}`,
+      name: contactData.name,
+      role: contactData.role || 'Contact',
+      phone: contactData.phone || '',
+      email: contactData.email,
+      isPrimary: false,
+      customerId: customerId,
+      created_at: new Date().toISOString()
+    }
+    
+    return contact
+  } catch (error) {
+    console.error('Error adding customer contact:', error)
+    return null
+  }
+}
+
+// Get customer addresses
+export async function getCustomerAddresses(customerId: number): Promise<CustomerAddress[]> {
+  try {
+    const addresses = await prisma.address.findMany({
+      where: { userId: customerId },
+      orderBy: { createdAt: 'desc' }
+    })
+    
+    return addresses.map(address => ({
+      id: address.id.toString(),
+      label: address.name,
+      address: address.address,
+      isMain: address.isMain || false,
+      customerId: customerId,
+      created_at: address.createdAt.toISOString()
+    }))
+  } catch (error) {
+    console.error('Error getting customer addresses:', error)
+    return []
+  }
+}
+
+// Add customer address
+export async function addCustomerAddress(customerId: number, addressData: any): Promise<CustomerAddress | null> {
+  try {
+    // If this is being set as main, unset other main addresses
+    if (addressData.isMain) {
+      await prisma.address.updateMany({
+        where: { userId: customerId, isMain: true },
+        data: { isMain: false }
+      })
+    }
+    
+    const address = await prisma.address.create({
+      data: {
+        userId: customerId,
+        name: addressData.label,
+        address: addressData.address,
+        isMain: addressData.isMain || false
+      }
+    })
+    
+    return {
+      id: address.id.toString(),
+      label: address.name,
+      address: address.address,
+      isMain: address.isMain || false,
+      customerId: customerId,
+      created_at: address.createdAt.toISOString()
+    }
+  } catch (error) {
+    console.error('Error adding customer address:', error)
+    return null
+  }
+}
+
+// Get customer orders
+export async function getCustomerOrders(customerId: number, options: {
+  limit?: number
+  offset?: number
+  status?: string
+} = {}): Promise<CustomerOrder[]> {
+  try {
+    const whereClause: any = { customerId: customerId }
+    if (options.status) {
+      // Map status to order status enum values
+      const statusMap: any = {
+        'pending': 'PENDING',
+        'processing': 'CONFIRMED',
+        'shipped': 'IN_TRANSIT',
+        'delivered': 'DELIVERED',
+        'cancelled': 'CANCELLED'
+      }
+      whereClause.status = statusMap[options.status] || options.status
+    }
+    
+    const orders = await prisma.order.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+      take: options.limit || 20,
+      skip: options.offset || 0,
+      include: {
+        quote: true,
+        invoices: true
+      }
+    })
+    
+    return orders.map(order => {
+      // Map order status back to display format
+      const statusMap: any = {
+        'PENDING': 'pending',
+        'CONFIRMED': 'processing',
+        'IN_TRANSIT': 'shipped',
+        'DELIVERED': 'delivered',
+        'CANCELLED': 'cancelled'
+      }
+      
+      const totalAmount = order.invoices.reduce((sum, invoice) => 
+        sum + parseFloat(invoice.totalAmount.toString()), 0
+      )
+      
+      return {
+        id: order.id,
+        orderNumber: `ORD-${order.id.toString().padStart(6, '0')}`,
+        date: order.createdAt.toISOString(),
+        total: Math.round(totalAmount),
+        status: statusMap[order.status] || 'pending',
+        items: 1, // Mock item count
+        customerId: customerId
+      }
+    })
+  } catch (error) {
+    console.error('Error getting customer orders:', error)
+    return []
+  }
+}
+
+// Get customer invoices
+export async function getCustomerInvoices(customerId: number, options: {
+  limit?: number
+  offset?: number
+  status?: string
+} = {}): Promise<CustomerInvoice[]> {
+  try {
+    const whereClause: any = { customerId: customerId }
+    if (options.status) {
+      // Map status to invoice status enum values
+      const statusMap: any = {
+        'paid': 'PAID',
+        'pending': 'PENDING',
+        'overdue': 'OVERDUE',
+        'cancelled': 'CANCELLED'
+      }
+      whereClause.status = statusMap[options.status] || options.status
+    }
+    
+    const invoices = await prisma.invoice.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+      take: options.limit || 20,
+      skip: options.offset || 0
+    })
+    
+    return invoices.map(invoice => {
+      // Map invoice status back to display format
+      const statusMap: any = {
+        'PAID': 'paid',
+        'PENDING': 'pending',
+        'OVERDUE': 'overdue',
+        'CANCELLED': 'cancelled'
+      }
+      
+      // Calculate due date (30 days from invoice date)
+      const dueDate = new Date(invoice.createdAt)
+      dueDate.setDate(dueDate.getDate() + 30)
+      
+      return {
+        id: invoice.id,
+        invoiceNumber: `INV-${invoice.id.toString().padStart(6, '0')}`,
+        date: invoice.createdAt.toISOString(),
+        dueDate: dueDate.toISOString(),
+        amount: Math.round(parseFloat(invoice.totalAmount.toString())),
+        status: statusMap[invoice.status] || 'pending',
+        customerId: customerId
+      }
+    })
+  } catch (error) {
+    console.error('Error getting customer invoices:', error)
+    return []
+  }
+}
+
+// Helper function to transform User to Customer with calculated metrics
+async function transformUserToCustomer(user: any): Promise<Customer> {
+  // Calculate total quotes
+  const totalQuotes = user.quotes?.length || 0
+  
+  // Calculate total orders
+  const totalOrders = user.orders?.length || 0
+  
+  // Calculate total spent from invoices
+  let totalSpent = 0
+  for (const invoice of user.invoices || []) {
+    if (invoice.status === 'PAID') {
+      totalSpent += parseFloat(invoice.totalAmount.toString())
+    }
+  }
+  
+  // Calculate average order value
+  const avgOrderValue = totalOrders > 0 ? Math.round(totalSpent / totalOrders) : 0
+  
+  // Determine customer status based on recent activity
+  const now = new Date()
+  const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())
+  const hasRecentActivity = user.orders?.some((order: any) => new Date(order.createdAt) > threeMonthsAgo)
+  const hasRecentQuotes = user.quotes?.some((quote: any) => new Date(quote.createdAt) > threeMonthsAgo)
+  
+  let status: 'active' | 'inactive' | 'suspended' = 'inactive'
+  if (hasRecentActivity || hasRecentQuotes || totalOrders > 0) {
+    status = 'active'
+  }
+  
+  // Determine customer type
+  const customerType: 'individual' | 'business' = user.company && user.company.trim() !== '' ? 'business' : 'individual'
+  
+  // Get last order date
+  const lastOrder = user.orders?.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+  const lastOrderDate = lastOrder ? lastOrder.createdAt.toISOString() : undefined
+  
+  return {
+    id: user.id,
+    first_name: user.firstName,
+    last_name: user.lastName,
+    email: user.email,
+    company: user.company,
+    status,
+    total_quotes: totalQuotes,
+    total_orders: totalOrders,
+    total_spent: Math.round(totalSpent),
+    avg_order_value: avgOrderValue,
+    last_order_date: lastOrderDate,
+    created_at: user.createdAt.toISOString(),
+    updated_at: user.updatedAt.toISOString(),
+    customer_type: customerType
+  }
+}
