@@ -462,6 +462,45 @@ export default function AdminQuoteDetailsPage() {
     );
   }, [carriersHook.carriers, carrierSearchTerm]);
 
+  // Toggle carrier favorite/preferred status
+  const toggleCarrierFavorite = useCallback(async (carrierId: string, currentPreferred: boolean) => {
+    try {
+      const response = await fetch(`/api/admin/carriers/${carrierId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          preferred: !currentPreferred
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update carrier preference');
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Update local carriers state to reflect the change
+        carriersHook.refresh();
+        
+        toast({
+          title: "Success",
+          description: `Carrier ${!currentPreferred ? 'added to' : 'removed from'} favorites`
+        });
+      } else {
+        throw new Error(result.error || 'Failed to update carrier preference');
+      }
+    } catch (error) {
+      console.error('Error toggling carrier favorite:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update carrier preference",
+        variant: "destructive"
+      });
+    }
+  }, [carriersHook, toast]);
+
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -3746,7 +3785,7 @@ export default function AdminQuoteDetailsPage() {
                           className="bg-transparent"
                         >
                           <Star className="h-4 w-4 mr-2" />
-                          Select Recommended ({carriersHook.carriers.filter(c => c.preferred && !carrierRequestStatuses[c.id]).length})
+                          Select Favorites ({carriersHook.carriers.filter(c => c.preferred && !carrierRequestStatuses[c.id]).length})
                         </Button>
                         <Button
                           variant="outline"
@@ -3760,7 +3799,7 @@ export default function AdminQuoteDetailsPage() {
                           className="bg-transparent"
                         >
                           <Star className="h-4 w-4 mr-2" />
-                          Select Favorites ({carriersHook.carriers.filter(c => c.verified && !carrierRequestStatuses[c.id]).length})
+                          Select Verified ({carriersHook.carriers.filter(c => c.verified && !carrierRequestStatuses[c.id]).length})
                         </Button>
                       </div>
                     </div>
@@ -4012,9 +4051,6 @@ export default function AdminQuoteDetailsPage() {
                                             {carrier.preferred && (
                                               <Star className="h-4 w-4 text-yellow-500 fill-current" />
                                             )}
-                                            {carrier.preferred && (
-                                              <Badge className="bg-blue-100 text-blue-800 text-xs px-2 py-0">PREF</Badge>
-                                            )}
                                             {carrier.verified && (
                                               <Badge className="bg-green-100 text-green-800 text-xs px-2 py-0">VER</Badge>
                                             )}
@@ -4105,8 +4141,7 @@ export default function AdminQuoteDetailsPage() {
                                           variant="ghost"
                                           size="sm"
                                           onClick={() => {
-                                            // Toggle favorite functionality would be implemented here
-                                            console.log('Toggle favorite for carrier:', carrier.id)
+                                            toggleCarrierFavorite(carrier.id, carrier.preferred)
                                           }}
                                           className="h-8 w-8 p-0"
                                         >
