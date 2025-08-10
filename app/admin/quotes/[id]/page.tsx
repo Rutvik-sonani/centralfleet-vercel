@@ -4530,7 +4530,7 @@ export default function AdminQuoteDetailsPage() {
                       await manualQuotesHook.createManualQuote({
                         quoteId: quote.id, // Use the numeric quote ID
                         carrierId: manualQuoteForm.carrier,
-                        carrierAmount: parseFloat(manualQuoteForm.quoteAmount) * 0.85, // 85% to carrier (15% margin)
+                        carrierAmount: parseFloat(manualQuoteForm.quoteAmount), // 85% to carrier (15% margin)
                         customerAmount: parseFloat(manualQuoteForm.quoteAmount),
                         transitDays: manualQuoteForm.transitTime ? parseInt(manualQuoteForm.transitTime) : 5,
                         transportType: 'OPEN',
