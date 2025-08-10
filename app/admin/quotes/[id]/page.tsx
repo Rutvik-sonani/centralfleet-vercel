@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
@@ -317,6 +318,8 @@ export default function AdminQuoteDetailsPage() {
   const [retryCount, setRetryCount] = useState(0)
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
+  const [carrierSearchTerm, setCarrierSearchTerm] = useState('')
+  const [showCarrierDropdown, setShowCarrierDropdown] = useState(false)
   const [manualQuoteForm, setManualQuoteForm] = useState({
     carrier: '',
     quoteAmount: '',
@@ -440,6 +443,36 @@ export default function AdminQuoteDetailsPage() {
     sort_by: 'rating',
     sort_order: 'desc'
   })
+
+  // Filter carriers for manual quote modal
+  const filteredCarriers = useMemo(() => {
+    if (!carrierSearchTerm) return carriersHook.carriers;
+    return carriersHook.carriers.filter(carrier => 
+      carrier.name.toLowerCase().includes(carrierSearchTerm.toLowerCase())
+    );
+  }, [carriersHook.carriers, carrierSearchTerm]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (showCarrierDropdown && !target.closest('[data-carrier-dropdown]')) {
+        setShowCarrierDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showCarrierDropdown]);
+
+  // Transit time validation function
+  const validateTransitTime = (value: string) => {
+    // Allow empty, single numbers, or number-number format
+    const pattern = /^$|^\d+$|^\d+-\d+$/;
+    return pattern.test(value);
+  };
   
   const manualQuotesHook = useManualQuotes()
   
@@ -452,7 +485,6 @@ export default function AdminQuoteDetailsPage() {
 
   // Carrier management states (legacy - keeping for gradual migration)
   const [carrierPreferences, setCarrierPreferences] = useState<CarrierPreference[]>([])
-  const [carrierSearchTerm, setCarrierSearchTerm] = useState("")
   const [sortBy, setSortBy] = useState<'rating' | 'responseTime' | 'successRate' | 'lastUsed'>('rating')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
 
@@ -1954,12 +1986,12 @@ export default function AdminQuoteDetailsPage() {
             variant: "primary" as const,
             icon: Send,
           },
-          {
-            label: "Request Changes",
-            action: "request_changes",
-            variant: "secondary" as const,
-            icon: Edit3,
-          },
+          // {
+          //   label: "Request Changes",
+          //   action: "request_changes",
+          //   variant: "secondary" as const,
+          //   icon: Edit3,
+          // },
         ]
       case "sent_to_customer":
         return [
@@ -2556,7 +2588,7 @@ export default function AdminQuoteDetailsPage() {
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="rate-sourcing">Rate Sourcing</TabsTrigger>
-            <TabsTrigger value="communication">Communication</TabsTrigger>
+            {/* <TabsTrigger value="communication">Communication</TabsTrigger> */}
             <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
 
@@ -4435,82 +4467,184 @@ export default function AdminQuoteDetailsPage() {
         </Tabs>
 
         {/* Add Manual Quote Modal */}
-        <Dialog open={showManualQuoteModal} onOpenChange={setShowManualQuoteModal}>
-          <DialogContent className="max-w-md">
+        <Dialog open={showManualQuoteModal} onOpenChange={(open) => {
+          setShowManualQuoteModal(open)
+          if (!open) {
+            setCarrierSearchTerm('')
+            setShowCarrierDropdown(false)
+            // Reset form when closing
+            setManualQuoteForm({
+              carrier: '',
+              quoteAmount: '',
+              transitTime: '',
+              notes: ''
+            })
+          }
+        }}>
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>Add Manual Quote</DialogTitle>
+              <DialogDescription>
+                Create a manual quote from a carrier for this shipment
+              </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div>
-                <Label htmlFor="carrier-select">Carrier</Label>
-                <Select value={manualQuoteForm.carrier} onValueChange={(value) => setManualQuoteForm(prev => ({...prev, carrier: value}))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a carrier..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <div className="p-2">
-                      <Input 
-                        placeholder="Search carriers..." 
-                        className="mb-2" 
-                      />
+            <div className="space-y-6 py-4">
+              {/* Carrier Selection */}
+              <div className="space-y-2">
+                <Label htmlFor="carrier-select" className="text-sm font-medium">
+                  Carrier <span className="text-red-500">*</span>
+                </Label>
+                <div className="relative" data-carrier-dropdown>
+                  <Input
+                    id="carrier-select"
+                    placeholder="Search and select a carrier..."
+                    value={carrierSearchTerm}
+                    onChange={(e) => setCarrierSearchTerm(e.target.value)}
+                    onFocus={() => setShowCarrierDropdown(true)}
+                    className="h-11"
+                    autoComplete="off"
+                  />
+                  {showCarrierDropdown && (
+                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                      {carriersHook.carriers.length > 0 ? (
+                        filteredCarriers.length > 0 ? (
+                          filteredCarriers.map((carrier) => (
+                            <div
+                              key={carrier.id}
+                              className="px-3 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                              onClick={() => {
+                                setManualQuoteForm(prev => ({...prev, carrier: carrier.id}))
+                                setCarrierSearchTerm(carrier.name)
+                                setShowCarrierDropdown(false)
+                              }}
+                            >
+                              <div className="flex flex-col text-left">
+                                <span className="font-medium text-gray-900">{carrier.name}</span>
+                                <span className="text-xs text-gray-500">DOT: {carrier.dot_number}</span>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="text-center text-gray-500 py-6">
+                            <div className="text-sm">No carriers found</div>
+                            {carrierSearchTerm && (
+                              <div className="text-xs text-gray-400 mt-1">
+                                Try adjusting your search terms
+                              </div>
+                            )}
+                          </div>
+                        )
+                      ) : (
+                        <div className="text-center text-gray-500 py-6">
+                          <div className="text-sm">Loading carriers...</div>
+                        </div>
+                      )}
                     </div>
-                    {carriersHook.carriers.length > 0 ? (
-                      carriersHook.carriers.map((carrier) => (
-                        <SelectItem key={carrier.id} value={carrier.id}>
-                          {carrier.name}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <SelectItem value="" disabled>Loading carriers...</SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+                  )}
+                </div>
               </div>
               
-              <div>
-                <Label htmlFor="quote-amount">Quote Amount ($)</Label>
-                <Input 
-                  id="quote-amount" 
-                  type="number" 
-                  placeholder="Enter quote amount" 
-                  value={manualQuoteForm.quoteAmount}
-                  onChange={(e) => setManualQuoteForm(prev => ({...prev, quoteAmount: e.target.value}))}
-                />
+              {/* Quote Amount */}
+              <div className="space-y-2">
+                <Label htmlFor="quote-amount" className="text-sm font-medium">
+                  Quote Amount <span className="text-red-500">*</span>
+                </Label>
+                <div className="relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</div>
+                  <Input 
+                    id="quote-amount" 
+                    type="number" 
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00" 
+                    value={manualQuoteForm.quoteAmount}
+                    onChange={(e) => setManualQuoteForm(prev => ({...prev, quoteAmount: e.target.value}))}
+                    className="pl-8 h-11"
+                  />
+                </div>
+                {manualQuoteForm.quoteAmount && parseFloat(manualQuoteForm.quoteAmount) <= 0 && (
+                  <p className="text-red-500 text-sm">Amount must be greater than $0</p>
+                )}
               </div>
               
-              <div>
-                <Label htmlFor="transit-time">Transit Time</Label>
-                <Input 
-                  id="transit-time" 
-                  placeholder="e.g., 3-5 days" 
-                  value={manualQuoteForm.transitTime}
-                  onChange={(e) => setManualQuoteForm(prev => ({...prev, transitTime: e.target.value}))}
-                />
+              {/* Transit Time */}
+              <div className="space-y-2">
+                <Label htmlFor="transit-time" className="text-sm font-medium">
+                  Transit Time
+                </Label>
+                <div className="relative">
+                  <Input 
+                    id="transit-time" 
+                    placeholder="e.g., 3 or 2-3" 
+                    value={manualQuoteForm.transitTime}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateTransitTime(value)) {
+                        setManualQuoteForm(prev => ({...prev, transitTime: value}))
+                      }
+                    }}
+                    className="pr-12 h-11"
+                  />
+                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                    <span className="text-gray-500 text-sm">days</span>
+                  </div>
+                </div>
+                {manualQuoteForm.transitTime && !validateTransitTime(manualQuoteForm.transitTime) && (
+                  <p className="text-red-500 text-sm">
+                    Please enter a valid format (e.g., 3 or 2-3)
+                  </p>
+                )}
+                <p className="text-xs text-gray-500">
+                  Enter estimated delivery time in business days
+                </p>
               </div>
               
-              <div>
-                <Label htmlFor="notes">Notes (Optional)</Label>
+              {/* Notes */}
+              <div className="space-y-2">
+                <Label htmlFor="notes" className="text-sm font-medium">
+                  Notes (Optional)
+                </Label>
                 <Textarea 
                   id="notes" 
-                  placeholder="Add any notes about this manual quote..." 
+                  placeholder="Add any additional notes about this manual quote..." 
                   rows={3} 
                   value={manualQuoteForm.notes}
                   onChange={(e) => setManualQuoteForm(prev => ({...prev, notes: e.target.value}))}
+                  className="resize-none"
                 />
               </div>
               
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-                <Button variant="outline" onClick={() => setShowManualQuoteModal(false)}>
+              {/* Actions */}
+              <div className="flex justify-end gap-3 pt-4 border-t">
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  onClick={() => {
+                    setShowManualQuoteModal(false)
+                  }}
+                  className="px-6"
+                >
                   Cancel
                 </Button>
                 <Button 
-                  className="bg-blue-600 hover:bg-blue-700"
+                  type="button"
+                  className="bg-blue-600 hover:bg-blue-700 px-6"
+                  disabled={!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount || parseFloat(manualQuoteForm.quoteAmount) <= 0}
                   onClick={async () => {
-                    // Validate form
+                    // Validate required fields
                     if (!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount) {
                       toast({
                         title: "Validation Error",
                         description: "Please select a carrier and enter a quote amount",
+                        variant: "destructive"
+                      })
+                      return;
+                    }
+                    
+                    if (parseFloat(manualQuoteForm.quoteAmount) <= 0) {
+                      toast({
+                        title: "Validation Error", 
+                        description: "Quote amount must be greater than $0",
                         variant: "destructive"
                       })
                       return;
@@ -4526,37 +4660,52 @@ export default function AdminQuoteDetailsPage() {
                     }
 
                     try {
+                      // Extract transit days from transit time string
+                      const transitDays = manualQuoteForm.transitTime 
+                        ? parseInt(manualQuoteForm.transitTime.split('-')[0]) || 5 
+                        : 5;
+
                       // Create manual quote via API
                       await manualQuotesHook.createManualQuote({
                         quoteId: quote.id, // Use the numeric quote ID
                         carrierId: manualQuoteForm.carrier,
-                        carrierAmount: parseFloat(manualQuoteForm.quoteAmount), // 85% to carrier (15% margin)
+                        carrierAmount: parseFloat(manualQuoteForm.quoteAmount),
                         customerAmount: parseFloat(manualQuoteForm.quoteAmount),
-                        transitDays: manualQuoteForm.transitTime ? parseInt(manualQuoteForm.transitTime) : 5,
+                        transitDays: transitDays,
                         transportType: 'OPEN',
                         paymentTerms: 'Net 30',
                         responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
                         adminId: adminId,
-                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || 5} days`
+                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
                       })
                       
-                      // Reset form
+                      // Success toast
+                      toast({
+                        title: "Manual Quote Added",
+                        description: "The manual quote has been successfully added to this shipment.",
+                      })
+                      
+                      // Reset form and close modal
                       setManualQuoteForm({
                         carrier: '',
                         quoteAmount: '',
                         transitTime: '',
                         notes: ''
                       });
+                      setCarrierSearchTerm('');
+                      setShowManualQuoteModal(false)
                       
                       // Refresh received quotes to show the new manual quote
                       if (carrierQuotesHook?.refresh) {
                         await carrierQuotesHook.refresh()
                       }
-                      
-                      setShowManualQuoteModal(false)
                     } catch (error) {
                       console.error('Failed to create manual quote:', error)
-                      // Error toast is handled by the hook
+                      toast({
+                        title: "Error",
+                        description: "Failed to create manual quote. Please try again.",
+                        variant: "destructive"
+                      })
                     }
                   }}
                 >
