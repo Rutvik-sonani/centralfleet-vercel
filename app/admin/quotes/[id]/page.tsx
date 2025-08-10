@@ -4143,7 +4143,7 @@ export default function AdminQuoteDetailsPage() {
                 </Card>
 
                 {/* Sourcing Summary Section */}
-                <Card className="bg-white border border-gray-200">
+                {/* <Card className="bg-white border border-gray-200">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-medium text-gray-900">Sourcing Summary</CardTitle>
                   </CardHeader>
@@ -4163,7 +4163,7 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     </div>
                   </CardContent>
-                </Card>
+                </Card> */}
               </div>
             </div>
           </TabsContent>

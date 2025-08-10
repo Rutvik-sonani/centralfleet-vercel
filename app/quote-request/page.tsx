@@ -159,15 +159,15 @@ const initialStandardFormData: StandardFormData = {
       year: "",
       make: "",
       model: "",
-      condition: "",
-      transportType: "",
+      condition: "running",
+      transportType: "open",
       releaseForm: null,
     },
   ],
   specialInstructions: "",
   expeditedService: false,
   insuranceRequired: false,
-  agreeToTerms: false,
+  agreeToTerms: true,
 }
 
 export default function QuoteRequestPage() {
@@ -341,8 +341,8 @@ export default function QuoteRequestPage() {
       year: "",
       make: "",
       model: "",
-      condition: "",
-      transportType: "",
+      condition: "running",
+      transportType: "open",
       releaseForm: null,
     }
     setStandardFormData((prev) => ({ ...prev, vehicles: [...prev.vehicles, newVehicle] }))
@@ -784,8 +784,8 @@ export default function QuoteRequestPage() {
               <p className="text-sm text-gray-500 mb-6">
                 We'll send quotes to your email within 2 hours. You'll be redirected to your orders page shortly.
               </p>
-              <Button onClick={() => (window.location.href = "/orders")} className="btn-primary">
-                View My Orders
+              <Button onClick={() => (window.location.href = "/quotes")} className="btn-primary">
+              View My Quotes
               </Button>
             </CardContent>
           </Card>
@@ -1306,44 +1306,6 @@ export default function QuoteRequestPage() {
                           rows={4}
                         />
                       </div>
-
-                      <div className="space-y-4">
-                        <h3 className="text-lg font-semibold text-gray-900">Service Options</h3>
-
-                        <div className="flex items-start space-x-3">
-                          <Checkbox
-                            id="expeditedService"
-                            checked={standardFormData.expeditedService}
-                            onCheckedChange={(checked) => updateStandardFormData("expeditedService", checked)}
-                          />
-                          <div>
-                            <Label htmlFor="expeditedService" className="text-sm font-medium text-gray-700">
-                              Expedited Service
-                            </Label>
-                            <p className="text-xs text-gray-500 mt-1">
-                              Priority handling for faster pickup and delivery (additional cost applies)
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-start space-x-3">
-                          <Checkbox
-                            id="insuranceRequired"
-                            checked={standardFormData.insuranceRequired}
-                            onCheckedChange={(checked) => updateStandardFormData("insuranceRequired", checked)}
-                          />
-                          <div>
-                            <Label htmlFor="insuranceRequired" className="text-sm font-medium text-gray-700">
-                              Additional Insurance Coverage
-                            </Label>
-                            <p className="text-xs text-gray-500 mt-1">
-                              Enhanced insurance coverage beyond standard protection (recommended for high-value
-                              vehicles)
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
                       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                         <div className="flex items-start space-x-3">
                           <Info className="h-5 w-5 text-blue-600 mt-0.5" />
@@ -1457,25 +1419,6 @@ export default function QuoteRequestPage() {
                       )}
                     </div>
 
-                    {/* Terms & Conditions */}
-                    <div className="border-t pt-6">
-                      <div className="flex items-start space-x-2">
-                        <Checkbox
-                          id="agreeToTerms"
-                          checked={standardFormData.agreeToTerms}
-                          onCheckedChange={(checked) => updateStandardFormData("agreeToTerms", checked)}
-                        />
-                        <div>
-                          <Label htmlFor="agreeToTerms" className="text-sm text-gray-700">
-                            I agree to Central Fleet's Terms of Service and Privacy Policy
-                          </Label>
-                          <p className="text-xs text-gray-500 mt-1">
-                            By submitting, you'll receive quotes within 2-4 hours and agree to our service terms
-                          </p>
-                        </div>
-                      </div>
-                      {errors.agreeToTerms && <p className="text-red-500 text-xs mt-1">{errors.agreeToTerms}</p>}
-                    </div>
                   </div>
                 )}
               </CardContent>
