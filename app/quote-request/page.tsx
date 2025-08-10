@@ -37,6 +37,7 @@ import { createQuote } from "@/lib/api/quotes"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
+import GoogleMapsAutocompleteWithSaved from "@/components/ui/google-maps-autocomplete-with-saved"
 
 // Types
 interface Vehicle {
@@ -830,7 +831,7 @@ export default function QuoteRequestPage() {
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="md:col-span-2">
-                          <GoogleMapsAutocomplete
+                          <GoogleMapsAutocompleteWithSaved
                             id="pickupAddress"
                             label="Pickup Address"
                             placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
