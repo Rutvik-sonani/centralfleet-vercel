@@ -505,6 +505,62 @@ export default function AdminQuoteDetailsPage() {
     setSortOrder(newSortOrder)
     carriersHook.sortCarriers(newSortBy, newSortOrder)
   }, [sortBy, sortOrder, carriersHook])
+
+  // Local carrier sorting function to replace broken API sorting
+  const sortCarriersLocally = useCallback((carriers: Carrier[], sortBy: string, sortOrder: 'asc' | 'desc' = 'desc') => {
+    const sorted = [...carriers].sort((a, b) => {
+      let aValue, bValue;
+      
+      switch (sortBy) {
+        case 'performance':
+        case 'performance_score':
+          aValue = a.performanceScore || 0;
+          bValue = b.performanceScore || 0;
+          break;
+        case 'response':
+        case 'avg_response_time':
+          // Parse response time from string like "29.5hrs" to number
+          aValue = typeof a.avgResponseTime === 'string' 
+            ? parseFloat(a.avgResponseTime.replace(/[^\d.]/g, '')) || 999999
+            : (a.avgResponseTime || 999999);
+          bValue = typeof b.avgResponseTime === 'string'
+            ? parseFloat(b.avgResponseTime.replace(/[^\d.]/g, '')) || 999999
+            : (b.avgResponseTime || 999999);
+          // For response time, lower is better, so we'll handle this in the comparison
+          break;
+        case 'name':
+          aValue = a.name.toLowerCase();
+          bValue = b.name.toLowerCase();
+          break;
+        case 'rating':
+          aValue = a.rating || 0;
+          bValue = b.rating || 0;
+          break;
+        default:
+          return 0;
+      }
+      
+      // Handle string comparisons
+      if (typeof aValue === 'string' && typeof bValue === 'string') {
+        if (sortOrder === 'desc') {
+          return bValue.localeCompare(aValue);
+        }
+        return aValue.localeCompare(bValue);
+      }
+      
+      // Handle numeric comparisons
+      if (typeof aValue === 'number' && typeof bValue === 'number') {
+        if (sortOrder === 'desc') {
+          return bValue - aValue;
+        }
+        return aValue - bValue;
+      }
+      
+      return 0;
+    });
+    
+    return sorted;
+  }, [])
   const [expandedCarriers, setExpandedCarriers] = useState<string[]>([])
   const [activeCarrierTab, setActiveCarrierTab] = useState<'directory' | 'requests' | 'received'>('directory')
   
@@ -755,8 +811,13 @@ export default function AdminQuoteDetailsPage() {
     )
   }
 
-  // Live carriers data - no more filtering needed as API handles it
-  const filteredAndSortedCarriers = carriersHook.carriers
+  // Live carriers data with local sorting (replacing broken API sorting)
+  const [localSortBy, setLocalSortBy] = useState('performance_score')
+  const [localSortOrder, setLocalSortOrder] = useState<'asc' | 'desc'>('desc')
+  
+  const filteredAndSortedCarriers = useMemo(() => {
+    return sortCarriersLocally(carriersHook.carriers, localSortBy, localSortOrder)
+  }, [carriersHook.carriers, localSortBy, localSortOrder, sortCarriersLocally])
 
   // Handle search with debouncing via the carriers hook
   const handleCarrierSearch = useCallback((searchTerm: string) => {
@@ -3723,16 +3784,20 @@ export default function AdminQuoteDetailsPage() {
                           </div>
                         </div>
                         <Select 
-                          defaultValue="rating"
+                          defaultValue="performance"
                           onValueChange={(value) => {
                             if (value === 'performance') {
-                              carriersHook.sortCarriers('performance_score', 'desc')
+                              setLocalSortBy('performance_score')
+                              setLocalSortOrder('desc')
                             } else if (value === 'response') {
-                              carriersHook.sortCarriers('avg_response_time', 'asc')
+                              setLocalSortBy('avg_response_time')
+                              setLocalSortOrder('asc') // Lower response time is better
                             } else if (value === 'name') {
-                              carriersHook.sortCarriers('name', 'asc')
+                              setLocalSortBy('name')
+                              setLocalSortOrder('asc')
                             } else if (value === 'rating') {
-                              carriersHook.sortCarriers('rating', 'desc')
+                              setLocalSortBy('rating')
+                              setLocalSortOrder('desc')
                             }
                           }}
                         >
@@ -3858,7 +3923,7 @@ export default function AdminQuoteDetailsPage() {
                                   </Button>
                                 </td>
                               </tr>
-                            ) : carriersHook.carriers.length === 0 ? (
+                            ) : filteredAndSortedCarriers.length === 0 ? (
                               <tr>
                                 <td colSpan={7} className="text-center py-8">
                                   <div className="text-gray-500">
@@ -3868,7 +3933,7 @@ export default function AdminQuoteDetailsPage() {
                                 </td>
                               </tr>
                             ) : (
-                              carriersHook.carriers.map((carrier) => {
+                              filteredAndSortedCarriers.map((carrier) => {
                                 // Helper function to get performance color
                                 const getPerformanceColor = (score: number) => {
                                   if (score >= 95) return { bg: 'bg-green-500', text: 'text-green-700' }
