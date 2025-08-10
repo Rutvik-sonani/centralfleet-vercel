@@ -804,7 +804,7 @@ interface EmailTemplate {
   // Edit received quote handler
   const handleEditReceivedQuote = (quote: any) => {
     console.log('Editing received quote:', quote)
-    setEditingQuote(quote)
+    // setEditingQuote(quote)
     setEditQuoteForm({
       carrierAmount: quote.carrierAmount?.toString() || '',
       customerAmount: quote.customerAmount?.toString() || '',

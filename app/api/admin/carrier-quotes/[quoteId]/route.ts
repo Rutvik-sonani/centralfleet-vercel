@@ -393,6 +393,43 @@ export async function PATCH(
       })
       message = 'Quote pricing updated successfully'
 
+    } else if (action === 'edit_received_quote') {
+      // Update received quote details
+      const updateData: any = {
+        reviewedByAdminId: parseInt(adminId),
+        reviewedAt: new Date(),
+        updatedAt: new Date()
+      }
+
+      // Update carrierAmount if provided
+      if (pricing && pricing.quoteAmount !== undefined) {
+        updateData.carrierAmount = parseFloat(pricing.quoteAmount)
+        
+        // Recalculate margin if customer amount exists
+        if (carrierQuote.customerAmount) {
+          const newMargin = parseFloat(carrierQuote.customerAmount) - parseFloat(pricing.quoteAmount)
+          const newMarginPercentage = (newMargin / parseFloat(carrierQuote.customerAmount)) * 100
+          updateData.margin = newMargin
+          updateData.marginPercentage = parseFloat(newMarginPercentage.toFixed(2))
+        }
+      }
+
+      // Update transitDays if provided
+      if (pricing && pricing.transitDays !== undefined) {
+        updateData.transitDays = parseInt(pricing.transitDays)
+      }
+
+      // Update adminNotes if provided
+      if (pricing && pricing.notes !== undefined) {
+        updateData.adminNotes = pricing.notes
+      }
+
+      updatedQuote = await prisma.carrierQuote.update({
+        where: { id: quoteId },
+        data: updateData
+      })
+      message = 'Received quote updated successfully'
+
     } else {
       return NextResponse.json(
         { 

@@ -376,6 +376,16 @@ export default function AdminQuoteDetailsPage() {
     responseMessage: '',
     adminNotes: ''
   })
+  
+  // Edit Received Quote Modal States
+  const [showEditReceivedQuoteModal, setShowEditReceivedQuoteModal] = useState(false)
+  const [currentEditingQuoteId, setCurrentEditingQuoteId] = useState<string | null>(null)
+  const [editReceivedQuoteData, setEditReceivedQuoteData] = useState({
+    quoteAmount: 0,
+    transitDays: 0,
+    notes: ''
+  })
+  
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
   const [showCreateQuoteResponseModal, setShowCreateQuoteResponseModal] = useState(false)
   const [selectedRequestForQuote, setSelectedRequestForQuote] = useState<string | null>(null)
@@ -1190,17 +1200,70 @@ export default function AdminQuoteDetailsPage() {
   // Edit received quote handler
   const handleEditReceivedQuote = (quote: any) => {
     console.log('Editing received quote:', quote)
-    setEditingQuote(quote)
-    setEditQuoteForm({
-      carrierAmount: quote.carrierAmount?.toString() || '',
-      customerAmount: quote.customerAmount?.toString() || '',
-      transitDays: quote.transitDays?.toString() || '',
-      transportType: quote.transportType || '',
-      paymentTerms: quote.paymentTerms || '',
-      responseMessage: quote.responseMessage || '',
-      adminNotes: quote.adminNotes || ''
+    setCurrentEditingQuoteId(quote.id || quote.carrierQuoteId)
+    setEditReceivedQuoteData({
+      quoteAmount: quote.carrierAmount || 0,
+      transitDays: quote.transitDays || 0,
+      notes: quote.adminNotes || ''
     })
-    setShowEditQuoteModal(true)
+    setShowEditReceivedQuoteModal(true)
+  }
+
+  // Save edited received quote handler
+  const handleSaveEditedQuote = async () => {
+    if (!currentEditingQuoteId || !adminId) {
+      toast({
+        title: "Error",
+        description: "Missing required information. Please try again.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    try {
+      console.log('Saving edited received quote:', editReceivedQuoteData)
+      
+      const response = await fetch(`/api/admin/carrier-quotes/${currentEditingQuoteId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'edit_received_quote',
+          adminId: adminId,
+          pricing: {
+            quoteAmount: editReceivedQuoteData.quoteAmount,
+            transitDays: editReceivedQuoteData.transitDays,
+            notes: editReceivedQuoteData.notes
+          }
+        })
+      })
+
+      const result = await response.json()
+      
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Failed to update received quote')
+      }
+      
+      toast({
+        title: "Quote Updated",
+        description: "Received quote has been updated successfully.",
+      })
+      
+      setShowEditReceivedQuoteModal(false)
+      setCurrentEditingQuoteId(null)
+      
+      // Refresh the carrier quotes to show updated data
+      if (carrierQuotesHook) {
+        carrierQuotesHook.refresh()
+      }
+      
+    } catch (error) {
+      console.error('Error saving edited quote:', error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update received quote. Please try again.",
+        variant: "destructive",
+      })
+    }
   }
 
   // Edit quote information handler
@@ -5449,6 +5512,65 @@ export default function AdminQuoteDetailsPage() {
                   Cancel
                 </Button>
                 <Button onClick={handleEditQuote} className="bg-blue-600 hover:bg-blue-700">
+                  Save Changes
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Received Quote Modal */}
+        <Dialog open={showEditReceivedQuoteModal} onOpenChange={setShowEditReceivedQuoteModal}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Edit Received Quote</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="editQuoteAmount">Quote Amount ($)</Label>
+                <Input
+                  id="editQuoteAmount"
+                  type="number"
+                  value={editReceivedQuoteData.quoteAmount || ""}
+                  onChange={(e) =>
+                    setEditReceivedQuoteData({
+                      ...editReceivedQuoteData,
+                      quoteAmount: Number.parseFloat(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="Enter quote amount"
+                />
+              </div>
+              <div>
+                <Label htmlFor="editTransitDays">Transit Days</Label>
+                <Input
+                  id="editTransitDays"
+                  type="number"
+                  value={editReceivedQuoteData.transitDays || ""}
+                  onChange={(e) =>
+                    setEditReceivedQuoteData({
+                      ...editReceivedQuoteData,
+                      transitDays: Number.parseInt(e.target.value) || 0,
+                    })
+                  }
+                  placeholder="Enter transit days"
+                />
+              </div>
+              <div>
+                <Label htmlFor="editNotes">Notes</Label>
+                <Textarea
+                  id="editNotes"
+                  value={editReceivedQuoteData.notes}
+                  onChange={(e) => setEditReceivedQuoteData({ ...editReceivedQuoteData, notes: e.target.value })}
+                  placeholder="Add notes about this quote edit..."
+                  rows={3}
+                />
+              </div>
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => setShowEditReceivedQuoteModal(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSaveEditedQuote} className="bg-blue-600 hover:bg-blue-700">
                   Save Changes
                 </Button>
               </div>
