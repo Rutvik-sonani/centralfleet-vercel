@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { MapPin, Calendar, Eye, Download, Truck, MoreVertical } from "lucide-react"
+import { MapPin, Calendar, Eye, Download, MoreVertical } from "lucide-react"
 import { useState } from "react"
 import { MobileCard, useTouchInteractions } from "@/components/ui/mobile-optimizations"
 
@@ -28,7 +28,6 @@ interface Order {
 interface MobileOrderCardProps {
   order: Order
   onViewDetails: (order: Order) => void
-  onTrackShipment: (order: Order) => void
   onDownloadPDF?: (order: Order) => void
 }
 
@@ -69,7 +68,6 @@ const getPaymentStatusColor = (status: string) => {
 export default function MobileOrderCard({
   order,
   onViewDetails,
-  onTrackShipment,
   onDownloadPDF,
 }: MobileOrderCardProps) {
   const [showActions, setShowActions] = useState(false)
@@ -142,18 +140,7 @@ export default function MobileOrderCard({
               <Eye className="h-3 w-3 mr-1" />
               View
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation()
-                onTrackShipment(order)
-              }}
-              className="flex-1 text-xs"
-            >
-              <Truck className="h-3 w-3 mr-1" />
-              Track
-            </Button>
+
             {onDownloadPDF && (
               <Button
                 variant="outline"
@@ -190,17 +177,7 @@ export default function MobileOrderCard({
             <Eye className="h-4 w-4 mr-1" />
             View
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              onTrackShipment(order)
-              setShowActions(false)
-            }}
-          >
-            <Truck className="h-4 w-4 mr-1" />
-            Track
-          </Button>
+
           <Button variant="ghost" size="sm" onClick={() => setShowActions(false)}>
             Cancel
           </Button>

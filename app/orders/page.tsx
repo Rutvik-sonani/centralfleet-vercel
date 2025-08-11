@@ -260,17 +260,7 @@ function OrdersContent() {
     }, 500)
   }
 
-  const handleTrackShipment = (order: Order) => {
-    if (order.status === "in_transit") {
-      alert(
-        `🚛 Tracking Order ${order.order_id}\n\nCurrent Status: In Transit\nPickup: ${order.quote?.pickupCity}, ${order.quote?.pickupState}\nDelivery: ${order.quote?.deliveryCity}, ${order.quote?.deliveryState}${order.tracking_number ? `\nTracking: ${order.tracking_number}` : ''}`,
-      )
-    } else {
-      alert(
-        `📋 Order Status: ${order.status.charAt(0).toUpperCase() + order.status.slice(1)}\n\nReal-time GPS tracking will be available when shipment is in transit.`,
-      )
-    }
-  }
+
 
   const handleViewInvoice = (order: Order) => {
     // Invoice functionality not yet implemented

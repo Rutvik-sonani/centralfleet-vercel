@@ -443,10 +443,7 @@ export default function DashboardPage() {
             <p className="text-gray-600 mt-1">Here's what's happening with your shipments today.</p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
-            <Button variant="outline" className="flex items-center bg-transparent">
-              <Search className="h-4 w-4 mr-2" />
-              Track Shipment
-            </Button>
+
             <Button
               className="bg-blue-600 hover:bg-blue-700 text-white flex items-center"
               onClick={() => (window.location.href = "/quote-request")}

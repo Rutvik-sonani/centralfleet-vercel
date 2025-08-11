@@ -190,17 +190,7 @@ export default function OrderDetailsPage() {
     router.push("/orders")
   }
 
-  const handleTrackShipment = () => {
-    if (order?.status === "in_transit") {
-      alert(
-        `🚛 Tracking Order ${order.order_id}\n\nCurrent Status: In Transit\nPickup: ${order.quote?.pickupCity}, ${order.quote?.pickupState}\nDelivery: ${order.quote?.deliveryCity}, ${order.quote?.deliveryState}${order.tracking_number ? `\nTracking: ${order.tracking_number}` : ''}`,
-      )
-    } else {
-      alert(
-        `📋 Order Status: ${order?.status.charAt(0).toUpperCase() + order?.status.slice(1)}\n\nReal-time GPS tracking will be available when shipment is in transit.`,
-      )
-    }
-  }
+
 
   if (isLoading) {
     return (
@@ -288,13 +278,7 @@ export default function OrderDetailsPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Orders
               </Button>
-              <Button 
-                onClick={() => alert('Order tracking feature coming soon!')} 
-                className="bg-blue-600 hover:bg-blue-700"
-              >
-                <Truck className="h-4 w-4 mr-2" />
-                Track Shipment
-              </Button>
+
             </div>
           </div>
         </div>
@@ -624,14 +608,7 @@ export default function OrderDetailsPage() {
                 <CardTitle>Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button 
-                  variant="outline" 
-                  className="w-full justify-start bg-transparent"
-                  onClick={handleTrackShipment}
-                >
-                  <Truck className="h-4 w-4 mr-2" />
-                  Track Shipment
-                </Button>
+
                 <Button 
                   variant="outline" 
                   className="w-full justify-start bg-transparent"

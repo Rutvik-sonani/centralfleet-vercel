@@ -425,10 +425,7 @@ const EnhancedOrderDetailsModal = ({ isOpen, onClose, orderId }: EnhancedOrderDe
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t">
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white flex-1">
-              <Truck className="h-4 w-4 mr-2" />
-              Track Shipment
-            </Button>
+
             <Button variant="outline" className="flex-1">
               <Download className="h-4 w-4 mr-2" />
               Download Quote
