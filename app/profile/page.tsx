@@ -796,34 +796,7 @@ export default function ProfilePage() {
                     <Switch disabled={!isEditing} />
                   </div>
 
-                  <div className="mt-6">
-                    <h3 className="text-base font-medium text-gray-900 mb-4">Login History</h3>
-                    <Table>
-                      <TableCaption>Your recent login activity</TableCaption>
-                      <TableHead>
-                        <TableRow>
-                          <TableHead>Date/Time</TableHead>
-                          <TableHead>Location</TableHead>
-                          <TableHead>IP Address</TableHead>
-                          <TableHead>Device</TableHead>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        <TableRow>
-                          <TableCell>2023-11-01 14:30</TableCell>
-                          <TableCell>Toronto, ON</TableCell>
-                          <TableCell>192.168.1.1</TableCell>
-                          <TableCell>Windows PC</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell>2023-10-31 09:15</TableCell>
-                          <TableCell>New York, NY</TableCell>
-                          <TableCell>10.0.0.5</TableCell>
-                          <TableCell>iPhone</TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </div>
+
                 </CardContent>
               </Card>
             )}
