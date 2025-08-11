@@ -16,7 +16,8 @@ export async function PUT(request: NextRequest) {
       addressPlaceDetails,
       businessType, 
       taxId,
-      addresses
+      addresses,
+      billingAddress
     } = await request.json()
 
     // Get authenticated user
@@ -40,43 +41,144 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    // Map businessType form values to CustomerType database values (lowercase mapped values)
-    let customerType: string = user.customerType || "individual" // Keep existing if not provided
-    if (businessType) {
-      switch (businessType) {
-        case "auto_dealer":
-        case "dealership":
-          customerType = "dealership"
-          break
-        case "individual":
-          customerType = "individual"
-          break
-        case "fleet_manager":
-        case "rental_company":
-        case "fleet":
-          customerType = "fleet"
-          break
-        default:
-          customerType = "individual" // Default fallback
+    // Handle billing address update only
+    if (billingAddress) {
+      console.log('Profile Update API: Updating billing address only')
+      
+      // Validate billing address data
+      const validationErrors = []
+      
+      // Required field validation
+      if (!billingAddress.fullName || billingAddress.fullName.trim().length === 0) {
+        validationErrors.push('Full name is required')
       }
-    }
+      
+      if (!billingAddress.address || billingAddress.address.trim().length === 0) {
+        validationErrors.push('Address is required')
+      }
+      
+      if (!billingAddress.city || billingAddress.city.trim().length === 0) {
+        validationErrors.push('City is required')
+      }
+      
+      if (!billingAddress.province || billingAddress.province.trim().length === 0) {
+        validationErrors.push('Province is required')
+      }
+      
+      if (!billingAddress.postalCode || billingAddress.postalCode.trim().length === 0) {
+        validationErrors.push('Postal code is required')
+      }
+      
+      if (!billingAddress.country || billingAddress.country.trim().length === 0) {
+        validationErrors.push('Country is required')
+      }
+      
+      // Format validation
+      if (billingAddress.fullName && billingAddress.fullName.length > 100) {
+        validationErrors.push('Full name must be less than 100 characters')
+      }
+      
+      if (billingAddress.address && billingAddress.address.length > 200) {
+        validationErrors.push('Address must be less than 200 characters')
+      }
+      
+      if (billingAddress.city && billingAddress.city.length > 50) {
+        validationErrors.push('City must be less than 50 characters')
+      }
+      
+      // Canadian postal code validation
+      if (billingAddress.country === 'Canada' && billingAddress.postalCode) {
+        const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
+        if (!canadianPostalRegex.test(billingAddress.postalCode)) {
+          validationErrors.push('Please enter a valid Canadian postal code (e.g., A1A 1A1)')
+        }
+      }
+      
+      // US ZIP code validation
+      if (billingAddress.country === 'United States' && billingAddress.postalCode) {
+        const usZipRegex = /^\d{5}(-\d{4})?$/
+        if (!usZipRegex.test(billingAddress.postalCode)) {
+          validationErrors.push('Please enter a valid US ZIP code (e.g., 12345 or 12345-6789)')
+        }
+      }
+      
+      // Province validation for Canada
+      if (billingAddress.country === 'Canada' && billingAddress.province) {
+        const canadianProvinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'ON', 'PE', 'QC', 'SK', 'NT', 'NU', 'YT']
+        if (!canadianProvinces.includes(billingAddress.province)) {
+          validationErrors.push('Please select a valid Canadian province or territory')
+        }
+      }
+      
+      // Return validation errors if any
+      if (validationErrors.length > 0) {
+        console.log('Billing address validation errors:', validationErrors)
+        return NextResponse.json(
+          { error: validationErrors.join(', ') },
+          { status: 400 }
+        )
+      }
+      
+      // Sanitize and format data before saving
+      const sanitizedBillingAddress = {
+        fullName: billingAddress.fullName.trim(),
+        address: billingAddress.address.trim(),
+        city: billingAddress.city.trim(),
+        province: billingAddress.province.trim().toUpperCase(),
+        postalCode: billingAddress.postalCode.trim().toUpperCase(),
+        country: billingAddress.country.trim()
+      }
+      
+      // Update billing address using Prisma (avoids enum issues)
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          billingAddress: sanitizedBillingAddress,
+          updatedAt: new Date()
+        }
+      })
+      
+      console.log('Billing address updated successfully:', sanitizedBillingAddress)
+      
+    } else {
+      // Map businessType form values to CustomerType database values (uppercase enum values)
+      let customerType: string = user.customerType || "INDIVIDUAL" // Keep existing if not provided
+      if (businessType) {
+        switch (businessType) {
+          case "auto_dealer":
+          case "dealership":
+            customerType = "DEALERSHIP"
+            break
+          case "individual":
+            customerType = "INDIVIDUAL"
+            break
+          case "fleet_manager":
+          case "rental_company":
+          case "fleet":
+            customerType = "FLEET"
+            break
+          default:
+            customerType = "INDIVIDUAL" // Default fallback
+        }
+      }
 
-    // Update user basic information using raw SQL to handle taxId
-    await pool.query(
-      `UPDATE users 
-       SET first_name = $1, last_name = $2, company = $3, phone = $4, address = $5, customer_type = $6, contact_person = $7, updated_at = NOW()
-       WHERE id = $8`,
-      [
-        firstName || user.firstName,
-        lastName || user.lastName, 
-        company || user.company,
-        phone || user.phone,
-        address || user.address,
-        customerType,
-        taxId || user.contactPerson, // Store taxId in contactPerson field temporarily
-        userId
-      ]
-    )
+      // Update user basic information using raw SQL to handle taxId
+      await pool.query(
+        `UPDATE users 
+         SET first_name = $1, last_name = $2, company = $3, phone = $4, address = $5, customer_type = $6, contact_person = $7, updated_at = NOW()
+         WHERE id = $8`,
+        [
+          firstName || user.firstName,
+          lastName || user.lastName, 
+          company || user.company,
+          phone || user.phone,
+          address || user.address,
+          customerType,
+          taxId || user.contactPerson, // Store taxId in contactPerson field temporarily
+          userId
+        ]
+      )
+    }
 
     // Get updated user for response
     const updatedUser = await prisma.user.findUnique({
@@ -197,6 +299,7 @@ export async function PUT(request: NextRequest) {
         customerType: finalUser?.customerType,
         taxId: finalUser?.contactPerson, // Return taxId from contactPerson field
         role: finalUser?.role,
+        billingAddress: finalUser?.billingAddress,
         addresses: finalUser?.addresses?.map(addr => ({
           id: addr.id,
           name: addr.name,
@@ -205,7 +308,7 @@ export async function PUT(request: NextRequest) {
           placeDetails: addr.placeDetails
         })) || []
       },
-      message: 'Profile updated successfully'
+      message: billingAddress ? 'Billing address updated successfully' : 'Profile updated successfully'
     })
 
   } catch (error) {

@@ -49,6 +49,17 @@ export default function ProfilePage() {
     smsEmergency: true,
   })
 
+  // Billing address state
+  const [billingAddress, setBillingAddress] = useState({
+    fullName: "",
+    address: "",
+    city: "",
+    province: "",
+    postalCode: "",
+    country: "Canada"
+  })
+  const [isBillingEditing, setIsBillingEditing] = useState(false)
+
   // Store Google Maps place details for the address
   const [addressPlaceDetails, setAddressPlaceDetails] = useState<any>(null)
 
@@ -101,6 +112,21 @@ export default function ProfilePage() {
                 businessType: businessType,
                 taxId: data.user.taxId || "",
               }))
+
+              // Load billing address data
+              if (data.user.billingAddress) {
+                setBillingAddress(data.user.billingAddress)
+              } else {
+                // Set defaults if no billing address exists
+                setBillingAddress({
+                  fullName: `${data.user.firstName || ""} ${data.user.lastName || ""}`.trim(),
+                  address: data.user.address || "",
+                  city: "",
+                  province: "",
+                  postalCode: "",
+                  country: "Canada"
+                })
+              }
               
               // Load addresses if they exist
               if (data.user.addresses && Array.isArray(data.user.addresses)) {
@@ -153,6 +179,90 @@ export default function ProfilePage() {
   const handleAddressChange = (address: string, placeDetails?: any) => {
     setFormData((prev) => ({ ...prev, address }))
     setAddressPlaceDetails(placeDetails || null)
+  }
+
+  const handleBillingAddressChange = (field: string, value: string) => {
+    setBillingAddress((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const handleSaveBillingAddress = async () => {
+    // Client-side validation
+    const validationErrors = []
+    
+    if (!billingAddress.fullName.trim()) {
+      validationErrors.push('Full name is required')
+    }
+    
+    if (!billingAddress.address.trim()) {
+      validationErrors.push('Address is required')
+    }
+    
+    if (!billingAddress.city.trim()) {
+      validationErrors.push('City is required')
+    }
+    
+    if (!billingAddress.province.trim()) {
+      validationErrors.push('Province is required')
+    }
+    
+    if (!billingAddress.postalCode.trim()) {
+      validationErrors.push('Postal code is required')
+    }
+    
+    if (!billingAddress.country.trim()) {
+      validationErrors.push('Country is required')
+    }
+    
+    // Postal code format validation
+    if (billingAddress.country === 'Canada' && billingAddress.postalCode.trim()) {
+      const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
+      if (!canadianPostalRegex.test(billingAddress.postalCode.trim())) {
+        validationErrors.push('Please enter a valid Canadian postal code (e.g., A1A 1A1)')
+      }
+    }
+    
+    if (billingAddress.country === 'United States' && billingAddress.postalCode.trim()) {
+      const usZipRegex = /^\d{5}(-\d{4})?$/
+      if (!usZipRegex.test(billingAddress.postalCode.trim())) {
+        validationErrors.push('Please enter a valid US ZIP code (e.g., 12345 or 12345-6789)')
+      }
+    }
+    
+    if (validationErrors.length > 0) {
+      setError(validationErrors.join(', '))
+      return
+    }
+
+    setIsLoading(true)
+    setError("")
+    setSuccess("")
+
+    try {
+      const response = await fetch('/api/profile/update', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          billingAddress: billingAddress,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        setSuccess("Billing address updated successfully!")
+        setIsBillingEditing(false)
+        // Refresh user data from database
+        await refreshUser()
+      } else {
+        setError(data.error || "Failed to update billing address")
+      }
+    } catch (err) {
+      setError("An unexpected error occurred")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleSave = async () => {
@@ -318,11 +428,7 @@ export default function ProfilePage() {
     { id: "billing", label: "Billing", icon: CreditCard },
   ]
 
-  const billingHistory = [
-    { id: 1, date: "2023-01-15", amount: "$150.00", status: "Paid" },
-    { id: 2, date: "2022-12-15", amount: "$150.00", status: "Paid" },
-    { id: 3, date: "2022-11-15", amount: "$150.00", status: "Paid" },
-  ]
+
 
   if (authLoading) {
     return (
@@ -812,45 +918,158 @@ export default function ProfilePage() {
                   <CardDescription>Manage your payment methods and billing preferences</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <h3 className="text-base font-medium text-gray-900 mb-4">Payment Methods</h3>
-                    <p className="text-sm text-gray-500">No payment methods added.</p>
-                    <Button variant="outline" className="w-full sm:w-auto bg-transparent">
-                      Add Payment Method
-                    </Button>
-                  </div>
+
 
                   <div className="mt-6 space-y-4">
-                    <h3 className="text-base font-medium text-gray-900 mb-4">Billing Address</h3>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-gray-900">John Smith</p>
-                      <p className="text-sm text-gray-500">123 Main Street</p>
-                      <p className="text-sm text-gray-500">Toronto, ON M5V 3A8</p>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-base font-medium text-gray-900">Billing Address</h3>
+                      {!isBillingEditing && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsBillingEditing(true)}
+                          className="flex items-center gap-2"
+                        >
+                          <Edit className="h-4 w-4" />
+                          Edit
+                        </Button>
+                      )}
                     </div>
+
+                    {!isBillingEditing ? (
+                      // Display mode
+                      <div className="space-y-2 p-4 bg-gray-50 rounded-lg">
+                        {billingAddress.fullName ? (
+                          <>
+                            <p className="text-sm font-medium text-gray-900">{billingAddress.fullName}</p>
+                            <p className="text-sm text-gray-500">{billingAddress.address}</p>
+                            <p className="text-sm text-gray-500">
+                              {billingAddress.city}, {billingAddress.province} {billingAddress.postalCode}
+                            </p>
+                            <p className="text-sm text-gray-500">{billingAddress.country}</p>
+                          </>
+                        ) : (
+                          <p className="text-sm text-gray-500 italic">No billing address set</p>
+                        )}
+                      </div>
+                    ) : (
+                      // Edit mode
+                      <div className="space-y-4 p-4 border rounded-lg">
+                        <div className="space-y-2">
+                          <Label htmlFor="billingFullName">Full Name</Label>
+                          <Input
+                            id="billingFullName"
+                            value={billingAddress.fullName}
+                            onChange={(e) => handleBillingAddressChange("fullName", e.target.value)}
+                            placeholder="Enter full name for billing"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="billingAddress">Address</Label>
+                          <Input
+                            id="billingAddress"
+                            value={billingAddress.address}
+                            onChange={(e) => handleBillingAddressChange("address", e.target.value)}
+                            placeholder="Street address"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="billingCity">City</Label>
+                            <Input
+                              id="billingCity"
+                              value={billingAddress.city}
+                              onChange={(e) => handleBillingAddressChange("city", e.target.value)}
+                              placeholder="City"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="billingProvince">Province</Label>
+                            <Select
+                              value={billingAddress.province}
+                              onValueChange={(value) => handleBillingAddressChange("province", value)}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select province" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="AB">Alberta</SelectItem>
+                                <SelectItem value="BC">British Columbia</SelectItem>
+                                <SelectItem value="MB">Manitoba</SelectItem>
+                                <SelectItem value="NB">New Brunswick</SelectItem>
+                                <SelectItem value="NL">Newfoundland and Labrador</SelectItem>
+                                <SelectItem value="NS">Nova Scotia</SelectItem>
+                                <SelectItem value="ON">Ontario</SelectItem>
+                                <SelectItem value="PE">Prince Edward Island</SelectItem>
+                                <SelectItem value="QC">Quebec</SelectItem>
+                                <SelectItem value="SK">Saskatchewan</SelectItem>
+                                <SelectItem value="NT">Northwest Territories</SelectItem>
+                                <SelectItem value="NU">Nunavut</SelectItem>
+                                <SelectItem value="YT">Yukon</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="billingPostalCode">Postal Code</Label>
+                            <Input
+                              id="billingPostalCode"
+                              value={billingAddress.postalCode}
+                              onChange={(e) => handleBillingAddressChange("postalCode", e.target.value)}
+                              placeholder="A1A 1A1"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="billingCountry">Country</Label>
+                            <Select
+                              value={billingAddress.country}
+                              onValueChange={(value) => handleBillingAddressChange("country", value)}
+                            >
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Canada">Canada</SelectItem>
+                                <SelectItem value="United States">United States</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        <div className="flex justify-end space-x-3 pt-4">
+                          <Button
+                            variant="outline"
+                            onClick={() => setIsBillingEditing(false)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            onClick={handleSaveBillingAddress}
+                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                            disabled={isLoading}
+                          >
+                            {isLoading ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Saving...
+                              </>
+                            ) : (
+                              <>
+                                <Save className="h-4 w-4 mr-2" />
+                                Save Address
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  <div className="mt-6">
-                    <h3 className="text-base font-medium text-gray-900 mb-4">Billing History</h3>
-                    <Table>
-                      <TableCaption>Your recent billing history</TableCaption>
-                      <TableHead>
-                        <TableRow>
-                          <TableHead>Date</TableHead>
-                          <TableHead>Amount</TableHead>
-                          <TableHead>Status</TableHead>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {billingHistory.map((item) => (
-                          <TableRow key={item.id}>
-                            <TableCell>{item.date}</TableCell>
-                            <TableCell>{item.amount}</TableCell>
-                            <TableCell>{item.status}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+
                 </CardContent>
               </Card>
             )}

@@ -31,6 +31,7 @@ model User {
   contactPerson        String?       @map("contact_person") @db.VarChar(255)
   phone                String?       @db.VarChar(50)
   address              String?       @db.VarChar(500)
+  billingAddress       Json?         @map("billing_address")
   paymentTerms         String?       @map("payment_terms") @db.VarChar(50)
   creditLimit          Decimal?      @map("credit_limit") @db.Decimal(12, 2)
   currentBalance       Decimal       @map("current_balance") @db.Decimal(12, 2) @default(0)

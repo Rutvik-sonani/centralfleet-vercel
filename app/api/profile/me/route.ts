@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
         customerType: user.customerType,
         taxId: user.contactPerson, // Return taxId from contactPerson field
         role: user.role,
+        billingAddress: user.billingAddress, // Include billing address
         created_at: user.created_at,
         updated_at: user.updated_at,
         addresses: addresses
