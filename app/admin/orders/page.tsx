@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -147,7 +147,7 @@ const getStatusIcon = (status: string) => {
   }
 }
 
-export default function AdminOrdersPage() {
+function AdminOrdersContent() {
   const searchParams = useSearchParams()
   const statusParam = searchParams.get("status")
   const router = useRouter()
@@ -935,5 +935,23 @@ export default function AdminOrdersPage() {
         )}
       </div>
     </DashboardLayout>
+  )
+}
+
+function OrdersPageFallback() {
+  return (
+    <DashboardLayout currentPage="orders">
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    </DashboardLayout>
+  )
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense fallback={<OrdersPageFallback />}>
+      <AdminOrdersContent />
+    </Suspense>
   )
 }
