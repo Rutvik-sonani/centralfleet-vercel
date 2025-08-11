@@ -857,6 +857,8 @@ model Address {
   address      String    @db.VarChar(1000)
   isMain       Boolean   @map("is_main") @default(false)
   isPersonal   Boolean   @map("is_personal") @default(false)
+  contactPerson String?   @map("contact_person") @db.VarChar(255)
+  contactPhone  String?   @map("contact_phone") @db.VarChar(50)
   placeDetails Json?     @map("place_details") // Store Google Maps place details as JSON
   
   createdAt    DateTime  @default(now()) @map("created_at")

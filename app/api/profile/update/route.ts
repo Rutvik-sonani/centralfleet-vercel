@@ -141,24 +141,24 @@ export async function PUT(request: NextRequest) {
       console.log('Billing address updated successfully:', sanitizedBillingAddress)
       
     } else {
-      // Map businessType form values to CustomerType database values (uppercase enum values)
-      let customerType: string = user.customerType || "INDIVIDUAL" // Keep existing if not provided
+      // Map businessType form values to CustomerType database values (lowercase enum values)
+      let customerType: string = user.customerType || "individual" // Keep existing if not provided
       if (businessType) {
         switch (businessType) {
           case "auto_dealer":
           case "dealership":
-            customerType = "DEALERSHIP"
+            customerType = "dealership"
             break
           case "individual":
-            customerType = "INDIVIDUAL"
+            customerType = "individual"
             break
           case "fleet_manager":
           case "rental_company":
           case "fleet":
-            customerType = "FLEET"
+            customerType = "fleet"
             break
           default:
-            customerType = "INDIVIDUAL" // Default fallback
+            customerType = "individual" // Default fallback
         }
       }
 
@@ -206,10 +206,11 @@ export async function PUT(request: NextRequest) {
         )
       } else {
         // Create new personal address
+        const addressId = 'addr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
         await pool.query(
-          `INSERT INTO addresses (user_id, name, address, is_personal, is_main, place_details, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())`,
-          [userId, "Personal Address", address, true, false, placeDetailsJson]
+          `INSERT INTO addresses (id, user_id, name, address, is_personal, is_main, place_details, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
+          [addressId, userId, "Personal Address", address, true, false, placeDetailsJson]
         )
       }
     }
@@ -248,43 +249,56 @@ export async function PUT(request: NextRequest) {
       // Update or create addresses
       for (const addressData of addresses) {
         if (addressData.id && !addressData.id.startsWith('addr-')) {
-          // Update existing address
-          await prisma.address.update({
-            where: { id: addressData.id },
-            data: {
-              name: addressData.name,
-              address: addressData.address,
-              isMain: addressData.isMain || false,
-              placeDetails: addressData.placeDetails || null
-            }
-          })
+          // Update existing address using raw SQL
+          await pool.query(
+            `UPDATE addresses 
+             SET name = $1, address = $2, is_main = $3, contact_person = $4, contact_phone = $5, place_details = $6, updated_at = NOW()
+             WHERE id = $7`,
+            [
+              addressData.name,
+              addressData.address,
+              addressData.isMain || false,
+              addressData.contactPerson || null,
+              addressData.contactPhone || null,
+              addressData.placeDetails ? JSON.stringify(addressData.placeDetails) : null,
+              addressData.id
+            ]
+          )
         } else {
-          // Create new address
-          await prisma.address.create({
-            data: {
-              userId: userId,
-              name: addressData.name,
-              address: addressData.address,
-              isMain: addressData.isMain || false,
-              placeDetails: addressData.placeDetails || null
-            }
-          })
+          // Create new address using raw SQL
+          const newAddressId = 'addr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
+          await pool.query(
+            `INSERT INTO addresses (id, user_id, name, address, is_main, contact_person, contact_phone, place_details, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())`,
+            [
+              newAddressId,
+              userId,
+              addressData.name,
+              addressData.address,
+              addressData.isMain || false,
+              addressData.contactPerson || null,
+              addressData.contactPhone || null,
+              addressData.placeDetails ? JSON.stringify(addressData.placeDetails) : null
+            ]
+          )
         }
       }
     }
 
-    // Get updated user with addresses
+    // Get updated user
     const finalUser = await prisma.user.findUnique({
-      where: { id: userId },
-      include: {
-        addresses: {
-          orderBy: [
-            { isMain: 'desc' },
-            { createdAt: 'asc' }
-          ]
-        }
-      }
+      where: { id: userId }
     })
+
+    // Get addresses with contact fields using raw SQL
+    const addressesResult = await pool.query(
+      `SELECT id, name, address, is_main as "isMain", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails"
+       FROM addresses 
+       WHERE user_id = $1 
+       ORDER BY is_main DESC, created_at ASC`,
+      [userId]
+    )
+    const userAddresses = addressesResult.rows
 
     return NextResponse.json({
       success: true,
@@ -300,13 +314,7 @@ export async function PUT(request: NextRequest) {
         taxId: finalUser?.contactPerson, // Return taxId from contactPerson field
         role: finalUser?.role,
         billingAddress: finalUser?.billingAddress,
-        addresses: finalUser?.addresses?.map(addr => ({
-          id: addr.id,
-          name: addr.name,
-          address: addr.address,
-          isMain: addr.isMain,
-          placeDetails: addr.placeDetails
-        })) || []
+        addresses: userAddresses || []
       },
       message: billingAddress ? 'Billing address updated successfully' : 'Profile updated successfully'
     })

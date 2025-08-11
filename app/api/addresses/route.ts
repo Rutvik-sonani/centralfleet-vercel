@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 
     // Get all addresses for the user
     const result = await pool.query(
-      `SELECT id, name, address, is_main as "isMain", place_details as "placeDetails"
+      `SELECT id, name, address, is_main as "isMain", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails"
        FROM addresses 
        WHERE user_id = $1 
        ORDER BY is_main DESC, created_at ASC`,
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { name, address, isMain, placeDetails } = await request.json()
+    const { name, address, isMain, contactPerson, contactPhone, placeDetails } = await request.json()
 
     // Validate required fields
     if (!name || !address) {
@@ -88,15 +88,17 @@ export async function POST(request: NextRequest) {
 
     // Create the new address
     const result = await pool.query(
-      `INSERT INTO addresses (id, user_id, name, address, is_main, place_details, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
-       RETURNING id, name, address, is_main as "isMain", place_details as "placeDetails"`,
+      `INSERT INTO addresses (id, user_id, name, address, is_main, contact_person, contact_phone, place_details, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+       RETURNING id, name, address, is_main as "isMain", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails"`,
       [
         'addr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9),
         user.id,
         name,
         address,
         shouldBeMain,
+        contactPerson || null,
+        contactPhone || null,
         placeDetails ? JSON.stringify(placeDetails) : null
       ]
     )
