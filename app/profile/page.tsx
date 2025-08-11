@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import AddressModal, { Address } from "@/components/ui/address-modal"
 import AddressCard from "@/components/ui/address-card"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth()
@@ -33,10 +34,8 @@ export default function ProfilePage() {
     lastName: "",
     email: "",
     phone: "",
+    address: "",
     company: "",
-    city: "",
-    province: "",
-    postalCode: "",
     businessType: "customer",
     taxId: "",
     // Notification preferences
@@ -49,6 +48,9 @@ export default function ProfilePage() {
     smsPaymentOverdue: true,
     smsEmergency: true,
   })
+
+  // Store Google Maps place details for the address
+  const [addressPlaceDetails, setAddressPlaceDetails] = useState<any>(null)
 
   // Address management state
   const [addresses, setAddresses] = useState<Address[]>([])
@@ -72,12 +74,27 @@ export default function ProfilePage() {
                 firstName: data.user.firstName || "",
                 lastName: data.user.lastName || "",
                 email: data.user.email || "",
+                phone: data.user.phone || "",
+                address: data.user.address || "",
                 company: data.user.company || "",
               }))
               
               // Load addresses if they exist
               if (data.user.addresses && Array.isArray(data.user.addresses)) {
                 setAddresses(data.user.addresses)
+                
+                // Find personal address and populate the form field
+                const personalAddress = data.user.addresses.find((addr: any) => addr.isPersonal === true)
+                if (personalAddress) {
+                  setFormData(prev => ({
+                    ...prev,
+                    address: personalAddress.address || ""
+                  }))
+                  // Set place details if available
+                  if (personalAddress.placeDetails) {
+                    setAddressPlaceDetails(personalAddress.placeDetails)
+                  }
+                }
               } else if (data.user.address) {
                 // Migrate old single address to new format
                 const defaultAddress: Address = {
@@ -110,6 +127,11 @@ export default function ProfilePage() {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
+  const handleAddressChange = (address: string, placeDetails?: any) => {
+    setFormData((prev) => ({ ...prev, address }))
+    setAddressPlaceDetails(placeDetails || null)
+  }
+
   const handleSave = async () => {
     setIsLoading(true)
     setError("")
@@ -126,9 +148,8 @@ export default function ProfilePage() {
           lastName: formData.lastName,
           company: formData.company,
           phone: formData.phone,
-          city: formData.city,
-          province: formData.province,
-          postalCode: formData.postalCode,
+          address: formData.address,
+          addressPlaceDetails: addressPlaceDetails,
           businessType: formData.businessType,
           taxId: formData.taxId,
           addresses: addresses,
@@ -426,41 +447,19 @@ export default function ProfilePage() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <Label htmlFor="city">City</Label>
-                      <Input
-                        id="city"
-                        value={formData.city}
-                        onChange={(e) => handleInputChange("city", e.target.value)}
-                        disabled={!isEditing}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="province">Province</Label>
-                      <Select
-                        value={formData.province}
-                        onValueChange={(value) => handleInputChange("province", value)}
-                        disabled={!isEditing}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="AB">Alberta</SelectItem>
-                          <SelectItem value="BC">British Columbia</SelectItem>
-                          <SelectItem value="MB">Manitoba</SelectItem>
-                          <SelectItem value="NB">New Brunswick</SelectItem>
-                          <SelectItem value="NL">Newfoundland and Labrador</SelectItem>
-                          <SelectItem value="NS">Nova Scotia</SelectItem>
-                          <SelectItem value="ON">Ontario</SelectItem>
-                          <SelectItem value="PE">Prince Edward Island</SelectItem>
-                          <SelectItem value="QC">Quebec</SelectItem>
-                          <SelectItem value="SK">Saskatchewan</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                  <div className="space-y-2">
+                    <GoogleMapsAutocomplete
+                      id="address"
+                      label="Address"
+                      placeholder="Start typing your personal address..."
+                      value={formData.address}
+                      onChange={handleAddressChange}
+                      disabled={!isEditing}
+                      required={false}
+                    />
                   </div>
+
+
                 </CardContent>
               </Card>
             )}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { PrismaClient } from '@prisma/client'
 import { getAuth } from '@/lib/auth'
+import pool from '@/lib/db'
 
 const prisma = new PrismaClient()
 
@@ -11,9 +12,8 @@ export async function PUT(request: NextRequest) {
       lastName, 
       company, 
       phone, 
-      city, 
-      province, 
-      postalCode, 
+      address,
+      addressPlaceDetails,
       businessType, 
       taxId,
       addresses
@@ -48,9 +48,40 @@ export async function PUT(request: NextRequest) {
       data: {
         firstName: firstName || user.firstName,
         lastName: lastName || user.lastName,
-        company: company || user.company
+        company: company || user.company,
+        phone: phone || user.phone,
+        address: address || user.address
       }
     })
+
+    // Handle personal address with Google Maps details
+    if (address) {
+      // Find existing personal address using raw SQL
+      const existingPersonalAddressResult = await pool.query(
+        `SELECT id FROM addresses WHERE user_id = $1 AND is_personal = true LIMIT 1`,
+        [userId]
+      )
+
+      const placeDetailsJson = addressPlaceDetails ? JSON.stringify(addressPlaceDetails) : null
+
+      if (existingPersonalAddressResult.rows.length > 0) {
+        // Update existing personal address
+        const addressId = existingPersonalAddressResult.rows[0].id
+        await pool.query(
+          `UPDATE addresses 
+           SET name = $1, address = $2, place_details = $3, updated_at = NOW() 
+           WHERE id = $4`,
+          ["Personal Address", address, placeDetailsJson, addressId]
+        )
+      } else {
+        // Create new personal address
+        await pool.query(
+          `INSERT INTO addresses (user_id, name, address, is_personal, is_main, place_details, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())`,
+          [userId, "Personal Address", address, true, false, placeDetailsJson]
+        )
+      }
+    }
 
     // Handle address updates if provided
     if (addresses && Array.isArray(addresses)) {
@@ -132,6 +163,8 @@ export async function PUT(request: NextRequest) {
         firstName: finalUser?.firstName,
         lastName: finalUser?.lastName,
         company: finalUser?.company,
+        phone: finalUser?.phone,
+        address: finalUser?.address,
         role: finalUser?.role,
         addresses: finalUser?.addresses?.map(addr => ({
           id: addr.id,

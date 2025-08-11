@@ -20,10 +20,10 @@ export async function GET(request: NextRequest) {
 
     // Get user addresses using raw SQL
     const addressResult = await pool.query(
-      `SELECT id, name, address, is_main as "isMain", place_details as "placeDetails" 
+      `SELECT id, name, address, is_main as "isMain", is_personal as "isPersonal", place_details as "placeDetails" 
        FROM addresses 
        WHERE user_id = $1 
-       ORDER BY is_main DESC, created_at ASC`,
+       ORDER BY is_main DESC, is_personal DESC, created_at ASC`,
       [user.id]
     )
 
@@ -37,6 +37,8 @@ export async function GET(request: NextRequest) {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        phone: user.phone,
+        address: user.address,
         company: user.company,
         role: user.role,
         created_at: user.created_at,
