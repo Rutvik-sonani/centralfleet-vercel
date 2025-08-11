@@ -40,18 +40,47 @@ export async function PUT(request: NextRequest) {
       )
     }
 
-    // Update user basic information
-    const updatedUser = await prisma.user.update({
-      where: {
-        id: userId
-      },
-      data: {
-        firstName: firstName || user.firstName,
-        lastName: lastName || user.lastName,
-        company: company || user.company,
-        phone: phone || user.phone,
-        address: address || user.address
+    // Map businessType form values to CustomerType database values (lowercase mapped values)
+    let customerType: string = user.customerType || "individual" // Keep existing if not provided
+    if (businessType) {
+      switch (businessType) {
+        case "auto_dealer":
+        case "dealership":
+          customerType = "dealership"
+          break
+        case "individual":
+          customerType = "individual"
+          break
+        case "fleet_manager":
+        case "rental_company":
+        case "fleet":
+          customerType = "fleet"
+          break
+        default:
+          customerType = "individual" // Default fallback
       }
+    }
+
+    // Update user basic information using raw SQL to handle taxId
+    await pool.query(
+      `UPDATE users 
+       SET first_name = $1, last_name = $2, company = $3, phone = $4, address = $5, customer_type = $6, contact_person = $7, updated_at = NOW()
+       WHERE id = $8`,
+      [
+        firstName || user.firstName,
+        lastName || user.lastName, 
+        company || user.company,
+        phone || user.phone,
+        address || user.address,
+        customerType,
+        taxId || user.contactPerson, // Store taxId in contactPerson field temporarily
+        userId
+      ]
+    )
+
+    // Get updated user for response
+    const updatedUser = await prisma.user.findUnique({
+      where: { id: userId }
     })
 
     // Handle personal address with Google Maps details
@@ -165,6 +194,8 @@ export async function PUT(request: NextRequest) {
         company: finalUser?.company,
         phone: finalUser?.phone,
         address: finalUser?.address,
+        customerType: finalUser?.customerType,
+        taxId: finalUser?.contactPerson, // Return taxId from contactPerson field
         role: finalUser?.role,
         addresses: finalUser?.addresses?.map(addr => ({
           id: addr.id,

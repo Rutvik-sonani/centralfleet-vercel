@@ -69,6 +69,27 @@ export default function ProfilePage() {
           if (response.ok) {
             const data = await response.json()
             if (data.success && data.user) {
+              // Map customerType from database to businessType for form
+              let businessType = "individual" // Default
+              if (data.user.customerType) {
+                switch (data.user.customerType) {
+                  case "DEALERSHIP":
+                  case "dealership":
+                    businessType = "auto_dealer"
+                    break
+                  case "INDIVIDUAL":
+                  case "individual":
+                    businessType = "individual"
+                    break
+                  case "FLEET":
+                  case "fleet":
+                    businessType = "fleet_manager"
+                    break
+                  default:
+                    businessType = "individual"
+                }
+              }
+
               setFormData(prev => ({
                 ...prev,
                 firstName: data.user.firstName || "",
@@ -77,6 +98,8 @@ export default function ProfilePage() {
                 phone: data.user.phone || "",
                 address: data.user.address || "",
                 company: data.user.company || "",
+                businessType: businessType,
+                taxId: data.user.taxId || "",
               }))
               
               // Load addresses if they exist

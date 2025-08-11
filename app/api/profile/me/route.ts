@@ -40,6 +40,8 @@ export async function GET(request: NextRequest) {
         phone: user.phone,
         address: user.address,
         company: user.company,
+        customerType: user.customerType,
+        taxId: user.contactPerson, // Return taxId from contactPerson field
         role: user.role,
         created_at: user.created_at,
         updated_at: user.updated_at,
