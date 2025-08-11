@@ -855,6 +855,7 @@ model Address {
   name         String    @db.VarChar(255)
   address      String    @db.VarChar(1000)
   isMain       Boolean   @map("is_main") @default(false)
+  isPersonal   Boolean   @map("is_personal") @default(false)
   placeDetails Json?     @map("place_details") // Store Google Maps place details as JSON
   
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -865,6 +866,7 @@ model Address {
 
   @@index([userId])
   @@index([isMain])
+  @@index([isPersonal])
   @@map("addresses")
 }
 
