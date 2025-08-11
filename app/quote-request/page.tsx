@@ -919,6 +919,14 @@ export default function QuoteRequestPage() {
                             placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
                             value={standardFormData.pickupAddress}
                             onChange={(value) => updateStandardFormData("pickupAddress", value)}
+                            onContactInfoChange={(contactInfo) => {
+                              if (contactInfo.contactPerson) {
+                                updateStandardFormData("pickupContactName", contactInfo.contactPerson)
+                              }
+                              if (contactInfo.contactPhone) {
+                                updateStandardFormData("pickupContactPhone", contactInfo.contactPhone)
+                              }
+                            }}
                             error={errors.pickupAddress}
                             required={true}
                           />
@@ -999,6 +1007,14 @@ export default function QuoteRequestPage() {
                             placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
                             value={standardFormData.deliveryAddress}
                             onChange={(value) => updateStandardFormData("deliveryAddress", value)}
+                            onContactInfoChange={(contactInfo) => {
+                              if (contactInfo.contactPerson) {
+                                updateStandardFormData("deliveryContactName", contactInfo.contactPerson)
+                              }
+                              if (contactInfo.contactPhone) {
+                                updateStandardFormData("deliveryContactPhone", contactInfo.contactPhone)
+                              }
+                            }}
                             error={errors.deliveryAddress}
                             disabled={standardFormData.useRegisteredAddress}
                             required={true}

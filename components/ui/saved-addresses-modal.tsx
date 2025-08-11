@@ -20,13 +20,15 @@ interface SavedAddress {
   name: string
   address: string
   isMain: boolean
+  contactPerson?: string | null
+  contactPhone?: string | null
   placeDetails: google.maps.places.PlaceResult | null
 }
 
 interface SavedAddressesModalProps {
   isOpen: boolean
   onClose: () => void
-  onAddressSelect: (address: string, placeDetails: google.maps.places.PlaceResult) => void
+  onAddressSelect: (address: string, placeDetails: google.maps.places.PlaceResult, contactInfo?: { contactPerson?: string | null, contactPhone?: string | null }) => void
   onNewAddressSaved: (address: string, placeDetails: google.maps.places.PlaceResult) => void
 }
 
@@ -46,6 +48,8 @@ export default function SavedAddressesModal({
   const [newAddressLabel, setNewAddressLabel] = useState("")
   const [newAddress, setNewAddress] = useState("")
   const [newAddressPlaceDetails, setNewAddressPlaceDetails] = useState<google.maps.places.PlaceResult | null>(null)
+  const [newContactPerson, setNewContactPerson] = useState("")
+  const [newContactPhone, setNewContactPhone] = useState("")
 
   // Fetch addresses when modal opens
   useEffect(() => {
@@ -76,8 +80,13 @@ export default function SavedAddressesModal({
   }
 
   const handleAddressSelect = (address: SavedAddress) => {
+    const contactInfo = {
+      contactPerson: address.contactPerson,
+      contactPhone: address.contactPhone
+    }
+
     if (address.placeDetails) {
-      onAddressSelect(address.address, address.placeDetails)
+      onAddressSelect(address.address, address.placeDetails, contactInfo)
     } else {
       // If no placeDetails stored, create a basic place result
       const basicPlaceResult: google.maps.places.PlaceResult = {
@@ -86,7 +95,7 @@ export default function SavedAddressesModal({
         address_components: [], // Empty but type-safe
         geometry: undefined
       }
-      onAddressSelect(address.address, basicPlaceResult)
+      onAddressSelect(address.address, basicPlaceResult, contactInfo)
     }
   }
 
@@ -108,6 +117,8 @@ export default function SavedAddressesModal({
         body: JSON.stringify({
           name: newAddressLabel.trim(),
           address: newAddress,
+          contactPerson: newContactPerson.trim() || null,
+          contactPhone: newContactPhone.trim() || null,
           placeDetails: newAddressPlaceDetails,
           isMain: false
         }),
@@ -128,6 +139,8 @@ export default function SavedAddressesModal({
         setNewAddressLabel("")
         setNewAddress("")
         setNewAddressPlaceDetails(null)
+        setNewContactPerson("")
+        setNewContactPhone("")
         setShowAddForm(false)
       } else {
         setError(data.error || 'Failed to save address')
@@ -145,6 +158,8 @@ export default function SavedAddressesModal({
     setNewAddressLabel("")
     setNewAddress("")
     setNewAddressPlaceDetails(null)
+    setNewContactPerson("")
+    setNewContactPhone("")
     setError(null)
   }
 
@@ -207,7 +222,17 @@ export default function SavedAddressesModal({
                             </span>
                           )}
                         </div>
-                        <p className="text-sm text-gray-600">{address.address}</p>
+                        <p className="text-sm text-gray-600 mb-2">{address.address}</p>
+                        {(address.contactPerson || address.contactPhone) && (
+                          <div className="text-xs text-gray-500 space-y-1">
+                            {address.contactPerson && (
+                              <p>Contact: {address.contactPerson}</p>
+                            )}
+                            {address.contactPhone && (
+                              <p>Phone: {address.contactPhone}</p>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <Button
                         size="sm"
@@ -260,6 +285,29 @@ export default function SavedAddressesModal({
                     onChange={handleNewAddressChange}
                     required
                   />
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="newContactPerson">Contact Person</Label>
+                      <Input
+                        id="newContactPerson"
+                        placeholder="Contact name"
+                        value={newContactPerson}
+                        onChange={(e) => setNewContactPerson(e.target.value)}
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="newContactPhone">Contact Phone</Label>
+                      <Input
+                        id="newContactPhone"
+                        placeholder="(xxx) xxx-xxxx"
+                        value={newContactPhone}
+                        onChange={(e) => setNewContactPhone(e.target.value)}
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
 
                   <div className="flex gap-2 pt-2">
                     <Button
