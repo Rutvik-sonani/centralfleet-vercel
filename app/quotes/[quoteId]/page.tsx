@@ -207,6 +207,23 @@ const getStatusColor = (status: string) => {
   }
 }
 
+const getCustomStatusLabel = (status: string, hasQuote: boolean) => {
+  if (status === "quote_requested" || (status === "quote_sent" && !hasQuote)) {
+    return "Requested"
+  }
+  
+  switch (status) {
+    case "quote_sent":
+      return "Ready"
+    case "quote_accepted":
+      return "Accepted"
+    case "quote_rejected":
+      return "Rejected"
+    default:
+      return "Requested"
+  }
+}
+
 export default function QuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
@@ -365,7 +382,7 @@ export default function QuoteDetailsPage() {
       doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
       doc.text(`Issue Date: ${new Date().toLocaleDateString()}`, 20, y + 15);
-      doc.text(`Status: ${quote.statusLabel}`, 20, y + 20);
+      doc.text(`Status: ${getCustomStatusLabel(quote.status, !!quote.pricing)}`, 20, y + 20);
       
       if (quote.pricing?.validUntil) {
         doc.text(`Valid Until: ${quote.pricing.validUntil}`, 120, y + 15);
@@ -596,7 +613,7 @@ export default function QuoteDetailsPage() {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
-                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{quote.statusLabel}</Badge>
+                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{getCustomStatusLabel(quote.status, !!quote.pricing)}</Badge>
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 {quote.vehicles.length === 1

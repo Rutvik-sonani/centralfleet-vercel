@@ -376,6 +376,23 @@ export default function QuotesPage() {
     }
   }
 
+  const getCustomStatusLabel = (status: string, hasQuote: boolean) => {
+    if (status === "quote_requested" || (status === "quote_sent" && !hasQuote)) {
+      return "Requested"
+    }
+    
+    switch (status) {
+      case "quote_sent":
+        return "Ready"
+      case "quote_accepted":
+        return "Accepted"
+      case "quote_rejected":
+        return "Rejected"
+      default:
+        return "Requested"
+    }
+  }
+
 
 
   return (
@@ -671,7 +688,7 @@ export default function QuotesPage() {
                         <Badge
                           className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
                         >
-                          {quote.statusLabel}
+                          {getCustomStatusLabel(quote.status, !!quote.pricing)}
                         </Badge>
                       </td>
                       <td className="py-3 px-6">
