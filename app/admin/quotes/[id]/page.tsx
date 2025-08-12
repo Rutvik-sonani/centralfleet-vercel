@@ -3656,7 +3656,7 @@ export default function AdminQuoteDetailsPage() {
                           </div>
                           <Button
                             className="w-full bg-blue-600 hover:bg-blue-700"
-                            onClick={() => router.push(`/orders?quote=${quote.id}`)}
+                            onClick={() => router.push(`/admin/orders?quote=${quote.id}`)}
                           >
                             <Truck className="h-4 w-4 mr-2" />
                             {quote.vehicles.length > 1 ? "View Orders" : `View Order ${quote.orderId}`}

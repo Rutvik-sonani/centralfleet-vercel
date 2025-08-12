@@ -994,7 +994,7 @@ export default function QuoteDetailsPage() {
             {quote.status === "quote_accepted" && (
               <Card>
                 <CardContent className="pt-6">
-                  <Button onClick={() => router.push(`/orders?quoteId=${quoteId}`)} className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Button onClick={() => router.push(`/orders?quote=${quoteId}`)} className="w-full bg-blue-600 hover:bg-blue-700">
                     <Eye className="h-4 w-4 mr-2" />
                     View Generated Orders
                   </Button>
