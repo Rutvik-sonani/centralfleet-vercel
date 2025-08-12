@@ -118,7 +118,7 @@ export default function AdminQuotesPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [vaFilter, setVaFilter] = useState("all")
-  const [priorityFilter, setPriorityFilter] = useState("all")
+
   
   // Use API quotes or fallback to empty array
   const quotes = apiQuotes || []
@@ -129,13 +129,12 @@ export default function AdminQuotesPage() {
       updateFilters({
         search: searchTerm || undefined,
         status: statusFilter !== "all" ? statusFilter : undefined,
-        assigned_va: vaFilter !== "all" ? vaFilter : undefined,
-        priority: priorityFilter !== "all" ? priorityFilter : undefined
+        assigned_va: vaFilter !== "all" ? vaFilter : undefined
       })
     }, 500) // Debounce API calls
     
     return () => clearTimeout(timeoutId)
-  }, [searchTerm, statusFilter, vaFilter, priorityFilter, updateFilters])
+      }, [searchTerm, statusFilter, vaFilter, updateFilters])
   
   const filteredQuotes = quotes // API handles filtering
 
@@ -151,7 +150,6 @@ export default function AdminQuotesPage() {
     setSearchTerm("")
     setStatusFilter("all")
     setVaFilter("all")
-    setPriorityFilter("all")
     clearApiFilters()
   }
 
@@ -172,18 +170,7 @@ export default function AdminQuotesPage() {
     }
   }
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "bg-red-100 text-red-800"
-      case "medium":
-        return "bg-orange-100 text-orange-800"
-      case "low":
-        return "bg-green-100 text-green-800"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
-  }
+
 
   const getMarginColor = (margin: number) => {
     if (margin >= 25) return "text-green-600"
@@ -414,18 +401,9 @@ export default function AdminQuotesPage() {
                   <option value="Sarah Johnson">Sarah Johnson</option>
                 </select>
 
-                <select
-                  value={priorityFilter}
-                  onChange={(e) => setPriorityFilter(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                >
-                  <option value="all">All Priorities</option>
-                  <option value="high">High Priority</option>
-                  <option value="medium">Medium Priority</option>
-                  <option value="low">Low Priority</option>
-                </select>
 
-                {(searchTerm || statusFilter !== "all" || vaFilter !== "all" || priorityFilter !== "all") && (
+
+                {(searchTerm || statusFilter !== "all" || vaFilter !== "all") && (
                   <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -435,13 +413,12 @@ export default function AdminQuotesPage() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || vaFilter !== "all" || priorityFilter !== "all") && (
+            {(searchTerm || statusFilter !== "all" || vaFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
                 Showing {filteredQuotes.length} of {quotes.length} quotes
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
                 {vaFilter !== "all" && ` assigned to "${vaFilter}"`}
-                {priorityFilter !== "all" && ` with "${priorityFilter}" priority`}
               </div>
             )}
           </CardContent>
@@ -512,11 +489,11 @@ export default function AdminQuotesPage() {
                 </div>
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No quotes found</h3>
                 <p className="text-gray-500 mb-4">
-                  {searchTerm || statusFilter !== "all" || vaFilter !== "all" || priorityFilter !== "all"
+                  {searchTerm || statusFilter !== "all" || vaFilter !== "all"
                     ? "Try adjusting your search or filter criteria."
                     : "Quotes will appear here as they are requested."}
                 </p>
-                {searchTerm || statusFilter !== "all" || vaFilter !== "all" || priorityFilter !== "all" ? (
+                {searchTerm || statusFilter !== "all" || vaFilter !== "all" ? (
                   <Button variant="outline" onClick={clearFilters}>
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -587,9 +564,7 @@ export default function AdminQuotesPage() {
                               >
                                 {quote.quote_id || quote.id}
                               </p>
-                              <Badge className={`text-xs px-1 py-0 ${getPriorityColor(quote.priority || 'medium')}`}>
-                                {(quote.priority || 'medium').toUpperCase()}
-                              </Badge>
+
                             </div>
                             <div className="flex items-center text-xs text-gray-400 leading-tight">
                               <Calendar className="h-3 w-3 mr-1" />
@@ -686,7 +661,7 @@ export default function AdminQuotesPage() {
                     return (
                       <div
                         key={quote.quote_id || quote.id}
-                        className={`border rounded-lg overflow-hidden transition-all duration-200 ${
+                        className={`border rounded-lg overflow-hidden transition-all duration-200 bg-white shadow-sm hover:shadow-md min-h-[280px] flex flex-col ${
                           isSelected ? "ring-2 ring-blue-500 border-blue-200" : "border-gray-200"
                         }`}
                       >
@@ -701,20 +676,17 @@ export default function AdminQuotesPage() {
                             />
                           </div> */}
 
-                          {/* Status and priority badges in top-right corner */}
-                          <div className="absolute top-2 right-2 z-10 flex space-x-1">
-                            <Badge className={`${getPriorityColor(quote.priority || 'medium')} text-xs px-2 py-1`}>
-                              {(quote.priority || 'medium').toUpperCase()}
-                            </Badge>
+                          {/* Status badge in top-right corner */}
+                          <div className="absolute top-2 right-2 z-10">
                             <Badge className={`${getStatusColor(quote.status)} text-xs px-2 py-1`}>
-                              {quote.statusLabel || quote.status_label || quote.status}
+                              {quote.status_label || quote.status}
                             </Badge>
                           </div>
 
                           {/* Quote header */}
-                          <div className="p-3 bg-gray-50">
+                          <div className="p-3 bg-gray-50 border-b border-gray-100">
                             <h3
-                              className="font-medium text-gray-900 truncate cursor-pointer"
+                              className="font-medium text-gray-900 truncate cursor-pointer hover:text-blue-600"
                               onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
                             >
                               {quote.quote_id || quote.id}
@@ -722,55 +694,57 @@ export default function AdminQuotesPage() {
                           </div>
                         </div>
 
-                        <div className="p-3">
+                        <div className="p-3 space-y-3 flex-1">
                           {/* Customer info */}
-                          <div className="mb-2">
-                            <p className="text-sm font-medium text-gray-900 truncate">{quote.customer?.name || quote.customer_name || 'Unknown Customer'}</p>
+                          <div>
+                            <p className="text-sm font-medium text-gray-900 truncate mb-1">{quote.customer?.name || 'Unknown Customer'}</p>
                             <div className="flex items-center text-xs text-gray-500">
-                              <Phone className="h-3 w-3 mr-1" />
-                              <span className="truncate">{quote.customer?.contact?.phone || quote.customer_contact?.phone || 'N/A'}</span>
+                              <Phone className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate">{quote.customer?.contact?.phone || 'N/A'}</span>
                             </div>
                           </div>
 
                           {/* Vehicle info */}
-                          <div className="flex items-start mb-2">
+                          <div className="flex items-start">
                             <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
                               <Car className="h-3 w-3 text-blue-600" />
                             </div>
-                            <div>
-                              <p className="text-xs text-gray-700">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs text-gray-700 truncate">
                                 {quote.vehicles && quote.vehicles.length > 0 ? (
                                   `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
                                 ) : 'No vehicles'}
                               </p>
+                              {quote.vehicles && quote.vehicles.length > 1 && (
                               <p className="text-xs text-gray-500">
-                                {quote.vehicles && quote.vehicles.length > 1 ? `+${quote.vehicles.length - 1} more vehicles` : ""}
+                                  +{quote.vehicles.length - 1} more vehicles
                               </p>
+                              )}
                             </div>
                           </div>
 
                           {/* Route info */}
-                          <div className="flex items-start mb-2">
+                          <div className="flex items-start">
                             <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
                               <MapPin className="h-3 w-3 text-green-600" />
                             </div>
-                            <div>
+                            <div className="min-w-0 flex-1">
                               <p className="text-xs text-gray-700 truncate">
                                 {quote.route ? 
                                   `${quote.route.from} → ${quote.route.to}` : 
-                                  `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
+                                  'Route not available'
                                 }
                               </p>
                             </div>
                           </div>
 
                           {/* Pricing info */}
-                          <div className="flex justify-between items-center mb-3">
+                          <div className="flex justify-between items-center">
                             <div>
                               <p className="text-xs text-gray-500">Price</p>
                               <p className="text-sm font-medium">
-                                {quote.pricing?.totalPrice || quote.total_price ? 
-                                  `$${(quote.pricing?.totalPrice || quote.total_price).toLocaleString()}` : 
+                                {quote.pricing?.total_price ? 
+                                  `$${quote.pricing.total_price.toLocaleString()}` : 
                                   "Pending"
                                 }
                               </p>
@@ -778,16 +752,18 @@ export default function AdminQuotesPage() {
                             <div>
                               <p className="text-xs text-gray-500">Status</p>
                               <p className="text-xs font-medium text-gray-700">
-                                {quote.statusLabel || quote.status_label || quote.status}
+                                {quote.status_label || quote.status}
                               </p>
                             </div>
                           </div>
 
                           {/* Action buttons */}
-                          <div className="flex justify-between items-center pt-2 border-t border-gray-100">
-                            <div className="text-xs text-gray-500">
-                              <Calendar className="h-3 w-3 inline mr-1" />
-                              {quote.requestDate || quote.request_date || new Date(quote.created_at).toLocaleDateString()}
+                          <div className="flex justify-between items-center pt-3 border-t border-gray-100 mt-auto">
+                            <div className="text-xs text-gray-500 flex items-center">
+                              <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate">
+                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
+                              </span>
                             </div>
                             <div className="flex space-x-1">
                               <Button
