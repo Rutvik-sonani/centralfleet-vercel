@@ -155,15 +155,17 @@ export default function AdminQuotesPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "quote_requested":
-        return "bg-orange-100 text-orange-800 border-orange-200"
-      case "sourcing_rates":
+      case "requested":
+        return "bg-amber-100 text-amber-800 border-amber-200"
+      case "sourcing":
         return "bg-blue-100 text-blue-800 border-blue-200"
-      case "quote_sent":
-        return "bg-purple-100 text-purple-800 border-purple-200"
-      case "quote_accepted":
-        return "bg-green-100 text-green-800 border-green-200"
-      case "quote_rejected":
+      case "sent":
+        return "bg-indigo-100 text-indigo-800 border-indigo-200"
+      case "accepted":
+        return "bg-emerald-100 text-emerald-800 border-emerald-200"
+      case "rejected":
+        return "bg-red-100 text-red-800 border-red-200"
+      case "expired":
         return "bg-gray-100 text-gray-800 border-gray-200"
       default:
         return "bg-gray-100 text-gray-800 border-gray-200"
