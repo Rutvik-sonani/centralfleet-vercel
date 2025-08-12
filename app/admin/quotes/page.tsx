@@ -501,10 +501,6 @@ export default function AdminQuotesPage() {
                     <Grid className="h-4 w-4" />
                   </Button>
                 </div>
-                <Button variant="outline" size="sm">
-                  <Filter className="h-4 w-4 mr-2" />
-                  More Filters
-                </Button>
               </div>
             </CardTitle>
           </CardHeader>
@@ -537,14 +533,14 @@ export default function AdminQuotesPage() {
                 <table className="w-full">
                   <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      {/* <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         <input
                           type="checkbox"
                           checked={selectedQuotes.length === filteredQuotes.length && filteredQuotes.length > 0}
                           onChange={toggleAllQuotes}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
-                      </th>
+                      </th> */}
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Quote Details
                       </th>
@@ -574,14 +570,14 @@ export default function AdminQuotesPage() {
                         key={quote.quote_id || quote.id}
                         className={`hover:bg-gray-50 h-16 ${selectedQuotes.includes(quote.quote_id || quote.id) ? "bg-blue-50" : ""}`}
                       >
-                        <td className="py-3 px-6">
+                        {/* <td className="py-3 px-6">
                           <input
                             type="checkbox"
                             checked={selectedQuotes.includes(quote.quote_id || quote.id)}
                             onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
-                        </td>
+                        </td> */}
                         <td className="py-3 px-6">
                           <div className="space-y-0.5">
                             <div className="flex items-center space-x-2">
@@ -696,14 +692,14 @@ export default function AdminQuotesPage() {
                       >
                         <div className="relative">
                           {/* Checkbox in top-left corner */}
-                          <div className="absolute top-2 left-2 z-10">
+                          {/* <div className="absolute top-2 left-2 z-10">
                             <input
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
-                          </div>
+                          </div> */}
 
                           {/* Status and priority badges in top-right corner */}
                           <div className="absolute top-2 right-2 z-10 flex space-x-1">
