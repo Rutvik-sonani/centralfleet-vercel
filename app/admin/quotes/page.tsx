@@ -743,18 +743,21 @@ export default function AdminQuotesPage() {
                           {/* Pricing info */}
                           <div className="flex justify-between items-center">
                             <div>
-                              <p className="text-xs text-gray-500">Price</p>
+                              <p className="text-xs text-gray-500">Amount</p>
                               <p className="text-sm font-medium">
-                                {quote.pricing?.total_price ? 
-                                  `$${quote.pricing.total_price.toLocaleString()}` : 
-                                  "Pending"
-                                }
+                              {quote.pricing || quote.total_price ? (
+                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                                ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
+                              </p>
+                            ) : (
+                              <span className="text-gray-400 italic">Pending</span>
+                            )}
                               </p>
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500">Status</p>
-                              <p className="text-xs font-medium text-gray-700">
-                                {quote.status_label || quote.status}
+                              <p className="text-xs text-gray-500">Margin</p>
+                              <p className={`text-xs font-medium text-gray-700 ${getMarginColor(quote.pricing?.margin || quote.margin || 0)}`}>
+                                {quote.pricing?.margin || quote.margin || 0}%
                               </p>
                             </div>
                           </div>
