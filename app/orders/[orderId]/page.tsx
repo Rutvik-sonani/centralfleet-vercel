@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import { getOrderById } from "@/lib/api/orders"
+import { formatDate, formatTime, formatTimelineDate, formatTimelineTime, formatCurrency } from "@/lib/utils/date-time"
 import {
   ArrowLeft,
   MapPin,
@@ -127,29 +128,29 @@ const generateTimeline = (order: Order) => {
     {
       step: "Order Received",
       completed: true,
-      date: new Date(order.created_at).toLocaleDateString(),
-      time: new Date(order.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      date: formatTimelineDate(order.created_at),
+      time: formatTimelineTime(order.created_at),
       current: false
     },
     {
       step: "Order Confirmed",
       completed: order.status !== 'pending',
-      date: order.status !== 'pending' ? new Date(order.updated_at).toLocaleDateString() : null,
-      time: order.status !== 'pending' ? new Date(order.updated_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      date: order.status !== 'pending' ? formatTimelineDate(order.updated_at) : null,
+      time: order.status !== 'pending' ? formatTimelineTime(order.updated_at) : null,
       current: order.status === 'confirmed'
     },
     {
       step: "In Transit",
       completed: ['in_transit', 'delivered'].includes(order.status),
-      date: order.actual_pickup_date ? new Date(order.actual_pickup_date).toLocaleDateString() : null,
-      time: order.actual_pickup_date ? new Date(order.actual_pickup_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      date: order.actual_pickup_date ? formatTimelineDate(order.actual_pickup_date) : null,
+      time: order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
       current: order.status === 'in_transit'
     },
     {
       step: "Delivered",
       completed: order.status === 'delivered',
-      date: order.actual_delivery_date ? new Date(order.actual_delivery_date).toLocaleDateString() : null,
-      time: order.actual_delivery_date ? new Date(order.actual_delivery_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      date: order.actual_delivery_date ? formatTimelineDate(order.actual_delivery_date) : null,
+      time: order.actual_delivery_date ? formatTimelineTime(order.actual_delivery_date) : null,
       current: order.status === 'delivered'
     }
   ]
@@ -157,10 +158,7 @@ const generateTimeline = (order: Order) => {
   return timeline
 }
 
-const formatCurrency = (amount?: number) => {
-  if (!amount) return "Quote pending"
-  return `$${amount.toLocaleString()}`
-}
+
 
 export default function OrderDetailsPage() {
   const params = useParams()
@@ -269,8 +267,8 @@ export default function OrderDetailsPage() {
                 }
               </p>
               <p className="text-sm text-gray-500">
-                Order Date: {new Date(order.created_at).toLocaleDateString()}
-                {order.actual_delivery_date && ` • Delivered: ${new Date(order.actual_delivery_date).toLocaleDateString()}`}
+                Order Date: {formatDate(order.created_at)}
+                {order.actual_delivery_date && ` • Delivered: ${formatDate(order.actual_delivery_date)}`}
               </p>
             </div>
             <div className="flex gap-3">
@@ -408,9 +406,9 @@ export default function OrderDetailsPage() {
                       <Calendar className="h-4 w-4 mr-2" />
                       {getDateLabel(order.status, true)}: {
                         order.actual_pickup_date 
-                          ? new Date(order.actual_pickup_date).toLocaleDateString()
+                          ? formatDate(order.actual_pickup_date)
                           : order.estimated_pickup_date 
-                            ? new Date(order.estimated_pickup_date).toLocaleDateString()
+                            ? formatDate(order.estimated_pickup_date)
                             : 'To be scheduled'
                       }
                     </div>
@@ -434,9 +432,9 @@ export default function OrderDetailsPage() {
                       <Calendar className="h-4 w-4 mr-2" />
                       {getDateLabel(order.status, false)}: {
                         order.actual_delivery_date 
-                          ? new Date(order.actual_delivery_date).toLocaleDateString()
+                          ? formatDate(order.actual_delivery_date)
                           : order.estimated_delivery_date 
-                            ? new Date(order.estimated_delivery_date).toLocaleDateString()
+                            ? formatDate(order.estimated_delivery_date)
                             : 'To be scheduled'
                       }
                     </div>
@@ -520,7 +518,7 @@ export default function OrderDetailsPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice)}</span>
+                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice) || "Quote pending"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Status:</span>
@@ -533,9 +531,9 @@ export default function OrderDetailsPage() {
                       <span className="text-sm text-gray-500">{getDateLabel(order.status, true)}:</span>
                       <span className="text-sm text-gray-900">
                         {order.actual_pickup_date 
-                          ? new Date(order.actual_pickup_date).toLocaleDateString()
+                          ? formatDate(order.actual_pickup_date)
                           : order.estimated_pickup_date 
-                            ? new Date(order.estimated_pickup_date).toLocaleDateString()
+                            ? formatDate(order.estimated_pickup_date)
                             : 'To be scheduled'
                         }
                       </span>
@@ -546,9 +544,9 @@ export default function OrderDetailsPage() {
                       <span className="text-sm text-gray-500">{getDateLabel(order.status, false)}:</span>
                       <span className="text-sm text-gray-900">
                         {order.actual_delivery_date 
-                          ? new Date(order.actual_delivery_date).toLocaleDateString()
+                          ? formatDate(order.actual_delivery_date)
                           : order.estimated_delivery_date 
-                            ? new Date(order.estimated_delivery_date).toLocaleDateString()
+                            ? formatDate(order.estimated_delivery_date)
                             : 'To be scheduled'
                         }
                       </span>

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import QuoteDetailsModal from "@/components/modals/quote-details-modal"
+import { formatDateTime } from "@/lib/utils/date-time"
 import {
   Search,
   Filter,
@@ -375,28 +376,7 @@ export default function QuotesPage() {
     }
   }
 
-  const formatDateTime = (dateString: string) => {
-    try {
-      // If the dateString is just a date (YYYY-MM-DD), add a default time
-      const date = dateString.includes('T') ? new Date(dateString) : new Date(dateString + 'T12:00:00')
-      
-      if (isNaN(date.getTime())) {
-        return dateString // Return original if invalid
-      }
-      
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      const hours = date.getHours()
-      const minutes = String(date.getMinutes()).padStart(2, '0')
-      const period = hours >= 12 ? 'PM' : 'AM'
-      const displayHours = hours % 12 || 12
-      
-      return `${year}-${month}-${day} ${displayHours}:${minutes} ${period}`
-    } catch (error) {
-      return dateString // Return original if formatting fails
-    }
-  }
+
 
   return (
     <DashboardLayout currentPage="quotes">

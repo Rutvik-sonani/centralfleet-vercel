@@ -1,4 +1,5 @@
 import { prisma } from '../prisma'
+import { formatDateTime } from '../utils/date-time'
 
 export interface OrderNoteData {
   id: string
@@ -211,14 +212,5 @@ function transformOrderNote(note: any): OrderNoteData {
 
 // Helper function to format timestamp for display
 function formatTimestamp(date: Date): string {
-  const options: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  }
-  
-  return date.toLocaleDateString('en-US', options).replace(' at', ' at')
+  return formatDateTime(date)
 }

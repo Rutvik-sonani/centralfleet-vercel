@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import DashboardLayout from "@/components/layout/dashboard-layout"
+import { formatDate, formatCurrency } from "@/lib/utils/date-time"
 import {
   Search,
   Filter,
@@ -118,15 +119,7 @@ const getStatusColor = (status: string) => {
   }
 }
 
-const formatDate = (dateString?: string) => {
-  if (!dateString) return null
-  return new Date(dateString).toLocaleDateString()
-}
 
-const formatCurrency = (amount?: number) => {
-  if (!amount) return "N/A"
-  return `$${amount.toLocaleString()}`
-}
 
 const getPaymentStatusColor = (status: string) => {
   switch (status) {

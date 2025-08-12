@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import DashboardLayout from "@/components/layout/admin-layout"
+import { formatDate, formatCurrency } from "@/lib/utils/date-time"
 import {
   Search,
   Filter,
@@ -309,15 +310,7 @@ function AdminOrdersContent() {
     }
   }, [isMobile])
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "N/A"
-    return new Date(dateString).toLocaleDateString()
-  }
 
-  const formatCurrency = (amount?: number) => {
-    if (!amount) return "N/A"
-    return `$${amount.toLocaleString()}`
-  }
 
   const totalPages = Math.ceil(totalOrders / ordersPerPage)
 
@@ -639,7 +632,7 @@ function AdminOrdersContent() {
                               </p>
                               <div className="flex items-center text-xs text-gray-400 leading-tight">
                                 <Calendar className="h-3 w-3 mr-1" />
-                                {formatDate(order.created_at)}
+                                {formatDate(order.created_at) || "N/A"}
                               </div>
                             </div>
                           </td>
@@ -677,7 +670,7 @@ function AdminOrdersContent() {
                               </div>
                               {order.estimated_pickup_date && (
                                 <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
-                                  Pickup: {formatDate(order.estimated_pickup_date)}
+                                  Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}
                                 </p>
                               )}
                             </div>
@@ -696,7 +689,7 @@ function AdminOrdersContent() {
                           </td>
                           <td className="py-3 px-6">
                             <p className="text-sm font-medium text-gray-900 leading-tight">
-                              {formatCurrency(order.quote?.totalPrice)}
+                              {formatCurrency(order.quote?.totalPrice) || "N/A"}
                             </p>
                           </td>
                           <td className="py-3 px-6">
@@ -798,7 +791,7 @@ function AdminOrdersContent() {
                                 {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
                               </p>
                               {order.estimated_pickup_date && (
-                                <p className="text-xs text-gray-500">Pickup: {formatDate(order.estimated_pickup_date)}</p>
+                                <p className="text-xs text-gray-500">Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}</p>
                               )}
                             </div>
                           </div>
@@ -812,7 +805,7 @@ function AdminOrdersContent() {
                               <p className="text-xs text-gray-700">
                                 {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
                               </p>
-                              <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice)}</p>
+                              <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice) || "N/A"}</p>
                             </div>
                           </div>
 
@@ -820,7 +813,7 @@ function AdminOrdersContent() {
                           <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                             <div className="text-xs text-gray-500">
                               <Calendar className="h-3 w-3 inline mr-1" />
-                              {formatDate(order.created_at)}
+                              {formatDate(order.created_at) || "N/A"}
                             </div>
                             <div className="flex space-x-1">
                               <Button

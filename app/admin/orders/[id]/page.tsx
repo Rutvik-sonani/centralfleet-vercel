@@ -17,6 +17,7 @@ import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import RouteMap from "@/components/ui/route-map"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import { useToast } from "@/hooks/use-toast"
+import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
 import {
   ArrowLeft,
   MapPin,
@@ -251,17 +252,7 @@ const convertTo24Hour = (time12h: string): string => {
 
 // Helper function to extract time from datetime
 const extractTimeFrom = (datetime: string | Date | null): string | null => {
-  if (!datetime) return null
-  
-  const date = new Date(datetime)
-  if (isNaN(date.getTime())) return null
-  
-  const hours = date.getHours()
-  const minutes = date.getMinutes()
-  const ampm = hours >= 12 ? 'PM' : 'AM'
-  const displayHours = hours % 12 || 12
-  
-  return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`
+  return formatTime(datetime)
 }
 
 // Helper function to convert AdminOrder to EnhancedOrder
@@ -285,22 +276,22 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       { 
         step: "Order Received", 
         completed: true, 
-        date: createdAt ? new Date(createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
-        time: createdAt ? new Date(createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        date: createdAt ? formatTimelineDate(createdAt) : null,
+        time: createdAt ? formatTimelineTime(createdAt) : null,
         current: status === 'pending'
       },
       { 
         step: "Dispatched", 
         completed: ['confirmed', 'in_transit', 'delivered'].includes(status), 
-        date: ['confirmed', 'in_transit', 'delivered'].includes(status) ? new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
-        time: ['confirmed', 'in_transit', 'delivered'].includes(status) ? new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        date: ['confirmed', 'in_transit', 'delivered'].includes(status) ? formatTimelineDate(new Date()) : null,
+        time: ['confirmed', 'in_transit', 'delivered'].includes(status) ? formatTimelineTime(new Date()) : null,
         current: false  // Dispatched is never current - once dispatched, move to awaiting pickup
       },
       { 
         step: "Awaiting Pickup", 
         completed: ['in_transit', 'delivered'].includes(status), 
         date: (actualPickupDate || pickupDate)
-          ? new Date(actualPickupDate || pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+          ? formatTimelineDate(actualPickupDate || pickupDate)
           : null,
         time: actualPickupTime || null,
         current: status === 'confirmed'  // Current when order is dispatched/confirmed and awaiting pickup
@@ -310,8 +301,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         completed: ['delivered'].includes(status), 
         date: ['in_transit', 'delivered'].includes(status)
           ? (actualPickupDate || pickupDate)
-              ? `Picked up ${new Date(actualPickupDate || pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`
-              : `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}`
+              ? `Picked up ${formatTimelineDate(actualPickupDate || pickupDate)}`
+              : `Est. delivery ${deliveryDate ? formatTimelineDate(deliveryDate) : 'TBD'}`
           : null,
         time: actualPickupTime || null,
         current: status === 'in_transit'
@@ -321,14 +312,14 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         completed: status === 'delivered', 
         date: status === 'delivered' 
           ? (actualDeliveryDate 
-              ? new Date(actualDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+              ? formatTimelineDate(actualDeliveryDate)
               : deliveryDate 
-                ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+                ? formatTimelineDate(deliveryDate)
                 : 'TBD')
           : null,
         time: status === 'delivered' 
           ? (actualDeliveryTime 
-              || (deliveryDate ? new Date(deliveryDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null))
+              || (deliveryDate ? formatTimelineTime(deliveryDate) : null))
           : null,
         current: false  // Delivered is final state - never current, only completed
       }
