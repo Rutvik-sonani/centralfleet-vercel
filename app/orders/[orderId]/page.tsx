@@ -23,9 +23,6 @@ import {
   FileText,
   Eye,
   CreditCard,
-  Paperclip,
-  Upload,
-  ImageIcon,
   Loader2,
 } from "lucide-react"
 
@@ -449,51 +446,7 @@ export default function OrderDetailsPage() {
               </CardContent>
             </Card>
 
-            {/* Attachments */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Paperclip className="h-5 w-5 mr-2" />
-                  Attachments
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {[
-                    { name: "Vehicle_Registration.pdf", type: "pdf", size: "2.4 MB" },
-                    { name: "Insurance_Certificate.pdf", type: "pdf", size: "1.8 MB" },
-                    { name: "Vehicle_Photos.jpg", type: "image", size: "3.2 MB" },
-                    { name: "Bill_of_Lading.pdf", type: "pdf", size: "1.2 MB" },
-                  ].map((file, index) => (
-                    <div key={index} className="flex items-center justify-between py-3 px-4 bg-gray-50 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        {file.type === "pdf" ? (
-                          <FileText className="h-5 w-5 text-red-500" />
-                        ) : (
-                          <ImageIcon className="h-5 w-5 text-blue-500" />
-                        )}
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">{file.name}</p>
-                          <p className="text-xs text-gray-500">{file.size}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm">
-                          <Download className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="w-full mt-4 bg-transparent">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Upload Additional Documents
-                </Button>
-              </CardContent>
-            </Card>
+
           </div>
 
           {/* Right Column - Actions & Info */}
