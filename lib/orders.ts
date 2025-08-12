@@ -355,7 +355,8 @@ export async function getOrderById(id: number): Promise<Order | null> {
           }
         },
         vehicle: true, // Include the specific vehicle for this order
-        user: true
+        user: true,
+        invoices: true // Include the invoices for this order
       }
     })
     
@@ -408,7 +409,8 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
           }
         },
         vehicle: true, // Include the specific vehicle for this order
-        user: true
+        user: true,
+        invoices: true // Include the invoices for this order
       }
     })
     
@@ -614,6 +616,11 @@ function transformOrder(order: any): Order {
     quote: order.quote ? {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
+    } : undefined,
+    invoice: order.invoices && order.invoices.length > 0 ? {
+      id: order.invoices[0].id,
+      invoiceNumber: order.invoices[0].invoiceId,
+      status: order.invoices[0].status
     } : undefined
   }
 }

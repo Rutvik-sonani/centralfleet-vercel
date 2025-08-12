@@ -104,7 +104,8 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       },
       orderBy,
       take: filters.limit,
@@ -220,7 +221,8 @@ export async function updateOrderCarrier(
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       }
     })
     
@@ -318,7 +320,8 @@ export async function updateOrderStatus(
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       }
     })
 
@@ -442,7 +445,8 @@ export async function getOrdersByDateRange(
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       },
       orderBy: {
         createdAt: 'desc'
@@ -491,6 +495,11 @@ function transformOrder(order: any): Order {
     quote: order.quote ? {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
+    } : undefined,
+    invoice: order.invoices && order.invoices.length > 0 ? {
+      id: order.invoices[0].id,
+      invoiceNumber: order.invoices[0].invoiceId,
+      status: order.invoices[0].status
     } : undefined
   }
 }

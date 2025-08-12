@@ -90,6 +90,11 @@ interface Order {
     email: string
     company: string
   }
+  invoice?: {
+    id: number
+    invoiceNumber: string
+    status: string
+  }
 }
 
 
@@ -568,6 +573,25 @@ export default function OrderDetailsPage() {
                   <FileText className="h-4 w-4 mr-2" />
                   View Original Quote
                 </Button>
+                {order?.invoice ? (
+                  <Button 
+                    variant="outline" 
+                    className="w-full justify-start bg-transparent"
+                    onClick={() => router.push(`/invoices/${order.invoice?.invoiceNumber}`)}
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    View Invoice
+                  </Button>
+                ) : (
+                  <Button 
+                    variant="outline" 
+                    className="w-full justify-start bg-transparent"
+                    disabled
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    Invoice Not Available
+                  </Button>
+                )}
                 <Button variant="outline" className="w-full justify-start bg-transparent">
                   <Download className="h-4 w-4 mr-2" />
                   Download Documents

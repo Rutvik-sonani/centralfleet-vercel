@@ -41,6 +41,7 @@ import {
   Mail,
   X,
   Share2,
+  CreditCard,
 } from "lucide-react"
 
 // Enhanced interface that combines existing backend structure with new UI features
@@ -103,6 +104,26 @@ interface AdminOrder {
     total_price?: number
   }
   vehicles?: any[]
+  invoices?: Array<{
+    id: number
+    invoiceId: string
+    orderId: number
+    userId: number
+    status: string
+    issueDate: string
+    dueDate: string
+    paidDate?: string
+    subtotal: string
+    taxRate: string
+    taxAmount: string
+    totalAmount: string
+    paymentMethod?: string
+    paymentReference?: string
+    terms?: string
+    notes?: string
+    createdAt: string
+    updatedAt: string
+  }>
 }
 
 // Enhanced Order interface for new UI features
@@ -188,6 +209,26 @@ interface EnhancedOrder {
     paymentMethod?: string
     paymentNotes?: string
   }
+  invoices?: Array<{
+    id: number
+    invoiceId: string
+    orderId: number
+    userId: number
+    status: string
+    issueDate: string
+    dueDate: string
+    paidDate?: string
+    subtotal: string
+    taxRate: string
+    taxAmount: string
+    totalAmount: string
+    paymentMethod?: string
+    paymentReference?: string
+    terms?: string
+    notes?: string
+    createdAt: string
+    updatedAt: string
+  }>
   timeline?: Array<{
     step: string
     completed: boolean
@@ -445,6 +486,20 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
       carrierQuotes: adminOrder.quote.carrierQuotes
     } : undefined,
+    invoice: adminOrder.invoices && adminOrder.invoices.length > 0 ? {
+      id: adminOrder.invoices[0].id.toString(),
+      number: adminOrder.invoices[0].invoiceId,
+      paymentStatus: adminOrder.invoices[0].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
+      invoiceStatus: adminOrder.invoices[0].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
+      amountDue: parseFloat(adminOrder.invoices[0].totalAmount) || 0,
+      amountPaid: adminOrder.invoices[0].paidDate ? parseFloat(adminOrder.invoices[0].totalAmount) || 0 : undefined,
+      dueDate: adminOrder.invoices[0].dueDate ? new Date(adminOrder.invoices[0].dueDate).toISOString().split('T')[0] : '',
+      sentDate: adminOrder.invoices[0].issueDate ? new Date(adminOrder.invoices[0].issueDate).toISOString().split('T')[0] : undefined,
+      paidDate: adminOrder.invoices[0].paidDate ? new Date(adminOrder.invoices[0].paidDate).toISOString().split('T')[0] : undefined,
+      paymentMethod: adminOrder.invoices[0].paymentMethod || undefined,
+      paymentNotes: undefined
+    } : undefined,
+    invoices: adminOrder.invoices || [],
     internalNotes: adminOrder.internalNotes || [],
   }
 }
@@ -1950,6 +2005,28 @@ export default function AdminOrderDetailsPage() {
                           Contact Carrier
                         </Button>
                       )}
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={() => {
+                          // Check if we have invoice data from the admin order
+                          if (adminOrder?.invoices && adminOrder.invoices.length > 0) {
+                            router.push(`/admin/invoices/${adminOrder.invoices[0].invoiceId}`)
+                          } else if (order.invoice?.id) {
+                            // Fallback to enhanced order invoice data
+                            router.push(`/admin/invoices/${order.invoice.id}`)
+                          } else {
+                            toast({
+                              title: "No Invoice",
+                              description: "No invoice found for this order",
+                              variant: "destructive",
+                            })
+                          }
+                        }}
+                      >
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        View Invoice
+                      </Button>
                       <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
