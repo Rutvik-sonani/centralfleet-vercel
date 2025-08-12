@@ -6,6 +6,7 @@ import { logStatusChange } from './order-notes'
 export interface AdminOrderFilters {
   status?: string
   user_id?: number
+  quote_id?: string
   date_range?: {
     start: string
     end: string
@@ -42,6 +43,12 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
     
     if (filters.user_id) {
       whereClause.userId = filters.user_id
+    }
+    
+    if (filters.quote_id) {
+      whereClause.quote = {
+        quoteId: filters.quote_id
+      }
     }
     
     if (filters.date_range) {

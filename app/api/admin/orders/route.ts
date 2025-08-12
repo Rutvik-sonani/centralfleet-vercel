@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
     const filters = {
       status: searchParams.get('status') || undefined,
       user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined,
+      quote_id: searchParams.get('quote') || undefined,
       search: searchParams.get('search') || undefined,
       sort_by: (searchParams.get('sort_by') as any) || 'created_at',
       sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc',

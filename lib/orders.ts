@@ -262,6 +262,7 @@ export async function getOrdersByUserId(
     limit?: number
     offset?: number
     search?: string
+    quote_id?: string
   }
 ): Promise<{ orders: Order[]; total: number }> {
   try {
@@ -271,6 +272,12 @@ export async function getOrdersByUserId(
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
+    }
+    
+    if (options?.quote_id) {
+      whereClause.quote = {
+        quoteId: options.quote_id
+      }
     }
     
     // Add search functionality

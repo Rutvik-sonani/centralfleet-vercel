@@ -72,6 +72,7 @@ export async function getOrders(
     limit?: number
     offset?: number
     search?: string
+    quote_id?: string
   }
 ): Promise<{ orders: Order[]; total: number }> {
   try {
@@ -93,6 +94,10 @@ export async function getOrders(
     
     if (options?.search) {
       params.append('search', options.search)
+    }
+    
+    if (options?.quote_id) {
+      params.append('quote', options.quote_id)
     }
     
     const response = await fetch(`/api/orders?${params}`)
@@ -195,6 +200,7 @@ export async function updateOrderStatus(
 export async function getAllOrders(filters?: {
   status?: string
   search?: string
+  quote_id?: string
   limit?: number
   offset?: number
   sort_by?: string
@@ -206,7 +212,9 @@ export async function getAllOrders(filters?: {
     if (filters) {
       Object.entries(filters).forEach(([key, value]) => {
         if (value !== undefined && value !== '') {
-          params.append(key, value.toString())
+          // Map quote_id to quote for the API
+          const paramKey = key === 'quote_id' ? 'quote' : key
+          params.append(paramKey, value.toString())
         }
       })
     }

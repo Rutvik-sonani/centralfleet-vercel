@@ -139,6 +139,7 @@ const getPaymentStatusColor = (status: string) => {
 function OrdersContent() {
   const searchParams = useSearchParams()
   const statusParam = searchParams.get("status")
+  const quoteParam = searchParams.get("quote")
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
 
@@ -173,7 +174,8 @@ function OrdersContent() {
         getOrders(user.id, statusFilter !== "all" ? statusFilter : undefined, {
           limit: itemsPerPage,
           offset: (currentPage - 1) * itemsPerPage,
-          search: searchTerm
+          search: searchTerm,
+          quote_id: quoteParam || undefined
         }),
         getOrderSummary(user.id)
       ])
@@ -275,8 +277,20 @@ function OrdersContent() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Transport Orders</h1>
-            <p className="text-gray-600 mt-1">Manage and track your vehicle shipments</p>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Transport Orders
+              {quoteParam && (
+                <span className="text-lg font-normal text-blue-600 ml-2">
+                  - Quote {quoteParam}
+                </span>
+              )}
+            </h1>
+            <p className="text-gray-600 mt-1">
+              {quoteParam 
+                ? `Showing orders for quote ${quoteParam}`
+                : "Manage and track your vehicle shipments"
+              }
+            </p>
           </div>
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white mt-4 sm:mt-0"
@@ -390,7 +404,7 @@ function OrdersContent() {
               })}
             </div>
 
-            {/* Enhanced Search - Updated to match Invoices styling */}
+                        {/* Enhanced Search - Updated to match Invoices styling */}
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="flex-1">
                 <div className="relative">
@@ -405,14 +419,14 @@ function OrdersContent() {
                     <button
                       onClick={() => setSearchTerm("")}
                       className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    >
+                      >
                       <X className="h-4 w-4" />
                     </button>
                   )}
                 </div>
               </div>
 
-              {(searchTerm || statusFilter !== "all") && (
+              {(searchTerm || statusFilter !== "all" || quoteParam) && (
                 <Button variant="outline" onClick={clearSearch} className="flex items-center bg-transparent">
                   <X className="h-4 w-4 mr-2" />
                   Clear Filters
@@ -421,11 +435,12 @@ function OrdersContent() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all") && (
+            {(searchTerm || statusFilter !== "all" || quoteParam) && (
               <div className="mt-3 text-sm text-gray-600">
                 Showing {Math.min(itemsPerPage, totalOrders)} of {totalOrders} orders
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                {quoteParam && ` for quote "${quoteParam}"`}
                 {totalPages > 1 && ` (Page ${currentPage} of ${totalPages})`}
               </div>
             )}
@@ -669,11 +684,11 @@ function OrdersContent() {
               <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
               <p className="text-gray-500 mb-6">
-                {searchTerm || statusFilter !== "all"
+                {searchTerm || statusFilter !== "all" || quoteParam
                   ? "Try adjusting your search or filter criteria."
                   : "Get started by requesting your first quote."}
               </p>
-              {searchTerm || statusFilter !== "all" ? (
+              {searchTerm || statusFilter !== "all" || quoteParam ? (
                 <Button variant="outline" onClick={clearSearch}>
                   <X className="h-4 w-4 mr-2" />
                   Clear Filters

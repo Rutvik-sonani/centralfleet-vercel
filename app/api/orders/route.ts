@@ -6,6 +6,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const userId = searchParams.get('user_id')
     const status = searchParams.get('status')
+    const quote = searchParams.get('quote')
     const summary = searchParams.get('summary')
     const limit = searchParams.get('limit')
     const offset = searchParams.get('offset')
@@ -41,7 +42,8 @@ export async function GET(request: NextRequest) {
     const result = await getOrdersByUserId(userIdNum, status || undefined, {
       limit: limitNum,
       offset: offsetNum,
-      search: search || undefined
+      search: search || undefined,
+      quote_id: quote || undefined
     })
     
     return NextResponse.json({

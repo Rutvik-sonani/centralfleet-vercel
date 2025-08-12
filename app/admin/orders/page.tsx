@@ -151,6 +151,7 @@ const getStatusIcon = (status: string) => {
 function AdminOrdersContent() {
   const searchParams = useSearchParams()
   const statusParam = searchParams.get("status")
+  const quoteParam = searchParams.get("quote")
   const router = useRouter()
   const isMobile = useIsMobile()
 
@@ -177,6 +178,7 @@ function AdminOrdersContent() {
         getAllOrders({
           status: statusFilter !== "all" ? statusFilter : undefined,
           search: searchTerm || undefined,
+          quote_id: quoteParam || undefined,
           limit: ordersPerPage,
           offset: (currentPage - 1) * ordersPerPage,
           sort_by: sortBy,
@@ -330,8 +332,20 @@ function AdminOrdersContent() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Orders Management</h1>
-            <p className="text-gray-600 mt-1">Monitor and manage all transport orders</p>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Orders Management
+              {quoteParam && (
+                <span className="text-lg font-normal text-blue-600 ml-2">
+                  - Quote {quoteParam}
+                </span>
+              )}
+            </h1>
+            <p className="text-gray-600 mt-1">
+              {quoteParam 
+                ? `Showing orders for quote ${quoteParam}`
+                : "Monitor and manage all transport orders"
+              }
+            </p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
             <Button variant="outline" className="bg-transparent" onClick={() => loadData()}>
@@ -480,7 +494,7 @@ function AdminOrdersContent() {
                   {/* Dynamic carrier options would come from backend */}
                 </select>
 
-                {(searchTerm || statusFilter !== "all" || carrierFilter !== "all") && (
+                {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all") && (
                   <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -490,11 +504,12 @@ function AdminOrdersContent() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || carrierFilter !== "all") && (
+            {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
                 Showing {filteredOrders.length} of {totalOrders} orders
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                {quoteParam && ` for quote "${quoteParam}"`}
                 {carrierFilter !== "all" && ` with carrier "${carrierFilter}"`}
               </div>
             )}
@@ -877,11 +892,11 @@ function AdminOrdersContent() {
                 <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
                 <p className="text-gray-500 mb-6">
-                  {searchTerm || statusFilter !== "all" || carrierFilter !== "all"
+                  {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all"
                     ? "Try adjusting your search or filter criteria."
                     : "Orders will appear here as they are created."}
                 </p>
-                {searchTerm || statusFilter !== "all" || carrierFilter !== "all" ? (
+                {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" ? (
                   <Button variant="outline" onClick={clearFilters}>
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
