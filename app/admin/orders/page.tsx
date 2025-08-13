@@ -732,9 +732,6 @@ function AdminOrdersContent() {
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -745,7 +742,7 @@ function AdminOrdersContent() {
               </div>
             ) : (
               <div className="p-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3  gap-4">
                   {filteredOrders.map((order) => {
                     const isSelected = selectedOrders.includes(order.id)
                     return (
@@ -808,7 +805,7 @@ function AdminOrdersContent() {
                               <MapPin className="h-3 w-3 text-green-600" />
                             </div>
                             <div>
-                              <p className="text-xs text-gray-700 truncate">
+                              <p className="text-xs text-gray-700 truncate text-wrap">
                                 {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
                               </p>
                               {order.estimated_pickup_date && (
@@ -845,9 +842,6 @@ function AdminOrdersContent() {
                               >
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
-                              </Button>
-                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </div>
                           </div>
