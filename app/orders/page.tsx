@@ -462,10 +462,6 @@ function OrdersContent() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Orders ({totalOrders})</span>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                More Filters
-              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
