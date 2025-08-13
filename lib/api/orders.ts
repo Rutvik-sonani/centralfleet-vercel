@@ -117,12 +117,29 @@ export async function getOrders(
   }
 }
 
-export async function getOrderSummary(userId: number) {
+export async function getOrderSummary(userId: number, filters?: {
+  quote_id?: string
+  status?: string
+  search?: string
+}) {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString(),
       summary: 'true'
     })
+    
+    // Add filters to params
+    if (filters?.quote_id) {
+      params.append('quote', filters.quote_id)
+    }
+    
+    if (filters?.status) {
+      params.append('status', filters.status)
+    }
+    
+    if (filters?.search) {
+      params.append('search', filters.search)
+    }
     
     const response = await fetch(`/api/orders?${params}`)
     const result = await response.json()
@@ -236,9 +253,35 @@ export async function getAllOrders(filters?: {
   }
 }
 
-export async function getOrderStats() {
+export async function getOrderStats(filters?: {
+  quote_id?: string
+  status?: string
+  search?: string
+  user_id?: number
+}) {
   try {
-    const response = await fetch('/api/admin/orders?stats=true')
+    const params = new URLSearchParams({
+      stats: 'true'
+    })
+    
+    // Add filters to params
+    if (filters?.quote_id) {
+      params.append('quote', filters.quote_id)
+    }
+    
+    if (filters?.status) {
+      params.append('status', filters.status)
+    }
+    
+    if (filters?.search) {
+      params.append('search', filters.search)
+    }
+    
+    if (filters?.user_id) {
+      params.append('user_id', filters.user_id.toString())
+    }
+    
+    const response = await fetch(`/api/admin/orders?${params}`)
     const result = await response.json()
     
     if (!response.ok) {

@@ -7,7 +7,12 @@ export async function GET(request: NextRequest) {
     
     // Check if requesting stats
     if (searchParams.get('stats') === 'true') {
-      const stats = await getOrderStats()
+      const stats = await getOrderStats({
+        quote_id: searchParams.get('quote') || undefined,
+        status: searchParams.get('status') || undefined,
+        search: searchParams.get('search') || undefined,
+        user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined
+      })
       return NextResponse.json({
         success: true,
         stats

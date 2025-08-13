@@ -184,7 +184,11 @@ function AdminOrdersContent() {
           sort_by: sortBy,
           sort_order: sortOrder
         }),
-        getOrderStats()
+        getOrderStats({
+          quote_id: quoteParam || undefined,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          search: searchTerm || undefined
+        })
       ])
 
       setOrders(ordersResult.orders)
@@ -199,7 +203,7 @@ function AdminOrdersContent() {
 
   useEffect(() => {
     loadData()
-  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage])
+  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, quoteParam])
 
   // Enhanced search and filtering
   const filteredOrders = useMemo(() => {
@@ -279,6 +283,11 @@ function AdminOrdersContent() {
     setVaFilter("all")
     setCarrierFilter("all")
     setCurrentPage(1)
+    
+    // Clear quote parameter from URL if present
+    if (quoteParam) {
+      router.push('/admin/orders')
+    }
   }
 
   const handleBulkAction = (action: string) => {

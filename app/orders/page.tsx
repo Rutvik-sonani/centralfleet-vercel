@@ -170,14 +170,19 @@ function OrdersContent() {
     }
     setLoading(true)
     try {
+      const userId = parseInt(user.id, 10)
       const [ordersResult, summaryData] = await Promise.all([
-        getOrders(user.id, statusFilter !== "all" ? statusFilter : undefined, {
+        getOrders(userId, statusFilter !== "all" ? statusFilter : undefined, {
           limit: itemsPerPage,
           offset: (currentPage - 1) * itemsPerPage,
           search: searchTerm,
           quote_id: quoteParam || undefined
         }),
-        getOrderSummary(user.id)
+        getOrderSummary(userId, {
+          quote_id: quoteParam || undefined,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          search: searchTerm || undefined
+        })
       ])
       
       setOrders(ordersResult.orders)
@@ -194,7 +199,7 @@ function OrdersContent() {
     if (!isAuthLoading) {
       loadData()
     }
-  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
+  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm, quoteParam])
 
   // Pagination calculations
   const totalPages = Math.ceil(totalOrders / itemsPerPage)
@@ -217,6 +222,11 @@ function OrdersContent() {
     setSearchTerm("")
     setStatusFilter("all")
     setCurrentPage(1) // Reset to first page when clearing
+    
+    // Clear quote parameter from URL if present
+    if (quoteParam) {
+      router.push('/orders')
+    }
   }
 
   // Pagination handlers

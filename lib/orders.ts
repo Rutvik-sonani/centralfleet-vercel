@@ -550,8 +550,40 @@ export async function updateOrderStatus(
   }
 }
 
-export async function getOrderSummary(userId: number) {
+export async function getOrderSummary(userId: number, filters?: {
+  quote_id?: string
+  status?: string
+  search?: string
+}) {
   try {
+    // Build where clause for filtering
+    const whereClause: Prisma.OrderWhereInput = { userId }
+    
+    if (filters?.quote_id) {
+      whereClause.quote = {
+        quoteId: filters.quote_id
+      }
+    }
+    
+    if (filters?.status && filters.status !== 'all') {
+      whereClause.status = filters.status.toUpperCase() as any
+    }
+    
+    // Add search functionality
+    if (filters?.search) {
+      whereClause.OR = [
+        { orderId: { contains: filters.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: filters.search, mode: 'insensitive' } },
+        { carrierName: { contains: filters.search, mode: 'insensitive' } },
+        { quote: { vehicles: { some: { vin: { contains: filters.search, mode: 'insensitive' } } } } },
+        { quote: { vehicles: { some: { make: { contains: filters.search, mode: 'insensitive' } } } } },
+        { quote: { vehicles: { some: { model: { contains: filters.search, mode: 'insensitive' } } } } },
+        { vehicle: { vin: { contains: filters.search, mode: 'insensitive' } } },
+        { vehicle: { make: { contains: filters.search, mode: 'insensitive' } } },
+        { vehicle: { model: { contains: filters.search, mode: 'insensitive' } } }
+      ]
+    }
+
     const [
       totalOrders,
       pendingOrders,
@@ -559,13 +591,13 @@ export async function getOrderSummary(userId: number) {
       deliveredOrders,
       ordersThisMonth
     ] = await Promise.all([
-      prisma.order.count({ where: { userId } }),
-      prisma.order.count({ where: { userId, status: 'PENDING' } }),
-      prisma.order.count({ where: { userId, status: 'IN_TRANSIT' } }),
-      prisma.order.count({ where: { userId, status: 'DELIVERED' } }),
+      prisma.order.count({ where: whereClause }),
+      prisma.order.count({ where: { ...whereClause, status: 'PENDING' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'IN_TRANSIT' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'DELIVERED' } }),
       prisma.order.count({
         where: {
-          userId,
+          ...whereClause,
           createdAt: {
             gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
           }

@@ -135,12 +135,47 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
   }
 }
 
-export async function getOrderStats(): Promise<OrderStats> {
+export async function getOrderStats(filters?: {
+  quote_id?: string
+  status?: string
+  search?: string
+  user_id?: number
+}): Promise<OrderStats> {
   try {
     const startOfMonth = new Date()
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
     
+    // Build where clause for filtering
+    const whereClause: Prisma.OrderWhereInput = {}
+    
+    if (filters?.quote_id) {
+      whereClause.quote = {
+        quoteId: filters.quote_id
+      }
+    }
+    
+    if (filters?.status && filters.status !== 'all') {
+      whereClause.status = filters.status.toUpperCase() as any
+    }
+    
+    if (filters?.user_id) {
+      whereClause.userId = filters.user_id
+    }
+    
+    // Add search functionality
+    if (filters?.search) {
+      whereClause.OR = [
+        { orderId: { contains: filters.search, mode: 'insensitive' } },
+        { user: { firstName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { lastName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { email: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { company: { contains: filters.search, mode: 'insensitive' } } },
+        { carrierName: { contains: filters.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    }
+
     const [
       totalOrders,
       pendingOrders,
@@ -151,19 +186,21 @@ export async function getOrderStats(): Promise<OrderStats> {
       ordersThisMonth,
       deliveredOrdersCount
     ] = await Promise.all([
-      prisma.order.count(),
-      prisma.order.count({ where: { status: 'PENDING' } }),
-      prisma.order.count({ where: { status: 'CONFIRMED' } }),
-      prisma.order.count({ where: { status: 'IN_TRANSIT' } }),
-      prisma.order.count({ where: { status: 'DELIVERED' } }),
-      prisma.order.count({ where: { status: 'CANCELLED' } }),
+      prisma.order.count({ where: whereClause }),
+      prisma.order.count({ where: { ...whereClause, status: 'PENDING' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'CONFIRMED' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'IN_TRANSIT' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'DELIVERED' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'CANCELLED' } }),
       prisma.order.count({
         where: {
+          ...whereClause,
           createdAt: { gte: startOfMonth }
         }
       }),
       prisma.order.count({
         where: {
+          ...whereClause,
           status: 'DELIVERED',
           createdAt: { gte: startOfMonth }
         }

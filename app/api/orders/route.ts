@@ -28,7 +28,11 @@ export async function GET(request: NextRequest) {
     }
     
     if (summary === 'true') {
-      const summaryData = await getOrderSummary(userIdNum)
+      const summaryData = await getOrderSummary(userIdNum, {
+        quote_id: quote || undefined,
+        status: status || undefined,
+        search: search || undefined
+      })
       return NextResponse.json({
         success: true,
         summary: summaryData
