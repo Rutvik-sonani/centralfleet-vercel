@@ -45,6 +45,9 @@ model User {
   creditStatus         String        @map("credit_status") @db.VarChar(50) @default("Good")
   preferredService     String?       @map("preferred_service") @db.VarChar(100)
   
+  // Notification preferences
+  notificationPreferences Json?      @map("notification_preferences")
+  
   // Portal access information
   portalStatus         PortalStatus  @map("portal_status") @default(ACTIVE)
   lastLogin            DateTime?     @map("last_login")

@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import AddressModal, { Address } from "@/components/ui/address-modal"
 import AddressCard from "@/components/ui/address-card"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
+import { NotificationPreferences, defaultNotificationPreferences } from "@/lib/types/notification-preferences"
 
 export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth()
@@ -101,6 +102,8 @@ export default function ProfilePage() {
                 }
               }
 
+              const notificationPrefs = data.user.notificationPreferences || defaultNotificationPreferences
+              
               setFormData(prev => ({
                 ...prev,
                 firstName: data.user.firstName || "",
@@ -111,6 +114,15 @@ export default function ProfilePage() {
                 company: data.user.company || "",
                 businessType: businessType,
                 taxId: data.user.taxId || "",
+                // Notification preferences
+                emailQuoteUpdates: notificationPrefs.emailQuoteUpdates,
+                emailOrderUpdates: notificationPrefs.emailOrderUpdates,
+                emailInvoiceNotices: notificationPrefs.emailInvoiceNotices,
+                emailQuoteExpiration: notificationPrefs.emailQuoteExpiration,
+                smsCriticalUpdates: notificationPrefs.smsCriticalUpdates,
+                smsQuoteExpiration: notificationPrefs.smsQuoteExpiration,
+                smsPaymentOverdue: notificationPrefs.smsPaymentOverdue,
+                smsEmergency: notificationPrefs.smsEmergency,
               }))
 
               // Load billing address data
@@ -286,6 +298,16 @@ export default function ProfilePage() {
           businessType: formData.businessType,
           taxId: formData.taxId,
           addresses: addresses,
+          notificationPreferences: {
+            emailQuoteUpdates: formData.emailQuoteUpdates,
+            emailOrderUpdates: formData.emailOrderUpdates,
+            emailInvoiceNotices: formData.emailInvoiceNotices,
+            emailQuoteExpiration: formData.emailQuoteExpiration,
+            smsCriticalUpdates: formData.smsCriticalUpdates,
+            smsQuoteExpiration: formData.smsQuoteExpiration,
+            smsPaymentOverdue: formData.smsPaymentOverdue,
+            smsEmergency: formData.smsEmergency,
+          },
         }),
       })
 
@@ -298,6 +320,47 @@ export default function ProfilePage() {
         await refreshUser()
       } else {
         setError(data.error || "Failed to update profile")
+      }
+    } catch (err) {
+      setError("An unexpected error occurred")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleSaveNotificationPreferences = async () => {
+    setIsLoading(true)
+    setError("")
+    setSuccess("")
+
+    try {
+      const response = await fetch('/api/profile/update', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          notificationPreferences: {
+            emailQuoteUpdates: formData.emailQuoteUpdates,
+            emailOrderUpdates: formData.emailOrderUpdates,
+            emailInvoiceNotices: formData.emailInvoiceNotices,
+            emailQuoteExpiration: formData.emailQuoteExpiration,
+            smsCriticalUpdates: formData.smsCriticalUpdates,
+            smsQuoteExpiration: formData.smsQuoteExpiration,
+            smsPaymentOverdue: formData.smsPaymentOverdue,
+            smsEmergency: formData.smsEmergency,
+          },
+        }),
+      })
+
+      const data = await response.json()
+
+      if (response.ok && data.success) {
+        setSuccess("Notification preferences saved successfully!")
+        // Refresh user data from database
+        await refreshUser()
+      } else {
+        setError(data.error || "Failed to save notification preferences")
       }
     } catch (err) {
       setError("An unexpected error occurred")
@@ -815,18 +878,6 @@ export default function ProfilePage() {
                         />
                       </div>
                     </div>
-                  </div>
-
-                  {/* Save Button */}
-                  <div className="flex justify-end pt-4">
-                    <Button
-                      onClick={handleSave}
-                      className="bg-gray-900 hover:bg-gray-800 text-white"
-                      disabled={!isEditing}
-                    >
-                      <Save className="h-4 w-4 mr-2" />
-                      Save Preferences
-                    </Button>
                   </div>
                 </CardContent>
               </Card>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { PrismaClient } from '@prisma/client'
 import { getAuth } from '@/lib/auth'
 import pool from '@/lib/db'
+import { validateNotificationPreferences } from '@/lib/types/notification-preferences'
 
 const prisma = new PrismaClient()
 
@@ -17,7 +18,8 @@ export async function PUT(request: NextRequest) {
       businessType, 
       taxId,
       addresses,
-      billingAddress
+      billingAddress,
+      notificationPreferences
     } = await request.json()
 
     // Get authenticated user
@@ -140,6 +142,22 @@ export async function PUT(request: NextRequest) {
       
       console.log('Billing address updated successfully:', sanitizedBillingAddress)
       
+    } else if (notificationPreferences) {
+      // Handle notification preferences update only
+      console.log('Profile Update API: Updating notification preferences only')
+      
+      const validatedPreferences = validateNotificationPreferences(notificationPreferences)
+      
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          notificationPreferences: validatedPreferences,
+          updatedAt: new Date()
+        }
+      })
+      
+      console.log('Notification preferences updated successfully:', validatedPreferences)
+      
     } else {
       // Map businessType form values to CustomerType database values (lowercase enum values)
       let customerType: string = user.customerType || "individual" // Keep existing if not provided
@@ -162,22 +180,27 @@ export async function PUT(request: NextRequest) {
         }
       }
 
-      // Update user basic information using raw SQL to handle taxId
-      await pool.query(
-        `UPDATE users 
-         SET first_name = $1, last_name = $2, company = $3, phone = $4, address = $5, customer_type = $6, contact_person = $7, updated_at = NOW()
-         WHERE id = $8`,
-        [
-          firstName || user.firstName,
-          lastName || user.lastName, 
-          company || user.company,
-          phone || user.phone,
-          address || user.address,
-          customerType,
-          taxId || user.contactPerson, // Store taxId in contactPerson field temporarily
-          userId
-        ]
-      )
+      // Update user basic information using Prisma to handle JSON field
+      const updateData: any = {
+        firstName: firstName || user.firstName,
+        lastName: lastName || user.lastName,
+        company: company || user.company,
+        phone: phone || user.phone,
+        address: address || user.address,
+        customerType: customerType as any,
+        contactPerson: taxId || user.contactPerson, // Store taxId in contactPerson field temporarily
+        updatedAt: new Date()
+      }
+      
+      // Add notification preferences if provided
+      if (notificationPreferences) {
+        updateData.notificationPreferences = validateNotificationPreferences(notificationPreferences)
+      }
+      
+      await prisma.user.update({
+        where: { id: userId },
+        data: updateData
+      })
     }
 
     // Get updated user for response
@@ -314,6 +337,7 @@ export async function PUT(request: NextRequest) {
         taxId: finalUser?.contactPerson, // Return taxId from contactPerson field
         role: finalUser?.role,
         billingAddress: finalUser?.billingAddress,
+        notificationPreferences: finalUser?.notificationPreferences,
         addresses: userAddresses || []
       },
       message: billingAddress ? 'Billing address updated successfully' : 'Profile updated successfully'

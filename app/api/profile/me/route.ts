@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAuth } from '@/lib/auth'
+import { defaultNotificationPreferences } from '@/lib/types/notification-preferences'
 
 export async function GET(request: NextRequest) {
   try {
@@ -44,6 +45,7 @@ export async function GET(request: NextRequest) {
         taxId: user.contactPerson, // Return taxId from contactPerson field
         role: user.role,
         billingAddress: user.billingAddress, // Include billing address
+        notificationPreferences: user.notificationPreferences || defaultNotificationPreferences,
         created_at: user.created_at,
         updated_at: user.updated_at,
         addresses: addresses
