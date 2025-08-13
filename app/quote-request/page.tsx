@@ -231,6 +231,7 @@ export default function QuoteRequestPage() {
   const [isRequestingQuote, setIsRequestingQuote] = useState<string | null>(null)
   const [showBookingConfirmation, setShowBookingConfirmation] = useState<string | null>(null)
   const [showQuoteRequestConfirmation, setShowQuoteRequestConfirmation] = useState<string | null>(null)
+  const [isGeneratingQuotes, setIsGeneratingQuotes] = useState(false)
   const [savedAddresses] = useState([
     {
       id: "1",
@@ -644,46 +645,53 @@ export default function QuoteRequestPage() {
   }
 
   const handleGenerateQuotes = async () => {
+    setIsGeneratingQuotes(true)
     setBulkPhase("summary")
 
-    // Group by pickup + delivery location combinations
-    const groups = extractedData.reduce(
-      (acc, data) => {
-        const deliveryOption = vehicleDeliveryOptions[data.id] || { useRegisteredAddress: true }
-        const deliveryLocation = deliveryOption.useRegisteredAddress
-          ? "Smith Auto Dealership, 456 Oak Street, Toronto, ON M5V 2T6"
-          : deliveryOption.customAddress?.street
-            ? `${deliveryOption.customAddress.street}, ${deliveryOption.customAddress.city}, ${deliveryOption.customAddress.state} ${deliveryOption.customAddress.zip}`
-            : "Custom Address"
+    try {
+      // Group by pickup + delivery location combinations
+      const groups = extractedData.reduce(
+        (acc, data) => {
+          const deliveryOption = vehicleDeliveryOptions[data.id] || { useRegisteredAddress: true }
+          const deliveryLocation = deliveryOption.useRegisteredAddress
+            ? "Smith Auto Dealership, 456 Oak Street, Toronto, ON M5V 2T6"
+            : deliveryOption.customAddress?.street
+              ? `${deliveryOption.customAddress.street}, ${deliveryOption.customAddress.city}, ${deliveryOption.customAddress.state} ${deliveryOption.customAddress.zip}`
+              : "Custom Address"
 
-        const groupKey = `${data.pickup.address}|${deliveryLocation}`
+          const groupKey = `${data.pickup.address}|${deliveryLocation}`
 
-        if (!acc[groupKey]) {
-          acc[groupKey] = {
-            pickup: data.pickup.address,
-            delivery: deliveryLocation,
-            vehicles: [],
-            data: [],
+          if (!acc[groupKey]) {
+            acc[groupKey] = {
+              pickup: data.pickup.address,
+              delivery: deliveryLocation,
+              vehicles: [],
+              data: [],
+            }
           }
-        }
 
-        acc[groupKey].vehicles.push(data.vehicle)
-        acc[groupKey].data.push(data)
-        return acc
-      },
-      {} as Record<string, { pickup: string; delivery: string; vehicles: any[]; data: ExtractedData[] }>,
-    )
+          acc[groupKey].vehicles.push(data.vehicle)
+          acc[groupKey].data.push(data)
+          return acc
+        },
+        {} as Record<string, { pickup: string; delivery: string; vehicles: any[]; data: ExtractedData[] }>,
+      )
 
-    const quotes: QuoteGroup[] = Object.entries(groups).map(([key, group], index) => ({
-      id: `QG-2025-${String(index + 1).padStart(3, "0")}`,
-      pickupLocation: group.pickup,
-      deliveryLocation: group.delivery,
-      vehicles: group.vehicles,
-      estimatedPrice: group.vehicles.length * 1200 + Math.floor(Math.random() * 500),
-      quoteNumber: `Q-2025-${String(Math.floor(Math.random() * 999999)).padStart(6, "0")}`,
-    }))
+      const quotes: QuoteGroup[] = Object.entries(groups).map(([key, group], index) => ({
+        id: `QG-2025-${String(index + 1).padStart(3, "0")}`,
+        pickupLocation: group.pickup,
+        deliveryLocation: group.delivery,
+        vehicles: group.vehicles,
+        estimatedPrice: group.vehicles.length * 1200 + Math.floor(Math.random() * 500),
+        quoteNumber: `Q-2025-${String(Math.floor(Math.random() * 999999)).padStart(6, "0")}`,
+      }))
 
-    setGeneratedQuotes(quotes)
+      setGeneratedQuotes(quotes)
+    } catch (error) {
+      console.error('Error generating quotes:', error)
+    } finally {
+      setIsGeneratingQuotes(false)
+    }
   }
 
   const resetBulkUpload = () => {
@@ -2121,8 +2129,19 @@ export default function QuoteRequestPage() {
                     </Card>
 
                     <div className="text-center">
-                      <Button onClick={handleGenerateQuotes} className="bg-blue-600 hover:bg-blue-700 text-white px-8">
-                        Generate Quotes
+                      <Button 
+                        onClick={handleGenerateQuotes} 
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-8"
+                        disabled={isGeneratingQuotes}
+                      >
+                        {isGeneratingQuotes ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Generating Quotes...
+                          </>
+                        ) : (
+                          'Generate Quotes'
+                        )}
                       </Button>
                     </div>
                   </CardContent>

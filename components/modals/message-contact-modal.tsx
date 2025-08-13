@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { MessageSquare, Send } from "lucide-react"
+import { MessageSquare, Send, Loader2 } from "lucide-react"
 
 interface Contact {
   id: string
@@ -29,23 +29,32 @@ export default function MessageContactModal({ isOpen, onClose, contact, onSend }
     subject: "",
     message: "",
   })
+  const [isSending, setIsSending] = useState(false)
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!form.message.trim()) {
       alert("Please enter a message")
       return
     }
 
-    onSend({
-      contactId: contact?.id,
-      contactName: contact?.name,
-      type: form.type,
-      subject: form.subject,
-      message: form.message,
-    })
+    setIsSending(true)
+    
+    try {
+      await onSend({
+        contactId: contact?.id,
+        contactName: contact?.name,
+        type: form.type,
+        subject: form.subject,
+        message: form.message,
+      })
 
-    setForm({ type: "email", subject: "", message: "" })
-    onClose()
+      setForm({ type: "email", subject: "", message: "" })
+      onClose()
+    } catch (error) {
+      console.error('Error sending message:', error)
+    } finally {
+      setIsSending(false)
+    }
   }
 
   const handleCancel = () => {
@@ -109,12 +118,21 @@ export default function MessageContactModal({ isOpen, onClose, contact, onSend }
           </div>
 
           <div className="flex justify-end space-x-3 pt-4">
-            <Button variant="outline" onClick={handleCancel}>
+            <Button variant="outline" onClick={handleCancel} disabled={isSending}>
               Cancel
             </Button>
-            <Button onClick={handleSend} className="bg-blue-600 hover:bg-blue-700">
-              <Send className="h-4 w-4 mr-2" />
-              Send Message
+            <Button onClick={handleSend} className="bg-blue-600 hover:bg-blue-700" disabled={isSending}>
+              {isSending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Message
+                </>
+              )}
             </Button>
           </div>
         </div>
