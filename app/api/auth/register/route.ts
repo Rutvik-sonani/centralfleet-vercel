@@ -3,7 +3,7 @@ import { createUser, getUserByEmail } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, firstName, lastName, company, role } = await request.json()
+    const { email, password, firstName, lastName, company } = await request.json()
 
     if (!email || !password || !firstName || !lastName || !company) {
       return NextResponse.json(
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       firstName,
       lastName,
       company,
-      role: role || 'customer'
+      role: 'CUSTOMER'
     })
 
     if (!newUser) {
