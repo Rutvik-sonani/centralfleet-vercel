@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Input } from "@/components/ui/input"
 import { MobileContainer, TouchTarget, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
+import { useCustomerCounts } from "@/hooks/use-customer-counts"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -58,19 +59,13 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const [isChatbotOpen, setIsChatbotOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const { isMobile } = useMobileOptimizations()
-
-  // Mock data for counts - in real app, these would come from API/context
-  const navigationCounts = {
-    quotes: 12,
-    orders: 8,
-    invoices: 5,
-  }
+  const { counts: customerCounts, loading: countsLoading } = useCustomerCounts()
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
-    { name: "Quotes", href: "/quotes", icon: FileText, id: "quotes", count: navigationCounts.quotes },
-    { name: "Orders", href: "/orders", icon: Package, id: "orders", count: navigationCounts.orders },
-    { name: "Invoices", href: "/invoices", icon: FileText, id: "invoices", count: navigationCounts.invoices },
+    { name: "Quotes", href: "/quotes", icon: FileText, id: "quotes", count: countsLoading ? 0 : customerCounts.quotes },
+    { name: "Orders", href: "/orders", icon: Package, id: "orders", count: countsLoading ? 0 : customerCounts.orders },
+    { name: "Invoices", href: "/invoices", icon: FileText, id: "invoices", count: countsLoading ? 0 : customerCounts.invoices },
     { name: "Analytics", href: "/analytics", icon: BarChart3, id: "analytics" },
   ]
 

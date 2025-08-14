@@ -11,7 +11,7 @@ export interface User {
   firstName: string;
   lastName: string;
   company: string;
-  role: 'customer' | 'admin';
+  role: 'CUSTOMER' | 'ADMIN';
   password_hash: string;
   created_at: Date;
   updated_at: Date;
@@ -61,9 +61,9 @@ export async function createUser(userData: {
   firstName: string;
   lastName: string;
   company: string;
-  role?: 'customer' | 'admin';
+  role?: 'CUSTOMER' | 'ADMIN';
 }): Promise<User | null> {
-  const { email, password, firstName, lastName, company, role = 'customer' } = userData;
+  const { email, password, firstName, lastName, company, role = 'CUSTOMER' } = userData;
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -75,7 +75,7 @@ export async function createUser(userData: {
         firstName,
         lastName,
         company,
-        role: role === 'admin' ? 'ADMIN' : 'CUSTOMER',
+        role: role === 'ADMIN' ? 'ADMIN' : 'CUSTOMER',
       },
     });
 

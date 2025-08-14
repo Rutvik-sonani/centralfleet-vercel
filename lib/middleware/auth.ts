@@ -8,7 +8,7 @@ export interface AuthenticatedRequest extends NextRequest {
     firstName: string
     lastName: string
     company: string
-    role: 'customer' | 'admin'
+    role: 'CUSTOMER' | 'ADMIN'
   }
 }
 
@@ -23,8 +23,7 @@ export async function requireAdmin(request: NextRequest): Promise<NextResponse |
         { status: 401 }
       )
     }
-    
-    if (user.role !== 'admin') {
+    if (user.role !== 'ADMIN') {
       return NextResponse.json(
         { error: 'Admin access required' },
         { status: 403 }

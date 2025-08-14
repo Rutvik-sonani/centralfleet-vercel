@@ -28,21 +28,23 @@ import { usePathname } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { ImprovedAdminProtectedRoute } from "@/components/ui/improved-admin-errors"
 import { NotificationProvider } from "@/components/ui/simple-notification"
+import { SidebarCountsProvider, useSidebarCounts } from "@/contexts/sidebar-counts-context"
 
 interface AdminLayoutProps {
   children: React.ReactNode
   currentPage?: string
 }
 
-export default function AdminLayout({ children, currentPage = "dashboard" }: AdminLayoutProps) {
+function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutProps) {
   const { user, logout } = useAuth()
   const pathname = usePathname()
+  const { counts, loading } = useSidebarCounts()
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
 
-  // Admin navigation structure
+  // Admin navigation structure with dynamic counts
   const navigation = [
     {
       name: "Dashboard",
@@ -55,35 +57,40 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
       href: "/admin/orders",
       icon: Package,
       id: "orders",
-      count: 24,
+      count: loading ? 0 : counts.orders,
+      showCount: true,
     },
     {
       name: "Quotes",
       href: "/admin/quotes",
       icon: FileText,
       id: "quotes",
-      count: 12,
+      count: loading ? 0 : counts.quotes,
+      showCount: true,
     },
     {
       name: "Carriers",
       href: "/admin/carriers",
       icon: Truck,
       id: "carriers",
-      count: 156,
+      count: loading ? 0 : counts.carriers,
+      showCount: true,
     },
     {
       name: "Customers",
       href: "/admin/customers",
       icon: Users,
       id: "customers",
-      count: 89,
+      count: loading ? 0 : counts.customers,
+      showCount: true,
     },
     {
       name: "Finance",
       href: "/admin/invoices",
       icon: CreditCard,
       id: "invoices",
-      count: 8,
+      count: loading ? 0 : counts.invoices,
+      showCount: true,
     },
     {
       name: "Analytics",
@@ -179,22 +186,22 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
                             isActive ? "text-blue-600 scale-110" : "text-gray-400 group-hover:text-gray-600 group-hover:scale-105"
                           }`}
                         />
-                        {!isSidebarOpen && item.count && (
+                        {!isSidebarOpen && item.showCount && item.count > 0 && (
                           <span className="absolute -top-2 -right-2 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-gradient-to-r from-red-500 to-red-600 rounded-full min-w-[18px] h-[18px] shadow-lg shadow-red-500/30 animate-pulse">
-                            {item.count}
+                            {loading ? '...' : item.count}
                           </span>
                         )}
                       </div>
                       {isSidebarOpen && (
                         <div className="ml-4 flex-1 flex items-center justify-between">
                           <span>{item.name}</span>
-                          {item.count && (
+                          {item.showCount && (
                             <span
                               className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 shadow-sm ${
                                 isActive ? "bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 shadow-blue-200/50" : "bg-gradient-to-r from-gray-100 to-slate-100 text-gray-600 shadow-gray-200/50"
                               }`}
                             >
-                              {item.count}
+                              {loading ? '...' : (item.count || 0)}
                             </span>
                           )}
                         </div>
@@ -205,7 +212,7 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
                     {!isSidebarOpen && (
                       <div className="absolute left-full ml-4 px-3 py-2 bg-gray-900/95 backdrop-blur-sm text-white text-sm rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-2xl shadow-gray-900/50">
                         <div className="font-medium">{item.name}</div>
-                        {item.count && <div className="text-xs text-gray-300 mt-0.5">{item.count} items</div>}
+                        {item.showCount && <div className="text-xs text-gray-300 mt-0.5">{loading ? '...' : (item.count || 0)} items</div>}
                         <div className="absolute top-1/2 -left-1 transform -translate-y-1/2 w-2 h-2 bg-gray-900/95 rotate-45"></div>
                       </div>
                     )}
@@ -335,13 +342,13 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
                         />
                         <div className="flex-1 flex items-center justify-between">
                           <span>{item.name}</span>
-                          {item.count && (
+                          {item.showCount && (
                             <span
                               className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 shadow-sm ${
                                 isActive ? "bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 shadow-blue-200/50" : "bg-gradient-to-r from-gray-100 to-slate-100 text-gray-600 shadow-gray-200/50"
                               }`}
                             >
-                              {item.count}
+                              {loading ? '...' : (item.count || 0)}
                             </span>
                           )}
                         </div>
@@ -462,5 +469,13 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
         </div>
       </ImprovedAdminProtectedRoute>
     </NotificationProvider>
+  )
+}
+
+export default function AdminLayout(props: AdminLayoutProps) {
+  return (
+    <SidebarCountsProvider>
+      <AdminLayoutInner {...props} />
+    </SidebarCountsProvider>
   )
 }

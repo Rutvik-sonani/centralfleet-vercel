@@ -26,7 +26,7 @@ export function ImprovedAdminProtectedRoute({ children, fallback }: ImprovedAdmi
   }, [isLoading, isAuthenticated, redirected, router])
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated && user && user.role !== "admin" && !redirected) {
+    if (!isLoading && isAuthenticated && user && user.role !== "ADMIN" && !redirected) {
       console.log('ImprovedAdminProtectedRoute: Redirecting to dashboard (not admin)')
       setRedirected(true)
       router.replace("/dashboard")
@@ -70,7 +70,7 @@ export function ImprovedAdminProtectedRoute({ children, fallback }: ImprovedAdmi
     )
   }
 
-  if (user && user.role !== "admin") {
+  if (user && user.role !== "ADMIN") {
     return (
       fallback || (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50 flex items-center justify-center">

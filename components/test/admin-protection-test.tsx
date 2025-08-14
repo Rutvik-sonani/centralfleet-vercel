@@ -13,7 +13,7 @@ export function AdminProtectionTest() {
     if (!isLoading) {
       if (!isAuthenticated) {
         setTestResult("❌ Not authenticated - should redirect to login")
-      } else if (user?.role !== 'admin') {
+      } else if (user?.role !== 'ADMIN') {
         setTestResult("🔄 Non-admin user detected - should redirect to dashboard")
         // This should trigger redirect in ImprovedAdminProtectedRoute
       } else {
