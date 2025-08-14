@@ -26,7 +26,8 @@ import {
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
-import ProtectedRoute from "@/components/auth/protected-route"
+import { ImprovedAdminProtectedRoute } from "@/components/ui/improved-admin-errors"
+import { NotificationProvider } from "@/components/ui/simple-notification"
 
 interface AdminLayoutProps {
   children: React.ReactNode
@@ -124,8 +125,9 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
   }
 
   return (
-    <ProtectedRoute>
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50 flex">
+    <NotificationProvider>
+      <ImprovedAdminProtectedRoute>
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50 flex">
 
         {/* Desktop Sidebar */}
         <div
@@ -457,7 +459,8 @@ export default function AdminLayout({ children, currentPage = "dashboard" }: Adm
             <div className="w-full space-y-8">{children}</div>
           </main>
         </div>
-      </div>
-    </ProtectedRoute>
+        </div>
+      </ImprovedAdminProtectedRoute>
+    </NotificationProvider>
   )
 }
