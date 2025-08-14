@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCarrierContact, updateCarrierContact, deleteCarrierContact } from '@/lib/admin/carrier-contacts'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // GET /api/admin/carriers/[id]/contacts/[contactId] - Get specific contact
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; contactId: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId, contactId } = await params
     
@@ -43,6 +48,10 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; contactId: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId, contactId } = await params
     const data = await request.json()
@@ -110,6 +119,10 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; contactId: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId, contactId } = await params
     

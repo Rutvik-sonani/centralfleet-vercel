@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllCarriers, getCarrierStats, createCarrier, bulkUpdateCarrierStatus } from '@/lib/admin/carriers'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
   try {
     const { searchParams } = new URL(request.url)
     
@@ -51,6 +55,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     
@@ -126,6 +134,10 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     const { action, carrier_ids, status } = data

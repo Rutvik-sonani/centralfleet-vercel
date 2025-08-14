@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllOrders, getOrderStats, bulkUpdateOrderStatus } from '@/lib/admin/orders'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { searchParams } = new URL(request.url)
     
@@ -57,6 +62,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     const { action, order_ids, status } = data

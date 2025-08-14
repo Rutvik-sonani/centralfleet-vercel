@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // GET /api/admin/carrier-requests/[requestId] - Get single carrier request details
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ requestId: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { requestId } = await params
 
@@ -258,6 +263,10 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ requestId: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { requestId } = await params
     const body = await request.json()
