@@ -1858,117 +1858,54 @@ export default function AdminOrderDetailsPage() {
                 </Card>
 
                 {/* Customer Information */}
-                <Card className="group">
+                <Card>
                   <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center text-lg">
-                        <User className="h-5 w-5 mr-2" />
-                        Customer Information
-                      </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => startEditing("customer")}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
-                      >
-                        <Edit className="h-4 w-4 text-gray-400" />
-                      </Button>
-                    </div>
+                    <CardTitle className="flex items-center text-lg">
+                      <User className="h-5 w-5 mr-2" />
+                      Customer Information
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
                       <div>
                         <p className="text-sm font-medium text-gray-500">Company</p>
-                        {editingSection === "customer" ? (
-                          <Input
-                            value={editValues.name || ""}
-                            onChange={(e) => setEditValues({ ...editValues, name: e.target.value })}
-                            onKeyDown={handleKeyDown}
-                            placeholder="Company name"
-                            autoFocus
-                          />
-                        ) : (
-                          <p className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer">
-                            {order.customer.name}
-                          </p>
-                        )}
+                        <p className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer">
+                          {order.customer.name}
+                        </p>
                       </div>
                       <div>
                         <p className="text-sm font-medium text-gray-500">Contact Person</p>
-                        {editingSection === "customer" ? (
-                          <Input
-                            value={editValues.contact || ""}
-                            onChange={(e) => setEditValues({ ...editValues, contact: e.target.value })}
-                            onKeyDown={handleKeyDown}
-                            placeholder="Contact person"
-                          />
-                        ) : (
-                          <p className="text-sm text-gray-900">{order.customer.contact}</p>
-                        )}
+                        <p className="text-sm text-gray-900">{order.customer.contact}</p>
                       </div>
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
                           <p className="text-sm font-medium text-gray-500">Phone</p>
-                          {editingSection === "customer" ? (
-                            <Input
-                              value={editValues.phone || ""}
-                              onChange={(e) => setEditValues({ ...editValues, phone: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Phone number"
-                            />
-                          ) : (
-                            <p className="text-sm text-gray-900">{order.customer.phone}</p>
-                          )}
+                          <p className="text-sm text-gray-900">{order.customer.phone}</p>
                         </div>
-                        {editingSection !== "customer" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => (window.location.href = `tel:${order.customer.phone}`)}
-                            className="text-blue-600 hover:text-blue-800"
-                          >
-                            <Phone className="h-4 w-4" />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => (window.location.href = `tel:${order.customer.phone}`)}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          <Phone className="h-4 w-4" />
+                        </Button>
                       </div>
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
                           <p className="text-sm font-medium text-gray-500">Email</p>
-                          {editingSection === "customer" ? (
-                            <Input
-                              value={editValues.email || ""}
-                              onChange={(e) => setEditValues({ ...editValues, email: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Email address"
-                              type="email"
-                            />
-                          ) : (
-                            <p className="text-sm text-gray-900">{order.customer.email}</p>
-                          )}
+                          <p className="text-sm text-gray-900">{order.customer.email}</p>
                         </div>
-                        {editingSection !== "customer" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => (window.location.href = `mailto:${order.customer.email}`)}
-                            className="text-blue-600 hover:text-blue-800"
-                          >
-                            <Mail className="h-4 w-4" />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => (window.location.href = `mailto:${order.customer.email}`)}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          <Mail className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
-
-                    {editingSection === "customer" && (
-                      <div className="flex gap-2 mt-4 pt-4 border-t">
-                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
-                          Save
-                        </Button>
-                        <Button onClick={cancelEditing} size="sm" variant="outline">
-                          Cancel
-                        </Button>
-                      </div>
-                    )}
                   </CardContent>
                 </Card>
 
