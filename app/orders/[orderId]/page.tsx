@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
+import RouteMap from "@/components/ui/route-map"
 import { getOrderById } from "@/lib/api/orders"
 import { formatDate, formatTime, formatTimelineDate, formatTimelineTime, formatCurrency } from "@/lib/utils/date-time"
 import {
@@ -24,6 +25,7 @@ import {
   Eye,
   CreditCard,
   Loader2,
+  Map,
 } from "lucide-react"
 
 interface Order {
@@ -168,6 +170,7 @@ export default function OrderDetailsPage() {
   const orderId = params.orderId as string
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [showMap, setShowMap] = useState(false)
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -391,12 +394,47 @@ export default function OrderDetailsPage() {
             {/* Route Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <MapPin className="h-5 w-5 mr-2" />
-                  Route Information
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center text-lg">
+                    <MapPin className="h-5 w-5 mr-2" />
+                    Route Information
+                  </CardTitle>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      {order.route?.distance
+                        ? `${order.route.distance} miles`
+                        : 'Not calculated'
+                      }
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowMap(!showMap)}
+                      className="bg-transparent"
+                    >
+                      <Map className="h-4 w-4 mr-2" />
+                      {showMap ? "Hide Map" : "Show Map"}
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-6">
+                {/* Map Display */}
+                {showMap && order.quote?.pickupAddress && order.quote?.deliveryAddress && (
+                  <div className="mb-6">
+                    <RouteMap
+                      pickup={{
+                        address: `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState}`,
+                        city: order.quote.pickupCity
+                      }}
+                      delivery={{
+                        address: `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
+                        city: order.quote.deliveryCity
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className="border-l-4 border-green-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
                   <p className="text-sm text-gray-600 mb-2">
