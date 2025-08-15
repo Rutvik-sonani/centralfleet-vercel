@@ -197,6 +197,9 @@ model Order {
   estimatedDeliveryDate   DateTime?   @map("estimated_delivery_date") @db.Date
   actualDeliveryDate      DateTime?   @map("actual_delivery_date") @db.Timestamp
   
+  // Dispatch information
+  dispatchInstructions    String?     @map("dispatch_instructions") @db.Text
+  
   createdAt               DateTime    @default(now()) @map("created_at")
   updatedAt               DateTime    @updatedAt @map("updated_at")
 
