@@ -42,6 +42,7 @@ import {
   X,
   Share2,
   CreditCard,
+  Loader,
 } from "lucide-react"
 
 // Enhanced interface that combines existing backend structure with new UI features
@@ -619,6 +620,8 @@ export default function AdminOrderDetailsPage() {
   const [deliveryDate, setDeliveryDate] = useState("")
   const [deliveryTime, setDeliveryTime] = useState("")
   const [deliveryNotes, setDeliveryNotes] = useState("")
+  const [isConfirmingDelivery, setIsConfirmingDelivery] = useState(false)
+  const [isConfirmingPickup, setIsConfirmingPickup] = useState(false)
 
   // Communication modal states
   const [showSendUpdateModal, setShowSendUpdateModal] = useState(false)
@@ -996,39 +999,65 @@ export default function AdminOrderDetailsPage() {
   const handleConfirmPickup = async () => {
     if (!order) return
 
-    // Combine date and time into a single datetime (treat as local time)
-    const combinedDateTime = pickupDate && pickupTime 
-      ? `${pickupDate}T${pickupTime}:00` 
-      : pickupDate
+    setIsConfirmingPickup(true)
+    
+    try {
+      // Combine date and time into a single datetime (treat as local time)
+      const combinedDateTime = pickupDate && pickupTime 
+        ? `${pickupDate}T${pickupTime}:00` 
+        : pickupDate
 
-    await handleStatusUpdate('in_transit', {
-      tracking_data: {
-        actual_pickup_date: combinedDateTime,
-        admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
-      }
-    })
+      await handleStatusUpdate('in_transit', {
+        tracking_data: {
+          actual_pickup_date: combinedDateTime,
+          admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
+        }
+      })
 
-    setShowPickupModal(false)
-    setShowPickupSuccess(true)
+      setShowPickupModal(false)
+      setShowPickupSuccess(true)
+    } catch (error) {
+      console.error('Failed to confirm pickup:', error)
+      toast({
+        title: "Error",
+        description: "Failed to confirm pickup. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsConfirmingPickup(false)
+    }
   }
 
   const handleConfirmDelivery = async () => {
     if (!order) return
 
-    // Combine date and time into a single datetime
-    const combinedDateTime = deliveryDate && deliveryTime 
-      ? `${deliveryDate}T${convertTo24Hour(deliveryTime)}:00` 
-      : deliveryDate
+    setIsConfirmingDelivery(true)
+    
+    try {
+      // Combine date and time into a single datetime
+      const combinedDateTime = deliveryDate && deliveryTime 
+        ? `${deliveryDate}T${convertTo24Hour(deliveryTime)}:00` 
+        : deliveryDate
 
-    await handleStatusUpdate('delivered', {
-      tracking_data: {
-        actual_delivery_date: combinedDateTime,
-        admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
-      }
-    })
+      await handleStatusUpdate('delivered', {
+        tracking_data: {
+          actual_delivery_date: combinedDateTime,
+          admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
+        }
+      })
 
-    setShowDeliveryModal(false)
-    setShowDeliverySuccess(true)
+      setShowDeliveryModal(false)
+      setShowDeliverySuccess(true)
+    } catch (error) {
+      console.error('Failed to confirm delivery:', error)
+      toast({
+        title: "Error",
+        description: "Failed to confirm delivery. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsConfirmingDelivery(false)
+    }
   }
 
   const handleSendUpdate = () => {
@@ -2131,9 +2160,17 @@ export default function AdminOrderDetailsPage() {
                   <Button variant="outline" onClick={() => setShowPickupModal(false)}>
                     Cancel
                   </Button>
-                  <Button onClick={handleConfirmPickup} className="bg-green-600 hover:bg-green-700">
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Confirm Pickup
+                  <Button 
+                    onClick={handleConfirmPickup} 
+                    className="bg-green-600 hover:bg-green-700"
+                    disabled={isConfirmingPickup}
+                  >
+                    {isConfirmingPickup ? (
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                    )}
+                    {isConfirmingPickup ? "Confirming..." : "Confirm Pickup"}
                   </Button>
                 </div>
               </div>
@@ -2179,9 +2216,17 @@ export default function AdminOrderDetailsPage() {
                   <Button variant="outline" onClick={() => setShowDeliveryModal(false)}>
                     Cancel
                   </Button>
-                  <Button onClick={handleConfirmDelivery} className="bg-green-600 hover:bg-green-700">
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Confirm Delivery
+                  <Button 
+                    onClick={handleConfirmDelivery} 
+                    className="bg-green-600 hover:bg-green-700"
+                    disabled={isConfirmingDelivery}
+                  >
+                    {isConfirmingDelivery ? (
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                    )}
+                    {isConfirmingDelivery ? "Confirming..." : "Confirm Delivery"}
                   </Button>
                 </div>
               </div>
