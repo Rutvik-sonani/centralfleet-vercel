@@ -87,6 +87,9 @@ interface AdminOrder {
   special_instructions?: string
   admin_notes?: string
   
+  // Dispatch information
+  dispatch_instructions?: string
+  
   created_at: string
   updated_at: string
   
@@ -937,6 +940,7 @@ export default function AdminOrderDetailsPage() {
             carrier_contact: dispatchData.carrier.contactPerson,
             carrier_phone: dispatchData.carrier.contactPhone,
             carrier_email: dispatchData.carrier.contactEmail
+
           }
         })
       })
@@ -946,7 +950,7 @@ export default function AdminOrderDetailsPage() {
         throw new Error(carrierResult.error || 'Failed to update carrier information')
       }
 
-      // Then, update order status to confirmed (dispatched) with tracking data
+      // Then, update order status to confirmed (dispatched) with tracking data and dispatch instructions
       const statusResponse = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -956,7 +960,8 @@ export default function AdminOrderDetailsPage() {
           tracking_data: {
             estimated_pickup_date: dispatchData.pickupDate,
             estimated_delivery_date: dispatchData.deliveryDate
-          }
+          },
+          dispatch_instructions: dispatchData.instructions
         })
       })
 
@@ -1279,6 +1284,9 @@ export default function AdminOrderDetailsPage() {
                                 {step.date}
                                 {step.time && ` at ${step.time}`}
                               </p>
+                            )}
+                            {step.step === "Dispatched" && adminOrder?.dispatchInstructions && (
+                              <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatchInstructions}</p>
                             )}
                             {step.notes && <p className="text-xs text-gray-600 mt-1">{step.notes}</p>}
                           </div>
@@ -1677,6 +1685,14 @@ export default function AdminOrderDetailsPage() {
                             <Mail className="h-4 w-4" />
                           </Button>
                         </div>
+                        {adminOrder?.dispatch_instructions && (
+                          <div className="col-span-full">
+                            <p className="text-sm font-medium text-gray-500">Dispatch Instructions</p>
+                            <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                              <p className="text-sm text-blue-900 whitespace-pre-wrap">{adminOrder.dispatch_instructions}</p>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>

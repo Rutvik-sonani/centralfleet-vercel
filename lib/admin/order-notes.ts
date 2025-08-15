@@ -129,11 +129,14 @@ export async function logDispatch(
   orderId: number,
   carrierName: string,
   authorId?: number,
-  authorName?: string
+  authorName?: string,
+  dispatchInstructions?: string
 ): Promise<void> {
+  const content = `Order dispatched to ${carrierName}.${dispatchInstructions ? ` Instructions: ${dispatchInstructions}` : ''}`
+  
   await createOrderNote({
     orderId,
-    content: `Order dispatched to ${carrierName}. Invoice sent to customer.`,
+    content,
     type: 'DISPATCH',
     authorId,
     authorName: authorName || 'System',

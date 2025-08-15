@@ -296,13 +296,48 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
   }
 }
 
+// Helper function to retry operations with exponential backoff
+async function retryOperation<T>(
+  operation: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelay: number = 1000
+): Promise<T> {
+  let lastError: any
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await operation()
+    } catch (error) {
+      lastError = error
+      
+      // Don't retry on certain errors
+      if (error.code === 'P2025' || error.code === 'P2024') {
+        throw error
+      }
+      
+      if (attempt === maxRetries) {
+        throw error
+      }
+      
+      // Exponential backoff
+      const delay = baseDelay * Math.pow(2, attempt - 1)
+      console.log(`Retry attempt ${attempt} failed, retrying in ${delay}ms...`)
+      await new Promise(resolve => setTimeout(resolve, delay))
+    }
+  }
+  
+  throw lastError
+}
+
 export async function updateQuoteStatus(
   id: number, 
   status: 'requested' | 'sent' | 'accepted' | 'rejected',
   pricing?: { price_per_vehicle?: number; total_price?: number; valid_until?: string }
 ): Promise<Quote | null> {
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    // First, update the quote status in a simple transaction with retry
+    const result = await retryOperation(async () => {
+      return await prisma.$transaction(async (tx) => {
       // Prepare update data
       const updateData: Prisma.QuoteUpdateInput = {
         status: status.toUpperCase() as any
@@ -334,273 +369,19 @@ export async function updateQuoteStatus(
         data: updateData
       })
       
-      // If quote is accepted, create individual orders for each vehicle
-      if (status === 'accepted') {
-        // Check if orders already exist for this quote to prevent duplicates
-        const existingOrders = await tx.order.findMany({
-          where: { quoteId: id }
-        })
-        
-        if (existingOrders.length > 0) {
-          console.log(`Orders already exist for quote ${id}, checking if invoices need to be created`)
-          
-          // Check if invoices exist for existing orders
-          const existingInvoices = await tx.invoice.findMany({
-            where: { 
-              orderId: { in: existingOrders.map(o => o.id) }
-            }
-          })
-          
-          if (existingInvoices.length === 0) {
-            console.log(`No invoices found for existing orders, creating invoices now...`)
-            
-            // Create invoices for existing orders
-            const orders = await tx.order.findMany({
-              where: { quoteId: id },
-              include: { vehicle: true }
-            })
-            
-            // Get the quote with vehicles for fallback
-            const quote = await tx.quote.findUnique({
-              where: { id },
-              include: { vehicles: true }
-            })
-            
-            for (let i = 0; i < orders.length; i++) {
-              const order = orders[i]
-              let vehicle = order.vehicle
-              
-              // If order doesn't have a vehicle (legacy), use the quote's first vehicle as fallback
-              if (!vehicle && quote?.vehicles && quote.vehicles.length > 0) {
-                vehicle = quote.vehicles[i] || quote.vehicles[0]
-                console.log(`Using quote vehicle ${vehicle.id} for legacy order ${order.orderId}`)
-              }
-              
-              if (!vehicle) {
-                console.log(`Skipping order ${order.orderId} - no vehicle found in order or quote`)
-                continue
-              }
-              
-              // Generate unique invoice ID
-              const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-              const lastInvoice = await tx.invoice.findFirst({
-                where: {
-                  invoiceId: {
-                    startsWith: `INV-${invoiceToday}-`
-                  }
-                },
-                orderBy: {
-                  invoiceId: 'desc'
-                }
-              })
-              
-              let invoiceCounter = 1
-              if (lastInvoice) {
-                const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
-                invoiceCounter = lastNumber + 1 + i
-              } else {
-                invoiceCounter = 1 + i
-              }
-              
-              const invoiceId = `INV-${invoiceToday}-${invoiceCounter.toString().padStart(4, '0')}`
-              
-              // Calculate per-vehicle pricing
-              let subtotal = 0
-              if (quote.totalPrice && quote.vehicles.length > 0) {
-                subtotal = Number(quote.totalPrice) / quote.vehicles.length
-              } else if (quote.pricePerVehicle) {
-                subtotal = Number(quote.pricePerVehicle)
-              } else {
-                subtotal = 199.50 // Default per vehicle
-              }
-              
-              const taxRate = 8.7
-              const taxAmount = (subtotal * taxRate) / 100
-              const totalAmount = subtotal + taxAmount
-              
-              console.log(`Creating invoice ${invoiceId} for existing order ${order.orderId} - $${subtotal}`)
-              
-              try {
-                // Create invoice
-                const invoice = await tx.invoice.create({
-                  data: {
-                    invoiceId,
-                    orderId: order.id,
-                    userId: order.userId,
-                    issueDate: new Date(),
-                    dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-                    subtotal,
-                    taxRate,
-                    taxAmount,
-                    totalAmount,
-                    terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
-                    notes: `Invoice automatically generated for accepted quote ${quote.quoteId} - ${vehicle.year} ${vehicle.make} ${vehicle.model}`
-                  }
-                })
-                
-                // Create invoice line item
-                await tx.invoiceLineItem.create({
-                  data: {
-                    invoiceId: invoice.id,
-                    description: 'Vehicle Transport Service',
-                    details: `${vehicle.year} ${vehicle.make} ${vehicle.model} - ${vehicle.transportType} Transport${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`,
-                    quantity: 1,
-                    unitPrice: subtotal,
-                    totalPrice: subtotal
-                  }
-                })
-                
-                console.log(`✅ Invoice created successfully: ${invoice.invoiceId} for $${totalAmount.toFixed(2)}`)
-              } catch (invoiceError) {
-                console.error(`❌ Error creating invoice for order ${order.orderId}:`, invoiceError)
-              }
-            }
-          } else {
-            console.log(`Invoices already exist for quote ${id}, skipping invoice creation`)
-          }
-        } else {
-          // Get the quote with vehicles to create individual orders
-          const quote = await tx.quote.findUnique({
-            where: { id },
-            include: {
-              vehicles: true
-            }
-          })
-          
-          if (quote && quote.vehicles) {
-            console.log(`Processing quote acceptance for quote ${quote.quoteId} with ${quote.vehicles.length} vehicles`)
-            
-            // Generate all order IDs first to avoid conflicts
-            const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-            
-            // Find the highest order number for today
-            const lastOrder = await tx.order.findFirst({
-              where: {
-                orderId: {
-                  startsWith: `ORD-${today}-`
-                }
-              },
-              orderBy: {
-                orderId: 'desc'
-              }
-            })
-            
-            let counter = 1
-            if (lastOrder) {
-              const lastNumber = parseInt(lastOrder.orderId.slice(-4))
-              counter = lastNumber + 1
-            }
-            
-            // Create one order per vehicle with sequential IDs
-            const orders = []
-            for (let i = 0; i < quote.vehicles.length; i++) {
-              const vehicle = quote.vehicles[i]
-              const orderId = `ORD-${today}-${(counter + i).toString().padStart(4, '0')}`
-              
-              console.log(`Creating order ${orderId} for vehicle ${vehicle.id} (${vehicle.year} ${vehicle.make} ${vehicle.model})`)
-              
-              const order = await tx.order.create({
-                data: {
-                  orderId,
-                  quoteId: updatedQuote.id,
-                  userId: updatedQuote.userId,
-                  vehicleId: vehicle.id // Store which specific vehicle this order is for
-                }
-              })
-              orders.push(order)
-              
-              console.log(`Order created successfully: ${order.orderId} for vehicleId: ${order.vehicleId}`)
-            }
-            
-            console.log(`Created ${orders.length} individual orders for ${quote.vehicles.length} vehicles`)
-            
-            // Create invoices for each order immediately after quote acceptance
-            console.log(`Creating invoices for ${orders.length} orders...`)
-            const invoices = []
-            
-            for (let i = 0; i < orders.length; i++) {
-              const order = orders[i]
-              const vehicle = quote.vehicles[i]
-              
-              // Generate unique invoice ID
-              const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-              const lastInvoice = await tx.invoice.findFirst({
-                where: {
-                  invoiceId: {
-                    startsWith: `INV-${invoiceToday}-`
-                  }
-                },
-                orderBy: {
-                  invoiceId: 'desc'
-                }
-              })
-              
-              let invoiceCounter = 1
-              if (lastInvoice) {
-                const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
-                invoiceCounter = lastNumber + 1 + i // Add i to avoid conflicts within this transaction
-              } else {
-                invoiceCounter = 1 + i // Start from 1 and increment for each vehicle
-              }
-              
-              const invoiceId = `INV-${invoiceToday}-${invoiceCounter.toString().padStart(4, '0')}`
-              
-              // Calculate per-vehicle pricing
-              let subtotal = 0
-              if (quote.totalPrice && quote.vehicles.length > 0) {
-                subtotal = Number(quote.totalPrice) / quote.vehicles.length
-              } else if (quote.pricePerVehicle) {
-                subtotal = Number(quote.pricePerVehicle)
-              } else {
-                subtotal = 1000 // Default fallback
-              }
-              
-              const taxRate = 8.7
-              const taxAmount = (subtotal * taxRate) / 100
-              const totalAmount = subtotal + taxAmount
-              
-              console.log(`Creating invoice ${invoiceId} for order ${order.orderId} - $${subtotal}`)
-              
-              // Create invoice
-              const invoice = await tx.invoice.create({
-                data: {
-                  invoiceId,
-                  orderId: order.id,
-                  userId: order.userId,
-                  issueDate: new Date(),
-                  dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
-                  subtotal,
-                  taxRate,
-                  taxAmount,
-                  totalAmount,
-                  terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
-                  notes: `Invoice automatically generated for accepted quote ${quote.quoteId} - ${vehicle.year} ${vehicle.make} ${vehicle.model}`
-                }
-              })
-              
-              // Create invoice line item
-              await tx.invoiceLineItem.create({
-                data: {
-                  invoiceId: invoice.id,
-                  description: 'Vehicle Transport Service',
-                  details: `${vehicle.year} ${vehicle.make} ${vehicle.model} - ${vehicle.transportType} Transport${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`,
-                  quantity: 1,
-                  unitPrice: subtotal,
-                  totalPrice: subtotal
-                }
-              })
-              
-              invoices.push(invoice)
-              console.log(`Invoice created successfully: ${invoice.invoiceId} for $${totalAmount.toFixed(2)}`)
-            }
-            
-            console.log(`Created ${invoices.length} individual invoices for ${orders.length} orders`)
-          }
-        }
-      }
-      
-      return updatedQuote
+        return updatedQuote
+      })
     })
+
+    // Handle order and invoice creation separately for accepted quotes
+    if (status === 'accepted') {
+      try {
+        await handleQuoteAcceptance(id, result)
+      } catch (acceptanceError) {
+        console.error('Error handling quote acceptance:', acceptanceError)
+        // Don't fail the entire operation if order/invoice creation fails
+      }
+    }
 
     // Create notification for status change (outside transaction to avoid issues)
     try {
@@ -643,6 +424,213 @@ export async function updateQuoteStatus(
     console.error('Error updating quote status:', error)
     return null
   }
+}
+
+// Helper function to handle quote acceptance (order and invoice creation)
+async function handleQuoteAcceptance(quoteId: number, updatedQuote: any) {
+  try {
+    // Check if orders already exist for this quote to prevent duplicates
+    const existingOrders = await prisma.order.findMany({
+      where: { quoteId }
+    })
+    
+    if (existingOrders.length > 0) {
+      console.log(`Orders already exist for quote ${quoteId}, checking if invoices need to be created`)
+      
+      // Check if invoices exist for existing orders
+      const existingInvoices = await prisma.invoice.findMany({
+        where: { 
+          orderId: { in: existingOrders.map(o => o.id) }
+        }
+      })
+      
+      if (existingInvoices.length === 0) {
+        console.log(`No invoices found for existing orders, creating invoices now...`)
+        await createInvoicesForExistingOrders(quoteId, existingOrders)
+      } else {
+        console.log(`Invoices already exist for quote ${quoteId}, skipping invoice creation`)
+      }
+    } else {
+      // Create new orders and invoices
+      await createOrdersAndInvoicesForQuote(quoteId, updatedQuote)
+    }
+  } catch (error) {
+    console.error('Error in handleQuoteAcceptance:', error)
+    throw error
+  }
+}
+
+// Helper function to create invoices for existing orders
+async function createInvoicesForExistingOrders(quoteId: number, orders: any[]) {
+  const quote = await prisma.quote.findUnique({
+    where: { id: quoteId },
+    include: { vehicles: true }
+  })
+  
+  for (let i = 0; i < orders.length; i++) {
+    const order = orders[i]
+    let vehicle = order.vehicle
+    
+    // If order doesn't have a vehicle (legacy), use the quote's first vehicle as fallback
+    if (!vehicle && quote?.vehicles && quote.vehicles.length > 0) {
+      vehicle = quote.vehicles[i] || quote.vehicles[0]
+      console.log(`Using quote vehicle ${vehicle.id} for legacy order ${order.orderId}`)
+    }
+    
+    if (!vehicle) {
+      console.log(`Skipping order ${order.orderId} - no vehicle found in order or quote`)
+      continue
+    }
+    
+    await createInvoiceForOrder(order, vehicle, quote)
+  }
+}
+
+// Helper function to create orders and invoices for a quote
+async function createOrdersAndInvoicesForQuote(quoteId: number, updatedQuote: any) {
+  const quote = await prisma.quote.findUnique({
+    where: { id: quoteId },
+    include: { vehicles: true }
+  })
+  
+  if (!quote || !quote.vehicles) {
+    console.log(`No vehicles found for quote ${quoteId}`)
+    return
+  }
+  
+  console.log(`Processing quote acceptance for quote ${quote.quoteId} with ${quote.vehicles.length} vehicles`)
+  
+  // Generate all order IDs first to avoid conflicts
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  
+  // Find the highest order number for today
+  const lastOrder = await prisma.order.findFirst({
+    where: {
+      orderId: {
+        startsWith: `ORD-${today}-`
+      }
+    },
+    orderBy: {
+      orderId: 'desc'
+    }
+  })
+  
+  let counter = 1
+  if (lastOrder) {
+    const lastNumber = parseInt(lastOrder.orderId.slice(-4))
+    counter = lastNumber + 1
+  }
+  
+  // Create orders in a separate transaction
+  const orders = await prisma.$transaction(async (tx) => {
+    const createdOrders = []
+    for (let i = 0; i < quote.vehicles.length; i++) {
+      const vehicle = quote.vehicles[i]
+      const orderId = `ORD-${today}-${(counter + i).toString().padStart(4, '0')}`
+      
+      console.log(`Creating order ${orderId} for vehicle ${vehicle.id} (${vehicle.year} ${vehicle.make} ${vehicle.model})`)
+      
+      const order = await tx.order.create({
+        data: {
+          orderId,
+          quoteId: updatedQuote.id,
+          userId: updatedQuote.userId,
+          vehicleId: vehicle.id
+        }
+      })
+      createdOrders.push(order)
+      
+      console.log(`Order created successfully: ${order.orderId} for vehicleId: ${order.vehicleId}`)
+    }
+    return createdOrders
+  })
+  
+  console.log(`Created ${orders.length} individual orders for ${quote.vehicles.length} vehicles`)
+  
+  // Create invoices in separate transactions to avoid timeout
+  for (let i = 0; i < orders.length; i++) {
+    const order = orders[i]
+    const vehicle = quote.vehicles[i]
+    
+    try {
+      await createInvoiceForOrder(order, vehicle, quote)
+    } catch (invoiceError) {
+      console.error(`Error creating invoice for order ${order.orderId}:`, invoiceError)
+    }
+  }
+}
+
+// Helper function to create a single invoice for an order
+async function createInvoiceForOrder(order: any, vehicle: any, quote: any) {
+  // Generate unique invoice ID
+  const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  const lastInvoice = await prisma.invoice.findFirst({
+    where: {
+      invoiceId: {
+        startsWith: `INV-${invoiceToday}-`
+      }
+    },
+    orderBy: {
+      invoiceId: 'desc'
+    }
+  })
+  
+  let invoiceCounter = 1
+  if (lastInvoice) {
+    const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
+    invoiceCounter = lastNumber + 1
+  }
+  
+  const invoiceId = `INV-${invoiceToday}-${invoiceCounter.toString().padStart(4, '0')}`
+  
+  // Calculate per-vehicle pricing
+  let subtotal = 0
+  if (quote.totalPrice && quote.vehicles.length > 0) {
+    subtotal = Number(quote.totalPrice) / quote.vehicles.length
+  } else if (quote.pricePerVehicle) {
+    subtotal = Number(quote.pricePerVehicle)
+  } else {
+    subtotal = 1000 // Default fallback
+  }
+  
+  const taxRate = 8.7
+  const taxAmount = (subtotal * taxRate) / 100
+  const totalAmount = subtotal + taxAmount
+  
+  console.log(`Creating invoice ${invoiceId} for order ${order.orderId} - $${subtotal}`)
+  
+  // Create invoice in a separate transaction
+  await prisma.$transaction(async (tx) => {
+    const invoice = await tx.invoice.create({
+      data: {
+        invoiceId,
+        orderId: order.id,
+        userId: order.userId,
+        issueDate: new Date(),
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        subtotal,
+        taxRate,
+        taxAmount,
+        totalAmount,
+        terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
+        notes: `Invoice automatically generated for accepted quote ${quote.quoteId} - ${vehicle.year} ${vehicle.make} ${vehicle.model}`
+      }
+    })
+    
+    // Create invoice line item
+    await tx.invoiceLineItem.create({
+      data: {
+        invoiceId: invoice.id,
+        description: 'Vehicle Transport Service',
+        details: `${vehicle.year} ${vehicle.make} ${vehicle.model} - ${vehicle.transportType} Transport${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`,
+        quantity: 1,
+        unitPrice: subtotal,
+        totalPrice: subtotal
+      }
+    })
+    
+    console.log(`✅ Invoice created successfully: ${invoice.invoiceId} for $${totalAmount.toFixed(2)}`)
+  })
 }
 
 export async function addQuoteAttachment(data: {

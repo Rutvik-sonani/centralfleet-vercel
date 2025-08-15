@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo, useCallback } from "react"
-import { format } from "date-fns"
+import { format, isValid } from "date-fns"
 import { useParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { Button } from "@/components/ui/button"
@@ -5591,13 +5591,13 @@ export default function AdminQuoteDetailsPage() {
                   <PopoverTrigger asChild>
                     <Button variant="outline" className="w-full justify-start text-left font-normal bg-transparent">
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {editQuoteData.validUntil ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
+                      {editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0 z-[60]" align="start">
                     <CalendarUIComponent
                       mode="single"
-                      selected={editQuoteData.validUntil}
+                      selected={editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? editQuoteData.validUntil : undefined}
                       onSelect={(date) => {
                         setEditQuoteData({ ...editQuoteData, validUntil: date })
                         setShowDatePicker(false)

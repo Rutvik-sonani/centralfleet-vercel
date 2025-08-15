@@ -70,7 +70,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, carrier_data, tracking_data, content, author_id, author_name } = data
+    const { action, status, carrier_data, tracking_data, content, author_id, author_name, dispatch_instructions } = data
     
     let updatedOrder = null
     
@@ -133,7 +133,7 @@ export async function PATCH(
         )
       }
       
-      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name)
+      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name, dispatch_instructions)
     } else if (action === 'update_carrier') {
       if (!carrier_data || !carrier_data.carrier_name) {
         return NextResponse.json(

@@ -292,7 +292,8 @@ export async function updateOrderStatus(
     actual_delivery_date?: string
   },
   authorId?: number,
-  authorName?: string
+  authorName?: string,
+  dispatchInstructions?: string
 ): Promise<Order | null> {
   try {
     // Get current order to log the status change
@@ -308,6 +309,11 @@ export async function updateOrderStatus(
     
     const updateData: Prisma.OrderUpdateInput = {
       status: status.toUpperCase() as any
+    }
+    
+    // Add dispatch instructions if provided
+    if (dispatchInstructions !== undefined) {
+      updateData.dispatchInstructions = dispatchInstructions
     }
     
     if (trackingData) {
@@ -406,6 +412,12 @@ export async function updateOrderStatus(
       try {
         await logStatusChange(orderId, oldStatus, status, authorId, authorName)
         console.log(`✅ Status change logged for order ${updatedOrder.orderId}: ${oldStatus} → ${status}`)
+        
+        // If status is being set to confirmed (dispatched), log dispatch with instructions
+        if (status.toLowerCase() === 'confirmed' && dispatchInstructions) {
+          await logDispatch(orderId, updatedOrder.carrierName || 'Unknown Carrier', authorId, authorName, dispatchInstructions)
+          console.log(`✅ Dispatch logged for order ${updatedOrder.orderId} with instructions`)
+        }
       } catch (logError) {
         console.error('Error logging status change:', logError)
       }
@@ -522,6 +534,7 @@ function transformOrder(order: any): Order {
     carrier_contact: order.carrierContact,
     carrier_phone: order.carrierPhone,
     carrier_email: order.carrierEmail,
+    dispatch_instructions: order.dispatchInstructions,
     tracking_number: order.trackingNumber,
     estimated_pickup_date: order.estimatedPickupDate?.toISOString(),
     actual_pickup_date: order.actualPickupDate?.toISOString(),
