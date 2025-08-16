@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { format, isValid } from "date-fns"
 import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -2597,10 +2598,13 @@ export default function AdminQuoteDetailsPage() {
                         <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                         Retry Connection
                       </Button>
-                      <Button onClick={handleBack} variant="outline">
+                      <Link
+                        href="/admin/quotes"
+                        className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+                      >
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Quotes
-                      </Button>
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -2624,10 +2628,13 @@ export default function AdminQuoteDetailsPage() {
                     <RefreshCw className="h-4 w-4 mr-2" />
                     Try Again
                   </Button>
-                  <Button onClick={handleBack} variant="outline">
+                  <Link
+                    href="/admin/quotes"
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+                  >
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Back to Quotes
-                  </Button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -2674,13 +2681,13 @@ export default function AdminQuoteDetailsPage() {
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
                 <div className="flex items-center gap-1">
                   <User className="h-4 w-4" />
-                  <span
+                  <Link
+                    href={`/admin/customers/${quote.customer.id}`}
                     className="hover:text-blue-600 cursor-pointer"
-                    onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
                     title="Click to view customer details"
                   >
                     {quote.customer.name}
-                  </span>
+                  </Link>
                 </div>
                 <div className="flex items-center gap-1">
                   <Users className="h-4 w-4" />
@@ -2738,10 +2745,13 @@ export default function AdminQuoteDetailsPage() {
                 <RefreshCw className="h-4 w-4 mr-1" />
                 Refresh
               </Button>
-              <Button onClick={handleBack} variant="outline">
+              <Link
+                href="/admin/quotes"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
-              </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -3654,13 +3664,13 @@ export default function AdminQuoteDetailsPage() {
                               </p>
                             )}
                           </div>
-                          <Button
-                            className="w-full bg-blue-600 hover:bg-blue-700"
-                            onClick={() => router.push(`/admin/orders?quote=${quote.id}`)}
+                          <Link
+                            href={`/admin/orders?quote=${quote.id}`}
+                            className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
                           >
                             <Truck className="h-4 w-4 mr-2" />
                             {quote.vehicles.length > 1 ? "View Orders" : `View Order ${quote.orderId}`}
-                          </Button>
+                          </Link>
                         </div>
                       )}
 
@@ -3702,12 +3712,12 @@ export default function AdminQuoteDetailsPage() {
                   <CardContent className="space-y-4">
                     <div>
                       <p className="text-sm font-medium text-gray-500">Customer Name</p>
-                      <p
-                        className="text-lg font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
-                        onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                      <Link
+                        href={`/admin/customers/${quote.customer.id}`}
+                        className="text-lg font-semibold text-blue-600 hover:text-blue-800 cursor-pointer block"
                       >
                         {quote.customer.name}
-                      </p>
+                      </Link>
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
@@ -3728,14 +3738,12 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     </div>
                     <div className="pt-4 border-t border-gray-200">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full bg-transparent"
-                        onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                      <Link
+                        href={`/admin/customers/${quote.customer.id}`}
+                        className="inline-flex items-center justify-center w-full px-3 py-2 text-sm border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                       >
                         View Customer Profile
-                      </Button>
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>
