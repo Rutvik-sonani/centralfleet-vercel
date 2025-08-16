@@ -28,6 +28,7 @@ import {
   ChevronsRight,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
 
@@ -520,10 +521,15 @@ export default function QuotesPage() {
             <h1 className="text-2xl font-bold text-gray-900">Quotes</h1>
             <p className="text-gray-600 mt-1">Manage your transport quote requests</p>
           </div>
-          <Button onClick={handleRequestNewQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Link
+            href="/quote-request"
+            
+            rel="noopener noreferrer"
+            className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+          >
             <Plus className="h-4 w-4 mr-2" />
             Request New Quote
-          </Button>
+          </Link>
         </div>
 
         {/* Summary Cards */}
@@ -757,84 +763,122 @@ export default function QuotesPage() {
                   ) : displayedQuotes.map((quote) => (
                     <tr
                       key={quote.id}
-                      className="hover:bg-gray-50 cursor-pointer h-16"
-                      onClick={() => handleViewQuote(quote)}
+                      className="hover:bg-gray-50 h-16"
                     >
                       <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight whitespace-nowrap">
-                            {quote.id}
-                          </p>
-                          <div className="flex items-center text-xs text-gray-400 leading-tight">
-                            <Calendar className="h-3 w-3 mr-1" />
-                            {formatDateTime(quote.requestDate)}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
-                            {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
-                            {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
-                          </p>
-                          <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
-                            VIN: {quote.vehicles[0].vin}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center text-sm text-gray-600 leading-tight">
-                            <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate max-w-[180px]">
-                              {quote.route.from} → {quote.route.to}
-                            </span>
-                          </div>
-                          {quote.status !== "quote_requested" && quote.route.pickup.date && (
-                            <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
-                              Pickup: {quote.route.pickup.date}
-                            </p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <Badge
-                          className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
                         >
-                          {getCustomStatusLabel(quote.status, !!quote.pricing)}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center text-sm text-gray-900 leading-tight">
-                          <Car className="h-4 w-4 mr-1 text-gray-400" />
-                          {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="text-sm text-gray-900 leading-tight">
-                          {quote.pricing ? (
-                            <p className="text-sm font-medium text-gray-900 leading-tight">
-                              ${quote.pricing.totalPrice.toLocaleString()}
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight whitespace-nowrap">
+                              {quote.id}
                             </p>
-                          ) : (
-                            <span className="text-gray-400 italic">Pending</span>
-                          )}
-                        </div>
+                            <div className="flex items-center text-xs text-gray-400 leading-tight">
+                              <Calendar className="h-3 w-3 mr-1" />
+                              {formatDateTime(quote.requestDate)}
+                            </div>
+                          </div>
+                        </Link>
                       </td>
                       <td className="py-3 px-6">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            router.push(`/quotes/${quote.id}`)
-                          }}
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
+                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                              {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
+                            </p>
+                            <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
+                              VIN: {quote.vehicles[0].vin}
+                            </p>
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center text-sm text-gray-600 leading-tight">
+                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate max-w-[180px]">
+                                {quote.route.from} → {quote.route.to}
+                              </span>
+                            </div>
+                            {quote.status !== "quote_requested" && quote.route.pickup.date && (
+                              <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
+                                Pickup: {quote.route.pickup.date}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <Badge
+                            className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                          >
+                            {getCustomStatusLabel(quote.status, !!quote.pricing)}
+                          </Badge>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="flex items-center text-sm text-gray-900 leading-tight">
+                            <Car className="h-4 w-4 mr-1 text-gray-400" />
+                            {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="text-sm text-gray-900 leading-tight">
+                            {quote.pricing ? (
+                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                                ${quote.pricing.totalPrice.toLocaleString()}
+                              </p>
+                            ) : (
+                              <span className="text-gray-400 italic">Pending</span>
+                            )}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                           title="View Details"
-                          className="h-8 px-3 text-xs"
                         >
                           <Eye className="h-3 w-3 mr-1" />
                           View
-                        </Button>
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -866,10 +910,15 @@ export default function QuotesPage() {
                     Clear Filters
                   </Button>
                 ) : (
-                  <Button onClick={handleRequestNewQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
+                  <Link
+                    href="/quote-request"
+                    
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Request Your First Quote
-                  </Button>
+                  </Link>
                 )}
               </div>
             )}
