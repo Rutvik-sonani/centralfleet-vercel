@@ -81,7 +81,6 @@ interface EnhancedOrderCardProps {
     paymentStatus: string
     trackingNumber?: string
   }
-  onTrackShipment?: () => void
   onContactSupport?: () => void
   onViewInvoice?: () => void
 }
@@ -120,7 +119,6 @@ const getPaymentStatusColor = (status: string) => {
 
 export default function EnhancedOrderCard({ 
   order, 
-  onTrackShipment, 
   onContactSupport, 
   onViewInvoice 
 }: EnhancedOrderCardProps) {
@@ -159,14 +157,7 @@ export default function EnhancedOrderCard({
       {/* Quick Actions - Always Visible */}
       <CardContent className="pt-0 pb-3">
         <div className="flex gap-2 mb-4">
-          <Button 
-            onClick={onTrackShipment} 
-            size="sm" 
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
-          >
-            <Truck className="h-3 w-3 mr-1" />
-            Track
-          </Button>
+
           <Button onClick={onContactSupport} size="sm" variant="outline" className="flex-1">
             <MessageCircle className="h-3 w-3 mr-1" />
             Support

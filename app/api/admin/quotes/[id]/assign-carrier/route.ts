@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { PrismaClient } from "@prisma/client"
 import { getAuth } from "@/lib/auth"
 import CarrierAssignmentService from "@/lib/admin/carrier-assignment"
+import { requireAdmin } from '@/lib/middleware/auth'
 
 const prisma = new PrismaClient()
 
@@ -9,6 +10,10 @@ export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { user } = await getAuth()
     if (!user) {
@@ -74,6 +79,10 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { user } = await getAuth()
     if (!user) {
@@ -128,6 +137,10 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { user } = await getAuth()
     if (!user) {

@@ -243,9 +243,7 @@ const EnhancedOrderDetailsModal = ({ isOpen, onClose, selectedOrder }: EnhancedO
     }
   }
 
-  const handleTrackShipment = () => {
-    alert("Real-time tracking feature coming soon!")
-  }
+
 
   const handleContactSupport = () => {
     alert("Support chat feature coming soon! Call (514) 556-3597 for immediate assistance.")

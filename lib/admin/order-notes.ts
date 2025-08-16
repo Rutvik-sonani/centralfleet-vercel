@@ -1,4 +1,5 @@
 import { prisma } from '../prisma'
+import { formatDateTime } from '../utils/date-time'
 
 export interface OrderNoteData {
   id: string
@@ -128,11 +129,14 @@ export async function logDispatch(
   orderId: number,
   carrierName: string,
   authorId?: number,
-  authorName?: string
+  authorName?: string,
+  dispatchInstructions?: string
 ): Promise<void> {
+  const content = `Order dispatched to ${carrierName}.${dispatchInstructions ? ` Instructions: ${dispatchInstructions}` : ''}`
+  
   await createOrderNote({
     orderId,
-    content: `Order dispatched to ${carrierName}. Invoice sent to customer.`,
+    content,
     type: 'DISPATCH',
     authorId,
     authorName: authorName || 'System',
@@ -211,14 +215,5 @@ function transformOrderNote(note: any): OrderNoteData {
 
 // Helper function to format timestamp for display
 function formatTimestamp(date: Date): string {
-  const options: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  }
-  
-  return date.toLocaleDateString('en-US', options).replace(' at', ' at')
+  return formatDateTime(date)
 }

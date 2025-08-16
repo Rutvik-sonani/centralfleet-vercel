@@ -14,6 +14,8 @@ export interface Address {
   name: string
   address: string
   isMain: boolean
+  contactPerson?: string
+  contactPhone?: string
   placeDetails?: google.maps.places.PlaceResult
 }
 
@@ -35,7 +37,9 @@ export default function AddressModal({
   const [formData, setFormData] = useState({
     name: "",
     address: "",
-    isMain: false
+    isMain: false,
+    contactPerson: "",
+    contactPhone: ""
   })
   const [placeDetails, setPlaceDetails] = useState<google.maps.places.PlaceResult | undefined>()
   const [errors, setErrors] = useState<{[key: string]: string}>({})
@@ -48,14 +52,18 @@ export default function AddressModal({
         setFormData({
           name: editingAddress.name,
           address: editingAddress.address,
-          isMain: editingAddress.isMain
+          isMain: editingAddress.isMain,
+          contactPerson: editingAddress.contactPerson || "",
+          contactPhone: editingAddress.contactPhone || ""
         })
         setPlaceDetails(editingAddress.placeDetails)
       } else {
         setFormData({
           name: "",
           address: "",
-          isMain: false
+          isMain: false,
+          contactPerson: "",
+          contactPhone: ""
         })
         setPlaceDetails(undefined)
       }
@@ -130,6 +138,8 @@ export default function AddressModal({
         name: updatedFormData.name.trim(),
         address: updatedFormData.address.trim(),
         isMain: updatedFormData.isMain,
+        contactPerson: updatedFormData.contactPerson?.trim() || undefined,
+        contactPhone: updatedFormData.contactPhone?.trim() || undefined,
         placeDetails
       }
       
@@ -187,6 +197,36 @@ export default function AddressModal({
               error={errors.address}
               required
             />
+          </div>
+
+          {/* Contact Information */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="contactPerson">Contact Person</Label>
+              <Input
+                id="contactPerson"
+                placeholder="Contact name"
+                value={formData.contactPerson}
+                onChange={(e) => handleInputChange("contactPerson", e.target.value)}
+                className={errors.contactPerson ? "border-red-300" : ""}
+              />
+              {errors.contactPerson && (
+                <p className="text-sm text-red-600">{errors.contactPerson}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="contactPhone">Contact Phone</Label>
+              <Input
+                id="contactPhone"
+                placeholder="(xxx) xxx-xxxx"
+                value={formData.contactPhone}
+                onChange={(e) => handleInputChange("contactPhone", e.target.value)}
+                className={errors.contactPhone ? "border-red-300" : ""}
+              />
+              {errors.contactPhone && (
+                <p className="text-sm text-red-600">{errors.contactPhone}</p>
+              )}
+            </div>
           </div>
 
           {/* Main Address Toggle */}

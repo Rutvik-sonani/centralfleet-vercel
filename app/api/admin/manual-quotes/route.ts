@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // POST /api/admin/manual-quotes - Create a manual carrier quote without requiring a carrier request
 export async function POST(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const body = await request.json()
     const {

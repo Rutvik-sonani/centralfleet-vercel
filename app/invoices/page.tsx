@@ -761,16 +761,6 @@ export default function InvoicesPage() {
                           >
                             <Download className="h-4 w-4" />
                           </Button>
-                          {(invoice.status === "unpaid" || invoice.status === "overdue") && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className={`text-xs ${invoice.status === "overdue" ? "bg-green-600 hover:bg-green-700 text-white animate-pulse" : "bg-green-600 hover:bg-green-700 text-white"}`}
-                              onClick={() => handlePayNow(invoice.id, invoice.amount)}
-                            >
-                              Pay Now
-                            </Button>
-                          )}
                         </div>
                       </td>
                     </tr>

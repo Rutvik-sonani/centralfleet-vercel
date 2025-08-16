@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCustomerInvoices } from '@/lib/admin/customers'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const customerId = parseInt(params.id)
     

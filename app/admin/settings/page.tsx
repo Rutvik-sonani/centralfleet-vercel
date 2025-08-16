@@ -40,6 +40,7 @@ import {
   Zap,
   FileText,
   DollarSign,
+  Loader2,
 } from "lucide-react"
 
 interface SystemSettings {
@@ -99,6 +100,7 @@ export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<SystemSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState("general")
   const [showApiKeys, setShowApiKeys] = useState(false)
 
@@ -106,9 +108,14 @@ export default function AdminSettingsPage() {
     loadSettings()
   }, [])
 
-  const loadSettings = async () => {
+  const loadSettings = async (isRefresh = false) => {
     try {
-      setLoading(true)
+      if (isRefresh) {
+        setRefreshing(true)
+      } else {
+        setLoading(true)
+      }
+      
       // Mock data for now - replace with actual API call
       const mockSettings: SystemSettings = {
         company: {
@@ -167,7 +174,11 @@ export default function AdminSettingsPage() {
     } catch (error) {
       console.error('Failed to load settings:', error)
     } finally {
-      setLoading(false)
+      if (isRefresh) {
+        setRefreshing(false)
+      } else {
+        setLoading(false)
+      }
     }
   }
 
@@ -235,13 +246,31 @@ export default function AdminSettingsPage() {
           </div>
           
           <div className="flex items-center space-x-2">
-            <Button variant="outline" onClick={() => loadSettings()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Refresh
+            <Button variant="outline" onClick={() => loadSettings(true)} disabled={refreshing}>
+              {refreshing ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Refreshing...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Refresh
+                </>
+              )}
             </Button>
             <Button onClick={saveSettings} disabled={saving}>
-              <Save className="h-4 w-4 mr-2" />
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Changes
+                </>
+              )}
             </Button>
           </div>
         </div>

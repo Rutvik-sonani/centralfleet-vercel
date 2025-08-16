@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCarrierById, updateCarrier, deleteCarrier } from '@/lib/admin/carriers'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId } = await params
     

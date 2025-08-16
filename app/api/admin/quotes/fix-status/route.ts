@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // POST /api/admin/quotes/fix-status - One-time fix for quotes with carriers contacted but status still 'requested'
 export async function POST(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     // Find all quotes that:
     // 1. Have status 'REQUESTED' 

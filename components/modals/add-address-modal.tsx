@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { MapPin } from "lucide-react"
+import { MapPin, Loader2 } from "lucide-react"
 
 interface SavedAddress {
   id: string
@@ -34,6 +34,7 @@ export default function AddAddressModal({
     address: "",
     isMain: false,
   })
+  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (editingAddress) {
@@ -51,21 +52,29 @@ export default function AddAddressModal({
     }
   }, [editingAddress])
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.label.trim() || !form.address.trim()) {
       alert("Please fill in all fields")
       return
     }
 
-    const newAddress: SavedAddress = {
-      id: editingAddress?.id || Date.now().toString(),
-      label: form.label,
-      address: form.address,
-      isMain: form.isMain,
-    }
+    setIsSaving(true)
+    
+    try {
+      const newAddress: SavedAddress = {
+        id: editingAddress?.id || Date.now().toString(),
+        label: form.label,
+        address: form.address,
+        isMain: form.isMain,
+      }
 
-    onSave(newAddress)
-    handleCancel()
+      await onSave(newAddress)
+      handleCancel()
+    } catch (error) {
+      console.error('Error saving address:', error)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const handleCancel = () => {
@@ -124,11 +133,18 @@ export default function AddAddressModal({
           )}
 
           <div className="flex justify-end space-x-3 pt-4">
-            <Button variant="outline" onClick={handleCancel}>
+            <Button variant="outline" onClick={handleCancel} disabled={isSaving}>
               Cancel
             </Button>
-            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-              {editingAddress ? "Update Address" : "Add Address"}
+            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700" disabled={isSaving}>
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  {editingAddress ? "Updating..." : "Adding..."}
+                </>
+              ) : (
+                editingAddress ? "Update Address" : "Add Address"
+              )}
             </Button>
           </div>
         </div>

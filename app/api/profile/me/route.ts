@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import pool from '@/lib/db'
 import { getAuth } from '@/lib/auth'
+import { defaultNotificationPreferences } from '@/lib/types/notification-preferences'
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,10 +21,10 @@ export async function GET(request: NextRequest) {
 
     // Get user addresses using raw SQL
     const addressResult = await pool.query(
-      `SELECT id, name, address, is_main as "isMain", place_details as "placeDetails" 
+      `SELECT id, name, address, is_main as "isMain", is_personal as "isPersonal", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails" 
        FROM addresses 
        WHERE user_id = $1 
-       ORDER BY is_main DESC, created_at ASC`,
+       ORDER BY is_main DESC, is_personal DESC, created_at ASC`,
       [user.id]
     )
 
@@ -37,8 +38,14 @@ export async function GET(request: NextRequest) {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        phone: user.phone,
+        address: user.address,
         company: user.company,
+        customerType: user.customerType,
+        taxId: user.contactPerson, // Return taxId from contactPerson field
         role: user.role,
+        billingAddress: user.billingAddress, // Include billing address
+        notificationPreferences: user.notificationPreferences || defaultNotificationPreferences,
         created_at: user.created_at,
         updated_at: user.updated_at,
         addresses: addresses

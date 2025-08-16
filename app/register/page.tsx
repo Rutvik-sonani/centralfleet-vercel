@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+
 import { Truck, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -22,8 +22,7 @@ export default function RegisterPage() {
     email: "",
     company: "",
     password: "",
-    confirmPassword: "",
-    role: "customer"
+    confirmPassword: ""
   })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -92,8 +91,7 @@ export default function RegisterPage() {
           lastName: formData.lastName.trim(),
           email: formData.email.trim().toLowerCase(),
           company: formData.company.trim(),
-          password: formData.password,
-          role: formData.role
+          password: formData.password
         }),
       })
 
@@ -238,20 +236,7 @@ export default function RegisterPage() {
                 />
               </div>
 
-              <div>
-                <Label htmlFor="role" className="text-sm font-medium text-gray-700">
-                  Account Type
-                </Label>
-                <Select value={formData.role} onValueChange={(value) => handleInputChange("role", value)} disabled={isLoading}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Select account type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="customer">Customer</SelectItem>
-                    <SelectItem value="admin">Admin</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+
 
               <div>
                 <Label htmlFor="password" className="text-sm font-medium text-gray-700">

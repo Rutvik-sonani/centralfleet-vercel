@@ -107,6 +107,23 @@ export async function PATCH(
     })
   } catch (error) {
     console.error('Update quote error:', error)
+    
+    // Handle specific Prisma transaction errors
+    if (error.code === 'P2028') {
+      return NextResponse.json(
+        { error: 'Database transaction failed. Please try again.' },
+        { status: 503 }
+      )
+    }
+    
+    // Handle other Prisma errors
+    if (error.code && error.code.startsWith('P')) {
+      return NextResponse.json(
+        { error: 'Database operation failed. Please try again.' },
+        { status: 503 }
+      )
+    }
+    
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

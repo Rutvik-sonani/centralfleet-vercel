@@ -21,10 +21,6 @@ import {
   MessageCircle,
   Download,
   Package,
-  Paperclip,
-  Upload,
-  ImageIcon,
-  FileText,
   Phone,
   Mail,
 } from "lucide-react"
@@ -211,6 +207,23 @@ const getStatusColor = (status: string) => {
   }
 }
 
+const getCustomStatusLabel = (status: string, hasQuote: boolean) => {
+  if (status === "quote_requested" || (status === "quote_sent" && !hasQuote)) {
+    return "Requested"
+  }
+  
+  switch (status) {
+    case "quote_sent":
+      return "Ready"
+    case "quote_accepted":
+      return "Accepted"
+    case "quote_rejected":
+      return "Rejected"
+    default:
+      return "Requested"
+  }
+}
+
 export default function QuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
@@ -369,7 +382,7 @@ export default function QuoteDetailsPage() {
       doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
       doc.text(`Issue Date: ${new Date().toLocaleDateString()}`, 20, y + 15);
-      doc.text(`Status: ${quote.statusLabel}`, 20, y + 20);
+      doc.text(`Status: ${getCustomStatusLabel(quote.status, !!quote.pricing)}`, 20, y + 20);
       
       if (quote.pricing?.validUntil) {
         doc.text(`Valid Until: ${quote.pricing.validUntil}`, 120, y + 15);
@@ -600,7 +613,7 @@ export default function QuoteDetailsPage() {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
-                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{quote.statusLabel}</Badge>
+                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{getCustomStatusLabel(quote.status, !!quote.pricing)}</Badge>
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 {quote.vehicles.length === 1
@@ -837,50 +850,7 @@ export default function QuoteDetailsPage() {
               </CardContent>
             </Card>
 
-            {/* Attachments */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Paperclip className="h-5 w-5 mr-2" />
-                  Attachments
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {[
-                    { name: "Vehicle_Registration.pdf", type: "pdf", size: "2.4 MB" },
-                    { name: "Insurance_Certificate.pdf", type: "pdf", size: "1.8 MB" },
-                    { name: "Vehicle_Photos.jpg", type: "image", size: "3.2 MB" },
-                  ].map((file, index) => (
-                    <div key={index} className="flex items-center justify-between py-3 px-4 bg-gray-50 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        {file.type === "pdf" ? (
-                          <FileText className="h-5 w-5 text-red-500" />
-                        ) : (
-                          <ImageIcon className="h-5 w-5 text-blue-500" />
-                        )}
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">{file.name}</p>
-                          <p className="text-xs text-gray-500">{file.size}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm">
-                          <Download className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="w-full mt-4 bg-transparent">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Upload Additional Documents
-                </Button>
-              </CardContent>
-            </Card>
+
           </div>
 
           {/* Right Column - Actions & Info */}
@@ -1024,7 +994,7 @@ export default function QuoteDetailsPage() {
             {quote.status === "quote_accepted" && (
               <Card>
                 <CardContent className="pt-6">
-                  <Button onClick={() => router.push("/orders")} className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Button onClick={() => router.push(`/orders?quote=${quoteId}`)} className="w-full bg-blue-600 hover:bg-blue-700">
                     <Eye className="h-4 w-4 mr-2" />
                     View Generated Orders
                   </Button>

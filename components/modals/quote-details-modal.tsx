@@ -14,10 +14,6 @@ import {
   MessageCircle,
   Download,
   Package,
-  Paperclip,
-  Upload,
-  ImageIcon,
-  FileText,
 } from "lucide-react"
 
 interface Quote {
@@ -321,44 +317,7 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
               </div>
             </div>
 
-            {/* Attachments Section */}
-            <div className="bg-white border rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-900 mb-3 flex items-center">
-                <Paperclip className="h-4 w-4 mr-2" />
-                Attachments
-              </h3>
-              <div className="grid grid-cols-1 gap-2 max-h-32 overflow-y-auto">
-                {[
-                  { name: "Vehicle_Registration.pdf", type: "pdf", size: "2.4 MB" },
-                  { name: "Insurance_Certificate.pdf", type: "pdf", size: "1.8 MB" },
-                  { name: "Vehicle_Photos.jpg", type: "image", size: "3.2 MB" },
-                ].map((file, index) => (
-                  <div key={index} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded text-sm">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      {file.type === "pdf" ? (
-                        <FileText className="h-4 w-4 text-red-500 flex-shrink-0" />
-                      ) : (
-                        <ImageIcon className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                      )}
-                      <span className="text-gray-900 truncate">{file.name}</span>
-                      <span className="text-gray-500 text-xs">({file.size})</span>
-                    </div>
-                    <div className="flex gap-1 ml-2">
-                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                        <Eye className="h-3 w-3" />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                        <Download className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Button variant="outline" size="sm" className="w-full mt-3 h-8 text-xs bg-transparent">
-                <Upload className="h-3 w-3 mr-2" />
-                Upload Document
-              </Button>
-            </div>
+
           </div>
 
           {/* Right Column */}

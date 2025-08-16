@@ -23,7 +23,7 @@ export async function PUT(
       )
     }
 
-    const { name, address, isMain, placeDetails } = await request.json()
+    const { name, address, isMain, contactPerson, contactPhone, placeDetails } = await request.json()
 
     // Validate required fields
     if (!name || !address) {
@@ -71,6 +71,8 @@ export async function PUT(
         name,
         address,
         isMain,
+        contactPerson: contactPerson || null,
+        contactPhone: contactPhone || null,
         placeDetails: placeDetails || null
       }
     })
@@ -83,6 +85,8 @@ export async function PUT(
         name: updatedAddress.name,
         address: updatedAddress.address,
         isMain: updatedAddress.isMain,
+        contactPerson: updatedAddress.contactPerson,
+        contactPhone: updatedAddress.contactPhone,
         placeDetails: updatedAddress.placeDetails
       }
     })

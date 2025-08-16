@@ -1,13 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllOrders, getOrderStats, bulkUpdateOrderStatus } from '@/lib/admin/orders'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { searchParams } = new URL(request.url)
     
     // Check if requesting stats
     if (searchParams.get('stats') === 'true') {
-      const stats = await getOrderStats()
+      const stats = await getOrderStats({
+        quote_id: searchParams.get('quote') || undefined,
+        status: searchParams.get('status') || undefined,
+        search: searchParams.get('search') || undefined,
+        user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined
+      })
       return NextResponse.json({
         success: true,
         stats
@@ -18,6 +28,7 @@ export async function GET(request: NextRequest) {
     const filters = {
       status: searchParams.get('status') || undefined,
       user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined,
+      quote_id: searchParams.get('quote') || undefined,
       search: searchParams.get('search') || undefined,
       sort_by: (searchParams.get('sort_by') as any) || 'created_at',
       sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc',
@@ -51,6 +62,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     const { action, order_ids, status } = data

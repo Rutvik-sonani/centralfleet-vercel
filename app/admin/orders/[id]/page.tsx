@@ -17,6 +17,7 @@ import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import RouteMap from "@/components/ui/route-map"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import { useToast } from "@/hooks/use-toast"
+import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
 import {
   ArrowLeft,
   MapPin,
@@ -40,6 +41,8 @@ import {
   Mail,
   X,
   Share2,
+  CreditCard,
+  Loader,
 } from "lucide-react"
 
 // Enhanced interface that combines existing backend structure with new UI features
@@ -85,6 +88,9 @@ interface AdminOrder {
   special_instructions?: string
   admin_notes?: string
   
+  // Dispatch information
+  dispatch_instructions?: string
+  
   created_at: string
   updated_at: string
   
@@ -102,6 +108,26 @@ interface AdminOrder {
     total_price?: number
   }
   vehicles?: any[]
+  invoices?: Array<{
+    id: number
+    invoiceId: string
+    orderId: number
+    userId: number
+    status: string
+    issueDate: string
+    dueDate: string
+    paidDate?: string
+    subtotal: string
+    taxRate: string
+    taxAmount: string
+    totalAmount: string
+    paymentMethod?: string
+    paymentReference?: string
+    terms?: string
+    notes?: string
+    createdAt: string
+    updatedAt: string
+  }>
 }
 
 // Enhanced Order interface for new UI features
@@ -187,6 +213,26 @@ interface EnhancedOrder {
     paymentMethod?: string
     paymentNotes?: string
   }
+  invoices?: Array<{
+    id: number
+    invoiceId: string
+    orderId: number
+    userId: number
+    status: string
+    issueDate: string
+    dueDate: string
+    paidDate?: string
+    subtotal: string
+    taxRate: string
+    taxAmount: string
+    totalAmount: string
+    paymentMethod?: string
+    paymentReference?: string
+    terms?: string
+    notes?: string
+    createdAt: string
+    updatedAt: string
+  }>
   timeline?: Array<{
     step: string
     completed: boolean
@@ -251,17 +297,7 @@ const convertTo24Hour = (time12h: string): string => {
 
 // Helper function to extract time from datetime
 const extractTimeFrom = (datetime: string | Date | null): string | null => {
-  if (!datetime) return null
-  
-  const date = new Date(datetime)
-  if (isNaN(date.getTime())) return null
-  
-  const hours = date.getHours()
-  const minutes = date.getMinutes()
-  const ampm = hours >= 12 ? 'PM' : 'AM'
-  const displayHours = hours % 12 || 12
-  
-  return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`
+  return formatTime(datetime)
 }
 
 // Helper function to convert AdminOrder to EnhancedOrder
@@ -285,22 +321,22 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       { 
         step: "Order Received", 
         completed: true, 
-        date: createdAt ? new Date(createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
-        time: createdAt ? new Date(createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        date: createdAt ? formatTimelineDate(createdAt) : null,
+        time: createdAt ? formatTimelineTime(createdAt) : null,
         current: status === 'pending'
       },
       { 
         step: "Dispatched", 
         completed: ['confirmed', 'in_transit', 'delivered'].includes(status), 
-        date: ['confirmed', 'in_transit', 'delivered'].includes(status) ? new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : null,
-        time: ['confirmed', 'in_transit', 'delivered'].includes(status) ? new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null,
+        date: ['confirmed', 'in_transit', 'delivered'].includes(status) ? formatTimelineDate(new Date()) : null,
+        time: ['confirmed', 'in_transit', 'delivered'].includes(status) ? formatTimelineTime(new Date()) : null,
         current: false  // Dispatched is never current - once dispatched, move to awaiting pickup
       },
       { 
         step: "Awaiting Pickup", 
         completed: ['in_transit', 'delivered'].includes(status), 
         date: (actualPickupDate || pickupDate)
-          ? new Date(actualPickupDate || pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+          ? formatTimelineDate(actualPickupDate || pickupDate)
           : null,
         time: actualPickupTime || null,
         current: status === 'confirmed'  // Current when order is dispatched/confirmed and awaiting pickup
@@ -310,8 +346,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         completed: ['delivered'].includes(status), 
         date: ['in_transit', 'delivered'].includes(status)
           ? (actualPickupDate || pickupDate)
-              ? `Picked up ${new Date(actualPickupDate || pickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`
-              : `Est. delivery ${deliveryDate ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD'}`
+              ? `Picked up ${formatTimelineDate(actualPickupDate || pickupDate)}`
+              : `Est. delivery ${deliveryDate ? formatTimelineDate(deliveryDate) : 'TBD'}`
           : null,
         time: actualPickupTime || null,
         current: status === 'in_transit'
@@ -321,14 +357,14 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         completed: status === 'delivered', 
         date: status === 'delivered' 
           ? (actualDeliveryDate 
-              ? new Date(actualDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+              ? formatTimelineDate(actualDeliveryDate)
               : deliveryDate 
-                ? new Date(deliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+                ? formatTimelineDate(deliveryDate)
                 : 'TBD')
           : null,
         time: status === 'delivered' 
           ? (actualDeliveryTime 
-              || (deliveryDate ? new Date(deliveryDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }) : null))
+              || (deliveryDate ? formatTimelineTime(deliveryDate) : null))
           : null,
         current: false  // Delivered is final state - never current, only completed
       }
@@ -454,6 +490,20 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
       carrierQuotes: adminOrder.quote.carrierQuotes
     } : undefined,
+    invoice: adminOrder.invoices && adminOrder.invoices.length > 0 ? {
+      id: adminOrder.invoices[0].id.toString(),
+      number: adminOrder.invoices[0].invoiceId,
+      paymentStatus: adminOrder.invoices[0].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
+      invoiceStatus: adminOrder.invoices[0].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
+      amountDue: parseFloat(adminOrder.invoices[0].totalAmount) || 0,
+      amountPaid: adminOrder.invoices[0].paidDate ? parseFloat(adminOrder.invoices[0].totalAmount) || 0 : undefined,
+      dueDate: adminOrder.invoices[0].dueDate ? new Date(adminOrder.invoices[0].dueDate).toISOString().split('T')[0] : '',
+      sentDate: adminOrder.invoices[0].issueDate ? new Date(adminOrder.invoices[0].issueDate).toISOString().split('T')[0] : undefined,
+      paidDate: adminOrder.invoices[0].paidDate ? new Date(adminOrder.invoices[0].paidDate).toISOString().split('T')[0] : undefined,
+      paymentMethod: adminOrder.invoices[0].paymentMethod || undefined,
+      paymentNotes: undefined
+    } : undefined,
+    invoices: adminOrder.invoices || [],
     internalNotes: adminOrder.internalNotes || [],
   }
 }
@@ -570,6 +620,8 @@ export default function AdminOrderDetailsPage() {
   const [deliveryDate, setDeliveryDate] = useState("")
   const [deliveryTime, setDeliveryTime] = useState("")
   const [deliveryNotes, setDeliveryNotes] = useState("")
+  const [isConfirmingDelivery, setIsConfirmingDelivery] = useState(false)
+  const [isConfirmingPickup, setIsConfirmingPickup] = useState(false)
 
   // Communication modal states
   const [showSendUpdateModal, setShowSendUpdateModal] = useState(false)
@@ -891,6 +943,7 @@ export default function AdminOrderDetailsPage() {
             carrier_contact: dispatchData.carrier.contactPerson,
             carrier_phone: dispatchData.carrier.contactPhone,
             carrier_email: dispatchData.carrier.contactEmail
+
           }
         })
       })
@@ -900,7 +953,7 @@ export default function AdminOrderDetailsPage() {
         throw new Error(carrierResult.error || 'Failed to update carrier information')
       }
 
-      // Then, update order status to confirmed (dispatched) with tracking data
+      // Then, update order status to confirmed (dispatched) with tracking data and dispatch instructions
       const statusResponse = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -910,7 +963,8 @@ export default function AdminOrderDetailsPage() {
           tracking_data: {
             estimated_pickup_date: dispatchData.pickupDate,
             estimated_delivery_date: dispatchData.deliveryDate
-          }
+          },
+          dispatch_instructions: dispatchData.instructions
         })
       })
 
@@ -945,39 +999,65 @@ export default function AdminOrderDetailsPage() {
   const handleConfirmPickup = async () => {
     if (!order) return
 
-    // Combine date and time into a single datetime (treat as local time)
-    const combinedDateTime = pickupDate && pickupTime 
-      ? `${pickupDate}T${pickupTime}:00` 
-      : pickupDate
+    setIsConfirmingPickup(true)
+    
+    try {
+      // Combine date and time into a single datetime (treat as local time)
+      const combinedDateTime = pickupDate && pickupTime 
+        ? `${pickupDate}T${pickupTime}:00` 
+        : pickupDate
 
-    await handleStatusUpdate('in_transit', {
-      tracking_data: {
-        actual_pickup_date: combinedDateTime,
-        admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
-      }
-    })
+      await handleStatusUpdate('in_transit', {
+        tracking_data: {
+          actual_pickup_date: combinedDateTime,
+          admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
+        }
+      })
 
-    setShowPickupModal(false)
-    setShowPickupSuccess(true)
+      setShowPickupModal(false)
+      setShowPickupSuccess(true)
+    } catch (error) {
+      console.error('Failed to confirm pickup:', error)
+      toast({
+        title: "Error",
+        description: "Failed to confirm pickup. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsConfirmingPickup(false)
+    }
   }
 
   const handleConfirmDelivery = async () => {
     if (!order) return
 
-    // Combine date and time into a single datetime
-    const combinedDateTime = deliveryDate && deliveryTime 
-      ? `${deliveryDate}T${convertTo24Hour(deliveryTime)}:00` 
-      : deliveryDate
+    setIsConfirmingDelivery(true)
+    
+    try {
+      // Combine date and time into a single datetime
+      const combinedDateTime = deliveryDate && deliveryTime 
+        ? `${deliveryDate}T${convertTo24Hour(deliveryTime)}:00` 
+        : deliveryDate
 
-    await handleStatusUpdate('delivered', {
-      tracking_data: {
-        actual_delivery_date: combinedDateTime,
-        admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
-      }
-    })
+      await handleStatusUpdate('delivered', {
+        tracking_data: {
+          actual_delivery_date: combinedDateTime,
+          admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
+        }
+      })
 
-    setShowDeliveryModal(false)
-    setShowDeliverySuccess(true)
+      setShowDeliveryModal(false)
+      setShowDeliverySuccess(true)
+    } catch (error) {
+      console.error('Failed to confirm delivery:', error)
+      toast({
+        title: "Error",
+        description: "Failed to confirm delivery. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsConfirmingDelivery(false)
+    }
   }
 
   const handleSendUpdate = () => {
@@ -1233,6 +1313,9 @@ export default function AdminOrderDetailsPage() {
                                 {step.date}
                                 {step.time && ` at ${step.time}`}
                               </p>
+                            )}
+                            {step.step === "Dispatched" && adminOrder?.dispatchInstructions && (
+                              <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatchInstructions}</p>
                             )}
                             {step.notes && <p className="text-xs text-gray-600 mt-1">{step.notes}</p>}
                           </div>
@@ -1631,6 +1714,14 @@ export default function AdminOrderDetailsPage() {
                             <Mail className="h-4 w-4" />
                           </Button>
                         </div>
+                        {adminOrder?.dispatch_instructions && (
+                          <div className="col-span-full">
+                            <p className="text-sm font-medium text-gray-500">Dispatch Instructions</p>
+                            <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                              <p className="text-sm text-blue-900 whitespace-pre-wrap">{adminOrder.dispatch_instructions}</p>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -1812,117 +1903,54 @@ export default function AdminOrderDetailsPage() {
                 </Card>
 
                 {/* Customer Information */}
-                <Card className="group">
+                <Card>
                   <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center text-lg">
-                        <User className="h-5 w-5 mr-2" />
-                        Customer Information
-                      </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => startEditing("customer")}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
-                      >
-                        <Edit className="h-4 w-4 text-gray-400" />
-                      </Button>
-                    </div>
+                    <CardTitle className="flex items-center text-lg">
+                      <User className="h-5 w-5 mr-2" />
+                      Customer Information
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
                       <div>
                         <p className="text-sm font-medium text-gray-500">Company</p>
-                        {editingSection === "customer" ? (
-                          <Input
-                            value={editValues.name || ""}
-                            onChange={(e) => setEditValues({ ...editValues, name: e.target.value })}
-                            onKeyDown={handleKeyDown}
-                            placeholder="Company name"
-                            autoFocus
-                          />
-                        ) : (
-                          <p className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer">
-                            {order.customer.name}
-                          </p>
-                        )}
+                        <p className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer">
+                          {order.customer.name}
+                        </p>
                       </div>
                       <div>
                         <p className="text-sm font-medium text-gray-500">Contact Person</p>
-                        {editingSection === "customer" ? (
-                          <Input
-                            value={editValues.contact || ""}
-                            onChange={(e) => setEditValues({ ...editValues, contact: e.target.value })}
-                            onKeyDown={handleKeyDown}
-                            placeholder="Contact person"
-                          />
-                        ) : (
-                          <p className="text-sm text-gray-900">{order.customer.contact}</p>
-                        )}
+                        <p className="text-sm text-gray-900">{order.customer.contact}</p>
                       </div>
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
                           <p className="text-sm font-medium text-gray-500">Phone</p>
-                          {editingSection === "customer" ? (
-                            <Input
-                              value={editValues.phone || ""}
-                              onChange={(e) => setEditValues({ ...editValues, phone: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Phone number"
-                            />
-                          ) : (
-                            <p className="text-sm text-gray-900">{order.customer.phone}</p>
-                          )}
+                          <p className="text-sm text-gray-900">{order.customer.phone}</p>
                         </div>
-                        {editingSection !== "customer" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => (window.location.href = `tel:${order.customer.phone}`)}
-                            className="text-blue-600 hover:text-blue-800"
-                          >
-                            <Phone className="h-4 w-4" />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => (window.location.href = `tel:${order.customer.phone}`)}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          <Phone className="h-4 w-4" />
+                        </Button>
                       </div>
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
                           <p className="text-sm font-medium text-gray-500">Email</p>
-                          {editingSection === "customer" ? (
-                            <Input
-                              value={editValues.email || ""}
-                              onChange={(e) => setEditValues({ ...editValues, email: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Email address"
-                              type="email"
-                            />
-                          ) : (
-                            <p className="text-sm text-gray-900">{order.customer.email}</p>
-                          )}
+                          <p className="text-sm text-gray-900">{order.customer.email}</p>
                         </div>
-                        {editingSection !== "customer" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => (window.location.href = `mailto:${order.customer.email}`)}
-                            className="text-blue-600 hover:text-blue-800"
-                          >
-                            <Mail className="h-4 w-4" />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => (window.location.href = `mailto:${order.customer.email}`)}
+                          className="text-blue-600 hover:text-blue-800"
+                        >
+                          <Mail className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
-
-                    {editingSection === "customer" && (
-                      <div className="flex gap-2 mt-4 pt-4 border-t">
-                        <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
-                          Save
-                        </Button>
-                        <Button onClick={cancelEditing} size="sm" variant="outline">
-                          Cancel
-                        </Button>
-                      </div>
-                    )}
                   </CardContent>
                 </Card>
 
@@ -1959,6 +1987,28 @@ export default function AdminOrderDetailsPage() {
                           Contact Carrier
                         </Button>
                       )}
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={() => {
+                          // Check if we have invoice data from the admin order
+                          if (adminOrder?.invoices && adminOrder.invoices.length > 0) {
+                            router.push(`/admin/invoices/${adminOrder.invoices[0].invoiceId}`)
+                          } else if (order.invoice?.id) {
+                            // Fallback to enhanced order invoice data
+                            router.push(`/admin/invoices/${order.invoice.id}`)
+                          } else {
+                            toast({
+                              title: "No Invoice",
+                              description: "No invoice found for this order",
+                              variant: "destructive",
+                            })
+                          }
+                        }}
+                      >
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        View Invoice
+                      </Button>
                       <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
@@ -2110,9 +2160,17 @@ export default function AdminOrderDetailsPage() {
                   <Button variant="outline" onClick={() => setShowPickupModal(false)}>
                     Cancel
                   </Button>
-                  <Button onClick={handleConfirmPickup} className="bg-green-600 hover:bg-green-700">
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Confirm Pickup
+                  <Button 
+                    onClick={handleConfirmPickup} 
+                    className="bg-green-600 hover:bg-green-700"
+                    disabled={isConfirmingPickup}
+                  >
+                    {isConfirmingPickup ? (
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                    )}
+                    {isConfirmingPickup ? "Confirming..." : "Confirm Pickup"}
                   </Button>
                 </div>
               </div>
@@ -2158,9 +2216,17 @@ export default function AdminOrderDetailsPage() {
                   <Button variant="outline" onClick={() => setShowDeliveryModal(false)}>
                     Cancel
                   </Button>
-                  <Button onClick={handleConfirmDelivery} className="bg-green-600 hover:bg-green-700">
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Confirm Delivery
+                  <Button 
+                    onClick={handleConfirmDelivery} 
+                    className="bg-green-600 hover:bg-green-700"
+                    disabled={isConfirmingDelivery}
+                  >
+                    {isConfirmingDelivery ? (
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                    )}
+                    {isConfirmingDelivery ? "Confirming..." : "Confirm Delivery"}
                   </Button>
                 </div>
               </div>

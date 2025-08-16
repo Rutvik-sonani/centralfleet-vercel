@@ -262,6 +262,7 @@ export async function getOrdersByUserId(
     limit?: number
     offset?: number
     search?: string
+    quote_id?: string
   }
 ): Promise<{ orders: Order[]; total: number }> {
   try {
@@ -271,6 +272,12 @@ export async function getOrdersByUserId(
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
+    }
+    
+    if (options?.quote_id) {
+      whereClause.quote = {
+        quoteId: options.quote_id
+      }
     }
     
     // Add search functionality
@@ -348,7 +355,8 @@ export async function getOrderById(id: number): Promise<Order | null> {
           }
         },
         vehicle: true, // Include the specific vehicle for this order
-        user: true
+        user: true,
+        invoices: true // Include the invoices for this order
       }
     })
     
@@ -401,7 +409,8 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
           }
         },
         vehicle: true, // Include the specific vehicle for this order
-        user: true
+        user: true,
+        invoices: true // Include the invoices for this order
       }
     })
     
@@ -541,8 +550,40 @@ export async function updateOrderStatus(
   }
 }
 
-export async function getOrderSummary(userId: number) {
+export async function getOrderSummary(userId: number, filters?: {
+  quote_id?: string
+  status?: string
+  search?: string
+}) {
   try {
+    // Build where clause for filtering
+    const whereClause: Prisma.OrderWhereInput = { userId }
+    
+    if (filters?.quote_id) {
+      whereClause.quote = {
+        quoteId: filters.quote_id
+      }
+    }
+    
+    if (filters?.status && filters.status !== 'all') {
+      whereClause.status = filters.status.toUpperCase() as any
+    }
+    
+    // Add search functionality
+    if (filters?.search) {
+      whereClause.OR = [
+        { orderId: { contains: filters.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: filters.search, mode: 'insensitive' } },
+        { carrierName: { contains: filters.search, mode: 'insensitive' } },
+        { quote: { vehicles: { some: { vin: { contains: filters.search, mode: 'insensitive' } } } } },
+        { quote: { vehicles: { some: { make: { contains: filters.search, mode: 'insensitive' } } } } },
+        { quote: { vehicles: { some: { model: { contains: filters.search, mode: 'insensitive' } } } } },
+        { vehicle: { vin: { contains: filters.search, mode: 'insensitive' } } },
+        { vehicle: { make: { contains: filters.search, mode: 'insensitive' } } },
+        { vehicle: { model: { contains: filters.search, mode: 'insensitive' } } }
+      ]
+    }
+
     const [
       totalOrders,
       pendingOrders,
@@ -550,13 +591,13 @@ export async function getOrderSummary(userId: number) {
       deliveredOrders,
       ordersThisMonth
     ] = await Promise.all([
-      prisma.order.count({ where: { userId } }),
-      prisma.order.count({ where: { userId, status: 'PENDING' } }),
-      prisma.order.count({ where: { userId, status: 'IN_TRANSIT' } }),
-      prisma.order.count({ where: { userId, status: 'DELIVERED' } }),
+      prisma.order.count({ where: whereClause }),
+      prisma.order.count({ where: { ...whereClause, status: 'PENDING' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'IN_TRANSIT' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'DELIVERED' } }),
       prisma.order.count({
         where: {
-          userId,
+          ...whereClause,
           createdAt: {
             gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
           }
@@ -607,6 +648,11 @@ function transformOrder(order: any): Order {
     quote: order.quote ? {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
+    } : undefined,
+    invoice: order.invoices && order.invoices.length > 0 ? {
+      id: order.invoices[0].id,
+      invoiceNumber: order.invoices[0].invoiceId,
+      status: order.invoices[0].status
     } : undefined
   }
 }
