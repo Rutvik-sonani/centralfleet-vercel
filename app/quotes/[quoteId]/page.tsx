@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getQuote, transformQuoteForUI, acceptQuote, rejectQuote } from "@/lib/api/quotes"
@@ -586,10 +587,13 @@ export default function QuoteDetailsPage() {
           <div className="text-center py-12">
             <h1 className="text-2xl font-bold text-gray-900 mb-4">Quote Not Found</h1>
             <p className="text-gray-600 mb-6">The quote you're looking for doesn't exist or has been removed.</p>
-            <Button onClick={handleBack} variant="outline">
+            <Link
+              href="/quotes"
+              className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+            >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Quotes
-            </Button>
+            </Link>
           </div>
         </div>
       </DashboardLayout>
@@ -626,10 +630,13 @@ export default function QuoteDetailsPage() {
               </p>
             </div>
             <div className="flex gap-3">
-              <Button onClick={handleBack} variant="outline">
+              <Link
+                href="/quotes"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
-              </Button>
+              </Link>
               <Button 
                 variant="outline" 
                 onClick={handleDownloadPDF}
@@ -994,10 +1001,13 @@ export default function QuoteDetailsPage() {
             {quote.status === "quote_accepted" && (
               <Card>
                 <CardContent className="pt-6">
-                  <Button onClick={() => router.push(`/orders?quote=${quoteId}`)} className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Link
+                    href={`/orders?quote=${quoteId}`}
+                    className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                  >
                     <Eye className="h-4 w-4 mr-2" />
                     View Generated Orders
-                  </Button>
+                  </Link>
                 </CardContent>
               </Card>
             )}
@@ -1005,13 +1015,13 @@ export default function QuoteDetailsPage() {
             {quote.status === "quote_rejected" && (
               <Card>
                 <CardContent className="pt-6">
-                  <Button
-                    onClick={() => router.push("/quote-request")}
-                    className="w-full bg-blue-600 hover:bg-blue-700"
+                  <Link
+                    href="/quote-request"
+                    className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
                   >
                     <Plus className="h-4 w-4 mr-2" />
                     Request New Quote
-                  </Button>
+                  </Link>
                 </CardContent>
               </Card>
             )}
