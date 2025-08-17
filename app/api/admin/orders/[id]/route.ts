@@ -151,6 +151,19 @@ export async function PATCH(
         )
       }
       
+      // Get the current order data for comparison
+      const currentOrder = await prisma.order.findUnique({
+        where: { id: orderId },
+        select: {
+          customerPrice: true,
+          carrierCost: true,
+          margin: true,
+          marginPercentage: true,
+          estimatedPickupDate: true,
+          estimatedDeliveryDate: true,
+        }
+      })
+
       // Update order with new data
       updatedOrder = await prisma.order.update({
         where: { id: orderId },
@@ -169,6 +182,57 @@ export async function PATCH(
           assignedCarrierQuote: true,
         }
       })
+
+      // Create automatic internal note for order summary updates
+      const changes = []
+      
+      if (orderData.customerPrice && currentOrder.customerPrice !== parseFloat(orderData.customerPrice)) {
+        changes.push(`Customer Price: $${currentOrder.customerPrice || 'N/A'} → $${orderData.customerPrice}`)
+      }
+      
+      if (orderData.carrierCost && currentOrder.carrierCost !== parseFloat(orderData.carrierCost)) {
+        changes.push(`Carrier Cost: $${currentOrder.carrierCost || 'N/A'} → $${orderData.carrierCost}`)
+      }
+      
+      if (orderData.margin && currentOrder.margin !== parseFloat(orderData.margin)) {
+        changes.push(`Margin: $${currentOrder.margin || 'N/A'} → $${orderData.margin}`)
+      }
+      
+      if (orderData.marginPercent && currentOrder.marginPercentage !== parseFloat(orderData.marginPercent)) {
+        changes.push(`Margin %: ${currentOrder.marginPercentage || 'N/A'}% → ${orderData.marginPercent}%`)
+      }
+      
+      if (orderData.pickupDate) {
+        const newPickupDate = new Date(orderData.pickupDate).toLocaleDateString()
+        const currentPickupDate = currentOrder.estimatedPickupDate ? new Date(currentOrder.estimatedPickupDate).toLocaleDateString() : 'N/A'
+        if (newPickupDate !== currentPickupDate) {
+          changes.push(`Pickup Date: ${currentPickupDate} → ${newPickupDate}`)
+        }
+      }
+      
+      if (orderData.deliveryDate) {
+        const newDeliveryDate = new Date(orderData.deliveryDate).toLocaleDateString()
+        const currentDeliveryDate = currentOrder.estimatedDeliveryDate ? new Date(currentOrder.estimatedDeliveryDate).toLocaleDateString() : 'N/A'
+        if (newDeliveryDate !== currentDeliveryDate) {
+          changes.push(`Delivery Date: ${currentDeliveryDate} → ${newDeliveryDate}`)
+        }
+      }
+
+      // Only create a note if there were actual changes
+      if (changes.length > 0) {
+        const noteContent = `Order summary updated:\n${changes.join('\n')}`
+        
+        await prisma.orderNote.create({
+          data: {
+            orderId,
+            content: noteContent,
+            type: 'SYSTEM_UPDATE',
+            authorId: author_id || null,
+            authorName: author_name || 'System',
+            isInternal: true
+          }
+        })
+      }
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },
