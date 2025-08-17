@@ -837,6 +837,31 @@ export default function AdminOrderDetailsPage() {
             condition: editValues.condition,
             transportType: editValues.transportType,
           }
+          // Make API call to persist vehicle changes to database
+          const vehicleResponse = await fetch(`/api/orders/${orderId}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              action: 'update_vehicle',
+              vehicleData: {
+                year: parseInt(editValues.year),
+                make: editValues.make,
+                model: editValues.model,
+                vin: editValues.vin,
+                condition: editValues.condition,
+                transportType: editValues.transportType,
+              }
+            })
+          })
+          if (!vehicleResponse.ok) {
+            throw new Error('Failed to update vehicle information')
+          }
+          const vehicleResult = await vehicleResponse.json()
+          if (!vehicleResult.success) {
+            throw new Error(vehicleResult.error || 'Failed to update vehicle information')
+          }
           break
         case "customer":
           updatedOrder.customer = {

@@ -585,6 +585,75 @@ export async function updateOrderStatus(
   }
 }
 
+export interface UpdateVehicleData {
+  year?: number
+  make?: string
+  model?: string
+  vin?: string
+  condition?: string
+  transportType?: string
+}
+
+export async function updateOrderVehicle(
+  id: number,
+  vehicleData: UpdateVehicleData
+): Promise<Order | null> {
+  try {
+    // Get the order to find the vehicle ID
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { vehicle: true }
+    })
+    
+    if (!order) {
+      throw new Error('Order not found')
+    }
+    
+    if (!order.vehicleId) {
+      throw new Error('Order has no associated vehicle')
+    }
+    
+    // Prepare update data for vehicle
+    const updateData: Prisma.QuoteVehicleUpdateInput = {}
+    
+    if (vehicleData.year !== undefined) {
+      updateData.year = vehicleData.year
+    }
+    
+    if (vehicleData.make !== undefined) {
+      updateData.make = vehicleData.make
+    }
+    
+    if (vehicleData.model !== undefined) {
+      updateData.model = vehicleData.model
+    }
+    
+    if (vehicleData.vin !== undefined) {
+      updateData.vin = vehicleData.vin
+    }
+    
+    if (vehicleData.condition !== undefined) {
+      updateData.condition = vehicleData.condition.toUpperCase() as any
+    }
+    
+    if (vehicleData.transportType !== undefined) {
+      updateData.transportType = vehicleData.transportType.toUpperCase() as any
+    }
+    
+    // Update the vehicle
+    await prisma.quoteVehicle.update({
+      where: { id: order.vehicleId },
+      data: updateData
+    })
+    
+    // Return the updated order with fresh vehicle data
+    return await getOrderById(id)
+  } catch (error) {
+    console.error('Error updating vehicle:', error)
+    return null
+  }
+}
+
 export async function getOrderSummary(userId: number, filters?: {
   quote_id?: string
   status?: string

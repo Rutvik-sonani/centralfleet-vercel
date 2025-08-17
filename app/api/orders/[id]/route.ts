@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrderById, getOrderByOrderId, updateOrderStatus, getOrderWithEnhancedDetails } from '@/lib/orders'
+import { getOrderById, getOrderByOrderId, updateOrderStatus, updateOrderVehicle, getOrderWithEnhancedDetails } from '@/lib/orders'
 
 export async function GET(
   request: NextRequest,
@@ -85,7 +85,16 @@ export async function PATCH(
       }
     }
     
-    const updatedOrder = await updateOrderStatus(numericId, data)
+    let updatedOrder
+    
+    // Handle different update actions
+    if (data.action === 'update_vehicle') {
+      // Update vehicle information
+      updatedOrder = await updateOrderVehicle(numericId, data.vehicleData)
+    } else {
+      // Default to updating order status and other fields
+      updatedOrder = await updateOrderStatus(numericId, data)
+    }
     
     if (!updatedOrder) {
       return NextResponse.json(
