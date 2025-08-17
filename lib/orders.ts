@@ -173,12 +173,45 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
           
           console.log(`DB: Creating order ${orderId} for vehicle ${vehicle.id} (${vehicle.year} ${vehicle.make} ${vehicle.model})`)
           
+          // Calculate pricing per vehicle
+          const totalPrice = quote.totalPrice ? Number(quote.totalPrice) : 0
+          const pricePerVehicle = quote.pricePerVehicle ? Number(quote.pricePerVehicle) : 
+            (totalPrice > 0 && quote.vehicles.length > 0 ? totalPrice / quote.vehicles.length : 0)
+          
+          // Find assigned carrier quote for this quote
+          const assignedCarrierQuote = await tx.carrierQuote.findFirst({
+            where: {
+              quoteId: quote.id,
+              assignedToQuote: true,
+              assignmentPriority: 1
+            }
+          })
+          
+          const carrierCost = assignedCarrierQuote ? Number(assignedCarrierQuote.carrierAmount) : null
+          const margin = (pricePerVehicle && carrierCost) ? pricePerVehicle - carrierCost : null
+          const marginPercentage = (pricePerVehicle && carrierCost && pricePerVehicle > 0) ? 
+            ((pricePerVehicle - carrierCost) / pricePerVehicle) * 100 : null
+
           return tx.order.create({
             data: {
               orderId,
               quoteId: quote.id,
               userId: userId,
-              vehicleId: vehicle.id
+              vehicleId: vehicle.id,
+              
+              // Preserve pricing from quote
+              customerPrice: pricePerVehicle,
+              pricePerVehicle: pricePerVehicle,
+              
+              // Carrier cost and relationship
+              carrierCost: carrierCost,
+              carrierId: assignedCarrierQuote?.carrierId,
+              assignedCarrierQuoteId: assignedCarrierQuote?.id,
+              carrierSelectionMethod: assignedCarrierQuote ? 'assigned' : 'pending',
+              
+              // Profitability
+              margin: margin,
+              marginPercentage: marginPercentage
             }
           })
         })

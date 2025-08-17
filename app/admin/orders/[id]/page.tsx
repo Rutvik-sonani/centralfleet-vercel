@@ -72,6 +72,10 @@ interface AdminOrder {
   
   // Pricing
   total_amount?: number
+  customerPrice?: number
+  carrierCost?: number
+  margin?: number
+  marginPercent?: number
   payment_status?: string
   
   // Addresses (from quote)
@@ -433,10 +437,10 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     status: statusInfo.status,
     statusLabel: statusInfo.label,
     priority: 'medium' as const,
-    customerPrice: parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
-    carrierCost: parseInt(adminOrder.quote?.carrierCost) || undefined,
-    margin: parseInt(adminOrder.quote?.margin) || undefined,
-    marginPercent: parseFloat(adminOrder.quote?.marginPercentage) || undefined,
+    customerPrice: adminOrder.customerPrice || parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
+    carrierCost: adminOrder.carrierCost || parseInt(adminOrder.quote?.carrierCost) || undefined,
+    margin: adminOrder.margin || parseInt(adminOrder.quote?.margin) || undefined,
+    marginPercent: adminOrder.marginPercent || parseFloat(adminOrder.quote?.marginPercentage) || undefined,
     requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
     deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,

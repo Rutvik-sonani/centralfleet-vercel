@@ -184,6 +184,21 @@ model Order {
   vehicleId               Int?        @map("vehicle_id") // Track which specific vehicle this order is for
   status                  OrderStatus @default(PENDING)
   
+  // Customer pricing (preserved from quote)
+  customerPrice           Decimal?    @map("customer_price") @db.Decimal(10, 2)
+  pricePerVehicle         Decimal?    @map("price_per_vehicle") @db.Decimal(10, 2)
+  
+  // Carrier cost and relationships
+  carrierCost             Decimal?    @map("carrier_cost") @db.Decimal(10, 2)
+  carrierCostPerVehicle   Decimal?    @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
+  carrierId               Int?        @map("carrier_id")
+  assignedCarrierQuoteId  Int?        @map("assigned_carrier_quote_id")
+  carrierSelectionMethod  String?     @map("carrier_selection_method") @db.VarChar(20) @default("system")
+  
+  // Profitability calculations
+  margin                  Decimal?    @map("margin") @db.Decimal(10, 2)
+  marginPercentage        Decimal?    @map("margin_percentage") @db.Decimal(5, 2)
+  
   // Carrier information
   carrierName             String?     @map("carrier_name") @db.VarChar(255)
   carrierContact          String?     @map("carrier_contact") @db.VarChar(100)
@@ -207,12 +222,15 @@ model Order {
   quote                   Quote       @relation(fields: [quoteId], references: [id])
   user                    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                 QuoteVehicle? @relation(fields: [vehicleId], references: [id])
+  assignedCarrierQuote    CarrierQuote? @relation(fields: [assignedCarrierQuoteId], references: [id])
   invoices                Invoice[]
   notes                   OrderNote[]
 
   @@index([quoteId])
   @@index([userId])
   @@index([vehicleId])
+  @@index([carrierId])
+  @@index([assignedCarrierQuoteId])
   @@index([status])
   @@map("orders")
 }
