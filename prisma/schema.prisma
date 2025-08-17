@@ -191,7 +191,7 @@ model Order {
   // Carrier cost and relationships
   carrierCost             Decimal?    @map("carrier_cost") @db.Decimal(10, 2)
   carrierCostPerVehicle   Decimal?    @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
-  carrierId               Int?        @map("carrier_id")
+  carrierId               String?     @map("carrier_id") @db.VarChar(20)
   assignedCarrierQuoteId  String?     @map("assigned_carrier_quote_id") @db.VarChar(30)
   carrierSelectionMethod  String?     @map("carrier_selection_method") @db.VarChar(20) @default("system")
   
@@ -222,6 +222,7 @@ model Order {
   quote                   Quote       @relation(fields: [quoteId], references: [id])
   user                    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                 QuoteVehicle? @relation(fields: [vehicleId], references: [id])
+  carrier                 Carrier?    @relation(fields: [carrierId], references: [id])
   assignedCarrierQuote    CarrierQuote? @relation(fields: [assignedCarrierQuoteId], references: [id])
   invoices                Invoice[]
   notes                   OrderNote[]
@@ -502,6 +503,7 @@ model Carrier {
   documents              CarrierDocument[]
   carrierRequests         CarrierQuoteRequest[]
   carrierQuotes           CarrierQuote[]
+  orders                  Order[]
 
   @@index([dotNumber])
   @@index([mcNumber])

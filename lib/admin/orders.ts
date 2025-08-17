@@ -241,16 +241,80 @@ export async function updateOrderCarrier(
     carrier_contact?: string
     carrier_phone?: string
     carrier_email?: string
+    carrier_id?: string
   }
 ): Promise<Order | null> {
   try {
+    // First get the order to find the associated quote
+    const currentOrder = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { quote: true }
+    })
+    
+    if (!currentOrder || !currentOrder.quote) {
+      console.error('Order or quote not found for carrier update')
+      return null
+    }
+    
+    let carrierId: string | null = null
+    let assignedCarrierQuoteId: string | null = null
+    
+    // Try to find the carrier and carrier quote to link properly
+    if (carrierData.carrier_id) {
+      // If carrier_id is provided, use it directly
+      carrierId = carrierData.carrier_id
+    } else {
+      // Try to find carrier by name
+      const carrier = await prisma.carrier.findFirst({
+        where: {
+          name: {
+            contains: carrierData.carrier_name,
+            mode: 'insensitive'
+          }
+        }
+      })
+      
+      if (carrier) {
+        carrierId = carrier.id
+      }
+    }
+    
+    // If we found a carrier, look for associated carrier quote
+    if (carrierId) {
+      const carrierQuote = await prisma.carrierQuote.findFirst({
+        where: {
+          quoteId: currentOrder.quoteId,
+          carrierId: carrierId,
+          status: 'RECEIVED'
+        }
+      })
+      
+      if (carrierQuote) {
+        assignedCarrierQuoteId = carrierQuote.id
+        
+        // Mark this carrier quote as assigned
+        await prisma.carrierQuote.update({
+          where: { id: carrierQuote.id },
+          data: {
+            assignedToQuote: true,
+            assignmentPriority: 1
+          }
+        })
+        
+        console.log(`✅ Linked order ${orderId} to carrier ${carrierId} via carrier quote ${carrierQuote.id}`)
+      }
+    }
+    
     const updatedOrder = await prisma.order.update({
       where: { id: orderId },
       data: {
         carrierName: carrierData.carrier_name,
         carrierContact: carrierData.carrier_contact,
         carrierPhone: carrierData.carrier_phone,
-        carrierEmail: carrierData.carrier_email
+        carrierEmail: carrierData.carrier_email,
+        carrierId: carrierId,
+        assignedCarrierQuoteId: assignedCarrierQuoteId,
+        carrierSelectionMethod: carrierId ? 'assigned' : 'manual'
       },
       include: {
         user: true,
@@ -259,7 +323,12 @@ export async function updateOrderCarrier(
             vehicles: true
           }
         },
-        invoices: true // Include the invoices for this order
+        invoices: true, // Include the invoices for this order
+        assignedCarrierQuote: {
+          include: {
+            carrier: true
+          }
+        }
       }
     })
     
