@@ -1,8 +1,9 @@
 "use client"
 
 import { useState, useEffect, useMemo, useCallback } from "react"
-import { format } from "date-fns"
+import { format, isValid } from "date-fns"
 import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -922,6 +923,8 @@ export default function AdminQuoteDetailsPage() {
           
           // Also refresh the carriers list to ensure UI updates
           carriersHook.refresh();
+
+          setRetryCount(prev => prev + 1);
           
           // Refresh sourcing metrics to update timeline
           await refreshSourcingMetrics();
@@ -977,6 +980,7 @@ export default function AdminQuoteDetailsPage() {
       // Update local state after successful API call using the updated quote from API response
       if (result.quote) {
         setQuote(result.quote)
+        setRetryCount(prev => prev + 1)
       } else {
         // Fallback: update local state manually
         const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, quote.carrierCost || 0)
@@ -1025,6 +1029,16 @@ export default function AdminQuoteDetailsPage() {
 
       // When customer price is set, always move to ready_for_review regardless of carrier cost
       const newStatus = "ready_for_review"
+
+      // customerPrice and validUnitil are required
+      if (!editQuoteData.customerPrice || !editQuoteData.validUntil) {
+        toast({
+          title: "Error",
+          description: "Customer price and valid until are required.",
+          variant: "destructive",
+        })
+        return
+      }
 
       // Prepare pricing data for API
       // Treat customerPrice as total price, calculate per-vehicle price
@@ -1716,6 +1730,8 @@ export default function AdminQuoteDetailsPage() {
         scheduleFollowUp: false
       })
 
+      setRetryCount(prev => prev + 1);
+
     } catch (error) {
       console.error('Error accepting quote:', error)
       toast({
@@ -1790,6 +1806,8 @@ export default function AdminQuoteDetailsPage() {
         notifyEmail: true,
         offerReQuote: false
       })
+
+      setRetryCount(prev => prev + 1);
 
     } catch (error) {
       console.error('Error declining quote:', error)
@@ -2102,7 +2120,7 @@ export default function AdminQuoteDetailsPage() {
         rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
         rejectionReason: apiQuote.rejection_reason,
         priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
-        specialRequirements: parseSpecialRequirements(apiQuote.special_instructions)
+        specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : []
       };
 
       console.log('Backend: Successfully transformed quote data');
@@ -2517,7 +2535,7 @@ export default function AdminQuoteDetailsPage() {
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
                 <div className="flex flex-col">
                   <span className="text-sm font-medium text-blue-900">
-                    {retryCount === 0 ? 'Loading quote data...' : `Retry attempt ${retryCount} in progress...`}
+                    {retryCount === 0 ? 'Loading quote data...' : `Loading quote data...`}
                   </span>
                   <span className="text-xs text-blue-700">
                     Connecting to database • Quote ID: {quoteId}
@@ -2597,10 +2615,13 @@ export default function AdminQuoteDetailsPage() {
                         <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                         Retry Connection
                       </Button>
-                      <Button onClick={handleBack} variant="outline">
+                      <Link
+                        href="/admin/quotes"
+                        className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+                      >
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Quotes
-                      </Button>
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -2624,10 +2645,13 @@ export default function AdminQuoteDetailsPage() {
                     <RefreshCw className="h-4 w-4 mr-2" />
                     Try Again
                   </Button>
-                  <Button onClick={handleBack} variant="outline">
+                  <Link
+                    href="/admin/quotes"
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+                  >
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Back to Quotes
-                  </Button>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -2674,13 +2698,13 @@ export default function AdminQuoteDetailsPage() {
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
                 <div className="flex items-center gap-1">
                   <User className="h-4 w-4" />
-                  <span
+                  <Link
+                    href={`/admin/customers/${quote.customer.id}`}
                     className="hover:text-blue-600 cursor-pointer"
-                    onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
                     title="Click to view customer details"
                   >
                     {quote.customer.name}
-                  </span>
+                  </Link>
                 </div>
                 <div className="flex items-center gap-1">
                   <Users className="h-4 w-4" />
@@ -2738,10 +2762,13 @@ export default function AdminQuoteDetailsPage() {
                 <RefreshCw className="h-4 w-4 mr-1" />
                 Refresh
               </Button>
-              <Button onClick={handleBack} variant="outline">
+              <Link
+                href="/admin/quotes"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
-              </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -3516,8 +3543,8 @@ export default function AdminQuoteDetailsPage() {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
+                      <div className="grid grid-cols-3 gap-4 text-sm">
+                        <div className="col-span-2">
                           <p className="font-medium text-gray-500">Carrier Cost</p>
                           <p className="text-gray-900 font-semibold">
                             {carrierCostHook.displayValues.carrierCost}
@@ -3527,11 +3554,6 @@ export default function AdminQuoteDetailsPage() {
                               </span>
                             )}
                           </p>
-                          {carrierCostHook.carrierCostData?.carrierCost && carrierCostHook.carrierCostData.carrierCost > 0 && (
-                            <p className="text-xs text-gray-500">
-                              {carrierCostHook.displayValues.statusMessage}
-                            </p>
-                          )}
                           {(!carrierCostHook.carrierCostData?.carrierCost || carrierCostHook.carrierCostData.carrierCost === 0) && (
                             <p className="text-xs text-orange-600 flex items-center gap-1 mt-1">
                               <AlertCircle className="h-3 w-3" />
@@ -3539,7 +3561,7 @@ export default function AdminQuoteDetailsPage() {
                             </p>
                           )}
                         </div>
-                        <div>
+                        <div className="col-span-1">
                           <p className="font-medium text-gray-500">Margin</p>
                           <p className="text-green-600 font-semibold">
                             {carrierCostHook.displayValues.margin}
@@ -3580,7 +3602,7 @@ export default function AdminQuoteDetailsPage() {
                         </div>
                       )}
 
-                      {quote.status === "sourcing_rates" && (
+                      {false && quote.status === "sourcing_rates" && (
                         <div className="pt-4 border-t">
                           <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
@@ -3595,7 +3617,7 @@ export default function AdminQuoteDetailsPage() {
                         </div>
                       )}
 
-                      {quote.status === "ready_for_review" && (
+                      {false && quote.status === "ready_for_review" && (
                         <div className="pt-4 border-t">
                           {quote.pricing?.totalPrice && (!quote.carrierCost || !quote.selectedCarrierQuoteId) ? (
                             // Manual Quote Warning
@@ -3654,13 +3676,13 @@ export default function AdminQuoteDetailsPage() {
                               </p>
                             )}
                           </div>
-                          <Button
-                            className="w-full bg-blue-600 hover:bg-blue-700"
-                            onClick={() => router.push(`/orders?quote=${quote.id}`)}
+                          <Link
+                            href={`/admin/orders?quote=${quote.id}`}
+                            className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
                           >
                             <Truck className="h-4 w-4 mr-2" />
                             {quote.vehicles.length > 1 ? "View Orders" : `View Order ${quote.orderId}`}
-                          </Button>
+                          </Link>
                         </div>
                       )}
 
@@ -3702,12 +3724,12 @@ export default function AdminQuoteDetailsPage() {
                   <CardContent className="space-y-4">
                     <div>
                       <p className="text-sm font-medium text-gray-500">Customer Name</p>
-                      <p
-                        className="text-lg font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
-                        onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                      <Link
+                        href={`/admin/customers/${quote.customer.id}`}
+                        className="text-lg font-semibold text-blue-600 hover:text-blue-800 cursor-pointer block"
                       >
                         {quote.customer.name}
-                      </p>
+                      </Link>
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
@@ -3728,14 +3750,12 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     </div>
                     <div className="pt-4 border-t border-gray-200">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full bg-transparent"
-                        onClick={() => router.push(`/admin/customers/${quote.customer.id}`)}
+                      <Link
+                        href={`/admin/customers/${quote.customer.id}`}
+                        className="inline-flex items-center justify-center w-full px-3 py-2 text-sm border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                       >
                         View Customer Profile
-                      </Button>
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>
@@ -4840,7 +4860,8 @@ export default function AdminQuoteDetailsPage() {
                         responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
                         adminId: adminId,
                         adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
-                      })
+                      });
+                      
                       
                       // Success toast
                       toast({
@@ -4862,6 +4883,8 @@ export default function AdminQuoteDetailsPage() {
                       if (carrierQuotesHook?.refresh) {
                         await carrierQuotesHook.refresh()
                       }
+
+                      setRetryCount(prev => prev + 1);
                     } catch (error) {
                       console.error('Failed to create manual quote:', error)
                       toast({
@@ -5591,13 +5614,13 @@ export default function AdminQuoteDetailsPage() {
                   <PopoverTrigger asChild>
                     <Button variant="outline" className="w-full justify-start text-left font-normal bg-transparent">
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {editQuoteData.validUntil ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
+                      {editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0 z-[60]" align="start">
                     <CalendarUIComponent
                       mode="single"
-                      selected={editQuoteData.validUntil}
+                      selected={editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? editQuoteData.validUntil : undefined}
                       onSelect={(date) => {
                         setEditQuoteData({ ...editQuoteData, validUntil: date })
                         setShowDatePicker(false)
@@ -5723,25 +5746,25 @@ export default function AdminQuoteDetailsPage() {
               <DialogTitle>Send Quote to Customer</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Send className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-sm font-medium text-gray-900 mb-1">Ready to send quote</h4>
-                  <p className="text-sm text-gray-600">
-                    This will send the quote to {quote?.customer?.name} at {quote?.customer?.email}.
-                  </p>
-                  {quote?.pricing?.totalPrice && (!quote?.carrierCost || !quote?.selectedCarrierQuoteId) && (
-                    <div className="mt-2 p-2 bg-orange-50 border border-orange-200 rounded text-xs text-orange-700">
-                      <strong>Note:</strong> This is a manual quote - carrier rates have not been sourced yet.
-                    </div>
-                  )}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h4 className="font-medium text-blue-900 mb-2">Quote Summary</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-blue-700">Customer:</span>
+                    <span className="text-blue-900 font-medium">{quote?.customer?.name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-blue-700">Quote Amount:</span>
+                    <span className="text-blue-900 font-medium">${quote?.pricing?.totalPrice?.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-blue-700">Valid Until:</span>
+                    <span className="text-blue-900 font-medium">{quote?.pricing?.validUntil}</span>
+                  </div>
                 </div>
               </div>
-              <p className="text-xs text-gray-500">
-                The customer will receive an email with the quote details and can accept or decline online.
-              </p>
+              <p className="text-sm text-gray-600">The quote will be sent to {quote?.customer?.contact?.email} and the status will be updated to "Awaiting Response".</p>
+              
               <div className="flex justify-end gap-3">
                 <Button variant="outline" onClick={() => setShowSendQuoteConfirmation(false)}>
                   Cancel
@@ -5752,6 +5775,7 @@ export default function AdminQuoteDetailsPage() {
                 </Button>
               </div>
             </div>
+            
           </DialogContent>
         </Dialog>
 

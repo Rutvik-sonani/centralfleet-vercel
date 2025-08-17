@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { UserPlus } from "lucide-react"
+import { UserPlus, Loader2 } from "lucide-react"
 
 interface Contact {
   id: string
@@ -12,7 +12,7 @@ interface Contact {
   role: string
   phone: string
   email: string
-  isPrimary?: boolean
+  isPrimary: boolean
 }
 
 interface AddContactModalProps {
@@ -28,25 +28,34 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
     phone: "",
     email: "",
   })
+  const [isSaving, setIsSaving] = useState(false)
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name || !form.email) {
       alert("Please fill in all required fields")
       return
     }
 
-    const newContact: Contact = {
-      id: Date.now().toString(),
-      name: form.name,
-      role: form.role || "Contact",
-      phone: form.phone,
-      email: form.email,
-      isPrimary: false,
-    }
+    setIsSaving(true)
+    
+    try {
+      const newContact: Contact = {
+        id: Date.now().toString(),
+        name: form.name,
+        role: form.role || "Contact",
+        phone: form.phone,
+        email: form.email,
+        isPrimary: false,
+      }
 
-    onSave(newContact)
-    setForm({ name: "", role: "", phone: "", email: "" })
-    onClose()
+      await onSave(newContact)
+      setForm({ name: "", role: "", phone: "", email: "" })
+      onClose()
+    } catch (error) {
+      console.error('Error saving contact:', error)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const handleCancel = () => {
@@ -114,11 +123,18 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
           </div>
 
           <div className="flex justify-end space-x-3 pt-4">
-            <Button variant="outline" onClick={handleCancel}>
+            <Button variant="outline" onClick={handleCancel} disabled={isSaving}>
               Cancel
             </Button>
-            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-              Add Contact
+            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700" disabled={isSaving}>
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                'Add Contact'
+              )}
             </Button>
           </div>
         </div>

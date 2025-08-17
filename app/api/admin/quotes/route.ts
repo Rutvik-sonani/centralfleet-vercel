@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllQuotes, getQuoteStats, bulkUpdateQuoteStatus, getAvailableVAs, bulkAssignVA } from '@/lib/admin/quotes'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { searchParams } = new URL(request.url)
     
@@ -96,6 +101,10 @@ async function getStatusCounts(): Promise<Record<string, number>> {
 }
 
 export async function PATCH(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     const { action, quote_ids, status, admin_notes, assigned_va } = data

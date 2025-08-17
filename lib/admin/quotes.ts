@@ -316,17 +316,13 @@ export async function updateQuoteStatus(
         }
       })
       
-      // If quote is accepted, create an order
+      // If quote is accepted, create orders for each vehicle
       if (status === 'accepted') {
-        const orderId = await generateOrderId()
+        // Import the proper order creation function
+        const { createOrdersForQuote } = await import('../orders')
         
-        await tx.order.create({
-          data: {
-            orderId,
-            quoteId: updatedQuote.id,
-            userId: updatedQuote.userId
-          }
-        })
+        // Create one order per vehicle
+        await createOrdersForQuote(updatedQuote.id, updatedQuote.userId)
       }
       
       return updatedQuote
@@ -574,15 +570,11 @@ export async function updateQuoteFull(
         })
         
         if (!existingOrder) {
-          const orderId = await generateOrderId()
+          // Import the proper order creation function
+          const { createOrdersForQuote } = await import('../orders')
           
-          await tx.order.create({
-            data: {
-              orderId,
-              quoteId: updatedQuote.id,
-              userId: updatedQuote.userId
-            }
-          })
+          // Create one order per vehicle
+          await createOrdersForQuote(updatedQuote.id, updatedQuote.userId)
         }
       }
       

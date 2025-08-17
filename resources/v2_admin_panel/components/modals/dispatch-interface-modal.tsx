@@ -200,6 +200,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const [availableCarriers, setAvailableCarriers] = useState<CarrierQuote[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isDispatching, setIsDispatching] = useState(false)
 
   // Load carrier quotes when modal opens
   useEffect(() => {
@@ -266,32 +267,40 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     }
   }, [selectedDispatchCarrier, order, availableCarriers])
 
-  const handleDispatch = () => {
+  const handleDispatch = async () => {
     if (!order || !selectedDispatchCarrier) return
 
     const selectedCarrier = availableCarriers.find((c) => c.id === selectedDispatchCarrier)
     if (!selectedCarrier) return
 
-    const dispatchData = {
-      carrier: {
-        id: selectedCarrier.id,
-        name: selectedCarrier.name,
-        rating: selectedCarrier.rating,
-        onTimeRate: selectedCarrier.onTimeRate,
-        dotNumber: selectedCarrier.dotNumber,
-        contactPhone: selectedCarrier.contactPhone,
-        contactEmail: selectedCarrier.contactEmail,
-        contactPerson: "Dispatch Team",
-      },
-      carrierCost: selectedCarrier.quote.price,
-      pickupDate: dispatchPickupDate,
-      deliveryDate: dispatchDeliveryDate,
-      instructions: dispatchInstructions,
-      dispatchedBy: order?.assignedVA || "System",
-      dispatchedAt: new Date().toISOString(),
-    }
+    setIsDispatching(true)
+    
+    try {
+      const dispatchData = {
+        carrier: {
+          id: selectedCarrier.id,
+          name: selectedCarrier.name,
+          rating: selectedCarrier.rating,
+          onTimeRate: selectedCarrier.onTimeRate,
+          dotNumber: selectedCarrier.dotNumber,
+          contactPhone: selectedCarrier.contactPhone,
+          contactEmail: selectedCarrier.contactEmail,
+          contactPerson: "Dispatch Team",
+        },
+        carrierCost: selectedCarrier.quote.price,
+        pickupDate: dispatchPickupDate,
+        deliveryDate: dispatchDeliveryDate,
+        instructions: dispatchInstructions,
+        dispatchedBy: order?.assignedVA || "System",
+        dispatchedAt: new Date().toISOString(),
+      }
 
-    onDispatch(dispatchData)
+      await onDispatch(dispatchData)
+    } catch (error) {
+      console.error('Error dispatching order:', error)
+    } finally {
+      setIsDispatching(false)
+    }
   }
 
   if (!isOpen || !order) return null
@@ -446,11 +455,15 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             </Button>
             <Button 
               onClick={handleDispatch} 
-              disabled={loading || error !== null || availableCarriers.length === 0}
+              disabled={loading || error !== null || availableCarriers.length === 0 || isDispatching}
               className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
             >
-              <Truck className="h-4 w-4 mr-2" />
-              Dispatch Order
+              {isDispatching ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Truck className="h-4 w-4 mr-2" />
+              )}
+              {isDispatching ? "Dispatching..." : "Dispatch Order"}
             </Button>
           </div>
         </div>

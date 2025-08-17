@@ -6,6 +6,7 @@ import { logStatusChange } from './order-notes'
 export interface AdminOrderFilters {
   status?: string
   user_id?: number
+  quote_id?: string
   date_range?: {
     start: string
     end: string
@@ -42,6 +43,12 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
     
     if (filters.user_id) {
       whereClause.userId = filters.user_id
+    }
+    
+    if (filters.quote_id) {
+      whereClause.quote = {
+        quoteId: filters.quote_id
+      }
     }
     
     if (filters.date_range) {
@@ -97,7 +104,8 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       },
       orderBy,
       take: filters.limit,
@@ -127,12 +135,47 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
   }
 }
 
-export async function getOrderStats(): Promise<OrderStats> {
+export async function getOrderStats(filters?: {
+  quote_id?: string
+  status?: string
+  search?: string
+  user_id?: number
+}): Promise<OrderStats> {
   try {
     const startOfMonth = new Date()
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
     
+    // Build where clause for filtering
+    const whereClause: Prisma.OrderWhereInput = {}
+    
+    if (filters?.quote_id) {
+      whereClause.quote = {
+        quoteId: filters.quote_id
+      }
+    }
+    
+    if (filters?.status && filters.status !== 'all') {
+      whereClause.status = filters.status.toUpperCase() as any
+    }
+    
+    if (filters?.user_id) {
+      whereClause.userId = filters.user_id
+    }
+    
+    // Add search functionality
+    if (filters?.search) {
+      whereClause.OR = [
+        { orderId: { contains: filters.search, mode: 'insensitive' } },
+        { user: { firstName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { lastName: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { email: { contains: filters.search, mode: 'insensitive' } } },
+        { user: { company: { contains: filters.search, mode: 'insensitive' } } },
+        { carrierName: { contains: filters.search, mode: 'insensitive' } },
+        { trackingNumber: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    }
+
     const [
       totalOrders,
       pendingOrders,
@@ -143,19 +186,21 @@ export async function getOrderStats(): Promise<OrderStats> {
       ordersThisMonth,
       deliveredOrdersCount
     ] = await Promise.all([
-      prisma.order.count(),
-      prisma.order.count({ where: { status: 'PENDING' } }),
-      prisma.order.count({ where: { status: 'CONFIRMED' } }),
-      prisma.order.count({ where: { status: 'IN_TRANSIT' } }),
-      prisma.order.count({ where: { status: 'DELIVERED' } }),
-      prisma.order.count({ where: { status: 'CANCELLED' } }),
+      prisma.order.count({ where: whereClause }),
+      prisma.order.count({ where: { ...whereClause, status: 'PENDING' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'CONFIRMED' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'IN_TRANSIT' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'DELIVERED' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'CANCELLED' } }),
       prisma.order.count({
         where: {
+          ...whereClause,
           createdAt: { gte: startOfMonth }
         }
       }),
       prisma.order.count({
         where: {
+          ...whereClause,
           status: 'DELIVERED',
           createdAt: { gte: startOfMonth }
         }
@@ -196,22 +241,92 @@ export async function updateOrderCarrier(
     carrier_contact?: string
     carrier_phone?: string
     carrier_email?: string
+    carrier_id?: string
   }
 ): Promise<Order | null> {
   try {
+    // First get the order to find the associated quote
+    const currentOrder = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { quote: true }
+    })
+    
+    if (!currentOrder || !currentOrder.quote) {
+      console.error('Order or quote not found for carrier update')
+      return null
+    }
+    
+    let carrierId: string | null = null
+    let assignedCarrierQuoteId: string | null = null
+    
+    // Try to find the carrier and carrier quote to link properly
+    if (carrierData.carrier_id) {
+      // If carrier_id is provided, use it directly
+      carrierId = carrierData.carrier_id
+    } else {
+      // Try to find carrier by name
+      const carrier = await prisma.carrier.findFirst({
+        where: {
+          name: {
+            contains: carrierData.carrier_name,
+            mode: 'insensitive'
+          }
+        }
+      })
+      
+      if (carrier) {
+        carrierId = carrier.id
+      }
+    }
+    
+    // If we found a carrier, look for associated carrier quote
+    if (carrierId) {
+      const carrierQuote = await prisma.carrierQuote.findFirst({
+        where: {
+          quoteId: currentOrder.quoteId,
+          carrierId: carrierId,
+          status: 'RECEIVED'
+        }
+      })
+      
+      if (carrierQuote) {
+        assignedCarrierQuoteId = carrierQuote.id
+        
+        // Mark this carrier quote as assigned
+        await prisma.carrierQuote.update({
+          where: { id: carrierQuote.id },
+          data: {
+            assignedToQuote: true,
+            assignmentPriority: 1
+          }
+        })
+        
+        console.log(`✅ Linked order ${orderId} to carrier ${carrierId} via carrier quote ${carrierQuote.id}`)
+      }
+    }
+    
     const updatedOrder = await prisma.order.update({
       where: { id: orderId },
       data: {
         carrierName: carrierData.carrier_name,
         carrierContact: carrierData.carrier_contact,
         carrierPhone: carrierData.carrier_phone,
-        carrierEmail: carrierData.carrier_email
+        carrierEmail: carrierData.carrier_email,
+        carrierId: carrierId,
+        assignedCarrierQuoteId: assignedCarrierQuoteId,
+        carrierSelectionMethod: carrierId ? 'assigned' : 'manual'
       },
       include: {
         user: true,
         quote: {
           include: {
             vehicles: true
+          }
+        },
+        invoices: true, // Include the invoices for this order
+        assignedCarrierQuote: {
+          include: {
+            carrier: true
           }
         }
       }
@@ -246,7 +361,8 @@ export async function updateOrderStatus(
     actual_delivery_date?: string
   },
   authorId?: number,
-  authorName?: string
+  authorName?: string,
+  dispatchInstructions?: string
 ): Promise<Order | null> {
   try {
     // Get current order to log the status change
@@ -262,6 +378,11 @@ export async function updateOrderStatus(
     
     const updateData: Prisma.OrderUpdateInput = {
       status: status.toUpperCase() as any
+    }
+    
+    // Add dispatch instructions if provided
+    if (dispatchInstructions !== undefined) {
+      // updateData.dispatchInstructions = dispatchInstructions
     }
     
     if (trackingData) {
@@ -311,7 +432,8 @@ export async function updateOrderStatus(
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       }
     })
 
@@ -359,6 +481,12 @@ export async function updateOrderStatus(
       try {
         await logStatusChange(orderId, oldStatus, status, authorId, authorName)
         console.log(`✅ Status change logged for order ${updatedOrder.orderId}: ${oldStatus} → ${status}`)
+        
+        // If status is being set to confirmed (dispatched), log dispatch with instructions
+        if (status.toLowerCase() === 'confirmed' && dispatchInstructions) {
+          await logDispatch(orderId, updatedOrder.carrierName || 'Unknown Carrier', authorId, authorName, dispatchInstructions)
+          console.log(`✅ Dispatch logged for order ${updatedOrder.orderId} with instructions`)
+        }
       } catch (logError) {
         console.error('Error logging status change:', logError)
       }
@@ -435,7 +563,8 @@ export async function getOrdersByDateRange(
           include: {
             vehicles: true
           }
-        }
+        },
+        invoices: true // Include the invoices for this order
       },
       orderBy: {
         createdAt: 'desc'
@@ -474,6 +603,7 @@ function transformOrder(order: any): Order {
     carrier_contact: order.carrierContact,
     carrier_phone: order.carrierPhone,
     carrier_email: order.carrierEmail,
+    dispatch_instructions: order.dispatchInstructions,
     tracking_number: order.trackingNumber,
     estimated_pickup_date: order.estimatedPickupDate?.toISOString(),
     actual_pickup_date: order.actualPickupDate?.toISOString(),
@@ -484,6 +614,11 @@ function transformOrder(order: any): Order {
     quote: order.quote ? {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
+    } : undefined,
+    invoice: order.invoices && order.invoices.length > 0 ? {
+      id: order.invoices[0].id,
+      invoiceNumber: order.invoices[0].invoiceId,
+      status: order.invoices[0].status
     } : undefined
   }
 }

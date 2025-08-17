@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Edit3 } from "lucide-react"
+import { Edit3, Loader2 } from "lucide-react"
 
 interface CustomerEditSectionModalProps {
   isOpen: boolean
@@ -15,14 +15,9 @@ interface CustomerEditSectionModalProps {
   onSave: (section: string, data: any) => void
 }
 
-export default function CustomerEditSectionModal({ 
-  isOpen, 
-  onClose, 
-  section, 
-  customerData, 
-  onSave 
-}: CustomerEditSectionModalProps) {
+export default function CustomerEditSectionModal({ isOpen, onClose, section, customerData, onSave }: CustomerEditSectionModalProps) {
   const [form, setForm] = useState<any>({})
+  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (section && customerData) {
@@ -63,10 +58,19 @@ export default function CustomerEditSectionModal({
     }
   }, [section, customerData])
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!section) return
-    onSave(section, form)
-    onClose()
+    
+    setIsSaving(true)
+    
+    try {
+      await onSave(section, form)
+      onClose()
+    } catch (error) {
+      console.error('Error saving customer data:', error)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   const getSectionTitle = () => {
@@ -338,11 +342,18 @@ export default function CustomerEditSectionModal({
         {renderFormFields()}
 
         <div className="flex justify-end space-x-3 pt-4">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-            Save Changes
+          <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700" disabled={isSaving}>
+            {isSaving ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              'Save Changes'
+            )}
           </Button>
         </div>
       </DialogContent>

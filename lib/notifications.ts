@@ -1,5 +1,8 @@
 import { prisma } from './prisma'
 import { Prisma } from '@prisma/client'
+import { NotificationPreferences, defaultNotificationPreferences } from '@/lib/types/notification-preferences'
+import emailService from '@/lib/services/email-service'
+import smsService from '@/lib/services/sms-service'
 
 export interface Notification {
   id: number
@@ -80,6 +83,193 @@ export async function createNotification(data: CreateNotificationData): Promise<
   })
   
   return transformNotification(notification)
+}
+
+// Enhanced function that creates notification and handles email/SMS delivery
+export async function createNotificationWithDelivery(
+  data: CreateNotificationData,
+  deliveryData?: {
+    emailData?: any
+    smsData?: any
+    skipDelivery?: boolean
+  }
+): Promise<{
+  notification: Notification
+  emailDelivered?: boolean
+  smsDelivered?: boolean
+  deliveryErrors?: string[]
+}> {
+  // Create the notification record
+  const notification = await createNotification(data)
+  
+  if (deliveryData?.skipDelivery) {
+    return { notification }
+  }
+
+  // Get user with notification preferences
+  const user = await prisma.user.findUnique({
+    where: { id: data.userId },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      notificationPreferences: true
+    }
+  })
+
+  if (!user) {
+    console.warn(`[NOTIFICATION] User ${data.userId} not found for notification delivery`)
+    return { notification }
+  }
+
+  const preferences = (user.notificationPreferences as NotificationPreferences) || defaultNotificationPreferences
+  const deliveryErrors: string[] = []
+  let emailDelivered = false
+  let smsDelivered = false
+
+  // Determine which delivery methods to use based on notification type
+  const deliveryMethods = getDeliveryMethodsForNotification(data.type, preferences)
+
+  // Send email if enabled for this notification type
+  if (deliveryMethods.email && user.email) {
+    try {
+      const emailResult = await emailService.sendEmail({
+        recipient: {
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName
+        },
+        template: emailService.getTemplate(deliveryMethods.emailPreference as keyof NotificationPreferences, {
+          recipient: { firstName: user.firstName },
+          orderId: data.relatedOrderId,
+          invoiceId: data.relatedInvoiceId,
+          ...deliveryData?.emailData
+        }),
+        notificationType: deliveryMethods.emailPreference as keyof NotificationPreferences,
+        orderId: data.relatedOrderId,
+        invoiceId: data.relatedInvoiceId
+      })
+
+      if (emailResult.success) {
+        emailDelivered = true
+        console.log(`[NOTIFICATION] Email sent for notification ${notification.notificationId}:`, emailResult.messageId)
+      } else {
+        deliveryErrors.push(`Email delivery failed: ${emailResult.error}`)
+      }
+    } catch (error) {
+      deliveryErrors.push(`Email delivery error: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
+
+  // Send SMS if enabled for this notification type
+  if (deliveryMethods.sms && user.phone) {
+    try {
+      const smsMessage = smsService.getMessage(deliveryMethods.smsPreference as keyof NotificationPreferences, {
+        recipient: { firstName: user.firstName },
+        orderId: data.relatedOrderId,
+        invoiceId: data.relatedInvoiceId,
+        message: data.message,
+        ...deliveryData?.smsData
+      })
+
+      const smsResult = await smsService.sendSMS({
+        recipient: {
+          phone: user.phone,
+          firstName: user.firstName,
+          lastName: user.lastName
+        },
+        message: smsMessage,
+        notificationType: deliveryMethods.smsPreference as keyof NotificationPreferences,
+        orderId: data.relatedOrderId,
+        invoiceId: data.relatedInvoiceId
+      })
+
+      if (smsResult.success) {
+        smsDelivered = true
+        console.log(`[NOTIFICATION] SMS sent for notification ${notification.notificationId}:`, smsResult.messageId)
+      } else {
+        deliveryErrors.push(`SMS delivery failed: ${smsResult.error}`)
+      }
+    } catch (error) {
+      deliveryErrors.push(`SMS delivery error: ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+  }
+
+  return {
+    notification,
+    emailDelivered,
+    smsDelivered,
+    deliveryErrors: deliveryErrors.length > 0 ? deliveryErrors : undefined
+  }
+}
+
+// Helper function to determine delivery methods based on notification type and user preferences
+function getDeliveryMethodsForNotification(
+  notificationType: string, 
+  preferences: NotificationPreferences
+): { 
+  email: boolean
+  sms: boolean
+  emailPreference?: keyof NotificationPreferences
+  smsPreference?: keyof NotificationPreferences
+} {
+  switch (notificationType.toLowerCase()) {
+    case 'quote':
+      return {
+        email: preferences.emailQuoteUpdates,
+        sms: preferences.smsQuoteExpiration,
+        emailPreference: 'emailQuoteUpdates',
+        smsPreference: 'smsQuoteExpiration'
+      }
+    
+    case 'order_update':
+      return {
+        email: preferences.emailOrderUpdates,
+        sms: preferences.smsCriticalUpdates,
+        emailPreference: 'emailOrderUpdates',
+        smsPreference: 'smsCriticalUpdates'
+      }
+    
+    case 'payment':
+      return {
+        email: preferences.emailInvoiceNotices,
+        sms: preferences.smsPaymentOverdue,
+        emailPreference: 'emailInvoiceNotices',
+        smsPreference: 'smsPaymentOverdue'
+      }
+    
+    case 'delivery':
+      return {
+        email: preferences.emailOrderUpdates,
+        sms: preferences.smsCriticalUpdates,
+        emailPreference: 'emailOrderUpdates',
+        smsPreference: 'smsCriticalUpdates'
+      }
+    
+    case 'reminder':
+      return {
+        email: preferences.emailQuoteExpiration,
+        sms: preferences.smsQuoteExpiration,
+        emailPreference: 'emailQuoteExpiration',
+        smsPreference: 'smsQuoteExpiration'
+      }
+    
+    case 'system':
+      return {
+        email: preferences.emailOrderUpdates, // Use general email updates for system notifications
+        sms: preferences.smsEmergency,
+        emailPreference: 'emailOrderUpdates',
+        smsPreference: 'smsEmergency'
+      }
+    
+    default:
+      return {
+        email: false,
+        sms: false
+      }
+  }
 }
 
 export async function getNotificationsByUserId(
@@ -216,15 +406,21 @@ function transformNotification(notification: any): Notification {
   }
 }
 
-// Helper functions to create specific types of notifications
+// Helper functions to create specific types of notifications with automatic delivery
 export async function createOrderUpdateNotification(
   userId: number,
   orderId: string,
   title: string,
   message: string,
-  isImportant: boolean = false
-): Promise<Notification> {
-  return createNotification({
+  isImportant: boolean = false,
+  deliveryData?: { status?: string; skipDelivery?: boolean }
+): Promise<{
+  notification: Notification
+  emailDelivered?: boolean
+  smsDelivered?: boolean
+  deliveryErrors?: string[]
+}> {
+  return createNotificationWithDelivery({
     userId,
     type: 'order_update',
     title,
@@ -232,6 +428,10 @@ export async function createOrderUpdateNotification(
     isImportant,
     relatedOrderId: orderId,
     actionUrl: `/orders/${orderId}`
+  }, {
+    emailData: { status: deliveryData?.status, message },
+    smsData: { message },
+    skipDelivery: deliveryData?.skipDelivery
   })
 }
 
@@ -241,9 +441,15 @@ export async function createPaymentNotification(
   invoiceId: string,
   title: string,
   message: string,
-  isImportant: boolean = true
-): Promise<Notification> {
-  return createNotification({
+  isImportant: boolean = true,
+  deliveryData?: { amount?: string; dueDate?: string; type?: string; skipDelivery?: boolean }
+): Promise<{
+  notification: Notification
+  emailDelivered?: boolean
+  smsDelivered?: boolean
+  deliveryErrors?: string[]
+}> {
+  return createNotificationWithDelivery({
     userId,
     type: 'payment',
     title,
@@ -252,6 +458,10 @@ export async function createPaymentNotification(
     relatedOrderId: orderId,
     relatedInvoiceId: invoiceId,
     actionUrl: `/invoices/${invoiceId}`
+  }, {
+    emailData: { amount: deliveryData?.amount, dueDate: deliveryData?.dueDate, type: deliveryData?.type, message },
+    smsData: { amount: deliveryData?.amount, dueDate: deliveryData?.dueDate },
+    skipDelivery: deliveryData?.skipDelivery
   })
 }
 
@@ -260,9 +470,15 @@ export async function createQuoteNotification(
   orderId: string,
   title: string,
   message: string,
-  isImportant: boolean = false
-): Promise<Notification> {
-  return createNotification({
+  isImportant: boolean = false,
+  deliveryData?: { amount?: string; expirationDate?: string; skipDelivery?: boolean }
+): Promise<{
+  notification: Notification
+  emailDelivered?: boolean
+  smsDelivered?: boolean
+  deliveryErrors?: string[]
+}> {
+  return createNotificationWithDelivery({
     userId,
     type: 'quote',
     title,
@@ -270,6 +486,10 @@ export async function createQuoteNotification(
     isImportant,
     relatedOrderId: orderId,
     actionUrl: `/quotes/${orderId}`
+  }, {
+    emailData: { amount: deliveryData?.amount, expirationDate: deliveryData?.expirationDate },
+    smsData: { amount: deliveryData?.amount, expirationDate: deliveryData?.expirationDate },
+    skipDelivery: deliveryData?.skipDelivery
   })
 }
 
@@ -278,9 +498,15 @@ export async function createDeliveryNotification(
   orderId: string,
   title: string,
   message: string,
-  isImportant: boolean = true
-): Promise<Notification> {
-  return createNotification({
+  isImportant: boolean = true,
+  deliveryData?: { status?: string; skipDelivery?: boolean }
+): Promise<{
+  notification: Notification
+  emailDelivered?: boolean
+  smsDelivered?: boolean
+  deliveryErrors?: string[]
+}> {
+  return createNotificationWithDelivery({
     userId,
     type: 'delivery',
     title,
@@ -288,6 +514,10 @@ export async function createDeliveryNotification(
     isImportant,
     relatedOrderId: orderId,
     actionUrl: `/orders/${orderId}`
+  }, {
+    emailData: { status: deliveryData?.status, message },
+    smsData: { message },
+    skipDelivery: deliveryData?.skipDelivery
   })
 }
 

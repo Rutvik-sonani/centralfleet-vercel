@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCarrierMessages, createCarrierMessage } from '@/lib/admin/carrier-messages'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId } = await params
     const { searchParams } = new URL(request.url)
@@ -55,6 +60,10 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId } = await params
     const data = await request.json()
@@ -121,6 +130,10 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id: carrierId } = await params
     const data = await request.json()

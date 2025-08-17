@@ -3,11 +3,16 @@ import { updateOrderStatus, updateOrderCarrier, deleteOrder } from '@/lib/admin/
 import { getOrderById } from '@/lib/orders'
 import { getOrderNotes } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id } = await params
     const orderId = parseInt(id)
@@ -50,6 +55,10 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id } = await params
     const orderId = parseInt(id)
@@ -61,7 +70,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, carrier_data, tracking_data, content, author_id, author_name } = data
+    const { action, status, carrier_data, tracking_data, content, author_id, author_name, dispatch_instructions, orderData } = data
     
     let updatedOrder = null
     
@@ -124,7 +133,7 @@ export async function PATCH(
         )
       }
       
-      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name)
+      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name, dispatch_instructions)
     } else if (action === 'update_carrier') {
       if (!carrier_data || !carrier_data.carrier_name) {
         return NextResponse.json(
@@ -134,6 +143,32 @@ export async function PATCH(
       }
       
       updatedOrder = await updateOrderCarrier(orderId, carrier_data)
+    } else if (action === 'update_order') {
+      if (!orderData) {
+        return NextResponse.json(
+          { error: 'Order data is required' },
+          { status: 400 }
+        )
+      }
+      
+      // Update order with new data
+      updatedOrder = await prisma.order.update({
+        where: { id: orderId },
+        data: {
+          customerPrice: orderData.customerPrice ? parseFloat(orderData.customerPrice) : null,
+          carrierCost: orderData.carrierCost ? parseFloat(orderData.carrierCost) : null,
+          margin: orderData.margin ? parseFloat(orderData.margin) : null,
+          marginPercentage: orderData.marginPercent ? parseFloat(orderData.marginPercent) : null,
+          ...(orderData.pickupDate && { estimatedPickupDate: new Date(orderData.pickupDate) }),
+          ...(orderData.deliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
+        },
+        include: {
+          vehicle: true,
+          user: true,
+          quote: true,
+          assignedCarrierQuote: true,
+        }
+      })
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },
@@ -170,6 +205,10 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { id } = await params
     const orderId = parseInt(id)

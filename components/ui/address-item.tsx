@@ -7,6 +7,8 @@ interface SavedAddress {
   label: string
   address: string
   isMain?: boolean
+  contactPerson?: string | null
+  contactPhone?: string | null
 }
 
 interface AddressItemProps {
@@ -29,7 +31,17 @@ export function AddressItem({ address, onEdit, onDelete }: AddressItemProps) {
               </Badge>
             )}
           </div>
-          <p className="text-sm text-gray-600">{address.address}</p>
+          <p className="text-sm text-gray-600 mb-1">{address.address}</p>
+          {(address.contactPerson || address.contactPhone) && (
+            <div className="text-xs text-gray-500 space-y-0.5">
+              {address.contactPerson && (
+                <p>Contact: {address.contactPerson}</p>
+              )}
+              {address.contactPhone && (
+                <p>Phone: {address.contactPhone}</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
       <div className="flex items-center space-x-1">

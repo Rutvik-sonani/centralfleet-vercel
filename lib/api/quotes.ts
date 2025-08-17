@@ -160,14 +160,14 @@ export function transformQuoteForUI(backendQuote: Quote) {
   }
 }
 
-function mapBackendStatusToUI(status: string) {
-  const mapping: Record<string, string> = {
+function mapBackendStatusToUI(status: string): "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" {
+  const mapping: Record<string, "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected"> = {
     'requested': 'quote_requested',
     'sent': 'quote_sent', 
     'accepted': 'quote_accepted',
     'rejected': 'quote_rejected'
   }
-  return mapping[status] || status
+  return mapping[status] || 'quote_requested'
 }
 
 function getStatusLabel(status: string) {

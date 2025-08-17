@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
+import RouteMap from "@/components/ui/route-map"
 import { getOrderById } from "@/lib/api/orders"
+import { formatDate, formatTime, formatTimelineDate, formatTimelineTime, formatCurrency } from "@/lib/utils/date-time"
 import {
   ArrowLeft,
   MapPin,
@@ -22,10 +24,8 @@ import {
   FileText,
   Eye,
   CreditCard,
-  Paperclip,
-  Upload,
-  ImageIcon,
   Loader2,
+  Map,
 } from "lucide-react"
 
 interface Order {
@@ -39,6 +39,7 @@ interface Order {
   vehicle_id?: number
   vehicleId?: number
   status: string
+  customerPrice?: number
   carrier_name?: string
   carrier_contact?: string
   carrier_phone?: string
@@ -92,6 +93,18 @@ interface Order {
     email: string
     company: string
   }
+  invoice?: {
+    id: number
+    invoiceNumber: string
+    status: string
+  }
+  carrier?: {
+    id: number
+    contactName: string
+    contactPhone: string
+    contactEmail: string
+    name: string
+  }
 }
 
 
@@ -127,29 +140,29 @@ const generateTimeline = (order: Order) => {
     {
       step: "Order Received",
       completed: true,
-      date: new Date(order.created_at).toLocaleDateString(),
-      time: new Date(order.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      date: formatTimelineDate(order.created_at),
+      time: formatTimelineTime(order.created_at),
       current: false
     },
     {
       step: "Order Confirmed",
       completed: order.status !== 'pending',
-      date: order.status !== 'pending' ? new Date(order.updated_at).toLocaleDateString() : null,
-      time: order.status !== 'pending' ? new Date(order.updated_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      date: order.status !== 'pending' ? formatTimelineDate(order.updated_at) : null,
+      time: order.status !== 'pending' ? formatTimelineTime(order.updated_at) : null,
       current: order.status === 'confirmed'
     },
     {
       step: "In Transit",
       completed: ['in_transit', 'delivered'].includes(order.status),
-      date: order.actual_pickup_date ? new Date(order.actual_pickup_date).toLocaleDateString() : null,
-      time: order.actual_pickup_date ? new Date(order.actual_pickup_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      date: order.actual_pickup_date ? formatTimelineDate(order.actual_pickup_date) : null,
+      time: order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
       current: order.status === 'in_transit'
     },
     {
       step: "Delivered",
       completed: order.status === 'delivered',
-      date: order.actual_delivery_date ? new Date(order.actual_delivery_date).toLocaleDateString() : null,
-      time: order.actual_delivery_date ? new Date(order.actual_delivery_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : null,
+      date: order.actual_delivery_date ? formatTimelineDate(order.actual_delivery_date) : null,
+      time: order.actual_delivery_date ? formatTimelineTime(order.actual_delivery_date) : null,
       current: order.status === 'delivered'
     }
   ]
@@ -157,10 +170,7 @@ const generateTimeline = (order: Order) => {
   return timeline
 }
 
-const formatCurrency = (amount?: number) => {
-  if (!amount) return "Quote pending"
-  return `$${amount.toLocaleString()}`
-}
+
 
 export default function OrderDetailsPage() {
   const params = useParams()
@@ -168,6 +178,7 @@ export default function OrderDetailsPage() {
   const orderId = params.orderId as string
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [showMap, setShowMap] = useState(false)
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -190,17 +201,7 @@ export default function OrderDetailsPage() {
     router.push("/orders")
   }
 
-  const handleTrackShipment = () => {
-    if (order?.status === "in_transit") {
-      alert(
-        `🚛 Tracking Order ${order.order_id}\n\nCurrent Status: In Transit\nPickup: ${order.quote?.pickupCity}, ${order.quote?.pickupState}\nDelivery: ${order.quote?.deliveryCity}, ${order.quote?.deliveryState}${order.tracking_number ? `\nTracking: ${order.tracking_number}` : ''}`,
-      )
-    } else {
-      alert(
-        `📋 Order Status: ${order?.status.charAt(0).toUpperCase() + order?.status.slice(1)}\n\nReal-time GPS tracking will be available when shipment is in transit.`,
-      )
-    }
-  }
+
 
   if (isLoading) {
     return (
@@ -279,8 +280,8 @@ export default function OrderDetailsPage() {
                 }
               </p>
               <p className="text-sm text-gray-500">
-                Order Date: {new Date(order.created_at).toLocaleDateString()}
-                {order.actual_delivery_date && ` • Delivered: ${new Date(order.actual_delivery_date).toLocaleDateString()}`}
+                Order Date: {formatDate(order.created_at)}
+                {order.actual_delivery_date && ` • Delivered: ${formatDate(order.actual_delivery_date)}`}
               </p>
             </div>
             <div className="flex gap-3">
@@ -288,13 +289,7 @@ export default function OrderDetailsPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Orders
               </Button>
-              <Button 
-                onClick={() => alert('Order tracking feature coming soon!')} 
-                className="bg-blue-600 hover:bg-blue-700"
-              >
-                <Truck className="h-4 w-4 mr-2" />
-                Track Shipment
-              </Button>
+
             </div>
           </div>
         </div>
@@ -407,12 +402,47 @@ export default function OrderDetailsPage() {
             {/* Route Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <MapPin className="h-5 w-5 mr-2" />
-                  Route Information
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center text-lg">
+                    <MapPin className="h-5 w-5 mr-2" />
+                    Route Information
+                  </CardTitle>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      {order.route?.distance
+                        ? `${order.route.distance} miles`
+                        : 'Not calculated'
+                      }
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowMap(!showMap)}
+                      className="bg-transparent"
+                    >
+                      <Map className="h-4 w-4 mr-2" />
+                      {showMap ? "Hide Map" : "Show Map"}
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-6">
+                {/* Map Display */}
+                {showMap && order.quote?.pickupAddress && order.quote?.deliveryAddress && (
+                  <div className="mb-6">
+                    <RouteMap
+                      pickup={{
+                        address: `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState}`,
+                        city: order.quote.pickupCity
+                      }}
+                      delivery={{
+                        address: `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
+                        city: order.quote.deliveryCity
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className="border-l-4 border-green-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
                   <p className="text-sm text-gray-600 mb-2">
@@ -424,9 +454,9 @@ export default function OrderDetailsPage() {
                       <Calendar className="h-4 w-4 mr-2" />
                       {getDateLabel(order.status, true)}: {
                         order.actual_pickup_date 
-                          ? new Date(order.actual_pickup_date).toLocaleDateString()
+                          ? formatDate(order.actual_pickup_date)
                           : order.estimated_pickup_date 
-                            ? new Date(order.estimated_pickup_date).toLocaleDateString()
+                            ? formatDate(order.estimated_pickup_date)
                             : 'To be scheduled'
                       }
                     </div>
@@ -450,9 +480,9 @@ export default function OrderDetailsPage() {
                       <Calendar className="h-4 w-4 mr-2" />
                       {getDateLabel(order.status, false)}: {
                         order.actual_delivery_date 
-                          ? new Date(order.actual_delivery_date).toLocaleDateString()
+                          ? formatDate(order.actual_delivery_date)
                           : order.estimated_delivery_date 
-                            ? new Date(order.estimated_delivery_date).toLocaleDateString()
+                            ? formatDate(order.estimated_delivery_date)
                             : 'To be scheduled'
                       }
                     </div>
@@ -467,51 +497,7 @@ export default function OrderDetailsPage() {
               </CardContent>
             </Card>
 
-            {/* Attachments */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Paperclip className="h-5 w-5 mr-2" />
-                  Attachments
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {[
-                    { name: "Vehicle_Registration.pdf", type: "pdf", size: "2.4 MB" },
-                    { name: "Insurance_Certificate.pdf", type: "pdf", size: "1.8 MB" },
-                    { name: "Vehicle_Photos.jpg", type: "image", size: "3.2 MB" },
-                    { name: "Bill_of_Lading.pdf", type: "pdf", size: "1.2 MB" },
-                  ].map((file, index) => (
-                    <div key={index} className="flex items-center justify-between py-3 px-4 bg-gray-50 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        {file.type === "pdf" ? (
-                          <FileText className="h-5 w-5 text-red-500" />
-                        ) : (
-                          <ImageIcon className="h-5 w-5 text-blue-500" />
-                        )}
-                        <div>
-                          <p className="text-sm font-medium text-gray-900">{file.name}</p>
-                          <p className="text-xs text-gray-500">{file.size}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm">
-                          <Download className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="w-full mt-4 bg-transparent">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Upload Additional Documents
-                </Button>
-              </CardContent>
-            </Card>
+
           </div>
 
           {/* Right Column - Actions & Info */}
@@ -536,7 +522,7 @@ export default function OrderDetailsPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice)}</span>
+                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.customerPrice) || "Quote pending"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Status:</span>
@@ -549,9 +535,9 @@ export default function OrderDetailsPage() {
                       <span className="text-sm text-gray-500">{getDateLabel(order.status, true)}:</span>
                       <span className="text-sm text-gray-900">
                         {order.actual_pickup_date 
-                          ? new Date(order.actual_pickup_date).toLocaleDateString()
+                          ? formatDate(order.actual_pickup_date)
                           : order.estimated_pickup_date 
-                            ? new Date(order.estimated_pickup_date).toLocaleDateString()
+                            ? formatDate(order.estimated_pickup_date)
                             : 'To be scheduled'
                         }
                       </span>
@@ -562,9 +548,9 @@ export default function OrderDetailsPage() {
                       <span className="text-sm text-gray-500">{getDateLabel(order.status, false)}:</span>
                       <span className="text-sm text-gray-900">
                         {order.actual_delivery_date 
-                          ? new Date(order.actual_delivery_date).toLocaleDateString()
+                          ? formatDate(order.actual_delivery_date)
                           : order.estimated_delivery_date 
-                            ? new Date(order.estimated_delivery_date).toLocaleDateString()
+                            ? formatDate(order.estimated_delivery_date)
                             : 'To be scheduled'
                         }
                       </span>
@@ -575,7 +561,7 @@ export default function OrderDetailsPage() {
             </Card>
 
             {/* Carrier Information */}
-            {order.carrier_name && (
+            {order.carrierId && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
@@ -587,24 +573,24 @@ export default function OrderDetailsPage() {
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">Carrier:</span>
-                      <span className="text-sm font-medium">{order.carrier_name}</span>
+                      <span className="text-sm font-medium">{order.carrier?.name}</span>
                     </div>
                     {order.carrier_contact && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Contact:</span>
-                        <span className="text-sm text-gray-900">{order.carrier_contact}</span>
+                        <span className="text-sm text-gray-900">{order.carrier?.contactName}</span>
                       </div>
                     )}
                     {order.carrier_phone && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Phone:</span>
-                        <span className="text-sm text-gray-900">{order.carrier_phone}</span>
+                        <span className="text-sm text-gray-900">{order.carrier?.contactPhone}</span>
                       </div>
                     )}
                     {order.carrier_email && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Email:</span>
-                        <span className="text-sm text-gray-900">{order.carrier_email}</span>
+                        <span className="text-sm text-gray-900">{order.carrier?.contactEmail}</span>
                       </div>
                     )}
                   </div>
@@ -624,14 +610,7 @@ export default function OrderDetailsPage() {
                 <CardTitle>Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button 
-                  variant="outline" 
-                  className="w-full justify-start bg-transparent"
-                  onClick={handleTrackShipment}
-                >
-                  <Truck className="h-4 w-4 mr-2" />
-                  Track Shipment
-                </Button>
+
                 <Button 
                   variant="outline" 
                   className="w-full justify-start bg-transparent"
@@ -640,6 +619,25 @@ export default function OrderDetailsPage() {
                   <FileText className="h-4 w-4 mr-2" />
                   View Original Quote
                 </Button>
+                {order?.invoice ? (
+                  <Button 
+                    variant="outline" 
+                    className="w-full justify-start bg-transparent"
+                    onClick={() => router.push(`/invoices/${order.invoice?.invoiceNumber}`)}
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    View Invoice
+                  </Button>
+                ) : (
+                  <Button 
+                    variant="outline" 
+                    className="w-full justify-start bg-transparent"
+                    disabled
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    Invoice Not Available
+                  </Button>
+                )}
                 <Button variant="outline" className="w-full justify-start bg-transparent">
                   <Download className="h-4 w-4 mr-2" />
                   Download Documents

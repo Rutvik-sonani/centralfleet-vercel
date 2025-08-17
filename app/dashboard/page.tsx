@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import DashboardLayout from "@/components/layout/dashboard-layout"
+import { formatNotificationTime } from "@/lib/utils/date-time"
 import {
   Package,
   CheckCircle,
@@ -130,21 +131,7 @@ const getNotificationColor = (type: string) => {
   }
 }
 
-const formatTimestamp = (timestamp: string) => {
-  const date = new Date(timestamp)
-  const now = new Date()
-  const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60))
 
-  if (diffInHours < 1) {
-    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60))
-    return `${diffInMinutes} minute${diffInMinutes === 1 ? '' : 's'} ago`
-  } else if (diffInHours < 24) {
-    return `${diffInHours} hour${diffInHours === 1 ? '' : 's'} ago`
-  } else {
-    const diffInDays = Math.floor(diffInHours / 24)
-    return `${diffInDays} day${diffInDays === 1 ? '' : 's'} ago`
-  }
-}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -443,10 +430,7 @@ export default function DashboardPage() {
             <p className="text-gray-600 mt-1">Here's what's happening with your shipments today.</p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
-            <Button variant="outline" className="flex items-center bg-transparent">
-              <Search className="h-4 w-4 mr-2" />
-              Track Shipment
-            </Button>
+
             <Button
               className="bg-blue-600 hover:bg-blue-700 text-white flex items-center"
               onClick={() => (window.location.href = "/quote-request")}
@@ -717,7 +701,7 @@ export default function DashboardPage() {
                           <div className="flex-1">
                             <p className="text-sm font-medium text-gray-900">{notification.title}</p>
                             <p className="text-xs text-gray-500">{notification.message}</p>
-                            <p className="text-xs text-gray-400 mt-1">{formatTimestamp(notification.createdAt)}</p>
+                            <p className="text-xs text-gray-400 mt-1">{formatNotificationTime(notification.createdAt)}</p>
                           </div>
                           {!notification.isRead && (
                             <div className="w-2 h-2 bg-blue-600 rounded-full mt-2"></div>

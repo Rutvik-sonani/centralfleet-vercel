@@ -1,12 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import QuoteDetailsModal from "@/components/modals/quote-details-modal"
+import { formatDateTime } from "@/lib/utils/date-time"
 import {
   Search,
   Filter,
@@ -27,6 +28,7 @@ import {
   ChevronsRight,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
 
@@ -70,6 +72,18 @@ interface Quote {
   rejectedDate?: string
   rejectionReason?: string
   generatedOrderIds?: string[]
+  attachments?: Array<{
+    name: string
+    type: string
+    size: string
+  }>
+  customer?: {
+    id: number
+    first_name: string
+    last_name: string
+    email: string
+    company?: string
+  }
 }
 
 
@@ -263,43 +277,131 @@ export default function QuotesPage() {
   const [totalQuotes, setTotalQuotes] = useState(0)
   const itemsPerPage = 10
   
+  // Status counts state - fetched from server instead of calculated client-side
+  const [statusCounts, setStatusCounts] = useState({
+    all: 0,
+    quote_requested: 0,
+    quote_sent: 0,
+    quote_accepted: 0,
+    quote_rejected: 0
+  })
+  
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
 
-  // Load quotes data
-  const loadData = async () => {
+  // Load quotes data and status counts
+  const loadData = useCallback(async () => {
     if (!user?.id) {
       setLoading(false)
       setQuotes([])
       setTotalQuotes(0)
+      setStatusCounts({
+        all: 0,
+        quote_requested: 0,
+        quote_sent: 0,
+        quote_accepted: 0,
+        quote_rejected: 0
+      })
       return
     }
     setLoading(true)
     try {
-      const result = await getQuotes(user.id, mapUIStatusToBackend(statusFilter), {
+      const backendStatus = mapUIStatusToBackend(statusFilter)
+      console.log('Loading quotes with filter:', { statusFilter, backendStatus, userId: user.id })
+      
+      const result = await getQuotes(Number(user.id), backendStatus, {
         limit: itemsPerPage,
         offset: (currentPage - 1) * itemsPerPage,
         search: searchTerm
       })
       
+      console.log('Quotes API result:', result)
+      
       const transformedQuotes = result.quotes.map(transformQuoteForUI)
       setQuotes(transformedQuotes)
       setTotalQuotes(result.total)
+      
+      // Load fresh status counts from the API
+      await loadStatusCounts()
+      
     } catch (error) {
       console.error('Failed to load quotes:', error)
       // Fallback to sample data on error
       setQuotes(sampleQuotes)
       setTotalQuotes(sampleQuotes.length)
+      // Calculate counts from sample data
+      setStatusCounts({
+        all: sampleQuotes.length,
+        quote_requested: sampleQuotes.filter(q => q.status === "quote_requested").length,
+        quote_sent: sampleQuotes.filter(q => q.status === "quote_sent").length,
+        quote_accepted: sampleQuotes.filter(q => q.status === "quote_accepted").length,
+        quote_rejected: sampleQuotes.filter(q => q.status === "quote_rejected").length
+      })
     } finally {
       setLoading(false)
     }
-  }
+  }, [user?.id, statusFilter, currentPage, searchTerm, itemsPerPage])
+
+  // Load status counts from API - simplified approach
+  const loadStatusCounts = useCallback(async () => {
+    if (!user?.id) return
+    
+    try {
+      console.log('Loading status counts for user:', user.id)
+      
+      // Get all quotes first to calculate counts
+      const allResult = await getQuotes(Number(user.id), undefined, { limit: 1000, offset: 0 })
+      console.log('All quotes result:', allResult)
+      
+      const allQuotes = allResult.quotes || []
+      
+      // Transform quotes to UI format first, then count by UI status
+      const transformedQuotes = allQuotes.map(transformQuoteForUI)
+      
+      // Calculate counts from the transformed quote data (same format as displayed)
+      const counts = {
+        all: transformedQuotes.length,
+        quote_requested: transformedQuotes.filter(q => q.status === 'quote_requested').length,
+        quote_sent: transformedQuotes.filter(q => q.status === 'quote_sent').length,
+        quote_accepted: transformedQuotes.filter(q => q.status === 'quote_accepted').length,
+        quote_rejected: transformedQuotes.filter(q => q.status === 'quote_rejected').length
+      }
+      
+      console.log('Calculated status counts:', counts)
+      console.log('Sample raw quotes:', allQuotes.slice(0, 3).map(q => ({ id: q.quote_id, status: q.status })))
+      console.log('Sample transformed quotes:', transformedQuotes.slice(0, 3).map(q => ({ id: q.id, status: q.status })))
+      
+      setStatusCounts(counts)
+    } catch (error) {
+      console.error('Failed to load status counts:', error)
+      // Set counts to 0 on error so at least the UI shows something
+      setStatusCounts({
+        all: 0,
+        quote_requested: 0,
+        quote_sent: 0,
+        quote_accepted: 0,
+        quote_rejected: 0
+      })
+    }
+  }, [user?.id])
 
   useEffect(() => {
     if (!isAuthLoading) {
       loadData()
     }
-  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
+  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm, loadData])
+
+  // Refresh counts when window gains focus (user returns from another tab/window)
+  useEffect(() => {
+    const handleFocus = () => {
+      if (user?.id && !loading) {
+        loadStatusCounts()
+      }
+    }
+
+    window.addEventListener('focus', handleFocus)
+    return () => window.removeEventListener('focus', handleFocus)
+  }, [user?.id, loading, loadStatusCounts])
 
   // Pagination calculations
   const totalPages = Math.ceil(totalQuotes / itemsPerPage)
@@ -344,6 +446,11 @@ export default function QuotesPage() {
     router.push(`/quotes/${quote.id}`)
   }
 
+  // Refresh data and counts (useful for when user returns from quote details)
+  const refreshData = useCallback(async () => {
+    await loadData()
+  }, [loadData])
+
   const handleRequestNewQuote = () => {
     window.location.href = "/quote-request"
   }
@@ -356,6 +463,17 @@ export default function QuotesPage() {
       'quote_sent': 'sent',
       'quote_accepted': 'accepted',
       'quote_rejected': 'rejected'
+    }
+    return mapping[uiStatus] || uiStatus
+  }
+
+  // Get display name for status filter
+  const getStatusDisplayName = (uiStatus: string): string => {
+    const mapping: Record<string, string> = {
+      'quote_requested': 'Awaiting',
+      'quote_sent': 'Ready',
+      'quote_accepted': 'Accepted',
+      'quote_rejected': 'Rejected'
     }
     return mapping[uiStatus] || uiStatus
   }
@@ -375,28 +493,24 @@ export default function QuotesPage() {
     }
   }
 
-  const formatDateTime = (dateString: string) => {
-    try {
-      // If the dateString is just a date (YYYY-MM-DD), add a default time
-      const date = dateString.includes('T') ? new Date(dateString) : new Date(dateString + 'T12:00:00')
-      
-      if (isNaN(date.getTime())) {
-        return dateString // Return original if invalid
-      }
-      
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      const hours = date.getHours()
-      const minutes = String(date.getMinutes()).padStart(2, '0')
-      const period = hours >= 12 ? 'PM' : 'AM'
-      const displayHours = hours % 12 || 12
-      
-      return `${year}-${month}-${day} ${displayHours}:${minutes} ${period}`
-    } catch (error) {
-      return dateString // Return original if formatting fails
+  const getCustomStatusLabel = (status: string, hasQuote: boolean) => {
+    if (status === "quote_requested" || (status === "quote_sent" && !hasQuote)) {
+      return "Requested"
+    }
+    
+    switch (status) {
+      case "quote_sent":
+        return "Ready"
+      case "quote_accepted":
+        return "Accepted"
+      case "quote_rejected":
+        return "Rejected"
+      default:
+        return "Requested"
     }
   }
+
+
 
   return (
     <DashboardLayout currentPage="quotes">
@@ -407,10 +521,15 @@ export default function QuotesPage() {
             <h1 className="text-2xl font-bold text-gray-900">Quotes</h1>
             <p className="text-gray-600 mt-1">Manage your transport quote requests</p>
           </div>
-          <Button onClick={handleRequestNewQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Link
+            href="/quote-request"
+            
+            rel="noopener noreferrer"
+            className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+          >
             <Plus className="h-4 w-4 mr-2" />
             Request New Quote
-          </Button>
+          </Link>
         </div>
 
         {/* Summary Cards */}
@@ -421,7 +540,7 @@ export default function QuotesPage() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Pending Quotes</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {quotes.filter((q) => q.status === "quote_requested").length}
+                    {statusCounts.quote_requested}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Awaiting response</p>
                 </div>
@@ -438,7 +557,7 @@ export default function QuotesPage() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Ready to Review</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {quotes.filter((q) => q.status === "quote_sent").length}
+                    {statusCounts.quote_sent}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Action needed</p>
                 </div>
@@ -457,7 +576,7 @@ export default function QuotesPage() {
                   <p className="text-2xl font-bold text-gray-900">
                     ${quotes.reduce((sum, q) => sum + (q.pricing?.totalPrice || 0), 0).toLocaleString()}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">{quotes.length} quotes total</p>
+                  <p className="text-xs text-gray-500 mt-1">{statusCounts.all} quotes total</p>
                 </div>
                 <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
                   <DollarSign className="h-6 w-6 text-green-600" />
@@ -473,29 +592,29 @@ export default function QuotesPage() {
             {/* Status Tabs - Updated to match Invoices styling */}
             <div className="flex flex-wrap gap-2 mb-4">
               {[
-                { key: "all", label: "All", count: quotes.length, icon: FileText },
+                { key: "all", label: "All", count: statusCounts.all, icon: FileText },
                 {
                   key: "quote_requested",
                   label: "Awaiting",
-                  count: quotes.filter((q) => q.status === "quote_requested").length,
+                  count: statusCounts.quote_requested,
                   icon: Clock,
                 },
                 {
                   key: "quote_sent",
                   label: "Ready",
-                  count: quotes.filter((q) => q.status === "quote_sent").length,
+                  count: statusCounts.quote_sent,
                   icon: Eye,
                 },
                 {
                   key: "quote_accepted",
                   label: "Accepted",
-                  count: quotes.filter((q) => q.status === "quote_accepted").length,
+                  count: statusCounts.quote_accepted,
                   icon: CheckCircle,
                 },
                 {
                   key: "quote_rejected",
                   label: "Rejected",
-                  count: quotes.filter((q) => q.status === "quote_rejected").length,
+                  count: statusCounts.quote_rejected,
                   icon: X,
                 },
               ].map((tab) => {
@@ -557,7 +676,7 @@ export default function QuotesPage() {
               <div className="mt-3 text-sm text-gray-600">
                 Showing {Math.min(itemsPerPage, totalQuotes)} of {totalQuotes} quotes
                 {searchTerm && ` matching "${searchTerm}"`}
-                {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                {statusFilter !== "all" && ` with status "${getStatusDisplayName(statusFilter)}"`}
               </div>
             )}
           </CardContent>
@@ -568,10 +687,7 @@ export default function QuotesPage() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Quotes ({totalQuotes})</span>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                More Filters
-              </Button>
+
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -647,84 +763,122 @@ export default function QuotesPage() {
                   ) : displayedQuotes.map((quote) => (
                     <tr
                       key={quote.id}
-                      className="hover:bg-gray-50 cursor-pointer h-16"
-                      onClick={() => handleViewQuote(quote)}
+                      className="hover:bg-gray-50 h-16"
                     >
                       <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight whitespace-nowrap">
-                            {quote.id}
-                          </p>
-                          <div className="flex items-center text-xs text-gray-400 leading-tight">
-                            <Calendar className="h-3 w-3 mr-1" />
-                            {formatDateTime(quote.requestDate)}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
-                            {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
-                            {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
-                          </p>
-                          <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
-                            VIN: {quote.vehicles[0].vin}
-                          </p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center text-sm text-gray-600 leading-tight">
-                            <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate max-w-[180px]">
-                              {quote.route.from} → {quote.route.to}
-                            </span>
-                          </div>
-                          {quote.status !== "quote_requested" && quote.route.pickup.date && (
-                            <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
-                              Pickup: {quote.route.pickup.date}
-                            </p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <Badge
-                          className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
                         >
-                          {quote.statusLabel}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="flex items-center text-sm text-gray-900 leading-tight">
-                          <Car className="h-4 w-4 mr-1 text-gray-400" />
-                          {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
-                        </div>
-                      </td>
-                      <td className="py-3 px-6">
-                        <div className="text-sm text-gray-900 leading-tight">
-                          {quote.pricing ? (
-                            <p className="text-sm font-medium text-gray-900 leading-tight">
-                              ${quote.pricing.totalPrice.toLocaleString()}
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight whitespace-nowrap">
+                              {quote.id}
                             </p>
-                          ) : (
-                            <span className="text-gray-400 italic">Pending</span>
-                          )}
-                        </div>
+                            <div className="flex items-center text-xs text-gray-400 leading-tight">
+                              <Calendar className="h-3 w-3 mr-1" />
+                              {formatDateTime(quote.requestDate)}
+                            </div>
+                          </div>
+                        </Link>
                       </td>
                       <td className="py-3 px-6">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            router.push(`/quotes/${quote.id}`)
-                          }}
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
+                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                              {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
+                            </p>
+                            <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
+                              VIN: {quote.vehicles[0].vin}
+                            </p>
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex items-center text-sm text-gray-600 leading-tight">
+                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate max-w-[180px]">
+                                {quote.route.from} → {quote.route.to}
+                              </span>
+                            </div>
+                            {quote.status !== "quote_requested" && quote.route.pickup.date && (
+                              <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
+                                Pickup: {quote.route.pickup.date}
+                              </p>
+                            )}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <Badge
+                            className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                          >
+                            {getCustomStatusLabel(quote.status, !!quote.pricing)}
+                          </Badge>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="flex items-center text-sm text-gray-900 leading-tight">
+                            <Car className="h-4 w-4 mr-1 text-gray-400" />
+                            {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="text-sm text-gray-900 leading-tight">
+                            {quote.pricing ? (
+                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                                ${quote.pricing.totalPrice.toLocaleString()}
+                              </p>
+                            ) : (
+                              <span className="text-gray-400 italic">Pending</span>
+                            )}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                           title="View Details"
-                          className="h-8 px-3 text-xs"
                         >
                           <Eye className="h-3 w-3 mr-1" />
                           View
-                        </Button>
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -756,10 +910,15 @@ export default function QuotesPage() {
                     Clear Filters
                   </Button>
                 ) : (
-                  <Button onClick={handleRequestNewQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
+                  <Link
+                    href="/quote-request"
+                    
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Request Your First Quote
-                  </Button>
+                  </Link>
                 )}
               </div>
             )}

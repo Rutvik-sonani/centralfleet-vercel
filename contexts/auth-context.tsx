@@ -9,7 +9,7 @@ interface User {
   firstName: string
   lastName: string
   company: string
-  role: "customer" | "admin"
+  role: "CUSTOMER" | "ADMIN"
   avatar?: string
 }
 
@@ -32,7 +32,7 @@ const mockUser: User = {
   firstName: "John",
   lastName: "Smith",
   company: "Smith Auto Dealership",
-  role: "customer",
+  role: "CUSTOMER",
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

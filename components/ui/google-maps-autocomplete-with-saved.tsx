@@ -12,6 +12,7 @@ interface GoogleMapsAutocompleteWithSavedProps {
   placeholder: string
   value: string
   onChange: (value: string, placeDetails?: google.maps.places.PlaceResult) => void
+  onContactInfoChange?: (contactInfo: { contactPerson?: string | null, contactPhone?: string | null }) => void
   error?: string
   disabled?: boolean
   className?: string
@@ -24,6 +25,7 @@ export default function GoogleMapsAutocompleteWithSaved({
   placeholder,
   value,
   onChange,
+  onContactInfoChange,
   error,
   disabled = false,
   className = "",
@@ -31,10 +33,16 @@ export default function GoogleMapsAutocompleteWithSaved({
 }: GoogleMapsAutocompleteWithSavedProps) {
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const handleAddressSelect = (address: string, placeDetails: google.maps.places.PlaceResult) => {
+  const handleAddressSelect = (address: string, placeDetails: google.maps.places.PlaceResult, contactInfo?: { contactPerson?: string | null, contactPhone?: string | null }) => {
     // When a saved address is selected, trigger the same onChange callback
     // as Google Maps autocomplete to maintain data format compatibility
     onChange(address, placeDetails)
+    
+    // Also trigger the contact info callback if provided
+    if (onContactInfoChange && contactInfo) {
+      onContactInfoChange(contactInfo)
+    }
+    
     setIsModalOpen(false)
   }
 

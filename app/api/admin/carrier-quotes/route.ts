@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAllOrders } from '@/lib/api/orders'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // GET /api/admin/carrier-quotes - List received quotes from carriers
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   console.log('🚨🚨🚨 CARRIER QUOTES API CALLED - START OF FUNCTION 🚨🚨🚨')
   try {
     const { searchParams } = new URL(request.url)
@@ -333,6 +338,10 @@ async function calculateCarrierOnTimeRate(carrierId: string, carrierName: string
 
 // POST /api/admin/carrier-quotes - Create a manual carrier quote (for testing or manual entry)
 export async function POST(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const body = await request.json()
     const {

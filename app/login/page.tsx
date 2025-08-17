@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 
 export default function LoginPage() {
-  const { login, isAuthenticated, isLoading: authLoading } = useAuth()
+  const { login, isAuthenticated, isLoading: authLoading, user } = useAuth()
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -27,12 +27,19 @@ export default function LoginPage() {
 
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated && !authLoading && !redirected) {
-      console.log('LoginPage: User is authenticated, redirecting to dashboard')
+    if (isAuthenticated && !authLoading && !redirected && user) {
+      console.log('LoginPage: User is authenticated, checking role for redirect')
       setRedirected(true)
-      router.replace("/dashboard")
+      
+      if (user.role === "ADMIN") {
+        console.log('LoginPage: Admin user detected, redirecting to /admin')
+        router.replace("/admin")
+      } else {
+        console.log('LoginPage: Regular user detected, redirecting to /dashboard')
+        router.replace("/dashboard")
+      }
     }
-  }, [isAuthenticated, authLoading, redirected, router])
+  }, [isAuthenticated, authLoading, redirected, router, user])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -146,7 +153,7 @@ export default function LoginPage() {
 
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <Checkbox id="remember" checked={rememberMe} onCheckedChange={setRememberMe} disabled={isLoading} />
+                  <Checkbox id="remember" checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} disabled={isLoading} />
                   <Label htmlFor="remember" className="text-sm text-gray-600">
                     Remember me
                   </Label>

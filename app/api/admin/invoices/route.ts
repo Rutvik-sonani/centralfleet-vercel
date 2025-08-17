@@ -6,8 +6,12 @@ import {
   exportInvoicesData,
   markOverdueInvoices
 } from '@/lib/admin/invoices'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
   try {
     const { searchParams } = new URL(request.url)
     const stats = searchParams.get('stats')
@@ -78,6 +82,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     const { action, invoice_ids, status } = data

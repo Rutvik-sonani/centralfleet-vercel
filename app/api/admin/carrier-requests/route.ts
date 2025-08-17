@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // GET /api/admin/carrier-requests - List all carrier quote requests with filters
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const { searchParams } = new URL(request.url)
     
@@ -201,6 +206,10 @@ export async function GET(request: NextRequest) {
 
 // POST /api/admin/carrier-requests - Send quote requests to selected carriers
 export async function POST(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     console.log('POST request received - Method:', request.method, 'URL:', request.url)
     

@@ -70,9 +70,7 @@ const sampleEnhancedOrder = {
 export default function TestEnhancedUI() {
   const [showModal, setShowModal] = useState(false)
 
-  const handleTrackShipment = () => {
-    alert(`🚛 Tracking Order ${sampleEnhancedOrder.id}\n\nCurrent Status: In Transit\nCarrier: ${sampleEnhancedOrder.carrier.name}\nTracking #: ${sampleEnhancedOrder.trackingNumber}`)
-  }
+
 
   const handleContactSupport = () => {
     alert('Support chat feature coming soon! Call (514) 556-3597 for immediate assistance.')
@@ -94,9 +92,7 @@ export default function TestEnhancedUI() {
             <Button onClick={() => setShowModal(true)} className="bg-blue-600 hover:bg-blue-700">
               Test Enhanced Modal
             </Button>
-            <Button onClick={handleTrackShipment} variant="outline">
-              Test Track Shipment
-            </Button>
+
             <Button onClick={handleContactSupport} variant="outline">
               Test Contact Support
             </Button>
@@ -109,7 +105,6 @@ export default function TestEnhancedUI() {
           <div className="max-w-md">
             <EnhancedOrderCard
               order={sampleEnhancedOrder}
-              onTrackShipment={handleTrackShipment}
               onContactSupport={handleContactSupport}
               onViewInvoice={handleViewInvoice}
             />

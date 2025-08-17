@@ -48,96 +48,7 @@ interface NotificationsModalProps {
   onNotificationClick?: (notification: Notification) => void
 }
 
-// Sample notifications data
-const sampleNotifications: Notification[] = [
-  {
-    id: "notif-001",
-    type: "payment",
-    title: "Payment Received",
-    message: "Payment for Order CF-2025-001234 has been processed successfully",
-    timestamp: "2025-03-21T10:30:00Z",
-    isRead: false,
-    isImportant: true,
-    relatedOrderId: "CF-2025-001234",
-    actionUrl: "/orders/CF-2025-001234",
-  },
-  {
-    id: "notif-002",
-    type: "delivery",
-    title: "Order Delivered",
-    message: "CF-2025-001235 has been delivered to Calgary, AB",
-    timestamp: "2025-03-21T08:15:00Z",
-    isRead: false,
-    isImportant: true,
-    relatedOrderId: "CF-2025-001235",
-    actionUrl: "/orders/CF-2025-001235",
-  },
-  {
-    id: "notif-003",
-    type: "reminder",
-    title: "Payment Reminder",
-    message: "Invoice INV-2025-001235 is due in 3 days ($1,450.00)",
-    timestamp: "2025-03-20T09:00:00Z",
-    isRead: true,
-    isImportant: false,
-    relatedInvoiceId: "INV-2025-001235",
-    actionUrl: "/invoices/INV-2025-001235",
-  },
-  {
-    id: "notif-004",
-    type: "quote",
-    title: "Quote Approved",
-    message: "Your quote for CF-2025-001238 has been approved and is ready for pickup",
-    timestamp: "2025-03-20T14:20:00Z",
-    isRead: true,
-    isImportant: false,
-    relatedOrderId: "CF-2025-001238",
-    actionUrl: "/orders/CF-2025-001238",
-  },
-  {
-    id: "notif-005",
-    type: "order_update",
-    title: "Shipment In Transit",
-    message: "Your Tesla Model 3 is now in transit from Ottawa to Saskatoon",
-    timestamp: "2025-03-20T11:45:00Z",
-    isRead: true,
-    isImportant: false,
-    relatedOrderId: "CF-2025-001238",
-    actionUrl: "/orders/CF-2025-001238",
-  },
-  {
-    id: "notif-006",
-    type: "quote",
-    title: "New Quote Available",
-    message: "We've received competitive quotes for your BMW X5 transport request",
-    timestamp: "2025-03-19T16:30:00Z",
-    isRead: true,
-    isImportant: false,
-    relatedOrderId: "CF-2025-001237",
-    actionUrl: "/orders/CF-2025-001237",
-  },
-  {
-    id: "notif-007",
-    type: "system",
-    title: "Account Security Update",
-    message: "Your account security settings have been updated successfully",
-    timestamp: "2025-03-19T13:15:00Z",
-    isRead: true,
-    isImportant: false,
-    actionUrl: "/profile",
-  },
-  {
-    id: "notif-008",
-    type: "reminder",
-    title: "Quote Expiring Soon",
-    message: "Your quote for Order CF-2025-001236 expires in 2 days",
-    timestamp: "2025-03-19T10:00:00Z",
-    isRead: true,
-    isImportant: false,
-    relatedOrderId: "CF-2025-001236",
-    actionUrl: "/orders/CF-2025-001236",
-  },
-]
+// Sample notifications removed - using real API data only
 
 const getNotificationIcon = (type: string) => {
   switch (type) {
@@ -242,16 +153,17 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
         console.log('Transformed notifications:', transformedNotifications)
         setNotifications(transformedNotifications)
       } else {
+        console.error('Failed to load notifications:', result.error)
         setError(result.error || 'Failed to load notifications')
-        // Fallback to sample data if API fails
-        console.log('API failed, using sample data:', result.error)
-        setNotifications(sampleNotifications)
+        // Set empty array instead of sample data
+        setNotifications([])
       }
     } catch (err) {
-      setError('Failed to load notifications')
-      // Fallback to sample data if API fails
-      console.log('API request failed, using sample data:', err)
-      setNotifications(sampleNotifications)
+      console.error('API request failed:', err)
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred'
+      setError(`Failed to load notifications: ${errorMessage}`)
+      // Set empty array instead of sample data
+      setNotifications([])
     } finally {
       setLoading(false)
     }
@@ -284,6 +196,8 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
         setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)))
       } catch (error) {
         console.error('Failed to mark notification as read:', error)
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+        setError(`Failed to mark notification as read: ${errorMessage}`)
       }
     }
 
@@ -304,6 +218,8 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
       setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n)))
     } catch (error) {
       console.error('Failed to mark notification as read:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      setError(`Failed to mark notification as read: ${errorMessage}`)
     }
   }
 
@@ -313,6 +229,8 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
       setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, isRead: false } : n)))
     } catch (error) {
       console.error('Failed to mark notification as unread:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      setError(`Failed to mark notification as unread: ${errorMessage}`)
     }
   }
 
@@ -322,6 +240,8 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
     } catch (error) {
       console.error('Failed to delete notification:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      setError(`Failed to delete notification: ${errorMessage}`)
     }
   }
 
@@ -331,6 +251,8 @@ export default function NotificationsModal({ isOpen, onClose, onNotificationClic
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
     } catch (error) {
       console.error('Failed to mark all notifications as read:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      setError(`Failed to mark all notifications as read: ${errorMessage}`)
     }
   }
 

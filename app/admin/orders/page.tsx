@@ -1,11 +1,12 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import DashboardLayout from "@/components/layout/admin-layout"
+import { formatDate, formatCurrency } from "@/lib/utils/date-time"
 import {
   Search,
   Filter,
@@ -147,9 +148,10 @@ const getStatusIcon = (status: string) => {
   }
 }
 
-export default function AdminOrdersPage() {
+function AdminOrdersContent() {
   const searchParams = useSearchParams()
   const statusParam = searchParams.get("status")
+  const quoteParam = searchParams.get("quote")
   const router = useRouter()
   const isMobile = useIsMobile()
 
@@ -176,12 +178,17 @@ export default function AdminOrdersPage() {
         getAllOrders({
           status: statusFilter !== "all" ? statusFilter : undefined,
           search: searchTerm || undefined,
+          quote_id: quoteParam || undefined,
           limit: ordersPerPage,
           offset: (currentPage - 1) * ordersPerPage,
           sort_by: sortBy,
           sort_order: sortOrder
         }),
-        getOrderStats()
+        getOrderStats({
+          quote_id: quoteParam || undefined,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          search: searchTerm || undefined
+        })
       ])
 
       setOrders(ordersResult.orders)
@@ -196,7 +203,7 @@ export default function AdminOrdersPage() {
 
   useEffect(() => {
     loadData()
-  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage])
+  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, quoteParam])
 
   // Enhanced search and filtering
   const filteredOrders = useMemo(() => {
@@ -276,6 +283,11 @@ export default function AdminOrdersPage() {
     setVaFilter("all")
     setCarrierFilter("all")
     setCurrentPage(1)
+    
+    // Clear quote parameter from URL if present
+    if (quoteParam) {
+      router.push('/admin/orders')
+    }
   }
 
   const handleBulkAction = (action: string) => {
@@ -309,15 +321,7 @@ export default function AdminOrdersPage() {
     }
   }, [isMobile])
 
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "N/A"
-    return new Date(dateString).toLocaleDateString()
-  }
 
-  const formatCurrency = (amount?: number) => {
-    if (!amount) return "N/A"
-    return `$${amount.toLocaleString()}`
-  }
 
   const totalPages = Math.ceil(totalOrders / ordersPerPage)
 
@@ -337,8 +341,20 @@ export default function AdminOrdersPage() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Orders Management</h1>
-            <p className="text-gray-600 mt-1">Monitor and manage all transport orders</p>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Orders Management
+              {quoteParam && (
+                <span className="text-lg font-normal text-blue-600 ml-2">
+                  - Quote {quoteParam}
+                </span>
+              )}
+            </h1>
+            <p className="text-gray-600 mt-1">
+              {quoteParam 
+                ? `Showing orders for quote ${quoteParam}`
+                : "Monitor and manage all transport orders"
+              }
+            </p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
             <Button variant="outline" className="bg-transparent" onClick={() => loadData()}>
@@ -487,7 +503,7 @@ export default function AdminOrdersPage() {
                   {/* Dynamic carrier options would come from backend */}
                 </select>
 
-                {(searchTerm || statusFilter !== "all" || carrierFilter !== "all") && (
+                {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all") && (
                   <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -497,11 +513,12 @@ export default function AdminOrdersPage() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || carrierFilter !== "all") && (
+            {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
                 Showing {filteredOrders.length} of {totalOrders} orders
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                {quoteParam && ` for quote "${quoteParam}"`}
                 {carrierFilter !== "all" && ` with carrier "${carrierFilter}"`}
               </div>
             )}
@@ -563,10 +580,7 @@ export default function AdminOrdersPage() {
                     <Grid className="h-4 w-4" />
                   </Button>
                 </div>
-                <Button variant="outline" size="sm">
-                  <Filter className="h-4 w-4 mr-2" />
-                  More Filters
-                </Button>
+
               </div>
             </CardTitle>
           </CardHeader>
@@ -639,7 +653,7 @@ export default function AdminOrdersPage() {
                               </p>
                               <div className="flex items-center text-xs text-gray-400 leading-tight">
                                 <Calendar className="h-3 w-3 mr-1" />
-                                {formatDate(order.created_at)}
+                                {formatDate(order.created_at) || "N/A"}
                               </div>
                             </div>
                           </td>
@@ -677,7 +691,7 @@ export default function AdminOrdersPage() {
                               </div>
                               {order.estimated_pickup_date && (
                                 <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
-                                  Pickup: {formatDate(order.estimated_pickup_date)}
+                                  Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}
                                 </p>
                               )}
                             </div>
@@ -696,7 +710,7 @@ export default function AdminOrdersPage() {
                           </td>
                           <td className="py-3 px-6">
                             <p className="text-sm font-medium text-gray-900 leading-tight">
-                              {formatCurrency(order.quote?.totalPrice)}
+                              {formatCurrency(order.customerPrice) || "N/A"}
                             </p>
                           </td>
                           <td className="py-3 px-6">
@@ -718,9 +732,6 @@ export default function AdminOrdersPage() {
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
                               </Button>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -731,7 +742,7 @@ export default function AdminOrdersPage() {
               </div>
             ) : (
               <div className="p-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3  gap-4">
                   {filteredOrders.map((order) => {
                     const isSelected = selectedOrders.includes(order.id)
                     return (
@@ -794,11 +805,11 @@ export default function AdminOrdersPage() {
                               <MapPin className="h-3 w-3 text-green-600" />
                             </div>
                             <div>
-                              <p className="text-xs text-gray-700 truncate">
+                              <p className="text-xs text-gray-700 truncate text-wrap">
                                 {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
                               </p>
                               {order.estimated_pickup_date && (
-                                <p className="text-xs text-gray-500">Pickup: {formatDate(order.estimated_pickup_date)}</p>
+                                <p className="text-xs text-gray-500">Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}</p>
                               )}
                             </div>
                           </div>
@@ -812,7 +823,7 @@ export default function AdminOrdersPage() {
                               <p className="text-xs text-gray-700">
                                 {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
                               </p>
-                              <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice)}</p>
+                              <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice) || "N/A"}</p>
                             </div>
                           </div>
 
@@ -820,7 +831,7 @@ export default function AdminOrdersPage() {
                           <div className="flex justify-between items-center pt-2 border-t border-gray-100">
                             <div className="text-xs text-gray-500">
                               <Calendar className="h-3 w-3 inline mr-1" />
-                              {formatDate(order.created_at)}
+                              {formatDate(order.created_at) || "N/A"}
                             </div>
                             <div className="flex space-x-1">
                               <Button
@@ -831,9 +842,6 @@ export default function AdminOrdersPage() {
                               >
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
-                              </Button>
-                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </div>
                           </div>
@@ -884,11 +892,11 @@ export default function AdminOrdersPage() {
                 <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
                 <p className="text-gray-500 mb-6">
-                  {searchTerm || statusFilter !== "all" || carrierFilter !== "all"
+                  {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all"
                     ? "Try adjusting your search or filter criteria."
                     : "Orders will appear here as they are created."}
                 </p>
-                {searchTerm || statusFilter !== "all" || carrierFilter !== "all" ? (
+                {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" ? (
                   <Button variant="outline" onClick={clearFilters}>
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -935,5 +943,23 @@ export default function AdminOrdersPage() {
         )}
       </div>
     </DashboardLayout>
+  )
+}
+
+function OrdersPageFallback() {
+  return (
+    <DashboardLayout currentPage="orders">
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    </DashboardLayout>
+  )
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense fallback={<OrdersPageFallback />}>
+      <AdminOrdersContent />
+    </Suspense>
   )
 }
