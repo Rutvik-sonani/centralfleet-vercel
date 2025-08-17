@@ -1730,6 +1730,8 @@ export default function AdminQuoteDetailsPage() {
         scheduleFollowUp: false
       })
 
+      setRetryCount(prev => prev + 1);
+
     } catch (error) {
       console.error('Error accepting quote:', error)
       toast({
@@ -1804,6 +1806,8 @@ export default function AdminQuoteDetailsPage() {
         notifyEmail: true,
         offerReQuote: false
       })
+
+      setRetryCount(prev => prev + 1);
 
     } catch (error) {
       console.error('Error declining quote:', error)
