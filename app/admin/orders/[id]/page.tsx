@@ -890,6 +890,31 @@ export default function AdminOrderDetailsPage() {
               phone: editValues.deliveryPhone,
             },
           }
+          // Make API call to persist route changes to database
+          const routeResponse = await fetch(`/api/orders/${orderId}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              action: 'update_route',
+              routeData: {
+                pickupAddress: editValues.pickupAddress,
+                pickupContactName: editValues.pickupContact,
+                pickupContactPhone: editValues.pickupPhone,
+                deliveryAddress: editValues.deliveryAddress,
+                deliveryContactName: editValues.deliveryContact,
+                deliveryContactPhone: editValues.deliveryPhone,
+              }
+            })
+          })
+          if (!routeResponse.ok) {
+            throw new Error('Failed to update route information')
+          }
+          const routeResult = await routeResponse.json()
+          if (!routeResult.success) {
+            throw new Error(routeResult.error || 'Failed to update route information')
+          }
           break
         case "summary":
           updatedOrder.customerPrice = editValues.customerPrice

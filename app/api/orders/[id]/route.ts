@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrderById, getOrderByOrderId, updateOrderStatus, updateOrderVehicle, getOrderWithEnhancedDetails } from '@/lib/orders'
+import { getOrderById, getOrderByOrderId, updateOrderStatus, updateOrderVehicle, updateOrderRoute, getOrderWithEnhancedDetails } from '@/lib/orders'
 
 export async function GET(
   request: NextRequest,
@@ -91,6 +91,9 @@ export async function PATCH(
     if (data.action === 'update_vehicle') {
       // Update vehicle information
       updatedOrder = await updateOrderVehicle(numericId, data.vehicleData)
+    } else if (data.action === 'update_route') {
+      // Update route information
+      updatedOrder = await updateOrderRoute(numericId, data.routeData)
     } else {
       // Default to updating order status and other fields
       updatedOrder = await updateOrderStatus(numericId, data)

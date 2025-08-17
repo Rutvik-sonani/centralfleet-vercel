@@ -613,43 +613,212 @@ export async function updateOrderVehicle(
       throw new Error('Order has no associated vehicle')
     }
     
+    // Get current vehicle data for comparison
+    const currentVehicle = order.vehicle
+    if (!currentVehicle) {
+      throw new Error('Current vehicle data not found')
+    }
+    
     // Prepare update data for vehicle
     const updateData: Prisma.QuoteVehicleUpdateInput = {}
+    const changes = []
     
-    if (vehicleData.year !== undefined) {
+    if (vehicleData.year !== undefined && vehicleData.year !== currentVehicle.year) {
       updateData.year = vehicleData.year
+      changes.push(`Year: ${currentVehicle.year} → ${vehicleData.year}`)
     }
     
-    if (vehicleData.make !== undefined) {
+    if (vehicleData.make !== undefined && vehicleData.make !== currentVehicle.make) {
       updateData.make = vehicleData.make
+      changes.push(`Make: ${currentVehicle.make} → ${vehicleData.make}`)
     }
     
-    if (vehicleData.model !== undefined) {
+    if (vehicleData.model !== undefined && vehicleData.model !== currentVehicle.model) {
       updateData.model = vehicleData.model
+      changes.push(`Model: ${currentVehicle.model} → ${vehicleData.model}`)
     }
     
-    if (vehicleData.vin !== undefined) {
+    if (vehicleData.vin !== undefined && vehicleData.vin !== currentVehicle.vin) {
       updateData.vin = vehicleData.vin
+      changes.push(`VIN: ${currentVehicle.vin || 'N/A'} → ${vehicleData.vin}`)
     }
     
-    if (vehicleData.condition !== undefined) {
+    if (vehicleData.condition !== undefined && vehicleData.condition.toUpperCase() !== currentVehicle.condition.toUpperCase()) {
       updateData.condition = vehicleData.condition.toUpperCase() as any
+      changes.push(`Condition: ${currentVehicle.condition.toLowerCase()} → ${vehicleData.condition.toLowerCase()}`)
     }
     
-    if (vehicleData.transportType !== undefined) {
+    if (vehicleData.transportType !== undefined && vehicleData.transportType.toUpperCase() !== currentVehicle.transportType.toUpperCase()) {
       updateData.transportType = vehicleData.transportType.toUpperCase() as any
+      changes.push(`Transport Type: ${currentVehicle.transportType.toLowerCase()} → ${vehicleData.transportType.toLowerCase()}`)
     }
     
-    // Update the vehicle
-    await prisma.quoteVehicle.update({
-      where: { id: order.vehicleId },
-      data: updateData
-    })
+    // Only update if there are changes
+    if (Object.keys(updateData).length > 0) {
+      // Update the vehicle
+      await prisma.quoteVehicle.update({
+        where: { id: order.vehicleId },
+        data: updateData
+      })
+      
+      // Create automatic internal note for vehicle updates
+      if (changes.length > 0) {
+        const noteContent = `Vehicle information updated:\n${changes.join('\n')}`
+        
+        await prisma.orderNote.create({
+          data: {
+            orderId: id,
+            content: noteContent,
+            type: 'SYSTEM_UPDATE',
+            authorId: null,
+            authorName: 'System',
+            isInternal: true
+          }
+        })
+      }
+    }
     
     // Return the updated order with fresh vehicle data
     return await getOrderById(id)
   } catch (error) {
     console.error('Error updating vehicle:', error)
+    return null
+  }
+}
+
+export interface UpdateRouteData {
+  pickupAddress?: string
+  pickupCity?: string
+  pickupState?: string
+  pickupZip?: string
+  pickupContactName?: string
+  pickupContactPhone?: string
+  deliveryAddress?: string
+  deliveryCity?: string
+  deliveryState?: string
+  deliveryZip?: string
+  deliveryContactName?: string
+  deliveryContactPhone?: string
+}
+
+export async function updateOrderRoute(
+  id: number,
+  routeData: UpdateRouteData
+): Promise<Order | null> {
+  try {
+    // Get the order to find the quote ID
+    const order = await prisma.order.findUnique({
+      where: { id },
+      include: { quote: true }
+    })
+    
+    if (!order) {
+      throw new Error('Order not found')
+    }
+    
+    if (!order.quoteId) {
+      throw new Error('Order has no associated quote')
+    }
+    
+    // Get current quote data for comparison
+    const currentQuote = order.quote
+    if (!currentQuote) {
+      throw new Error('Current quote data not found')
+    }
+    
+    // Prepare update data for quote
+    const updateData: Prisma.QuoteUpdateInput = {}
+    const changes = []
+    
+    if (routeData.pickupAddress !== undefined && routeData.pickupAddress !== currentQuote.pickupAddress) {
+      updateData.pickupAddress = routeData.pickupAddress
+      changes.push(`Pickup Address: ${currentQuote.pickupAddress || 'N/A'} → ${routeData.pickupAddress}`)
+    }
+    
+    if (routeData.pickupCity !== undefined && routeData.pickupCity !== currentQuote.pickupCity) {
+      updateData.pickupCity = routeData.pickupCity
+      changes.push(`Pickup City: ${currentQuote.pickupCity || 'N/A'} → ${routeData.pickupCity}`)
+    }
+    
+    if (routeData.pickupState !== undefined && routeData.pickupState !== currentQuote.pickupState) {
+      updateData.pickupState = routeData.pickupState
+      changes.push(`Pickup State: ${currentQuote.pickupState || 'N/A'} → ${routeData.pickupState}`)
+    }
+    
+    if (routeData.pickupZip !== undefined && routeData.pickupZip !== currentQuote.pickupZip) {
+      updateData.pickupZip = routeData.pickupZip
+      changes.push(`Pickup Zip: ${currentQuote.pickupZip || 'N/A'} → ${routeData.pickupZip}`)
+    }
+    
+    if (routeData.pickupContactName !== undefined && routeData.pickupContactName !== currentQuote.pickupContactName) {
+      updateData.pickupContactName = routeData.pickupContactName
+      changes.push(`Pickup Contact: ${currentQuote.pickupContactName || 'N/A'} → ${routeData.pickupContactName}`)
+    }
+    
+    if (routeData.pickupContactPhone !== undefined && routeData.pickupContactPhone !== currentQuote.pickupContactPhone) {
+      updateData.pickupContactPhone = routeData.pickupContactPhone
+      changes.push(`Pickup Phone: ${currentQuote.pickupContactPhone || 'N/A'} → ${routeData.pickupContactPhone}`)
+    }
+    
+    if (routeData.deliveryAddress !== undefined && routeData.deliveryAddress !== currentQuote.deliveryAddress) {
+      updateData.deliveryAddress = routeData.deliveryAddress
+      changes.push(`Delivery Address: ${currentQuote.deliveryAddress || 'N/A'} → ${routeData.deliveryAddress}`)
+    }
+    
+    if (routeData.deliveryCity !== undefined && routeData.deliveryCity !== currentQuote.deliveryCity) {
+      updateData.deliveryCity = routeData.deliveryCity
+      changes.push(`Delivery City: ${currentQuote.deliveryCity || 'N/A'} → ${routeData.deliveryCity}`)
+    }
+    
+    if (routeData.deliveryState !== undefined && routeData.deliveryState !== currentQuote.deliveryState) {
+      updateData.deliveryState = routeData.deliveryState
+      changes.push(`Delivery State: ${currentQuote.deliveryState || 'N/A'} → ${routeData.deliveryState}`)
+    }
+    
+    if (routeData.deliveryZip !== undefined && routeData.deliveryZip !== currentQuote.deliveryZip) {
+      updateData.deliveryZip = routeData.deliveryZip
+      changes.push(`Delivery Zip: ${currentQuote.deliveryZip || 'N/A'} → ${routeData.deliveryZip}`)
+    }
+    
+    if (routeData.deliveryContactName !== undefined && routeData.deliveryContactName !== currentQuote.deliveryContactName) {
+      updateData.deliveryContactName = routeData.deliveryContactName
+      changes.push(`Delivery Contact: ${currentQuote.deliveryContactName || 'N/A'} → ${routeData.deliveryContactName}`)
+    }
+    
+    if (routeData.deliveryContactPhone !== undefined && routeData.deliveryContactPhone !== currentQuote.deliveryContactPhone) {
+      updateData.deliveryContactPhone = routeData.deliveryContactPhone
+      changes.push(`Delivery Phone: ${currentQuote.deliveryContactPhone || 'N/A'} → ${routeData.deliveryContactPhone}`)
+    }
+    
+    // Only update if there are changes
+    if (Object.keys(updateData).length > 0) {
+      // Update the quote
+      await prisma.quote.update({
+        where: { id: order.quoteId },
+        data: updateData
+      })
+      
+      // Create automatic internal note for route updates
+      if (changes.length > 0) {
+        const noteContent = `Route information updated:\n${changes.join('\n')}`
+        
+        await prisma.orderNote.create({
+          data: {
+            orderId: id,
+            content: noteContent,
+            type: 'SYSTEM_UPDATE',
+            authorId: null,
+            authorName: 'System',
+            isInternal: true
+          }
+        })
+      }
+    }
+    
+    // Return the updated order with fresh route data
+    return await getOrderById(id)
+  } catch (error) {
+    console.error('Error updating route:', error)
     return null
   }
 }
