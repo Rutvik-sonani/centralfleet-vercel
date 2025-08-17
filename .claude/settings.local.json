@@ -30,7 +30,10 @@
       "WebFetch(domain:vpic.nhtsa.dot.gov)",
       "Bash(npx prisma:*)",
       "Bash(npx tsx:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs",
+      "Bash(npm install:*)"
     ],
     "deny": []
   }

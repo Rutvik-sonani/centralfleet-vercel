@@ -1,0 +1,1046 @@
+import nodemailer from 'nodemailer';
+
+// ============================================================================
+// TYPES AND INTERFACES
+// ============================================================================
+
+export interface EmailTemplate {
+  id: string;
+  name: string;
+  subject: string;
+  htmlBody: string;
+  textBody: string;
+  category: 'customer' | 'carrier' | 'admin';
+  trigger: string;
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  path?: string;
+  content?: Buffer;
+  contentType?: string;
+  cid?: string; // For embedded images
+}
+
+export interface EmailData {
+  templateId: string;
+  to: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
+  replyTo?: string;
+  variables: Record<string, string>;
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+  templateId: string;
+  recipient: string;
+}
+
+// ============================================================================
+// EMAIL TEMPLATES - All 11 Templates from Documentation
+// ============================================================================
+
+export const EMAIL_TEMPLATES: EmailTemplate[] = [
+  // 1. Quote Request to Carrier
+  {
+    id: 'quote_request_carrier',
+    name: 'Quote Request to Carrier',
+    subject: 'Quote Request – [QUOTE_ID] – [PICKUP_CITY], [PICKUP_STATE] to [DELIVERY_CITY], [DELIVERY_STATE]',
+    category: 'carrier',
+    trigger: 'Admin selects carrier(s) in the quote section and clicks "Request Quote."',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <p>We have a new transport request:</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Transport Details</h3>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+        </div>
+        
+        <p>Please submit your best rate and availability using the link below:</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[CARRIER_QUOTE_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Submit Quote</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+We have a new transport request:
+
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup: [PICKUP_CITY], [PICKUP_STATE]
+Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+
+Please submit your best rate and availability using the link below:
+[CARRIER_QUOTE_LINK]
+
+Thank you,
+Central Fleet Dispatch Team`
+  },
+
+  // 2. Quote Request Confirmation to Customer
+  {
+    id: 'quote_request_confirmation',
+    name: 'Quote Request Confirmation to Customer',
+    subject: 'Quote Request Received – [QUOTE_ID]',
+    category: 'customer',
+    trigger: 'Customer submits a quote request via the platform.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <p>We've received your request for a transport quote.</p>
+        
+        <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #3B82F6;">
+          <p style="margin: 0;"><strong>We'll get back to you shortly — your quote will be available soon.</strong></p>
+        </div>
+        
+        <p>You can view the status of your request here:</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[QUOTE_LINK]" style="background: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Quote Status</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+We've received your request for a transport quote.
+
+We'll get back to you shortly — your quote will be available soon.
+
+You can view the status of your request here: [QUOTE_LINK]
+
+Thank you,
+Central Fleet Team`
+  },
+
+  // 3. Quote Ready / Sent to Customer
+  {
+    id: 'quote_ready_customer',
+    name: 'Quote Ready / Sent to Customer',
+    subject: 'Transport Quote Ready – [QUOTE_ID] – [PICKUP_CITY], [PICKUP_STATE] to [DELIVERY_CITY], [DELIVERY_STATE]',
+    category: 'customer',
+    trigger: 'Admin finalizes quote and sends it to the customer for approval.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <p>Your transport quote is ready:</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Quote Details</h3>
+          <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+          <p><strong>Rate:</strong> $[PRICE]</p>
+          <p><strong>Estimated Transit Time:</strong> [TIMELINE]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[QUOTE_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Review and Confirm</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+Your transport quote is ready:
+
+Vehicle: [VEHICLE_DETAILS]
+Pickup: [PICKUP_CITY], [PICKUP_STATE]
+Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+Rate: $[PRICE]
+Estimated Transit Time: [TIMELINE]
+
+Review and confirm here: [QUOTE_LINK]
+
+Thank you,
+Central Fleet Team`
+  },
+
+  // 4. Quote Accepted Confirmation
+  {
+    id: 'quote_accepted_confirmation',
+    name: 'Quote Accepted Confirmation',
+    subject: 'Quote Accepted – [QUOTE_ID] – Order #[ORDER_ID]',
+    category: 'customer',
+    trigger: 'Customer accepts the quote in the platform.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10B981;">
+          <p style="margin: 0;"><strong>We've received your approval for the transport quote.</strong></p>
+          <p style="margin: 10px 0 0;"><strong>Your order has been created and confirmed.</strong></p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[ORDER_LINK]" style="background: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Your Order</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Team</strong></p>
+        
+        <p style="font-size: 12px; color: #666; margin-top: 30px;">
+          <em>(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)</em>
+        </p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+We've received your approval for the transport quote.
+Your order has been created and confirmed.
+
+View your order here: [ORDER_LINK]
+
+Thank you,
+Central Fleet Team
+
+(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)`
+  },
+
+  // 5. Order Confirmation
+  {
+    id: 'order_confirmation',
+    name: 'Order Confirmation',
+    subject: 'Order Confirmed – [ORDER_ID]',
+    category: 'customer',
+    trigger: 'Admin confirms the order in the system.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10B981;">
+          <p style="margin: 0;"><strong>Your order has been confirmed.</strong></p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[ORDER_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Your Order</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Team</strong></p>
+        
+        <p style="font-size: 12px; color: #666; margin-top: 30px;">
+          <em>(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)</em>
+        </p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+Your order has been confirmed.
+
+Order Details:
+Vehicle: [VEHICLE_DETAILS]
+Pickup: [PICKUP_CITY], [PICKUP_STATE]
+Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+
+View your order here: [ORDER_LINK]
+
+Thank you,
+Central Fleet Team
+
+(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)`
+  },
+
+  // 6. Pickup Notification (Merged with In-Transit Update)
+  {
+    id: 'pickup_notification',
+    name: 'Pickup Notification (In-Transit Update)',
+    subject: 'Vehicle Picked Up – Order #[ORDER_ID]',
+    category: 'customer',
+    trigger: 'Carrier marks vehicle as "Picked Up" in the system. (Optional)',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #F59E0B;">
+          <p style="margin: 0;"><strong>Your vehicle has been picked up and is now in transit to its destination.</strong></p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup Date:</strong> [PICKUP_DATE]</p>
+          <p><strong>Estimated Delivery:</strong> [ETA_DATE]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[ORDER_LINK]" style="background: #F59E0B; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Track Your Order</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+Your vehicle has been picked up and is now in transit to its destination.
+
+Order Details:
+Vehicle: [VEHICLE_DETAILS]
+Pickup Date: [PICKUP_DATE]
+Estimated Delivery: [ETA_DATE]
+
+Track your order here: [ORDER_LINK]
+
+Thank you,
+Central Fleet Team`
+  },
+
+  // 7. Delivery Confirmation
+  {
+    id: 'delivery_confirmation',
+    name: 'Delivery Confirmation',
+    subject: 'Delivery Completed – Order #[ORDER_ID]',
+    category: 'customer',
+    trigger: 'Carrier marks order as "Delivered."',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10B981;">
+          <p style="margin: 0;"><strong>Your vehicle has been delivered.</strong></p>
+          <p style="margin: 10px 0 0;">Please log in to your portal to confirm receipt.</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[ORDER_LINK]" style="background: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Confirm Receipt</a>
+        </div>
+        
+        <p>Thank you for using Central Fleet.</p>
+        
+        <p style="font-size: 12px; color: #666; margin-top: 30px;">
+          <strong>Attachment:</strong> BILL OF LADING (BOL)
+        </p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+Your vehicle has been delivered. Please log in to your portal to confirm receipt.
+
+View your order here: [ORDER_LINK]
+
+Thank you for using Central Fleet.
+
+Attachment: BILL OF LADING (BOL)`,
+    attachments: [
+      {
+        filename: 'bill_of_lading.pdf',
+        contentType: 'application/pdf'
+      }
+    ]
+  },
+
+  // 8. Invoice Sent (At Dispatch)
+  {
+    id: 'invoice_sent',
+    name: 'Invoice Sent (At Dispatch)',
+    subject: 'Invoice – Order #[ORDER_ID]',
+    category: 'customer',
+    trigger: 'Admin dispatches the order (invoice generated automatically at this stage).',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <p>Please find your invoice attached.</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+          <p><strong>Total:</strong> $[AMOUNT]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[INVOICE_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Invoice</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Billing Team</strong></p>
+        
+        <p style="font-size: 12px; color: #666; margin-top: 30px;">
+          <strong>Attachment:</strong> INVOICE PDF
+        </p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+Please find your invoice attached.
+
+Order Details:
+Vehicle: [VEHICLE_DETAILS]
+Pickup: [PICKUP_CITY], [PICKUP_STATE]
+Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+Total: $[AMOUNT]
+
+You can also view your invoice here: [INVOICE_LINK]
+
+Thank you,
+Central Fleet Billing Team
+
+Attachment: INVOICE PDF`,
+    attachments: [
+      {
+        filename: 'invoice.pdf',
+        contentType: 'application/pdf'
+      }
+    ]
+  },
+
+  // 9. Payment Received
+  {
+    id: 'payment_received',
+    name: 'Payment Received',
+    subject: 'Payment Confirmation – Order #[ORDER_ID]',
+    category: 'customer',
+    trigger: 'Payment is processed and marked "Paid" in the system. (Optional)',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10B981;">
+          <p style="margin: 0;"><strong>We've received your payment for Order #[ORDER_ID].</strong></p>
+          <p style="margin: 10px 0 0;">Thank you for your prompt payment.</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[ORDER_LINK]" style="background: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Your Order</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Billing Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+We've received your payment for Order #[ORDER_ID]. Thank you for your prompt payment.
+
+View your order here: [ORDER_LINK]
+
+Thank you,
+Central Fleet Billing Team`
+  },
+
+  // 10. Dispatch Email to Carrier
+  {
+    id: 'dispatch_carrier',
+    name: 'Dispatch Email to Carrier',
+    subject: 'Dispatch – Order #[ORDER_ID] – [PICKUP_CITY], [PICKUP_STATE] to [DELIVERY_CITY], [DELIVERY_STATE]',
+    category: 'carrier',
+    trigger: 'Admin dispatches the order to the selected carrier.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <div style="background: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #F59E0B;">
+          <p style="margin: 0;"><strong>You have been dispatched the following order:</strong></p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup Location:</strong> [PICKUP_ADDRESS]</p>
+          <p><strong>Delivery Location:</strong> [DELIVERY_ADDRESS]</p>
+          <p><strong>Pickup Contact:</strong> [PICKUP_CONTACT]</p>
+          <p><strong>Delivery Contact:</strong> [DELIVERY_CONTACT]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[CARRIER_ORDER_LINK]" style="background: #F59E0B; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Full Details & Confirm</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+        
+        <p style="font-size: 12px; color: #666; margin-top: 30px;">
+          <strong>Attachment:</strong> VEHICLE RELEASE FORM
+        </p>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+You have been dispatched the following order:
+
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup Location: [PICKUP_ADDRESS]
+Delivery Location: [DELIVERY_ADDRESS]
+Pickup Contact: [PICKUP_CONTACT]
+Delivery Contact: [DELIVERY_CONTACT]
+
+View full details and confirm here: [CARRIER_ORDER_LINK]
+
+Thank you,
+Central Fleet Dispatch Team
+
+Attachment: VEHICLE RELEASE FORM`,
+    attachments: [
+      {
+        filename: 'vehicle_release_form.pdf',
+        contentType: 'application/pdf'
+      }
+    ]
+  },
+
+  // 11. Follow-Up Request to Carrier
+  {
+    id: 'followup_carrier',
+    name: 'Follow-Up Request to Carrier',
+    subject: 'Update Request – Order #[ORDER_ID] – [PICKUP_CITY], [PICKUP_STATE] to [DELIVERY_CITY], [DELIVERY_STATE]',
+    category: 'carrier',
+    trigger: 'Admin sends follow-up request to check delivery ETA.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <p>Please provide an update on the current status and expected delivery date for:</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[CARRIER_ORDER_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Order Details</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+Please provide an update on the current status and expected delivery date for:
+
+Vehicle(s): [VEHICLE_DETAILS]
+
+View order details here: [CARRIER_ORDER_LINK]
+
+Thank you,
+Central Fleet Dispatch Team`
+  }
+];
+
+// ============================================================================
+// EMAIL SERVICE CLASS
+// ============================================================================
+
+class EmailTemplateService {
+  private transporter: nodemailer.Transporter;
+  private isEnabled: boolean;
+
+  constructor() {
+    this.isEnabled = process.env.NODE_ENV !== 'development' && 
+                     !!process.env.EMAIL_HOST && 
+                     !!process.env.EMAIL_USER && 
+                     !!process.env.EMAIL_PASS;
+
+    // Configure nodemailer transport with environment variables
+    this.transporter = nodemailer.createTransporter({
+      host: process.env.EMAIL_HOST,
+      port: parseInt(process.env.EMAIL_PORT || '465'),
+      secure: process.env.EMAIL_SECURE === 'true',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+      // Additional Gmail-specific configuration
+      ...(process.env.EMAIL_HOST?.includes('gmail') && {
+        service: 'gmail',
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS,
+        },
+      }),
+    });
+  }
+
+  // ============================================================================
+  // TEMPLATE MANAGEMENT
+  // ============================================================================
+
+  /**
+   * Get template by ID
+   */
+  getTemplate(templateId: string): EmailTemplate | null {
+    return EMAIL_TEMPLATES.find(template => template.id === templateId) || null;
+  }
+
+  /**
+   * Get all templates by category
+   */
+  getTemplatesByCategory(category: 'customer' | 'carrier' | 'admin'): EmailTemplate[] {
+    return EMAIL_TEMPLATES.filter(template => template.category === category);
+  }
+
+  /**
+   * List all available templates
+   */
+  getAllTemplates(): EmailTemplate[] {
+    return EMAIL_TEMPLATES;
+  }
+
+  // ============================================================================
+  // TEMPLATE VARIABLE REPLACEMENT
+  // ============================================================================
+
+  /**
+   * Replace variables in template content
+   */
+  private replaceTemplateVariables(content: string, variables: Record<string, string>): string {
+    let result = content;
+    
+    // Replace all [VARIABLE_NAME] patterns with actual values
+    Object.entries(variables).forEach(([key, value]) => {
+      const regex = new RegExp(`\\[${key.toUpperCase()}\\]`, 'g');
+      result = result.replace(regex, value || '');
+    });
+    
+    return result;
+  }
+
+  /**
+   * Process template with variables
+   */
+  private processTemplate(template: EmailTemplate, variables: Record<string, string>) {
+    return {
+      ...template,
+      subject: this.replaceTemplateVariables(template.subject, variables),
+      htmlBody: this.replaceTemplateVariables(template.htmlBody, variables),
+      textBody: this.replaceTemplateVariables(template.textBody, variables),
+    };
+  }
+
+  // ============================================================================
+  // EMAIL SENDING
+  // ============================================================================
+
+  /**
+   * Send email using specified template
+   */
+  async sendEmail(emailData: EmailData): Promise<EmailResult> {
+    const { templateId, to, cc, bcc, replyTo, variables, attachments } = emailData;
+    
+    try {
+      // Get template
+      const template = this.getTemplate(templateId);
+      if (!template) {
+        return {
+          success: false,
+          error: `Template not found: ${templateId}`,
+          templateId,
+          recipient: Array.isArray(to) ? to.join(', ') : to,
+        };
+      }
+
+      // Process template with variables
+      const processedTemplate = this.processTemplate(template, variables);
+
+      // Prepare email options
+      const mailOptions = {
+        from: process.env.EMAIL_FROM || `"Central Fleet" <${process.env.EMAIL_USER}>`,
+        to,
+        cc,
+        bcc,
+        replyTo: replyTo || process.env.EMAIL_REPLY_TO,
+        subject: processedTemplate.subject,
+        html: processedTemplate.htmlBody,
+        text: processedTemplate.textBody,
+        attachments: [...(template.attachments || []), ...(attachments || [])],
+      };
+
+      // Send email if enabled
+      if (!this.isEnabled) {
+        console.log('[EMAIL TEMPLATE SERVICE] Email service disabled, logging email:', {
+          templateId,
+          to: mailOptions.to,
+          subject: mailOptions.subject,
+          variables: Object.keys(variables),
+        });
+        
+        return {
+          success: true,
+          messageId: `mock-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          templateId,
+          recipient: Array.isArray(to) ? to.join(', ') : to,
+        };
+      }
+
+      // Verify transporter connection
+      await this.transporter.verify();
+
+      // Send the email
+      const info = await this.transporter.sendMail(mailOptions);
+
+      console.log('[EMAIL TEMPLATE SERVICE] Email sent successfully:', {
+        templateId,
+        messageId: info.messageId,
+        to: mailOptions.to,
+        subject: mailOptions.subject,
+      });
+
+      return {
+        success: true,
+        messageId: info.messageId,
+        templateId,
+        recipient: Array.isArray(to) ? to.join(', ') : to,
+      };
+
+    } catch (error) {
+      console.error('[EMAIL TEMPLATE SERVICE] Failed to send email:', error);
+      
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        templateId,
+        recipient: Array.isArray(to) ? to.join(', ') : to,
+      };
+    }
+  }
+
+  /**
+   * Send bulk emails
+   */
+  async sendBulkEmails(emails: EmailData[]): Promise<EmailResult[]> {
+    const results = await Promise.allSettled(
+      emails.map(email => this.sendEmail(email))
+    );
+
+    return results.map((result, index) => {
+      if (result.status === 'fulfilled') {
+        return result.value;
+      } else {
+        const email = emails[index];
+        return {
+          success: false,
+          error: result.reason?.message || 'Failed to send email',
+          templateId: email.templateId,
+          recipient: Array.isArray(email.to) ? email.to.join(', ') : email.to,
+        };
+      }
+    });
+  }
+
+  // ============================================================================
+  // CONVENIENCE METHODS FOR EACH TEMPLATE
+  // ============================================================================
+
+  /**
+   * Send quote request to carrier
+   */
+  async sendQuoteRequestToCarrier(data: {
+    carrierEmail: string;
+    carrierName: string;
+    quoteId: string;
+    vehicleDetails: string;
+    pickupCity: string;
+    pickupState: string;
+    deliveryCity: string;
+    deliveryState: string;
+    carrierQuoteLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'quote_request_carrier',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        QUOTE_ID: data.quoteId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        CARRIER_QUOTE_LINK: data.carrierQuoteLink,
+      },
+    });
+  }
+
+  /**
+   * Send quote confirmation to customer
+   */
+  async sendQuoteConfirmationToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    quoteId: string;
+    quoteLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'quote_request_confirmation',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        QUOTE_ID: data.quoteId,
+        QUOTE_LINK: data.quoteLink,
+      },
+    });
+  }
+
+  /**
+   * Send quote ready notification to customer
+   */
+  async sendQuoteReadyToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    quoteId: string;
+    vehicleDetails: string;
+    pickupCity: string;
+    pickupState: string;
+    deliveryCity: string;
+    deliveryState: string;
+    price: string;
+    timeline: string;
+    quoteLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'quote_ready_customer',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        QUOTE_ID: data.quoteId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        PRICE: data.price,
+        TIMELINE: data.timeline,
+        QUOTE_LINK: data.quoteLink,
+      },
+    });
+  }
+
+  /**
+   * Send order confirmation to customer
+   */
+  async sendOrderConfirmationToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupCity: string;
+    pickupState: string;
+    deliveryCity: string;
+    deliveryState: string;
+    orderLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'order_confirmation',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        ORDER_LINK: data.orderLink,
+      },
+    });
+  }
+
+  /**
+   * Send pickup notification to customer
+   */
+  async sendPickupNotificationToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupDate: string;
+    etaDate: string;
+    orderLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'pickup_notification',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_DATE: data.pickupDate,
+        ETA_DATE: data.etaDate,
+        ORDER_LINK: data.orderLink,
+      },
+    });
+  }
+
+  /**
+   * Send delivery confirmation to customer
+   */
+  async sendDeliveryConfirmationToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    orderId: string;
+    orderLink: string;
+    bolAttachment?: EmailAttachment;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'delivery_confirmation',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        ORDER_ID: data.orderId,
+        ORDER_LINK: data.orderLink,
+      },
+      attachments: data.bolAttachment ? [data.bolAttachment] : undefined,
+    });
+  }
+
+  /**
+   * Send invoice to customer
+   */
+  async sendInvoiceToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupCity: string;
+    pickupState: string;
+    deliveryCity: string;
+    deliveryState: string;
+    amount: string;
+    invoiceLink: string;
+    invoiceAttachment?: EmailAttachment;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'invoice_sent',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        AMOUNT: data.amount,
+        INVOICE_LINK: data.invoiceLink,
+      },
+      attachments: data.invoiceAttachment ? [data.invoiceAttachment] : undefined,
+    });
+  }
+
+  /**
+   * Send payment confirmation to customer
+   */
+  async sendPaymentConfirmationToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    orderId: string;
+    orderLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'payment_received',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        ORDER_ID: data.orderId,
+        ORDER_LINK: data.orderLink,
+      },
+    });
+  }
+
+  /**
+   * Send dispatch notification to carrier
+   */
+  async sendDispatchToCarrier(data: {
+    carrierEmail: string;
+    carrierName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupCity: string;
+    pickupState: string;
+    deliveryCity: string;
+    deliveryState: string;
+    pickupAddress: string;
+    deliveryAddress: string;
+    pickupContact: string;
+    deliveryContact: string;
+    carrierOrderLink: string;
+    vehicleReleaseForm?: EmailAttachment;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'dispatch_carrier',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        PICKUP_ADDRESS: data.pickupAddress,
+        DELIVERY_ADDRESS: data.deliveryAddress,
+        PICKUP_CONTACT: data.pickupContact,
+        DELIVERY_CONTACT: data.deliveryContact,
+        CARRIER_ORDER_LINK: data.carrierOrderLink,
+      },
+      attachments: data.vehicleReleaseForm ? [data.vehicleReleaseForm] : undefined,
+    });
+  }
+
+  /**
+   * Send follow-up request to carrier
+   */
+  async sendFollowUpToCarrier(data: {
+    carrierEmail: string;
+    carrierName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupCity: string;
+    pickupState: string;
+    deliveryCity: string;
+    deliveryState: string;
+    carrierOrderLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'followup_carrier',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        CARRIER_ORDER_LINK: data.carrierOrderLink,
+      },
+    });
+  }
+}
+
+// ============================================================================
+// EXPORT SINGLETON INSTANCE
+// ============================================================================
+
+export const emailTemplateService = new EmailTemplateService();
+export default emailTemplateService;

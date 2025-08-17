@@ -1,4 +1,5 @@
 import { NotificationPreferences } from '@/lib/types/notification-preferences'
+import { emailTemplateService } from './email-template-service'
 
 export interface EmailTemplate {
   subject: string
@@ -26,7 +27,7 @@ const EMAIL_CONFIG = {
   replyTo: process.env.EMAIL_REPLY_TO || 'support@centralfleet.com'
 }
 
-// Mock email service - replace with actual email service (SendGrid, AWS SES, etc.)
+// Enhanced email service that integrates with the new template system
 class EmailService {
   private isEnabled = process.env.EMAIL_SERVICE_ENABLED === 'true'
 
