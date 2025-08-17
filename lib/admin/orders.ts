@@ -313,7 +313,7 @@ export async function updateOrderStatus(
     
     // Add dispatch instructions if provided
     if (dispatchInstructions !== undefined) {
-      updateData.dispatchInstructions = dispatchInstructions
+      // updateData.dispatchInstructions = dispatchInstructions
     }
     
     if (trackingData) {
