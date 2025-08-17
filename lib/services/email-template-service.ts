@@ -418,7 +418,7 @@ Attachment: INVOICE PDF`,
   {
     id: 'payment_received',
     name: 'Payment Received',
-    subject: 'Payment Confirmation – Order #[ORDER_ID]',
+    subject: 'Payment Confirmation – Invoice #[INVOICE_ID]',
     category: 'customer',
     trigger: 'Payment is processed and marked "Paid" in the system. (Optional)',
     htmlBody: `
@@ -426,8 +426,16 @@ Attachment: INVOICE PDF`,
         <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
         
         <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10B981;">
-          <p style="margin: 0;"><strong>We've received your payment for Order #[ORDER_ID].</strong></p>
+          <p style="margin: 0;"><strong>We've received your payment for Invoice #[INVOICE_ID] (Order #[ORDER_ID]).</strong></p>
           <p style="margin: 10px 0 0;">Thank you for your prompt payment.</p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Payment Details</h3>
+          <p><strong>Amount Paid:</strong> [AMOUNT_PAID]</p>
+          <p><strong>Payment Date:</strong> [PAYMENT_DATE]</p>
+          <p><strong>Payment Method:</strong> [PAYMENT_METHOD]</p>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
         </div>
         
         <div style="text-align: center; margin: 30px 0;">
@@ -440,7 +448,13 @@ Attachment: INVOICE PDF`,
     `,
     textBody: `Hello [CUSTOMER_NAME],
 
-We've received your payment for Order #[ORDER_ID]. Thank you for your prompt payment.
+We've received your payment for Invoice #[INVOICE_ID] (Order #[ORDER_ID]). Thank you for your prompt payment.
+
+Payment Details:
+- Amount Paid: [AMOUNT_PAID]
+- Payment Date: [PAYMENT_DATE]
+- Payment Method: [PAYMENT_METHOD]
+- Vehicle(s): [VEHICLE_DETAILS]
 
 View your order here: [ORDER_LINK]
 
@@ -551,18 +565,26 @@ Central Fleet Dispatch Team`
 // EMAIL SERVICE CLASS
 // ============================================================================
 
-class EmailTemplateService {
+export class EmailTemplateService {
   private transporter: nodemailer.Transporter;
   private isEnabled: boolean;
 
   constructor() {
-    this.isEnabled = process.env.NODE_ENV !== 'development' && 
-                     !!process.env.EMAIL_HOST && 
+    // Enable emails if all credentials are provided, regardless of environment
+    this.isEnabled = !!process.env.EMAIL_HOST && 
                      !!process.env.EMAIL_USER && 
                      !!process.env.EMAIL_PASS;
 
+    console.log('[EMAIL TEMPLATE SERVICE] Email configuration status:', {
+      enabled: this.isEnabled,
+      host: !!process.env.EMAIL_HOST,
+      user: !!process.env.EMAIL_USER,
+      pass: !!process.env.EMAIL_PASS,
+      environment: process.env.NODE_ENV
+    });
+
     // Configure nodemailer transport with environment variables
-    this.transporter = nodemailer.createTransporter({
+    this.transporter = nodemailer.createTransport({
       host: process.env.EMAIL_HOST,
       port: parseInt(process.env.EMAIL_PORT || '465'),
       secure: process.env.EMAIL_SECURE === 'true',
@@ -758,13 +780,23 @@ class EmailTemplateService {
     carrierEmail: string;
     carrierName: string;
     quoteId: string;
+    pickupLocation: string;
+    deliveryLocation: string;
     vehicleDetails: string;
-    pickupCity: string;
-    pickupState: string;
-    deliveryCity: string;
-    deliveryState: string;
     carrierQuoteLink: string;
   }): Promise<EmailResult> {
+    // Parse location strings to extract city and state
+    const parseLocation = (location: string) => {
+      const parts = location.split(', ');
+      return {
+        city: parts[0] || location,
+        state: parts[1] || ''
+      };
+    };
+    
+    const pickup = parseLocation(data.pickupLocation);
+    const delivery = parseLocation(data.deliveryLocation);
+    
     return this.sendEmail({
       templateId: 'quote_request_carrier',
       to: data.carrierEmail,
@@ -772,10 +804,10 @@ class EmailTemplateService {
         CARRIER_NAME: data.carrierName,
         QUOTE_ID: data.quoteId,
         VEHICLE_DETAILS: data.vehicleDetails,
-        PICKUP_CITY: data.pickupCity,
-        PICKUP_STATE: data.pickupState,
-        DELIVERY_CITY: data.deliveryCity,
-        DELIVERY_STATE: data.deliveryState,
+        PICKUP_CITY: pickup.city,
+        PICKUP_STATE: pickup.state,
+        DELIVERY_CITY: delivery.city,
+        DELIVERY_STATE: delivery.state,
         CARRIER_QUOTE_LINK: data.carrierQuoteLink,
       },
     });
@@ -788,7 +820,10 @@ class EmailTemplateService {
     customerEmail: string;
     customerName: string;
     quoteId: string;
-    quoteLink: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    vehicleDetails: string;
+    customerPortalLink: string;
   }): Promise<EmailResult> {
     return this.sendEmail({
       templateId: 'quote_request_confirmation',
@@ -796,7 +831,7 @@ class EmailTemplateService {
       variables: {
         CUSTOMER_NAME: data.customerName,
         QUOTE_ID: data.quoteId,
-        QUOTE_LINK: data.quoteLink,
+        QUOTE_LINK: data.customerPortalLink,
       },
     });
   }
@@ -842,13 +877,26 @@ class EmailTemplateService {
     customerEmail: string;
     customerName: string;
     orderId: string;
+    quoteId: string;
+    pickupLocation: string;
+    deliveryLocation: string;
     vehicleDetails: string;
-    pickupCity: string;
-    pickupState: string;
-    deliveryCity: string;
-    deliveryState: string;
-    orderLink: string;
+    estimatedPickupDate: string;
+    estimatedDeliveryDate: string;
+    trackingLink: string;
   }): Promise<EmailResult> {
+    // Parse location strings to extract city and state
+    const parseLocation = (location: string) => {
+      const parts = location.split(', ');
+      return {
+        city: parts[0] || location,
+        state: parts[1] || ''
+      };
+    };
+    
+    const pickup = parseLocation(data.pickupLocation);
+    const delivery = parseLocation(data.deliveryLocation);
+    
     return this.sendEmail({
       templateId: 'order_confirmation',
       to: data.customerEmail,
@@ -856,11 +904,11 @@ class EmailTemplateService {
         CUSTOMER_NAME: data.customerName,
         ORDER_ID: data.orderId,
         VEHICLE_DETAILS: data.vehicleDetails,
-        PICKUP_CITY: data.pickupCity,
-        PICKUP_STATE: data.pickupState,
-        DELIVERY_CITY: data.deliveryCity,
-        DELIVERY_STATE: data.deliveryState,
-        ORDER_LINK: data.orderLink,
+        PICKUP_CITY: pickup.city,
+        PICKUP_STATE: pickup.state,
+        DELIVERY_CITY: delivery.city,
+        DELIVERY_STATE: delivery.state,
+        ORDER_LINK: data.trackingLink,
       },
     });
   }
@@ -873,9 +921,10 @@ class EmailTemplateService {
     customerName: string;
     orderId: string;
     vehicleDetails: string;
+    carrierName: string;
     pickupDate: string;
-    etaDate: string;
-    orderLink: string;
+    estimatedDeliveryDate: string;
+    trackingInfo: string;
   }): Promise<EmailResult> {
     return this.sendEmail({
       templateId: 'pickup_notification',
@@ -885,8 +934,8 @@ class EmailTemplateService {
         ORDER_ID: data.orderId,
         VEHICLE_DETAILS: data.vehicleDetails,
         PICKUP_DATE: data.pickupDate,
-        ETA_DATE: data.etaDate,
-        ORDER_LINK: data.orderLink,
+        ETA_DATE: data.estimatedDeliveryDate,
+        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${data.orderId}`,
       },
     });
   }
@@ -898,7 +947,9 @@ class EmailTemplateService {
     customerEmail: string;
     customerName: string;
     orderId: string;
-    orderLink: string;
+    vehicleDetails: string;
+    deliveryDate: string;
+    deliveryLocation: string;
     bolAttachment?: EmailAttachment;
   }): Promise<EmailResult> {
     return this.sendEmail({
@@ -907,7 +958,10 @@ class EmailTemplateService {
       variables: {
         CUSTOMER_NAME: data.customerName,
         ORDER_ID: data.orderId,
-        ORDER_LINK: data.orderLink,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        DELIVERY_DATE: data.deliveryDate,
+        DELIVERY_LOCATION: data.deliveryLocation,
+        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${data.orderId}`,
       },
       attachments: data.bolAttachment ? [data.bolAttachment] : undefined,
     });
@@ -953,16 +1007,25 @@ class EmailTemplateService {
   async sendPaymentConfirmationToCustomer(data: {
     customerEmail: string;
     customerName: string;
+    invoiceId: string;
     orderId: string;
-    orderLink: string;
+    amountPaid: string;
+    paymentDate: string;
+    paymentMethod: string;
+    vehicleDetails: string;
   }): Promise<EmailResult> {
     return this.sendEmail({
       templateId: 'payment_received',
       to: data.customerEmail,
       variables: {
         CUSTOMER_NAME: data.customerName,
+        INVOICE_ID: data.invoiceId,
         ORDER_ID: data.orderId,
-        ORDER_LINK: data.orderLink,
+        AMOUNT_PAID: data.amountPaid,
+        PAYMENT_DATE: data.paymentDate,
+        PAYMENT_METHOD: data.paymentMethod,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${data.orderId}`,
       },
     });
   }
