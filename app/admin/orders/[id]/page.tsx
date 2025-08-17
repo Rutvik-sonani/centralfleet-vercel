@@ -803,69 +803,106 @@ export default function AdminOrderDetailsPage() {
     // Update the enhanced order state immediately for UI responsiveness
     const updatedOrder = { ...order }
 
-    switch (editingSection) {
-      case "vehicle":
-        updatedOrder.vehicle = {
-          ...updatedOrder.vehicle,
-          year: editValues.year,
-          make: editValues.make,
-          model: editValues.model,
-          vin: editValues.vin,
-          condition: editValues.condition,
-          transportType: editValues.transportType,
-        }
-        break
-      case "customer":
-        updatedOrder.customer = {
-          ...updatedOrder.customer,
-          name: editValues.name,
-          contact: editValues.contact,
-          phone: editValues.phone,
-          email: editValues.email,
-        }
-        break
-      case "route":
-        updatedOrder.route = {
-          ...updatedOrder.route,
-          pickup: {
-            ...updatedOrder.route.pickup!,
-            address: editValues.pickupAddress,
-            date: editValues.pickupDate,
-            contact: editValues.pickupContact,
-            phone: editValues.pickupPhone,
-          },
-          delivery: {
-            ...updatedOrder.route.delivery!,
-            address: editValues.deliveryAddress,
-            date: editValues.deliveryDate,
-            contact: editValues.deliveryContact,
-            phone: editValues.deliveryPhone,
-          },
-        }
-        break
-      case "summary":
-        updatedOrder.customerPrice = editValues.customerPrice
-        updatedOrder.carrierCost = editValues.carrierCost
-        updatedOrder.pickupDate = editValues.pickupDate
-        updatedOrder.deliveryDate = editValues.deliveryDate
-        // Recalculate margin
-        if (editValues.customerPrice && editValues.carrierCost) {
-          updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
-          updatedOrder.marginPercent = Math.round(
-            ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
-          )
-        }
-        break
+    try {
+      switch (editingSection) {
+        case "vehicle":
+          updatedOrder.vehicle = {
+            ...updatedOrder.vehicle,
+            year: editValues.year,
+            make: editValues.make,
+            model: editValues.model,
+            vin: editValues.vin,
+            condition: editValues.condition,
+            transportType: editValues.transportType,
+          }
+          break
+        case "customer":
+          updatedOrder.customer = {
+            ...updatedOrder.customer,
+            name: editValues.name,
+            contact: editValues.contact,
+            phone: editValues.phone,
+            email: editValues.email,
+          }
+          break
+        case "route":
+          updatedOrder.route = {
+            ...updatedOrder.route,
+            pickup: {
+              ...updatedOrder.route.pickup!,
+              address: editValues.pickupAddress,
+              date: editValues.pickupDate,
+              contact: editValues.pickupContact,
+              phone: editValues.pickupPhone,
+            },
+            delivery: {
+              ...updatedOrder.route.delivery!,
+              address: editValues.deliveryAddress,
+              date: editValues.deliveryDate,
+              contact: editValues.deliveryContact,
+              phone: editValues.deliveryPhone,
+            },
+          }
+          break
+        case "summary":
+          updatedOrder.customerPrice = editValues.customerPrice
+          updatedOrder.carrierCost = editValues.carrierCost
+          updatedOrder.pickupDate = editValues.pickupDate
+          updatedOrder.deliveryDate = editValues.deliveryDate
+          // Recalculate margin
+          if (editValues.customerPrice && editValues.carrierCost) {
+            updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
+            updatedOrder.marginPercent = Math.round(
+              ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
+            )
+          }
+
+          // Make API call to persist summary changes to database
+          const response = await fetch(`/api/admin/orders/${orderId}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              action: 'update_order',
+              orderData: {
+                customerPrice: editValues.customerPrice,
+                carrierCost: editValues.carrierCost,
+                margin: updatedOrder.margin,
+                marginPercent: updatedOrder.marginPercent,
+                pickupDate: editValues.pickupDate,
+                deliveryDate: editValues.deliveryDate,
+              }
+            })
+          })
+
+          if (!response.ok) {
+            throw new Error('Failed to update order')
+          }
+
+          const result = await response.json()
+          if (!result.success) {
+            throw new Error(result.error || 'Failed to update order')
+          }
+          break
+      }
+
+      setOrder(updatedOrder)
+      cancelEditing()
+
+      // Show success message
+      toast({
+        title: "Success",
+        description: "Order updated successfully!",
+      })
+    } catch (error) {
+      console.error('Failed to save order changes:', error)
+      toast({
+        title: "Error",
+        description: "Failed to update order. Please try again.",
+        variant: "destructive",
+      })
     }
-
-    setOrder(updatedOrder)
-    cancelEditing()
-
-    // Show success message
-    toast({
-      title: "Success",
-      description: "Order updated successfully!",
-    })
   }
 
   const cancelEditing = () => {
@@ -1826,32 +1863,32 @@ export default function AdminOrderDetailsPage() {
                         )}
                       </div>
 
-                      {order.carrierCost && (
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <p className="font-medium text-gray-500">Carrier Cost</p>
-                            {editingSection === "summary" ? (
-                              <Input
-                                type="number"
-                                value={editValues.carrierCost || ""}
-                                onChange={(e) =>
-                                  setEditValues({ ...editValues, carrierCost: Number.parseFloat(e.target.value) || 0 })
-                                }
-                                onKeyDown={handleKeyDown}
-                                placeholder="Enter carrier cost"
-                              />
-                            ) : (
-                              <p className="text-gray-900 font-semibold">${order.carrierCost.toLocaleString()}</p>
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-500">Margin</p>
-                            <p className="text-green-600 font-semibold">
-                              ${order.margin?.toLocaleString()} ({order.marginPercent}%)
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="font-medium text-gray-500">Carrier Cost</p>
+                          {editingSection === "summary" ? (
+                            <Input
+                              type="number"
+                              value={editValues.carrierCost || ""}
+                              onChange={(e) =>
+                                setEditValues({ ...editValues, carrierCost: Number.parseFloat(e.target.value) || 0 })
+                              }
+                              onKeyDown={handleKeyDown}
+                              placeholder="Enter carrier cost"
+                            />
+                          ) : (
+                            <p className="text-gray-900 font-semibold">
+                              {order.carrierCost ? `$${order.carrierCost.toLocaleString()}` : 'Not set'}
                             </p>
-                          </div>
+                          )}
                         </div>
-                      )}
+                        <div>
+                          <p className="font-medium text-gray-500">Margin</p>
+                          <p className="text-green-600 font-semibold">
+                            {order.margin ? `$${order.margin.toLocaleString()}` : '$0'} ({order.marginPercent || 0}%)
+                          </p>
+                        </div>
+                      </div>
 
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>

@@ -192,7 +192,7 @@ model Order {
   carrierCost             Decimal?    @map("carrier_cost") @db.Decimal(10, 2)
   carrierCostPerVehicle   Decimal?    @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
   carrierId               Int?        @map("carrier_id")
-  assignedCarrierQuoteId  Int?        @map("assigned_carrier_quote_id")
+  assignedCarrierQuoteId  String?     @map("assigned_carrier_quote_id") @db.VarChar(30)
   carrierSelectionMethod  String?     @map("carrier_selection_method") @db.VarChar(20) @default("system")
   
   // Profitability calculations
@@ -807,6 +807,7 @@ model CarrierQuote {
   contactPerson          CarrierContact?       @relation(fields: [contactPersonId], references: [id])
   reviewedByAdmin        User?                 @relation("QuoteReviewedBy", fields: [reviewedByAdminId], references: [id])
   assignedByAdmin        User?                 @relation("QuoteAssignedBy", fields: [assignedByAdminId], references: [id])
+  assignedOrders         Order[]
 
   @@unique([carrierRequestId, carrierQuoteId], name: "unique_carrier_quote")
   @@index([carrierRequestId])
