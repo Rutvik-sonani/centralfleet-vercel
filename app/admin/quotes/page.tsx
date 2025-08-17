@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -235,10 +236,13 @@ export default function AdminQuotesPage() {
             <h1 className="text-2xl font-bold text-gray-900">Quote Management</h1>
             <p className="text-gray-600 mt-1">Manage transport quote requests and responses</p>
           </div>
-          <Button className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Link
+            href="/admin/quotes/new"
+            className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+          >
             <Plus className="h-4 w-4 mr-2" />
             Manual Quote
-          </Button>
+          </Link>
         </div>
 
         {/* Summary Cards */}
@@ -501,10 +505,13 @@ export default function AdminQuotesPage() {
                     Clear Filters
                   </Button>
                 ) : (
-                  <Button className="bg-blue-600 hover:bg-blue-700 text-white">
+                  <Link
+                    href="/admin/quotes/new"
+                    className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Create Manual Quote
-                  </Button>
+                  </Link>
                 )}
               </div>
             ) : viewMode === "table" ? (
@@ -558,93 +565,117 @@ export default function AdminQuotesPage() {
                           />
                         </td> */}
                         <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center space-x-2">
-                              <p
-                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]"
-                                onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
-                              >
-                                {quote.quote_id || quote.id}
-                              </p>
-
-                            </div>
-                            <div className="flex items-center text-xs text-gray-400 leading-tight">
-                              <Calendar className="h-3 w-3 mr-1" />
-                              {quote.requestDate || quote.request_date || new Date(quote.created_at).toLocaleDateString()}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                              {quote.customer?.name || quote.customer_name || 'Unknown Customer'}
-                            </p>
-                            <div className="flex items-center space-x-2 text-xs text-gray-500">
-                              <Phone className="h-3 w-3" />
-                              <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone || quote.customer_contact?.phone || 'N/A'}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
-                              {quote.vehicles && quote.vehicles.length > 0 ? (
-                                quote.vehicles.length === 1
-                                  ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
-                                  : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`
-                              ) : 'No vehicles'}
-                            </p>
-                            <div className="flex items-center text-xs text-gray-500 leading-tight">
-                              <Car className="h-3 w-3 mr-1" />
-                              <span>
-                                {quote.vehicles?.length || 0} vehicle{(quote.vehicles?.length || 0) !== 1 ? "s" : ""}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center text-sm text-gray-600 leading-tight">
-                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span className="truncate max-w-[140px]">
-                                {quote.route ? 
-                                  `${quote.route.from} → ${quote.route.to}` : 
-                                  `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
-                                }
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="text-sm text-gray-900 leading-tight">
-                            {quote.pricing || quote.total_price ? (
-                              <p className="text-sm font-medium text-gray-900 leading-tight">
-                                ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
-                              </p>
-                            ) : (
-                              <span className="text-gray-400 italic">Pending</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Badge
-                            className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
                           >
-                            {quote.statusLabel || quote.status_label || quote.status}
-                          </Badge>
+                            <div className="space-y-0.5">
+                              <div className="flex items-center space-x-2">
+                                <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]">
+                                  {quote.quote_id || quote.id}
+                                </p>
+                              </div>
+                              <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                <Calendar className="h-3 w-3 mr-1" />
+                                {quote.requestDate || quote.request_date || new Date(quote.created_at).toLocaleDateString()}
+                              </div>
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                {quote.customer?.name || quote.customer_name || 'Unknown Customer'}
+                              </p>
+                              <div className="flex items-center space-x-2 text-xs text-gray-500">
+                                <Phone className="h-3 w-3" />
+                                <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone || quote.customer_contact?.phone || 'N/A'}</span>
+                              </div>
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
+                                {quote.vehicles && quote.vehicles.length > 0 ? (
+                                  quote.vehicles.length === 1
+                                    ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
+                                    : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`
+                                ) : 'No vehicles'}
+                              </p>
+                              <div className="flex items-center text-xs text-gray-500 leading-tight">
+                                <Car className="h-3 w-3 mr-1" />
+                                <span>
+                                  {quote.vehicles?.length || 0} vehicle{(quote.vehicles?.length || 0) !== 1 ? "s" : ""}
+                                </span>
+                              </div>
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="flex items-center text-sm text-gray-600 leading-tight">
+                                <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                <span className="truncate max-w-[140px]">
+                                  {quote.route ? 
+                                    `${quote.route.from} → ${quote.route.to}` : 
+                                    `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
+                                  }
+                                </span>
+                              </div>
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <div className="text-sm text-gray-900 leading-tight">
+                              {quote.pricing || quote.total_price ? (
+                                <p className="text-sm font-medium text-gray-900 leading-tight">
+                                  ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
+                                </p>
+                              ) : (
+                                <span className="text-gray-400 italic">Pending</span>
+                              )}
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <Badge
+                              className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                            >
+                              {quote.statusLabel || quote.status_label || quote.status}
+                            </Badge>
+                          </Link>
                         </td>
                         <td className="py-3 px-6">
                           <div className="flex items-center space-x-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="inline-flex items-center h-8 px-3 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                               title="View Details"
-                              className="h-8 px-3 text-xs"
                             >
                               <Eye className="h-3 w-3 mr-1" />
                               View
-                            </Button>
+                            </Link>
                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
@@ -687,12 +718,12 @@ export default function AdminQuotesPage() {
 
                           {/* Quote header */}
                           <div className="p-3 bg-gray-50 border-b border-gray-100">
-                            <h3
-                              className="font-medium text-gray-900 truncate cursor-pointer hover:text-blue-600"
-                              onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="font-medium text-gray-900 truncate cursor-pointer hover:text-blue-600 block"
                             >
                               {quote.quote_id || quote.id}
-                            </h3>
+                            </Link>
                           </div>
                         </div>
 
@@ -771,15 +802,13 @@ export default function AdminQuotesPage() {
                               </span>
                             </div>
                             <div className="flex space-x-1">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => router.push(`/admin/quotes/${quote.quote_id || quote.id}`)}
-                                className="h-7 px-2 text-xs"
+                              <Link
+                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                className="inline-flex items-center h-7 px-2 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                               >
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
-                              </Button>
+                              </Link>
                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
