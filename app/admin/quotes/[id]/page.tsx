@@ -923,6 +923,8 @@ export default function AdminQuoteDetailsPage() {
           
           // Also refresh the carriers list to ensure UI updates
           carriersHook.refresh();
+
+          setRetryCount(prev => prev + 1);
           
           // Refresh sourcing metrics to update timeline
           await refreshSourcingMetrics();
@@ -978,6 +980,7 @@ export default function AdminQuoteDetailsPage() {
       // Update local state after successful API call using the updated quote from API response
       if (result.quote) {
         setQuote(result.quote)
+        setRetryCount(prev => prev + 1)
       } else {
         // Fallback: update local state manually
         const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, quote.carrierCost || 0)
@@ -1026,6 +1029,16 @@ export default function AdminQuoteDetailsPage() {
 
       // When customer price is set, always move to ready_for_review regardless of carrier cost
       const newStatus = "ready_for_review"
+
+      // customerPrice and validUnitil are required
+      if (!editQuoteData.customerPrice || !editQuoteData.validUntil) {
+        toast({
+          title: "Error",
+          description: "Customer price and valid until are required.",
+          variant: "destructive",
+        })
+        return
+      }
 
       // Prepare pricing data for API
       // Treat customerPrice as total price, calculate per-vehicle price
@@ -2103,7 +2116,7 @@ export default function AdminQuoteDetailsPage() {
         rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
         rejectionReason: apiQuote.rejection_reason,
         priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
-        specialRequirements: parseSpecialRequirements(apiQuote.special_instructions)
+        specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : []
       };
 
       console.log('Backend: Successfully transformed quote data');
@@ -2518,7 +2531,7 @@ export default function AdminQuoteDetailsPage() {
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
                 <div className="flex flex-col">
                   <span className="text-sm font-medium text-blue-900">
-                    {retryCount === 0 ? 'Loading quote data...' : `Retry attempt ${retryCount} in progress...`}
+                    {retryCount === 0 ? 'Loading quote data...' : `Loading quote data...`}
                   </span>
                   <span className="text-xs text-blue-700">
                     Connecting to database • Quote ID: {quoteId}
@@ -3526,8 +3539,8 @@ export default function AdminQuoteDetailsPage() {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
+                      <div className="grid grid-cols-3 gap-4 text-sm">
+                        <div className="col-span-2">
                           <p className="font-medium text-gray-500">Carrier Cost</p>
                           <p className="text-gray-900 font-semibold">
                             {carrierCostHook.displayValues.carrierCost}
@@ -3537,11 +3550,6 @@ export default function AdminQuoteDetailsPage() {
                               </span>
                             )}
                           </p>
-                          {carrierCostHook.carrierCostData?.carrierCost && carrierCostHook.carrierCostData.carrierCost > 0 && (
-                            <p className="text-xs text-gray-500">
-                              {carrierCostHook.displayValues.statusMessage}
-                            </p>
-                          )}
                           {(!carrierCostHook.carrierCostData?.carrierCost || carrierCostHook.carrierCostData.carrierCost === 0) && (
                             <p className="text-xs text-orange-600 flex items-center gap-1 mt-1">
                               <AlertCircle className="h-3 w-3" />
@@ -3549,7 +3557,7 @@ export default function AdminQuoteDetailsPage() {
                             </p>
                           )}
                         </div>
-                        <div>
+                        <div className="col-span-1">
                           <p className="font-medium text-gray-500">Margin</p>
                           <p className="text-green-600 font-semibold">
                             {carrierCostHook.displayValues.margin}
@@ -3590,7 +3598,7 @@ export default function AdminQuoteDetailsPage() {
                         </div>
                       )}
 
-                      {quote.status === "sourcing_rates" && (
+                      {false && quote.status === "sourcing_rates" && (
                         <div className="pt-4 border-t">
                           <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
@@ -3605,7 +3613,7 @@ export default function AdminQuoteDetailsPage() {
                         </div>
                       )}
 
-                      {quote.status === "ready_for_review" && (
+                      {false && quote.status === "ready_for_review" && (
                         <div className="pt-4 border-t">
                           {quote.pricing?.totalPrice && (!quote.carrierCost || !quote.selectedCarrierQuoteId) ? (
                             // Manual Quote Warning
@@ -4848,7 +4856,8 @@ export default function AdminQuoteDetailsPage() {
                         responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
                         adminId: adminId,
                         adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
-                      })
+                      });
+                      
                       
                       // Success toast
                       toast({
@@ -4870,6 +4879,8 @@ export default function AdminQuoteDetailsPage() {
                       if (carrierQuotesHook?.refresh) {
                         await carrierQuotesHook.refresh()
                       }
+
+                      setRetryCount(prev => prev + 1);
                     } catch (error) {
                       console.error('Failed to create manual quote:', error)
                       toast({
@@ -5731,25 +5742,25 @@ export default function AdminQuoteDetailsPage() {
               <DialogTitle>Send Quote to Customer</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Send className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-sm font-medium text-gray-900 mb-1">Ready to send quote</h4>
-                  <p className="text-sm text-gray-600">
-                    This will send the quote to {quote?.customer?.name} at {quote?.customer?.email}.
-                  </p>
-                  {quote?.pricing?.totalPrice && (!quote?.carrierCost || !quote?.selectedCarrierQuoteId) && (
-                    <div className="mt-2 p-2 bg-orange-50 border border-orange-200 rounded text-xs text-orange-700">
-                      <strong>Note:</strong> This is a manual quote - carrier rates have not been sourced yet.
-                    </div>
-                  )}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h4 className="font-medium text-blue-900 mb-2">Quote Summary</h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-blue-700">Customer:</span>
+                    <span className="text-blue-900 font-medium">{quote?.customer?.name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-blue-700">Quote Amount:</span>
+                    <span className="text-blue-900 font-medium">${quote?.pricing?.totalPrice?.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-blue-700">Valid Until:</span>
+                    <span className="text-blue-900 font-medium">{quote?.pricing?.validUntil}</span>
+                  </div>
                 </div>
               </div>
-              <p className="text-xs text-gray-500">
-                The customer will receive an email with the quote details and can accept or decline online.
-              </p>
+              <p className="text-sm text-gray-600">The quote will be sent to {quote?.customer?.contact?.email} and the status will be updated to "Awaiting Response".</p>
+              
               <div className="flex justify-end gap-3">
                 <Button variant="outline" onClick={() => setShowSendQuoteConfirmation(false)}>
                   Cancel
@@ -5760,6 +5771,7 @@ export default function AdminQuoteDetailsPage() {
                 </Button>
               </div>
             </div>
+            
           </DialogContent>
         </Dialog>
 
