@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters } from '@/lib/admin/customers'
+import { requireAdmin } from '@/lib/middleware/auth'
 
 // GET /api/admin/customers - List customers with filtering and stats
 export async function GET(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
   try {
     const { searchParams } = new URL(request.url)
     
@@ -57,6 +61,10 @@ export async function GET(request: NextRequest) {
 
 // POST /api/admin/customers - Create a new customer
 export async function POST(request: NextRequest) {
+  // Require admin authentication
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+  
   try {
     const data = await request.json()
     const { first_name, last_name, email, phone, company, customer_type, additional_data } = data
