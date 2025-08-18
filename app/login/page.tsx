@@ -158,8 +158,8 @@ export default function LoginPage() {
                     Remember me
                   </Label>
                 </div>
-                <Link href="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700">
-                  Forgot password?
+                <Link href="/register" className="text-sm text-blue-600 hover:text-blue-700">
+                  Sign up here
                 </Link>
               </div>
 

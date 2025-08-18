@@ -112,6 +112,7 @@ export default function AdminInvoiceDetailsPage() {
     company: false,
     payment: false,
     invoiceDetails: false,
+    fromAddress: false,
     services: false,
     terms: false,
     invoiceSummary: false,
@@ -186,6 +187,18 @@ export default function AdminInvoiceDetailsPage() {
     'All services are subject to our Terms of Service',
     'Insurance coverage: $100,000 per vehicle'
   ])
+
+  const [fromAddressForm, setFromAddressForm] = useState({
+    company_name: 'Central Fleet Transport',
+    street_address: '456 Transport Way',
+    city: 'Montreal',
+    province: 'QC',
+    postal_code: 'H3B 2Y7',
+    country: 'Canada',
+    phone: '(514) 556-3597',
+    email: 'billing@centralfleet.ca',
+    tax_id: '123456789 RT0001'
+  })
 
   useEffect(() => {
     const fetchInvoice = async () => {
@@ -275,6 +288,19 @@ export default function AdminInvoiceDetailsPage() {
               total_price: invoiceData.subtotal
             }])
           }
+
+          // Initialize From address form with invoice data or defaults
+          setFromAddressForm({
+            company_name: (invoiceData as any).fromCompanyName || 'Central Fleet Transport',
+            street_address: (invoiceData as any).fromStreetAddress || '456 Transport Way',
+            city: (invoiceData as any).fromCity || 'Montreal',
+            province: (invoiceData as any).fromProvince || 'QC',
+            postal_code: (invoiceData as any).fromPostalCode || 'H3B 2Y7',
+            country: (invoiceData as any).fromCountry || 'Canada',
+            phone: (invoiceData as any).fromPhone || '(514) 556-3597',
+            email: (invoiceData as any).fromEmail || 'billing@centralfleet.ca',
+            tax_id: (invoiceData as any).fromTaxId || '123456789 RT0001'
+          })
         } else {
           setError('Invoice not found')
         }
@@ -458,6 +484,20 @@ export default function AdminInvoiceDetailsPage() {
           updatedInvoice = await updateInvoiceDetails(invoiceId, invoiceDetailsForm)
           break
           
+        case 'fromAddress':
+          updatedInvoice = await updateInvoiceDetails(invoiceId, {
+            from_company_name: fromAddressForm.company_name,
+            from_street_address: fromAddressForm.street_address,
+            from_city: fromAddressForm.city,
+            from_province: fromAddressForm.province,
+            from_postal_code: fromAddressForm.postal_code,
+            from_country: fromAddressForm.country,
+            from_phone: fromAddressForm.phone,
+            from_email: fromAddressForm.email,
+            from_tax_id: fromAddressForm.tax_id
+          })
+          break
+          
         case 'billTo':
         case 'customer':
           updatedInvoice = await updateCustomerInfo(invoiceId, customerInfoForm)
@@ -556,6 +596,20 @@ export default function AdminInvoiceDetailsPage() {
             total_amount: invoice.total_amount,
             terms: invoice.terms || '',
             notes: invoice.notes || ''
+          })
+          break
+          
+        case 'fromAddress':
+          setFromAddressForm({
+            company_name: (invoice as any).fromCompanyName || 'Central Fleet Transport',
+            street_address: (invoice as any).fromStreetAddress || '456 Transport Way',
+            city: (invoice as any).fromCity || 'Montreal',
+            province: (invoice as any).fromProvince || 'QC',
+            postal_code: (invoice as any).fromPostalCode || 'H3B 2Y7',
+            country: (invoice as any).fromCountry || 'Canada',
+            phone: (invoice as any).fromPhone || '(514) 556-3597',
+            email: (invoice as any).fromEmail || 'billing@centralfleet.ca',
+            tax_id: (invoice as any).fromTaxId || '123456789 RT0001'
           })
           break
           
@@ -727,43 +781,82 @@ export default function AdminInvoiceDetailsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   {/* Company Info */}
                   <div>
-                    <h3 className="text-sm font-medium text-gray-900 mb-3">From</h3>
+                    <div className="section-header group cursor-pointer" onClick={() => handleEditSection('fromAddress')}>
+                      <h3 className="text-sm font-medium text-gray-900 mb-3">From</h3>
+                      <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
                     <div className="space-y-2">
-                      {editingSections.invoiceDetails ? (
+                      {editingSections.fromAddress ? (
                         <div className="space-y-3">
-                          <Input defaultValue="Central Fleet Transport" placeholder="Company name" />
-                          <Input defaultValue="456 Transport Way" placeholder="Street address" />
+                          <Input 
+                            value={fromAddressForm.company_name}
+                            onChange={(e) => setFromAddressForm(prev => ({ ...prev, company_name: e.target.value }))}
+                            placeholder="Company name" 
+                          />
+                          <Input 
+                            value={fromAddressForm.street_address}
+                            onChange={(e) => setFromAddressForm(prev => ({ ...prev, street_address: e.target.value }))}
+                            placeholder="Street address" 
+                          />
                           <div className="grid grid-cols-2 gap-2">
-                            <Input defaultValue="Montreal" placeholder="City" />
-                            <Input defaultValue="QC" placeholder="Province" />
+                            <Input 
+                              value={fromAddressForm.city}
+                              onChange={(e) => setFromAddressForm(prev => ({ ...prev, city: e.target.value }))}
+                              placeholder="City" 
+                            />
+                            <Input 
+                              value={fromAddressForm.province}
+                              onChange={(e) => setFromAddressForm(prev => ({ ...prev, province: e.target.value }))}
+                              placeholder="Province" 
+                            />
                           </div>
                           <div className="grid grid-cols-2 gap-2">
-                            <Input defaultValue="H3B 2Y7" placeholder="Postal code" />
-                            <Input defaultValue="Canada" placeholder="Country" />
+                            <Input 
+                              value={fromAddressForm.postal_code}
+                              onChange={(e) => setFromAddressForm(prev => ({ ...prev, postal_code: e.target.value }))}
+                              placeholder="Postal code" 
+                            />
+                            <Input 
+                              value={fromAddressForm.country}
+                              onChange={(e) => setFromAddressForm(prev => ({ ...prev, country: e.target.value }))}
+                              placeholder="Country" 
+                            />
                           </div>
-                          <Input defaultValue="(514) 556-3597" placeholder="Phone" />
-                          <Input defaultValue="billing@centralfleet.ca" placeholder="Email" />
-                          <Input defaultValue="123456789 RT0001" placeholder="Tax ID" />
+                          <Input 
+                            value={fromAddressForm.phone}
+                            onChange={(e) => setFromAddressForm(prev => ({ ...prev, phone: e.target.value }))}
+                            placeholder="Phone" 
+                          />
+                          <Input 
+                            value={fromAddressForm.email}
+                            onChange={(e) => setFromAddressForm(prev => ({ ...prev, email: e.target.value }))}
+                            placeholder="Email" 
+                          />
+                          <Input 
+                            value={fromAddressForm.tax_id}
+                            onChange={(e) => setFromAddressForm(prev => ({ ...prev, tax_id: e.target.value }))}
+                            placeholder="Tax ID" 
+                          />
                         </div>
                       ) : (
                         <>
-                          <p className="font-medium text-gray-900">Central Fleet Transport</p>
+                          <p className="font-medium text-gray-900">{fromAddressForm.company_name}</p>
                           <div className="text-sm text-gray-600">
-                            <p>456 Transport Way</p>
-                            <p>Montreal, QC H3B 2Y7</p>
-                            <p>Canada</p>
+                            <p>{fromAddressForm.street_address}</p>
+                            <p>{fromAddressForm.city}, {fromAddressForm.province} {fromAddressForm.postal_code}</p>
+                            <p>{fromAddressForm.country}</p>
                           </div>
                           <div className="text-sm text-gray-600 mt-3">
                             <div className="flex items-center">
                               <Phone className="h-4 w-4 mr-2" />
-                              (514) 556-3597
+                              {fromAddressForm.phone}
                             </div>
                             <div className="flex items-center mt-1">
                               <Mail className="h-4 w-4 mr-2" />
-                              billing@centralfleet.ca
+                              {fromAddressForm.email}
                             </div>
                           </div>
-                          <p className="text-xs text-gray-500 mt-2">Tax ID: 123456789 RT0001</p>
+                          <p className="text-xs text-gray-500 mt-2">Tax ID: {fromAddressForm.tax_id}</p>
                         </>
                       )}
                     </div>
@@ -872,17 +965,19 @@ export default function AdminInvoiceDetailsPage() {
                   </div>
                 </div>
 
-                {(editingSections.invoiceDetails || editingSections.billTo) && (
+                {(editingSections.invoiceDetails || editingSections.billTo || editingSections.fromAddress) && (
                   <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
                     <Button variant="outline" onClick={() => {
                       handleCancelEdit('invoiceDetails')
                       handleCancelEdit('billTo')
+                      handleCancelEdit('fromAddress')
                     }}>
                       Cancel
                     </Button>
                     <Button onClick={() => {
-                      handleSaveSection('invoiceDetails')
-                      handleSaveSection('billTo')
+                      if (editingSections.invoiceDetails) handleSaveSection('invoiceDetails')
+                      if (editingSections.billTo) handleSaveSection('billTo')
+                      if (editingSections.fromAddress) handleSaveSection('fromAddress')
                     }} className="bg-blue-600 hover:bg-blue-700 text-white">
                       <Save className="h-4 w-4 mr-2" />
                       Save Changes

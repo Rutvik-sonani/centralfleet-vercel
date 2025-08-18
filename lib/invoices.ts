@@ -68,6 +68,15 @@ export interface CreateInvoiceData {
   total_amount: number
   terms?: string
   notes?: string
+  from_company_name?: string
+  from_street_address?: string
+  from_city?: string
+  from_province?: string
+  from_postal_code?: string
+  from_country?: string
+  from_phone?: string
+  from_email?: string
+  from_tax_id?: string
   line_items: {
     description: string
     details?: string
@@ -137,7 +146,16 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           taxAmount: data.tax_amount,
           totalAmount: data.total_amount,
           terms: data.terms,
-          notes: data.notes
+          notes: data.notes,
+          fromCompanyName: data.from_company_name,
+          fromStreetAddress: data.from_street_address,
+          fromCity: data.from_city,
+          fromProvince: data.from_province,
+          fromPostalCode: data.from_postal_code,
+          fromCountry: data.from_country,
+          fromPhone: data.from_phone,
+          fromEmail: data.from_email,
+          fromTaxId: data.from_tax_id
         }
       })
       
@@ -533,11 +551,14 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       return await getInvoiceById(existingInvoice.id)
     }
     
-    // Calculate amounts - for individual vehicle orders, we need to calculate per-vehicle pricing
+    // Calculate amounts - prioritize order.customerPrice over quote prices
     let subtotal = 0
     const vehicleSpecific = order.vehicle || order.quote.vehicles?.[0] // Get the specific vehicle or fallback
     
-    if (order.quote.totalPrice && order.quote.vehicles && order.quote.vehicles.length > 0) {
+    if (order.customerPrice) {
+      // Use the latest customer price from the order (highest priority)
+      subtotal = Number(order.customerPrice)
+    } else if (order.quote.totalPrice && order.quote.vehicles && order.quote.vehicles.length > 0) {
       // Calculate per-vehicle price based on total quote price
       const pricePerVehicle = Number(order.quote.totalPrice) / order.quote.vehicles.length
       subtotal = pricePerVehicle
@@ -586,6 +607,16 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       total_amount: totalAmount,
       terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
       notes: `Invoice automatically generated for completed order ${order.orderId}${vehicleSpecific ? ` - ${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : ''}`,
+      // Default From address information
+      from_company_name: 'Central Fleet Transport',
+      from_street_address: '456 Transport Way',
+      from_city: 'Montreal',
+      from_province: 'QC',
+      from_postal_code: 'H3B 2Y7',
+      from_country: 'Canada',
+      from_phone: '(514) 556-3597',
+      from_email: 'billing@centralfleet.ca',
+      from_tax_id: '123456789 RT0001',
       line_items: lineItems
     }
     
@@ -655,6 +686,15 @@ export async function updateInvoiceDetails(
     total_amount?: number
     terms?: string
     notes?: string
+    from_company_name?: string
+    from_street_address?: string
+    from_city?: string
+    from_province?: string
+    from_postal_code?: string
+    from_country?: string
+    from_phone?: string
+    from_email?: string
+    from_tax_id?: string
   }
 ): Promise<Invoice | null> {
   try {
@@ -695,6 +735,33 @@ export async function updateInvoiceDetails(
     }
     if (updateData.notes !== undefined) {
       data.notes = updateData.notes
+    }
+    if (updateData.from_company_name !== undefined) {
+      data.fromCompanyName = updateData.from_company_name
+    }
+    if (updateData.from_street_address !== undefined) {
+      data.fromStreetAddress = updateData.from_street_address
+    }
+    if (updateData.from_city !== undefined) {
+      data.fromCity = updateData.from_city
+    }
+    if (updateData.from_province !== undefined) {
+      data.fromProvince = updateData.from_province
+    }
+    if (updateData.from_postal_code !== undefined) {
+      data.fromPostalCode = updateData.from_postal_code
+    }
+    if (updateData.from_country !== undefined) {
+      data.fromCountry = updateData.from_country
+    }
+    if (updateData.from_phone !== undefined) {
+      data.fromPhone = updateData.from_phone
+    }
+    if (updateData.from_email !== undefined) {
+      data.fromEmail = updateData.from_email
+    }
+    if (updateData.from_tax_id !== undefined) {
+      data.fromTaxId = updateData.from_tax_id
     }
 
     await prisma.invoice.update({

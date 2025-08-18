@@ -684,79 +684,82 @@ export default function InvoiceDetailsPage() {
             </Card>
 
             {/* Quick Actions */}
+            {invoice.status != "cancelled" && (
+              
             <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download PDF
-                </Button>
+            <CardHeader>
+              <CardTitle>Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start">
+                <Download className="h-4 w-4 mr-2" />
+                Download PDF
+              </Button>
 
-                {invoice.status !== "paid" && (
-                  <div className="space-y-3">
-                    <div className="text-center">
-                      <p className="text-sm font-medium text-gray-700 mb-1">Payment Methods</p>
-                      <p className="text-lg font-bold text-green-600">${invoice.amount.toLocaleString()}</p>
-                    </div>
-                    
-                    <Button 
-                      onClick={() => {
-                        console.log('Stripe button clicked!')
-                        handlePaymentMethod('stripe')
-                      }} 
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between"
-                    >
-                      <div className="flex items-center">
-                        <CreditCard className="h-4 w-4 mr-2" />
-                        <span>Pay with Stripe</span>
-                      </div>
-                      <span className="text-xs">Instant</span>
-                    </Button>
-                    
-                    <Button 
-                      onClick={() => handlePaymentMethod('check')} 
-                      variant="outline" 
-                      className="w-full justify-between hover:bg-gray-50"
-                    >
-                      <div className="flex items-center">
-                        <FileText className="h-4 w-4 mr-2" />
-                        <span>Pay by Check</span>
-                      </div>
-                      <span className="text-xs text-gray-500">5-7 days</span>
-                    </Button>
-                    
-                    <Button 
-                      onClick={() => handlePaymentMethod('bank_transfer')} 
-                      variant="outline" 
-                      className="w-full justify-between hover:bg-gray-50"
-                    >
-                      <div className="flex items-center">
-                        <CreditCard className="h-4 w-4 mr-2" />
-                        <span>Bank Transfer</span>
-                      </div>
-                      <span className="text-xs text-gray-500">1-3 days</span>
-                    </Button>
+              {invoice.status !== "paid" && (
+                <div className="space-y-3">
+                  <div className="text-center">
+                    <p className="text-sm font-medium text-gray-700 mb-1">Payment Methods</p>
+                    <p className="text-lg font-bold text-green-600">${invoice.amount.toLocaleString()}</p>
                   </div>
-                )}
+                  
+                  <Button 
+                    onClick={() => {
+                      console.log('Stripe button clicked!')
+                      handlePaymentMethod('stripe')
+                    }} 
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between"
+                  >
+                    <div className="flex items-center">
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      <span>Pay with Stripe</span>
+                    </div>
+                    <span className="text-xs">Instant</span>
+                  </Button>
+                  
+                  <Button 
+                    onClick={() => handlePaymentMethod('check')} 
+                    variant="outline" 
+                    className="w-full justify-between hover:bg-gray-50"
+                  >
+                    <div className="flex items-center">
+                      <FileText className="h-4 w-4 mr-2" />
+                      <span>Pay by Check</span>
+                    </div>
+                    <span className="text-xs text-gray-500">5-7 days</span>
+                  </Button>
+                  
+                  <Button 
+                    onClick={() => handlePaymentMethod('bank_transfer')} 
+                    variant="outline" 
+                    className="w-full justify-between hover:bg-gray-50"
+                  >
+                    <div className="flex items-center">
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      <span>Bank Transfer</span>
+                    </div>
+                    <span className="text-xs text-gray-500">1-3 days</span>
+                  </Button>
+                </div>
+              )}
 
-                <Button variant="outline" className="w-full justify-start">
-                  <Mail className="h-4 w-4 mr-2" />
-                  Email Invoice
-                </Button>
+              <Button variant="outline" className="w-full justify-start">
+                <Mail className="h-4 w-4 mr-2" />
+                Email Invoice
+              </Button>
 
-                <Button variant="outline" className="w-full justify-start">
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Contact Support
-                </Button>
+              <Button variant="outline" className="w-full justify-start">
+                <MessageCircle className="h-4 w-4 mr-2" />
+                Contact Support
+              </Button>
 
-                <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start">
-                  <Eye className="h-4 w-4 mr-2" />
-                  View Related Order
-                </Button>
-              </CardContent>
-            </Card>
+              <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start">
+                <Eye className="h-4 w-4 mr-2" />
+                View Related Order
+              </Button>
+            </CardContent>
+          </Card>
+            )}
           </div>
         </div>
 

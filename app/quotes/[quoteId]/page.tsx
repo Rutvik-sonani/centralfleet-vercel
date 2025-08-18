@@ -983,11 +983,6 @@ export default function QuoteDetailsPage() {
                   </Button>
                 )}
 
-                <Button variant="outline" className="w-full justify-start bg-transparent">
-                  <Eye className="h-4 w-4 mr-2" />
-                  View Quote History
-                </Button>
-
                 {quote.status !== "quote_requested" && (
                   <Button variant="outline" className="w-full justify-start bg-transparent">
                     <Mail className="h-4 w-4 mr-2" />
