@@ -43,6 +43,7 @@ import {
   Share2,
   CreditCard,
   Loader,
+  RefreshCw,
 } from "lucide-react"
 
 // Enhanced interface that combines existing backend structure with new UI features
@@ -624,6 +625,7 @@ export default function AdminOrderDetailsPage() {
   const [adminOrder, setAdminOrder] = useState<AdminOrder | null>(null)
   const [order, setOrder] = useState<EnhancedOrder | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isRegeneratingInvoice, setIsRegeneratingInvoice] = useState(false)
   const [showMap, setShowMap] = useState(false)
   const [newNote, setNewNote] = useState("")
 
@@ -1106,6 +1108,53 @@ export default function AdminOrderDetailsPage() {
         description: "Failed to dispatch order",
         variant: "destructive",
       })
+    }
+  }
+
+  const handleRegenerateInvoice = async () => {
+    if (!adminOrder) return
+
+    setIsRegeneratingInvoice(true)
+    
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'regenerate_invoice',
+          author_id: 1, // TODO: Get from auth context
+          author_name: 'Admin' // TODO: Get from auth context
+        })
+      })
+
+      const result = await response.json()
+      
+      if (result.success) {
+        // Update the order state with the new invoice information
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
+        setOrder(enhancedOrder)
+        
+        toast({
+          title: "Success",
+          description: `Invoice regenerated successfully! New invoice: ${result.invoice?.invoiceId}`,
+        })
+      } else {
+        toast({
+          title: "Error",
+          description: result.error || 'Failed to regenerate invoice',
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error('Failed to regenerate invoice:', error)
+      toast({
+        title: "Error",
+        description: "Failed to regenerate invoice",
+        variant: "destructive",
+      })
+    } finally {
+      setIsRegeneratingInvoice(false)
     }
   }
 
@@ -2123,6 +2172,22 @@ export default function AdminOrderDetailsPage() {
                         <CreditCard className="h-4 w-4 mr-2" />
                         View Invoice
                       </Button>
+                      {/* Regenerate Invoice Button - only visible when invoice exists */}
+                      {(adminOrder?.invoices && adminOrder.invoices.length > 0) || order?.invoice?.id ? (
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start bg-transparent"
+                          onClick={handleRegenerateInvoice}
+                          disabled={isRegeneratingInvoice}
+                        >
+                          {isRegeneratingInvoice ? (
+                            <Loader className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                          )}
+                          {isRegeneratingInvoice ? 'Regenerating...' : 'Regenerate Invoice'}
+                        </Button>
+                      ) : null}
                       <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"

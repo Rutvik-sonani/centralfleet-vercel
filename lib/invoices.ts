@@ -520,9 +520,12 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       return null
     }
     
-    // Check if invoice already exists for this order
+    // Check if invoice already exists for this order (excluding cancelled ones)
     const existingInvoice = await prisma.invoice.findFirst({
-      where: { orderId }
+      where: { 
+        orderId,
+        status: { not: 'CANCELLED' }
+      }
     })
     
     if (existingInvoice) {

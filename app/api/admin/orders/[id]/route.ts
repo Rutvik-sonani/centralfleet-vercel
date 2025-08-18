@@ -143,6 +143,88 @@ export async function PATCH(
       }
       
       updatedOrder = await updateOrderCarrier(orderId, carrier_data)
+    } else if (action === 'regenerate_invoice') {
+      // Check if order exists
+      const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+          invoices: true,
+          user: true,
+          quote: {
+            include: {
+              vehicles: true
+            }
+          },
+          vehicle: true
+        }
+      })
+
+      if (!order) {
+        return NextResponse.json(
+          { error: 'Order not found' },
+          { status: 404 }
+        )
+      }
+
+      // Check if there are any invoices for this order
+      if (!order.invoices || order.invoices.length === 0) {
+        return NextResponse.json(
+          { error: 'No invoice found for this order to regenerate' },
+          { status: 400 }
+        )
+      }
+
+      // Void all existing invoices for this order (set status to CANCELLED)
+      await prisma.invoice.updateMany({
+        where: { orderId: orderId },
+        data: { status: 'CANCELLED' }
+      })
+
+      // Create a new invoice based on current order data
+      console.log('🔄 Starting invoice regeneration for order:', orderId)
+      const { createInvoiceForOrder } = await import('@/lib/invoices')
+      console.log('📞 Calling createInvoiceForOrder...')
+      const newInvoice = await createInvoiceForOrder(orderId)
+      console.log('📋 createInvoiceForOrder result:', newInvoice ? `Invoice ${newInvoice.invoiceId} created` : 'null - failed')
+
+      if (!newInvoice) {
+        console.error('❌ Failed to create new invoice for order:', orderId)
+        return NextResponse.json(
+          { error: 'Failed to create new invoice' },
+          { status: 500 }
+        )
+      }
+
+      // Create a note about the invoice regeneration
+      await prisma.orderNote.create({
+        data: {
+          orderId,
+          content: `Invoice regenerated. Old invoice(s) have been voided and new invoice ${newInvoice.invoiceId} has been created.`,
+          type: 'SYSTEM_UPDATE',
+          authorId: author_id || null,
+          authorName: author_name || 'System',
+          isInternal: true
+        }
+      })
+
+      // Get the updated order with the new invoice
+      updatedOrder = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+          vehicle: true,
+          user: true,
+          quote: true,
+          assignedCarrierQuote: true,
+          invoices: true
+        }
+      })
+
+      return NextResponse.json({
+        success: true,
+        order: updatedOrder,
+        invoice: newInvoice,
+        message: 'Invoice regenerated successfully'
+      })
     } else if (action === 'update_order') {
       if (!orderData) {
         return NextResponse.json(
