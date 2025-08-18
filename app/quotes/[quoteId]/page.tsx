@@ -24,8 +24,9 @@ import {
   Package,
   Phone,
   Mail,
+  Map,
 } from "lucide-react"
-import GoogleMapsRoute from "@/components/ui/google-maps-route"
+import RouteMap from "@/components/ui/route-map"
 
 interface Quote {
   id: string
@@ -237,6 +238,7 @@ export default function QuoteDetailsPage() {
   const [showPDFPreview, setShowPDFPreview] = useState(false)
   const [pdfProgress, setPdfProgress] = useState(0)
   const [showSuccessToast, setShowSuccessToast] = useState(false)
+  const [showMap, setShowMap] = useState(false)
 
   useEffect(() => {
     const fetchQuote = async () => {
@@ -793,14 +795,45 @@ export default function QuoteDetailsPage() {
             </Card>
 
             {/* Route Information */}
-            <Card>
+            <Card className="group">
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <MapPin className="h-5 w-5 mr-2" />
-                  Route Information
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center text-lg">
+                    <MapPin className="h-5 w-5 mr-2" />
+                    Route Information
+                  </CardTitle>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      {quote.route.distance || "Distance TBD"}
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowMap(!showMap)}
+                      className="bg-transparent"
+                    >
+                      <Map className="h-4 w-4 mr-2" />
+                      Show Map
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-6">
+                {showMap && (
+                  <div className="mb-6">
+                    <RouteMap
+                      pickup={{
+                        address: quote.route.pickup.address,
+                        city: quote.route.from,
+                      }}
+                      delivery={{
+                        address: quote.route.delivery.address,
+                        city: quote.route.to,
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className="border-l-4 border-green-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
                   <p className="text-sm text-gray-600 mb-2">{quote.route.pickup.address}</p>
@@ -833,26 +866,6 @@ export default function QuoteDetailsPage() {
                       Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
                     </div>
                   </div>
-                </div>
-
-                {/* Google Maps Route Visualization */}
-                <div className="mt-6">
-                  {/* Debug info */}
-                  {process.env.NODE_ENV === 'development' && (
-                    <div className="mb-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-xs space-y-1">
-                      <div><strong>Debug:</strong> Pickup: "{quote.route.pickup.address}" | Delivery: "{quote.route.delivery.address}"</div>
-                      <div><strong>Quote ID:</strong> {quote.id}</div>
-                      <div><strong>Address Types:</strong> {typeof quote.route.pickup.address} / {typeof quote.route.delivery.address}</div>
-                      <div><strong>Address Lengths:</strong> {quote.route.pickup.address?.length || 0} / {quote.route.delivery.address?.length || 0}</div>
-                      <div className="text-blue-600">Check browser console for enhancement logs (lines starting with 📍, 🔧, ✅)</div>
-                    </div>
-                  )}
-                  <GoogleMapsRoute
-                    pickupAddress={quote.route.pickup.address || "123 Main St, Toronto, ON, Canada"}
-                    deliveryAddress={quote.route.delivery.address || "456 Oak Ave, Vancouver, BC, Canada"}
-                    height="450px"
-                    className="w-full"
-                  />
                 </div>
               </CardContent>
             </Card>

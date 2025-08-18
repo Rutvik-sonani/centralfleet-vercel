@@ -363,7 +363,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
 
         {/* Main Content Area */}
         <div
-          className={`flex-1 flex flex-col transition-all duration-300 ease-out ${isSidebarOpen ? "lg:ml-72" : "lg:ml-20"}`}
+          className={`flex-1 flex flex-col transition-all duration-300 ease-out overflow-x-hidden ${isSidebarOpen ? "lg:ml-72" : "lg:ml-20"}`}
         >
           {/* Top Header */}
           <header className="bg-white/95 backdrop-blur-xl border-b border-gray-200/60 shadow-lg shadow-slate-200/50">

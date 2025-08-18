@@ -4,6 +4,7 @@ import type React from "react"
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -73,10 +74,6 @@ interface AdminOrder {
   
   // Pricing
   total_amount?: number
-  customerPrice?: number
-  carrierCost?: number
-  margin?: number
-  marginPercent?: number
   payment_status?: string
   
   // Addresses (from quote)
@@ -133,17 +130,6 @@ interface AdminOrder {
     createdAt: string
     updatedAt: string
   }>
-
-  carrier?: {
-    id: string
-    name: string
-    rating: number
-    onTimeRate: number
-    dotNumber: string
-    contactPhone: string
-    contactEmail: string
-    contactPerson: string
-  }
 }
 
 // Enhanced Order interface for new UI features
@@ -290,16 +276,6 @@ interface EnhancedOrder {
     deliveredTime?: string
     signatureReceived?: boolean
     photos?: string[]
-  }
-  carrier?: {
-    id: string
-    name: string
-    rating: number
-    onTimeRate: number
-    dotNumber: string
-    contactPhone: string
-    contactEmail: string
-    contactPerson: string
   }
 }
 
@@ -459,10 +435,10 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     status: statusInfo.status,
     statusLabel: statusInfo.label,
     priority: 'medium' as const,
-    customerPrice: adminOrder.customerPrice || parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
-    carrierCost: adminOrder.carrierCost || parseInt(adminOrder.quote?.carrierCost) || undefined,
-    margin: adminOrder.margin || parseInt(adminOrder.quote?.margin) || undefined,
-    marginPercent: adminOrder.marginPercent || parseFloat(adminOrder.quote?.marginPercentage) || undefined,
+    customerPrice: parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
+    carrierCost: parseInt(adminOrder.quote?.carrierCost) || undefined,
+    margin: parseInt(adminOrder.quote?.margin) || undefined,
+    marginPercent: parseFloat(adminOrder.quote?.marginPercentage) || undefined,
     requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
     deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,
@@ -531,7 +507,6 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     } : undefined,
     invoices: adminOrder.invoices || [],
     internalNotes: adminOrder.internalNotes || [],
-    carrier: adminOrder.carrier || {}
   }
 }
 
@@ -725,9 +700,7 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
-  const handleBack = () => {
-    router.push("/admin/orders")
-  }
+
 
 
   const handleStatusUpdate = async (newStatus: string, additionalData?: any) => {
@@ -827,156 +800,69 @@ export default function AdminOrderDetailsPage() {
     // Update the enhanced order state immediately for UI responsiveness
     const updatedOrder = { ...order }
 
-    try {
-      switch (editingSection) {
-        case "vehicle":
-          updatedOrder.vehicle = {
-            ...updatedOrder.vehicle,
-            year: editValues.year,
-            make: editValues.make,
-            model: editValues.model,
-            vin: editValues.vin,
-            condition: editValues.condition,
-            transportType: editValues.transportType,
-          }
-          // Make API call to persist vehicle changes to database
-          const vehicleResponse = await fetch(`/api/orders/${orderId}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              action: 'update_vehicle',
-              vehicleData: {
-                year: parseInt(editValues.year),
-                make: editValues.make,
-                model: editValues.model,
-                vin: editValues.vin,
-                condition: editValues.condition,
-                transportType: editValues.transportType,
-              }
-            })
-          })
-          if (!vehicleResponse.ok) {
-            throw new Error('Failed to update vehicle information')
-          }
-          const vehicleResult = await vehicleResponse.json()
-          if (!vehicleResult.success) {
-            throw new Error(vehicleResult.error || 'Failed to update vehicle information')
-          }
-          break
-        case "customer":
-          updatedOrder.customer = {
-            ...updatedOrder.customer,
-            name: editValues.name,
-            contact: editValues.contact,
-            phone: editValues.phone,
-            email: editValues.email,
-          }
-          break
-        case "route":
-          updatedOrder.route = {
-            ...updatedOrder.route,
-            pickup: {
-              ...updatedOrder.route.pickup!,
-              address: editValues.pickupAddress,
-              date: editValues.pickupDate,
-              contact: editValues.pickupContact,
-              phone: editValues.pickupPhone,
-            },
-            delivery: {
-              ...updatedOrder.route.delivery!,
-              address: editValues.deliveryAddress,
-              date: editValues.deliveryDate,
-              contact: editValues.deliveryContact,
-              phone: editValues.deliveryPhone,
-            },
-          }
-          // Make API call to persist route changes to database
-          const routeResponse = await fetch(`/api/orders/${orderId}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              action: 'update_route',
-              routeData: {
-                pickupAddress: editValues.pickupAddress,
-                pickupContactName: editValues.pickupContact,
-                pickupContactPhone: editValues.pickupPhone,
-                deliveryAddress: editValues.deliveryAddress,
-                deliveryContactName: editValues.deliveryContact,
-                deliveryContactPhone: editValues.deliveryPhone,
-              }
-            })
-          })
-          if (!routeResponse.ok) {
-            throw new Error('Failed to update route information')
-          }
-          const routeResult = await routeResponse.json()
-          if (!routeResult.success) {
-            throw new Error(routeResult.error || 'Failed to update route information')
-          }
-          break
-        case "summary":
-          updatedOrder.customerPrice = editValues.customerPrice
-          updatedOrder.carrierCost = editValues.carrierCost
-          updatedOrder.pickupDate = editValues.pickupDate
-          updatedOrder.deliveryDate = editValues.deliveryDate
-          // Recalculate margin
-          if (editValues.customerPrice && editValues.carrierCost) {
-            updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
-            updatedOrder.marginPercent = Math.round(
-              ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
-            )
-          }
-
-          // Make API call to persist summary changes to database
-          const response = await fetch(`/api/admin/orders/${orderId}`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              action: 'update_order',
-              orderData: {
-                customerPrice: editValues.customerPrice,
-                carrierCost: editValues.carrierCost,
-                margin: updatedOrder.margin,
-                marginPercent: updatedOrder.marginPercent,
-                pickupDate: editValues.pickupDate,
-                deliveryDate: editValues.deliveryDate,
-              }
-            })
-          })
-
-          if (!response.ok) {
-            throw new Error('Failed to update order')
-          }
-
-          const result = await response.json()
-          if (!result.success) {
-            throw new Error(result.error || 'Failed to update order')
-          }
-          break
-      }
-
-      setOrder(updatedOrder)
-      cancelEditing()
-
-      // Show success message
-      toast({
-        title: "Success",
-        description: "Order updated successfully!",
-      })
-    } catch (error) {
-      console.error('Failed to save order changes:', error)
-      toast({
-        title: "Error",
-        description: "Failed to update order. Please try again.",
-        variant: "destructive",
-      })
+    switch (editingSection) {
+      case "vehicle":
+        updatedOrder.vehicle = {
+          ...updatedOrder.vehicle,
+          year: editValues.year,
+          make: editValues.make,
+          model: editValues.model,
+          vin: editValues.vin,
+          condition: editValues.condition,
+          transportType: editValues.transportType,
+        }
+        break
+      case "customer":
+        updatedOrder.customer = {
+          ...updatedOrder.customer,
+          name: editValues.name,
+          contact: editValues.contact,
+          phone: editValues.phone,
+          email: editValues.email,
+        }
+        break
+      case "route":
+        updatedOrder.route = {
+          ...updatedOrder.route,
+          pickup: {
+            ...updatedOrder.route.pickup!,
+            address: editValues.pickupAddress,
+            date: editValues.pickupDate,
+            contact: editValues.pickupContact,
+            phone: editValues.pickupPhone,
+          },
+          delivery: {
+            ...updatedOrder.route.delivery!,
+            address: editValues.deliveryAddress,
+            date: editValues.deliveryDate,
+            contact: editValues.deliveryContact,
+            phone: editValues.deliveryPhone,
+          },
+        }
+        break
+      case "summary":
+        updatedOrder.customerPrice = editValues.customerPrice
+        updatedOrder.carrierCost = editValues.carrierCost
+        updatedOrder.pickupDate = editValues.pickupDate
+        updatedOrder.deliveryDate = editValues.deliveryDate
+        // Recalculate margin
+        if (editValues.customerPrice && editValues.carrierCost) {
+          updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
+          updatedOrder.marginPercent = Math.round(
+            ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
+          )
+        }
+        break
     }
+
+    setOrder(updatedOrder)
+    cancelEditing()
+
+    // Show success message
+    toast({
+      title: "Success",
+      description: "Order updated successfully!",
+    })
   }
 
   const cancelEditing = () => {
@@ -1347,10 +1233,13 @@ export default function AdminOrderDetailsPage() {
           <div className="text-center py-12">
             <h1 className="text-2xl font-bold text-gray-900 mb-4">Order Not Found</h1>
             <p className="text-gray-600 mb-6">The order you're looking for doesn't exist or has been removed.</p>
-            <Button onClick={handleBack} variant="outline">
+            <Link
+              href="/admin/orders"
+              className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Orders
-            </Button>
+            </Link>
           </div>
         </div>
       </DashboardLayout>
@@ -1413,10 +1302,13 @@ export default function AdminOrderDetailsPage() {
               </p>
             </div>
             <div className="flex gap-3">
-              <Button onClick={handleBack} variant="outline">
+              <Link
+                href="/admin/orders"
+                className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Orders
-              </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -1816,15 +1708,14 @@ export default function AdminOrderDetailsPage() {
                       <CardTitle className="flex items-center text-lg">
                         <Truck className="h-5 w-5 mr-2" />
                         Carrier Information
-                        {console.log(order.carrier)}
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <p className="text-sm font-medium text-gray-500">Carrier</p>
-                          <p className="text-lg font-semibold text-gray-900">{order.carrier?.name}</p>
-                          <p className="text-sm text-gray-600">{order.carrier?.dotNumber}</p>
+                          <p className="text-lg font-semibold text-gray-900">{order.carrier.name}</p>
+                          <p className="text-sm text-gray-600">{order.carrier.dotNumber}</p>
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-500">Performance</p>
@@ -1841,18 +1732,18 @@ export default function AdminOrderDetailsPage() {
                                 />
                               ))}
                             </div>
-                            <span className="text-sm text-gray-900">{order.carrier?.rating}</span>
+                            <span className="text-sm text-gray-900">{order.carrier.rating}</span>
                           </div>
-                          <p className="text-sm text-gray-600">{order.carrier?.performanceScore}% on-time rate</p>
+                          <p className="text-sm text-gray-600">{order.carrier.onTimeRate}% on-time rate</p>
                         </div>
                         <div>
                           <p className="text-sm font-medium text-gray-500">Contact Person</p>
-                          <p className="text-sm text-gray-900">{order.carrier?.contactName}</p>
+                          <p className="text-sm text-gray-900">{order.carrier.contactPerson}</p>
                         </div>
                         <div className="flex items-center justify-between">
                           <div className="flex-1">
                             <p className="text-sm font-medium text-gray-500">Phone</p>
-                            <p className="text-sm text-gray-900">{order.carrier?.contactPhone}</p>
+                            <p className="text-sm text-gray-900">{order.carrier.contactPhone}</p>
                           </div>
                           <Button
                             variant="ghost"
@@ -1866,7 +1757,7 @@ export default function AdminOrderDetailsPage() {
                         <div className="flex items-center justify-between">
                           <div className="flex-1">
                             <p className="text-sm font-medium text-gray-500">Email</p>
-                            <p className="text-sm text-gray-900">{order.carrier?.contactEmail}</p>
+                            <p className="text-sm text-gray-900">{order.carrier.contactEmail}</p>
                           </div>
                           <Button
                             variant="ghost"
@@ -1985,32 +1876,32 @@ export default function AdminOrderDetailsPage() {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <p className="font-medium text-gray-500">Carrier Cost</p>
-                          {editingSection === "summary" ? (
-                            <Input
-                              type="number"
-                              value={editValues.carrierCost || ""}
-                              onChange={(e) =>
-                                setEditValues({ ...editValues, carrierCost: Number.parseFloat(e.target.value) || 0 })
-                              }
-                              onKeyDown={handleKeyDown}
-                              placeholder="Enter carrier cost"
-                            />
-                          ) : (
-                            <p className="text-gray-900 font-semibold">
-                              {order.carrierCost ? `$${order.carrierCost.toLocaleString()}` : 'Not set'}
+                      {order.carrierCost && (
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <p className="font-medium text-gray-500">Carrier Cost</p>
+                            {editingSection === "summary" ? (
+                              <Input
+                                type="number"
+                                value={editValues.carrierCost || ""}
+                                onChange={(e) =>
+                                  setEditValues({ ...editValues, carrierCost: Number.parseFloat(e.target.value) || 0 })
+                                }
+                                onKeyDown={handleKeyDown}
+                                placeholder="Enter carrier cost"
+                              />
+                            ) : (
+                              <p className="text-gray-900 font-semibold">${order.carrierCost.toLocaleString()}</p>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-500">Margin</p>
+                            <p className="text-green-600 font-semibold">
+                              ${order.margin?.toLocaleString()} ({order.marginPercent}%)
                             </p>
-                          )}
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-medium text-gray-500">Margin</p>
-                          <p className="text-green-600 font-semibold">
-                            {order.margin ? `$${order.margin.toLocaleString()}` : '$0'} ({order.marginPercent || 0}%)
-                          </p>
-                        </div>
-                      </div>
+                      )}
 
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>

@@ -26,6 +26,8 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Grid,
+  LayoutList,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -275,6 +277,7 @@ export default function QuotesPage() {
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [totalQuotes, setTotalQuotes] = useState(0)
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table")
   const itemsPerPage = 10
   
   // Status counts state - fetched from server instead of calculated client-side
@@ -687,12 +690,33 @@ export default function QuotesPage() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Quotes ({totalQuotes})</span>
-
+              <div className="flex items-center gap-2">
+                {/* View Toggle */}
+                <div className="flex items-center border border-gray-300 rounded-md">
+                  <Button
+                    variant={viewMode === "table" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("table")}
+                    className={`rounded-r-none ${viewMode === "table" ? "bg-blue-600 text-white" : "bg-transparent"}`}
+                  >
+                    <LayoutList className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === "grid" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setViewMode("grid")}
+                    className={`rounded-l-none ${viewMode === "grid" ? "bg-blue-600 text-white" : "bg-transparent"}`}
+                  >
+                    <Grid className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full">
+            {viewMode === "table" ? (
+              <div className="overflow-x-auto">
+                <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider w-48">
@@ -892,6 +916,115 @@ export default function QuotesPage() {
                 </tbody>
               </table>
             </div>
+            ) : (
+              /* Grid View */
+              <div className="p-6">
+                {loading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="animate-pulse">
+                      <div className="h-4 bg-gray-200 rounded w-24 mb-2"></div>
+                      <div className="h-3 bg-gray-200 rounded w-20"></div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {displayedQuotes.map((quote) => (
+                      <div
+                        key={quote.id}
+                        className="border rounded-lg overflow-hidden transition-all duration-200 border-gray-200"
+                      >
+                        <div className="p-4">
+                          {/* Header with ID and status badge */}
+                          <div className="flex justify-between items-start mb-3">
+                            <div className="flex items-center gap-2">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                              >
+                                {quote.id}
+                              </Link>
+                            </div>
+                            <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(quote.status)} text-xs px-2 py-1`}>
+                              {getCustomStatusLabel(quote.status, !!quote.pricing)}
+                            </div>
+                          </div>
+
+                          {/* Customer info */}
+                          <div className="mb-2">
+                            <p className="text-sm font-medium text-gray-900 truncate">
+                              {quote.customer?.first_name} {quote.customer?.last_name}
+                            </p>
+                            {quote.customer?.company && (
+                              <p className="text-xs text-gray-500 truncate">{quote.customer.company}</p>
+                            )}
+                          </div>
+
+                          {/* Vehicle info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <Package className="h-3 w-3 text-blue-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700">
+                                {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
+                              </p>
+                              <p className="text-xs text-gray-500">VIN: {quote.vehicles[0].vin}</p>
+                            </div>
+                          </div>
+
+                          {/* Route info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <MapPin className="h-3 w-3 text-green-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700 truncate">
+                                {quote.route.from} → {quote.route.to}
+                              </p>
+                              {quote.status !== "quote_requested" && quote.route.pickup.date && (
+                                <p className="text-xs text-gray-500">Pickup: {quote.route.pickup.date}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Pricing info */}
+                          <div className="flex justify-between items-center mb-3">
+                            <div>
+                              <p className="text-xs text-gray-500">Amount</p>
+                              <p className="text-sm font-medium">
+                                {quote.pricing ? `$${quote.pricing.totalPrice.toLocaleString()}` : "Pending"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-500">Vehicles</p>
+                              <p className="text-sm font-medium">{quote.vehicles.length}</p>
+                            </div>
+                          </div>
+
+                          {/* Action buttons */}
+                          <div className="flex justify-between items-center pt-4 border-t border-gray-100">
+                            <div className="text-xs text-gray-500 flex items-center gap-1">
+                              <Calendar className="h-3 w-3 inline mr-1" />
+                              {formatDateTime(quote.requestDate)}
+                            </div>
+                            <div className="flex space-x-1">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {!loading && quotes.length === 0 && (
               <div className="text-center py-12">

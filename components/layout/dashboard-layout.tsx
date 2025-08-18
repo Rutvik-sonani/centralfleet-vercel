@@ -193,7 +193,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
         </div>
 
         {/* Main Content Area - New_design Layout */}
-        <div className="flex-1 flex flex-col lg:ml-72 transition-all duration-300 ease-out">
+        <div className="flex-1 flex flex-col lg:ml-72 transition-all duration-300 ease-out overflow-x-hidden">
           {/* Top Header - Pixel Perfect */}
           <header className="bg-white border-b border-gray-200 shadow-sm">
             <div className="px-6 py-4 lg:px-8">
