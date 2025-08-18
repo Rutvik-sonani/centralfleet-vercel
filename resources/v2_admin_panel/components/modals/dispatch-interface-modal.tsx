@@ -88,8 +88,17 @@ async function fetchCarrierQuote(carrierQuoteId: string): Promise<RealCarrierDat
 }
 
 // Transform carrier quote data to CarrierQuote format for modal
-function transformCarrierQuoteData(carrierQuoteData: any): CarrierQuote {
+function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number = 1, orderCarrierCost?: number): CarrierQuote {
   const primaryContact = carrierQuoteData.carrier.contacts.find((c: any) => c.isPrimary) || carrierQuoteData.carrier.contacts[0] || {};
+  
+  // Use stored order carrier cost if available, otherwise calculate per-vehicle cost
+  let perVehicleCarrierCost: number;
+  if (orderCarrierCost !== undefined && orderCarrierCost !== null) {
+    perVehicleCarrierCost = orderCarrierCost;
+  } else {
+    const totalCarrierCost = Number(carrierQuoteData.carrierAmount) || 0;
+    perVehicleCarrierCost = vehicleCount > 0 ? Math.round(totalCarrierCost / vehicleCount) : totalCarrierCost;
+  }
   
   return {
     id: carrierQuoteData.id,
@@ -102,7 +111,7 @@ function transformCarrierQuoteData(carrierQuoteData: any): CarrierQuote {
     status: carrierQuoteData.status === 'approved' ? 'available' : 'busy',
     activeLoads: 0, // We don't have this data in the carrier quote
     quote: {
-      price: carrierQuoteData.carrierAmount,
+      price: perVehicleCarrierCost, // Show per-vehicle cost instead of total
       pickupDate: carrierQuoteData.estimatedPickupDate ? new Date(carrierQuoteData.estimatedPickupDate).toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
@@ -215,10 +224,23 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
       setError(null);
       
       try {
-        // Transform all carrier quotes
+        // Get vehicle count from quote for per-vehicle calculation
+        // For individual orders, we need to get the total vehicle count from the original quote
+        const vehicleCount = order.quote?.vehicles?.length || 1;
+        
+        // Transform all carrier quotes with vehicle count
+        // Use stored order carrier cost if available (indicates this order has been processed)
         const transformedCarriers = order.quote.carrierQuotes
           .filter((quote: any) => quote && quote.carrier) // Filter out invalid quotes
-          .map((quote: any) => transformCarrierQuoteData(quote));
+          .map((quote: any) => {
+            // If order has a stored carrier cost, use it instead of recalculating
+            // This ensures consistency with the Order Summary display
+            return transformCarrierQuoteData(
+              quote, 
+              vehicleCount, 
+              order.carrierCost // Use stored cost if available, undefined otherwise
+            );
+          });
         
         if (transformedCarriers.length > 0) {
           setAvailableCarriers(transformedCarriers);

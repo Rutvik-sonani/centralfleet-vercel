@@ -248,7 +248,13 @@ export async function updateOrderCarrier(
     // First get the order to find the associated quote
     const currentOrder = await prisma.order.findUnique({
       where: { id: orderId },
-      include: { quote: true }
+      include: { 
+        quote: {
+          include: {
+            vehicles: true
+          }
+        }
+      }
     })
     
     if (!currentOrder || !currentOrder.quote) {
@@ -258,6 +264,10 @@ export async function updateOrderCarrier(
     
     let carrierId: string | null = null
     let assignedCarrierQuoteId: string | null = null
+    let carrierCost: number | null = null
+    let carrierCostPerVehicle: number | null = null
+    let margin: number | null = null
+    let marginPercentage: number | null = null
     
     // Try to find the carrier and carrier quote to link properly
     if (carrierData.carrier_id) {
@@ -279,18 +289,33 @@ export async function updateOrderCarrier(
       }
     }
     
-    // If we found a carrier, look for associated carrier quote
+    // If we found a carrier, look for associated carrier quote and calculate per-vehicle costs
     if (carrierId) {
       const carrierQuote = await prisma.carrierQuote.findFirst({
         where: {
           quoteId: currentOrder.quoteId,
           carrierId: carrierId,
-          status: 'RECEIVED'
+          status: { in: ['RECEIVED', 'APPROVED'] }
         }
       })
       
       if (carrierQuote) {
         assignedCarrierQuoteId = carrierQuote.id
+        
+        // Calculate per-vehicle carrier cost based on quote vehicles
+        const totalCarrierCost = Number(carrierQuote.carrierAmount)
+        const vehicleCount = currentOrder.quote.vehicles.length || 1
+        carrierCostPerVehicle = Math.round(totalCarrierCost / vehicleCount)
+        carrierCost = carrierCostPerVehicle // For single vehicle orders, these are the same
+        
+        // Calculate margin if customer pricing exists
+        if (currentOrder.customerPrice || currentOrder.pricePerVehicle) {
+          const customerPrice = Number(currentOrder.customerPrice || currentOrder.pricePerVehicle || 0)
+          if (customerPrice > 0) {
+            margin = customerPrice - carrierCostPerVehicle
+            marginPercentage = Math.round((margin / customerPrice) * 100)
+          }
+        }
         
         // Mark this carrier quote as assigned
         await prisma.carrierQuote.update({
@@ -302,6 +327,7 @@ export async function updateOrderCarrier(
         })
         
         console.log(`✅ Linked order ${orderId} to carrier ${carrierId} via carrier quote ${carrierQuote.id}`)
+        console.log(`✅ Calculated per-vehicle carrier cost: $${carrierCostPerVehicle} (total: $${totalCarrierCost}, vehicles: ${vehicleCount})`)
       }
     }
     
@@ -314,7 +340,11 @@ export async function updateOrderCarrier(
         carrierEmail: carrierData.carrier_email,
         carrierId: carrierId,
         assignedCarrierQuoteId: assignedCarrierQuoteId,
-        carrierSelectionMethod: carrierId ? 'assigned' : 'manual'
+        carrierSelectionMethod: carrierId ? 'assigned' : 'manual',
+        carrierCost: carrierCost,
+        carrierCostPerVehicle: carrierCostPerVehicle,
+        margin: margin,
+        marginPercentage: marginPercentage
       },
       include: {
         user: true,
