@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -39,7 +40,6 @@ interface Order {
   vehicle_id?: number
   vehicleId?: number
   status: string
-  customerPrice?: number
   carrier_name?: string
   carrier_contact?: string
   carrier_phone?: string
@@ -97,13 +97,6 @@ interface Order {
     id: number
     invoiceNumber: string
     status: string
-  }
-  carrier?: {
-    id: number
-    contactName: string
-    contactPhone: string
-    contactEmail: string
-    name: string
   }
 }
 
@@ -197,9 +190,7 @@ export default function OrderDetailsPage() {
     fetchOrder()
   }, [orderId])
 
-  const handleBack = () => {
-    router.push("/orders")
-  }
+
 
 
 
@@ -240,10 +231,13 @@ export default function OrderDetailsPage() {
           <div className="text-center py-12">
             <h1 className="text-2xl font-bold text-gray-900 mb-4">Order Not Found</h1>
             <p className="text-gray-600 mb-6">The order you're looking for doesn't exist or has been removed.</p>
-            <Button onClick={handleBack} variant="outline">
+            <Link
+              href="/orders"
+              className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Orders
-            </Button>
+            </Link>
           </div>
         </div>
       </DashboardLayout>
@@ -285,10 +279,13 @@ export default function OrderDetailsPage() {
               </p>
             </div>
             <div className="flex gap-3">
-              <Button onClick={handleBack} variant="outline">
+              <Link
+                href="/orders"
+                className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              >
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Orders
-              </Button>
+              </Link>
 
             </div>
           </div>
@@ -522,7 +519,7 @@ export default function OrderDetailsPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.customerPrice) || "Quote pending"}</span>
+                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice) || "Quote pending"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Status:</span>
@@ -561,7 +558,7 @@ export default function OrderDetailsPage() {
             </Card>
 
             {/* Carrier Information */}
-            {order.carrierId && (
+            {order.carrier_name && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
@@ -573,24 +570,24 @@ export default function OrderDetailsPage() {
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">Carrier:</span>
-                      <span className="text-sm font-medium">{order.carrier?.name}</span>
+                      <span className="text-sm font-medium">{order.carrier_name}</span>
                     </div>
                     {order.carrier_contact && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Contact:</span>
-                        <span className="text-sm text-gray-900">{order.carrier?.contactName}</span>
+                        <span className="text-sm text-gray-900">{order.carrier_contact}</span>
                       </div>
                     )}
                     {order.carrier_phone && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Phone:</span>
-                        <span className="text-sm text-gray-900">{order.carrier?.contactPhone}</span>
+                        <span className="text-sm text-gray-900">{order.carrier_phone}</span>
                       </div>
                     )}
                     {order.carrier_email && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Email:</span>
-                        <span className="text-sm text-gray-900">{order.carrier?.contactEmail}</span>
+                        <span className="text-sm text-gray-900">{order.carrier_email}</span>
                       </div>
                     )}
                   </div>
@@ -611,23 +608,21 @@ export default function OrderDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-2">
 
-                <Button 
-                  variant="outline" 
-                  className="w-full justify-start bg-transparent"
-                  onClick={() => router.push(`/quotes/${order.quote?.quoteId}`)}
+                <Link
+                  href={`/quotes/${order.quote?.quoteId}`}
+                  className="inline-flex items-center w-full justify-start px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                 >
                   <FileText className="h-4 w-4 mr-2" />
                   View Original Quote
-                </Button>
+                </Link>
                 {order?.invoice ? (
-                  <Button 
-                    variant="outline" 
-                    className="w-full justify-start bg-transparent"
-                    onClick={() => router.push(`/invoices/${order.invoice?.invoiceNumber}`)}
+                  <Link
+                    href={`/invoices/${order.invoice?.invoiceNumber}`}
+                    className="inline-flex items-center w-full justify-start px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                   >
                     <CreditCard className="h-4 w-4 mr-2" />
                     View Invoice
-                  </Button>
+                  </Link>
                 ) : (
                   <Button 
                     variant="outline" 

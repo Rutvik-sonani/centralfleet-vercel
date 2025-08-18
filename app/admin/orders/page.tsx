@@ -36,6 +36,7 @@ import {
   Trash2
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { useIsMobile } from "@/components/ui/mobile-optimizations"
 import {
   DropdownMenu,
@@ -361,10 +362,13 @@ function AdminOrdersContent() {
               <Download className="h-4 w-4 mr-2" />
               Export
             </Button>
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => router.push("/admin/quotes")}>
+            <Link
+              href="/admin/quotes/new"
+              className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
+            >
               <Plus className="h-4 w-4 mr-2" />
               New Quote
-            </Button>
+            </Link>
           </div>
         </div>
 
@@ -710,7 +714,7 @@ function AdminOrdersContent() {
                           </td>
                           <td className="py-3 px-6">
                             <p className="text-sm font-medium text-gray-900 leading-tight">
-                              {formatCurrency(order.customerPrice) || "N/A"}
+                              {formatCurrency(order.quote?.totalPrice) || "N/A"}
                             </p>
                           </td>
                           <td className="py-3 px-6">
@@ -902,10 +906,13 @@ function AdminOrdersContent() {
                     Clear Filters
                   </Button>
                 ) : (
-                  <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={() => router.push("/admin/quotes")}>
+                  <Link
+                    href="/admin/quotes/new"
+                    className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     Create New Quote
-                  </Button>
+                  </Link>
                 )}
               </div>
             </CardContent>

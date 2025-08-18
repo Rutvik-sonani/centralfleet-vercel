@@ -29,6 +29,7 @@ import {
   Grid,
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { Loader2 } from "lucide-react"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
 import { getOrders, getOrderSummary } from "@/lib/api/orders"
@@ -60,7 +61,6 @@ interface Order {
   createdAt?: string
   updatedAt?: string
   assigned_va?: string
-  customerPrice?: number
   revenue?: number
   quote?: {
     id: number
@@ -325,13 +325,13 @@ function OrdersContent() {
               }
             </p>
           </div>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700 text-white mt-4 sm:mt-0"
-            onClick={() => (window.location.href = "/quote-request")}
+          <Link
+            href="/quote-request"
+            className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white mt-4 sm:mt-0 px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
           >
             <Plus className="h-4 w-4 mr-2" />
             Request New Quote
-          </Button>
+          </Link>
         </div>
 
         {/* Summary Cards */}
@@ -609,7 +609,7 @@ function OrdersContent() {
                           </td>
                           <td className="py-3 px-6">
                             <p className="text-sm font-medium text-gray-900 leading-tight">
-                              {formatCurrency(order.customerPrice)}
+                              {formatCurrency(order.quote?.totalPrice)}
                             </p>
                           </td>
                           <td className="py-3 px-6">
@@ -768,13 +768,13 @@ function OrdersContent() {
                   Clear Filters
                 </Button>
               ) : (
-                <Button
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                  onClick={() => (window.location.href = "/quote-request")}
+                <Link
+                  href="/quote-request"
+                  className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   Request New Quote
-                </Button>
+                </Link>
               )}
             </CardContent>
           </Card>
