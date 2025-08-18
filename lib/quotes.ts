@@ -426,7 +426,7 @@ export async function updateQuoteStatus(
   }
 }
 
-// Helper function to handle quote acceptance (order and invoice creation)
+// Helper function to handle quote acceptance (order creation only)
 async function handleQuoteAcceptance(quoteId: number, updatedQuote: any) {
   try {
     // Check if orders already exist for this quote to prevent duplicates
@@ -435,25 +435,12 @@ async function handleQuoteAcceptance(quoteId: number, updatedQuote: any) {
     })
     
     if (existingOrders.length > 0) {
-      console.log(`Orders already exist for quote ${quoteId}, checking if invoices need to be created`)
-      
-      // Check if invoices exist for existing orders
-      const existingInvoices = await prisma.invoice.findMany({
-        where: { 
-          orderId: { in: existingOrders.map(o => o.id) }
-        }
-      })
-      
-      if (existingInvoices.length === 0) {
-        console.log(`No invoices found for existing orders, creating invoices now...`)
-        await createInvoicesForExistingOrders(quoteId, existingOrders)
-      } else {
-        console.log(`Invoices already exist for quote ${quoteId}, skipping invoice creation`)
-      }
-    } else {
-      // Create new orders and invoices
-      await createOrdersAndInvoicesForQuote(quoteId, updatedQuote)
+      console.log(`Orders already exist for quote ${quoteId}, skipping order creation`)
+      return
     }
+    
+    // Create new orders only (no invoices)
+    await createOrdersForQuote(quoteId, updatedQuote)
   } catch (error) {
     console.error('Error in handleQuoteAcceptance:', error)
     throw error
@@ -486,8 +473,8 @@ async function createInvoicesForExistingOrders(quoteId: number, orders: any[]) {
   }
 }
 
-// Helper function to create orders and invoices for a quote
-async function createOrdersAndInvoicesForQuote(quoteId: number, updatedQuote: any) {
+// Helper function to create orders for a quote (with proper field mapping)
+async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   const quote = await prisma.quote.findUnique({
     where: { id: quoteId },
     include: { vehicles: true }
@@ -530,12 +517,33 @@ async function createOrdersAndInvoicesForQuote(quoteId: number, updatedQuote: an
       
       console.log(`Creating order ${orderId} for vehicle ${vehicle.id} (${vehicle.year} ${vehicle.make} ${vehicle.model})`)
       
+      // Calculate pricing for this specific vehicle
+      let customerPrice = 0
+      let pricePerVehicle = 0
+      
+      if (quote.totalPrice && quote.vehicles.length > 0) {
+        customerPrice = Number(quote.totalPrice) / quote.vehicles.length
+        pricePerVehicle = customerPrice
+      } else if (quote.pricePerVehicle) {
+        customerPrice = Number(quote.pricePerVehicle)
+        pricePerVehicle = customerPrice
+      }
+
       const order = await tx.order.create({
         data: {
           orderId,
           quoteId: updatedQuote.id,
           userId: updatedQuote.userId,
-          vehicleId: vehicle.id
+          vehicleId: vehicle.id,
+          status: 'PENDING',
+          customerPrice: customerPrice > 0 ? customerPrice : null,
+          pricePerVehicle: pricePerVehicle > 0 ? pricePerVehicle : null,
+          // These fields will be populated later during dispatch/carrier assignment
+          carrierCost: null,
+          carrierCostPerVehicle: null,
+          margin: null,
+          marginPercentage: null,
+          carrierSelectionMethod: 'system'
         }
       })
       createdOrders.push(order)
@@ -547,21 +555,108 @@ async function createOrdersAndInvoicesForQuote(quoteId: number, updatedQuote: an
   
   console.log(`Created ${orders.length} individual orders for ${quote.vehicles.length} vehicles`)
   
-  // Create invoices in separate transactions to avoid timeout
-  for (let i = 0; i < orders.length; i++) {
-    const order = orders[i]
-    const vehicle = quote.vehicles[i]
-    
-    try {
-      await createInvoiceForOrder(order, vehicle, quote)
-    } catch (invoiceError) {
-      console.error(`Error creating invoice for order ${order.orderId}:`, invoiceError)
+  // Note: Invoices will be created later during order dispatch
+  return orders
+}
+
+// Export function to create invoice for an order (used during dispatch)
+// Export function to create invoice based on order during dispatch
+export async function createInvoiceForDispatchedOrder(orderId: number) {
+  try {
+    // Get order with related data
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        user: true,
+        vehicle: true,
+        quote: {
+          include: {
+            vehicles: true
+          }
+        }
+      }
+    })
+
+    if (!order) {
+      throw new Error('Order not found')
     }
+
+    // Check if invoice already exists
+    const existingInvoice = await prisma.invoice.findFirst({
+      where: { orderId: order.id }
+    })
+
+    if (existingInvoice) {
+      console.log(`Invoice already exists for order ${order.orderId}`)
+      return existingInvoice
+    }
+
+    // Generate unique invoice ID
+    const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    const lastInvoice = await prisma.invoice.findFirst({
+      where: {
+        invoiceId: {
+          startsWith: `INV-${invoiceToday}-`
+        }
+      },
+      orderBy: {
+        invoiceId: 'desc'
+      }
+    })
+
+    let invoiceCounter = 1
+    if (lastInvoice) {
+      const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
+      invoiceCounter = lastNumber + 1
+    }
+
+    const invoiceId = `INV-${invoiceToday}-${invoiceCounter.toString().padStart(4, '0')}`
+
+    // Use order's customerPrice, fallback to quote pricing if needed
+    let subtotal = 0
+    if (order.customerPrice) {
+      subtotal = Number(order.customerPrice)
+    } else if (order.pricePerVehicle) {
+      subtotal = Number(order.pricePerVehicle)
+    } else if (order.quote?.pricePerVehicle) {
+      subtotal = Number(order.quote.pricePerVehicle)
+    } else {
+      subtotal = 1000 // Default fallback
+    }
+
+    const taxRate = 8.7
+    const taxAmount = (subtotal * taxRate) / 100
+    const totalAmount = subtotal + taxAmount
+
+    console.log(`Creating invoice ${invoiceId} for dispatched order ${order.orderId} - $${subtotal}`)
+
+    const invoice = await prisma.invoice.create({
+      data: {
+        invoiceId,
+        orderId: order.id,
+        userId: order.userId,
+        issueDate: new Date(),
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        subtotal,
+        taxRate,
+        taxAmount,
+        totalAmount,
+        terms: `Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.`,
+        notes: `Invoice automatically generated for dispatched order ${order.orderId} - ${order.vehicle?.year} ${order.vehicle?.make} ${order.vehicle?.model}`
+      }
+    })
+
+    console.log(`Invoice created successfully: ${invoice.invoiceId} for order ${order.orderId}`)
+    return invoice
+
+  } catch (error) {
+    console.error('Error creating invoice for dispatched order:', error)
+    throw error
   }
 }
 
-// Helper function to create a single invoice for an order
-async function createInvoiceForOrder(order: any, vehicle: any, quote: any) {
+// Helper function to create a single invoice for an order (legacy function for existing flows)
+export async function createInvoiceForOrder(order: any, vehicle: any, quote: any) {
   // Generate unique invoice ID
   const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
   const lastInvoice = await prisma.invoice.findFirst({

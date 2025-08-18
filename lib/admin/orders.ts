@@ -446,6 +446,18 @@ export async function updateOrderStatus(
       }
     })
 
+    // Create invoice when order is dispatched (status changed to 'confirmed')
+    if (status === 'confirmed') {
+      try {
+        const { createInvoiceForDispatchedOrder } = await import('../quotes')
+        const invoice = await createInvoiceForDispatchedOrder(orderId)
+        console.log(`Invoice created during dispatch for order ${updatedOrder.orderId}: ${invoice.invoiceId}`)
+      } catch (invoiceError) {
+        console.error(`Error creating invoice during dispatch for order ${updatedOrder.orderId}:`, invoiceError)
+        // Don't fail the status update if invoice creation fails
+      }
+    }
+
     // Create notification for order status change
     try {
       const { createOrderUpdateNotification, createDeliveryNotification } = await import('../notifications')
