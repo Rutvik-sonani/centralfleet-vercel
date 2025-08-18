@@ -59,6 +59,7 @@ interface StandardFormData {
   deliveryAddress: string
   deliveryContactName: string
   deliveryContactPhone: string
+  deliveryInstructions: string
   useRegisteredAddress: boolean
   vehicles: Vehicle[]
   specialInstructions: string
@@ -147,6 +148,7 @@ const initialStandardFormData: StandardFormData = {
   pickupAddress: "",
   pickupContactName: "",
   pickupContactPhone: "",
+  pickupInstructions: "",
   deliveryAddress: "",
   deliveryContactName: "",
   deliveryContactPhone: "",
@@ -270,29 +272,130 @@ export default function QuoteRequestPage() {
     "Grouping by proximity",
   ]
 
+  // Validation functions
+  const validatePhoneNumber = (phone: string): boolean => {
+    // Remove all non-numeric characters and check if it's 10-15 digits
+    const cleanPhone = phone.replace(/\D/g, '')
+    return cleanPhone.length >= 10 && cleanPhone.length <= 15
+  }
+
+  const formatPhoneNumber = (phone: string): string => {
+    // Remove all non-numeric characters
+    const cleanPhone = phone.replace(/\D/g, '')
+    
+    // Format based on length
+    if (cleanPhone.length === 10) {
+      return `(${cleanPhone.slice(0, 3)}) ${cleanPhone.slice(3, 6)}-${cleanPhone.slice(6)}`
+    } else if (cleanPhone.length === 11 && cleanPhone.startsWith('1')) {
+      return `+1 (${cleanPhone.slice(1, 4)}) ${cleanPhone.slice(4, 7)}-${cleanPhone.slice(7)}`
+    }
+    
+    return cleanPhone
+  }
+
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    return emailRegex.test(email)
+  }
+
+  const validateVIN = (vin: string): boolean => {
+    // VIN should be exactly 17 characters, alphanumeric
+    return vin.length === 17 && /^[A-HJ-NPR-Z0-9]{17}$/.test(vin.toUpperCase())
+  }
+
+  const validateRequired = (value: string | undefined): boolean => {
+    return value ? value.trim().length > 0 : false
+  }
+
+  const validateMinLength = (value: string | undefined, minLength: number): boolean => {
+    return value ? value.trim().length >= minLength : false
+  }
+
   // Standard Quote Functions
   const validateStep = (step: number): boolean => {
     const newErrors: Record<string, string> = {}
 
     switch (step) {
       case 1:
-        if (!standardFormData.pickupAddress) newErrors.pickupAddress = "Pickup address is required"
-        if (!standardFormData.deliveryAddress) newErrors.deliveryAddress = "Delivery address is required"
+        // Pickup validation
+        if (!validateRequired(standardFormData.pickupAddress)) {
+          newErrors.pickupAddress = "Pickup address is required"
+        } else if (!validateMinLength(standardFormData.pickupAddress, 10)) {
+          newErrors.pickupAddress = "Pickup address must be at least 10 characters"
+        }
+        
+        if (!validateRequired(standardFormData.pickupContactName)) {
+          newErrors.pickupContactName = "Pickup contact name is required"
+        } else if (!validateMinLength(standardFormData.pickupContactName, 2)) {
+          newErrors.pickupContactName = "Pickup contact name must be at least 2 characters"
+        }
+        
+        if (!validateRequired(standardFormData.pickupContactPhone)) {
+          newErrors.pickupContactPhone = "Pickup contact phone is required"
+        } else if (!validatePhoneNumber(standardFormData.pickupContactPhone)) {
+          newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
+        }
+
+        // Delivery validation
+        if (!standardFormData.useRegisteredAddress) {
+          if (!validateRequired(standardFormData.deliveryAddress)) {
+            newErrors.deliveryAddress = "Delivery address is required"
+          } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
+            newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
+          }
+          
+          if (!validateRequired(standardFormData.deliveryContactName)) {
+            newErrors.deliveryContactName = "Delivery contact name is required"
+          } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
+            newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
+          }
+          
+          if (!validateRequired(standardFormData.deliveryContactPhone)) {
+            newErrors.deliveryContactPhone = "Delivery contact phone is required"
+          } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
+            newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
+          }
+        }
         break
 
       case 2:
         standardFormData.vehicles.forEach((vehicle, index) => {
-          if (!vehicle.vin) newErrors[`vehicle_${index}_vin`] = "VIN is required"
-          if (!vehicle.year) newErrors[`vehicle_${index}_year`] = "Year is required"
-          if (!vehicle.make) newErrors[`vehicle_${index}_make`] = "Make is required"
-          if (!vehicle.model) newErrors[`vehicle_${index}_model`] = "Model is required"
-          if (!vehicle.condition) newErrors[`vehicle_${index}_condition`] = "Vehicle condition is required"
-          if (!vehicle.transportType) newErrors[`vehicle_${index}_transportType`] = "Transport type is required"
+          if (!validateRequired(vehicle.vin)) {
+            newErrors[`vehicle_${index}_vin`] = "VIN is required"
+          } else if (!validateVIN(vehicle.vin!)) {
+            newErrors[`vehicle_${index}_vin`] = "VIN must be exactly 17 characters (alphanumeric)"
+          }
+          
+          if (!validateRequired(vehicle.year)) {
+            newErrors[`vehicle_${index}_year`] = "Year is required"
+          } else if (parseInt(vehicle.year!) < 1900 || parseInt(vehicle.year!) > new Date().getFullYear() + 1) {
+            newErrors[`vehicle_${index}_year`] = "Please enter a valid year between 1900 and " + (new Date().getFullYear() + 1)
+          }
+          
+          if (!validateRequired(vehicle.make)) {
+            newErrors[`vehicle_${index}_make`] = "Make is required"
+          }
+          
+          if (!validateRequired(vehicle.model)) {
+            newErrors[`vehicle_${index}_model`] = "Model is required"
+          } else if (!validateMinLength(vehicle.model, 2)) {
+            newErrors[`vehicle_${index}_model`] = "Model must be at least 2 characters"
+          }
+          
+          if (!vehicle.condition) {
+            newErrors[`vehicle_${index}_condition`] = "Vehicle condition is required"
+          }
+          
+          if (!vehicle.transportType) {
+            newErrors[`vehicle_${index}_transportType`] = "Transport type is required"
+          }
         })
         break
 
       case 4:
-        if (!standardFormData.agreeToTerms) newErrors.agreeToTerms = "You must agree to the terms of service"
+        if (!standardFormData.agreeToTerms) {
+          newErrors.agreeToTerms = "You must agree to the terms of service"
+        }
         break
     }
 
@@ -536,6 +639,7 @@ export default function QuoteRequestPage() {
 
       // Transform form data to API format
       const quoteData = {
+        user_id: parseInt(user.id, 10),
         pickup_address: pickup.address,
         pickup_city: pickup.city,
         pickup_state: pickup.state,
@@ -582,7 +686,7 @@ export default function QuoteRequestPage() {
         console.error('Quote creation failed - no result returned')
         setErrors({ submit: 'Failed to create quote. Please check all required fields and try again.' })
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating quote:', error)
       setErrors({ submit: `Error creating quote: ${error.message || 'Please try again.'}` })
     } finally {
@@ -775,6 +879,68 @@ export default function QuoteRequestPage() {
     window.location.href = "/dashboard"
   }
 
+  // Phone number input handler with formatting
+  const handlePhoneInput = (field: string, value: string) => {
+    // Remove all non-numeric characters
+    const cleanValue = value.replace(/\D/g, '')
+    
+    // Limit to 15 digits
+    if (cleanValue.length <= 15) {
+      updateStandardFormData(field, cleanValue)
+      
+      // Clear error when user starts typing
+      if (errors[field]) {
+        setErrors((prev) => ({ ...prev, [field]: "" }))
+      }
+    }
+  }
+
+  // Phone number blur handler with formatting
+  const handlePhoneBlur = (field: string) => {
+    const phone = standardFormData[field as keyof StandardFormData] as string
+    if (phone && validatePhoneNumber(phone)) {
+      const formattedPhone = formatPhoneNumber(phone)
+      updateStandardFormData(field, formattedPhone)
+    }
+  }
+
+  // Real-time validation for required fields
+  const handleInputChange = (field: string, value: string) => {
+    updateStandardFormData(field, value)
+    
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: "" }))
+    }
+  }
+
+  // VIN input handler with real-time validation
+  const handleVinInput = (index: number, value: string) => {
+    const upperValue = value.toUpperCase()
+    updateVehicle(index, "vin", upperValue)
+    
+    // Clear VIN-related errors when user types
+    const errorKey = `vehicle_${index}_vin`
+    if (errors[errorKey]) {
+      setErrors((prev) => ({ ...prev, [errorKey]: "" }))
+    }
+  }
+
+  // Year input handler with validation
+  const handleYearInput = (index: number, value: string) => {
+    // Only allow numbers
+    const numericValue = value.replace(/\D/g, '')
+    if (numericValue.length <= 4) {
+      updateVehicle(index, "year", numericValue)
+      
+      // Clear year error when user types
+      const errorKey = `vehicle_${index}_year`
+      if (errors[errorKey]) {
+        setErrors((prev) => ({ ...prev, [errorKey]: "" }))
+      }
+    }
+  }
+
   // Success state for standard quote
   if (isSubmitted && activeTab === "standard") {
     return (
@@ -942,28 +1108,43 @@ export default function QuoteRequestPage() {
 
                         <div>
                           <Label htmlFor="pickupContactName" className="text-sm font-medium text-gray-700">
-                            Contact Person
+                            Contact Person *
                           </Label>
                           <Input
                             id="pickupContactName"
                             placeholder="Contact name"
                             value={standardFormData.pickupContactName}
-                            onChange={(e) => updateStandardFormData("pickupContactName", e.target.value)}
-                            className="mt-1"
+                            onChange={(e) => handleInputChange("pickupContactName", e.target.value)}
+                            className={`mt-1 ${errors.pickupContactName ? "border-red-500" : ""}`}
+                            maxLength={50}
                           />
+                          {errors.pickupContactName && (
+                            <p className="text-red-500 text-xs mt-1">{errors.pickupContactName}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">
+                            Enter full name (letters and spaces only)
+                          </p>
                         </div>
 
                         <div>
                           <Label htmlFor="pickupContactPhone" className="text-sm font-medium text-gray-700">
-                            Contact Phone
+                            Contact Phone *
                           </Label>
                           <Input
                             id="pickupContactPhone"
                             placeholder="(xxx) xxx-xxxx"
                             value={standardFormData.pickupContactPhone}
-                            onChange={(e) => updateStandardFormData("pickupContactPhone", e.target.value)}
-                            className="mt-1"
+                            onChange={(e) => handlePhoneInput("pickupContactPhone", e.target.value)}
+                            onBlur={() => handlePhoneBlur("pickupContactPhone")}
+                            className={`mt-1 ${errors.pickupContactPhone ? "border-red-500" : ""}`}
+                            maxLength={20}
                           />
+                          {errors.pickupContactPhone && (
+                            <p className="text-red-500 text-xs mt-1">{errors.pickupContactPhone}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">
+                            Enter numbers only (e.g., 4165550123 or 416-555-0123)
+                          </p>
                         </div>
 
                         <div className="md:col-span-2">
@@ -1031,30 +1212,45 @@ export default function QuoteRequestPage() {
 
                         <div>
                           <Label htmlFor="deliveryContactName" className="text-sm font-medium text-gray-700">
-                            Contact Person
+                            Contact Person *
                           </Label>
                           <Input
                             id="deliveryContactName"
                             placeholder="Contact name"
                             value={standardFormData.deliveryContactName}
-                            onChange={(e) => updateStandardFormData("deliveryContactName", e.target.value)}
-                            className="mt-1"
+                            onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
+                            className={`mt-1 ${errors.deliveryContactName ? "border-red-500" : ""}`}
+                            maxLength={50}
                             disabled={standardFormData.useRegisteredAddress}
                           />
+                          {errors.deliveryContactName && (
+                            <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">
+                            Enter full name (letters and spaces only)
+                          </p>
                         </div>
 
                         <div>
                           <Label htmlFor="deliveryContactPhone" className="text-sm font-medium text-gray-700">
-                            Contact Phone
+                            Contact Phone *
                           </Label>
                           <Input
                             id="deliveryContactPhone"
                             placeholder="(xxx) xxx-xxxx"
                             value={standardFormData.deliveryContactPhone}
-                            onChange={(e) => updateStandardFormData("deliveryContactPhone", e.target.value)}
-                            className="mt-1"
+                            onChange={(e) => handlePhoneInput("deliveryContactPhone", e.target.value)}
+                            onBlur={() => handlePhoneBlur("deliveryContactPhone")}
+                            className={`mt-1 ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
+                            maxLength={20}
                             disabled={standardFormData.useRegisteredAddress}
                           />
+                          {errors.deliveryContactPhone && (
+                            <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">
+                            Enter numbers only (e.g., 4165550123 or 416-555-0123)
+                          </p>
                         </div>
 
                         <div className="md:col-span-2">
@@ -1100,7 +1296,7 @@ export default function QuoteRequestPage() {
                               <Input
                                 placeholder="17-character VIN"
                                 value={vehicle.vin}
-                                onChange={(e) => updateVehicle(index, "vin", e.target.value)}
+                                onChange={(e) => handleVinInput(index, e.target.value)}
                                 className={`flex-1 ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
                                 maxLength={17}
                               />
@@ -1140,7 +1336,7 @@ export default function QuoteRequestPage() {
                               <Label className="text-sm font-medium text-gray-700">Year *</Label>
                               <Select
                                 value={vehicle.year}
-                                onValueChange={(value) => updateVehicle(index, "year", value)}
+                                onValueChange={(value) => handleYearInput(index, value)}
                               >
                                 <SelectTrigger
                                   className={`mt-1 ${errors[`vehicle_${index}_year`] ? "border-red-500" : ""}`}
@@ -1817,18 +2013,22 @@ export default function QuoteRequestPage() {
                                           placeholder="Contact Phone"
                                           value={deliveryOption.customAddress?.phone || ""}
                                           onChange={(e) => {
-                                            setVehicleDeliveryOptions((prev) => ({
-                                              ...prev,
-                                              [data.id]: {
-                                                ...prev[data.id],
-                                                customAddress: {
-                                                  ...prev[data.id]?.customAddress,
-                                                  phone: e.target.value,
+                                            const value = e.target.value.replace(/\D/g, '')
+                                            if (value.length <= 15) {
+                                              setVehicleDeliveryOptions((prev) => ({
+                                                ...prev,
+                                                [data.id]: {
+                                                  ...prev[data.id],
+                                                  customAddress: {
+                                                    ...prev[data.id]?.customAddress,
+                                                    phone: value,
+                                                  },
                                                 },
-                                              },
-                                            }))
+                                              }))
+                                            }
                                           }}
                                           className="text-sm"
+                                          maxLength={15}
                                         />
                                       </div>
 
