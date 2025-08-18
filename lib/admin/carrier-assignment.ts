@@ -329,6 +329,8 @@ export class CarrierAssignmentService {
         validation,
         totalAssigned
       }
+    }, {
+      timeout: 15000 // 15 seconds timeout instead of default 5 seconds
     })
   }
 
@@ -418,6 +420,8 @@ export class CarrierAssignmentService {
       }
 
       return unassignedCarrier
+    }, {
+      timeout: 15000 // 15 seconds timeout
     })
   }
 

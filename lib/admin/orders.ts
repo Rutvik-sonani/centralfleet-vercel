@@ -376,8 +376,17 @@ export async function updateOrderStatus(
 
     const oldStatus = currentOrder.status.toLowerCase()
     
+    // Convert lowercase status to proper OrderStatus enum
+    const statusMap: Record<string, 'PENDING' | 'CONFIRMED' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED'> = {
+      'pending': 'PENDING',
+      'confirmed': 'CONFIRMED',
+      'in_transit': 'IN_TRANSIT',
+      'delivered': 'DELIVERED',
+      'cancelled': 'CANCELLED'
+    }
+    
     const updateData: Prisma.OrderUpdateInput = {
-      status: status.toUpperCase() as any
+      status: statusMap[status]
     }
     
     // Add dispatch instructions if provided
