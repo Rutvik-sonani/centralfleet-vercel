@@ -27,6 +27,7 @@ import {
   LayoutList,
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
+import Link from "next/link"
 import { useIsMobile } from "@/components/ui/mobile-optimizations"
 
 // Enhanced Order interface with admin fields
@@ -706,18 +707,20 @@ export default function AdminOrdersPage() {
                           />
                         </td>
                         <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <p
-                              className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
-                              onClick={() => router.push(`/orders/${order.id}`)}
-                            >
-                              {order.id}
-                            </p>
-                            <div className="flex items-center text-xs text-gray-400 leading-tight">
-                              <Calendar className="h-3 w-3 mr-1" />
-                              {order.requestDate}
+                          <Link
+                            href={`/orders/${order.id}`}
+                            className="block"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]">
+                                {order.id}
+                              </p>
+                              <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                <Calendar className="h-3 w-3 mr-1" />
+                                {order.requestDate}
+                              </div>
                             </div>
-                          </div>
+                          </Link>
                         </td>
                         <td className="py-3 px-6">
                           <div className="space-y-0.5">
@@ -790,16 +793,14 @@ export default function AdminOrdersPage() {
                         </td>
                         <td className="py-3 px-6">
                           <div className="flex items-center space-x-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => router.push(`/orders/${order.id}`)}
+                            <Link
+                              href={`/orders/${order.id}`}
+                              className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                               title="View Details"
-                              className="h-8 px-3 text-xs"
                             >
                               <Eye className="h-3 w-3 mr-1" />
                               View
-                            </Button>
+                            </Link>
                             <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
@@ -816,9 +817,10 @@ export default function AdminOrdersPage() {
                   {filteredOrders.map((order) => {
                     const isSelected = selectedOrders.includes(order.id)
                     return (
-                      <div
+                      <Link
                         key={order.id}
-                        className={`border rounded-lg overflow-hidden transition-all duration-200 ${
+                        href={`/orders/${order.id}`}
+                        className={`block border rounded-lg overflow-hidden transition-all duration-200 ${
                           isSelected ? "ring-2 ring-blue-500 border-blue-200" : "border-gray-200"
                         }`}
                       >
@@ -832,12 +834,12 @@ export default function AdminOrdersPage() {
                                 onChange={() => toggleOrderSelection(order.id)}
                                 className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-1"
                               />
-                              <h3
+                              <Link
+                                href={`/orders/${order.id}`}
                                 className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
-                                onClick={() => router.push(`/orders/${order.id}`)}
                               >
                                 {order.id}
-                              </h3>
+                              </Link>
                             </div>
                             <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-1`}>
                               {order.statusLabel}
@@ -911,22 +913,20 @@ export default function AdminOrdersPage() {
                               {order.requestDate}
                             </div>
                             <div className="flex space-x-1">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => router.push(`/orders/${order.id}`)}
-                                className="h-7 px-2 text-xs"
+                              <Link
+                                href={`/orders/${order.id}`}
+                                className="inline-flex items-center h-7 px-2 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                               >
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
-                              </Button>
+                              </Link>
                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </Link>
                     )
                   })}
                 </div>

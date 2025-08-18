@@ -156,7 +156,6 @@ function OrdersContent() {
   const [statusFilter, setStatusFilter] = useState(statusParam || "all")
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false)
-  const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null)
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false)
   const [viewMode, setViewMode] = useState<"table" | "grid">("table")
@@ -259,18 +258,7 @@ function OrdersContent() {
     }
   }, [statusParam])
 
-  const handleOrderClick = (order: Order) => {
-    router.push(`/orders/${order.order_id}`)
-  }
 
-  const handleViewDetails = (order: Order) => {
-    setLoadingStates(prev => ({ ...prev, [order.id]: true }))
-    // Simulate loading
-    setTimeout(() => {
-      setLoadingStates(prev => ({ ...prev, [order.id]: false }))
-      router.push(`/orders/${order.order_id}`)
-    }, 500)
-  }
 
 
 
@@ -546,91 +534,99 @@ function OrdersContent() {
                       displayedOrders.map((order) => (
                         <tr
                           key={order.id}
-                          className="hover:bg-gray-50 cursor-pointer h-16"
-                          onClick={() => handleViewDetails(order)}
+                          className="hover:bg-gray-50 h-16"
                         >
                           <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <p
-                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleViewDetails(order)
-                                }}
-                              >
-                                {order.order_id}
-                              </p>
-                              <div className="flex items-center text-xs text-gray-400 leading-tight">
-                                <Calendar className="h-3 w-3 mr-1" />
-                                {formatDate(order.created_at)}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              {(() => {
-                                const vehicle = order.vehicle || order.quote?.vehicles?.[0]
-                                return vehicle ? (
-                                  <>
-                                    <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
-                                      {vehicle.year} {vehicle.make} {vehicle.model}
-                                    </p>
-                                    <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
-                                      VIN: {vehicle.vin || "N/A"}
-                                    </p>
-                                  </>
-                                ) : (
-                                  <p className="text-sm text-gray-500">Vehicle info not available</p>
-                                )
-                              })()}
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <div className="flex items-center text-sm text-gray-600 leading-tight">
-                                <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                <span className="truncate max-w-[180px]">
-                                  {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
-                                </span>
-                              </div>
-                              {order.estimated_pickup_date && (
-                                <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
-                                  Pickup: {formatDate(order.estimated_pickup_date)}
+                            <Link
+                              href={`/orders/${order.order_id}`}
+                              className="block"
+                            >
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]">
+                                  {order.order_id}
                                 </p>
-                              )}
-                            </div>
+                                <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                  <Calendar className="h-3 w-3 mr-1" />
+                                  {formatDate(order.created_at)}
+                                </div>
+                              </div>
+                            </Link>
                           </td>
                           <td className="py-3 px-6">
-                            <Badge
-                              className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                            <Link
+                              href={`/orders/${order.order_id}`}
+                              className="block"
                             >
-                              {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                            </Badge>
+                              <div className="space-y-0.5">
+                                {(() => {
+                                  const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+                                  return vehicle ? (
+                                    <>
+                                      <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
+                                        {vehicle.year} {vehicle.make} {vehicle.model}
+                                      </p>
+                                      <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
+                                        VIN: {vehicle.vin || "N/A"}
+                                      </p>
+                                    </>
+                                  ) : (
+                                    <p className="text-sm text-gray-500">Vehicle info not available</p>
+                                  )
+                                })()}
+                              </div>
+                            </Link>
                           </td>
                           <td className="py-3 px-6">
-                            <p className="text-sm font-medium text-gray-900 leading-tight">
-                              {formatCurrency(order.quote?.totalPrice)}
-                            </p>
+                            <Link
+                              href={`/orders/${order.order_id}`}
+                              className="block"
+                            >
+                              <div className="space-y-0.5">
+                                <div className="flex items-center text-sm text-gray-600 leading-tight">
+                                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                  <span className="truncate max-w-[180px]">
+                                    {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
+                                  </span>
+                                </div>
+                                {order.estimated_pickup_date && (
+                                  <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
+                                    Pickup: {formatDate(order.estimated_pickup_date)}
+                                  </p>
+                                )}
+                              </div>
+                            </Link>
                           </td>
                           <td className="py-3 px-6">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                router.push(`/orders/${order.order_id}`)
-                              }}
+                            <Link
+                              href={`/orders/${order.order_id}`}
+                              className="block"
+                            >
+                              <Badge
+                                className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                              >
+                                {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                              </Badge>
+                            </Link>
+                          </td>
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/orders/${order.order_id}`}
+                              className="block"
+                            >
+                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                                {formatCurrency(order.quote?.totalPrice)}
+                              </p>
+                            </Link>
+                          </td>
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/orders/${order.order_id}`}
+                              className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
                               title="View Details"
-                              disabled={loadingStates[order.id]}
-                              className="h-8 px-3 text-xs"
                             >
-                              {loadingStates[order.id] ? (
-                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                              ) : (
-                                <Eye className="h-3 w-3 mr-1" />
-                              )}
+                              <Eye className="h-3 w-3 mr-1" />
                               View
-                            </Button>
+                            </Link>
                           </td>
                         </tr>
                       ))
@@ -648,14 +644,99 @@ function OrdersContent() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {displayedOrders.map((order) => (
-                      <OrderCard
+                      <div
                         key={order.id}
-                        order={{
-                          ...enhanceOrderData(order),
-                          id: String(order.id)
-                        }}
-                        onViewDetails={handleViewDetails}
-                      />
+                        className="border rounded-lg overflow-hidden transition-all duration-200 border-gray-200"
+                      >
+                        <div className="p-4">
+                          {/* Header with ID and status badge */}
+                          <div className="flex justify-between items-start mb-3">
+                            <div className="flex items-center gap-2">
+                              <Link
+                                href={`/orders/${order.order_id}`}
+                                className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                              >
+                                {order.order_id}
+                              </Link>
+                            </div>
+                            <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(order.status)} text-xs px-2 py-1`}>
+                              {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                            </div>
+                          </div>
+
+                          {/* Customer info */}
+                          <div className="mb-2">
+                            <p className="text-sm font-medium text-gray-900 truncate">
+                              {order.customer?.first_name} {order.customer?.last_name}
+                            </p>
+                            {order.customer?.company && (
+                              <p className="text-xs text-gray-500 truncate">{order.customer.company}</p>
+                            )}
+                          </div>
+
+                          {/* Vehicle info */}
+                          {order.quote?.vehicles?.[0] && (
+                            <div className="flex items-start mb-2">
+                              <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                                <Package className="h-3 w-3 text-blue-600" />
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-700">
+                                  {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
+                                </p>
+                                {order.quote.vehicles[0].vin && (
+                                  <p className="text-xs text-gray-500">VIN: {order.quote.vehicles[0].vin.slice(-6)}</p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Route info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <MapPin className="h-3 w-3 text-green-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700 truncate">
+                                {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
+                              </p>
+                              {order.estimated_pickup_date && (
+                                <p className="text-xs text-gray-500">Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Carrier info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-purple-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <Truck className="h-3 w-3 text-purple-600" />
+                            </div>
+                            <div>
+                              <p className="text-xs text-gray-700">
+                                {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
+                              </p>
+                              <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice) || "N/A"}</p>
+                            </div>
+                          </div>
+
+                          {/* Action buttons */}
+                          <div className="flex justify-between items-center pt-4 border-t border-gray-100">
+                            <div className="text-xs text-gray-500 flex items-center gap-1">
+                              <Calendar className="h-3 w-3 inline mr-1" />
+                              {formatDate(order.created_at) || "N/A"}
+                            </div>
+                            <div className="flex space-x-1">
+                              <Link
+                                href={`/orders/${order.order_id}`}
+                                className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}

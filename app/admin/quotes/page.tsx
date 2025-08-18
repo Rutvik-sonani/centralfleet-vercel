@@ -688,131 +688,118 @@ export default function AdminQuotesPage() {
               </div>
             ) : (
               <div className="p-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredQuotes.map((quote) => {
                     const isSelected = selectedQuotes.includes(quote.quote_id || quote.id)
                     return (
                       <div
                         key={quote.quote_id || quote.id}
-                        className={`border rounded-lg overflow-hidden transition-all duration-200 bg-white shadow-sm hover:shadow-md min-h-[280px] flex flex-col ${
-                          isSelected ? "ring-2 ring-blue-500 border-blue-200" : "border-gray-200"
+                        className={`border rounded-lg overflow-hidden transition-all duration-200 border-gray-200 ${
+                          isSelected ? "ring-2 ring-blue-500 border-blue-200" : ""
                         }`}
                       >
-                        <div className="relative">
-                          {/* Checkbox in top-left corner */}
-                          {/* <div className="absolute top-2 left-2 z-10">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
-                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                          </div> */}
-
-                          {/* Status badge in top-right corner */}
-                          <div className="absolute top-2 right-2 z-10">
-                            <Badge className={`${getStatusColor(quote.status)} text-xs px-2 py-1`}>
-                              {quote.status_label || quote.status}
-                            </Badge>
+                        <div className="p-4">
+                          {/* Header with ID and status badge */}
+                          <div className="flex justify-between items-start mb-3">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
+                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-1"
+                              />
+                              <Link
+                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                              >
+                                {quote.quote_id || quote.id}
+                              </Link>
+                            </div>
+                                                         <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(quote.status)} text-xs px-2 py-1`}>
+                               {quote.status_label || quote.status}
+                             </div>
                           </div>
 
-                          {/* Quote header */}
-                          <div className="p-3 bg-gray-50 border-b border-gray-100">
-                            <Link
-                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                              className="font-medium text-gray-900 truncate cursor-pointer hover:text-blue-600 block"
-                            >
-                              {quote.quote_id || quote.id}
-                            </Link>
-                          </div>
-                        </div>
-
-                        <div className="p-3 space-y-3 flex-1">
                           {/* Customer info */}
-                          <div>
-                            <p className="text-sm font-medium text-gray-900 truncate mb-1">{quote.customer?.name || 'Unknown Customer'}</p>
-                            <div className="flex items-center text-xs text-gray-500">
-                              <Phone className="h-3 w-3 mr-1 flex-shrink-0" />
+                          <div className="mb-2">
+                            <p className="text-sm font-medium text-gray-900 truncate">
+                              {quote.customer?.name || 'Unknown Customer'}
+                            </p>
+                            {quote.customer?.company && (
+                              <p className="text-xs text-gray-500 truncate">{quote.customer.company}</p>
+                            )}
+                            <div className="flex items-center space-x-2 text-xs text-gray-500">
+                              <Phone className="h-3 w-3" />
                               <span className="truncate">{quote.customer?.contact?.phone || 'N/A'}</span>
                             </div>
                           </div>
 
                           {/* Vehicle info */}
-                          <div className="flex items-start">
-                            <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                              <Car className="h-3 w-3 text-blue-600" />
+                          {quote.vehicles?.[0] && (
+                            <div className="flex items-start mb-2">
+                              <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                                <Package className="h-3 w-3 text-blue-600" />
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-700">
+                                  {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                </p>
+                                {quote.vehicles[0].vin && (
+                                  <p className="text-xs text-gray-500">VIN: {quote.vehicles[0].vin.slice(-6)}</p>
+                                )}
+                              </div>
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs text-gray-700 truncate">
-                                {quote.vehicles && quote.vehicles.length > 0 ? (
-                                  `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
-                                ) : 'No vehicles'}
-                              </p>
-                              {quote.vehicles && quote.vehicles.length > 1 && (
-                              <p className="text-xs text-gray-500">
-                                  +{quote.vehicles.length - 1} more vehicles
-                              </p>
-                              )}
-                            </div>
-                          </div>
+                          )}
 
-                          {/* Route info */}
-                          <div className="flex items-start">
-                            <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                              <MapPin className="h-3 w-3 text-green-600" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs text-gray-700 truncate">
-                                {quote.route ? 
-                                  `${quote.route.from} → ${quote.route.to}` : 
-                                  'Route not available'
-                                }
-                              </p>
-                            </div>
-                          </div>
+                                                     {/* Route info */}
+                           <div className="flex items-start mb-2">
+                             <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                               <MapPin className="h-3 w-3 text-green-600" />
+                             </div>
+                             <div>
+                               <p className="text-xs text-gray-700 truncate">
+                                 {quote.route ? 
+                                   `${quote.route.from} → ${quote.route.to}` : 
+                                   `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
+                                 }
+                               </p>
+                               {quote.route?.pickup?.date && (
+                                 <p className="text-xs text-gray-500">Pickup: {quote.route.pickup.date}</p>
+                               )}
+                             </div>
+                           </div>
 
-                          {/* Pricing info */}
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <p className="text-xs text-gray-500">Amount</p>
-                              <p className="text-sm font-medium">
-                              {quote.pricing || quote.total_price ? (
-                              <p className="text-sm font-medium text-gray-900 leading-tight">
-                                ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
-                              </p>
-                            ) : (
-                              <span className="text-gray-400 italic">Pending</span>
-                            )}
-                              </p>
+                          {/* VA info */}
+                          <div className="flex items-start mb-2">
+                            <div className="w-5 h-5 bg-purple-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                              <User className="h-3 w-3 text-purple-600" />
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500">Margin</p>
-                              <p className={`text-xs font-medium text-gray-700 ${getMarginColor(quote.pricing?.margin || quote.margin || 0)}`}>
-                                {quote.pricing?.margin || quote.margin || 0}%
-                              </p>
+                                                             <p className="text-xs text-gray-700">
+                                 {quote.assigned_va ? `VA: ${quote.assigned_va}` : "No VA assigned"}
+                               </p>
+                               <p className="text-xs text-gray-500">Amount: ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString() || "Pending"}</p>
                             </div>
                           </div>
 
                           {/* Action buttons */}
-                          <div className="flex justify-between items-center pt-3 border-t border-gray-100 mt-auto">
-                            <div className="text-xs text-gray-500 flex items-center">
-                              <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span className="truncate">
-                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
-                              </span>
-                            </div>
-                            <div className="flex space-x-1">
-                              <Link
-                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                                className="inline-flex items-center h-7 px-2 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
-                              >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
-                              </Link>
-                              <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </div>
+                          <div className="flex justify-between items-center pt-4 border-t border-gray-100">
+                                                         <div className="text-xs text-gray-500 flex items-center gap-1">
+                               <Calendar className="h-3 w-3 inline mr-1" />
+                               {quote.request_date || quote.requestDate || new Date(quote.created_at).toLocaleDateString()}
+                             </div>
+                                                         <div className="flex space-x-1">
+                               <Link
+                                 href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                 className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
+                               >
+                                 <Eye className="h-3 w-3 mr-1" />
+                                 View
+                               </Link>
+                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                                 <MoreHorizontal className="h-3 w-3" />
+                               </Button>
+                             </div>
                           </div>
                         </div>
                       </div>
