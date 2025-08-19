@@ -27,6 +27,7 @@ import {
   Map,
 } from "lucide-react"
 import RouteMap from "@/components/ui/route-map"
+import { formatDate, formatTimelineTime,formatDateTime } from "@/lib/utils/date-time"
 
 interface Quote {
   id: string
@@ -388,7 +389,7 @@ export default function QuoteDetailsPage() {
       doc.text(`Status: ${getCustomStatusLabel(quote.status, !!quote.pricing)}`, 20, y + 20);
       
       if (quote.pricing?.validUntil) {
-        doc.text(`Valid Until: ${quote.pricing.validUntil}`, 120, y + 15);
+        doc.text(`Valid Until: ${formatDateTime(quote.pricing.validUntil)}`, 120, y + 15);
       }
       doc.text(`Vehicles: ${quote.vehicles.length}`, 120, y + 20);
 
@@ -516,7 +517,7 @@ export default function QuoteDetailsPage() {
         doc.setTextColor(0, 0, 0);
         doc.setFontSize(8);
         doc.setFont('helvetica', 'normal');
-        doc.text(`Valid until: ${quote.pricing.validUntil}`, pageWidth - 80, y + 38);
+        doc.text(`Valid until: ${formatDateTime(quote.pricing.validUntil)}`, pageWidth - 80, y + 38);
       }
 
       // Professional Footer
@@ -627,8 +628,8 @@ export default function QuoteDetailsPage() {
                   : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
               </p>
               <p className="text-sm text-gray-500">
-                Quote Date: {quote.requestDate}
-                {quote.responseDate && ` • Responded: ${quote.responseDate}`}
+                Quote Date: {formatDateTime(quote.requestDate)}
+                {quote.responseDate && ` • Responded: ${formatDateTime(quote.responseDate)}`}
               </p>
             </div>
             <div className="flex gap-3">
@@ -721,7 +722,7 @@ export default function QuoteDetailsPage() {
                         >
                           {step.label}
                         </p>
-                        {step.date && <p className="text-xs text-gray-500 mt-1">{step.date}</p>}
+                        {step.date && <p className="text-xs text-gray-500 mt-1">{formatDate(step.date)}</p>}
                       </div>
                     </div>
                   ))}
@@ -902,7 +903,7 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Valid Until:</span>
-                      <span className="text-sm text-gray-900">{quote.pricing.validUntil}</span>
+                      <span className="text-sm text-gray-900">{formatDateTime(quote.pricing.validUntil)}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Per Vehicle:</span>

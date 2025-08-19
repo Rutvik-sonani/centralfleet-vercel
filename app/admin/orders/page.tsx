@@ -358,10 +358,10 @@ function AdminOrdersContent() {
             </p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
-            <Button variant="outline" className="bg-transparent" onClick={() => loadData()}>
+            {/* <Button variant="outline" className="bg-transparent" onClick={() => loadData()}>
               <Download className="h-4 w-4 mr-2" />
               Export
-            </Button>
+            </Button> */}
             <Link
               href="/admin/quotes/new"
               className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
