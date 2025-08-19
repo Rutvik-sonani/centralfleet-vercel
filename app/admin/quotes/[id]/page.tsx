@@ -121,12 +121,14 @@ interface Quote {
       date: string
       contact: string
       phone: string
+      notes: string
     }
     delivery: {
       address: string
       date: string
       contact: string
       phone: string
+      notes: string
     }
   }
   vehicles: Array<{
@@ -2093,13 +2095,15 @@ export default function AdminQuoteDetailsPage() {
             address: apiQuote.pickup_address || 'No address provided',
             date: formatDate(apiQuote.pickup_date) || 'TBD',
             contact: apiQuote.pickup_contact_name || 'No contact',
-            phone: apiQuote.pickup_contact_phone || 'No phone'
+            phone: apiQuote.pickup_contact_phone || 'No phone',
+            notes: apiQuote.pickup_instructions || 'No notes'
           },
           delivery: {
             address: apiQuote.delivery_address || 'No address provided',
             date: formatDate(apiQuote.delivery_date) || 'TBD',
             contact: apiQuote.delivery_contact_name || 'No contact',
-            phone: apiQuote.delivery_contact_phone || 'No phone'
+            phone: apiQuote.delivery_contact_phone || 'No phone',
+            notes: apiQuote.delivery_instructions || 'No notes'
           }
         },
         vehicles: transformVehicles(apiQuote.vehicles) || [],
@@ -3397,6 +3401,10 @@ export default function AdminQuoteDetailsPage() {
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
                             </div>
+                                                         <div className="flex items-center text-sm text-gray-500">
+                               <FileText className="h-4 w-4 mr-2" />
+                               Notes: {quote?.route?.pickup?.notes || "No notes"}
+                             </div>
                           </div>
                         </>
                       )}
@@ -3445,6 +3453,10 @@ export default function AdminQuoteDetailsPage() {
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}
                             </div>
+                                                         <div className="flex items-center text-sm text-gray-500">
+                               <FileText className="h-4 w-4 mr-2" />
+                               Notes: {quote?.route?.delivery?.notes || "No notes"}
+                             </div>
                           </div>
                         </>
                       )}

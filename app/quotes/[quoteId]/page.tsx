@@ -25,6 +25,7 @@ import {
   Phone,
   Mail,
   Map,
+  FileText,
 } from "lucide-react"
 import RouteMap from "@/components/ui/route-map"
 import { formatDate, formatTimelineTime,formatDateTime } from "@/lib/utils/date-time"
@@ -39,12 +40,14 @@ interface Quote {
       date: string
       contact: string
       phone: string
+      notes: string
     }
     delivery: {
       address: string
       date: string
       contact: string
       phone: string
+      notes: string
     }
   }
   vehicles: Array<{
@@ -83,12 +86,14 @@ const sampleQuoteData: Record<string, Quote> = {
         date: "",
         contact: "John Smith",
         phone: "(416) 555-0123",
+        notes: "Call ahead for pickup"
       },
       delivery: {
         address: "456 Oak Ave, Vancouver, BC V6B 1A1",
         date: "",
         contact: "Jane Doe",
         phone: "(604) 555-0456",
+        notes: "Leave with doorman"
       },
     },
     vehicles: [
@@ -125,12 +130,14 @@ const sampleQuoteData: Record<string, Quote> = {
         date: "2025-01-18",
         contact: "Pierre Dubois",
         phone: "(514) 555-0789",
+        notes: "Business hours only"
       },
       delivery: {
         address: "321 17th Ave SW, Calgary, AB T2S 0A1",
         date: "2025-01-25",
         contact: "Sarah Wilson",
         phone: "(403) 555-0321",
+        notes: "Contact before delivery"
       },
     },
     vehicles: [
@@ -164,12 +171,14 @@ const sampleQuoteData: Record<string, Quote> = {
         date: "2025-07-05",
         contact: "Michael Johnson",
         phone: "(212) 555-0123",
+        notes: "Weekend pickup available"
       },
       delivery: {
         address: "233 Broadway, New York",
         date: "2025-07-06",
         contact: "Sarah Davis",
         phone: "(212) 555-0456",
+        notes: "Office hours delivery"
       },
     },
     vehicles: [
@@ -849,6 +858,10 @@ export default function QuoteDetailsPage() {
                       <Phone className="h-4 w-4 mr-2" />
                       Contact: {quote.route.pickup.contact} - {quote.route.pickup.phone}
                     </div>
+                    <div className="flex items-center text-sm text-gray-500">
+                      <FileText className="h-4 w-4 mr-2" />
+                      Notes: {quote.route.pickup.notes || "No notes"  }
+                    </div>
                   </div>
                 </div>
 
@@ -865,6 +878,10 @@ export default function QuoteDetailsPage() {
                     <div className="flex items-center text-sm text-gray-500">
                       <Phone className="h-4 w-4 mr-2" />
                       Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
+                    </div>
+                    <div className="flex items-center text-sm text-gray-500">
+                      <FileText className="h-4 w-4 mr-2" />
+                      Notes: {quote.route.delivery.notes || "No notes"}
                     </div>
                   </div>
                 </div>
