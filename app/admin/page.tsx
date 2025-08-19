@@ -21,6 +21,9 @@ import {
   Truck,
   Receipt,
   User,
+  Plus,
+  Phone,
+  TriangleAlert,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -65,6 +68,15 @@ interface DashboardStats {
     total_amount?: number
     created_at: string
     due_date: string
+  }[]
+  urgent_items: {
+    id: number
+    type: 'quote_overdue' | 'carrier_delayed' | 'payment_overdue'
+    priority: 'HIGH' | 'MEDIUM' | 'LOW'
+    title: string
+    description: string
+    action: string
+    action_url: string
   }[]
 }
 
@@ -270,10 +282,39 @@ export default function AdminDashboardPage() {
                status: 'pending',
                total_amount: 2500,
                created_at: new Date().toISOString(),
-               due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+                              due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+             }
+           ],
+           urgent_items: [
+             {
+               id: 1,
+               type: 'quote_overdue',
+               priority: 'HIGH',
+               title: 'Quote overdue for Premium Motors',
+               description: 'Requested 4 hours ago - BMW 3 Series',
+               action: 'Source rates',
+               action_url: '/admin/quotes?status=requested'
+             },
+             {
+               id: 2,
+               type: 'carrier_delayed',
+               priority: 'MEDIUM',
+               title: 'Carrier delayed pickup',
+               description: 'CF-2025-001238 - 2 hours behind schedule',
+               action: 'Contact carrier',
+               action_url: '/admin/orders'
+             },
+             {
+               id: 3,
+               type: 'payment_overdue',
+               priority: 'HIGH',
+               title: 'Payment overdue',
+               description: 'Metro Auto - $1,750 (5 days overdue)',
+               action: 'Follow up',
+               action_url: '/admin/invoices'
              }
            ]
-        })
+         })
       }
     } catch (error) {
       console.error('Failed to load dashboard data:', error)
@@ -445,7 +486,7 @@ export default function AdminDashboardPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    <span>Recent Orders</span>
+                    <span className="text-lg font-semibold">Recent Orders</span>
                                          <Link href="/admin/orders">
                        <Button 
                          variant="outline" 
@@ -489,7 +530,7 @@ export default function AdminDashboardPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    <span>Recent Quotes</span>
+                    <span className="text-lg font-semibold">Recent Quotes</span>
                                          <Link href="/admin/quotes">
                        <Button 
                          variant="outline" 
@@ -535,7 +576,7 @@ export default function AdminDashboardPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    <span>Recent Invoices</span>
+                    <span className="text-lg font-semibold">Recent Invoices</span>
                                          <Link href="/admin/invoices">
                        <Button 
                          variant="outline" 
@@ -578,42 +619,100 @@ export default function AdminDashboardPage() {
               </Card>
             </div>
 
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Urgent Items and Quick Actions Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Urgent Items */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className="h-6 w-6 bg-orange-100 rounded-lg flex items-center justify-center">
+                        <TriangleAlert className="h-4 w-4 text-orange-600" />
+                      </div>
+                      <div>
+                        <span className="text-lg font-semibold">Urgent Items</span>
+                        <p className="text-sm text-gray-500">Items requiring immediate attention</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      View All
+                    </Button>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {stats.urgent_items.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border">
+                        <div className="flex items-center space-x-3">
+                          <div className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            item.priority === 'HIGH' ? 'bg-red-100 text-red-800' :
+                            item.priority === 'MEDIUM' ? 'bg-orange-100 text-orange-800' :
+                            'bg-yellow-100 text-yellow-800'
+                          }`}>
+                            {item.priority}
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-900">{item.title}</p>
+                            <p className="text-xs text-gray-500">{item.description}</p>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => router.push(item.action_url)}
+                        >
+                          {item.action}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+                            {/* Quick Actions */}
+              <Card className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
+                <div className="flex flex-col space-y-1.5 p-6">
+                  <h3 className="tracking-tight text-lg font-semibold">Quick Actions</h3>
+                </div>
+                <div className="p-6 pt-0 space-y-3">
                   <Button 
-                    onClick={() => router.push('/admin/quotes?status=requested')}
-                    className="flex items-center justify-center space-x-2 h-16"
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
+                    onClick={() => router.push('/admin/quotes/new')}
                   >
-                    <Clock className="h-5 w-5" />
-                    <span>Review Pending Quotes ({stats.quotes.pending})</span>
+                    <FileText className="h-4 w-4 mr-3" />
+                    Create New Quote
                   </Button>
                   
                   <Button 
-                    onClick={() => router.push('/admin/quotes')}
-                    className="flex items-center justify-center space-x-2 h-16"
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
+                    onClick={() => router.push('/admin/carriers')}
                   >
-                    <FileText className="h-5 w-5" />
-                    <span>Manage All Quotes</span>
+                    <Truck className="h-4 w-4 mr-3" />
+                    Find Carrier
                   </Button>
                   
                   <Button 
-                    onClick={() => router.push('/admin/reports')}
-                    className="flex items-center justify-center space-x-2 h-16"
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
+                    onClick={() => router.push('/admin/orders')}
                   >
-                    <TrendingUp className="h-5 w-5" />
-                    <span>View Reports</span>
+                    <Package className="h-4 w-4 mr-3" />
+                    Dispatch Order
+                  </Button>
+                  
+                  <Button 
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
+                    variant="outline"
+                    onClick={() => router.push('/admin/customers')}
+                  >
+                    <Users className="h-4 w-4 mr-3" />
+                    Contact Customer
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
+              </Card>
+            </div>
           </>
         )}
       </div>
