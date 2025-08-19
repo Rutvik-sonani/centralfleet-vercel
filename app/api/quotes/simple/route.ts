@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
       pickup_contact_name: data.pickup_contact_name,
       pickup_contact_phone: data.pickup_contact_phone,
       pickup_contact_email: data.pickup_contact_email,
+      pickup_instructions: data.pickup_instructions,
       
       delivery_address: data.delivery_address,
       delivery_city: data.delivery_city || 'To be confirmed',
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
       delivery_contact_name: data.delivery_contact_name,
       delivery_contact_phone: data.delivery_contact_phone,
       delivery_contact_email: data.delivery_contact_email,
+      delivery_instructions: data.delivery_instructions,
       
       special_instructions: data.special_instructions,
       

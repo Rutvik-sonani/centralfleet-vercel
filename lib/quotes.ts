@@ -34,6 +34,7 @@ export interface CreateQuoteData {
   pickup_contact_name?: string
   pickup_contact_phone?: string
   pickup_contact_email?: string
+  pickup_instructions?: string
   
   delivery_address: string
   delivery_city: string
@@ -43,6 +44,7 @@ export interface CreateQuoteData {
   delivery_contact_name?: string
   delivery_contact_phone?: string
   delivery_contact_email?: string
+  delivery_instructions?: string
   
   special_instructions?: string
   
@@ -113,6 +115,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
           pickupContactName: data.pickup_contact_name,
           pickupContactPhone: data.pickup_contact_phone,
           pickupContactEmail: data.pickup_contact_email,
+          pickupInstructions: data.pickup_instructions,
           deliveryAddress: data.delivery_address,
           deliveryCity: data.delivery_city,
           deliveryState: data.delivery_state,
@@ -121,6 +124,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
           deliveryContactName: data.delivery_contact_name,
           deliveryContactPhone: data.delivery_contact_phone,
           deliveryContactEmail: data.delivery_contact_email,
+          deliveryInstructions: data.delivery_instructions,
           specialInstructions: data.special_instructions
         }
       })

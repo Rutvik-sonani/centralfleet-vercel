@@ -59,6 +59,7 @@ interface StandardFormData {
   deliveryAddress: string
   deliveryContactName: string
   deliveryContactPhone: string
+  deliveryInstructions: string
   useRegisteredAddress: boolean
   vehicles: Vehicle[]
   specialInstructions: string
@@ -147,6 +148,7 @@ const initialStandardFormData: StandardFormData = {
   pickupAddress: "",
   pickupContactName: "",
   pickupContactPhone: "",
+  pickupInstructions: "",
   deliveryAddress: "",
   deliveryContactName: "",
   deliveryContactPhone: "",
@@ -542,6 +544,7 @@ export default function QuoteRequestPage() {
         pickup_zip: pickup.zip,
         pickup_contact_name: standardFormData.pickupContactName || undefined,
         pickup_contact_phone: standardFormData.pickupContactPhone || undefined,
+        pickup_instructions: standardFormData.pickupInstructions || undefined,
         
         delivery_address: delivery.address,
         delivery_city: delivery.city,
@@ -549,6 +552,7 @@ export default function QuoteRequestPage() {
         delivery_zip: delivery.zip,
         delivery_contact_name: standardFormData.deliveryContactName || undefined,
         delivery_contact_phone: standardFormData.deliveryContactPhone || undefined,
+        delivery_instructions: standardFormData.deliveryInstructions || undefined,
         
         special_instructions: standardFormData.specialInstructions || undefined,
         
@@ -567,9 +571,38 @@ export default function QuoteRequestPage() {
       // Debug: Log the data being sent
       console.log('Creating quote with data:', quoteData)
       
-      const result = await createQuote(quoteData)
+      const result = await createQuote({ ...quoteData, user_id: parseInt(user.id) })
       
       if (result) {
+        // Upload release form files if any
+        const vehiclesWithFiles = standardFormData.vehicles.filter(v => v.releaseForm)
+        if (vehiclesWithFiles.length > 0) {
+          console.log('Uploading release form files...')
+          
+          for (const vehicle of vehiclesWithFiles) {
+            if (vehicle.releaseForm) {
+              try {
+                const formData = new FormData()
+                formData.append('file', vehicle.releaseForm)
+                formData.append('description', `Release form for ${vehicle.year} ${vehicle.make} ${vehicle.model}`)
+                
+                const uploadResponse = await fetch(`/api/quotes/${result.id}/attachments`, {
+                  method: 'POST',
+                  body: formData
+                })
+                
+                if (!uploadResponse.ok) {
+                  console.error('Failed to upload release form:', vehicle.releaseForm.name)
+                } else {
+                  console.log('Successfully uploaded release form:', vehicle.releaseForm.name)
+                }
+              } catch (uploadError) {
+                console.error('Error uploading release form:', uploadError)
+              }
+            }
+          }
+        }
+        
         setQuoteRequestId(result.quote_id)
         setIsSubmitted(true)
         

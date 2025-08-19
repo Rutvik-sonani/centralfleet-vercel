@@ -75,6 +75,8 @@ interface Order {
       condition: string
       transportType: string
     }>
+    pickupInstructions?: string
+    deliveryInstructions?: string
   }
   vehicle?: {
     id: number
@@ -401,10 +403,7 @@ export default function OrderDetailsPage() {
                   </CardTitle>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs">
-                      {order.route?.distance
-                        ? `${order.route.distance} miles`
-                        : 'Not calculated'
-                      }
+                      Distance: Not calculated
                     </Badge>
                     <Button
                       variant="outline"
@@ -458,6 +457,12 @@ export default function OrderDetailsPage() {
                         Contact: {order.quote.pickupContactName} - {order.quote.pickupContactPhone}
                       </div>
                     )}
+                    {order.quote?.pickupInstructions && (
+                      <div className="mt-2 p-2 bg-green-50 rounded border-l-2 border-green-400">
+                        <p className="text-xs font-medium text-green-800 mb-1">Pickup Instructions:</p>
+                        <p className="text-xs text-green-700">{order.quote.pickupInstructions}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -482,6 +487,12 @@ export default function OrderDetailsPage() {
                       <div className="flex items-center text-sm text-gray-500">
                         <Phone className="h-4 w-4 mr-2" />
                         Contact: {order.quote.deliveryContactName} - {order.quote.deliveryContactPhone}
+                      </div>
+                    )}
+                    {order.quote?.deliveryInstructions && (
+                      <div className="mt-2 p-2 bg-blue-50 rounded border-l-2 border-blue-400">
+                        <p className="text-xs font-medium text-blue-800 mb-1">Delivery Instructions:</p>
+                        <p className="text-xs text-blue-700">{order.quote.deliveryInstructions}</p>
                       </div>
                     )}
                   </div>
