@@ -1,51 +1,146 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { addQuoteAttachment } from '@/lib/quotes'
+import { writeFile, mkdir } from 'fs/promises'
+import path from 'path'
+import { v4 as uuidv4 } from 'uuid'
+import { getAuth } from '@/lib/auth'
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = params
-    const data = await request.json()
-    
+    const { id } = await params
     const quoteId = parseInt(id)
+    
     if (isNaN(quoteId)) {
       return NextResponse.json(
         { error: 'Invalid quote ID' },
         { status: 400 }
       )
     }
-    
-    const { file_name, file_path, file_size, file_type, uploaded_by } = data
-    
-    if (!file_name || !file_path || !uploaded_by) {
+
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
       return NextResponse.json(
-        { error: 'file_name, file_path, and uploaded_by are required' },
-        { status: 400 }
+        { error: 'Authentication required' },
+        { status: 401 }
       )
     }
+
+    // Check if this is a file upload or JSON data
+    const contentType = request.headers.get('content-type')
     
-    const attachment = await addQuoteAttachment({
-      quote_id: quoteId,
-      file_name,
-      file_path,
-      file_size,
-      file_type,
-      uploaded_by
-    })
-    
-    if (!attachment) {
-      return NextResponse.json(
-        { error: 'Failed to add attachment' },
-        { status: 500 }
-      )
+    if (contentType?.includes('multipart/form-data')) {
+      // Handle file upload
+      const formData = await request.formData()
+      const file = formData.get('file') as File
+      const description = formData.get('description') as string
+
+      if (!file) {
+        return NextResponse.json(
+          { error: 'File is required' },
+          { status: 400 }
+        )
+      }
+
+      // Validate file type
+      const allowedTypes = [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/jpg',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ]
+
+      if (!allowedTypes.includes(file.type)) {
+        return NextResponse.json(
+          { error: 'Invalid file type. Allowed: PDF, JPG, PNG, DOC, DOCX' },
+          { status: 400 }
+        )
+      }
+
+      // Validate file size (10MB limit)
+      if (file.size > 10 * 1024 * 1024) {
+        return NextResponse.json(
+          { error: 'File size too large. Maximum 10MB allowed.' },
+          { status: 400 }
+        )
+      }
+
+      // Generate unique filename
+      const fileId = uuidv4()
+      const fileExtension = path.extname(file.name)
+      const fileName = `${fileId}${fileExtension}`
+      const filePath = `uploads/quotes/${quoteId}/${fileName}`
+      const fullPath = path.join(process.cwd(), 'public', filePath)
+
+      // Create directory if it doesn't exist
+      await mkdir(path.dirname(fullPath), { recursive: true })
+
+      // Save file
+      const bytes = await file.arrayBuffer()
+      const buffer = Buffer.from(bytes)
+      await writeFile(fullPath, buffer)
+
+      // Add attachment to database
+      const attachment = await addQuoteAttachment({
+        quote_id: quoteId,
+        file_name: file.name,
+        file_path: `/${filePath}`,
+        file_size: file.size,
+        file_type: file.type,
+        uploaded_by: parseInt(user.id)
+      })
+
+      if (!attachment) {
+        return NextResponse.json(
+          { error: 'Failed to save attachment record' },
+          { status: 500 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        attachment
+      })
+
+    } else {
+      // Handle JSON data (legacy support)
+      const data = await request.json()
+      
+      const { file_name, file_path, file_size, file_type } = data
+      
+      if (!file_name || !file_path) {
+        return NextResponse.json(
+          { error: 'file_name and file_path are required' },
+          { status: 400 }
+        )
+      }
+      
+      const attachment = await addQuoteAttachment({
+        quote_id: quoteId,
+        file_name,
+        file_path,
+        file_size,
+        file_type,
+        uploaded_by: parseInt(user.id)
+      })
+      
+      if (!attachment) {
+        return NextResponse.json(
+          { error: 'Failed to add attachment' },
+          { status: 500 }
+        )
+      }
+      
+      return NextResponse.json({
+        success: true,
+        attachment
+      })
     }
-    
-    return NextResponse.json({
-      success: true,
-      attachment
-    })
   } catch (error) {
     console.error('Add attachment error:', error)
     return NextResponse.json(

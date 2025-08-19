@@ -10,6 +10,7 @@ export interface QuoteFormData {
   pickup_contact_name?: string
   pickup_contact_phone?: string
   pickup_contact_email?: string
+  pickup_instructions?: string
   
   delivery_address: string
   delivery_city: string
@@ -19,6 +20,7 @@ export interface QuoteFormData {
   delivery_contact_name?: string
   delivery_contact_phone?: string
   delivery_contact_email?: string
+  delivery_instructions?: string
   
   special_instructions?: string
   
@@ -46,6 +48,7 @@ export interface Quote {
   pickup_contact_name?: string
   pickup_contact_phone?: string
   pickup_contact_email?: string
+  pickup_instructions?: string
   
   delivery_address: string
   delivery_city: string  
@@ -55,6 +58,7 @@ export interface Quote {
   delivery_contact_name?: string
   delivery_contact_phone?: string
   delivery_contact_email?: string
+  delivery_instructions?: string
   
   price_per_vehicle?: number
   total_price?: number
