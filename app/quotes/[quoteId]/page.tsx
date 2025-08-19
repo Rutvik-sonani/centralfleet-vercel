@@ -28,6 +28,7 @@ import {
   FileText,
 } from "lucide-react"
 import RouteMap from "@/components/ui/route-map"
+import QuoteAttachments from "@/components/quotes/quote-attachments"
 import { formatDate, formatTimelineTime,formatDateTime } from "@/lib/utils/date-time"
 
 interface Quote {
@@ -864,7 +865,7 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex items-center text-sm text-gray-500">
                       <FileText className="h-4 w-4 mr-2" />
-                      Notes: {quote.route.pickup.notes || "No notes"  }
+                      Notes: {quote.pickupInstructions || "No notes"  }
                     </div>
                   </div>
                 </div>
@@ -885,7 +886,7 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex items-center text-sm text-gray-500">
                       <FileText className="h-4 w-4 mr-2" />
-                      Notes: {quote.route.delivery.notes || "No notes"}
+                      Notes: {quote.deliveryInstructions || "No notes"}
                     </div>
                   </div>
                 </div>
@@ -908,6 +909,9 @@ export default function QuoteDetailsPage() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Quote Attachments */}
+            <QuoteAttachments quoteId={quoteId} />
 
           </div>
 

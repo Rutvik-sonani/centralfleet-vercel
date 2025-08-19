@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { addQuoteAttachment } from '@/lib/quotes'
+import { addQuoteAttachment, getQuoteById, getQuoteByQuoteId } from '@/lib/quotes'
 import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { v4 as uuidv4 } from 'uuid'
@@ -11,13 +11,22 @@ export async function POST(
 ) {
   try {
     const { id } = await params
-    const quoteId = parseInt(id)
     
-    if (isNaN(quoteId)) {
-      return NextResponse.json(
-        { error: 'Invalid quote ID' },
-        { status: 400 }
-      )
+    // First, get the numeric quote ID regardless of input format
+    let numericQuoteId: number
+    if (isNaN(parseInt(id))) {
+      // Handle string quote ID like "QTE-20250819-0003"
+      const quote = await getQuoteByQuoteId(id)
+      if (!quote) {
+        return NextResponse.json(
+          { error: 'Quote not found' },
+          { status: 404 }
+        )
+      }
+      numericQuoteId = quote.id
+    } else {
+      // Handle numeric ID
+      numericQuoteId = parseInt(id)
     }
 
     // Get authenticated user
@@ -74,7 +83,7 @@ export async function POST(
       const fileId = uuidv4()
       const fileExtension = path.extname(file.name)
       const fileName = `${fileId}${fileExtension}`
-      const filePath = `uploads/quotes/${quoteId}/${fileName}`
+      const filePath = `uploads/quotes/${numericQuoteId}/${fileName}`
       const fullPath = path.join(process.cwd(), 'public', filePath)
 
       // Create directory if it doesn't exist
@@ -87,7 +96,7 @@ export async function POST(
 
       // Add attachment to database
       const attachment = await addQuoteAttachment({
-        quote_id: quoteId,
+        quote_id: numericQuoteId,
         file_name: file.name,
         file_path: `/${filePath}`,
         file_size: file.size,
@@ -121,7 +130,7 @@ export async function POST(
       }
       
       const attachment = await addQuoteAttachment({
-        quote_id: quoteId,
+        quote_id: numericQuoteId,
         file_name,
         file_path,
         file_size,
@@ -143,6 +152,64 @@ export async function POST(
     }
   } catch (error) {
     console.error('Add attachment error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    // Get quote with attachments - handle both string quote IDs and numeric IDs
+    let quote
+    if (isNaN(parseInt(id))) {
+      // Handle string quote ID like "QTE-20250819-0003"
+      quote = await getQuoteByQuoteId(id)
+    } else {
+      // Handle numeric ID
+      const numericId = parseInt(id)
+      quote = await getQuoteById(numericId)
+    }
+    
+    if (!quote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
+    }
+
+    // For customers, only allow access to their own quotes
+    // For admin users, allow access to all quotes
+    const userIdNum = parseInt(user.id)
+    if (user.role === 'CUSTOMER' && quote.user_id !== userIdNum) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
+
+    return NextResponse.json({
+      success: true,
+      attachments: quote.attachments || []
+    })
+
+  } catch (error) {
+    console.error('Get attachments error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

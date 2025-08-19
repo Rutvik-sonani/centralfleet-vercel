@@ -22,6 +22,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
 import RouteMap from "@/components/ui/route-map"
+import QuoteAttachments from "@/components/quotes/quote-attachments"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -3493,6 +3494,9 @@ export default function AdminQuoteDetailsPage() {
                     </CardContent>
                   </Card>
                 )}
+
+                {/* Quote Attachments */}
+                <QuoteAttachments quoteId={quoteId.toString()} showUploadButton={true} />
 
                 {/* Special Requirements - HIDDEN per business requirements */}
                 {/* {quote.specialRequirements && quote.specialRequirements.length > 0 && (

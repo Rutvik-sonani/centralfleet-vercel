@@ -86,6 +86,8 @@ model Quote {
   pricePerVehicle        Decimal?              @map("price_per_vehicle") @db.Decimal(10, 2)
   totalPrice             Decimal?              @map("total_price") @db.Decimal(10, 2)
   validUntil             DateTime?             @map("valid_until") @db.Date
+  deliveryInstructions   String?       @map("delivery_instructions") @db.Text
+  pickupInstructions    String?       @map("pickup_instructions") @db.Text
   specialInstructions    String?               @map("special_instructions")
   internalNotes          String?               @map("internal_notes")
   requestedAt            DateTime              @default(now()) @map("requested_at")
@@ -173,8 +175,6 @@ model Order {
   assignedCarrierQuoteId String?       @map("assigned_carrier_quote_id") @db.VarChar(30)
   carrierSelectionMethod String?       @default("system") @map("carrier_selection_method") @db.VarChar(20)
   dispatchInstructions   String?       @map("dispatch_instructions")
-  deliveryInstructions   String?       @map("delivery_instructions") @db.Text
-  pickupInstructions    String?       @map("pickup_instructions") @db.Text
 
   invoices               Invoice[]
   notes                  OrderNote[]
