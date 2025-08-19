@@ -307,10 +307,10 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
         />
 
         {/* Global Chatbot */}
-        <Chatbot
+        {/* <Chatbot
           isOpen={isChatbotOpen}
           onToggle={() => setIsChatbotOpen(!isChatbotOpen)}
-        />
+        /> */}
       </div>
     </ProtectedRoute>
   )

@@ -646,14 +646,14 @@ export default function OrderDetailsPage() {
                     Invoice Not Available
                   </Button>
                 )}
-                <Button variant="outline" className="w-full justify-start bg-transparent">
+                {/* <Button variant="outline" className="w-full justify-start bg-transparent">
                   <Download className="h-4 w-4 mr-2" />
                   Download Documents
                 </Button>
                 <Button variant="outline" className="w-full justify-start bg-transparent">
                   <MessageCircle className="h-4 w-4 mr-2" />
                   Contact Support
-                </Button>
+                </Button> */}
               </CardContent>
             </Card>
           </div>
