@@ -517,7 +517,7 @@ export default function QuoteDetailsPage() {
         doc.setTextColor(0, 0, 0);
         doc.setFontSize(8);
         doc.setFont('helvetica', 'normal');
-        doc.text(`Valid until: ${quote.pricing.validUntil}`, pageWidth - 80, y + 38);
+        doc.text(`Valid until: ${formatDateTime(quote.pricing.validUntil)}`, pageWidth - 80, y + 38);
       }
 
       // Professional Footer
@@ -903,7 +903,7 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Valid Until:</span>
-                      <span className="text-sm text-gray-900">{quote.pricing.validUntil}</span>
+                      <span className="text-sm text-gray-900">{formatDateTime(quote.pricing.validUntil)}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Per Vehicle:</span>
