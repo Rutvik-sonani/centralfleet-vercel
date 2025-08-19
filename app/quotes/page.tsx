@@ -924,7 +924,7 @@ export default function QuotesPage() {
                             <div className="flex items-center text-sm text-gray-600 leading-tight">
                               <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                               <span className="truncate max-w-[180px]">
-                                {quote.route.from} → {quote.route.to}
+                                {quote.route.pickup.address} → {quote.route.delivery.address}
                               </span>
                             </div>
                             {quote.status !== "quote_requested" && quote.route.pickup.date && (
@@ -1078,7 +1078,7 @@ export default function QuotesPage() {
                             </div>
                             <div>
                               <p className="text-xs text-gray-700 truncate">
-                                {quote.route.from} → {quote.route.to}
+                                {quote.route.pickup.address} → {quote.route.delivery.address}
                               </p>
                               {quote.status !== "quote_requested" && quote.route.pickup.date && (
                                 <p className="text-xs text-gray-500">Pickup: {quote.route.pickup.date}</p>
