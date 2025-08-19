@@ -569,7 +569,7 @@ export default function OrderDetailsPage() {
             </Card>
 
             {/* Carrier Information */}
-            {order.carrier_name && (
+            {order?.carrier?.id && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center">
@@ -581,31 +581,33 @@ export default function OrderDetailsPage() {
                   <div className="space-y-3">
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">Carrier:</span>
-                      <span className="text-sm font-medium">{order.carrier_name}</span>
+                      <span className="text-sm font-medium">{order.carrier.name}</span>
                     </div>
                     {order.carrier_contact && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Contact:</span>
-                        <span className="text-sm text-gray-900">{order.carrier_contact}</span>
+                        <span className="text-sm text-gray-900">{order.carrier.contactName}</span>
                       </div>
                     )}
                     {order.carrier_phone && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Phone:</span>
-                        <span className="text-sm text-gray-900">{order.carrier_phone}</span>
+                        <span className="text-sm text-gray-900">{order.carrier.contactPhone}</span>
                       </div>
                     )}
                     {order.carrier_email && (
                       <div className="flex justify-between">
                         <span className="text-sm text-gray-500">Email:</span>
-                        <span className="text-sm text-gray-900">{order.carrier_email}</span>
+                        <span className="text-sm text-gray-900">{order.carrier.contactEmail}</span>
                       </div>
                     )}
                   </div>
                   {order.carrier_phone && (
                     <Button variant="outline" className="w-full mt-4 bg-transparent">
                       <Phone className="h-4 w-4 mr-2" />
+                      <a href={"tel:"+order.carrier.contactPhone}>
                       Contact Carrier
+                      </a>
                     </Button>
                   )}
                 </CardContent>

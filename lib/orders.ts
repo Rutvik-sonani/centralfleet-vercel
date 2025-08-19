@@ -923,9 +923,9 @@ function transformOrder(order: any): Order {
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
     } : undefined,
     invoice: order.invoices && order.invoices.length > 0 ? {
-      id: order.invoices[0].id,
-      invoiceNumber: order.invoices[0].invoiceId,
-      status: order.invoices[0].status
+      id: order.invoices[order.invoices.length - 1].id,
+      invoiceNumber: order.invoices[order.invoices.length - 1].invoiceId,
+      status: order.invoices[order.invoices.length - 1].status
     } : undefined
   }
 }
