@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import jwt from 'jsonwebtoken'
+import { jwtVerify } from 'jose'
 
-// Environment validation
-const JWT_SECRET = "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
+// Environment validation - use the JWT_SECRET from .env
+const JWT_SECRET = process.env.JWT_SECRET || "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required in middleware');
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const timestamp = new Date().toISOString();
   
@@ -29,6 +29,8 @@ export function middleware(request: NextRequest) {
   if (pathname.startsWith('/admin')) {
     // Get the auth token from cookies
     const authToken = request.cookies.get('auth-token');
+
+    console.log("authToken:  ================>", authToken)
     
     // If no authentication token, redirect to login
     if (!authToken || !authToken.value) {
@@ -36,10 +38,18 @@ export function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
     
-    // Validate JWT token structure (basic check)
+    // Validate JWT token using Edge Runtime compatible jose library
     try {
-      const decoded = jwt.verify(authToken.value, JWT_SECRET) as { userId: string };
-      if (!decoded.userId) {
+      console.log(authToken, "xxxxxxxxxxxxxxxxxxxxxxxxxx");
+
+      // Convert JWT_SECRET to Uint8Array for jose
+      const secret = new TextEncoder().encode(JWT_SECRET);
+      
+      // Verify the JWT token
+      const { payload } = await jwtVerify(authToken.value, secret);
+      console.log("decoded =====>", payload);
+      
+      if (!payload.userId) {
         console.warn(`Middleware: Invalid token structure for ${pathname} at ${timestamp}`);
         return NextResponse.redirect(new URL('/login', request.url));
       }

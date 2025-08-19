@@ -33,10 +33,10 @@ export default function LoginPage() {
       
       if (user.role === "ADMIN") {
         console.log('LoginPage: Admin user detected, redirecting to /admin')
-        // router.replace("/admin")
+        router.replace("/admin")
       } else {
         console.log('LoginPage: Regular user detected, redirecting to /dashboard')
-        // router.replace("/dashboard")
+        router.replace("/dashboard")
       }
     }
   }, [isAuthenticated, authLoading, redirected, router, user])
@@ -48,14 +48,21 @@ export default function LoginPage() {
 
     try {
       const result = await login(email, password)
+      console.log(result);
 
-      if (result.success) {
+      if (result.success && result.user) {
         // Redirect will happ
         // en automatically via 
-        if (user.role === "ADMIN") {
-          router.replace("/admin")
+        if (result.user.role === "ADMIN") {
+          console.log('LoginPage: Admin user detected, redirecting to /admin')
+          router.push("/admin")
+          // window.location.replace("/admin");
+
         } else {
-          router.replace("/dashboard")
+          console.log('LoginPage: Regular user detected, redirecting to /dashboard')
+          router.push("/dashboard")
+          // window.location.replace("/dashboard");
+
         }
       } else {
         setError(result.error || "Login failed")

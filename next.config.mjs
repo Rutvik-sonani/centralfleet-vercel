@@ -6,7 +6,8 @@ const nextConfig = {
       "https://dev.centralfleet.ca",
       "http://dev.centralfleet.ca",
       "https://portal.centralfleet.ca",
-      "http://portal.centralfleet.ca"
+      "http://portal.centralfleet.ca",
+      "http://localhost:3000"
     ],
   },
   eslint: {

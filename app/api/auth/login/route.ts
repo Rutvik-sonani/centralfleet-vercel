@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateUser } from '@/lib/auth'
-import jwt from 'jsonwebtoken'
+import { SignJWT } from 'jose'
 
-// Environment validation
-const JWT_SECRET = "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
+// Environment validation - use the JWT_SECRET from .env
+const JWT_SECRET = process.env.JWT_SECRET || "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required for authentication');
 }
@@ -40,12 +40,15 @@ export async function POST(request: NextRequest) {
       role: user.role
     }
 
-    // Generate JWT token with proper secret
-    const token = jwt.sign(
-      { userId: user.id },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    )
+    // Generate JWT token using jose library
+    const secret = new TextEncoder().encode(JWT_SECRET);
+    const token = await new SignJWT({ userId: user.id })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('7d')
+      .sign(secret)
+
+    console.log("Generated Token:======>" ,token);
 
     // Set the token as an HTTP-only cookie
     const response = NextResponse.json({
@@ -57,7 +60,7 @@ export async function POST(request: NextRequest) {
     // Set secure HTTP-only cookie with proper configuration
     const cookieOptions = {
       httpOnly: true,
-      secure: IS_PRODUCTION, // Always secure in production (HTTPS required)
+      secure: false, // Always secure in production (HTTPS required)
       sameSite: 'lax' as const,
       path: '/',
       maxAge: 7 * 24 * 60 * 60, // 7 days

@@ -1,12 +1,10 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
+import { jwtVerify } from 'jose';
 
-const prisma = new PrismaClient();
-
-// Environment validation
-const JWT_SECRET = "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
+// Environment validation - use the JWT_SECRET from .env
+const JWT_SECRET = process.env.JWT_SECRET || "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required for authentication');
 }
@@ -35,8 +33,12 @@ export async function getAuth() {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    const userId = parseInt(decoded.userId, 10);
+    // Convert JWT_SECRET to Uint8Array for jose
+    const secret = new TextEncoder().encode(JWT_SECRET);
+    
+    // Verify the JWT token
+    const { payload } = await jwtVerify(token, secret);
+    const userId = parseInt(payload.userId as string, 10);
 
     let user = null;
     if (!isNaN(userId)) {
