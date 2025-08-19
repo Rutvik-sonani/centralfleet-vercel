@@ -737,26 +737,6 @@ export default function AdminInvoiceDetailsPage() {
                 <Download className="h-4 w-4 mr-2" />
                 Download PDF
               </Button>
-              <Button 
-                onClick={isEditing ? handleSave : handleEditToggle} 
-                disabled={isSaving}
-                className={isEditing ? "bg-green-600 hover:bg-green-700" : ""}
-              >
-                {isSaving ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : isEditing ? (
-                  <Save className="h-4 w-4 mr-2" />
-                ) : (
-                  <Edit3 className="h-4 w-4 mr-2" />
-                )}
-                {isSaving ? 'Saving...' : isEditing ? 'Save Changes' : 'Edit Invoice'}
-              </Button>
-              {isEditing && (
-                <Button onClick={handleEditToggle} variant="outline">
-                  <X className="h-4 w-4 mr-2" />
-                  Cancel
-                </Button>
-              )}
             </div>
           </div>
         </div>
@@ -769,12 +749,12 @@ export default function AdminInvoiceDetailsPage() {
             {/* Invoice Details Section */}
             <Card>
               <CardHeader>
-                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('invoiceDetails')}>
+                <div className="section-header group cursor-pointer">
                   <CardTitle className="flex items-center">
                     <FileText className="h-5 w-5 mr-2" />
                     Invoice Details
                   </CardTitle>
-                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                  {/* <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" /> */}
                 </div>
               </CardHeader>
               <CardContent>
@@ -978,8 +958,12 @@ export default function AdminInvoiceDetailsPage() {
                       if (editingSections.invoiceDetails) handleSaveSection('invoiceDetails')
                       if (editingSections.billTo) handleSaveSection('billTo')
                       if (editingSections.fromAddress) handleSaveSection('fromAddress')
-                    }} className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <Save className="h-4 w-4 mr-2" />
+                    }} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isSaving}>
+                      {isSaving ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 mr-2" />
+                      )}
                       Save Changes
                     </Button>
                   </div>
@@ -1448,8 +1432,12 @@ export default function AdminInvoiceDetailsPage() {
                     <Button variant="outline" onClick={() => handleCancelEdit('services')}>
                       Cancel
                     </Button>
-                    <Button onClick={() => handleSaveSection('services')} className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <Save className="h-4 w-4 mr-2" />
+                    <Button onClick={() => handleSaveSection('services')} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isSaving}>
+                      {isSaving ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 mr-2" />
+                      )}
                       Save Changes
                     </Button>
                   </div>
@@ -1522,8 +1510,12 @@ export default function AdminInvoiceDetailsPage() {
                     <Button variant="outline" onClick={() => handleCancelEdit('terms')}>
                       Cancel
                     </Button>
-                    <Button onClick={() => handleSaveSection('terms')} className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <Save className="h-4 w-4 mr-2" />
+                    <Button onClick={() => handleSaveSection('terms')} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isSaving}>
+                      {isSaving ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 mr-2" />
+                      )}
                       Save Changes
                     </Button>
                   </div>
@@ -1597,8 +1589,12 @@ export default function AdminInvoiceDetailsPage() {
                     <Button variant="outline" onClick={() => handleCancelEdit('invoiceSummary')}>
                       Cancel
                     </Button>
-                    <Button onClick={() => handleSaveSection('invoiceSummary')} className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <Save className="h-4 w-4 mr-2" />
+                    <Button onClick={() => handleSaveSection('invoiceSummary')} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isSaving}>
+                      {isSaving ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 mr-2" />
+                      )}
                       Save Changes
                     </Button>
                   </div>
@@ -1740,8 +1736,12 @@ export default function AdminInvoiceDetailsPage() {
                     <Button variant="outline" onClick={() => handleCancelEdit('paymentStatus')}>
                       Cancel
                     </Button>
-                    <Button onClick={() => handleSaveSection('paymentStatus')} className="bg-blue-600 hover:bg-blue-700 text-white">
-                      <Save className="h-4 w-4 mr-2" />
+                    <Button onClick={() => handleSaveSection('paymentStatus')} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isSaving}>
+                      {isSaving ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4 mr-2" />
+                      )}
                       Save Changes
                     </Button>
                   </div>

@@ -31,7 +31,7 @@ import { generateInvoicePDF } from "@/lib/pdf-generator"
 interface DisplayInvoice {
   id: string
   number: string
-  status: "paid" | "unpaid" | "overdue" | "processing"
+  status: "paid" | "unpaid" | "overdue" | "processing" | "cancelled"
   statusLabel: string
   issueDate: string
   dueDate: string
@@ -101,7 +101,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
   return {
     id: apiInvoice.invoice_id,
     number: apiInvoice.invoice_id,
-    status: apiInvoice.status as any,
+    status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled") || "unpaid",
     statusLabel: apiInvoice.status.charAt(0).toUpperCase() + apiInvoice.status.slice(1),
     issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
       month: 'long', day: 'numeric', year: 'numeric' 
@@ -115,7 +115,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
     amount: apiInvoice.total_amount,
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
-    taxRate: apiInvoice.tax_rate,
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0),
     order: {
       id: apiInvoice.order?.order_id || 'N/A',
       status: apiInvoice.order?.status || 'N/A',
@@ -140,28 +140,28 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
     customer: {
       name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 'N/A',
       email: apiInvoice.customer?.email || 'N/A',
-      phone: 'N/A', // Not available in current schema
+      phone: apiInvoice.customer?.phone || 'N/A',
       company: apiInvoice.customer?.company || 'N/A',
       billingAddress: {
-        street: 'N/A', // Not available in current schema
-        city: 'N/A',
-        province: 'N/A',
-        postalCode: 'N/A',
-        country: 'Canada',
+        street: apiInvoice.customer?.billing_address?.street || 'N/A',
+        city: apiInvoice.customer?.billing_address?.city || 'N/A',
+        province: apiInvoice.customer?.billing_address?.province || 'N/A',
+        postalCode: apiInvoice.customer?.billing_address?.postal_code || 'N/A',
+        country: apiInvoice.customer?.billing_address?.country || 'Canada',
       },
     },
     company: {
-      name: 'Central Fleet Transport',
+      name: apiInvoice.fromCompanyName || 'Central Fleet Transport',
       address: {
-        street: '456 Transport Way',
-        city: 'Montreal',
-        province: 'QC',
-        postalCode: 'H3B 2Y7',
-        country: 'Canada',
+        street: apiInvoice.fromStreetAddress || 'N/A',
+        city: apiInvoice.fromCity || 'N/A',
+        province: apiInvoice.fromProvince || 'N/A',
+        postalCode: apiInvoice.fromPostalCode || 'N/A',
+        country: apiInvoice.fromCountry || 'Canada',
       },
-      phone: '(514) 556-3597',
-      email: 'billing@centralfleet.ca',
-      taxId: '123456789 RT0001',
+      phone: apiInvoice.fromPhone || 'N/A',
+      email: apiInvoice.fromEmail || 'N/A',
+      taxId: apiInvoice.fromTaxId || 'N/A',
     },
     payment: apiInvoice.payment_method ? {
       method: apiInvoice.payment_method,
@@ -171,7 +171,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
       }) : 'N/A',
       amount: apiInvoice.total_amount,
     } : undefined,
-    terms: [
+    terms: apiInvoice.terms ? apiInvoice.terms.split('. ').filter(term => term.trim()) : [
       'Payment is due within 30 days of invoice date',
       'Late payments may incur additional fees',
       'All services are subject to our Terms of Service',
@@ -229,6 +229,7 @@ export default function InvoiceDetailsPage() {
         setError(null)
         
         const apiInvoice = await getInvoiceById(invoiceId)
+        console.log('Raw Invoice API Response:', apiInvoice)
         if (apiInvoice) {
           const displayInvoice = transformInvoiceForDisplay(apiInvoice)
           setInvoice(displayInvoice)
@@ -684,7 +685,7 @@ export default function InvoiceDetailsPage() {
             </Card>
 
             {/* Quick Actions */}
-            {invoice.status != "cancelled" && (
+            {invoice.status !== "cancelled" && (
               
             <Card>
             <CardHeader>
