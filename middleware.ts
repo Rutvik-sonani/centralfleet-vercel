@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server'
 import jwt from 'jsonwebtoken'
 
 // Environment validation
-const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_SECRET = "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 if (!JWT_SECRET) {
