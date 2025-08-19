@@ -162,7 +162,8 @@ export function transformQuoteForUI(backendQuote: Quote) {
       type: a.file_type || 'unknown',
       size: formatFileSize(a.file_size || 0)
     })),
-    customer: backendQuote.customer
+    customer: backendQuote.customer,
+    specialInstructions: backendQuote.special_instructions || 'No special instructions'
   }
 }
 

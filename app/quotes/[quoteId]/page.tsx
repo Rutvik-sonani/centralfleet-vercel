@@ -72,6 +72,7 @@ interface Quote {
   rejectedDate?: string
   rejectionReason?: string
   generatedOrderIds?: string[]
+  specialInstructions?: string
 }
 
 // Sample data - in real app this would come from API
@@ -119,6 +120,7 @@ const sampleQuoteData: Record<string, Quote> = {
     status: "quote_requested",
     statusLabel: "Awaiting Quote",
     requestDate: "2025-01-10",
+    specialInstructions: "Handle with care - luxury vehicle"
   },
   "QT-2025-001235": {
     id: "QT-2025-001235",
@@ -160,6 +162,7 @@ const sampleQuoteData: Record<string, Quote> = {
     statusLabel: "Quote Ready",
     requestDate: "2025-01-08",
     responseDate: "2025-01-09",
+    specialInstructions: "Enclosed transport required"
   },
   "QTE-20250703-0018": {
     id: "QTE-20250703-0018",
@@ -201,6 +204,7 @@ const sampleQuoteData: Record<string, Quote> = {
     statusLabel: "Quote Ready",
     requestDate: "2025-07-03",
     responseDate: "2025-07-03",
+    specialInstructions: "White glove service requested"
   },
 }
 
@@ -888,6 +892,22 @@ export default function QuoteDetailsPage() {
               </CardContent>
             </Card>
 
+            {/* Special Instructions */}
+            {quote.specialInstructions && quote.specialInstructions !== 'No special instructions' && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center">
+                    <FileText className="h-5 w-5 mr-2" />
+                    Special Instructions
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <p className="text-sm text-blue-900">{quote.specialInstructions}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
           </div>
 

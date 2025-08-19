@@ -163,6 +163,7 @@ interface Quote {
   assignedVA: string
   priority: "low" | "medium" | "high" | "urgent"
   specialRequirements?: string[]
+  specialInstructions?: string
 }
 
 // Enhanced interfaces for carrier management
@@ -2124,7 +2125,8 @@ export default function AdminQuoteDetailsPage() {
         rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
         rejectionReason: apiQuote.rejection_reason,
         priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
-        specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : []
+        specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : [],
+        specialInstructions: apiQuote.special_instructions || 'No special instructions'
       };
 
       console.log('Backend: Successfully transformed quote data');
@@ -3475,8 +3477,25 @@ export default function AdminQuoteDetailsPage() {
                   </CardContent>
                 </Card>
 
-                {/* Special Requirements */}
-                {quote.specialRequirements && quote.specialRequirements.length > 0 && (
+                {/* Special Instructions */}
+                {quote.specialInstructions && quote.specialInstructions !== 'No special instructions' && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <FileText className="h-5 w-5 mr-2" />
+                        Special Instructions
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <p className="text-sm text-blue-900">{quote.specialInstructions}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Special Requirements - HIDDEN per business requirements */}
+                {/* {quote.specialRequirements && quote.specialRequirements.length > 0 && (
                   <Card>
                     <CardHeader>
                       <CardTitle className="text-lg">Special Requirements</CardTitle>
@@ -3491,7 +3510,7 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     </CardContent>
                   </Card>
-                )}
+                )} */}
               </div>
 
               {/* Right Column - Sidebar */}
