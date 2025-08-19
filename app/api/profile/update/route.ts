@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
-import pool from '@/lib/db'
 import { validateNotificationPreferences } from '@/lib/types/notification-preferences'
-
-const prisma = new PrismaClient()
 
 export async function PUT(request: NextRequest) {
   try {
@@ -210,31 +207,38 @@ export async function PUT(request: NextRequest) {
 
     // Handle personal address with Google Maps details
     if (address) {
-      // Find existing personal address using raw SQL
-      const existingPersonalAddressResult = await pool.query(
-        `SELECT id FROM addresses WHERE user_id = $1 AND is_personal = true LIMIT 1`,
-        [userId]
-      )
+      // Find existing personal address using Prisma
+      const existingPersonalAddress = await prisma.address.findFirst({
+        where: { 
+          userId: userId,
+          isPersonal: true
+        },
+        select: { id: true }
+      })
 
-      const placeDetailsJson = addressPlaceDetails ? JSON.stringify(addressPlaceDetails) : null
-
-      if (existingPersonalAddressResult.rows.length > 0) {
+      if (existingPersonalAddress) {
         // Update existing personal address
-        const addressId = existingPersonalAddressResult.rows[0].id
-        await pool.query(
-          `UPDATE addresses 
-           SET name = $1, address = $2, place_details = $3, updated_at = NOW() 
-           WHERE id = $4`,
-          ["Personal Address", address, placeDetailsJson, addressId]
-        )
+        await prisma.address.update({
+          where: { id: existingPersonalAddress.id },
+          data: {
+            name: "Personal Address",
+            address: address,
+            placeDetails: addressPlaceDetails || null,
+            updatedAt: new Date()
+          }
+        })
       } else {
         // Create new personal address
-        const addressId = 'addr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
-        await pool.query(
-          `INSERT INTO addresses (id, user_id, name, address, is_personal, is_main, place_details, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
-          [addressId, userId, "Personal Address", address, true, false, placeDetailsJson]
-        )
+        await prisma.address.create({
+          data: {
+            userId: userId,
+            name: "Personal Address",
+            address: address,
+            isPersonal: true,
+            isMain: false,
+            placeDetails: addressPlaceDetails || null
+          }
+        })
       }
     }
 
@@ -272,38 +276,32 @@ export async function PUT(request: NextRequest) {
       // Update or create addresses
       for (const addressData of addresses) {
         if (addressData.id && !addressData.id.startsWith('addr-')) {
-          // Update existing address using raw SQL
-          await pool.query(
-            `UPDATE addresses 
-             SET name = $1, address = $2, is_main = $3, contact_person = $4, contact_phone = $5, place_details = $6, updated_at = NOW()
-             WHERE id = $7`,
-            [
-              addressData.name,
-              addressData.address,
-              addressData.isMain || false,
-              addressData.contactPerson || null,
-              addressData.contactPhone || null,
-              addressData.placeDetails ? JSON.stringify(addressData.placeDetails) : null,
-              addressData.id
-            ]
-          )
+          // Update existing address using Prisma
+          await prisma.address.update({
+            where: { id: addressData.id },
+            data: {
+              name: addressData.name,
+              address: addressData.address,
+              isMain: addressData.isMain || false,
+              contactPerson: addressData.contactPerson || null,
+              contactPhone: addressData.contactPhone || null,
+              placeDetails: addressData.placeDetails || null,
+              updatedAt: new Date()
+            }
+          })
         } else {
-          // Create new address using raw SQL
-          const newAddressId = 'addr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
-          await pool.query(
-            `INSERT INTO addresses (id, user_id, name, address, is_main, contact_person, contact_phone, place_details, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())`,
-            [
-              newAddressId,
-              userId,
-              addressData.name,
-              addressData.address,
-              addressData.isMain || false,
-              addressData.contactPerson || null,
-              addressData.contactPhone || null,
-              addressData.placeDetails ? JSON.stringify(addressData.placeDetails) : null
-            ]
-          )
+          // Create new address using Prisma
+          await prisma.address.create({
+            data: {
+              userId: userId,
+              name: addressData.name,
+              address: addressData.address,
+              isMain: addressData.isMain || false,
+              contactPerson: addressData.contactPerson || null,
+              contactPhone: addressData.contactPhone || null,
+              placeDetails: addressData.placeDetails || null
+            }
+          })
         }
       }
     }
@@ -313,15 +311,23 @@ export async function PUT(request: NextRequest) {
       where: { id: userId }
     })
 
-    // Get addresses with contact fields using raw SQL
-    const addressesResult = await pool.query(
-      `SELECT id, name, address, is_main as "isMain", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails"
-       FROM addresses 
-       WHERE user_id = $1 
-       ORDER BY is_main DESC, created_at ASC`,
-      [userId]
-    )
-    const userAddresses = addressesResult.rows
+    // Get addresses with contact fields using Prisma
+    const userAddresses = await prisma.address.findMany({
+      where: { userId: userId },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        isMain: true,
+        contactPerson: true,
+        contactPhone: true,
+        placeDetails: true
+      },
+      orderBy: [
+        { isMain: 'desc' },
+        { createdAt: 'asc' }
+      ]
+    })
 
     return NextResponse.json({
       success: true,
@@ -349,7 +355,5 @@ export async function PUT(request: NextRequest) {
       { error: 'Internal server error' },
       { status: 500 }
     )
-  } finally {
-    await prisma.$disconnect()
   }
 }
