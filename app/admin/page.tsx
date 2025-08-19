@@ -18,8 +18,15 @@ import {
   ArrowDown,
   Eye,
   MoreHorizontal,
+  Truck,
+  Receipt,
+  User,
+  Plus,
+  Phone,
+  TriangleAlert,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 
 interface DashboardStats {
   quotes: {
@@ -44,6 +51,33 @@ interface DashboardStats {
     total_price?: number
     created_at: string
   }[]
+  recent_orders: {
+    id: number
+    order_id: string
+    customer_name: string
+    status: string
+    total_amount?: number
+    created_at: string
+    route: string
+  }[]
+  recent_invoices: {
+    id: number
+    invoice_id: string
+    customer_name: string
+    status: string
+    total_amount?: number
+    created_at: string
+    due_date: string
+  }[]
+  urgent_items: {
+    id: number
+    type: 'quote_overdue' | 'carrier_delayed' | 'payment_overdue'
+    priority: 'HIGH' | 'MEDIUM' | 'LOW'
+    title: string
+    description: string
+    action: string
+    action_url: string
+  }[]
 }
 
 export default function AdminDashboardPage() {
@@ -67,6 +101,19 @@ export default function AdminDashboardPage() {
       const quotesResponse = await fetch('/api/admin/quotes?limit=5&sort_by=created_at&sort_order=desc')
       const quotesResult = await quotesResponse.json()
       
+      // Load recent orders
+      const ordersResponse = await fetch('/api/admin/orders?limit=5&sort_by=created_at&sort_order=desc')
+      const ordersResult = await ordersResponse.json()
+      
+      // Load recent invoices
+      const invoicesResponse = await fetch('/api/admin/invoices?limit=5&sort_by=created_at&sort_order=desc')
+      const invoicesResult = await invoicesResponse.json()
+      
+      // Debug logging to understand data structure
+      console.log('Quotes data:', quotesResult)
+      console.log('Orders data:', ordersResult)
+      console.log('Invoices data:', invoicesResult)
+      
       if (statsResult.success && quotesResult.success) {
         const stats = statsResult.stats
         
@@ -85,15 +132,189 @@ export default function AdminDashboardPage() {
             this_month: stats.revenue_this_month,
             growth: 8 // Mock growth percentage
           },
-          recent_quotes: quotesResult.quotes.map((q: any) => ({
-            id: q.id,
-            quote_id: q.quote_id,
-            customer_name: `${q.customer?.first_name} ${q.customer?.last_name}`,
-            status: q.status,
-            total_price: q.total_price,
-            created_at: q.created_at
-          }))
-        })
+                     recent_quotes: quotesResult.quotes.map((q: any) => {
+             // Debug log for first quote to see structure
+             if (q.id === quotesResult.quotes[0].id) {
+               console.log('First quote structure:', q)
+             }
+             
+             // Handle different possible customer data structures
+             let customerName = 'Unknown Customer'
+             if (q.customer) {
+               if (typeof q.customer === 'string') {
+                 customerName = q.customer
+               } else if (q.customer.name) {
+                 customerName = q.customer.name
+               } else if (q.customer.first_name || q.customer.last_name) {
+                 customerName = [q.customer.first_name, q.customer.last_name]
+                   .filter(Boolean)
+                   .join(' ')
+               }
+             }
+             
+             return {
+               id: q.id,
+               quote_id: q.quote_id || q.quoteId || `Q-${q.id}`,
+               customer_name: customerName,
+               status: q.status,
+               total_price: q.total_price || q.totalPrice,
+               created_at: q.created_at || q.createdAt
+             }
+           }),
+           recent_orders: ordersResult.success && ordersResult.orders.length > 0 ? ordersResult.orders.map((o: any) => {
+             // Debug log for first order to see structure
+             if (o.id === ordersResult.orders[0].id) {
+               console.log('First order structure:', o)
+             }
+             
+             // Handle different possible customer data structures
+             let customerName = 'Unknown Customer'
+             if (o.customer) {
+               if (typeof o.customer === 'string') {
+                 customerName = o.customer
+               } else if (o.customer.name) {
+                 customerName = o.customer.name
+               } else if (o.customer.first_name || o.customer.last_name) {
+                 customerName = [o.customer.first_name, o.customer.last_name]
+                   .filter(Boolean)
+                   .join(' ')
+               }
+             }
+             
+             // Handle different possible route data structures
+             let route = 'Route not specified'
+             
+             // Check for route data in the main order object
+             if (o.pickup_city || o.delivery_city) {
+               route = `${o.pickup_city || 'Unknown'} to ${o.delivery_city || 'Unknown'}`
+             } else if (o.pickupCity || o.deliveryCity) {
+               route = `${o.pickupCity || 'Unknown'} to ${o.deliveryCity || 'Unknown'}`
+             } else if (o.from || o.to) {
+               route = `${o.from || 'Unknown'} to ${o.to || 'Unknown'}`
+             } else if (o.pickupAddress || o.deliveryAddress) {
+               // Extract city from full address if available
+               const pickupCity = o.pickupAddress ? o.pickupAddress.split(',')[0] : 'Unknown'
+               const deliveryCity = o.deliveryAddress ? o.deliveryAddress.split(',')[0] : 'Unknown'
+               route = `${pickupCity} to ${deliveryCity}`
+             } else if (o.pickup_address || o.delivery_address) {
+               // Extract city from full address if available
+               const pickupCity = o.pickup_address ? o.pickup_address.split(',')[0] : 'Unknown'
+               const deliveryCity = o.delivery_address ? o.delivery_address.split(',')[0] : 'Unknown'
+               route = `${pickupCity} to ${deliveryCity}`
+             } else if (o.pickupState || o.deliveryState) {
+               // Use state/province if city not available
+               route = `${o.pickupState || 'Unknown'} to ${o.deliveryState || 'Unknown'}`
+             } else if (o.pickup_state || o.delivery_state) {
+               // Use state/province if city not available
+               route = `${o.pickup_state || 'Unknown'} to ${o.delivery_state || 'Unknown'}`
+             } else if (o.pickupZip || o.deliveryZip) {
+               // Use zip codes if available
+               route = `${o.pickupZip || 'Unknown'} to ${o.deliveryZip || 'Unknown'}`
+             } else if (o.pickup_zip || o.delivery_zip) {
+               // Use zip codes if available
+               route = `${o.pickup_zip || 'Unknown'} to ${o.delivery_zip || 'Unknown'}`
+             }
+             
+             // Check for route data in the nested quote object
+             if (route === 'Route not specified' && o.quote) {
+               if (o.quote.pickupCity || o.quote.deliveryCity) {
+                 route = `${o.quote.pickupCity || 'Unknown'} to ${o.quote.deliveryCity || 'Unknown'}`
+               } else if (o.quote.pickupState || o.quote.deliveryState) {
+                 route = `${o.quote.pickupState || 'Unknown'} to ${o.quote.deliveryState || 'Unknown'}`
+               } else if (o.quote.pickupAddress || o.quote.deliveryAddress) {
+                 // Extract city from full address if available
+                 const pickupCity = o.quote.pickupAddress ? o.quote.pickupAddress.split(',')[0] : 'Unknown'
+                 const deliveryCity = o.quote.deliveryAddress ? o.quote.deliveryAddress.split(',')[0] : 'Unknown'
+                 route = `${pickupCity} to ${deliveryCity}`
+               }
+             }
+             
+             return {
+               id: o.id,
+               order_id: o.order_id || o.orderId || `ORD-${o.id}`,
+               customer_name: customerName,
+               status: o.status,
+               total_amount: o.total_amount || o.totalAmount,
+               created_at: o.created_at || o.createdAt,
+               route: route
+             }
+           }) : [
+             // Fallback data for testing
+             {
+               id: 1,
+               order_id: 'ORD-001',
+               customer_name: 'Sample Customer',
+               status: 'pending',
+               total_amount: 1500,
+               created_at: new Date().toISOString(),
+               route: 'Toronto to Vancouver'
+             }
+           ],
+           recent_invoices: invoicesResult.success && invoicesResult.invoices.length > 0 ? invoicesResult.invoices.map((i: any) => {
+             // Handle different possible customer data structures
+             let customerName = 'Unknown Customer'
+             if (i.customer) {
+               if (typeof i.customer === 'string') {
+                 customerName = i.customer
+               } else if (i.customer.name) {
+                 customerName = i.customer.name
+               } else if (i.customer.first_name || i.customer.last_name) {
+                 customerName = [i.customer.first_name, i.customer.last_name]
+                   .join(' ')
+               }
+             }
+             
+             return {
+               id: i.id,
+               invoice_id: i.invoice_id || i.invoiceId || `INV-${i.id}`,
+               customer_name: customerName,
+               status: i.status,
+               total_amount: i.total_amount || i.totalAmount,
+               created_at: i.created_at || i.createdAt,
+               due_date: i.due_date || i.dueDate || 'N/A'
+             }
+           }) : [
+             // Fallback data for testing
+             {
+               id: 1,
+               invoice_id: 'INV-001',
+               customer_name: 'Sample Company',
+               status: 'pending',
+               total_amount: 2500,
+               created_at: new Date().toISOString(),
+                              due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+             }
+           ],
+           urgent_items: [
+             {
+               id: 1,
+               type: 'quote_overdue',
+               priority: 'HIGH',
+               title: 'Quote overdue for Premium Motors',
+               description: 'Requested 4 hours ago - BMW 3 Series',
+               action: 'Source rates',
+               action_url: '/admin/quotes?status=requested'
+             },
+             {
+               id: 2,
+               type: 'carrier_delayed',
+               priority: 'MEDIUM',
+               title: 'Carrier delayed pickup',
+               description: 'CF-2025-001238 - 2 hours behind schedule',
+               action: 'Contact carrier',
+               action_url: '/admin/orders'
+             },
+             {
+               id: 3,
+               type: 'payment_overdue',
+               priority: 'HIGH',
+               title: 'Payment overdue',
+               description: 'Metro Auto - $1,750 (5 days overdue)',
+               action: 'Follow up',
+               action_url: '/admin/invoices'
+             }
+           ]
+         })
       }
     } catch (error) {
       console.error('Failed to load dashboard data:', error)
@@ -112,6 +333,14 @@ export default function AdminDashboardPage() {
         return "bg-green-100 text-green-800"
       case "rejected":
         return "bg-red-100 text-red-800"
+      case "pending":
+        return "bg-yellow-100 text-yellow-800"
+      case "completed":
+        return "bg-green-100 text-green-800"
+      case "paid":
+        return "bg-green-100 text-green-800"
+      case "overdue":
+        return "bg-red-100 text-red-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -125,6 +354,22 @@ export default function AdminDashboardPage() {
     return new Date(dateString).toLocaleDateString()
   }
 
+  const formatTimeAgo = (dateString: string) => {
+    const now = new Date()
+    const date = new Date(dateString)
+    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60))
+    
+    if (diffInMinutes < 60) {
+      return `${diffInMinutes} minutes ago`
+    } else if (diffInMinutes < 1440) {
+      const hours = Math.floor(diffInMinutes / 60)
+      return `${hours} hour${hours > 1 ? 's' : ''} ago`
+    } else {
+      const days = Math.floor(diffInMinutes / 1440)
+      return `${days} day${days > 1 ? 's' : ''} ago`
+    }
+  }
+
   if (loading) {
     return (
       <AdminLayout>
@@ -136,9 +381,10 @@ export default function AdminDashboardPage() {
                 <div key={i} className="h-32 bg-gray-200 rounded"></div>
               ))}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="h-96 bg-gray-200 rounded"></div>
-              <div className="h-96 bg-gray-200 rounded"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-96 bg-gray-200 rounded"></div>
+              ))}
             </div>
           </div>
         </div>
@@ -234,78 +480,48 @@ export default function AdminDashboardPage() {
               </Card>
             </div>
 
-            {/* Quote Status Breakdown */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Quote Status Chart */}
+            {/* Recent Activity Cards */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Recent Orders */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Quote Status Breakdown</CardTitle>
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="text-lg font-semibold">Recent Orders</span>
+                                         <Link href="/admin/orders">
+                       <Button 
+                         variant="outline" 
+                         size="sm"
+                       >
+                         View All
+                       </Button>
+                     </Link>
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="h-3 w-3 bg-orange-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600">Requested</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm font-medium">{stats.quotes.pending}</span>
-                        <div className="w-24 bg-gray-200 rounded-full h-2">
-                          <div 
-                            className="bg-orange-500 h-2 rounded-full" 
-                            style={{ width: `${(stats.quotes.pending / stats.quotes.total) * 100}%` }}
-                          ></div>
+                    {stats.recent_orders.length > 0 ? (
+                      stats.recent_orders.map((order) => (
+                        <div key={order.id} className="flex items-start space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+                          <div className="h-8 w-8 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <Package className="h-4 w-4 text-blue-600" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-900">
+                              Order {order.order_id} assigned to carrier
+                            </p>
+                            <p className="text-xs text-gray-500">{order.route}</p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              {order.customer_name} • {formatTimeAgo(order.created_at)}
+                            </p>
+                          </div>
                         </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <Package className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                        <p className="text-sm">No recent orders</p>
                       </div>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="h-3 w-3 bg-blue-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600">Sent</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm font-medium">{stats.quotes.sent}</span>
-                        <div className="w-24 bg-gray-200 rounded-full h-2">
-                          <div 
-                            className="bg-blue-500 h-2 rounded-full" 
-                            style={{ width: `${(stats.quotes.sent / stats.quotes.total) * 100}%` }}
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="h-3 w-3 bg-green-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600">Accepted</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm font-medium">{stats.quotes.accepted}</span>
-                        <div className="w-24 bg-gray-200 rounded-full h-2">
-                          <div 
-                            className="bg-green-500 h-2 rounded-full" 
-                            style={{ width: `${(stats.quotes.accepted / stats.quotes.total) * 100}%` }}
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div className="h-3 w-3 bg-red-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600">Rejected</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm font-medium">{stats.quotes.rejected}</span>
-                        <div className="w-24 bg-gray-200 rounded-full h-2">
-                          <div 
-                            className="bg-red-500 h-2 rounded-full" 
-                            style={{ width: `${(stats.quotes.rejected / stats.quotes.total) * 100}%` }}
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -314,92 +530,189 @@ export default function AdminDashboardPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    <span>Recent Quotes</span>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => router.push('/admin/quotes')}
-                    >
-                      View All
-                    </Button>
+                    <span className="text-lg font-semibold">Recent Quotes</span>
+                                         <Link href="/admin/quotes">
+                       <Button 
+                         variant="outline" 
+                         size="sm"
+                       >
+                         View All
+                       </Button>
+                     </Link>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
-                    {stats.recent_quotes.map((quote) => (
-                      <div key={quote.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-3">
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">{quote.quote_id}</p>
-                              <p className="text-xs text-gray-500">{quote.customer_name}</p>
-                            </div>
+                    {stats.recent_quotes.length > 0 ? (
+                      stats.recent_quotes.map((quote) => (
+                        <div key={quote.id} className="flex items-start space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+                          <div className="h-8 w-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                            <CheckCircle className="h-4 w-4 text-green-600" />
                           </div>
-                        </div>
-                        
-                        <div className="flex items-center space-x-3">
-                          <div className="text-right">
-                            <p className="text-sm font-medium">
-                              {quote.total_price ? formatCurrency(quote.total_price) : 'Pending'}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-900">
+                              Quote {quote.quote_id} {quote.status === 'accepted' ? 'approved' : 'updated'}
                             </p>
-                            <p className="text-xs text-gray-500">{formatDate(quote.created_at)}</p>
+                            <p className="text-xs text-gray-500">
+                              {quote.total_price ? formatCurrency(quote.total_price) : 'Pending pricing'}
+                            </p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              {quote.customer_name} • {formatTimeAgo(quote.created_at)}
+                            </p>
                           </div>
-                          
-                          <div className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(quote.status)}`}>
-                            {quote.status}
-                          </div>
-                          
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => router.push(`/admin/quotes/${quote.id}`)}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
                         </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <FileText className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                        <p className="text-sm">No recent quotes</p>
                       </div>
-                    ))}
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Recent Invoices */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="text-lg font-semibold">Recent Invoices</span>
+                                         <Link href="/admin/invoices">
+                       <Button 
+                         variant="outline" 
+                         size="sm"
+                       >
+                         View All
+                       </Button>
+                     </Link>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {stats.recent_invoices.length > 0 ? (
+                      stats.recent_invoices.map((invoice) => (
+                        <div key={invoice.id} className="flex items-start space-x-3 p-3 border rounded-lg hover:bg-gray-50">
+                          <div className="h-8 w-8 bg-purple-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <Receipt className="h-4 w-4 text-purple-600" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-900">
+                              Invoice {invoice.invoice_id} {invoice.status === 'paid' ? 'paid' : 'created'}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {invoice.total_amount ? formatCurrency(invoice.total_amount) : 'Pending amount'}
+                            </p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              {invoice.customer_name} • {formatTimeAgo(invoice.created_at)}
+                            </p>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <Receipt className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                        <p className="text-sm">No recent invoices</p>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
             </div>
 
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Urgent Items and Quick Actions Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Urgent Items */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className="h-6 w-6 bg-orange-100 rounded-lg flex items-center justify-center">
+                        <TriangleAlert className="h-4 w-4 text-orange-600" />
+                      </div>
+                      <div>
+                        <span className="text-lg font-semibold">Urgent Items</span>
+                        <p className="text-sm text-gray-500">Items requiring immediate attention</p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      View All
+                    </Button>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {stats.urgent_items.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border">
+                        <div className="flex items-center space-x-3">
+                          <div className={`px-2 py-1 rounded-full text-xs font-medium ${
+                            item.priority === 'HIGH' ? 'bg-red-100 text-red-800' :
+                            item.priority === 'MEDIUM' ? 'bg-orange-100 text-orange-800' :
+                            'bg-yellow-100 text-yellow-800'
+                          }`}>
+                            {item.priority}
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-900">{item.title}</p>
+                            <p className="text-xs text-gray-500">{item.description}</p>
+                          </div>
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => router.push(item.action_url)}
+                        >
+                          {item.action}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+                            {/* Quick Actions */}
+              <Card className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
+                <div className="flex flex-col space-y-1.5 p-6">
+                  <h3 className="tracking-tight text-lg font-semibold">Quick Actions</h3>
+                </div>
+                <div className="p-6 pt-0 space-y-3">
                   <Button 
-                    onClick={() => router.push('/admin/quotes?status=requested')}
-                    className="flex items-center justify-center space-x-2 h-16"
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
+                    onClick={() => router.push('/admin/quotes/new')}
                   >
-                    <Clock className="h-5 w-5" />
-                    <span>Review Pending Quotes ({stats.quotes.pending})</span>
+                    <FileText className="h-4 w-4 mr-3" />
+                    Create New Quote
                   </Button>
                   
                   <Button 
-                    onClick={() => router.push('/admin/quotes')}
-                    className="flex items-center justify-center space-x-2 h-16"
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
+                    onClick={() => router.push('/admin/carriers')}
                   >
-                    <FileText className="h-5 w-5" />
-                    <span>Manage All Quotes</span>
+                    <Truck className="h-4 w-4 mr-3" />
+                    Find Carrier
                   </Button>
                   
                   <Button 
-                    onClick={() => router.push('/admin/reports')}
-                    className="flex items-center justify-center space-x-2 h-16"
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
+                    onClick={() => router.push('/admin/orders')}
                   >
-                    <TrendingUp className="h-5 w-5" />
-                    <span>View Reports</span>
+                    <Package className="h-4 w-4 mr-3" />
+                    Dispatch Order
+                  </Button>
+                  
+                  <Button 
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
+                    variant="outline"
+                    onClick={() => router.push('/admin/customers')}
+                  >
+                    <Users className="h-4 w-4 mr-3" />
+                    Contact Customer
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
+              </Card>
+            </div>
           </>
         )}
       </div>

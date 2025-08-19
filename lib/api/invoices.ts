@@ -66,7 +66,30 @@ export interface Invoice {
     last_name: string
     email: string
     company: string
+    phone?: string
+    billing_address?: {
+      street?: string
+      city?: string
+      province?: string
+      postal_code?: string
+      country?: string
+    }
   }
+  // Company/From fields
+  fromCompanyName?: string
+  fromStreetAddress?: string
+  fromCity?: string
+  fromProvince?: string
+  fromPostalCode?: string
+  fromCountry?: string
+  fromPhone?: string
+  fromEmail?: string
+  fromTaxId?: string
+  // Additional fields from API response
+  gst_rate?: number
+  gst_amount?: number
+  pst_rate?: number
+  pst_amount?: number
 }
 
 export interface InvoiceLineItem {
