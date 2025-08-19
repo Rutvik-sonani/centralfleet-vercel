@@ -28,11 +28,43 @@ import {
   ChevronsRight,
   Grid,
   LayoutList,
+  AlertTriangle,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
+
+// Helper functions for expired quote handling
+function calculateTimeLeft(validUntil: string): string {
+  const now = new Date()
+  const expiry = new Date(validUntil)
+  const diff = expiry.getTime() - now.getTime()
+  
+  if (diff <= 0) return 'Expired'
+  
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
+  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
+  
+  if (days > 0) return `${days} day${days === 1 ? '' : 's'}`
+  if (hours > 0) return `${hours} hour${hours === 1 ? '' : 's'}`
+  return 'Less than 1 hour'
+}
+
+function isUrgent(validUntil: string): boolean {
+  const now = new Date()
+  const expiry = new Date(validUntil)
+  const diff = expiry.getTime() - now.getTime()
+  const hoursLeft = diff / (1000 * 60 * 60)
+  
+  return hoursLeft <= 24 // Consider urgent if less than 24 hours left
+}
+
+function isExpired(validUntil: string): boolean {
+  const now = new Date()
+  const expiry = new Date(validUntil)
+  return expiry.getTime() <= now.getTime()
+}
 
 interface Quote {
   id: string
@@ -66,8 +98,11 @@ interface Quote {
     totalPrice: number
     validUntil: string
   }
-  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected"
+  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_expired"
   statusLabel: string
+  expiresIn?: string
+  isUrgent?: boolean
+  isExpired?: boolean
   requestDate: string
   responseDate?: string
   acceptedDate?: string
@@ -286,7 +321,8 @@ export default function QuotesPage() {
     quote_requested: 0,
     quote_sent: 0,
     quote_accepted: 0,
-    quote_rejected: 0
+    quote_rejected: 0,
+    quote_expired: 0
   })
   
   const router = useRouter()
@@ -303,7 +339,8 @@ export default function QuotesPage() {
         quote_requested: 0,
         quote_sent: 0,
         quote_accepted: 0,
-        quote_rejected: 0
+        quote_rejected: 0,
+        quote_expired: 0
       })
       return
     }
@@ -320,7 +357,23 @@ export default function QuotesPage() {
       
       console.log('Quotes API result:', result)
       
-      const transformedQuotes = result.quotes.map(transformQuoteForUI)
+      const transformedQuotes = result.quotes.map(transformQuoteForUI).map(quote => {
+        // Add expiry information
+        if (quote.pricing?.validUntil) {
+          const expiresIn = calculateTimeLeft(quote.pricing.validUntil)
+          const urgent = isUrgent(quote.pricing.validUntil)
+          const expired = isExpired(quote.pricing.validUntil)
+          
+          return {
+            ...quote,
+            expiresIn,
+            isUrgent: urgent,
+            isExpired: expired,
+            status: expired ? "quote_expired" as const : quote.status
+          }
+        }
+        return quote
+      })
       setQuotes(transformedQuotes)
       setTotalQuotes(result.total)
       
@@ -338,7 +391,8 @@ export default function QuotesPage() {
         quote_requested: sampleQuotes.filter(q => q.status === "quote_requested").length,
         quote_sent: sampleQuotes.filter(q => q.status === "quote_sent").length,
         quote_accepted: sampleQuotes.filter(q => q.status === "quote_accepted").length,
-        quote_rejected: sampleQuotes.filter(q => q.status === "quote_rejected").length
+        quote_rejected: sampleQuotes.filter(q => q.status === "quote_rejected").length,
+        quote_expired: sampleQuotes.filter(q => q.status === "quote_expired").length
       })
     } finally {
       setLoading(false)
@@ -359,7 +413,23 @@ export default function QuotesPage() {
       const allQuotes = allResult.quotes || []
       
       // Transform quotes to UI format first, then count by UI status
-      const transformedQuotes = allQuotes.map(transformQuoteForUI)
+      const transformedQuotes = allQuotes.map(transformQuoteForUI).map(quote => {
+        // Add expiry information
+        if (quote.pricing?.validUntil) {
+          const expiresIn = calculateTimeLeft(quote.pricing.validUntil)
+          const urgent = isUrgent(quote.pricing.validUntil)
+          const expired = isExpired(quote.pricing.validUntil)
+          
+          return {
+            ...quote,
+            expiresIn,
+            isUrgent: urgent,
+            isExpired: expired,
+            status: expired ? "quote_expired" as const : quote.status
+          }
+        }
+        return quote
+      })
       
       // Calculate counts from the transformed quote data (same format as displayed)
       const counts = {
@@ -367,7 +437,8 @@ export default function QuotesPage() {
         quote_requested: transformedQuotes.filter(q => q.status === 'quote_requested').length,
         quote_sent: transformedQuotes.filter(q => q.status === 'quote_sent').length,
         quote_accepted: transformedQuotes.filter(q => q.status === 'quote_accepted').length,
-        quote_rejected: transformedQuotes.filter(q => q.status === 'quote_rejected').length
+        quote_rejected: transformedQuotes.filter(q => q.status === 'quote_rejected').length,
+        quote_expired: transformedQuotes.filter(q => q.status === 'quote_expired').length
       }
       
       console.log('Calculated status counts:', counts)
@@ -383,7 +454,8 @@ export default function QuotesPage() {
         quote_requested: 0,
         quote_sent: 0,
         quote_accepted: 0,
-        quote_rejected: 0
+        quote_rejected: 0,
+        quote_expired: 0
       })
     }
   }, [user?.id])
@@ -465,7 +537,8 @@ export default function QuotesPage() {
       'quote_requested': 'requested',
       'quote_sent': 'sent',
       'quote_accepted': 'accepted',
-      'quote_rejected': 'rejected'
+      'quote_rejected': 'rejected',
+      'quote_expired': 'sent' // Expired quotes are still 'sent' in backend, we handle expiry in frontend
     }
     return mapping[uiStatus] || uiStatus
   }
@@ -476,7 +549,8 @@ export default function QuotesPage() {
       'quote_requested': 'Awaiting',
       'quote_sent': 'Ready',
       'quote_accepted': 'Accepted',
-      'quote_rejected': 'Rejected'
+      'quote_rejected': 'Rejected',
+      'quote_expired': 'Expired'
     }
     return mapping[uiStatus] || uiStatus
   }
@@ -491,12 +565,18 @@ export default function QuotesPage() {
         return "bg-green-100 text-green-800"
       case "quote_rejected":
         return "bg-red-100 text-red-800"
+      case "quote_expired":
+        return "bg-gray-100 text-gray-600"
       default:
         return "bg-gray-100 text-gray-800"
     }
   }
 
-  const getCustomStatusLabel = (status: string, hasQuote: boolean) => {
+  const getCustomStatusLabel = (status: string, hasQuote: boolean, isExpired?: boolean) => {
+    if (isExpired) {
+      return "Expired"
+    }
+    
     if (status === "quote_requested" || (status === "quote_sent" && !hasQuote)) {
       return "Requested"
     }
@@ -508,6 +588,8 @@ export default function QuotesPage() {
         return "Accepted"
       case "quote_rejected":
         return "Rejected"
+      case "quote_expired":
+        return "Expired"
       default:
         return "Requested"
     }
@@ -619,6 +701,12 @@ export default function QuotesPage() {
                   label: "Rejected",
                   count: statusCounts.quote_rejected,
                   icon: X,
+                },
+                {
+                  key: "quote_expired",
+                  label: "Expired",
+                  count: statusCounts.quote_expired,
+                  icon: AlertTriangle,
                 },
               ].map((tab) => {
                 const Icon = tab.icon
@@ -857,7 +945,7 @@ export default function QuotesPage() {
                           <Badge
                             className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
                           >
-                            {getCustomStatusLabel(quote.status, !!quote.pricing)}
+                            {getCustomStatusLabel(quote.status, !!quote.pricing, quote.isExpired)}
                           </Badge>
                         </Link>
                       </td>
@@ -883,9 +971,19 @@ export default function QuotesPage() {
                         >
                           <div className="text-sm text-gray-900 leading-tight">
                             {quote.pricing ? (
-                              <p className="text-sm font-medium text-gray-900 leading-tight">
-                                ${quote.pricing.totalPrice.toLocaleString()}
-                              </p>
+                              <>
+                                <p className="text-sm font-medium text-gray-900 leading-tight">
+                                  ${quote.pricing.totalPrice.toLocaleString()}
+                                </p>
+                                {quote.expiresIn && quote.status === "quote_sent" && (
+                                  <p className={`text-xs leading-tight ${
+                                    quote.isExpired ? 'text-red-600' : 
+                                    quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                  }`}>
+                                    {quote.expiresIn}
+                                  </p>
+                                )}
+                              </>
                             ) : (
                               <span className="text-gray-400 italic">Pending</span>
                             )}
@@ -945,7 +1043,7 @@ export default function QuotesPage() {
                               </Link>
                             </div>
                             <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(quote.status)} text-xs px-2 py-1`}>
-                              {getCustomStatusLabel(quote.status, !!quote.pricing)}
+                              {getCustomStatusLabel(quote.status, !!quote.pricing, quote.isExpired)}
                             </div>
                           </div>
 
@@ -995,6 +1093,14 @@ export default function QuotesPage() {
                               <p className="text-sm font-medium">
                                 {quote.pricing ? `$${quote.pricing.totalPrice.toLocaleString()}` : "Pending"}
                               </p>
+                              {quote.expiresIn && quote.status === "quote_sent" && (
+                                <p className={`text-xs ${
+                                  quote.isExpired ? 'text-red-600' : 
+                                  quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                }`}>
+                                  {quote.expiresIn}
+                                </p>
+                              )}
                             </div>
                             <div>
                               <p className="text-xs text-gray-500">Vehicles</p>
