@@ -5,6 +5,15 @@ import jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
 
+// Environment validation
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required for authentication');
+}
+
+const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || undefined;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
 export interface User {
   id: string;
   email: string;
@@ -26,7 +35,7 @@ export async function getAuth() {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default-secret') as { userId: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
     const userId = parseInt(decoded.userId, 10);
 
     let user = null;

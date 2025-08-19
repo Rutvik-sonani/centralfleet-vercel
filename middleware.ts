@@ -1,28 +1,62 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import jwt from 'jsonwebtoken'
+
+// Environment validation
+const JWT_SECRET = process.env.JWT_SECRET;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required in middleware');
+}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const timestamp = new Date().toISOString();
+  
+  // Security headers for all requests
+  const response = NextResponse.next();
+  
+  // Add security headers
+  if (IS_PRODUCTION) {
+    response.headers.set('X-Frame-Options', 'DENY');
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    response.headers.set('X-XSS-Protection', '1; mode=block');
+  }
   
   // Check if the route is an admin route
   if (pathname.startsWith('/admin')) {
     // Get the auth token from cookies
-    const authToken = request.cookies.get('auth-token')
+    const authToken = request.cookies.get('auth-token');
     
     // If no authentication token, redirect to login
-    if (!authToken) {
-      console.log('Middleware: No auth token found, redirecting to login')
-      return NextResponse.redirect(new URL('/login', request.url))
+    if (!authToken || !authToken.value) {
+      console.log(`Middleware: No auth token found for ${pathname} at ${timestamp}, redirecting to login`);
+      return NextResponse.redirect(new URL('/login', request.url));
     }
     
-    // For admin routes, we'll let the client-side component handle role checking
-    // This middleware just ensures the user is authenticated
-    console.log('Middleware: User authenticated, allowing access to admin route')
-    return NextResponse.next()
+    // Validate JWT token structure (basic check)
+    try {
+      const decoded = jwt.verify(authToken.value, JWT_SECRET) as { userId: string };
+      if (!decoded.userId) {
+        console.warn(`Middleware: Invalid token structure for ${pathname} at ${timestamp}`);
+        return NextResponse.redirect(new URL('/login', request.url));
+      }
+      
+      console.log(`Middleware: Valid authentication for admin route ${pathname} at ${timestamp}`);
+      return response;
+    } catch (error) {
+      console.error(`Middleware: Token validation failed for ${pathname}:`, {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        timestamp
+      });
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
   }
   
-  // For non-admin routes, continue normally
-  return NextResponse.next()
+  // For non-admin routes, continue with security headers
+  return response;
 }
 
 export const config = {

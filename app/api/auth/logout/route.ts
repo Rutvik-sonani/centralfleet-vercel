@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+// Environment configuration
+const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || undefined;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
 export async function POST(request: NextRequest) {
   try {
     const response = NextResponse.json({
@@ -7,13 +11,19 @@ export async function POST(request: NextRequest) {
       message: 'Logged out successfully'
     })
 
-    // Clear the auth token cookie
-    response.cookies.set('auth-token', '', {
+    // Clear authentication cookie with same configuration as login
+    const cookieOptions = {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 0 // This will expire the cookie immediately
-    })
+      secure: IS_PRODUCTION,
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 0, // This will expire the cookie immediately
+      ...(COOKIE_DOMAIN && { domain: COOKIE_DOMAIN })
+    };
+    
+    response.cookies.set('auth-token', '', cookieOptions);
+    
+    console.log(`User logged out successfully at ${new Date().toISOString()}`)
 
     return response
   } catch (error) {

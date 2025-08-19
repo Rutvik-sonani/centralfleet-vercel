@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticateUser } from '@/lib/auth'
 import jwt from 'jsonwebtoken'
 
+// Environment validation
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is required for authentication');
+}
+
+const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || undefined;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
 export async function POST(request: NextRequest) {
   try {
     const { email, password } = await request.json()
@@ -31,10 +40,10 @@ export async function POST(request: NextRequest) {
       role: user.role
     }
 
-    // Generate proper JWT token
+    // Generate JWT token with proper secret
     const token = jwt.sign(
       { userId: user.id },
-      process.env.JWT_SECRET || 'default-secret',
+      JWT_SECRET,
       { expiresIn: '7d' }
     )
 
@@ -45,12 +54,20 @@ export async function POST(request: NextRequest) {
       token
     })
 
-    response.cookies.set('auth-token', token, {
+    // Set secure HTTP-only cookie with proper configuration
+    const cookieOptions = {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 // 7 days
-    })
+      secure: IS_PRODUCTION, // Always secure in production (HTTPS required)
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 7 * 24 * 60 * 60, // 7 days
+      ...(COOKIE_DOMAIN && { domain: COOKIE_DOMAIN })
+    };
+    
+    response.cookies.set('auth-token', token, cookieOptions);
+    
+    // Log successful authentication (without sensitive data)
+    console.log(`Authentication successful for user: ${user.email} at ${new Date().toISOString()}`)
 
     return response
   } catch (error) {

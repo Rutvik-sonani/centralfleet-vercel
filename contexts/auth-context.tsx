@@ -42,31 +42,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Check for existing session on mount
   useEffect(() => {
     const checkAuth = async () => {
-      console.log('AuthContext: Starting auth check...')
+      console.log('AuthContext: Starting auth check at:', new Date().toISOString())
       try {
         // First, try to validate session with server (this checks HTTP-only cookies)
         try {
           console.log('AuthContext: Checking server session...')
           const response = await fetch('/api/profile/me', {
             method: 'GET',
-            credentials: 'include',
+            credentials: 'include', // Include HTTP-only cookies
+            headers: {
+              'Cache-Control': 'no-cache'
+            }
           })
 
           if (response.ok) {
             const data = await response.json()
             if (data.success && data.user) {
               // Server session is valid, use fresh data
-              console.log('AuthContext: Server session valid, user authenticated:', data.user.email)
+              console.log('AuthContext: Server session valid, user authenticated:', {
+                email: data.user.email,
+                role: data.user.role,
+                timestamp: new Date().toISOString()
+              })
               setUser(data.user)
               localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
               setIsLoading(false)
               return
+            } else {
+              console.warn('AuthContext: Server response missing user data:', data)
             }
           } else {
-            console.log('AuthContext: Server session check failed with status:', response.status)
+            console.warn('AuthContext: Server session check failed:', {
+              status: response.status,
+              statusText: response.statusText,
+              url: response.url
+            })
           }
         } catch (serverError) {
-          console.log("AuthContext: Server session check failed:", serverError)
+          console.error("AuthContext: Server session check failed:", {
+            error: serverError instanceof Error ? serverError.message : 'Unknown error',
+            timestamp: new Date().toISOString()
+          })
         }
 
         // If server session failed, check localStorage for fallback
@@ -75,20 +91,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (storedUser && storedToken) {
           console.log("AuthContext: Using stored user data as fallback")
-          const userData = JSON.parse(storedUser)
-          setUser(userData)
+          try {
+            const userData = JSON.parse(storedUser)
+            setUser(userData)
+            console.log('AuthContext: Fallback authentication successful for:', userData.email)
+          } catch (parseError) {
+            console.error('AuthContext: Failed to parse stored user data:', parseError)
+            localStorage.removeItem("central-fleet-user")
+            localStorage.removeItem("central-fleet-token")
+            setUser(null)
+          }
         } else {
           console.log("AuthContext: No valid session found, user not authenticated")
           setUser(null)
         }
       } catch (error) {
-        console.error("AuthContext: Auth check failed:", error)
+        console.error("AuthContext: Auth check failed:", {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          timestamp: new Date().toISOString()
+        })
         // Clear invalid data
         localStorage.removeItem("central-fleet-user")
         localStorage.removeItem("central-fleet-token")
         setUser(null)
       } finally {
-        console.log('AuthContext: Auth check complete, setting loading to false')
+        console.log('AuthContext: Auth check complete at:', new Date().toISOString())
         setIsLoading(false)
       }
     }
@@ -98,35 +126,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      console.log('AuthContext: Starting login for:', email)
+      console.log('AuthContext: Starting login for:', email, 'at:', new Date().toISOString())
       setIsLoading(true)
 
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Cache-Control': 'no-cache'
         },
-        credentials: 'include', // Important for cookies
+        credentials: 'include', // Critical for HTTP-only cookies
         body: JSON.stringify({ email, password }),
       })
 
       const data = await response.json()
 
       if (response.ok && data.success) {
-        console.log('AuthContext: Login successful for user:', data.user.email)
+        console.log('AuthContext: Login successful:', {
+          email: data.user.email,
+          role: data.user.role,
+          timestamp: new Date().toISOString(),
+          hasToken: !!data.token
+        })
         // Store user and token
         localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
-        localStorage.setItem("central-fleet-token", data.token)
+        if (data.token) {
+          localStorage.setItem("central-fleet-token", data.token)
+        }
 
         setUser(data.user)
         return { success: true }
       } else {
-        console.log('AuthContext: Login failed:', data.error)
-        return { success: false, error: data.error || "Login failed" }
+        const errorMessage = data.error || "Login failed"
+        console.error('AuthContext: Login failed:', {
+          status: response.status,
+          error: errorMessage,
+          timestamp: new Date().toISOString()
+        })
+        return { success: false, error: errorMessage }
       }
     } catch (error) {
-      console.error('AuthContext: Login error:', error)
-      return { success: false, error: "Login failed. Please try again." }
+      console.error('AuthContext: Login error:', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        timestamp: new Date().toISOString()
+      })
+      return { success: false, error: "Network error. Please check your connection and try again." }
     } finally {
       setIsLoading(false)
     }
