@@ -90,6 +90,23 @@ export interface Invoice {
   gst_amount?: number
   pst_rate?: number
   pst_amount?: number
+  // User data from API response
+  user?: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+    phone: string
+    company: string
+    billingAddress?: {
+      fullName: string
+      address: string
+      city: string
+      province: string
+      postalCode: string
+      country: string
+    }
+  }
 }
 
 export interface InvoiceLineItem {

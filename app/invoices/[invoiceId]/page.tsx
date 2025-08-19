@@ -140,8 +140,8 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
     ],
     customer: {
       name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 'N/A',
-      email: apiInvoice.customer?.email || 'N/A',
-      phone: apiInvoice.customer?.phone || 'N/A',
+      email: apiInvoice.user?.email || apiInvoice.customer?.email || 'N/A',
+      phone: apiInvoice.user?.phone || apiInvoice.customer?.phone || 'N/A',
       company: apiInvoice.customer?.company || 'N/A',
       billingAddress: userBillingAddress ? {
         street: userBillingAddress.address || 'N/A',
@@ -247,6 +247,7 @@ export default function InvoiceDetailsPage() {
           setUserBillingAddress(null)
         }
       } else {
+        console.warn('Profile API returned error status:', response.status)
         setUserBillingAddress(null)
       }
     } catch (err) {
@@ -315,7 +316,10 @@ export default function InvoiceDetailsPage() {
             province: userBillingAddress.province || 'N/A',
             postalCode: userBillingAddress.postalCode || 'N/A',
             country: userBillingAddress.country || 'Canada',
-          }
+          },
+          // Use user's phone and email from the invoice data
+          phone: invoice.customer.phone,
+          email: invoice.customer.email
         }
       } : invoice
       
@@ -570,22 +574,24 @@ export default function InvoiceDetailsPage() {
                           <Button 
                             onClick={handleAddBillingAddress}
                             size="sm" 
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
                           >
-                            <Plus className="h-4 w-4 mr-2" />
+                            <Plus className="h-3 w-3 mr-1" />
                             Add Billing Address
                           </Button>
                         </div>
                       )}
                       
+                      {/* Contact Information - Using phone/email from invoice data */}
                       <div className="text-sm text-gray-600 mt-3">
                         <div className="flex items-center">
                           <Phone className="h-4 w-4 mr-2" />
-                          {invoice.customer.phone}
+                          {invoice.customer.phone !== 'N/A' ? invoice.customer.phone : 'Phone not available'}
                         </div>
                         <div className="flex items-center mt-1">
                           <Mail className="h-4 w-4 mr-2" />
-                          {invoice.customer.email}
+                          {invoice.customer.email !== 'N/A' ? invoice.customer.email : 'Email not available'}
                         </div>
                       </div>
                     </div>
