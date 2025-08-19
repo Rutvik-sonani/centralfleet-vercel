@@ -22,6 +22,7 @@ import {
   MessageCircle,
   Eye,
   Loader2,
+  Plus,
 } from "lucide-react"
 import { getInvoiceById, Invoice as ApiInvoice } from "@/lib/api/invoices"
 import StripePayment from "@/components/payments/stripe-payment"
@@ -89,7 +90,7 @@ interface DisplayInvoice {
 }
 
 // Helper function to transform API data to display format
-const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
+const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?: any): DisplayInvoice => {
   const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
     ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
     : 'Vehicle Info N/A'
@@ -117,7 +118,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
     tax: apiInvoice.tax_amount,
     taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0),
     order: {
-      id: apiInvoice.order?.order_id || 'N/A',
+      id: apiInvoice.order?.orderId || 'N/A',
       status: apiInvoice.order?.status || 'N/A',
       vehicle: vehicleInfo,
       route: route,
@@ -142,7 +143,13 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice): DisplayInvoice => {
       email: apiInvoice.customer?.email || 'N/A',
       phone: apiInvoice.customer?.phone || 'N/A',
       company: apiInvoice.customer?.company || 'N/A',
-      billingAddress: {
+      billingAddress: userBillingAddress ? {
+        street: userBillingAddress.address || 'N/A',
+        city: userBillingAddress.city || 'N/A',
+        province: userBillingAddress.province || 'N/A',
+        postalCode: userBillingAddress.postalCode || 'N/A',
+        country: userBillingAddress.country || 'Canada',
+      } : {
         street: apiInvoice.customer?.billing_address?.street || 'N/A',
         city: apiInvoice.customer?.billing_address?.city || 'N/A',
         province: apiInvoice.customer?.billing_address?.province || 'N/A',
@@ -216,11 +223,39 @@ export default function InvoiceDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+  const [userBillingAddress, setUserBillingAddress] = useState<any>(null)
+  const [isLoadingBillingAddress, setIsLoadingBillingAddress] = useState(false)
 
   // Debug effect to track modal state
   useEffect(() => {
     console.log('Payment modal state changed to:', isPaymentModalOpen)
   }, [isPaymentModalOpen])
+
+  // Fetch user's billing address
+  const fetchUserBillingAddress = async () => {
+    try {
+      setIsLoadingBillingAddress(true)
+      const response = await fetch('/api/profile/me', {
+        credentials: 'include'
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.user && data.user.billingAddress) {
+          setUserBillingAddress(data.user.billingAddress)
+        } else {
+          setUserBillingAddress(null)
+        }
+      } else {
+        setUserBillingAddress(null)
+      }
+    } catch (err) {
+      console.error('Error fetching user billing address:', err)
+      setUserBillingAddress(null)
+    } finally {
+      setIsLoadingBillingAddress(false)
+    }
+  }
 
   useEffect(() => {
     const fetchInvoice = async () => {
@@ -231,7 +266,7 @@ export default function InvoiceDetailsPage() {
         const apiInvoice = await getInvoiceById(invoiceId)
         console.log('Raw Invoice API Response:', apiInvoice)
         if (apiInvoice) {
-          const displayInvoice = transformInvoiceForDisplay(apiInvoice)
+          const displayInvoice = transformInvoiceForDisplay(apiInvoice, userBillingAddress)
           setInvoice(displayInvoice)
         } else {
           setInvoice(null)
@@ -246,7 +281,16 @@ export default function InvoiceDetailsPage() {
     }
 
     fetchInvoice()
+    fetchUserBillingAddress()
   }, [invoiceId])
+
+  // Refetch invoice when billing address changes to update the display
+  useEffect(() => {
+    if (userBillingAddress && invoice) {
+      const updatedInvoice = transformInvoiceForDisplay(invoice as any, userBillingAddress)
+      setInvoice(updatedInvoice)
+    }
+  }, [userBillingAddress])
 
   const handleBack = () => {
     router.push("/invoices")
@@ -260,7 +304,22 @@ export default function InvoiceDetailsPage() {
 
   const handleDownloadPDF = () => {
     if (invoice) {
-      generateInvoicePDF(invoice)
+      // Create a new invoice object with updated billing address if user has one
+      const pdfInvoice = userBillingAddress ? {
+        ...invoice,
+        customer: {
+          ...invoice.customer,
+          billingAddress: {
+            street: userBillingAddress.address || 'N/A',
+            city: userBillingAddress.city || 'N/A',
+            province: userBillingAddress.province || 'N/A',
+            postalCode: userBillingAddress.postalCode || 'N/A',
+            country: userBillingAddress.country || 'Canada',
+          }
+        }
+      } : invoice
+      
+      generateInvoicePDF(pdfInvoice)
     }
   }
 
@@ -303,6 +362,10 @@ export default function InvoiceDetailsPage() {
 
   const handlePaymentCancel = () => {
     setIsPaymentModalOpen(false)
+  }
+
+  const handleAddBillingAddress = () => {
+    router.push('/profile?section=billing')
   }
 
   if (isLoading) {
@@ -461,14 +524,60 @@ export default function InvoiceDetailsPage() {
                     <div className="space-y-2">
                       <p className="font-medium text-gray-900">{invoice.customer.company}</p>
                       <p className="text-gray-700">{invoice.customer.name}</p>
-                      <div className="text-sm text-gray-600">
-                        <p>{invoice.customer.billingAddress.street}</p>
-                        <p>
-                          {invoice.customer.billingAddress.city}, {invoice.customer.billingAddress.province}{" "}
-                          {invoice.customer.billingAddress.postalCode}
-                        </p>
-                        <p>{invoice.customer.billingAddress.country}</p>
-                      </div>
+                      
+                      {/* Billing Address Section */}
+                      {isLoadingBillingAddress ? (
+                        <div className="text-sm text-gray-500">
+                          <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
+                          Loading billing address...
+                        </div>
+                      ) : userBillingAddress ? (
+                        <div className="space-y-2">
+                          <div className="text-sm text-gray-600">
+                            <p>{userBillingAddress.address}</p>
+                            <p>
+                              {userBillingAddress.city}, {userBillingAddress.province}{" "}
+                              {userBillingAddress.postalCode}
+                            </p>
+                            <p>{userBillingAddress.country}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button 
+                              onClick={handleAddBillingAddress}
+                              size="sm" 
+                              variant="outline"
+                            >
+                              <MapPin className="h-4 w-4 mr-2" />
+                              Edit Address
+                            </Button>
+                            <Button 
+                              onClick={fetchUserBillingAddress}
+                              size="sm" 
+                              variant="outline"
+                              disabled={isLoadingBillingAddress}
+                            >
+                              <Loader2 className={`h-4 w-4 mr-2 ${isLoadingBillingAddress ? 'animate-spin' : ''}`} />
+                              Refresh
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="text-sm text-gray-500">
+                            <p>No billing address found</p>
+                            <p className="text-xs">Please add a billing address to your profile</p>
+                          </div>
+                          <Button 
+                            onClick={handleAddBillingAddress}
+                            size="sm" 
+                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Billing Address
+                          </Button>
+                        </div>
+                      )}
+                      
                       <div className="text-sm text-gray-600 mt-3">
                         <div className="flex items-center">
                           <Phone className="h-4 w-4 mr-2" />
