@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
 import { defaultNotificationPreferences } from '@/lib/types/notification-preferences'
 
@@ -19,16 +19,25 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Get user addresses using raw SQL
-    const addressResult = await pool.query(
-      `SELECT id, name, address, is_main as "isMain", is_personal as "isPersonal", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails" 
-       FROM addresses 
-       WHERE user_id = $1 
-       ORDER BY is_main DESC, is_personal DESC, created_at ASC`,
-      [user.id]
-    )
-
-    const addresses = addressResult.rows
+    // Get user addresses using Prisma
+    const addresses = await prisma.address.findMany({
+      where: { userId: parseInt(user.id) },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        isMain: true,
+        isPersonal: true,
+        contactPerson: true,
+        contactPhone: true,
+        placeDetails: true
+      },
+      orderBy: [
+        { isMain: 'desc' },
+        { isPersonal: 'desc' },
+        { createdAt: 'asc' }
+      ]
+    })
 
     console.log('Profile API: User found successfully with', addresses.length, 'addresses')
     return NextResponse.json({

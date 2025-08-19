@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import pool from '@/lib/db'
+import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -19,14 +19,22 @@ export async function GET(request: NextRequest) {
     }
 
     // Get all addresses for the user
-    const result = await pool.query(
-      `SELECT id, name, address, is_main as "isMain", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails"
-       FROM addresses 
-       WHERE user_id = $1 
-       ORDER BY is_main DESC, created_at ASC`,
-      [user.id]
-    )
-    const addresses = result.rows
+    const addresses = await prisma.address.findMany({
+      where: { userId: parseInt(user.id) },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        isMain: true,
+        contactPerson: true,
+        contactPhone: true,
+        placeDetails: true
+      },
+      orderBy: [
+        { isMain: 'desc' },
+        { createdAt: 'asc' }
+      ]
+    })
 
     console.log('Address API: Found addresses:', addresses.length)
     return NextResponse.json({
@@ -71,38 +79,43 @@ export async function POST(request: NextRequest) {
 
     // If setting as main address, unset other main addresses first
     if (isMain) {
-      await pool.query(
-        'UPDATE addresses SET is_main = false WHERE user_id = $1 AND is_main = true',
-        [user.id]
-      )
+      await prisma.address.updateMany({
+        where: {
+          userId: parseInt(user.id),
+          isMain: true
+        },
+        data: { isMain: false }
+      })
     }
 
     // Check if this is the user's first address, make it main automatically
-    const countResult = await pool.query(
-      'SELECT COUNT(*) as count FROM addresses WHERE user_id = $1',
-      [user.id]
-    )
-    const existingCount = parseInt(countResult.rows[0].count)
+    const existingCount = await prisma.address.count({
+      where: { userId: parseInt(user.id) }
+    })
     
     const shouldBeMain = isMain || existingCount === 0
 
     // Create the new address
-    const result = await pool.query(
-      `INSERT INTO addresses (id, user_id, name, address, is_main, contact_person, contact_phone, place_details, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
-       RETURNING id, name, address, is_main as "isMain", contact_person as "contactPerson", contact_phone as "contactPhone", place_details as "placeDetails"`,
-      [
-        'addr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9),
-        user.id,
+    const newAddress = await prisma.address.create({
+      data: {
+        userId: parseInt(user.id),
         name,
         address,
-        shouldBeMain,
-        contactPerson || null,
-        contactPhone || null,
-        placeDetails ? JSON.stringify(placeDetails) : null
-      ]
-    )
-    const newAddress = result.rows[0]
+        isMain: shouldBeMain,
+        contactPerson: contactPerson || null,
+        contactPhone: contactPhone || null,
+        placeDetails: placeDetails || null
+      },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        isMain: true,
+        contactPerson: true,
+        contactPhone: true,
+        placeDetails: true
+      }
+    })
 
     console.log('Address API: Address created successfully:', newAddress.id)
     return NextResponse.json({
