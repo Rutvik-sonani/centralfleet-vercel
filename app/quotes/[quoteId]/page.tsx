@@ -865,7 +865,7 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex items-center text-sm text-gray-500">
                       <FileText className="h-4 w-4 mr-2" />
-                      Notes: {quote.pickupInstructions || "No notes"  }
+                      Notes: {quote.route.pickup.notes}
                     </div>
                   </div>
                 </div>
@@ -886,7 +886,7 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex items-center text-sm text-gray-500">
                       <FileText className="h-4 w-4 mr-2" />
-                      Notes: {quote.deliveryInstructions || "No notes"}
+                      Notes: {quote.route.delivery.notes}
                     </div>
                   </div>
                 </div>

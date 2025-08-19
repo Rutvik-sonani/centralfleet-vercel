@@ -358,15 +358,6 @@ export default function CarriersPage() {
         setIsLoading(true)
         
         // Check if API URL is configured
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL
-        if (!apiUrl) {
-          console.warn('NEXT_PUBLIC_API_URL not configured, using mock data')
-          // Calculate active loads for mock data
-          const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
-          setCarriers(carriersWithActiveLoads)
-          setIsUsingMockData(true)
-          return
-        }
         
         // Import API client dynamically to avoid SSR issues
         const { CarrierAPI } = await import('@/lib/api/carriers')

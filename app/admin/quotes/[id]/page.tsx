@@ -23,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
 import RouteMap from "@/components/ui/route-map"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
+import EditableField from "@/components/admin/editable-field"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -1112,6 +1113,77 @@ export default function AdminQuoteDetailsPage() {
     }
 
     setShowEditQuoteModal(false)
+  }
+
+  // Handlers for editing instructions
+  const handleSavePickupInstructions = async (newValue: string): Promise<boolean> => {
+    if (!quote?.id) return false
+
+    try {
+      const response = await fetch(`/api/quotes/${quote.id}/instructions`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ pickup_instructions: newValue })
+      })
+
+      const data = await response.json()
+      
+      if (data.success) {
+        // Update local quote state
+        setQuote(prev => prev ? {
+          ...prev,
+          route: {
+            ...prev.route,
+            pickup: {
+              ...prev.route.pickup,
+              notes: newValue || 'No notes'
+            }
+          }
+        } : null)
+        return true
+      }
+      return false
+    } catch (error) {
+      console.error('Error saving pickup instructions:', error)
+      return false
+    }
+  }
+
+  const handleSaveDeliveryInstructions = async (newValue: string): Promise<boolean> => {
+    if (!quote?.id) return false
+
+    try {
+      const response = await fetch(`/api/quotes/${quote.id}/instructions`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ delivery_instructions: newValue })
+      })
+
+      const data = await response.json()
+      
+      if (data.success) {
+        // Update local quote state
+        setQuote(prev => prev ? {
+          ...prev,
+          route: {
+            ...prev.route,
+            delivery: {
+              ...prev.route.delivery,
+              notes: newValue || 'No notes'
+            }
+          }
+        } : null)
+        return true
+      }
+      return false
+    } catch (error) {
+      console.error('Error saving delivery instructions:', error)
+      return false
+    }
   }
 
   const handleCreateQuoteResponse = (requestId: string) => {
@@ -3404,10 +3476,16 @@ export default function AdminQuoteDetailsPage() {
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
                             </div>
-                                                         <div className="flex items-center text-sm text-gray-500">
-                               <FileText className="h-4 w-4 mr-2" />
-                               Notes: {quote?.route?.pickup?.notes || "No notes"}
-                             </div>
+                            <div className="flex items-center text-sm text-gray-500">
+                              <FileText className="h-4 w-4 mr-2" />
+                              <EditableField
+                                value={quote?.route?.pickup?.notes}
+                                onSave={handleSavePickupInstructions}
+                                placeholder="Add pickup notes..."
+                                displayPrefix=""
+                                multiline={true}
+                              />
+                            </div>
                           </div>
                         </>
                       )}
@@ -3456,10 +3534,16 @@ export default function AdminQuoteDetailsPage() {
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}
                             </div>
-                                                         <div className="flex items-center text-sm text-gray-500">
-                               <FileText className="h-4 w-4 mr-2" />
-                               Notes: {quote?.route?.delivery?.notes || "No notes"}
-                             </div>
+                            <div className="flex items-center text-sm text-gray-500">
+                              <FileText className="h-4 w-4 mr-2" />
+                              <EditableField
+                                value={quote?.route?.delivery?.notes}
+                                onSave={handleSaveDeliveryInstructions}
+                                placeholder="Add delivery notes..."
+                                displayPrefix=""
+                                multiline={true}
+                              />
+                            </div>
                           </div>
                         </>
                       )}
