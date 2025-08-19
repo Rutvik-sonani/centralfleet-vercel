@@ -71,7 +71,7 @@ export default function GoogleMapsAutocompleteWithSaved({
           type="button"
           variant="ghost"
           size="sm"
-          className="absolute right-1 top-1/2 transform -translate-y-1/2 h-8 w-8 p-0 hover:bg-gray-100 mt-0.5"
+          className="absolute right-1 top-1/2 transform -translate-y-1/3 h-8 w-8 p-0 hover:bg-gray-100 mt-2"
           onClick={() => setIsModalOpen(true)}
           disabled={disabled}
           title="Select from saved addresses"
