@@ -97,7 +97,7 @@ export default function GoogleMapsAutocomplete({
         google.maps.event.clearInstanceListeners(autocompleteRef.current)
       }
     }
-  }, [onChange])
+  }, []) // Removed onChange dependency to prevent re-initialization
 
   // Handle manual input changes (for typing)
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
