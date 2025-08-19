@@ -121,12 +121,14 @@ interface Quote {
       date: string
       contact: string
       phone: string
+      notes: string
     }
     delivery: {
       address: string
       date: string
       contact: string
       phone: string
+      notes: string
     }
   }
   vehicles: Array<{
@@ -161,6 +163,7 @@ interface Quote {
   assignedVA: string
   priority: "low" | "medium" | "high" | "urgent"
   specialRequirements?: string[]
+  specialInstructions?: string
 }
 
 // Enhanced interfaces for carrier management
@@ -2093,13 +2096,15 @@ export default function AdminQuoteDetailsPage() {
             address: apiQuote.pickup_address || 'No address provided',
             date: formatDate(apiQuote.pickup_date) || 'TBD',
             contact: apiQuote.pickup_contact_name || 'No contact',
-            phone: apiQuote.pickup_contact_phone || 'No phone'
+            phone: apiQuote.pickup_contact_phone || 'No phone',
+            notes: apiQuote.pickup_instructions || 'No notes'
           },
           delivery: {
             address: apiQuote.delivery_address || 'No address provided',
             date: formatDate(apiQuote.delivery_date) || 'TBD',
             contact: apiQuote.delivery_contact_name || 'No contact',
-            phone: apiQuote.delivery_contact_phone || 'No phone'
+            phone: apiQuote.delivery_contact_phone || 'No phone',
+            notes: apiQuote.delivery_instructions || 'No notes'
           }
         },
         vehicles: transformVehicles(apiQuote.vehicles) || [],
@@ -2120,7 +2125,8 @@ export default function AdminQuoteDetailsPage() {
         rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
         rejectionReason: apiQuote.rejection_reason,
         priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
-        specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : []
+        specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : [],
+        specialInstructions: apiQuote.special_instructions || 'No special instructions'
       };
 
       console.log('Backend: Successfully transformed quote data');
@@ -3397,6 +3403,10 @@ export default function AdminQuoteDetailsPage() {
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
                             </div>
+                                                         <div className="flex items-center text-sm text-gray-500">
+                               <FileText className="h-4 w-4 mr-2" />
+                               Notes: {quote?.route?.pickup?.notes || "No notes"}
+                             </div>
                           </div>
                         </>
                       )}
@@ -3445,6 +3455,10 @@ export default function AdminQuoteDetailsPage() {
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}
                             </div>
+                                                         <div className="flex items-center text-sm text-gray-500">
+                               <FileText className="h-4 w-4 mr-2" />
+                               Notes: {quote?.route?.delivery?.notes || "No notes"}
+                             </div>
                           </div>
                         </>
                       )}
@@ -3463,8 +3477,25 @@ export default function AdminQuoteDetailsPage() {
                   </CardContent>
                 </Card>
 
-                {/* Special Requirements */}
-                {quote.specialRequirements && quote.specialRequirements.length > 0 && (
+                {/* Special Instructions */}
+                {quote.specialInstructions && quote.specialInstructions !== 'No special instructions' && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center text-lg">
+                        <FileText className="h-5 w-5 mr-2" />
+                        Special Instructions
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <p className="text-sm text-blue-900">{quote.specialInstructions}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Special Requirements - HIDDEN per business requirements */}
+                {/* {quote.specialRequirements && quote.specialRequirements.length > 0 && (
                   <Card>
                     <CardHeader>
                       <CardTitle className="text-lg">Special Requirements</CardTitle>
@@ -3479,7 +3510,7 @@ export default function AdminQuoteDetailsPage() {
                       </div>
                     </CardContent>
                   </Card>
-                )}
+                )} */}
               </div>
 
               {/* Right Column - Sidebar */}

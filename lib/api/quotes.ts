@@ -126,13 +126,15 @@ export function transformQuoteForUI(backendQuote: Quote) {
         address: backendQuote.pickup_address,
         date: backendQuote.pickup_date || '',
         contact: backendQuote.pickup_contact_name || '',
-        phone: backendQuote.pickup_contact_phone || ''
+        phone: backendQuote.pickup_contact_phone || '',
+        notes: backendQuote.pickup_instructions || 'No notes'
       },
       delivery: {
         address: backendQuote.delivery_address,
         date: backendQuote.delivery_date || '',
         contact: backendQuote.delivery_contact_name || '',
-        phone: backendQuote.delivery_contact_phone || ''
+        phone: backendQuote.delivery_contact_phone || '',
+        notes: backendQuote.delivery_instructions || 'No notes'
       }
     },
     vehicles: (backendQuote.vehicles || []).map(v => ({
@@ -160,7 +162,8 @@ export function transformQuoteForUI(backendQuote: Quote) {
       type: a.file_type || 'unknown',
       size: formatFileSize(a.file_size || 0)
     })),
-    customer: backendQuote.customer
+    customer: backendQuote.customer,
+    specialInstructions: backendQuote.special_instructions || 'No special instructions'
   }
 }
 
