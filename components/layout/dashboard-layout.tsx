@@ -45,6 +45,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { MobileContainer, TouchTarget, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
 import { useCustomerCounts } from "@/hooks/use-customer-counts"
+import SearchResults from "@/components/ui/search-results"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -58,6 +59,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const [notificationCount, setNotificationCount] = useState(0)
   const [isChatbotOpen, setIsChatbotOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
+  const [isSearchFocused, setIsSearchFocused] = useState(false)
   const { isMobile } = useMobileOptimizations()
   const { counts: customerCounts, loading: countsLoading } = useCustomerCounts()
 
@@ -216,15 +218,37 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                       placeholder="Search orders, quotes, invoices..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
+                      onFocus={() => setIsSearchFocused(true)}
+                      onBlur={() => {
+                        // Delay hiding search results to allow clicking on results
+                        setTimeout(() => setIsSearchFocused(false), 200)
+                      }}
                       className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     />
                     {searchQuery && (
                       <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                        <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                        <button 
+                          onClick={() => {
+                            setSearchQuery("")
+                            setIsSearchFocused(false)
+                          }} 
+                          className="text-gray-400 hover:text-gray-600"
+                        >
                           <X className="h-4 w-4" />
                         </button>
                       </div>
                     )}
+                    
+                    {/* Search Results Dropdown */}
+                    <SearchResults
+                      query={searchQuery}
+                      isVisible={isSearchFocused && searchQuery.length >= 2}
+                      onClose={() => setIsSearchFocused(false)}
+                      onNavigate={() => {
+                        setSearchQuery("")
+                        setIsSearchFocused(false)
+                      }}
+                    />
                   </div>
                 </div>
 

@@ -545,25 +545,6 @@ export default function InvoiceDetailsPage() {
                             </p>
                             <p>{userBillingAddress.country}</p>
                           </div>
-                          <div className="flex gap-2">
-                            <Button 
-                              onClick={handleAddBillingAddress}
-                              size="sm" 
-                              variant="outline"
-                            >
-                              <MapPin className="h-4 w-4 mr-2" />
-                              Edit Address
-                            </Button>
-                            <Button 
-                              onClick={fetchUserBillingAddress}
-                              size="sm" 
-                              variant="outline"
-                              disabled={isLoadingBillingAddress}
-                            >
-                              <Loader2 className={`h-4 w-4 mr-2 ${isLoadingBillingAddress ? 'animate-spin' : ''}`} />
-                              Refresh
-                            </Button>
-                          </div>
                         </div>
                       ) : (
                         <div className="space-y-3">
