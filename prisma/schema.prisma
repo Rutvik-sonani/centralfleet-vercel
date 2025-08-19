@@ -75,7 +75,6 @@ model Quote {
   pickupContactName      String?               @map("pickup_contact_name") @db.VarChar(100)
   pickupContactPhone     String?               @map("pickup_contact_phone") @db.VarChar(20)
   pickupContactEmail     String?               @map("pickup_contact_email") @db.VarChar(255)
-  pickupInstructions     String?               @map("pickup_instructions") @db.Text
   deliveryAddress        String                @map("delivery_address")
   deliveryCity           String                @map("delivery_city") @db.VarChar(100)
   deliveryState          String                @map("delivery_state") @db.VarChar(50)
@@ -84,7 +83,6 @@ model Quote {
   deliveryContactName    String?               @map("delivery_contact_name") @db.VarChar(100)
   deliveryContactPhone   String?               @map("delivery_contact_phone") @db.VarChar(20)
   deliveryContactEmail   String?               @map("delivery_contact_email") @db.VarChar(255)
-  deliveryInstructions   String?               @map("delivery_instructions") @db.Text
   pricePerVehicle        Decimal?              @map("price_per_vehicle") @db.Decimal(10, 2)
   totalPrice             Decimal?              @map("total_price") @db.Decimal(10, 2)
   validUntil             DateTime?             @map("valid_until") @db.Date
@@ -148,40 +146,43 @@ model QuoteAttachment {
 }
 
 model Order {
-  id                        Int           @id @default(autoincrement())
-  orderId                   String        @unique @map("order_id") @db.VarChar(20)
-  quoteId                   Int           @map("quote_id")
-  userId                    Int           @map("user_id")
-  vehicleId                 Int?          @map("vehicle_id")
-  status                    OrderStatus   @default(PENDING)
-  carrierName               String?       @map("carrier_name") @db.VarChar(255)
-  carrierContact            String?       @map("carrier_contact") @db.VarChar(100)
-  carrierPhone              String?       @map("carrier_phone") @db.VarChar(20)
-  carrierEmail              String?       @map("carrier_email") @db.VarChar(255)
-  trackingNumber            String?       @map("tracking_number") @db.VarChar(100)
-  estimatedPickupDate       DateTime?     @map("estimated_pickup_date") @db.Date
-  actualPickupDate          DateTime?     @map("actual_pickup_date") @db.Timestamp(6)
-  estimatedDeliveryDate     DateTime?     @map("estimated_delivery_date") @db.Date
-  actualDeliveryDate        DateTime?     @map("actual_delivery_date") @db.Timestamp(6)
-  createdAt                 DateTime      @default(now()) @map("created_at")
-  updatedAt                 DateTime      @updatedAt @map("updated_at")
-  dispatchInstructions      String?       @map("dispatch_instructions")
-  customer_price            Decimal?      @db.Decimal(10, 2)
-  price_per_vehicle         Decimal?      @db.Decimal(10, 2)
-  carrier_cost              Decimal?      @db.Decimal(10, 2)
-  carrier_cost_per_vehicle  Decimal?      @db.Decimal(10, 2)
-  carrier_id                String?       @db.VarChar(20)
-  margin                    Decimal?      @db.Decimal(10, 2)
-  margin_percentage         Decimal?      @db.Decimal(5, 2)
-  assigned_carrier_quote_id String?       @db.VarChar(30)
-  carrier_selection_method  String?       @default("system") @db.VarChar(20)
-  invoices                  Invoice[]
-  notes                     OrderNote[]
-  carrier_quotes            CarrierQuote? @relation(fields: [assigned_carrier_quote_id], references: [id])
-  carriers                  Carrier?      @relation(fields: [carrier_id], references: [id])
-  quote                     Quote         @relation(fields: [quoteId], references: [id])
-  user                      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicle                   QuoteVehicle? @relation(fields: [vehicleId], references: [id])
+  id                     Int           @id @default(autoincrement())
+  orderId                String        @unique @map("order_id") @db.VarChar(20)
+  quoteId                Int           @map("quote_id")
+  userId                 Int           @map("user_id")
+  vehicleId              Int?          @map("vehicle_id")
+  status                 OrderStatus   @default(PENDING)
+  carrierName            String?       @map("carrier_name") @db.VarChar(255)
+  carrierContact         String?       @map("carrier_contact") @db.VarChar(100)
+  carrierPhone           String?       @map("carrier_phone") @db.VarChar(20)
+  carrierEmail           String?       @map("carrier_email") @db.VarChar(255)
+  trackingNumber         String?       @map("tracking_number") @db.VarChar(100)
+  estimatedPickupDate    DateTime?     @map("estimated_pickup_date") @db.Date
+  actualPickupDate       DateTime?     @map("actual_pickup_date") @db.Timestamp(6)
+  estimatedDeliveryDate  DateTime?     @map("estimated_delivery_date") @db.Date
+  actualDeliveryDate     DateTime?     @map("actual_delivery_date") @db.Timestamp(6)
+  createdAt              DateTime      @default(now()) @map("created_at")
+  updatedAt              DateTime      @updatedAt @map("updated_at")
+  customerPrice          Decimal?      @map("customer_price") @db.Decimal(10, 2)
+  pricePerVehicle        Decimal?      @map("price_per_vehicle") @db.Decimal(10, 2)
+  carrierCost            Decimal?      @map("carrier_cost") @db.Decimal(10, 2)
+  carrierCostPerVehicle  Decimal?      @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
+  carrierId              String?       @map("carrier_id") @db.VarChar(20)
+  margin                 Decimal?      @map("margin") @db.Decimal(10, 2)
+  marginPercentage       Decimal?      @map("margin_percentage") @db.Decimal(5, 2)
+  assignedCarrierQuoteId String?       @map("assigned_carrier_quote_id") @db.VarChar(30)
+  carrierSelectionMethod String?       @default("system") @map("carrier_selection_method") @db.VarChar(20)
+  dispatchInstructions   String?       @map("dispatch_instructions")
+  deliveryInstructions   String?       @map("delivery_instructions") @db.Text
+  pickupInstructions    String?       @map("pickup_instructions") @db.Text
+
+  invoices               Invoice[]
+  notes                  OrderNote[]
+  assignedCarrierQuote   CarrierQuote? @relation(fields: [assignedCarrierQuoteId], references: [id])
+  carrier                Carrier?      @relation(fields: [carrierId], references: [id])
+  quote                  Quote         @relation(fields: [quoteId], references: [id])
+  user                   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle                QuoteVehicle? @relation(fields: [vehicleId], references: [id])
 
   @@index([quoteId])
   @@index([userId])
@@ -189,37 +190,44 @@ model Order {
   @@index([carrierId])
   @@index([assignedCarrierQuoteId])
   @@index([status])
-  @@index([assigned_carrier_quote_id])
-  @@index([carrier_id])
   @@map("orders")
 }
 
 model Invoice {
-  id               Int               @id @default(autoincrement())
-  invoiceId        String            @unique @map("invoice_id") @db.VarChar(20)
-  orderId          Int               @map("order_id")
-  userId           Int               @map("user_id")
-  status           InvoiceStatus     @default(UNPAID)
-  issueDate        DateTime          @map("issue_date") @db.Date
-  dueDate          DateTime          @map("due_date") @db.Date
-  paidDate         DateTime?         @map("paid_date") @db.Date
-  subtotal         Decimal           @db.Decimal(10, 2)
-  taxRate          Decimal           @map("tax_rate") @db.Decimal(5, 2)
-  taxAmount        Decimal           @map("tax_amount") @db.Decimal(10, 2)
-  totalAmount      Decimal           @map("total_amount") @db.Decimal(10, 2)
-  paymentMethod    String?           @map("payment_method") @db.VarChar(50)
-  paymentReference String?           @map("payment_reference") @db.VarChar(255)
-  terms            String?
-  notes            String?
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
-  gstAmount        Decimal?          @map("gst_amount") @db.Decimal(10, 2)
-  gstRate          Decimal?          @map("gst_rate") @db.Decimal(5, 2)
-  pstAmount        Decimal?          @map("pst_amount") @db.Decimal(10, 2)
-  pstRate          Decimal?          @map("pst_rate") @db.Decimal(5, 2)
-  lineItems        InvoiceLineItem[]
-  order            Order             @relation(fields: [orderId], references: [id])
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                Int               @id @default(autoincrement())
+  invoiceId         String            @unique @map("invoice_id") @db.VarChar(20)
+  orderId           Int               @map("order_id")
+  userId            Int               @map("user_id")
+  status            InvoiceStatus     @default(UNPAID)
+  issueDate         DateTime          @map("issue_date") @db.Date
+  dueDate           DateTime          @map("due_date") @db.Date
+  paidDate          DateTime?         @map("paid_date") @db.Date
+  subtotal          Decimal           @db.Decimal(10, 2)
+  taxRate           Decimal           @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount         Decimal           @map("tax_amount") @db.Decimal(10, 2)
+  totalAmount       Decimal           @map("total_amount") @db.Decimal(10, 2)
+  paymentMethod     String?           @map("payment_method") @db.VarChar(50)
+  paymentReference  String?           @map("payment_reference") @db.VarChar(255)
+  terms             String?
+  notes             String?
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  gstAmount         Decimal?          @map("gst_amount") @db.Decimal(10, 2)
+  gstRate           Decimal?          @map("gst_rate") @db.Decimal(5, 2)
+  pstAmount         Decimal?          @map("pst_amount") @db.Decimal(10, 2)
+  pstRate           Decimal?          @map("pst_rate") @db.Decimal(5, 2)
+  fromCity          String?           @map("from_city") @db.VarChar(100)
+  fromCompanyName   String?           @map("from_company_name") @db.VarChar(255)
+  fromCountry       String?           @map("from_country") @db.VarChar(100)
+  fromEmail         String?           @map("from_email") @db.VarChar(255)
+  fromPhone         String?           @map("from_phone") @db.VarChar(50)
+  fromPostalCode    String?           @map("from_postal_code") @db.VarChar(20)
+  fromProvince      String?           @map("from_province") @db.VarChar(50)
+  fromStreetAddress String?           @map("from_street_address") @db.VarChar(255)
+  fromTaxId         String?           @map("from_tax_id") @db.VarChar(100)
+  lineItems         InvoiceLineItem[]
+  order             Order             @relation(fields: [orderId], references: [id])
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([userId])
@@ -504,7 +512,7 @@ model CarrierQuote {
   contactPerson         CarrierContact?     @relation(fields: [contactPersonId], references: [id])
   quote                 Quote               @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   reviewedByAdmin       User?               @relation("QuoteReviewedBy", fields: [reviewedByAdminId], references: [id])
-  orders                Order[]
+  assignedOrders        Order[]
 
   @@unique([carrierRequestId, carrierQuoteId], name: "unique_carrier_quote")
   @@index([carrierRequestId])
