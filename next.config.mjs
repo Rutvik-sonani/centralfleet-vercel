@@ -1,5 +1,14 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // Allow requests from your dev domain
+    allowedDevOrigins: [
+      "https://dev.centralfleet.ca",
+      "http://dev.centralfleet.ca",
+      "https://portal.centralfleet.ca",
+      "http://portal.centralfleet.ca"
+    ],
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

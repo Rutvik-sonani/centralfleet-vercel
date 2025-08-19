@@ -155,7 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user)
-        return { success: true }
+        return { success: true, user: data.user }
       } else {
         const errorMessage = data.error || "Login failed"
         console.error('AuthContext: Login failed:', {

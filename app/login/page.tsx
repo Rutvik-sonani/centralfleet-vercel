@@ -33,10 +33,10 @@ export default function LoginPage() {
       
       if (user.role === "ADMIN") {
         console.log('LoginPage: Admin user detected, redirecting to /admin')
-        router.replace("/admin")
+        // router.replace("/admin")
       } else {
         console.log('LoginPage: Regular user detected, redirecting to /dashboard')
-        router.replace("/dashboard")
+        // router.replace("/dashboard")
       }
     }
   }, [isAuthenticated, authLoading, redirected, router, user])
@@ -50,7 +50,13 @@ export default function LoginPage() {
       const result = await login(email, password)
 
       if (result.success) {
-        // Redirect will happen automatically via useEffect
+        // Redirect will happ
+        // en automatically via 
+        if (user.role === "ADMIN") {
+          router.replace("/admin")
+        } else {
+          router.replace("/dashboard")
+        }
       } else {
         setError(result.error || "Login failed")
       }
