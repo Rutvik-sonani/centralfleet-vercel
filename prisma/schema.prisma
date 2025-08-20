@@ -349,8 +349,8 @@ model Notification {
 model Carrier {
   id                String                @id @db.VarChar(20)
   name              String                @db.VarChar(255)
-  dotNumber         String                @unique @map("dot_number") @db.VarChar(20)
-  mcNumber          String                @unique @map("mc_number") @db.VarChar(20)
+  dotNumber         String?                @unique @map("dot_number") @db.VarChar(20)
+  mcNumber          String?                @unique @map("mc_number") @db.VarChar(20)
   businessType      String?               @map("business_type") @db.VarChar(100)
   yearEstablished   Int?                  @map("year_established")
   website           String?               @db.VarChar(500)
