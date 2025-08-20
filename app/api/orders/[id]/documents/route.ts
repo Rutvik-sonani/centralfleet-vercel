@@ -1,0 +1,225 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { writeFile, mkdir } from 'fs/promises'
+import path from 'path'
+import { v4 as uuidv4 } from 'uuid'
+import { getAuth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { getOrderById } from '@/lib/orders'
+
+// GET - Fetch all documents for an order
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    
+    // Get the numeric order ID
+    let numericOrderId: number
+    if (isNaN(parseInt(id))) {
+      const order = await getOrderById(id)
+      if (!order) {
+        return NextResponse.json(
+          { error: 'Order not found' },
+          { status: 404 }
+        )
+      }
+      numericOrderId = order.id
+    } else {
+      numericOrderId = parseInt(id)
+    }
+
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    // Fetch documents from database
+    const documents = await prisma.orderDocument.findMany({
+      where: { orderId: numericOrderId },
+      include: {
+        uploader: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      },
+      orderBy: { uploadedAt: 'desc' }
+    })
+
+    return NextResponse.json({
+      success: true,
+      documents: documents.map(doc => ({
+        id: doc.id,
+        name: doc.name,
+        type: doc.type,
+        url: doc.url,
+        uploadedAt: doc.uploadedAt,
+        fileSize: doc.fileSize,
+        mimeType: doc.mimeType,
+        uploader: doc.uploader
+      }))
+    })
+
+  } catch (error) {
+    console.error('Error fetching order documents:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+// POST - Upload new document for an order
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    
+    // Get the numeric order ID
+    let numericOrderId: number
+    if (isNaN(parseInt(id))) {
+      const order = await getOrderById(id)
+      if (!order) {
+        return NextResponse.json(
+          { error: 'Order not found' },
+          { status: 404 }
+        )
+      }
+      numericOrderId = order.id
+    } else {
+      numericOrderId = parseInt(id)
+    }
+
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    // Parse form data
+    const formData = await request.formData()
+    const file = formData.get('file') as File
+    const name = formData.get('name') as string
+    const type = formData.get('type') as string
+
+    if (!file || !name || !type) {
+      return NextResponse.json(
+        { error: 'Missing required fields: file, name, type' },
+        { status: 400 }
+      )
+    }
+
+    // Validate file type
+    const allowedTypes = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/jpg',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ]
+
+    if (!allowedTypes.includes(file.type)) {
+      return NextResponse.json(
+        { error: 'Invalid file type. Allowed: PDF, JPG, PNG, DOC, DOCX' },
+        { status: 400 }
+      )
+    }
+
+    // Validate file size (10MB limit)
+    if (file.size > 10 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: 'File size too large. Maximum 10MB allowed.' },
+        { status: 400 }
+      )
+    }
+
+    // Validate document type
+    const validDocumentTypes = [
+      'INSURANCE', 'REGISTRATION', 'LICENSE', 'CERTIFICATE', 
+      'CONTRACT', 'INVOICE', 'BILL_OF_LADING', 'DELIVERY_RECEIPT', 
+      'PHOTO', 'DAMAGE_REPORT', 'INSPECTION', 'OTHER'
+    ]
+
+    if (!validDocumentTypes.includes(type)) {
+      return NextResponse.json(
+        { error: 'Invalid document type' },
+        { status: 400 }
+      )
+    }
+
+    // Generate unique filename
+    const fileId = uuidv4()
+    const fileExtension = path.extname(file.name)
+    const fileName = `${fileId}${fileExtension}`
+    const filePath = `uploads/orders/${numericOrderId}/documents/${fileName}`
+    const fullPath = path.join(process.cwd(), 'public', filePath)
+
+    // Create directory if it doesn't exist
+    await mkdir(path.dirname(fullPath), { recursive: true })
+
+    // Save file
+    const bytes = await file.arrayBuffer()
+    const buffer = Buffer.from(bytes)
+    await writeFile(fullPath, buffer)
+
+    // Create document record in database
+    const document = await prisma.orderDocument.create({
+      data: {
+        orderId: numericOrderId,
+        name,
+        type: type as any, // Type assertion for enum
+        url: `/${filePath}`,
+        uploadedAt: new Date(),
+        fileSize: file.size,
+        mimeType: file.type,
+        uploadedBy: parseInt(user.id)
+      },
+      include: {
+        uploader: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      }
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: 'Document uploaded successfully',
+      document: {
+        id: document.id,
+        name: document.name,
+        type: document.type,
+        url: document.url,
+        uploadedAt: document.uploadedAt,
+        fileSize: document.fileSize,
+        mimeType: document.mimeType,
+        uploader: document.uploader
+      }
+    }, { status: 201 })
+
+  } catch (error) {
+    console.error('Error uploading order document:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}

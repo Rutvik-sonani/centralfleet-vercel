@@ -24,6 +24,8 @@ import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
 import RouteMap from "@/components/ui/route-map"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
 import EditableField from "@/components/admin/editable-field"
+import DocumentList from "@/components/ui/document-list"
+import DocumentUploadDialog from "@/components/modals/document-upload-dialog"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -396,6 +398,37 @@ export default function AdminQuoteDetailsPage() {
   const [showCreateQuoteResponseModal, setShowCreateQuoteResponseModal] = useState(false)
   const [selectedRequestForQuote, setSelectedRequestForQuote] = useState<string | null>(null)
   const [showCarrierPreferencesDialog, setShowCarrierPreferencesDialog] = useState(false)
+  
+  // Document management state
+  const [documents, setDocuments] = useState<any[]>([])
+  const [showDocumentUploadDialog, setShowDocumentUploadDialog] = useState(false)
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false)
+
+  // Load documents function
+  const loadDocuments = async () => {
+    try {
+      setIsLoadingDocuments(true)
+      const response = await fetch(`/api/quotes/${quoteId}/documents`)
+      const data = await response.json()
+
+      if (data.success) {
+        setDocuments(data.documents)
+      } else {
+        console.error('Failed to load documents:', data.error)
+      }
+    } catch (error) {
+      console.error('Error loading documents:', error)
+    } finally {
+      setIsLoadingDocuments(false)
+    }
+  }
+
+  // Load documents when component mounts
+  useEffect(() => {
+    if (quoteId) {
+      loadDocuments()
+    }
+  }, [quoteId])
   const [showSendRequestDialog, setShowSendRequestDialog] = useState(false)
   const [showQuoteRequestsSuccessModal, setShowQuoteRequestsSuccessModal] = useState(false)
   const [sentCarrierNames, setSentCarrierNames] = useState<string[]>([])
@@ -2213,6 +2246,21 @@ export default function AdminQuoteDetailsPage() {
 
   // Next Step Actions Functions
   const getNextStepActions = (status: string) => {
+    // Check if customer price is not set - handle cases where pricing object doesn't exist
+    const isCustomerPriceNotSet = !quote?.pricing || !quote.pricing.totalPrice || quote.pricing.totalPrice === 0
+    
+    // If customer price is not set, show "Prepare Customer Quote" button regardless of status
+    if (isCustomerPriceNotSet) {
+      return [
+        {
+          label: "Prepare Customer Quote",
+          action: "prepare_quote",
+          variant: "primary" as const,
+          icon: DollarSign,
+        }
+      ]
+    }
+
     switch (status) {
       case "new_request":
         return [
@@ -2245,6 +2293,12 @@ export default function AdminQuoteDetailsPage() {
             action: "send_to_customer",
             variant: "primary" as const,
             icon: Send,
+          },
+          {
+            label: "Prepare Customer Quote",
+            action: "prepare_quote",
+            variant: "secondary" as const,
+            icon: DollarSign,
           },
           // {
           //   label: "Request Changes",
@@ -4747,24 +4801,13 @@ export default function AdminQuoteDetailsPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Documents & Files</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                  <p className="text-gray-500 mb-2">No documents uploaded</p>
-                  <p className="text-sm text-gray-400">
-                    Upload contracts, photos, or other files related to this quote
-                  </p>
-                  <Button variant="outline" className="mt-4 bg-transparent">
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Document
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <DocumentList
+              documents={documents}
+              onRefresh={loadDocuments}
+              showUploadButton={true}
+              onUploadClick={() => setShowDocumentUploadDialog(true)}
+              title="Documents & Files"
+            />
           </TabsContent>
         </Tabs>
 
@@ -6059,6 +6102,15 @@ export default function AdminQuoteDetailsPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Document Upload Dialog */}
+        <DocumentUploadDialog
+          isOpen={showDocumentUploadDialog}
+          onClose={() => setShowDocumentUploadDialog(false)}
+          onUploadComplete={loadDocuments}
+          entityId={quoteId}
+          entityType="quote"
+        />
       </div>
     </DashboardLayout>
   )
