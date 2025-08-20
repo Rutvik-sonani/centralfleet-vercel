@@ -221,20 +221,14 @@ model QuoteDocument {
   type        DocumentType
   url         String         @db.VarChar(500)
   uploadedAt  DateTime       @default(now()) @map("uploaded_at")
-  expiryDate  DateTime?      @map("expiry_date")
-  status      DocumentStatus @default(PENDING)
-  verifiedBy  String?        @map("verified_by") @db.VarChar(255)
-  verifiedAt  DateTime?      @map("verified_at")
   fileSize    Int            @map("file_size")
   mimeType    String         @map("mime_type") @db.VarChar(100)
-  description String?
   uploadedBy  Int            @map("uploaded_by")
   quote       Quote          @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   uploader    User           @relation(fields: [uploadedBy], references: [id])
 
   @@index([quoteId])
   @@index([type])
-  @@index([status])
   @@index([uploadedAt])
   @@map("quote_documents")
 }
@@ -246,20 +240,14 @@ model OrderDocument {
   type        DocumentType
   url         String         @db.VarChar(500)
   uploadedAt  DateTime       @default(now()) @map("uploaded_at")
-  expiryDate  DateTime?      @map("expiry_date")
-  status      DocumentStatus @default(PENDING)
-  verifiedBy  String?        @map("verified_by") @db.VarChar(255)
-  verifiedAt  DateTime?      @map("verified_at")
   fileSize    Int            @map("file_size")
   mimeType    String         @map("mime_type") @db.VarChar(100)
-  description String?
   uploadedBy  Int            @map("uploaded_by")
   order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   uploader    User           @relation(fields: [uploadedBy], references: [id])
 
   @@index([orderId])
   @@index([type])
-  @@index([status])
   @@index([uploadedAt])
   @@map("order_documents")
 }
@@ -453,18 +441,12 @@ model CarrierDocument {
   type        DocumentType
   url         String         @db.VarChar(500)
   uploadedAt  DateTime       @default(now()) @map("uploaded_at")
-  expiryDate  DateTime?      @map("expiry_date")
-  status      DocumentStatus @default(PENDING)
-  verifiedBy  String?        @map("verified_by") @db.VarChar(255)
-  verifiedAt  DateTime?      @map("verified_at")
   fileSize    Int            @map("file_size")
   mimeType    String         @map("mime_type") @db.VarChar(100)
-  description String?
   carrier     Carrier        @relation(fields: [carrierId], references: [id], onDelete: Cascade)
 
   @@index([carrierId])
   @@index([type])
-  @@index([status])
   @@index([uploadedAt])
   @@map("carrier_documents")
 }
@@ -846,11 +828,7 @@ enum DocumentType {
   OTHER            @map("other")
 }
 
-enum DocumentStatus {
-  VALID   @map("valid")
-  EXPIRED @map("expired")
-  PENDING @map("pending")
-}
+
 
 enum NoteType {
   MANUAL            @map("note")
