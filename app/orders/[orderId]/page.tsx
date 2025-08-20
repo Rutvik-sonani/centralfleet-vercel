@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useMobileOptimizations } from "@/hooks/use-mobile"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -199,18 +200,18 @@ export default function OrderDetailsPage() {
   if (isLoading) {
     return (
       <DashboardLayout currentPage="orders">
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 p-1">
           <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
-            <div className="h-32 bg-gray-200 rounded mb-6"></div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-4">
-                <div className="h-48 bg-gray-200 rounded"></div>
-                <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-6 md:h-8 bg-gray-200 rounded w-48 md:w-64 mb-3 md:mb-4"></div>
+            <div className="h-24 md:h-32 bg-gray-200 rounded mb-4 md:mb-6"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
+              <div className="lg:col-span-2 space-y-3 md:space-y-4">
+                <div className="h-32 md:h-48 bg-gray-200 rounded"></div>
+                <div className="h-24 md:h-32 bg-gray-200 rounded"></div>
               </div>
-              <div className="space-y-4">
-                <div className="h-32 bg-gray-200 rounded"></div>
-                <div className="h-24 bg-gray-200 rounded"></div>
+              <div className="space-y-3 md:space-y-4">
+                <div className="h-24 md:h-32 bg-gray-200 rounded"></div>
+                <div className="h-20 md:h-24 bg-gray-200 rounded"></div>
               </div>
             </div>
           </div>
@@ -222,22 +223,21 @@ export default function OrderDetailsPage() {
   if (!order) {
     return (
       <DashboardLayout currentPage="orders">
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 p-1">
           <Breadcrumbs
             items={[
-              { label: "Home", href: "/dashboard" },
               { label: "Orders", href: "/orders" },
               { label: orderId, href: `/orders/${orderId}` },
             ]}
           />
-          <div className="text-center py-12">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">Order Not Found</h1>
-            <p className="text-gray-600 mb-6">The order you're looking for doesn't exist or has been removed.</p>
+          <div className="text-center py-8 md:py-12">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-3 md:mb-4">Order Not Found</h1>
+            <p className="text-sm md:text-base text-gray-600 mb-4 md:mb-6 px-4">The order you're looking for doesn't exist or has been removed.</p>
             <Link
               href="/orders"
-              className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              className="inline-flex items-center px-3 md:px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-xs md:text-sm"
             >
-              <ArrowLeft className="h-4 w-4 mr-2" />
+              <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
               Back to Orders
             </Link>
           </div>
@@ -248,7 +248,7 @@ export default function OrderDetailsPage() {
 
   return (
     <DashboardLayout currentPage="orders">
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         {/* Breadcrumbs */}
         <Breadcrumbs
           items={[
@@ -258,16 +258,16 @@ export default function OrderDetailsPage() {
         />
 
         {/* Page Header */}
-        <div className="bg-white rounded-lg border p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="bg-white rounded-lg border p-4 md:p-6">
+          <div className="flex flex-col gap-4">
             <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900">{order.order_id}</h1>
-                <Badge className={`${getStatusColor(order.status)} text-sm px-3 py-1`}>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2">
+                <h1 className="text-lg md:text-2xl font-bold text-gray-900">{order.order_id}</h1>
+                <Badge className={`${getStatusColor(order.status)} text-xs md:text-sm px-2 md:px-3 py-1 self-start`}>
                   {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                 </Badge>
               </div>
-              <p className="text-lg text-gray-700 mb-1">
+              <p className="text-sm md:text-lg text-gray-700 mb-1">
                 {order.vehicle ? 
                   `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}` :
                   order.quote?.vehicles?.[0] ? 
@@ -275,40 +275,44 @@ export default function OrderDetailsPage() {
                     'Vehicle information not available'
                 }
               </p>
-              <p className="text-sm text-gray-500">
+              <p className="text-xs md:text-sm text-gray-500">
                 Order Date: {formatDate(order.created_at)}
-                {order.actual_delivery_date && ` • Delivered: ${formatDate(order.actual_delivery_date)}`}
+                {order.actual_delivery_date && <span className="hidden sm:inline"> • Delivered: {formatDate(order.actual_delivery_date)}</span>}
               </p>
+              {order.actual_delivery_date && (
+                <p className="text-xs text-gray-500 sm:hidden mt-1">
+                  Delivered: {formatDate(order.actual_delivery_date)}
+                </p>
+              )}
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
               <Link
                 href="/orders"
-                className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                className="inline-flex items-center justify-center px-3 md:px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-xs md:text-sm"
               >
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Back to Orders
               </Link>
-
             </div>
           </div>
         </div>
 
         {/* Main Content */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
           {/* Left Column - Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-4 md:space-y-6">
             {/* Order Progress */}
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Order Progress</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Order Progress</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
+              <CardContent className="p-4 md:p-6">
+                <div className="space-y-3 md:space-y-4">
                   {generateTimeline(order).map((step, index, steps) => (
                     <div key={step.step} className="flex items-start">
-                      <div className="flex flex-col items-center mr-4">
+                      <div className="flex flex-col items-center mr-3 md:mr-4">
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
+                          className={`w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center border-2 ${
                             step.completed
                               ? step.current
                                 ? "bg-purple-600 border-purple-600 text-white"
@@ -316,17 +320,17 @@ export default function OrderDetailsPage() {
                               : "bg-white border-gray-300 text-gray-400"
                           }`}
                         >
-                          {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                          {step.completed ? <CheckCircle className="h-3 w-3 md:h-4 md:w-4" /> : <Clock className="h-3 w-3 md:h-4 md:w-4" />}
                         </div>
                         {index < steps.length - 1 && (
                           <div
-                            className={`w-0.5 h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
+                            className={`w-0.5 h-6 md:h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
                           />
                         )}
                       </div>
                       <div className="flex-1 min-w-0 pt-1">
                         <p
-                          className={`text-sm font-medium ${
+                          className={`text-xs md:text-sm font-medium ${
                             step.completed ? (step.current ? "text-purple-600" : "text-gray-900") : "text-gray-400"
                           }`}
                         >
@@ -371,24 +375,24 @@ export default function OrderDetailsPage() {
                 {(() => {
                   const vehicle = order.vehicle || order.quote?.vehicles?.[0]
                   return vehicle ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div>
-                        <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                        <p className="text-lg font-semibold text-gray-900">
+                        <p className="text-xs md:text-sm font-medium text-gray-500">Vehicle</p>
+                        <p className="text-sm md:text-lg font-semibold text-gray-900">
                           {vehicle.year} {vehicle.make} {vehicle.model}
                         </p>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-500">VIN</p>
-                        <p className="text-sm text-gray-900 font-mono">{vehicle.vin || 'Not provided'}</p>
+                        <p className="text-xs md:text-sm font-medium text-gray-500">VIN</p>
+                        <p className="text-xs md:text-sm text-gray-900 font-mono break-all">{vehicle.vin || 'Not provided'}</p>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-500">Condition</p>
-                        <p className="text-sm text-gray-900 capitalize">{vehicle.condition.replace('_', ' ')}</p>
+                        <p className="text-xs md:text-sm font-medium text-gray-500">Condition</p>
+                        <p className="text-xs md:text-sm text-gray-900 capitalize">{vehicle.condition.replace('_', ' ')}</p>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-500">Transport Type</p>
-                        <p className="text-sm text-gray-900 capitalize">{vehicle.transportType}</p>
+                        <p className="text-xs md:text-sm font-medium text-gray-500">Transport Type</p>
+                        <p className="text-xs md:text-sm text-gray-900 capitalize">{vehicle.transportType}</p>
                       </div>
                     </div>
                   ) : (
@@ -399,11 +403,11 @@ export default function OrderDetailsPage() {
             </Card>
 
             {/* Route Information */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center text-lg">
-                    <MapPin className="h-5 w-5 mr-2" />
+            <Card className="group">
+              <CardHeader className="p-4 md:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <CardTitle className="flex items-center text-base md:text-lg">
+                    <MapPin className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                     Route Information
                   </CardTitle>
                   <div className="flex items-center gap-2">
@@ -414,18 +418,18 @@ export default function OrderDetailsPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => setShowMap(!showMap)}
-                      className="bg-transparent"
+                      className="bg-transparent text-xs md:text-sm"
                     >
-                      <Map className="h-4 w-4 mr-2" />
-                      {showMap ? "Hide Map" : "Show Map"}
+                      <Map className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                      Show Map
                     </Button>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="p-4 md:p-6 space-y-4 md:space-y-6">
                 {/* Map Display */}
                 {showMap && order.quote?.pickupAddress && order.quote?.deliveryAddress && (
-                  <div className="mb-6">
+                  <div className="mb-4 md:mb-6">
                     <RouteMap
                       pickup={{
                         address: `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState}`,
@@ -439,65 +443,83 @@ export default function OrderDetailsPage() {
                   </div>
                 )}
 
-                <div className="border-l-4 border-green-500 pl-4">
+                <div className="border-l-4 border-green-500 pl-3 sm:pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                  <p className="text-sm text-gray-600 mb-2">
+                  <p className="text-sm text-gray-600 mb-2 break-words">
                     {order.quote?.pickupAddress}<br/>
                     {order.quote?.pickupCity}, {order.quote?.pickupState}
                   </p>
                   <div className="space-y-1">
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Calendar className="h-4 w-4 mr-2" />
-                      {getDateLabel(order.status, true)}: {
-                        order.actual_pickup_date 
+                    <div className="flex flex-col sm:flex-row sm:items-center text-sm text-gray-500 gap-0 sm:gap-1">
+                      <div className="flex items-center">
+                        <Calendar className="h-4 w-4 mr-2" />
+                        {getDateLabel(order.status, true)}:
+                      </div>
+                      <span className="ml-6 sm:ml-0">
+                        {order.actual_pickup_date 
                           ? formatDate(order.actual_pickup_date)
                           : order.estimated_pickup_date 
                             ? formatDate(order.estimated_pickup_date)
                             : 'To be scheduled'
-                      }
+                        }
+                      </span>
                     </div>
                     {order.quote?.pickupContactName && (
-                      <div className="flex items-center text-sm text-gray-500">
-                        <Phone className="h-4 w-4 mr-2" />
-                        Contact: {order.quote.pickupContactName} - {order.quote.pickupContactPhone}
+                      <div className="flex flex-col sm:flex-row text-sm text-gray-500">
+                        <div className="flex items-center">
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact:
+                        </div>
+                        <span className="ml-6 sm:ml-1 break-words">
+                          {order.quote.pickupContactName} - {order.quote.pickupContactPhone}
+                        </span>
                       </div>
                     )}
                     {order.quote?.pickupInstructions && (
                       <div className="mt-2 p-2 bg-green-50 rounded border-l-2 border-green-400">
                         <p className="text-xs font-medium text-green-800 mb-1">Pickup Instructions:</p>
-                        <p className="text-xs text-green-700">{order.quote.pickupInstructions}</p>
+                        <p className="text-xs text-green-700 break-words">{order.quote.pickupInstructions}</p>
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="border-l-4 border-blue-500 pl-4">
+                <div className="border-l-4 border-blue-500 pl-3 sm:pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                  <p className="text-sm text-gray-600 mb-2">
+                  <p className="text-sm text-gray-600 mb-2 break-words">
                     {order.quote?.deliveryAddress}<br/>
                     {order.quote?.deliveryCity}, {order.quote?.deliveryState}
                   </p>
                   <div className="space-y-1">
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Calendar className="h-4 w-4 mr-2" />
-                      {getDateLabel(order.status, false)}: {
-                        order.actual_delivery_date 
+                    <div className="flex flex-col sm:flex-row sm:items-center text-sm text-gray-500 gap-0 sm:gap-1">
+                      <div className="flex items-center">
+                        <Calendar className="h-4 w-4 mr-2" />
+                        {getDateLabel(order.status, false)}:
+                      </div>
+                      <span className="ml-6 sm:ml-0">
+                        {order.actual_delivery_date 
                           ? formatDate(order.actual_delivery_date)
                           : order.estimated_delivery_date 
                             ? formatDate(order.estimated_delivery_date)
                             : 'To be scheduled'
-                      }
+                        }
+                      </span>
                     </div>
                     {order.quote?.deliveryContactName && (
-                      <div className="flex items-center text-sm text-gray-500">
-                        <Phone className="h-4 w-4 mr-2" />
-                        Contact: {order.quote.deliveryContactName} - {order.quote.deliveryContactPhone}
+                      <div className="flex flex-col sm:flex-row text-sm text-gray-500">
+                        <div className="flex items-center">
+                          <Phone className="h-4 w-4 mr-2" />
+                          Contact:
+                        </div>
+                        <span className="ml-6 sm:ml-1 break-words">
+                          {order.quote.deliveryContactName} - {order.quote.deliveryContactPhone}
+                        </span>
                       </div>
                     )}
                     {order.quote?.deliveryInstructions && (
                       <div className="mt-2 p-2 bg-blue-50 rounded border-l-2 border-blue-400">
                         <p className="text-xs font-medium text-blue-800 mb-1">Delivery Instructions:</p>
-                        <p className="text-xs text-blue-700">{order.quote.deliveryInstructions}</p>
+                        <p className="text-xs text-blue-700 break-words">{order.quote.deliveryInstructions}</p>
                       </div>
                     )}
                   </div>
@@ -509,39 +531,39 @@ export default function OrderDetailsPage() {
           </div>
 
           {/* Right Column - Actions & Info */}
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             {/* Order Summary */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <FileText className="h-5 w-5 mr-2" />
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="flex items-center text-base md:text-lg">
+                  <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Order Summary
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Order ID:</span>
-                    <span className="text-sm font-medium">{order.order_id}</span>
+              <CardContent className="p-4 md:p-6">
+                <div className="space-y-2 md:space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Order ID:</span>
+                    <span className="text-xs md:text-sm font-medium">{order.order_id}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Quote ID:</span>
-                    <span className="text-sm font-medium">{order.quote?.quoteId}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Quote ID:</span>
+                    <span className="text-xs md:text-sm font-medium">{order.quote?.quoteId}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice) || "Quote pending"}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Amount:</span>
+                    <span className="text-lg md:text-xl font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice) || "Quote pending"}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Status:</span>
-                    <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-1`}>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Status:</span>
+                    <Badge className={`${getStatusColor(order.status)} text-xs px-2 md:px-3 py-1`}>
                       {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                     </Badge>
                   </div>
                   {(order.actual_pickup_date || order.estimated_pickup_date) && (
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">{getDateLabel(order.status, true)}:</span>
-                      <span className="text-sm text-gray-900">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm text-gray-500">{getDateLabel(order.status, true)}:</span>
+                      <span className="text-xs md:text-sm text-gray-900">
                         {order.actual_pickup_date 
                           ? formatDate(order.actual_pickup_date)
                           : order.estimated_pickup_date 
@@ -552,9 +574,9 @@ export default function OrderDetailsPage() {
                     </div>
                   )}
                   {(order.actual_delivery_date || order.estimated_delivery_date) && (
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">{getDateLabel(order.status, false)}:</span>
-                      <span className="text-sm text-gray-900">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm text-gray-500">{getDateLabel(order.status, false)}:</span>
+                      <span className="text-xs md:text-sm text-gray-900">
                         {order.actual_delivery_date 
                           ? formatDate(order.actual_delivery_date)
                           : order.estimated_delivery_date 
@@ -571,40 +593,40 @@ export default function OrderDetailsPage() {
             {/* Carrier Information */}
             {order?.carrier?.id && (
               <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Truck className="h-5 w-5 mr-2" />
+                <CardHeader className="p-4 md:p-6">
+                  <CardTitle className="flex items-center text-base md:text-lg">
+                    <Truck className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                     Carrier Information
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">Carrier:</span>
-                      <span className="text-sm font-medium">{order.carrier.name}</span>
+                <CardContent className="p-4 md:p-6">
+                  <div className="space-y-2 md:space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs md:text-sm text-gray-500">Carrier:</span>
+                      <span className="text-xs md:text-sm font-medium">{order.carrier.name}</span>
                     </div>
                     {order.carrier_contact && (
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-500">Contact:</span>
-                        <span className="text-sm text-gray-900">{order.carrier.contactName}</span>
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs md:text-sm text-gray-500">Contact:</span>
+                        <span className="text-xs md:text-sm text-gray-900">{order.carrier.contactName}</span>
                       </div>
                     )}
                     {order.carrier_phone && (
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-500">Phone:</span>
-                        <span className="text-sm text-gray-900">{order.carrier.contactPhone}</span>
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs md:text-sm text-gray-500">Phone:</span>
+                        <span className="text-xs md:text-sm text-gray-900">{order.carrier.contactPhone}</span>
                       </div>
                     )}
                     {order.carrier_email && (
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-500">Email:</span>
-                        <span className="text-sm text-gray-900">{order.carrier.contactEmail}</span>
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs md:text-sm text-gray-500">Email:</span>
+                        <span className="text-xs md:text-sm text-gray-900">{order.carrier.contactEmail}</span>
                       </div>
                     )}
                   </div>
                   {order.carrier_phone && (
-                    <Button variant="outline" className="w-full mt-4 bg-transparent">
-                      <Phone className="h-4 w-4 mr-2" />
+                    <Button variant="outline" className="w-full mt-4 bg-transparent text-xs md:text-sm">
+                      <Phone className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                       <a href={"tel:"+order.carrier.contactPhone}>
                       Contact Carrier
                       </a>
@@ -616,44 +638,35 @@ export default function OrderDetailsPage() {
 
             {/* Quick Actions */}
             <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Quick Actions</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-
+              <CardContent className="p-4 md:p-6 space-y-2">
                 <Link
                   href={`/quotes/${order.quote?.quoteId}`}
-                  className="inline-flex items-center w-full justify-start px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  className="inline-flex items-center w-full justify-start px-3 md:px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-xs md:text-sm"
                 >
-                  <FileText className="h-4 w-4 mr-2" />
+                  <FileText className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                   View Original Quote
                 </Link>
                 {order?.invoice ? (
                   <Link
                     href={`/invoices/${order.invoice?.invoiceNumber}`}
-                    className="inline-flex items-center w-full justify-start px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                    className="inline-flex items-center w-full justify-start px-3 md:px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-xs md:text-sm"
                   >
-                    <CreditCard className="h-4 w-4 mr-2" />
+                    <CreditCard className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     View Invoice
                   </Link>
                 ) : (
                   <Button 
                     variant="outline" 
-                    className="w-full justify-start bg-transparent"
+                    className="w-full justify-start bg-transparent text-xs md:text-sm"
                     disabled
                   >
-                    <CreditCard className="h-4 w-4 mr-2" />
+                    <CreditCard className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     Invoice Not Available
                   </Button>
                 )}
-                {/* <Button variant="outline" className="w-full justify-start bg-transparent">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download Documents
-                </Button>
-                <Button variant="outline" className="w-full justify-start bg-transparent">
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Contact Support
-                </Button> */}
               </CardContent>
             </Card>
           </div>
