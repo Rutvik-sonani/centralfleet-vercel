@@ -235,11 +235,11 @@ export default function QuoteAttachments({ quoteId, showUploadButton = false, on
                       </div>
                       <div className="flex items-center space-x-4 text-xs text-gray-500">
                         <span className="flex items-center">
-                          <File className="h-3 w-3 mr-1" />
+                          <File className="h-3 w-3 mr-1 hidden sm:inline" />
                           {formatFileSize(attachment.file_size)}
                         </span>
                         <span className="flex items-center">
-                          <Calendar className="h-3 w-3 mr-1" />
+                          <Calendar className="h-3 w-3 mr-1 hidden sm:inline" />
                           {formatDate(attachment.created_at)}
                         </span>
                       </div>

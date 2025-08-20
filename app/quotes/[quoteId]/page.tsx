@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useMobileOptimizations } from "@/hooks/use-mobile"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import jsPDF from 'jspdf';
@@ -571,18 +572,18 @@ export default function QuoteDetailsPage() {
   if (isLoading) {
     return (
       <DashboardLayout currentPage="quotes">
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 p-1">
           <div className="animate-pulse">
-            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
-            <div className="h-32 bg-gray-200 rounded mb-6"></div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-4">
-                <div className="h-48 bg-gray-200 rounded"></div>
-                <div className="h-32 bg-gray-200 rounded"></div>
+            <div className="h-6 md:h-8 bg-gray-200 rounded w-48 md:w-64 mb-3 md:mb-4"></div>
+            <div className="h-24 md:h-32 bg-gray-200 rounded mb-4 md:mb-6"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
+              <div className="lg:col-span-2 space-y-3 md:space-y-4">
+                <div className="h-32 md:h-48 bg-gray-200 rounded"></div>
+                <div className="h-24 md:h-32 bg-gray-200 rounded"></div>
               </div>
-              <div className="space-y-4">
-                <div className="h-32 bg-gray-200 rounded"></div>
-                <div className="h-24 bg-gray-200 rounded"></div>
+              <div className="space-y-3 md:space-y-4">
+                <div className="h-24 md:h-32 bg-gray-200 rounded"></div>
+                <div className="h-20 md:h-24 bg-gray-200 rounded"></div>
               </div>
             </div>
           </div>
@@ -594,21 +595,21 @@ export default function QuoteDetailsPage() {
   if (!quote) {
     return (
       <DashboardLayout currentPage="quotes">
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 p-1">
           <Breadcrumbs
             items={[
               { label: "Quotes", href: "/quotes" },
               { label: quoteId, href: `/quotes/${quoteId}` },
             ]}
           />
-          <div className="text-center py-12">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">Quote Not Found</h1>
-            <p className="text-gray-600 mb-6">The quote you're looking for doesn't exist or has been removed.</p>
+          <div className="text-center py-8 md:py-12">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-3 md:mb-4">Quote Not Found</h1>
+            <p className="text-sm md:text-base text-gray-600 mb-4 md:mb-6 px-4">The quote you're looking for doesn't exist or has been removed.</p>
             <Link
               href="/quotes"
-              className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              className="inline-flex items-center px-3 md:px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-xs md:text-sm"
             >
-              <ArrowLeft className="h-4 w-4 mr-2" />
+              <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
               Back to Quotes
             </Link>
           </div>
@@ -619,7 +620,7 @@ export default function QuoteDetailsPage() {
 
   return (
     <DashboardLayout currentPage="quotes">
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         {/* Breadcrumbs */}
         <Breadcrumbs
           items={[
@@ -629,36 +630,41 @@ export default function QuoteDetailsPage() {
         />
 
         {/* Page Header */}
-        <div className="bg-white rounded-lg border p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="bg-white rounded-lg border p-4 md:p-6">
+          <div className="flex flex-col gap-4">
             <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
-                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{getCustomStatusLabel(quote.status, !!quote.pricing)}</Badge>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2">
+                <h1 className="text-lg md:text-2xl font-bold text-gray-900">{quote.id}</h1>
+                <Badge className={`${getStatusColor(quote.status)} text-xs md:text-sm px-2 md:px-3 py-1 self-start`}>{getCustomStatusLabel(quote.status, !!quote.pricing)}</Badge>
               </div>
-              <p className="text-lg text-gray-700 mb-1">
+              <p className="text-sm md:text-lg text-gray-700 mb-1">
                 {quote.vehicles.length === 1
                   ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
                   : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
               </p>
-              <p className="text-sm text-gray-500">
+              <p className="text-xs md:text-sm text-gray-500">
                 Quote Date: {formatDateTime(quote.requestDate)}
-                {quote.responseDate && ` • Responded: ${formatDateTime(quote.responseDate)}`}
+                {quote.responseDate && <span className="hidden sm:inline"> • Responded: {formatDateTime(quote.responseDate)}</span>}
               </p>
+              {quote.responseDate && (
+                <p className="text-xs text-gray-500 sm:hidden mt-1">
+                  Responded: {formatDateTime(quote.responseDate)}
+                </p>
+              )}
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
               <Link
                 href="/quotes"
-                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+                className="inline-flex items-center justify-center px-3 md:px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-xs md:text-sm"
               >
-                <ArrowLeft className="h-4 w-4 mr-2" />
+                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Back to Quotes
               </Link>
               <Button 
                 variant="outline" 
                 onClick={handleDownloadPDF}
                 disabled={isGeneratingPDF}
-                className="relative overflow-hidden"
+                className="relative overflow-hidden text-xs md:text-sm"
               >
                 {isGeneratingPDF ? (
                   <>
@@ -666,13 +672,13 @@ export default function QuoteDetailsPage() {
                          style={{ width: `${pdfProgress}%` }}>
                     </div>
                     <div className="relative flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                      <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-2 border-white border-t-transparent mr-2"></div>
                       Generating PDF... {pdfProgress}%
                     </div>
                   </>
                 ) : (
                   <>
-                    <Download className="h-4 w-4 mr-2" />
+                    <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     Download PDF
                   </>
                 )}
@@ -682,16 +688,16 @@ export default function QuoteDetailsPage() {
         </div>
 
         {/* Main Content */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
           {/* Left Column - Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-4 md:space-y-6">
             {/* Progress Timeline */}
             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Quote Progress</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Quote Progress</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
+              <CardContent className="p-4 md:p-6">
+                <div className="space-y-3 md:space-y-4">
                   {[
                     { id: "quote_requested", label: "Quote Requested", completed: true, date: quote.requestDate },
                     {
@@ -710,9 +716,9 @@ export default function QuoteDetailsPage() {
                     },
                   ].map((step, index, steps) => (
                     <div key={step.id} className="flex items-start">
-                      <div className="flex flex-col items-center mr-4">
+                      <div className="flex flex-col items-center mr-3 md:mr-4">
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
+                          className={`w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center border-2 ${
                             step.completed
                               ? step.current
                                 ? "bg-blue-600 border-blue-600 text-white"
@@ -720,17 +726,17 @@ export default function QuoteDetailsPage() {
                               : "bg-white border-gray-300 text-gray-400"
                           }`}
                         >
-                          {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                          {step.completed ? <CheckCircle className="h-3 w-3 md:h-4 md:w-4" /> : <Clock className="h-3 w-3 md:h-4 md:w-4" />}
                         </div>
                         {index < steps.length - 1 && (
                           <div
-                            className={`w-0.5 h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
+                            className={`w-0.5 h-6 md:h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
                           />
                         )}
                       </div>
                       <div className="flex-1 min-w-0 pt-1">
                         <p
-                          className={`text-sm font-medium ${
+                          className={`text-xs md:text-sm font-medium ${
                             step.completed ? (step.current ? "text-blue-600" : "text-gray-900") : "text-gray-400"
                           }`}
                         >
@@ -746,52 +752,52 @@ export default function QuoteDetailsPage() {
 
             {/* Vehicle Information */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Package className="h-5 w-5 mr-2" />
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="flex items-center text-base md:text-lg">
+                  <Package className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-4 md:p-6">
                 {quote.vehicles.length === 1 ? (
                   // Single vehicle display
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                     <div>
-                      <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                      <p className="text-lg font-semibold text-gray-900">
+                      <p className="text-xs md:text-sm font-medium text-gray-500">Vehicle</p>
+                      <p className="text-sm md:text-lg font-semibold text-gray-900">
                         {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-gray-500">VIN</p>
-                      <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
+                      <p className="text-xs md:text-sm font-medium text-gray-500">VIN</p>
+                      <p className="text-xs md:text-sm text-gray-900 font-mono break-all">{quote.vehicles[0]?.vin}</p>
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-gray-500">Condition</p>
-                      <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
+                      <p className="text-xs md:text-sm font-medium text-gray-500">Condition</p>
+                      <p className="text-xs md:text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-gray-500">Transport Type</p>
-                      <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
+                      <p className="text-xs md:text-sm font-medium text-gray-500">Transport Type</p>
+                      <p className="text-xs md:text-sm text-gray-900 capitalize">{quote.vehicles[0]?.transportType}</p>
                     </div>
                   </div>
                 ) : (
                   // Multiple vehicles display
-                  <div className="space-y-4">
+                  <div className="space-y-3 md:space-y-4">
                     {quote.vehicles.map((vehicle, index) => (
-                      <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
-                        <div className="flex items-center justify-between mb-3">
-                          <h4 className="text-lg font-semibold text-gray-900">
+                      <div key={vehicle.id} className="border rounded-lg p-3 md:p-4 bg-gray-50">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                          <h4 className="text-base md:text-lg font-semibold text-gray-900">
                             {vehicle.year} {vehicle.make} {vehicle.model}
                           </h4>
-                          <Badge variant="outline" className="text-xs">
+                          <Badge variant="outline" className="text-xs self-start">
                             Vehicle #{index + 1}
                           </Badge>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3 text-xs md:text-sm">
                           <div>
                             <p className="font-medium text-gray-500">VIN</p>
-                            <p className="text-gray-900 font-mono">{vehicle.vin}</p>
+                            <p className="text-gray-900 font-mono break-all">{vehicle.vin}</p>
                           </div>
                           <div>
                             <p className="font-medium text-gray-500">Condition</p>
@@ -811,10 +817,10 @@ export default function QuoteDetailsPage() {
 
             {/* Route Information */}
             <Card className="group">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center text-lg">
-                    <MapPin className="h-5 w-5 mr-2" />
+              <CardHeader className="p-4 md:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <CardTitle className="flex items-center text-base md:text-lg">
+                    <MapPin className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                     Route Information
                   </CardTitle>
                   <div className="flex items-center gap-2">
@@ -825,17 +831,17 @@ export default function QuoteDetailsPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => setShowMap(!showMap)}
-                      className="bg-transparent"
+                      className="bg-transparent text-xs md:text-sm"
                     >
-                      <Map className="h-4 w-4 mr-2" />
+                      <Map className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                       Show Map
                     </Button>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="p-4 md:p-6 space-y-4 md:space-y-6">
                 {showMap && (
-                  <div className="mb-6">
+                  <div className="mb-4 md:mb-6">
                     <RouteMap
                       pickup={{
                         address: quote.route.pickup.address,
@@ -849,44 +855,44 @@ export default function QuoteDetailsPage() {
                   </div>
                 )}
 
-                <div className="border-l-4 border-green-500 pl-4">
-                  <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                  <p className="text-sm text-gray-600 mb-2">{quote.route.pickup.address}</p>
+                <div className="border-l-4 border-green-500 pl-3 md:pl-4">
+                  <p className="text-xs md:text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
+                  <p className="text-xs md:text-sm text-gray-600 mb-2 break-words">{quote.route.pickup.address}</p>
                   <div className="space-y-1">
                     {quote.route.pickup.date && (
-                      <div className="flex items-center text-sm text-gray-500">
-                        <Clock className="h-4 w-4 mr-2" />
-                        Pickup Date: {quote.route.pickup.date}
+                      <div className="flex items-start text-xs md:text-sm text-gray-500">
+                        <Clock className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-0.5 flex-shrink-0" />
+                        <span>Pickup Date: {quote.route.pickup.date}</span>
                       </div>
                     )}
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Phone className="h-4 w-4 mr-2" />
-                      Contact: {quote.route.pickup.contact} - {quote.route.pickup.phone}
+                    <div className="flex items-start text-xs md:text-sm text-gray-500">
+                      <Phone className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-0.5 flex-shrink-0" />
+                      <span className="break-words">Contact: {quote.route.pickup.contact} - {quote.route.pickup.phone}</span>
                     </div>
-                    <div className="flex items-center text-sm text-gray-500">
-                      <FileText className="h-4 w-4 mr-2" />
-                      Notes: {quote.route.pickup.notes}
+                    <div className="flex items-start text-xs md:text-sm text-gray-500">
+                      <FileText className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-0.5 flex-shrink-0" />
+                      <span>Notes: {quote.route.pickup.notes}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="border-l-4 border-blue-500 pl-4">
-                  <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                  <p className="text-sm text-gray-600 mb-2">{quote.route.delivery.address}</p>
+                <div className="border-l-4 border-blue-500 pl-3 md:pl-4">
+                  <p className="text-xs md:text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
+                  <p className="text-xs md:text-sm text-gray-600 mb-2 break-words">{quote.route.delivery.address}</p>
                   <div className="space-y-1">
                     {quote.route.delivery.date && (
-                      <div className="flex items-center text-sm text-gray-500">
-                        <Clock className="h-4 w-4 mr-2" />
-                        Delivery Date: {quote.route.delivery.date}
+                      <div className="flex items-start text-xs md:text-sm text-gray-500">
+                        <Clock className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-0.5 flex-shrink-0" />
+                        <span>Delivery Date: {quote.route.delivery.date}</span>
                       </div>
                     )}
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Phone className="h-4 w-4 mr-2" />
-                      Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}
+                    <div className="flex items-start text-xs md:text-sm text-gray-500">
+                      <Phone className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-0.5 flex-shrink-0" />
+                      <span className="break-words">Contact: {quote.route.delivery.contact} - {quote.route.delivery.phone}</span>
                     </div>
-                    <div className="flex items-center text-sm text-gray-500">
-                      <FileText className="h-4 w-4 mr-2" />
-                      Notes: {quote.route.delivery.notes}
+                    <div className="flex items-start text-xs md:text-sm text-gray-500">
+                      <FileText className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-0.5 flex-shrink-0" />
+                      <span>Notes: {quote.route.delivery.notes}</span>
                     </div>
                   </div>
                 </div>
@@ -896,15 +902,15 @@ export default function QuoteDetailsPage() {
             {/* Special Instructions */}
             {quote.specialInstructions && quote.specialInstructions !== 'No special instructions' && (
               <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <FileText className="h-5 w-5 mr-2" />
+                <CardHeader className="p-4 md:p-6">
+                  <CardTitle className="flex items-center text-base md:text-lg">
+                    <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                     Special Instructions
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <p className="text-sm text-blue-900">{quote.specialInstructions}</p>
+                <CardContent className="p-4 md:p-6">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 md:p-4">
+                    <p className="text-xs md:text-sm text-blue-900">{quote.specialInstructions}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -916,44 +922,44 @@ export default function QuoteDetailsPage() {
           </div>
 
           {/* Right Column - Actions & Info */}
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             {/* Quote Information */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <DollarSign className="h-5 w-5 mr-2" />
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="flex items-center text-base md:text-lg">
+                  <DollarSign className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Quote Information
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-4 md:p-6">
                 {quote.status === "quote_requested" ? (
-                  <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                  <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 md:p-4">
                     <div className="flex items-center gap-2 mb-2">
-                      <Clock className="h-4 w-4 text-orange-600" />
-                      <span className="text-sm font-medium text-orange-900">Processing Quote</span>
+                      <Clock className="h-3 w-3 md:h-4 md:w-4 text-orange-600" />
+                      <span className="text-xs md:text-sm font-medium text-orange-900">Processing Quote</span>
                     </div>
-                    <p className="text-sm text-orange-700">Expected response: 2-4 hours</p>
+                    <p className="text-xs md:text-sm text-orange-700">Expected response: 2-4 hours</p>
                   </div>
                 ) : quote.pricing ? (
-                  <div className="space-y-3">
+                  <div className="space-y-2 md:space-y-3">
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-500">Total Amount:</span>
-                      <span className="text-xl font-bold text-gray-900">
+                      <span className="text-xs md:text-sm text-gray-500">Total Amount:</span>
+                      <span className="text-lg md:text-xl font-bold text-gray-900">
                         ${quote.pricing.totalPrice.toLocaleString()}
                       </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-500">Valid Until:</span>
-                      <span className="text-sm text-gray-900">{formatDateTime(quote.pricing.validUntil)}</span>
+                      <span className="text-xs md:text-sm text-gray-500">Valid Until:</span>
+                      <span className="text-xs md:text-sm text-gray-900">{formatDateTime(quote.pricing.validUntil)}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-500">Per Vehicle:</span>
-                      <span className="text-sm text-gray-900">${quote.pricing.pricePerVehicle.toLocaleString()}</span>
+                      <span className="text-xs md:text-sm text-gray-500">Per Vehicle:</span>
+                      <span className="text-xs md:text-sm text-gray-900">${quote.pricing.pricePerVehicle.toLocaleString()}</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-4">
-                    <p className="text-sm text-gray-500">Quote amount pending</p>
+                  <div className="text-center py-3 md:py-4">
+                    <p className="text-xs md:text-sm text-gray-500">Quote amount pending</p>
                   </div>
                 )}
               </CardContent>
@@ -962,23 +968,23 @@ export default function QuoteDetailsPage() {
             {/* Action Buttons */}
             {quote.status === "quote_sent" && (
               <Card>
-                <CardHeader>
-                  <CardTitle>Quote Actions</CardTitle>
+                <CardHeader className="p-4 md:p-6">
+                  <CardTitle className="text-base md:text-lg">Quote Actions</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="p-4 md:p-6 space-y-2 md:space-y-3">
                   <Button
                     onClick={handleAcceptQuote}
                     disabled={isAcceptingQuote}
-                    className="w-full bg-green-600 hover:bg-green-700"
+                    className="w-full bg-green-600 hover:bg-green-700 text-xs md:text-sm"
                   >
                     {isAcceptingQuote ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                        <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-b-2 border-white mr-2"></div>
                         Processing...
                       </>
                     ) : (
                       <>
-                        <CheckCircle className="h-4 w-4 mr-2" />
+                        <CheckCircle className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                         Accept Quote
                       </>
                     )}
@@ -987,7 +993,7 @@ export default function QuoteDetailsPage() {
                     variant="outline"
                     onClick={handleDeclineQuote}
                     disabled={isDecliningQuote}
-                    className="w-full bg-transparent"
+                    className="w-full bg-transparent text-xs md:text-sm"
                   >
                     {isDecliningQuote ? "Declining..." : "Decline Quote"}
                   </Button>
@@ -997,13 +1003,13 @@ export default function QuoteDetailsPage() {
 
             {/* Quick Actions */}
             <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Quick Actions</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent className="p-4 md:p-6 space-y-2">
                 <Button 
                   variant="outline" 
-                  className="w-full justify-start bg-transparent hover:bg-blue-50 hover:border-blue-200"
+                  className="w-full justify-start bg-transparent hover:bg-blue-50 hover:border-blue-200 text-xs md:text-sm"
                   onClick={() => {
                     // The global chatbot will be opened from the floating button
                     // This button provides additional access point in the quick actions
@@ -1013,25 +1019,25 @@ export default function QuoteDetailsPage() {
                     }
                   }}
                 >
-                  <MessageCircle className="h-4 w-4 mr-2 text-blue-600" />
+                  <MessageCircle className="h-3 w-3 md:h-4 md:w-4 mr-2 text-blue-600" />
                   Chat Support
                 </Button>
 
                 {quote.status !== "quote_requested" && (
                   <Button 
                     variant="outline" 
-                    className="w-full justify-start bg-transparent"
+                    className="w-full justify-start bg-transparent text-xs md:text-sm"
                     onClick={handleDownloadPDF}
                     disabled={isGeneratingPDF}
                   >
                     {isGeneratingPDF ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-400 border-t-transparent mr-2"></div>
+                        <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-2 border-gray-400 border-t-transparent mr-2"></div>
                         Generating PDF...
                       </>
                     ) : (
                       <>
-                        <Download className="h-4 w-4 mr-2" />
+                        <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                         Download Quote
                       </>
                     )}
@@ -1039,8 +1045,8 @@ export default function QuoteDetailsPage() {
                 )}
 
                 {quote.status !== "quote_requested" && (
-                  <Button variant="outline" className="w-full justify-start bg-transparent">
-                    <Mail className="h-4 w-4 mr-2" />
+                  <Button variant="outline" className="w-full justify-start bg-transparent text-xs md:text-sm">
+                    <Mail className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     Share Quote Details
                   </Button>
                 )}
@@ -1050,12 +1056,12 @@ export default function QuoteDetailsPage() {
             {/* Additional Actions */}
             {quote.status === "quote_accepted" && (
               <Card>
-                <CardContent className="pt-6">
+                <CardContent className="p-4 md:p-6">
                   <Link
                     href={`/orders?quote=${quoteId}`}
-                    className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                    className="inline-flex items-center justify-center w-full px-3 md:px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-xs md:text-sm"
                   >
-                    <Eye className="h-4 w-4 mr-2" />
+                    <Eye className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     View Generated Orders
                   </Link>
                 </CardContent>
@@ -1064,12 +1070,12 @@ export default function QuoteDetailsPage() {
 
             {quote.status === "quote_rejected" && (
               <Card>
-                <CardContent className="pt-6">
+                <CardContent className="p-4 md:p-6">
                   <Link
                     href="/quote-request"
-                    className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                    className="inline-flex items-center justify-center w-full px-3 md:px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-xs md:text-sm"
                   >
-                    <Plus className="h-4 w-4 mr-2" />
+                    <Plus className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     Request New Quote
                   </Link>
                 </CardContent>
@@ -1080,11 +1086,11 @@ export default function QuoteDetailsPage() {
 
         {/* Success Toast Notification */}
         {showSuccessToast && (
-          <div className="fixed bottom-4 right-4 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg z-50 flex items-center">
-            <CheckCircle className="h-5 w-5 mr-2" />
+          <div className="fixed bottom-4 right-4 bg-green-600 text-white px-4 md:px-6 py-2 md:py-3 rounded-lg shadow-lg z-50 flex items-center max-w-sm">
+            <CheckCircle className="h-4 w-4 md:h-5 md:w-5 mr-2 flex-shrink-0" />
             <div>
-              <p className="font-medium">PDF Generated Successfully!</p>
-              <p className="text-sm text-green-100">Your quote has been downloaded</p>
+              <p className="text-sm md:text-base font-medium">PDF Generated Successfully!</p>
+              <p className="text-xs md:text-sm text-green-100">Your quote has been downloaded</p>
             </div>
           </div>
         )}
