@@ -41,6 +41,8 @@ import {
   Grid3X3,
   List,
   ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -298,6 +300,7 @@ const carriersData: Carrier[] = [
 
 export default function CarriersPage() {
   const [carriers, setCarriers] = useState<Carrier[]>([])
+  const [totalCarriers, setTotalCarriers] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -312,6 +315,9 @@ export default function CarriersPage() {
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   const [messageCarriers, setMessageCarriers] = useState<string[]>([])
   const [isUsingMockData, setIsUsingMockData] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(12)
+  const [allCarriersForStats, setAllCarriersForStats] = useState<Carrier[]>([])
   const router = useRouter()
 
   // Function to calculate active loads for carriers based on dispatched and in-transit orders
@@ -351,27 +357,64 @@ export default function CarriersPage() {
     }
   }
 
-  // Load carriers data
+  // Build API filters based on current state
+  const buildApiFilters = () => {
+    const filters: any = {
+      limit: pageSize,
+      offset: (currentPage - 1) * pageSize,
+      sort_by: sortBy === "performance" ? "performance_score" : 
+               sortBy === "loads" ? "total_loads" : 
+               sortBy === "lastActive" ? "last_load_date" : 
+               sortBy,
+      sort_order: sortOrder
+    }
+
+    if (statusFilter !== "all") {
+      filters.status = statusFilter
+    }
+    if (equipmentFilter !== "all") {
+      filters.equipment_type = equipmentFilter
+    }
+    if (locationFilter !== "all") {
+      filters.coverage_area = locationFilter
+    }
+    if (performanceFilter !== "all") {
+      filters.performance_level = performanceFilter
+    }
+    if (preferredFilter !== "all") {
+      filters.preferred = preferredFilter === "preferred"
+    }
+    if (searchTerm.trim()) {
+      filters.search = searchTerm.trim()
+    }
+
+    return filters
+  }
+
+  // Load carriers data with server-side pagination
   useEffect(() => {
     const loadCarriers = async () => {
       try {
         setIsLoading(true)
         
-        // Check if API URL is configured
-        
         // Import API client dynamically to avoid SSR issues
         const { CarrierAPI } = await import('@/lib/api/carriers')
-        const response = await CarrierAPI.getCarriers()
+        
+        // Build filters for current page and settings
+        const filters = buildApiFilters()
+        const response = await CarrierAPI.getCarriers(filters)
         
         if (response.success) {
-          // Calculate real active loads for each carrier
+          // Calculate real active loads for current page carriers
           const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(response.carriers)
           setCarriers(carriersWithActiveLoads)
+          setTotalCarriers(response.total)
         } else {
           console.error('API returned error:', response.error)
           // Fallback to mock data with calculated active loads
           const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
           setCarriers(carriersWithActiveLoads)
+          setTotalCarriers(carriersData.length)
           setIsUsingMockData(true)
         }
       } catch (error) {
@@ -380,6 +423,7 @@ export default function CarriersPage() {
         // Fallback to mock data with calculated active loads
         const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
         setCarriers(carriersWithActiveLoads)
+        setTotalCarriers(carriersData.length)
         setIsUsingMockData(true)
       } finally {
         setIsLoading(false)
@@ -387,107 +431,47 @@ export default function CarriersPage() {
     }
 
     loadCarriers()
+  }, [currentPage, pageSize, searchTerm, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder])
+
+  // Load carrier stats (using dedicated stats endpoint)
+  useEffect(() => {
+    const loadStatsData = async () => {
+      try {
+        const { CarrierAPI } = await import('@/lib/api/carriers')
+        const response = await CarrierAPI.getCarrierStats()
+        
+        if (response.success) {
+          // Convert stats to carrier format for compatibility with existing UI
+          const statsAsCarriers = [
+            ...Array(response.stats.active_carriers).fill({ status: 'active' }),
+            ...Array(response.stats.inactive_carriers).fill({ status: 'inactive' }),
+            ...Array(response.stats.pending_carriers).fill({ status: 'pending' }),
+            ...Array(response.stats.suspended_carriers).fill({ status: 'suspended' })
+          ]
+          setAllCarriersForStats(statsAsCarriers)
+        } else {
+          setAllCarriersForStats(carriersData)
+        }
+      } catch (error) {
+        console.error('Error loading stats data:', error)
+        setAllCarriersForStats(carriersData)
+      }
+    }
+
+    loadStatsData()
   }, [])
 
-  const filteredAndSortedCarriers = useMemo(() => {
-    let filtered = carriers
-
-    // Apply search filter
-    if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase()
-      filtered = filtered.filter((carrier) => {
-        const searchableText = [
-          carrier.name,
-          carrier.dot_number,
-          carrier.mc_number,
-          carrier.contact_info.name,
-          carrier.contact_info.email,
-          carrier.contact_info.phone,
-          ...carrier.equipment_types,
-          ...carrier.coverage_areas,
-          ...carrier.specialties,
-        ]
-          .join(" ")
-          .toLowerCase()
-
-        return searchableText.includes(searchLower)
-      })
-    }
-
-    // Apply status filter
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((carrier) => carrier.status === statusFilter)
-    }
-
-    // Apply equipment filter
-    if (equipmentFilter !== "all") {
-      filtered = filtered.filter((carrier) => carrier.equipment_types.includes(equipmentFilter))
-    }
-
-    // Apply location filter
-    if (locationFilter !== "all") {
-      filtered = filtered.filter((carrier) => carrier.coverage_areas.includes(locationFilter))
-    }
-
-    // Apply performance filter
-    if (performanceFilter !== "all") {
-      if (performanceFilter === "high") {
-        filtered = filtered.filter((carrier) => carrier.performance_score >= 90)
-      } else if (performanceFilter === "medium") {
-        filtered = filtered.filter((carrier) => carrier.performance_score >= 80 && carrier.performance_score < 90)
-      } else if (performanceFilter === "low") {
-        filtered = filtered.filter((carrier) => carrier.performance_score < 80)
-      }
-    }
-
-    // Apply preferred filter
-    if (preferredFilter !== "all") {
-      filtered = filtered.filter((carrier) => 
-        preferredFilter === "preferred" ? carrier.preferred : !carrier.preferred
-      )
-    }
-
-    // Apply sorting
-    filtered.sort((a, b) => {
-      let aValue: any, bValue: any
-      
-      switch (sortBy) {
-        case "name":
-          aValue = a.name.toLowerCase()
-          bValue = b.name.toLowerCase()
-          break
-        case "rating":
-          aValue = a.rating
-          bValue = b.rating
-          break
-        case "performance":
-          aValue = a.performance_score
-          bValue = b.performance_score
-          break
-        case "loads":
-          aValue = a.total_loads
-          bValue = b.total_loads
-          break
-        case "lastActive":
-          aValue = new Date(a.last_load_date)
-          bValue = new Date(b.last_load_date)
-          break
-        default:
-          return 0
-      }
-      
-      if (sortOrder === "asc") {
-        return aValue < bValue ? -1 : aValue > bValue ? 1 : 0
-      } else {
-        return aValue > bValue ? -1 : aValue < bValue ? 1 : 0
-      }
-    })
-
-    return filtered
-  }, [searchTerm, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder, carriers])
+  // Calculate pagination info (server-side pagination)
+  const totalPages = Math.ceil(totalCarriers / pageSize)
+  const startIndex = (currentPage - 1) * pageSize
+  const endIndex = Math.min(startIndex + pageSize, totalCarriers)
+  
+  // Use carriers directly since they come pre-filtered and paginated from server
+  const paginatedCarriers = carriers
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
+    setCurrentPage(1) // Reset to first page when searching
   }
 
   const clearFilters = () => {
@@ -497,6 +481,16 @@ export default function CarriersPage() {
     setLocationFilter("all")
     setPerformanceFilter("all")
     setPreferredFilter("all")
+    setCurrentPage(1) // Reset to first page when clearing filters
+  }
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+  }
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size)
+    setCurrentPage(1) // Reset to first page when changing page size
   }
 
   const getStatusColor = (status: string) => {
@@ -528,7 +522,7 @@ export default function CarriersPage() {
   }
 
   const toggleAllCarriers = () => {
-    setSelectedCarriers(selectedCarriers.length === filteredAndSortedCarriers.length ? [] : filteredAndSortedCarriers.map((c) => c.id))
+    setSelectedCarriers(selectedCarriers.length === paginatedCarriers.length ? [] : paginatedCarriers.map((c) => c.id))
   }
 
   const handleBulkAction = (action: string) => {
@@ -595,7 +589,7 @@ export default function CarriersPage() {
                 <div>
                   <p className="text-sm font-medium text-green-600 mb-1">Active Carriers</p>
                   <p className="text-3xl font-bold text-green-900">
-                    {carriers.filter(carrier => carrier.status === 'active').length}
+                    {allCarriersForStats.filter(carrier => carrier.status === 'active').length}
                   </p>
                   <p className="text-sm text-green-600 mt-1">Available now</p>
                 </div>
@@ -612,7 +606,7 @@ export default function CarriersPage() {
                 <div>
                   <p className="text-sm font-medium text-purple-600 mb-1">Active Loads</p>
                   <p className="text-3xl font-bold text-purple-900">
-                    {carriers.reduce((total, carrier) => total + (carrier.active_loads || 0), 0)}
+                    {allCarriersForStats.reduce((total, carrier) => total + (carrier.active_loads || 0), 0)}
                   </p>
                   <p className="text-sm text-purple-600 mt-1">Dispatched & In Transit</p>
                 </div>
@@ -660,11 +654,11 @@ export default function CarriersPage() {
             {/* Status Tabs */}
             <div className="flex flex-wrap gap-2 mb-6">
               {[
-                { key: "all", label: "All", count: carriers.length, icon: Truck },
-                { key: "active", label: "Active", count: carriers.filter(c => c.status === 'active').length, icon: CheckCircle },
-                { key: "inactive", label: "Inactive", count: carriers.filter(c => c.status === 'inactive').length, icon: Clock },
-                { key: "pending", label: "Pending", count: carriers.filter(c => c.status === 'pending').length, icon: AlertTriangle },
-                { key: "suspended", label: "Suspended", count: carriers.filter(c => c.status === 'suspended').length, icon: X },
+                { key: "all", label: "All", count: allCarriersForStats.length, icon: Truck },
+                { key: "active", label: "Active", count: allCarriersForStats.filter(c => c.status === 'active').length, icon: CheckCircle },
+                { key: "inactive", label: "Inactive", count: allCarriersForStats.filter(c => c.status === 'inactive').length, icon: Clock },
+                { key: "pending", label: "Pending", count: allCarriersForStats.filter(c => c.status === 'pending').length, icon: AlertTriangle },
+                { key: "suspended", label: "Suspended", count: allCarriersForStats.filter(c => c.status === 'suspended').length, icon: X },
               ].map((tab) => {
                 const Icon = tab.icon
                 return (
@@ -672,7 +666,10 @@ export default function CarriersPage() {
                     key={tab.key}
                     variant="outline"
                     size="sm"
-                    onClick={() => setStatusFilter(tab.key)}
+                    onClick={() => {
+                      setStatusFilter(tab.key)
+                      setCurrentPage(1)
+                    }}
                     className={`flex items-center space-x-2 ${
                       statusFilter === tab.key
                         ? "bg-blue-50 text-blue-700 border-blue-300"
@@ -713,7 +710,10 @@ export default function CarriersPage() {
                 </div>
 
                 <div className="flex gap-2 flex-wrap">
-                  <Select value={equipmentFilter} onValueChange={setEquipmentFilter}>
+                  <Select value={equipmentFilter} onValueChange={(value) => {
+                    setEquipmentFilter(value)
+                    setCurrentPage(1)
+                  }}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="All Equipment" />
                     </SelectTrigger>
@@ -726,7 +726,10 @@ export default function CarriersPage() {
                     </SelectContent>
                   </Select>
 
-                  <Select value={locationFilter} onValueChange={setLocationFilter}>
+                  <Select value={locationFilter} onValueChange={(value) => {
+                    setLocationFilter(value)
+                    setCurrentPage(1)
+                  }}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="All Locations" />
                     </SelectTrigger>
@@ -753,7 +756,7 @@ export default function CarriersPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <h2 className="text-lg font-semibold text-gray-900">
-              Carriers <span className="text-gray-500">({filteredAndSortedCarriers.length})</span>
+              Carriers <span className="text-gray-500">({totalCarriers})</span>
             </h2>
             
             {/* Selected carriers indicator */}
@@ -800,7 +803,10 @@ export default function CarriersPage() {
             )}
             
             {/* Sort */}
-            <Select value={sortBy} onValueChange={setSortBy}>
+            <Select value={sortBy} onValueChange={(value) => {
+              setSortBy(value)
+              setCurrentPage(1)
+            }}>
               <SelectTrigger className="w-40 h-8 text-xs">
                 <ArrowUpDown className="h-3 w-3 mr-2" />
                 <SelectValue placeholder="Sort by" />
@@ -848,7 +854,7 @@ export default function CarriersPage() {
         {viewMode === "grid" ? (
           /* Grid View - Modern Card Layout */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredAndSortedCarriers.map((carrier) => (
+            {paginatedCarriers.map((carrier) => (
               <Card key={carrier.id} className="bg-white border border-gray-200 rounded-xl hover:shadow-lg transition-shadow cursor-pointer">
                 <CardContent className="p-0">
                   <div className="p-5 space-y-3">
@@ -977,7 +983,7 @@ export default function CarriersPage() {
                       <th className="text-left py-4 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider w-12">
                         <input
                           type="checkbox"
-                          checked={selectedCarriers.length === filteredAndSortedCarriers.length && filteredAndSortedCarriers.length > 0}
+                          checked={selectedCarriers.length === paginatedCarriers.length && paginatedCarriers.length > 0}
                           onChange={toggleAllCarriers}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
@@ -1009,7 +1015,7 @@ export default function CarriersPage() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-100">
-                    {filteredAndSortedCarriers.map((carrier) => (
+                    {paginatedCarriers.map((carrier) => (
                       <tr key={carrier.id} className="hover:bg-gray-50 transition-colors">
                         <td className="py-4 px-6">
                           <input
@@ -1106,6 +1112,102 @@ export default function CarriersPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Pagination */}
+        {totalCarriers > 0 && (
+          <Card className="bg-white border border-gray-200 rounded-xl shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="text-sm text-gray-600">
+                    Showing {startIndex + 1} to {Math.min(endIndex, totalCarriers)} of {totalCarriers} carriers
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-600">Show:</span>
+                    <Select value={pageSize.toString()} onValueChange={(value) => handlePageSizeChange(parseInt(value))}>
+                      <SelectTrigger className="w-20 h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="12">12</SelectItem>
+                        <SelectItem value="24">24</SelectItem>
+                        <SelectItem value="48">48</SelectItem>
+                        <SelectItem value="96">96</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <span className="text-sm text-gray-600">per page</span>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    className="h-8 px-3"
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                    Previous
+                  </Button>
+                  
+                  <div className="flex items-center gap-1 mx-2">
+                    {/* Page numbers */}
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum
+                      if (totalPages <= 5) {
+                        pageNum = i + 1
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i
+                      } else {
+                        pageNum = currentPage - 2 + i
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNum)}
+                          className="h-8 w-8 p-0 text-xs"
+                        >
+                          {pageNum}
+                        </Button>
+                      )
+                    })}
+                    
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <>
+                        <span className="text-xs text-gray-400 mx-1">...</span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePageChange(totalPages)}
+                          className="h-8 w-8 p-0 text-xs"
+                        >
+                          {totalPages}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    className="h-8 px-3"
+                  >
+                    Next
+                    <ChevronRight className="h-3 w-3" />
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>

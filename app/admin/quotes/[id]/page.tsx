@@ -91,7 +91,8 @@ import {
   XCircle,
   CheckCircle2,
   ArrowRight,
-  Edit3
+  Edit3,
+  Shield
 } from "lucide-react"
 
 // Enhanced timeline utilities
@@ -452,12 +453,25 @@ export default function AdminQuoteDetailsPage() {
     }
   }, [carrierQuotesHook.assignedCarriers, carrierQuotesHook.loading])
 
-  // Initialize live carriers hook
+  // Pagination state for rate sourcing
+  const [carrierCurrentPage, setCarrierCurrentPage] = useState(1)
+  const [carrierPageSize, setCarrierPageSize] = useState(20)
+  const [carrierFilters, setCarrierFilters] = useState({
+    preferred: false,
+    verified: false,
+    search: ''
+  })
+
+  // Initialize live carriers hook with pagination
   const carriersHook = useCarriers({
     status: 'active',
-    limit: 50,
+    limit: carrierPageSize,
+    offset: (carrierCurrentPage - 1) * carrierPageSize,
     sort_by: 'rating',
-    sort_order: 'desc'
+    sort_order: 'desc',
+    preferred: carrierFilters.preferred || undefined,
+    verified: carrierFilters.verified || undefined,
+    search: carrierFilters.search || undefined
   })
 
   // Filter carriers for manual quote modal
@@ -3908,32 +3922,40 @@ export default function AdminQuoteDetailsPage() {
                       <CardTitle className="text-lg">Carrier Directory</CardTitle>
                       <div className="flex items-center gap-2">
                         <Button
-                          variant="outline"
+                          variant={carrierFilters.preferred ? "default" : "outline"}
                           size="sm"
                           onClick={() => {
-                            const recommendedCarriers = carriersHook.carriers.filter(c => c.preferred)
-                            const availableRecommended = recommendedCarriers.filter(c => !carrierRequestStatuses[c.id])
-                            setSelectedCarriers(availableRecommended.map(c => c.id))
+                            const newPreferred = !carrierFilters.preferred
+                            setCarrierFilters(prev => ({ ...prev, preferred: newPreferred }))
+                            setCarrierCurrentPage(1)
+                            if (newPreferred) {
+                              // When filtering to favorites, select all visible favorites
+                              const availableRecommended = carriersHook.carriers.filter(c => c.preferred && !carrierRequestStatuses[c.id])
+                              setSelectedCarriers(availableRecommended.map(c => c.id))
+                            }
                           }}
-                          disabled={carriersHook.carriers.filter(c => c.preferred && !carrierRequestStatuses[c.id]).length === 0}
                           className="bg-transparent"
                         >
                           <Star className="h-4 w-4 mr-2" />
-                          Select Favorites ({carriersHook.carriers.filter(c => c.preferred && !carrierRequestStatuses[c.id]).length})
+                          {carrierFilters.preferred ? "Show All" : "Show Favorites"}
                         </Button>
                         <Button
-                          variant="outline"
+                          variant={carrierFilters.verified ? "default" : "outline"}
                           size="sm"
                           onClick={() => {
-                            const favoriteCarriers = carriersHook.carriers.filter(c => c.verified)
-                            const availableFavorites = favoriteCarriers.filter(c => !carrierRequestStatuses[c.id])
-                            setSelectedCarriers(availableFavorites.map(c => c.id))
+                            const newVerified = !carrierFilters.verified
+                            setCarrierFilters(prev => ({ ...prev, verified: newVerified }))
+                            setCarrierCurrentPage(1)
+                            if (newVerified) {
+                              // When filtering to verified, select all visible verified carriers
+                              const availableFavorites = carriersHook.carriers.filter(c => c.verified && !carrierRequestStatuses[c.id])
+                              setSelectedCarriers(availableFavorites.map(c => c.id))
+                            }
                           }}
-                          disabled={carriersHook.carriers.filter(c => c.verified && !carrierRequestStatuses[c.id]).length === 0}
                           className="bg-transparent"
                         >
-                          <Star className="h-4 w-4 mr-2" />
-                          Select Verified ({carriersHook.carriers.filter(c => c.verified && !carrierRequestStatuses[c.id]).length})
+                          <Shield className="h-4 w-4 mr-2" />
+                          {carrierFilters.verified ? "Show All" : "Show Verified"}
                         </Button>
                       </div>
                     </div>
@@ -3947,41 +3969,54 @@ export default function AdminQuoteDetailsPage() {
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                             <Input
                               placeholder="Search carriers..."
-                              value={carrierSearchTerm}
+                              value={carrierFilters.search}
                               onChange={(e) => {
-                                setCarrierSearchTerm(e.target.value)
-                                carriersHook.searchCarriers(e.target.value)
+                                setCarrierFilters(prev => ({ ...prev, search: e.target.value }))
+                                setCarrierCurrentPage(1)
                               }}
                               className="pl-10"
                             />
                           </div>
                         </div>
                         <Select 
-                          defaultValue="performance"
+                          defaultValue="rating"
                           onValueChange={(value) => {
+                            let sortBy, sortOrder
                             if (value === 'performance') {
-                              setLocalSortBy('performance_score')
-                              setLocalSortOrder('desc')
+                              sortBy = 'performance_score'
+                              sortOrder = 'desc'
                             } else if (value === 'response') {
-                              setLocalSortBy('avg_response_time')
-                              setLocalSortOrder('asc') // Lower response time is better
+                              sortBy = 'avg_response_time'
+                              sortOrder = 'asc' // Lower response time is better
                             } else if (value === 'name') {
-                              setLocalSortBy('name')
-                              setLocalSortOrder('asc')
+                              sortBy = 'name'
+                              sortOrder = 'asc'
                             } else if (value === 'rating') {
-                              setLocalSortBy('rating')
-                              setLocalSortOrder('desc')
+                              sortBy = 'rating'
+                              sortOrder = 'desc'
+                            } else if (value === 'loads') {
+                              sortBy = 'total_loads'
+                              sortOrder = 'desc'
+                            } else if (value === 'last_active') {
+                              sortBy = 'last_load_date'
+                              sortOrder = 'desc'
                             }
+                            
+                            // Trigger server-side sort
+                            carriersHook.sortCarriers(sortBy, sortOrder)
+                            setCarrierCurrentPage(1)
                           }}
                         >
                           <SelectTrigger className="w-48">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="rating">Rating</SelectItem>
                             <SelectItem value="performance">Performance Rate</SelectItem>
                             <SelectItem value="response">Response Time</SelectItem>
                             <SelectItem value="name">Name</SelectItem>
-                            <SelectItem value="rating">Rating</SelectItem>
+                            <SelectItem value="loads">Total Loads</SelectItem>
+                            <SelectItem value="last_active">Last Active</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -4096,7 +4131,7 @@ export default function AdminQuoteDetailsPage() {
                                   </Button>
                                 </td>
                               </tr>
-                            ) : filteredAndSortedCarriers.length === 0 ? (
+                            ) : carriersHook.carriers.length === 0 ? (
                               <tr>
                                 <td colSpan={7} className="text-center py-8">
                                   <div className="text-gray-500">
@@ -4106,7 +4141,7 @@ export default function AdminQuoteDetailsPage() {
                                 </td>
                               </tr>
                             ) : (
-                              filteredAndSortedCarriers.map((carrier) => {
+                              carriersHook.carriers.map((carrier) => {
                                 // Helper function to get performance color
                                 const getPerformanceColor = (score: number) => {
                                   if (score >= 95) return { bg: 'bg-green-500', text: 'text-green-700' }
@@ -4296,6 +4331,96 @@ export default function AdminQuoteDetailsPage() {
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Pagination Controls */}
+                      {carriersHook.total > 0 && (
+                        <div className="flex items-center justify-between mt-4 px-2">
+                          <div className="text-sm text-gray-700">
+                            Showing {((carrierCurrentPage - 1) * carrierPageSize) + 1} to {Math.min(carrierCurrentPage * carrierPageSize, carriersHook.total)} of {carriersHook.total} carriers
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCarrierCurrentPage(prev => Math.max(prev - 1, 1))}
+                              disabled={carrierCurrentPage === 1}
+                              className="h-8 px-3"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                            
+                            {/* Page Numbers */}
+                            <div className="flex items-center gap-1">
+                              {Array.from({ length: Math.min(5, Math.ceil(carriersHook.total / carrierPageSize)) }, (_, i) => {
+                                const totalPages = Math.ceil(carriersHook.total / carrierPageSize)
+                                let pageNum
+                                if (totalPages <= 5) {
+                                  pageNum = i + 1
+                                } else if (carrierCurrentPage <= 3) {
+                                  pageNum = i + 1
+                                } else if (carrierCurrentPage >= totalPages - 2) {
+                                  pageNum = totalPages - 4 + i
+                                } else {
+                                  pageNum = carrierCurrentPage - 2 + i
+                                }
+
+                                return (
+                                  <Button
+                                    key={pageNum}
+                                    variant={carrierCurrentPage === pageNum ? "default" : "outline"}
+                                    size="sm"
+                                    onClick={() => setCarrierCurrentPage(pageNum)}
+                                    className="h-8 w-8 p-0"
+                                  >
+                                    {pageNum}
+                                  </Button>
+                                )
+                              })}
+                            </div>
+
+                            {/* Show ellipsis and last page if needed */}
+                            {Math.ceil(carriersHook.total / carrierPageSize) > 5 && carrierCurrentPage < Math.ceil(carriersHook.total / carrierPageSize) - 2 && (
+                              <>
+                                <span className="text-gray-500">...</span>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => setCarrierCurrentPage(Math.ceil(carriersHook.total / carrierPageSize))}
+                                  className="h-8 w-8 p-0"
+                                >
+                                  {Math.ceil(carriersHook.total / carrierPageSize)}
+                                </Button>
+                              </>
+                            )}
+
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCarrierCurrentPage(prev => Math.min(prev + 1, Math.ceil(carriersHook.total / carrierPageSize)))}
+                              disabled={carrierCurrentPage === Math.ceil(carriersHook.total / carrierPageSize)}
+                              className="h-8 px-3"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </Button>
+
+                            {/* Page Size Selector */}
+                            <Select value={carrierPageSize.toString()} onValueChange={(value) => {
+                              setCarrierPageSize(Number(value))
+                              setCarrierCurrentPage(1)
+                            }}>
+                              <SelectTrigger className="w-20 h-8">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="10">10</SelectItem>
+                                <SelectItem value="20">20</SelectItem>
+                                <SelectItem value="50">50</SelectItem>
+                                <SelectItem value="100">100</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>

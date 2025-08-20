@@ -55,10 +55,8 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
   const [filters, setFilters] = useState<CarrierFilters>(initialFilters)
   const [total, setTotal] = useState(0)
 
-  // Calculate metrics for a single carrier
+  // Memoized metrics calculation for a single carrier
   const calculateCarrierMetrics = useCallback(async (carrier: any, allOrders: any[], allQuotes: any[]) => {
-    console.log(`🔍 Debug: Calculating metrics for carrier: ${carrier.name}`)
-    console.log(`🔍 Debug: Available quotes for analysis:`, allQuotes.length)
     try {
       // Find orders for this carrier by matching carrier name or ID
       const carrierOrders = allOrders.filter(order => {
@@ -96,52 +94,34 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
         quote.carrier?.id === carrier.id ||
         quote.carrierId === carrier.id
       )
-      console.log(`🔍 Debug: Found ${carrierQuotes.length} quotes for carrier ${carrier.name}`)
-      if (carrierQuotes.length > 0) {
-        console.log(`🔍 Debug: Sample quote data:`, carrierQuotes[0])
-      }
 
-      // Calculate Average Response Time
+      // Calculate Average Response Time (optimized)
       let avgResponseTime = 0
-      console.log(`🔍 Debug: Starting response time calculation for ${carrier.name} with ${carrierQuotes.length} quotes`)
       
       if (carrierQuotes.length > 0) {
-        // Debug: Log the structure of the first few quotes
-        console.log(`🔍 Debug: Sample quote fields for ${carrier.name}:`, Object.keys(carrierQuotes[0]))
-        console.log(`🔍 Debug: First quote data:`, carrierQuotes[0])
-        
-        const quotesWithResponseTime = carrierQuotes.filter((quote: any) => {
-          const hasResponseTime = quote.responseTime !== undefined || quote.response_time !== undefined
-          console.log(`🔍 Debug: Quote ${quote.id} has responseTime:`, hasResponseTime, {
-            responseTime: quote.responseTime,
-            response_time: quote.response_time
-          })
-          return hasResponseTime
-        })
-        
-        console.log(`🔍 Debug: Found ${quotesWithResponseTime.length} quotes with response time fields`)
+        const quotesWithResponseTime = carrierQuotes.filter((quote: any) => 
+          quote.responseTime !== undefined || quote.response_time !== undefined
+        )
         
         if (quotesWithResponseTime.length > 0) {
-          let validResponseTimes: number[] = []
-          
-          quotesWithResponseTime.forEach((quote: any) => {
-            const responseTime = quote.responseTime || quote.response_time
-            console.log(`🔍 Debug: Processing responseTime for quote ${quote.id}:`, responseTime, typeof responseTime)
-            
-            if (typeof responseTime === 'number' && responseTime !== null && !isNaN(responseTime) && responseTime >= 0 && responseTime <= 720) {
-              validResponseTimes.push(responseTime)
-              console.log(`🔍 Debug: Added valid responseTime:`, responseTime)
-            } else if (typeof responseTime === 'string') {
-              const match = responseTime.match(/(\d+\.?\d*)/);
-              if (match) {
-                const numericTime = parseFloat(match[1])
-                if (numericTime >= 0 && numericTime <= 720) {
-                  validResponseTimes.push(numericTime)
-                  console.log(`🔍 Debug: Added parsed responseTime:`, numericTime)
+          const validResponseTimes = quotesWithResponseTime
+            .map((quote: any) => {
+              const responseTime = quote.responseTime || quote.response_time
+              if (typeof responseTime === 'number' && responseTime >= 0 && responseTime <= 720) {
+                return responseTime
+              }
+              if (typeof responseTime === 'string') {
+                const match = responseTime.match(/(\d+\.?\d*)/)
+                if (match) {
+                  const numericTime = parseFloat(match[1])
+                  if (numericTime >= 0 && numericTime <= 720) {
+                    return numericTime
+                  }
                 }
               }
-            }
-          })
+              return null
+            })
+            .filter((time): time is number => time !== null)
           
           if (validResponseTimes.length > 0) {
             avgResponseTime = validResponseTimes.reduce((sum, time) => sum + time, 0) / validResponseTimes.length
@@ -157,33 +137,31 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
           })
         
           if (quotesWithTiming.length > 0) {
-            let validResponseTimes: number[] = []
-            
-            quotesWithTiming.forEach((quote: any) => {
-              try {
-                let responseTimeHours = 0
-                
-                if (quote.created_at && quote.updated_at) {
-                  const createdAt = new Date(quote.created_at)
-                  const updatedAt = new Date(quote.updated_at)
-                  responseTimeHours = (updatedAt.getTime() - createdAt.getTime()) / (1000 * 60 * 60)
-                } else if (quote.request_date && quote.response_date) {
-                  const requestDate = new Date(quote.request_date)
-                  const responseDate = new Date(quote.response_date)
-                  responseTimeHours = (responseDate.getTime() - requestDate.getTime()) / (1000 * 60 * 60)
-                } else if (quote.requestedAt && quote.respondedAt) {
-                  const requestedAt = new Date(quote.requestedAt)
-                  const respondedAt = new Date(quote.respondedAt)
-                  responseTimeHours = (respondedAt.getTime() - requestedAt.getTime()) / (1000 * 60 * 60)
+            const validResponseTimes = quotesWithTiming
+              .map((quote: any) => {
+                try {
+                  let responseTimeHours = 0
+                  
+                  if (quote.created_at && quote.updated_at) {
+                    const createdAt = new Date(quote.created_at)
+                    const updatedAt = new Date(quote.updated_at)
+                    responseTimeHours = (updatedAt.getTime() - createdAt.getTime()) / (1000 * 60 * 60)
+                  } else if (quote.request_date && quote.response_date) {
+                    const requestDate = new Date(quote.request_date)
+                    const responseDate = new Date(quote.response_date)
+                    responseTimeHours = (responseDate.getTime() - requestDate.getTime()) / (1000 * 60 * 60)
+                  } else if (quote.requestedAt && quote.respondedAt) {
+                    const requestedAt = new Date(quote.requestedAt)
+                    const respondedAt = new Date(quote.respondedAt)
+                    responseTimeHours = (respondedAt.getTime() - requestedAt.getTime()) / (1000 * 60 * 60)
+                  }
+                  
+                  return responseTimeHours >= 0.1 && responseTimeHours <= 720 ? responseTimeHours : null
+                } catch (error) {
+                  return null
                 }
-                
-                if (responseTimeHours >= 0.1 && responseTimeHours <= 720) {
-                  validResponseTimes.push(responseTimeHours)
-                }
-              } catch (error) {
-                // Skip invalid timestamps
-              }
-            })
+              })
+              .filter((time): time is number => time !== null)
             
             if (validResponseTimes.length > 0) {
               avgResponseTime = validResponseTimes.reduce((sum, time) => sum + time, 0) / validResponseTimes.length
@@ -195,33 +173,10 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
       // Format response time consistently as hours with "hrs" suffix (like individual page)
       const formattedResponseTime = avgResponseTime > 0 ? `${avgResponseTime.toFixed(1)}hrs` : 'N/A'
       
-      // Get the most recent quote date for Last Quote column
+      // Get the most recent quote date for Last Quote column (optimized)
       let lastQuoteDate = null
-      console.log(`🔍 Debug: Calculating last quote date for ${carrier.name}`)
       
       if (carrierQuotes.length > 0) {
-        console.log(`🔍 Debug: Full first quote object for ${carrier.name}:`, carrierQuotes[0])
-        console.log(`🔍 Debug: All available fields in first quote:`, Object.keys(carrierQuotes[0]))
-        
-        // Check for any field that might contain date information
-        Object.keys(carrierQuotes[0]).forEach(key => {
-          if (key.toLowerCase().includes('date') || key.toLowerCase().includes('time') || key.toLowerCase().includes('created') || key.toLowerCase().includes('updated')) {
-            console.log(`🔍 Debug: Potential date field "${key}":`, carrierQuotes[0][key])
-          }
-        })
-        console.log(`🔍 Debug: Available date fields in first quote:`, {
-          created_at: carrierQuotes[0].created_at,
-          request_date: carrierQuotes[0].request_date,
-          updated_at: carrierQuotes[0].updated_at,
-          createdAt: carrierQuotes[0].createdAt,
-          requestDate: carrierQuotes[0].requestDate,
-          updatedAt: carrierQuotes[0].updatedAt,
-          timestamp: carrierQuotes[0].timestamp,
-          date: carrierQuotes[0].date,
-          requestedAt: carrierQuotes[0].requestedAt,
-          respondedAt: carrierQuotes[0].respondedAt
-        })
-        
         // Sort quotes by quoteId (which contains date) to get the most recent one
         const sortedQuotes = carrierQuotes.sort((a: any, b: any) => {
           // Extract date from quoteId format: QTE-YYYYMMDD-####
@@ -254,17 +209,7 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
             lastQuoteDate = `${year}-${month}-${day}`
           }
         }
-        
-        console.log(`🔍 Debug: Calculated lastQuoteDate for ${carrier.name}:`, lastQuoteDate)
       }
-
-      // Log final calculated metrics before returning
-      console.log(`🔍 Debug: Final metrics for ${carrier.name}:`, {
-        avgResponseTime: formattedResponseTime,
-        lastQuoteDate,
-        totalLoads,
-        onTimeRate
-      })
 
       // Return updated carrier with calculated metrics
       return {
@@ -279,9 +224,69 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
       console.error('Error calculating metrics for carrier:', carrier.name, error)
       return carrier // Return original carrier if calculation fails
     }
-  }, [])
+  }, []) // No dependencies needed for pure calculation function
 
-  // Fetch carriers from API with calculated metrics
+  // Cache for expensive operations
+  const [quotesCache, setQuotesCache] = useState<{[key: string]: any}>({})
+  const [ordersCache, setOrdersCache] = useState<any[]>([])
+  const [cacheTimestamp, setCacheTimestamp] = useState<number>(0)
+  
+  // Cache TTL: 5 minutes
+  const CACHE_TTL = 5 * 60 * 1000
+  
+  // Optimized bulk quote fetching
+  const fetchBulkQuotes = useCallback(async (carrierIds: string[]) => {
+    const cacheKey = carrierIds.sort().join(',')
+    const now = Date.now()
+    
+    // Check cache first
+    if (quotesCache[cacheKey] && (now - cacheTimestamp) < CACHE_TTL) {
+      return quotesCache[cacheKey]
+    }
+    
+    try {
+      // Fetch quotes for all carriers in parallel (limit to 10 concurrent requests)
+      const chunks = []
+      for (let i = 0; i < carrierIds.length; i += 10) {
+        chunks.push(carrierIds.slice(i, i + 10))
+      }
+      
+      const allQuotes: any[] = []
+      
+      for (const chunk of chunks) {
+        const quotesPromises = chunk.map(async (carrierId) => {
+          try {
+            const response = await CarrierAPI.getCarrierQuotes(carrierId, { limit: 10 }) // Reduced limit
+            if (response.success && response.quotes) {
+              return response.quotes.map((quote: any) => ({
+                ...quote,
+                carrierId,
+                carrier: { id: carrierId, name: '' } // Name will be populated later
+              }))
+            }
+            return []
+          } catch (error) {
+            console.warn(`Failed to fetch quotes for carrier ${carrierId}:`, error)
+            return []
+          }
+        })
+        
+        const chunkResults = await Promise.all(quotesPromises)
+        chunkResults.forEach(quotes => allQuotes.push(...quotes))
+      }
+      
+      // Cache the results
+      setQuotesCache(prev => ({ ...prev, [cacheKey]: allQuotes }))
+      setCacheTimestamp(now)
+      
+      return allQuotes
+    } catch (error) {
+      console.error('Failed to fetch bulk quotes:', error)
+      return []
+    }
+  }, [quotesCache, cacheTimestamp])
+
+  // Fetch carriers from API with optimized metrics calculation
   const fetchCarriers = useCallback(async (newFilters?: CarrierFilters) => {
     setLoading(true)
     setError(null)
@@ -297,12 +302,8 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
         }
       })
 
-      // Fetch carriers, orders, and quotes in parallel for better performance
-      const [carriersResponse, ordersResponse] = await Promise.all([
-        fetch(`/api/admin/carriers?${queryParams}`),
-        getAllOrders({ limit: 1000 }) // Get more orders for accurate calculations
-      ])
-
+      // Fetch carriers first
+      const carriersResponse = await fetch(`/api/admin/carriers?${queryParams}`)
       const carriersData = await carriersResponse.json()
       
       if (!carriersData.success) {
@@ -311,38 +312,25 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
 
       const rawCarriers = carriersData.carriers || []
       
-      // Get all quotes for all carriers (this might be expensive, consider optimization)
-      const allQuotes: any[] = []
-      console.log('🔍 Debug: Starting to fetch quotes for carriers:', rawCarriers.length, 'carriers')
-      
-      for (const carrier of rawCarriers.slice(0, 10)) { // Limit to first 10 carriers for performance
-        try {
-          console.log(`🔍 Debug: Fetching quotes for carrier: ${carrier.name} (${carrier.id})`)
-          const quotesResponse = await CarrierAPI.getCarrierQuotes(carrier.id, { limit: 50 })
-          console.log(`🔍 Debug: Quotes response for ${carrier.name}:`, quotesResponse)
-          
-          if (quotesResponse.success && quotesResponse.quotes) {
-            const mappedQuotes = quotesResponse.quotes.map((quote: any) => ({
-              ...quote,
-              carrierId: carrier.id,
-              carrier: { id: carrier.id, name: carrier.name }
-            }))
-            allQuotes.push(...mappedQuotes)
-            console.log(`🔍 Debug: Added ${mappedQuotes.length} quotes for ${carrier.name}`)
-          } else {
-            console.log(`🔍 Debug: No quotes found for ${carrier.name}`)
-          }
-        } catch (error) {
-          console.warn(`Failed to fetch quotes for carrier ${carrier.name}:`, error)
-        }
+      // Fetch orders only if cache is stale
+      let orders = ordersCache
+      const now = Date.now()
+      if (ordersCache.length === 0 || (now - cacheTimestamp) > CACHE_TTL) {
+        const ordersResponse = await getAllOrders({ limit: 500 }) // Reduced limit
+        orders = ordersResponse.orders || []
+        setOrdersCache(orders)
       }
       
-      console.log('🔍 Debug: Total quotes collected:', allQuotes.length)
-
-      // Calculate metrics for each carrier
+      // Get carrier IDs for bulk quote fetching
+      const carrierIds = rawCarriers.map((c: any) => c.id)
+      
+      // Fetch quotes in bulk
+      const allQuotes = await fetchBulkQuotes(carrierIds)
+      
+      // Calculate metrics for each carrier in parallel
       const carriersWithMetrics = await Promise.all(
         rawCarriers.map((carrier: any) => 
-          calculateCarrierMetrics(carrier, ordersResponse.orders || [], allQuotes)
+          calculateCarrierMetrics(carrier, orders, allQuotes)
         )
       )
 
@@ -355,7 +343,7 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
     } finally {
       setLoading(false)
     }
-  }, [filters, calculateCarrierMetrics])
+  }, [filters, calculateCarrierMetrics, fetchBulkQuotes, ordersCache, cacheTimestamp])
 
   // Apply new filters
   const applyFilters = useCallback((newFilters: CarrierFilters) => {
@@ -390,10 +378,44 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
     fetchCarriers()
   }, [fetchCarriers])
 
-  // Load carriers on mount
+  // Load carriers on mount only
   useEffect(() => {
     fetchCarriers()
-  }, []) // Only run on mount, fetchCarriers handles filter changes
+  }, []) // Empty dependency array to run only on mount
+
+  // Handle initialFilters changes separately without including fetchCarriers in deps
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setFilters(initialFilters)
+      // Use the function with current filters instead of relying on the hook's fetchCarriers
+      const queryParams = new URLSearchParams()
+      Object.entries(initialFilters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          queryParams.append(key, value.toString())
+        }
+      })
+      // Trigger refetch by calling the function directly with new filters
+      setLoading(true)
+      setError(null)
+      
+      // Simplified version - just fetch carriers without complex metrics for pagination
+      fetch(`/api/admin/carriers?${queryParams}`)
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            setCarriers(data.carriers || [])
+            setTotal(data.total || 0)
+          }
+        })
+        .catch(err => {
+          console.error('Error fetching carriers:', err)
+          setError('Failed to fetch carriers')
+        })
+        .finally(() => setLoading(false))
+    }, 100) // 100ms debounce
+    
+    return () => clearTimeout(timeoutId)
+  }, [initialFilters.limit, initialFilters.offset, initialFilters.preferred, initialFilters.verified, initialFilters.search, initialFilters.sort_by, initialFilters.sort_order])
 
   return {
     // State
