@@ -23,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
+import QuoteDocuments from "@/components/quotes/quote-documents"
 import EditableField from "@/components/admin/editable-field"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
@@ -3576,6 +3577,16 @@ export default function AdminQuoteDetailsPage() {
 
                 {/* Quote Attachments */}
                 <QuoteAttachments quoteId={quoteId.toString()} showUploadButton={true} />
+
+                {/* Quote Documents */}
+                <QuoteDocuments
+                  quoteId={quoteId.toString()}
+                  showUploadButton={true}
+                  onUpload={() => {
+                    // Refresh quote data if needed
+                    fetchQuote()
+                  }}
+                />
 
                 {/* Special Requirements - HIDDEN per business requirements */}
                 {/* {quote.specialRequirements && quote.specialRequirements.length > 0 && (

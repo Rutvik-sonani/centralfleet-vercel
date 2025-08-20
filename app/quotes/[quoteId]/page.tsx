@@ -29,6 +29,7 @@ import {
 } from "lucide-react"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
+import QuoteDocuments from "@/components/quotes/quote-documents"
 import { formatDate, formatTimelineTime,formatDateTime } from "@/lib/utils/date-time"
 
 interface Quote {
@@ -1041,6 +1042,16 @@ export default function QuoteDetailsPage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Quote Documents */}
+            <QuoteDocuments 
+              quoteId={quoteId} 
+              showUploadButton={true}
+              onUpload={() => {
+                // Refresh quote data if needed
+                fetchQuote()
+              }}
+            />
 
             {/* Additional Actions */}
             {quote.status === "quote_accepted" && (
