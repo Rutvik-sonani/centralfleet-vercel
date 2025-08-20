@@ -327,6 +327,8 @@ export default function AdminQuoteDetailsPage() {
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [carrierSearchTerm, setCarrierSearchTerm] = useState('')
   const [showCarrierDropdown, setShowCarrierDropdown] = useState(false)
+  const [modalCarriers, setModalCarriers] = useState<Carrier[]>([])
+  const [modalCarrierLoading, setModalCarrierLoading] = useState(false)
   const [manualQuoteForm, setManualQuoteForm] = useState({
     carrier: '',
     quoteAmount: '',
@@ -474,13 +476,46 @@ export default function AdminQuoteDetailsPage() {
     search: carrierFilters.search || undefined
   })
 
+  // Search all carriers for manual quote modal (not limited to paginated results)
+  const searchCarriersForModal = useCallback(async (searchTerm: string) => {
+    if (!searchTerm.trim()) {
+      setModalCarriers([])
+      return
+    }
+
+    setModalCarrierLoading(true)
+    try {
+      // Fetch carriers without pagination limit, with search parameter
+      const response = await fetch(`/api/admin/carriers?search=${encodeURIComponent(searchTerm)}&limit=50&status=active`)
+      const data = await response.json()
+      
+      if (data.success) {
+        setModalCarriers(data.carriers || [])
+      } else {
+        console.error('Failed to fetch carriers for modal:', data.error)
+        setModalCarriers([])
+      }
+    } catch (error) {
+      console.error('Error searching carriers:', error)
+      setModalCarriers([])
+    } finally {
+      setModalCarrierLoading(false)
+    }
+  }, [])
+
+  // Debounced carrier search for modal
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      searchCarriersForModal(carrierSearchTerm)
+    }, 300) // 300ms debounce
+    
+    return () => clearTimeout(timeoutId)
+  }, [carrierSearchTerm, searchCarriersForModal])
+
   // Filter carriers for manual quote modal
   const filteredCarriers = useMemo(() => {
-    if (!carrierSearchTerm) return carriersHook.carriers;
-    return carriersHook.carriers.filter(carrier => 
-      carrier.name.toLowerCase().includes(carrierSearchTerm.toLowerCase())
-    );
-  }, [carriersHook.carriers, carrierSearchTerm]);
+    return modalCarriers
+  }, [modalCarriers]);
 
   // Toggle carrier favorite/preferred status
   const toggleCarrierFavorite = useCallback(async (carrierId: string, currentPreferred: boolean) => {
@@ -4894,6 +4929,7 @@ export default function AdminQuoteDetailsPage() {
           if (!open) {
             setCarrierSearchTerm('')
             setShowCarrierDropdown(false)
+            setModalCarriers([]) // Clear modal carriers when closing
             // Reset form when closing
             setManualQuoteForm({
               carrier: '',
@@ -4928,37 +4964,40 @@ export default function AdminQuoteDetailsPage() {
                   />
                   {showCarrierDropdown && (
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                      {carriersHook.carriers.length > 0 ? (
-                        filteredCarriers.length > 0 ? (
-                          filteredCarriers.map((carrier) => (
-                            <div
-                              key={carrier.id}
-                              className="px-3 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                              onClick={() => {
-                                setManualQuoteForm(prev => ({...prev, carrier: carrier.id}))
-                                setCarrierSearchTerm(carrier.name)
-                                setShowCarrierDropdown(false)
-                              }}
-                            >
-                              <div className="flex flex-col text-left">
-                                <span className="font-medium text-gray-900">{carrier.name}</span>
-                                <span className="text-xs text-gray-500">DOT: {carrier.dot_number}</span>
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="text-center text-gray-500 py-6">
-                            <div className="text-sm">No carriers found</div>
-                            {carrierSearchTerm && (
-                              <div className="text-xs text-gray-400 mt-1">
-                                Try adjusting your search terms
-                              </div>
-                            )}
+                      {modalCarrierLoading ? (
+                        <div className="text-center text-gray-500 py-6">
+                          <div className="text-sm">Searching carriers...</div>
+                        </div>
+                      ) : !carrierSearchTerm.trim() ? (
+                        <div className="text-center text-gray-500 py-6">
+                          <div className="text-sm">Start typing to search carriers</div>
+                          <div className="text-xs text-gray-400 mt-1">
+                            Search across all 512 carriers by name, location, or DOT number
                           </div>
-                        )
+                        </div>
+                      ) : filteredCarriers.length > 0 ? (
+                        filteredCarriers.map((carrier) => (
+                          <div
+                            key={carrier.id}
+                            className="px-3 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                            onClick={() => {
+                              setManualQuoteForm(prev => ({...prev, carrier: carrier.id}))
+                              setCarrierSearchTerm(carrier.name)
+                              setShowCarrierDropdown(false)
+                            }}
+                          >
+                            <div className="flex flex-col text-left">
+                              <span className="font-medium text-gray-900">{carrier.name}</span>
+                              <span className="text-xs text-gray-500">DOT: {carrier.dot_number || carrier.dotNumber}</span>
+                            </div>
+                          </div>
+                        ))
                       ) : (
                         <div className="text-center text-gray-500 py-6">
-                          <div className="text-sm">Loading carriers...</div>
+                          <div className="text-sm">No carriers found</div>
+                          <div className="text-xs text-gray-400 mt-1">
+                            Try a different search term or check spelling
+                          </div>
                         </div>
                       )}
                     </div>
