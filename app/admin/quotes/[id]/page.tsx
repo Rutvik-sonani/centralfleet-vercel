@@ -2213,6 +2213,21 @@ export default function AdminQuoteDetailsPage() {
 
   // Next Step Actions Functions
   const getNextStepActions = (status: string) => {
+    // Check if customer price is not set - handle cases where pricing object doesn't exist
+    const isCustomerPriceNotSet = !quote?.pricing || !quote.pricing.totalPrice || quote.pricing.totalPrice === 0
+    
+    // If customer price is not set, show "Prepare Customer Quote" button regardless of status
+    if (isCustomerPriceNotSet) {
+      return [
+        {
+          label: "Prepare Customer Quote",
+          action: "prepare_quote",
+          variant: "primary" as const,
+          icon: DollarSign,
+        }
+      ]
+    }
+
     switch (status) {
       case "new_request":
         return [
@@ -2245,6 +2260,12 @@ export default function AdminQuoteDetailsPage() {
             action: "send_to_customer",
             variant: "primary" as const,
             icon: Send,
+          },
+          {
+            label: "Prepare Customer Quote",
+            action: "prepare_quote",
+            variant: "secondary" as const,
+            icon: DollarSign,
           },
           // {
           //   label: "Request Changes",
