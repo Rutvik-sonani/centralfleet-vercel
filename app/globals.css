@@ -3,15 +3,6 @@
 @tailwind utilities;
 
 @layer base {
-  /* Custom scrollbar utilities */
-  .scrollbar-hide {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
-  }
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
   :root {
     /* v0/shadcn-ui CSS variables */
     --background: 0 0% 100%;

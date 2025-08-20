@@ -390,8 +390,7 @@ export async function getOrderById(id: number): Promise<Order | null> {
         vehicle: true, // Include the specific vehicle for this order
         user: true,
         invoices: true, // Include the invoices for this order
-        carrier: true,
-        attachments: true // Include order attachments
+        carrier: true
       }
     })
     
@@ -927,8 +926,7 @@ function transformOrder(order: any): Order {
       id: order.invoices[order.invoices.length - 1].id,
       invoiceNumber: order.invoices[order.invoices.length - 1].invoiceId,
       status: order.invoices[order.invoices.length - 1].status
-    } : undefined,
-    attachments: order.attachments?.map(transformOrderAttachment) || []
+    } : undefined
   }
 }
 
@@ -1204,47 +1202,5 @@ export async function getOrderWithEnhancedDetails(
   } catch (error) {
     console.error('Error getting enhanced order details:', error)
     return null
-  }
-}
-
-// Order Attachment Management
-export async function addOrderAttachment(data: {
-  order_id: number
-  file_name: string
-  file_path: string
-  file_size?: number
-  file_type?: string
-  uploaded_by: number
-}): Promise<any | null> {
-  try {
-    const attachment = await prisma.orderAttachment.create({
-      data: {
-        orderId: data.order_id,
-        fileName: data.file_name,
-        filePath: data.file_path,
-        fileSize: data.file_size,
-        fileType: data.file_type,
-        uploadedBy: data.uploaded_by
-      }
-    })
-    
-    return transformOrderAttachment(attachment)
-  } catch (error) {
-    console.error('Error adding order attachment:', error)
-    return null
-  }
-}
-
-// Transform order attachment from Prisma to legacy format
-function transformOrderAttachment(attachment: any) {
-  return {
-    id: attachment.id,
-    order_id: attachment.orderId,
-    file_name: attachment.fileName,
-    file_path: attachment.filePath,
-    file_size: attachment.fileSize,
-    file_type: attachment.fileType,
-    uploaded_by: attachment.uploadedBy,
-    created_at: attachment.createdAt.toISOString()
   }
 }

@@ -130,9 +130,9 @@ async function testAddressParsing() {
     
     return {
       address: fullAddress,
-      city: '',
-      state: '', 
-      zip: ''
+      city: 'To be confirmed',
+      state: 'To be confirmed', 
+      zip: '00000'
     };
   };
   
