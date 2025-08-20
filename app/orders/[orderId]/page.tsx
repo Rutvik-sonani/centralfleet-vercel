@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
-import RouteMap from "@/components/ui/route-map"
+import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import { getOrderById } from "@/lib/api/orders"
 import { formatDate, formatTime, formatTimelineDate, formatTimelineTime, formatCurrency } from "@/lib/utils/date-time"
 import {
@@ -426,15 +426,10 @@ export default function OrderDetailsPage() {
                 {/* Map Display */}
                 {showMap && order.quote?.pickupAddress && order.quote?.deliveryAddress && (
                   <div className="mb-6">
-                    <RouteMap
-                      pickup={{
-                        address: `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState}`,
-                        city: order.quote.pickupCity
-                      }}
-                      delivery={{
-                        address: `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
-                        city: order.quote.deliveryCity
-                      }}
+                    <GoogleMapsRoute
+                      pickupAddress={`${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState}`}
+                      deliveryAddress={`${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState}`}
+                      height="400px"
                     />
                   </div>
                 )}

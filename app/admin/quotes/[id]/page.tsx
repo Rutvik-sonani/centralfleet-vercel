@@ -21,7 +21,7 @@ import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
-import RouteMap from "@/components/ui/route-map"
+import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
 import EditableField from "@/components/admin/editable-field"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
@@ -3420,15 +3420,10 @@ export default function AdminQuoteDetailsPage() {
                   <CardContent className="space-y-6">
                     {showMap && (
                       <div className="mb-6">
-                        <RouteMap
-                          pickup={{
-                            address: quote?.route?.pickup.address,
-                            city: quote?.route?.from,
-                          }}
-                          delivery={{
-                            address: quote?.route?.delivery.address,
-                            city: quote?.route?.to,
-                          }}
+                        <GoogleMapsRoute
+                          pickupAddress={`${quote?.route?.pickup.address || ''}, ${quote?.route?.from || ''}`}
+                          deliveryAddress={`${quote?.route?.delivery.address || ''}, ${quote?.route?.to || ''}`}
+                          height="400px"
                         />
                       </div>
                     )}

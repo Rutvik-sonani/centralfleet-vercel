@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
-import RouteMap from "@/components/ui/route-map"
+import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
@@ -1569,15 +1569,10 @@ export default function AdminOrderDetailsPage() {
                   <CardContent className="space-y-6">
                     {showMap && (
                       <div className="mb-6">
-                        <RouteMap
-                          pickup={{
-                            address: order.route.pickup?.address || "",
-                            city: order.route.from,
-                          }}
-                          delivery={{
-                            address: order.route.delivery?.address || "",
-                            city: order.route.to,
-                          }}
+                        <GoogleMapsRoute
+                          pickupAddress={`${order.route.pickup?.address || ''}, ${order.route.from || ''}`}
+                          deliveryAddress={`${order.route.delivery?.address || ''}, ${order.route.to || ''}`}
+                          height="400px"
                         />
                       </div>
                     )}

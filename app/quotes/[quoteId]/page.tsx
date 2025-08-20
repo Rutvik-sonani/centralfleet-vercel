@@ -27,7 +27,7 @@ import {
   Map,
   FileText,
 } from "lucide-react"
-import RouteMap from "@/components/ui/route-map"
+import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
 import { formatDate, formatTimelineTime,formatDateTime } from "@/lib/utils/date-time"
 
@@ -836,15 +836,10 @@ export default function QuoteDetailsPage() {
               <CardContent className="space-y-6">
                 {showMap && (
                   <div className="mb-6">
-                    <RouteMap
-                      pickup={{
-                        address: quote.route.pickup.address,
-                        city: quote.route.from,
-                      }}
-                      delivery={{
-                        address: quote.route.delivery.address,
-                        city: quote.route.to,
-                      }}
+                    <GoogleMapsRoute
+                      pickupAddress={`${quote.route.pickup.address || ''}, ${quote.route.from || ''}`}
+                      deliveryAddress={`${quote.route.delivery.address || ''}, ${quote.route.to || ''}`}
+                      height="400px"
                     />
                   </div>
                 )}
