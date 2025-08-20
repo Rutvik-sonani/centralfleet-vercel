@@ -64,6 +64,7 @@ export default function GoogleMapsAutocompleteWithSaved({
           error={error}
           disabled={disabled}
           required={required}
+          className="pr-10" // Add right padding to prevent overlap
         />
         
         {/* Address Book Icon Button */}
@@ -71,7 +72,7 @@ export default function GoogleMapsAutocompleteWithSaved({
           type="button"
           variant="ghost"
           size="sm"
-          className="absolute right-1 top-1/2 transform -translate-y-1/3 h-8 w-8 p-0 hover:bg-gray-100 mt-2"
+          className="absolute right-1 top-[calc(50%+0.75rem)] transform -translate-y-1/2 h-7 w-7 p-0 hover:bg-gray-100 z-10"
           onClick={() => setIsModalOpen(true)}
           disabled={disabled}
           title="Select from saved addresses"
