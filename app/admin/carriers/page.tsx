@@ -41,6 +41,10 @@ import {
   Grid3X3,
   List,
   ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -312,6 +316,11 @@ export default function CarriersPage() {
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   const [messageCarriers, setMessageCarriers] = useState<string[]>([])
   const [isUsingMockData, setIsUsingMockData] = useState(false)
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 12
+  
   const router = useRouter()
 
   // Function to calculate active loads for carriers based on dispatched and in-transit orders
@@ -486,8 +495,32 @@ export default function CarriersPage() {
     return filtered
   }, [searchTerm, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder, carriers])
 
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredAndSortedCarriers.length / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const displayedCarriers = filteredAndSortedCarriers.slice(startIndex, endIndex)
+
+  // Pagination handlers
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+  }
+
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1)
+    }
+  }
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1)
+    }
+  }
+
   const handleSearch = (term: string) => {
     setSearchTerm(term)
+    setCurrentPage(1) // Reset to first page when searching
   }
 
   const clearFilters = () => {
@@ -497,6 +530,7 @@ export default function CarriersPage() {
     setLocationFilter("all")
     setPerformanceFilter("all")
     setPreferredFilter("all")
+    setCurrentPage(1) // Reset to first page when clearing filters
   }
 
   const getStatusColor = (status: string) => {
@@ -528,7 +562,7 @@ export default function CarriersPage() {
   }
 
   const toggleAllCarriers = () => {
-    setSelectedCarriers(selectedCarriers.length === filteredAndSortedCarriers.length ? [] : filteredAndSortedCarriers.map((c) => c.id))
+    setSelectedCarriers(selectedCarriers.length === displayedCarriers.length ? [] : displayedCarriers.map((c) => c.id))
   }
 
   const handleBulkAction = (action: string) => {
@@ -824,7 +858,7 @@ export default function CarriersPage() {
                       <List className="h-4 w-4" />
                     </button>
                     <button 
-                      className={`ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-primary/90 h-9 rounded-md px-3 rounded-l-none ${
+                      className={`ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 rounded-l-none ${
                         viewMode === "grid" ? "bg-blue-600 text-white" : "bg-transparent"
                       }`}
                       onClick={() => setViewMode("grid")}
@@ -838,7 +872,7 @@ export default function CarriersPage() {
             <div className="p-0">
               <div className="p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {filteredAndSortedCarriers.map((carrier) => (
+                  {displayedCarriers.map((carrier) => (
                     <div key={carrier.id} className="border rounded-lg overflow-hidden transition-all duration-200 border-gray-200">
                       <div className="p-4">
                         <div className="flex justify-between items-start mb-3">
@@ -996,7 +1030,7 @@ export default function CarriersPage() {
                         <input 
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" 
                           type="checkbox"
-                          checked={selectedCarriers.length === filteredAndSortedCarriers.length && filteredAndSortedCarriers.length > 0}
+                          checked={selectedCarriers.length === displayedCarriers.length && displayedCarriers.length > 0}
                           onChange={toggleAllCarriers}
                         />
                       </th>
@@ -1013,7 +1047,7 @@ export default function CarriersPage() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {filteredAndSortedCarriers.map((carrier) => (
+                    {displayedCarriers.map((carrier) => (
                       <tr key={carrier.id} className="hover:bg-gray-50 h-16">
                         <td className="py-3 px-6">
                           <input 
@@ -1124,6 +1158,95 @@ export default function CarriersPage() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <Card className="card">
+            <CardContent className="p-3 md:p-4">
+              <div className="flex flex-col space-y-3 md:flex-row md:items-center md:justify-between md:space-y-0">
+                <div className="text-xs md:text-sm text-gray-700 text-center md:text-left">
+                  Showing {startIndex + 1} to {Math.min(endIndex, filteredAndSortedCarriers.length)} of {filteredAndSortedCarriers.length} results
+                </div>
+                
+                <div className="flex items-center justify-center space-x-1 md:space-x-2">
+                  {/* First Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(1)}
+                    disabled={currentPage === 1}
+                    className="p-1.5 md:p-2"
+                  >
+                    <ChevronsLeft className="h-3 w-3 md:h-4 md:w-4" />
+                  </Button>
+                  
+                  {/* Previous Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePreviousPage}
+                    disabled={currentPage === 1}
+                    className="p-1.5 md:p-2"
+                  >
+                    <ChevronLeft className="h-3 w-3 md:h-4 md:w-4" />
+                  </Button>
+                  
+                  {/* Page Numbers - Responsive */}
+                  <div className="flex items-center space-x-1">
+                    {Array.from({ length: Math.min(window.innerWidth > 640 ? 5 : 3, totalPages) }, (_, i) => {
+                      let pageNumber;
+                      const maxPages = window.innerWidth > 640 ? 5 : 3;
+                      
+                      if (totalPages <= maxPages) {
+                        pageNumber = i + 1;
+                      } else if (currentPage <= Math.floor(maxPages/2) + 1) {
+                        pageNumber = i + 1;
+                      } else if (currentPage >= totalPages - Math.floor(maxPages/2)) {
+                        pageNumber = totalPages - maxPages + 1 + i;
+                      } else {
+                        pageNumber = currentPage - Math.floor(maxPages/2) + i;
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNumber}
+                          variant={currentPage === pageNumber ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNumber)}
+                          className="min-w-[32px] md:min-w-[40px] text-xs md:text-sm"
+                        >
+                          {pageNumber}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Next Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                    className="p-1.5 md:p-2"
+                  >
+                    <ChevronRight className="h-3 w-3 md:h-4 md:w-4" />
+                  </Button>
+                  
+                  {/* Last Page */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="p-1.5 md:p-2"
+                  >
+                    <ChevronsRight className="h-3 w-3 md:h-4 md:w-4" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* Message Modal */}
