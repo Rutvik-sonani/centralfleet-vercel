@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useMobileOptimizations } from "@/hooks/use-mobile"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -101,18 +100,18 @@ export default function AnalyticsPage() {
 
   return (
     <DashboardLayout currentPage="analytics">
-      <div className="space-y-4 md:space-y-8">
+      <div className="space-y-8">
         {/* Header */}
-        <div className="px-1">
-          <h1 className="text-xl md:text-2xl font-bold text-gray-900">Customer Analytics</h1>
-          <p className="text-sm md:text-base text-gray-600 mt-1">Track your shipping performance and trends</p>
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Customer Analytics</h1>
+          <p className="text-gray-600 mt-1">Track your shipping performance and trends</p>
         </div>
 
         {/* Controls */}
-        <div className="flex flex-col space-y-3 sm:flex-row sm:justify-between sm:items-center sm:space-y-0 gap-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-full sm:w-48">
-              <Calendar className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+            <SelectTrigger className="w-48">
+              <Calendar className="h-4 w-4 mr-2" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -123,47 +122,46 @@ export default function AnalyticsPage() {
               <SelectItem value="custom">Custom range</SelectItem>
             </SelectContent>
           </Select>
-          <Button onClick={handleExport} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto text-xs md:text-sm">
-            <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+          <Button onClick={handleExport} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Download className="h-4 w-4 mr-2" />
             Export Data
           </Button>
         </div>
 
         {/* Charts Grid - Row 1 */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Monthly Shipment Volumes */}
           <Card className="card">
-            <CardHeader className="p-4 md:p-6">
-              <CardTitle className="flex items-center text-base md:text-lg font-semibold">
-                <Truck className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
+            <CardHeader>
+              <CardTitle className="flex items-center text-lg font-semibold">
+                <Truck className="h-5 w-5 mr-2 text-blue-600" />
                 Monthly Shipment Volumes
               </CardTitle>
-              <p className="text-xs md:text-sm text-gray-600">Track your shipping activity over time</p>
+              <p className="text-sm text-gray-600">Track your shipping activity over time</p>
             </CardHeader>
-            <CardContent className="p-4 md:p-6">
-              <div className="h-48 md:h-64">
+            <CardContent>
+              <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analyticsData.monthlyShipments}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#6b7280" }} className="md:text-xs" />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#6b7280" }} className="md:text-xs" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#6b7280" }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#6b7280" }} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "white",
                         border: "1px solid #e5e7eb",
                         borderRadius: "8px",
                         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
-                        fontSize: "12px"
                       }}
                       formatter={(value, name) => [`${value} shipments`, "Shipments"]}/>
                     <Bar dataKey="shipments" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-3 md:mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs md:text-sm">
-                <span className="text-gray-600 truncate">Latest: {analyticsData.monthlyShipments[analyticsData.monthlyShipments.length - 1]?.month}</span>
+              <div className="mt-4 flex items-center justify-between text-sm">
+                <span className="text-gray-600">Latest: {analyticsData.monthlyShipments[analyticsData.monthlyShipments.length - 1]?.month}</span>
                 <div className="flex items-center text-green-600">
-                  <TrendingUp className="h-3 w-3 md:h-4 md:w-4 mr-1 flex-shrink-0" />
+                  <TrendingUp className="h-4 w-4 mr-1" />
                   <span>{analyticsData.monthlyShipments[analyticsData.monthlyShipments.length - 1]?.shipments} shipments</span>
                 </div>
               </div>
@@ -172,46 +170,45 @@ export default function AnalyticsPage() {
 
           {/* Average Delivery Times */}
           <Card className="card">
-            <CardHeader className="p-4 md:p-6">
-              <CardTitle className="flex items-center text-base md:text-lg font-semibold">
-                <Clock className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
+            <CardHeader>
+              <CardTitle className="flex items-center text-lg font-semibold">
+                <Clock className="h-5 w-5 mr-2 text-blue-600" />
                 Average Delivery Times
               </CardTitle>
-              <p className="text-xs md:text-sm text-gray-600">Monitor delivery performance trends</p>
+              <p className="text-sm text-gray-600">Monitor delivery performance trends</p>
             </CardHeader>
-            <CardContent className="p-4 md:p-6">
+            <CardContent>
               {/* Key Metrics */}
-              <div className="grid grid-cols-2 gap-2 md:gap-4 mb-3 md:mb-4">
-                <div className="bg-blue-50 p-2 md:p-3 rounded-lg">
-                  <p className="text-xs md:text-sm text-gray-600">Overall Average</p>
-                  <p className="text-sm md:text-lg font-semibold text-gray-900">{analyticsData.keyMetrics.overallAverage} days</p>
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="bg-blue-50 p-3 rounded-lg">
+                  <p className="text-sm text-gray-600">Overall Average</p>
+                  <p className="text-lg font-semibold text-gray-900">{analyticsData.keyMetrics.overallAverage} days</p>
                 </div>
-                <div className="bg-green-50 p-2 md:p-3 rounded-lg">
-                  <p className="text-xs md:text-sm text-gray-600">Best Route</p>
-                  <p className="text-xs md:text-sm font-semibold text-gray-900 truncate">{analyticsData.keyMetrics.bestRoute}</p>
+                <div className="bg-green-50 p-3 rounded-lg">
+                  <p className="text-sm text-gray-600">Best Route</p>
+                  <p className="text-sm font-semibold text-gray-900">{analyticsData.keyMetrics.bestRoute}</p>
                 </div>
               </div>
-              <div className="h-40 md:h-48">
+              <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={analyticsData.deliveryTimes}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#6b7280" }} className="md:text-xs" />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#6b7280" }} className="md:text-xs" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#6b7280" }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#6b7280" }} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "white",
                         border: "1px solid #e5e7eb",
                         borderRadius: "8px",
                         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
-                        fontSize: "12px"
                       }}
                       formatter={(value) => [`${value} days`, "Average Days"]}/>
                     <Line
                       type="monotone"
                       dataKey="avgDays"
                       stroke="#3b82f6"
-                      strokeWidth={2}
-                      dot={{ fill: "#3b82f6", strokeWidth: 2, r: 3 }}/>
+                      strokeWidth={3}
+                      dot={{ fill: "#3b82f6", strokeWidth: 2, r: 4 }}/>
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -220,23 +217,23 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Charts Grid - Row 2 */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Cost Trends Over Time */}
           <Card className="card">
-            <CardHeader className="p-4 md:p-6">
-              <CardTitle className="flex items-center text-base md:text-lg font-semibold">
-                <DollarSign className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
+            <CardHeader>
+              <CardTitle className="flex items-center text-lg font-semibold">
+                <DollarSign className="h-5 w-5 mr-2 text-blue-600" />
                 Cost Trends Over Time
               </CardTitle>
-              <p className="text-xs md:text-sm text-gray-600">Quarterly cost analysis and savings</p>
+              <p className="text-sm text-gray-600">Quarterly cost analysis and savings</p>
             </CardHeader>
-            <CardContent className="p-4 md:p-6">
+            <CardContent>
               {/* Savings Highlight */}
-              <div className="bg-green-50 p-3 md:p-4 rounded-lg mb-3 md:mb-4">
-                <p className="text-xs md:text-sm text-gray-600">Total Savings vs. Retail</p>
-                <p className="text-lg md:text-2xl font-bold text-green-600">${(analyticsData.keyMetrics.totalSavings || 0).toLocaleString()}</p>
+              <div className="bg-green-50 p-4 rounded-lg mb-4">
+                <p className="text-sm text-gray-600">Total Savings vs. Retail</p>
+                <p className="text-2xl font-bold text-green-600">${(analyticsData.keyMetrics.totalSavings || 0).toLocaleString()}</p>
               </div>
-              <div className="h-40 md:h-48">
+              <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={analyticsData.costTrends}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
@@ -244,24 +241,22 @@ export default function AnalyticsPage() {
                       dataKey="quarter"
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fontSize: 10, fill: "#6b7280" }}
-                      className="md:text-xs"/>
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#6b7280" }} className="md:text-xs" />
+                      tick={{ fontSize: 12, fill: "#6b7280" }}/>
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "#6b7280" }} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "white",
                         border: "1px solid #e5e7eb",
                         borderRadius: "8px",
                         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
-                        fontSize: "12px"
                       }}
                       formatter={(value) => [`${value}`, "Average Cost"]}/>
                     <Line
                       type="monotone"
                       dataKey="cost"
                       stroke="#3b82f6"
-                      strokeWidth={2}
-                      dot={{ fill: "#3b82f6", strokeWidth: 2, r: 3 }}/>
+                      strokeWidth={3}
+                      dot={{ fill: "#3b82f6", strokeWidth: 2, r: 4 }}/>
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -270,37 +265,37 @@ export default function AnalyticsPage() {
 
           {/* On-Time Delivery Percentage */}
           <Card className="card">
-            <CardHeader className="p-4 md:p-6">
-              <CardTitle className="flex items-center text-base md:text-lg font-semibold">
-                <Target className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
+            <CardHeader>
+              <CardTitle className="flex items-center text-lg font-semibold">
+                <Target className="h-5 w-5 mr-2 text-blue-600" />
                 On-Time Delivery Performance
               </CardTitle>
-              <p className="text-xs md:text-sm text-gray-600">Current performance vs. targets</p>
+              <p className="text-sm text-gray-600">Current performance vs. targets</p>
             </CardHeader>
-            <CardContent className="p-4 md:p-6">
-              <div className="flex items-center justify-center h-40 md:h-48">
+            <CardContent>
+              <div className="flex items-center justify-center h-48">
                 <div className="relative">
-                  <ResponsiveContainer width={160} height={160} className="md:w-[200px] md:h-[200px]">
+                  <ResponsiveContainer width={200} height={200}>
                     <RadialBarChart cx="50%" cy="50%" innerRadius="60%" outerRadius="90%" data={[{ value: analyticsData.keyMetrics.onTimePercentage }]}>
                       <RadialBar dataKey="value" cornerRadius={10} fill="#10b981" background={{ fill: "#f3f4f6" }} />
                     </RadialBarChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center">
-                      <p className="text-2xl md:text-3xl font-bold text-gray-900">{analyticsData.keyMetrics.onTimePercentage}%</p>
-                      <p className="text-xs md:text-sm text-gray-600">On Time</p>
+                      <p className="text-3xl font-bold text-gray-900">{analyticsData.keyMetrics.onTimePercentage}%</p>
+                      <p className="text-sm text-gray-600">On Time</p>
                     </div>
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 md:gap-4 mt-3 md:mt-4">
+              <div className="grid grid-cols-2 gap-4 mt-4">
                 <div className="text-center">
-                  <p className="text-xs md:text-sm text-gray-600">Target</p>
-                  <p className="text-sm md:text-lg font-semibold text-gray-900">95%</p>
+                  <p className="text-sm text-gray-600">Target</p>
+                  <p className="text-lg font-semibold text-gray-900">95%</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs md:text-sm text-gray-600">Industry Avg</p>
-                  <p className="text-sm md:text-lg font-semibold text-gray-900">89%</p>
+                  <p className="text-sm text-gray-600">Industry Avg</p>
+                  <p className="text-lg font-semibold text-gray-900">89%</p>
                 </div>
               </div>
             </CardContent>
@@ -309,38 +304,33 @@ export default function AnalyticsPage() {
 
         {/* Full Width - Top Locations */}
         <Card className="card">
-          <CardHeader className="p-4 md:p-6">
-            <CardTitle className="flex items-center text-base md:text-lg font-semibold">
-              <MapPin className="h-4 w-4 md:h-5 md:w-5 mr-2 text-blue-600" />
+          <CardHeader>
+            <CardTitle className="flex items-center text-lg font-semibold">
+              <MapPin className="h-5 w-5 mr-2 text-blue-600" />
               Top Locations Insights
             </CardTitle>
-            <p className="text-xs md:text-sm text-gray-600">Most popular pickup and delivery locations</p>
+            <p className="text-sm text-gray-600">Most popular pickup and delivery locations</p>
           </CardHeader>
-          <CardContent className="p-4 md:p-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8">
+          <CardContent>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Pickup Locations */}
               <div>
-                <h3 className="text-xs md:text-sm font-medium text-gray-900 mb-3 md:mb-4">Top Pickup Cities</h3>
-                <div className="h-48 md:h-64">
+                <h3 className="text-sm font-medium text-gray-900 mb-4">Top Pickup Cities</h3>
+                <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={analyticsData.pickupLocations}
                         cx="50%"
                         cy="50%"
-                        outerRadius={60}
+                        outerRadius={80}
                         dataKey="value"
-                        label={({ name, value }) => `${name} ${value.toFixed(0)}%`}
-                        labelStyle={{ fontSize: '10px' }}
-                        className="md:text-xs">
+                        label={({ name, value }) => `${name} ${value.toFixed(0)}%`}>
                         {analyticsData.pickupLocations.map((entry:any, index:number) => (
                           <Cell key={`pickup-${index}`} fill={PIE_CHART_COLORS[index % PIE_CHART_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip 
-                        formatter={(value:any) => [`${value.toFixed(1)}%`, "Percentage"]}
-                        contentStyle={{ fontSize: '12px' }}
-                      />
+                      <Tooltip formatter={(value:any) => [`${value.toFixed(1)}%`, "Percentage"]} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -348,27 +338,22 @@ export default function AnalyticsPage() {
 
               {/* Delivery Locations */}
               <div>
-                <h3 className="text-xs md:text-sm font-medium text-gray-900 mb-3 md:mb-4">Top Delivery Cities</h3>
-                <div className="h-48 md:h-64">
+                <h3 className="text-sm font-medium text-gray-900 mb-4">Top Delivery Cities</h3>
+                <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={analyticsData.deliveryLocations}
                         cx="50%"
                         cy="50%"
-                        outerRadius={60}
+                        outerRadius={80}
                         dataKey="value"
-                        label={({ name, value }) => `${name} ${value.toFixed(0)}%`}
-                        labelStyle={{ fontSize: '10px' }}
-                        className="md:text-xs">
+                        label={({ name, value }) => `${name} ${value.toFixed(0)}%`}>
                         {analyticsData.deliveryLocations.map((entry:any, index:number) => (
                           <Cell key={`delivery-${index}`} fill={PIE_CHART_COLORS[index % PIE_CHART_COLORS.length]} />
                         ))}
                       </Pie>
-                      <Tooltip 
-                        formatter={(value:any) => [`${value.toFixed(1)}%`, "Percentage"]}
-                        contentStyle={{ fontSize: '12px' }}
-                      />
+                      <Tooltip formatter={(value:any) => [`${value.toFixed(1)}%`, "Percentage"]} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -376,14 +361,14 @@ export default function AnalyticsPage() {
             </div>
 
             {/* Popular Routes Table */}
-            <div className="mt-6 md:mt-8">
-              <h3 className="text-xs md:text-sm font-medium text-gray-900 mb-3 md:mb-4">Most Popular Routes</h3>
-              <div className="bg-gray-50 rounded-lg p-3 md:p-4">
-                <div className="space-y-2 md:space-y-3">
+            <div className="mt-8">
+              <h3 className="text-sm font-medium text-gray-900 mb-4">Most Popular Routes</h3>
+              <div className="bg-gray-50 rounded-lg p-4">
+                <div className="space-y-3">
                   {analyticsData.popularRoutes.map((route:any, index:number) => (
                     <div key={index} className="flex justify-between items-center">
-                      <span className="text-xs md:text-sm text-gray-900 truncate pr-2">{route.route}</span>
-                      <span className="text-xs md:text-sm font-medium text-blue-600 flex-shrink-0">{route.shipments} shipments</span>
+                      <span className="text-sm text-gray-900">{route.route}</span>
+                      <span className="text-sm font-medium text-blue-600">{route.shipments} shipments</span>
                     </div>
                   ))}
                 </div>

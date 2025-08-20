@@ -111,7 +111,7 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
       take: filters.limit,
       skip: filters.offset
     })
-  
+    
     // Transform orders to legacy format
     const transformedOrders = orders.map(order => {
       const transformed = transformOrder(order)

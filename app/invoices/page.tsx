@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useMemo, useEffect } from "react"
-import { useMobileOptimizations } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -471,28 +470,28 @@ export default function InvoicesPage() {
         {!isLoading && !error && (
           <>
             {/* Page Header */}
-        <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
-          <div className="px-1">
-            <h1 className="text-xl md:text-2xl font-bold text-gray-900">Invoices & Billing</h1>
-            <p className="text-sm md:text-base text-gray-600 mt-1">Manage your transport invoices and payments</p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Invoices & Billing</h1>
+            <p className="text-gray-600 mt-1">Manage your transport invoices and payments</p>
           </div>
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {summaryStats.map((stat) => {
             const Icon = stat.icon
             return (
-              <Card key={stat.title} className="card hover:shadow-lg transition-shadow">
-                <CardContent className="p-4 md:p-6">
+              <Card key={stat.title} className="card">
+                <CardContent className="p-6">
                   <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs md:text-sm font-medium text-gray-600 truncate">{stat.title}</p>
-                      <p className="text-lg md:text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                      <p className="text-xs md:text-sm text-gray-500 mt-1 truncate">{stat.subValue}</p>
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">{stat.title}</p>
+                      <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                      <p className="text-sm text-gray-500 mt-1">{stat.subValue}</p>
                     </div>
-                    <div className={`p-2 md:p-3 rounded-lg ${stat.bgColor} flex-shrink-0 ml-3`}>
-                      <Icon className={`h-5 w-5 md:h-6 md:w-6 ${stat.color}`} />
+                    <div className={`p-3 rounded-lg ${stat.bgColor}`}>
+                      <Icon className={`h-6 w-6 ${stat.color}`} />
                     </div>
                   </div>
                 </CardContent>
@@ -503,8 +502,8 @@ export default function InvoicesPage() {
 
         {/* Status Tabs - Consistent with Orders Section */}
         <Card className="card">
-          <CardContent className="p-4 md:p-6">
-            <div className="flex overflow-x-auto gap-2 mb-4 pb-2 scrollbar-hide md:flex-wrap md:overflow-visible">
+          <CardContent className="p-6">
+            <div className="flex flex-wrap gap-2 mb-4">
               {statusTabs.map((tab) => {
                 const Icon = tab.icon
                 return (
@@ -513,15 +512,15 @@ export default function InvoicesPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleStatusFilter(tab.key)}
-                    className={`flex items-center space-x-1 md:space-x-2 whitespace-nowrap flex-shrink-0 px-3 py-2 ${
+                    className={`flex items-center space-x-2 ${
                       statusFilter === tab.key
                         ? "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100"
                         : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    <Icon className="h-3 w-3 md:h-4 md:w-4" />
-                    <span className="text-xs md:text-sm">{tab.label}</span>
-                    <Badge variant="secondary" className="ml-1 text-xs">
+                    <Icon className="h-4 w-4" />
+                    <span>{tab.label}</span>
+                    <Badge variant="secondary" className="ml-1">
                       {tab.count}
                     </Badge>
                   </Button>
@@ -583,25 +582,25 @@ export default function InvoicesPage() {
                     {getDateRangeButtonText()}
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[700px] w-[95vw] max-h-[90vh] overflow-y-auto">
-                  <DialogHeader className="pb-4">
-                    <DialogTitle className="flex items-center text-base md:text-lg">
-                      <CalendarIcon className="h-4 w-4 md:h-5 md:w-5 mr-2" />
+                <DialogContent className="sm:max-w-[700px]">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center">
+                      <CalendarIcon className="h-5 w-5 mr-2" />
                       Select Date Range
                     </DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-4 md:space-y-6">
+                  <div className="space-y-6">
                     {/* Preset Options */}
                     <div>
-                      <h4 className="text-sm font-medium mb-2 md:mb-3">Quick Filters</h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <h4 className="text-sm font-medium mb-3">Quick Filters</h4>
+                      <div className="grid grid-cols-2 gap-2">
                         {Object.keys(getDateRangePresets()).map((presetName) => (
                           <Button
                             key={presetName}
                             variant={tempPreset === presetName ? "default" : "outline"}
                             size="sm"
                             onClick={() => handleDateRangePreset(presetName)}
-                            className="justify-start text-xs md:text-sm h-9 md:h-10"
+                            className="justify-start"
                           >
                             {presetName}
                           </Button>
@@ -611,10 +610,10 @@ export default function InvoicesPage() {
 
                     {/* Custom Range */}
                     <div>
-                      <h4 className="text-sm font-medium mb-2 md:mb-3">Custom Range</h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+                      <h4 className="text-sm font-medium mb-3">Custom Range</h4>
+                      <div className="grid grid-cols-2 gap-6">
                         <div>
-                          <label className="text-xs md:text-sm text-gray-600 mb-2 block">From:</label>
+                          <label className="text-sm text-gray-600 mb-2 block">From:</label>
                           <DatePicker
                             selected={tempDateRange.from}
                             onSelect={(date) => {
@@ -624,7 +623,7 @@ export default function InvoicesPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-xs md:text-sm text-gray-600 mb-2 block">To:</label>
+                          <label className="text-sm text-gray-600 mb-2 block">To:</label>
                           <DatePicker
                             selected={tempDateRange.to}
                             onSelect={(date) => {
@@ -638,18 +637,16 @@ export default function InvoicesPage() {
 
                     {/* Selected Range Display */}
                     <div className="bg-blue-50 p-3 rounded-lg">
-                      <p className="text-xs md:text-sm font-medium text-blue-900">Selected:</p>
-                      <p className="text-xs md:text-sm text-blue-700 break-words">{getSelectedRangeText()}</p>
+                      <p className="text-sm font-medium text-blue-900">Selected:</p>
+                      <p className="text-sm text-blue-700">{getSelectedRangeText()}</p>
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex flex-col-reverse sm:flex-row justify-end space-y-reverse space-y-2 sm:space-y-0 sm:space-x-3 pt-2">
-                      <Button variant="outline" onClick={handleCancelDateRange} className="w-full sm:w-auto text-xs md:text-sm">
+                    <div className="flex justify-end space-x-3">
+                      <Button variant="outline" onClick={handleCancelDateRange}>
                         Cancel
                       </Button>
-                      <Button onClick={handleApplyDateRange} className="w-full sm:w-auto text-xs md:text-sm">
-                        Apply Filter
-                      </Button>
+                      <Button onClick={handleApplyDateRange}>Apply Filter</Button>
                     </div>
                   </div>
                 </DialogContent>
@@ -657,29 +654,29 @@ export default function InvoicesPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto scrollbar-hide">
-              <table className="w-full min-w-[800px]">
+            <div className="overflow-x-auto">
+              <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[160px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Invoice Details
                     </th>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[120px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Order ID
                     </th>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[140px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Vehicle
                     </th>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[100px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Amount
                     </th>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[110px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Due Date
                     </th>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[100px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="text-left py-3 px-3 md:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[100px]">
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
@@ -687,30 +684,30 @@ export default function InvoicesPage() {
                 <tbody className="divide-y divide-gray-200">
                   {displayedInvoices.map((invoice) => (
                     <tr key={invoice.id} className="hover:bg-gray-50">
-                      <td className="py-3 px-3 md:py-4 md:px-6">
+                      <td className="py-4 px-6">
                         <div>
                           <p
-                            className="text-xs md:text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer truncate"
+                            className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
                             onClick={() => router.push(`/invoices/${invoice.id}`)}
                           >
                             {invoice.id}
                           </p>
                           <div className="flex items-center text-xs text-gray-400 mt-1">
-                            <CalendarIcon className="h-3 w-3 mr-1 flex-shrink-0" />
-                            <span className="truncate">Issued: {formatDate(invoice.issuedDate)}</span>
+                            <CalendarIcon className="h-3 w-3 mr-1" />
+                            Issued: {formatDate(invoice.issuedDate)}
                           </div>
                           {invoice.paidDate && (
                             <div className="flex items-center text-xs text-green-600 mt-1">
-                              <CheckCircle className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span className="truncate">Paid: {formatDate(invoice.paidDate)}</span>
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Paid: {formatDate(invoice.paidDate)}
                             </div>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-3 md:py-4 md:px-6">
+                      <td className="py-4 px-6">
                         <div>
                           <p
-                            className="text-xs md:text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer truncate"
+                            className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
                             onClick={() => router.push(`/orders/${invoice.orderId}`)}
                           >
                             {invoice.orderId}
@@ -720,41 +717,40 @@ export default function InvoicesPage() {
                           </Badge>
                         </div>
                       </td>
-                      <td className="py-3 px-3 md:py-4 md:px-6">
+                      <td className="py-4 px-6">
                         <div>
-                          <p className="text-xs md:text-sm text-gray-900 truncate">{invoice.vehicleInfo}</p>
-                          <p className="text-xs text-gray-500 truncate">VIN: ...{invoice.vehicleVin}</p>
+                          <p className="text-sm text-gray-900">{invoice.vehicleInfo}</p>
+                          <p className="text-xs text-gray-500">VIN: ...{invoice.vehicleVin}</p>
                         </div>
                       </td>
-                      <td className="py-3 px-3 md:py-4 md:px-6">
-                        <p className="text-xs md:text-sm font-medium text-gray-900">${invoice.amount.toLocaleString()}</p>
+                      <td className="py-4 px-6">
+                        <p className="text-sm font-medium text-gray-900">${invoice.amount.toLocaleString()}</p>
                       </td>
-                      <td className="py-3 px-3 md:py-4 md:px-6">
+                      <td className="py-4 px-6">
                         <div>
-                          <p className="text-xs md:text-sm text-gray-900">{formatDate(invoice.dueDate)}</p>
+                          <p className="text-sm text-gray-900">{formatDate(invoice.dueDate)}</p>
                           {invoice.status === "overdue" && (
                             <div className="flex items-center text-xs text-red-600 mt-1">
-                              <AlertTriangle className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span>Overdue</span>
+                              <AlertTriangle className="h-3 w-3 mr-1" />
+                              Overdue
                             </div>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-3 md:py-4 md:px-6">
-                        <Badge className={`status-badge ${getStatusColor(invoice.status)} text-xs`}>
+                      <td className="py-4 px-6">
+                        <Badge className={`status-badge ${getStatusColor(invoice.status)}`}>
                           {invoice.statusLabel}
                         </Badge>
                       </td>
-                      <td className="py-3 px-3 md:py-4 md:px-6">
-                        <div className="flex items-center space-x-1 md:space-x-2">
+                      <td className="py-4 px-6">
+                        <div className="flex items-center space-x-2">
                           <Button
                             variant="ghost"
                             size="sm"
                             title="View Invoice Details"
                             onClick={() => router.push(`/invoices/${invoice.id}`)}
-                            className="p-1 md:p-2"
                           >
-                            <Eye className="h-3 w-3 md:h-4 md:w-4" />
+                            <Eye className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -762,9 +758,8 @@ export default function InvoicesPage() {
                             title="Download PDF"
                             onClick={() => handleDownloadPDF(invoice.id)}
                             disabled={loadingStates[invoice.id]}
-                            className="p-1 md:p-2"
                           >
-                            <Download className="h-3 w-3 md:h-4 md:w-4" />
+                            <Download className="h-4 w-4" />
                           </Button>
                         </div>
                       </td>
@@ -779,17 +774,17 @@ export default function InvoicesPage() {
         {/* Empty State */}
         {displayedInvoices.length === 0 && (
           <Card className="card">
-            <CardContent className="text-center py-8 md:py-12 px-4">
-              <FileText className="h-10 w-10 md:h-12 md:w-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-base md:text-lg font-medium text-gray-900 mb-2">No invoices found</h3>
-              <p className="text-sm md:text-base text-gray-500 mb-4 md:mb-6">
+            <CardContent className="text-center py-12">
+              <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">No invoices found</h3>
+              <p className="text-gray-500 mb-6">
                 {searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to
                   ? "Try adjusting your search, filter, or date range criteria."
                   : "Invoices will appear here once your orders are completed."}
               </p>
               {(searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to) && (
-                <Button variant="outline" onClick={clearFilters} size="sm" className="text-xs md:text-sm">
-                  <X className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                <Button variant="outline" onClick={clearFilters}>
+                  <X className="h-4 w-4 mr-2" />
                   Clear Filters
                 </Button>
               )}
@@ -802,22 +797,22 @@ export default function InvoicesPage() {
         {/* Pagination Controls */}
         {totalPages > 1 && (
           <Card className="card">
-            <CardContent className="p-3 md:p-4">
-              <div className="flex flex-col space-y-3 md:flex-row md:items-center md:justify-between md:space-y-0">
-                <div className="text-xs md:text-sm text-gray-700 text-center md:text-left">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-gray-700">
                   Showing {startIndex + 1} to {Math.min(endIndex, totalInvoices)} of {totalInvoices} results
                 </div>
                 
-                <div className="flex items-center justify-center space-x-1 md:space-x-2">
+                <div className="flex items-center space-x-2">
                   {/* First Page */}
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => handlePageChange(1)}
                     disabled={currentPage === 1}
-                    className="p-1.5 md:p-2"
+                    className="p-2"
                   >
-                    <ChevronsLeft className="h-3 w-3 md:h-4 md:w-4" />
+                    <ChevronsLeft className="h-4 w-4" />
                   </Button>
                   
                   {/* Previous Page */}
@@ -826,25 +821,23 @@ export default function InvoicesPage() {
                     size="sm"
                     onClick={handlePreviousPage}
                     disabled={currentPage === 1}
-                    className="p-1.5 md:p-2"
+                    className="p-2"
                   >
-                    <ChevronLeft className="h-3 w-3 md:h-4 md:w-4" />
+                    <ChevronLeft className="h-4 w-4" />
                   </Button>
                   
-                  {/* Page Numbers - Responsive */}
+                  {/* Page Numbers */}
                   <div className="flex items-center space-x-1">
-                    {Array.from({ length: Math.min(window.innerWidth > 640 ? 5 : 3, totalPages) }, (_, i) => {
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                       let pageNumber;
-                      const maxPages = window.innerWidth > 640 ? 5 : 3;
-                      
-                      if (totalPages <= maxPages) {
+                      if (totalPages <= 5) {
                         pageNumber = i + 1;
-                      } else if (currentPage <= Math.floor(maxPages/2) + 1) {
+                      } else if (currentPage <= 3) {
                         pageNumber = i + 1;
-                      } else if (currentPage >= totalPages - Math.floor(maxPages/2)) {
-                        pageNumber = totalPages - maxPages + 1 + i;
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNumber = totalPages - 4 + i;
                       } else {
-                        pageNumber = currentPage - Math.floor(maxPages/2) + i;
+                        pageNumber = currentPage - 2 + i;
                       }
                       
                       return (
@@ -853,7 +846,7 @@ export default function InvoicesPage() {
                           variant={currentPage === pageNumber ? "default" : "outline"}
                           size="sm"
                           onClick={() => handlePageChange(pageNumber)}
-                          className="min-w-[32px] md:min-w-[40px] text-xs md:text-sm"
+                          className="min-w-[40px]"
                         >
                           {pageNumber}
                         </Button>
@@ -867,9 +860,9 @@ export default function InvoicesPage() {
                     size="sm"
                     onClick={handleNextPage}
                     disabled={currentPage === totalPages}
-                    className="p-1.5 md:p-2"
+                    className="p-2"
                   >
-                    <ChevronRight className="h-3 w-3 md:h-4 md:w-4" />
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                   
                   {/* Last Page */}
@@ -878,9 +871,9 @@ export default function InvoicesPage() {
                     size="sm"
                     onClick={() => handlePageChange(totalPages)}
                     disabled={currentPage === totalPages}
-                    className="p-1.5 md:p-2"
+                    className="p-2"
                   >
-                    <ChevronsRight className="h-3 w-3 md:h-4 md:w-4" />
+                    <ChevronsRight className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -891,18 +884,18 @@ export default function InvoicesPage() {
         {/* Bulk Actions Footer */}
         {displayedInvoices.length > 0 && (
           <Card className="card">
-            <CardContent className="p-3 md:p-4">
-              <div className="flex flex-col space-y-3 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-                <div className="text-xs md:text-sm text-gray-600 text-center sm:text-left">
+            <CardContent className="p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-sm text-gray-600 mb-3 sm:mb-0">
                   Showing {Math.min(itemsPerPage, totalInvoices)} of {totalInvoices} invoices
                   {(dateRange.from || dateRange.to) && <span className="ml-2 text-blue-600">• Date filtered</span>}
                 </div>
-                <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
-                  <Button variant="outline" size="sm" className="text-xs md:text-sm">
-                    <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                <div className="flex space-x-3">
+                  <Button variant="outline" size="sm">
+                    <Download className="h-4 w-4 mr-2" />
                     Download All
                   </Button>
-                  <Button variant="outline" size="sm" className="text-xs md:text-sm">
+                  <Button variant="outline" size="sm">
                     Export to CSV
                   </Button>
                 </div>

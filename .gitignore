@@ -27,3 +27,5 @@ yarn-error.log*
 next-env.d.ts
 /lib/generated/prisma
 /public/uploads
+
+.claude/docs/architecture

@@ -17,8 +17,6 @@ import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import RouteMap from "@/components/ui/route-map"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
-import DocumentList from "@/components/ui/document-list"
-import DocumentUploadDialog from "@/components/modals/document-upload-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
 import {
@@ -598,37 +596,6 @@ export default function AdminOrderDetailsPage() {
   const router = useRouter()
   const orderId = params.id as string
   const { toast } = useToast()
-  
-  // Document management state
-  const [documents, setDocuments] = useState<any[]>([])
-  const [showDocumentUploadDialog, setShowDocumentUploadDialog] = useState(false)
-  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false)
-
-  // Load documents function
-  const loadDocuments = async () => {
-    try {
-      setIsLoadingDocuments(true)
-      const response = await fetch(`/api/orders/${orderId}/documents`)
-      const data = await response.json()
-
-      if (data.success) {
-        setDocuments(data.documents)
-      } else {
-        console.error('Failed to load documents:', data.error)
-      }
-    } catch (error) {
-      console.error('Error loading documents:', error)
-    } finally {
-      setIsLoadingDocuments(false)
-    }
-  }
-
-  // Load documents when component mounts
-  useEffect(() => {
-    if (orderId) {
-      loadDocuments()
-    }
-  }, [orderId])
   
   const [adminOrder, setAdminOrder] = useState<AdminOrder | null>(null)
   const [order, setOrder] = useState<EnhancedOrder | null>(null)
@@ -2155,13 +2122,26 @@ export default function AdminOrderDetailsPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="space-y-4">
-            <DocumentList
-              documents={documents}
-              onRefresh={loadDocuments}
-              showUploadButton={true}
-              onUploadClick={() => setShowDocumentUploadDialog(true)}
-              title="Documents & Files"
-            />
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Documents & Files</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-12">
+                  <div className="text-gray-400 mb-4">
+                    <FileText className="h-12 w-12 mx-auto" />
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No documents uploaded</h3>
+                  <p className="text-gray-500 mb-4">
+                    Upload contracts, photos, or other documents related to this order.
+                  </p>
+                  <Button className="bg-blue-600 hover:bg-blue-700">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Upload Document
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
 
@@ -2561,15 +2541,6 @@ export default function AdminOrderDetailsPage() {
             </div>
           </div>
         )}
-
-        {/* Document Upload Dialog */}
-        <DocumentUploadDialog
-          isOpen={showDocumentUploadDialog}
-          onClose={() => setShowDocumentUploadDialog(false)}
-          onUploadComplete={loadDocuments}
-          entityId={orderId}
-          entityType="order"
-        />
       </div>
     </DashboardLayout>
   )

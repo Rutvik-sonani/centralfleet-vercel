@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { NotificationPreferences, defaultNotificationPreferences } from '@/lib/types/notification-preferences'
 import emailService from '@/lib/services/email-service'
 import smsService from '@/lib/services/sms-service'
+import { emailQueueService } from './services/email-queue-service'
 
 export interface Notification {
   id: number
@@ -135,26 +136,35 @@ export async function createNotificationWithDelivery(
   // Send email if enabled for this notification type
   if (deliveryMethods.email && user.email) {
     try {
-      const emailResult = await emailService.sendEmail({
-        recipient: {
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName
-        },
-        template: emailService.getTemplate(deliveryMethods.emailPreference as keyof NotificationPreferences, {
-          recipient: { firstName: user.firstName },
+      // Use new email queue service for deduplication
+      const emailResult = await emailQueueService.queueEmail({
+        recipientEmail: user.email,
+        templateType: `notification_${data.type}`,
+        relatedEntityType: 'notification',
+        relatedEntityId: notification.notificationId,
+        templateData: {
+          recipient: {
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName
+          },
+          template: emailService.getTemplate(deliveryMethods.emailPreference as keyof NotificationPreferences, {
+            recipient: { firstName: user.firstName },
+            orderId: data.relatedOrderId,
+            invoiceId: data.relatedInvoiceId,
+            ...deliveryData?.emailData
+          }),
+          notificationType: deliveryMethods.emailPreference as keyof NotificationPreferences,
           orderId: data.relatedOrderId,
-          invoiceId: data.relatedInvoiceId,
-          ...deliveryData?.emailData
-        }),
-        notificationType: deliveryMethods.emailPreference as keyof NotificationPreferences,
-        orderId: data.relatedOrderId,
-        invoiceId: data.relatedInvoiceId
+          invoiceId: data.relatedInvoiceId
+        }
       })
 
-      if (emailResult.success) {
+      if (emailResult.success && !emailResult.skipped) {
         emailDelivered = true
         console.log(`[NOTIFICATION] Email sent for notification ${notification.notificationId}:`, emailResult.messageId)
+      } else if (emailResult.skipped) {
+        console.log(`[NOTIFICATION] Email delivery skipped due to deduplication for notification ${notification.notificationId}`)
       } else {
         deliveryErrors.push(`Email delivery failed: ${emailResult.error}`)
       }
