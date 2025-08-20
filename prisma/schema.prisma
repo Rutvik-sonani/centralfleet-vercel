@@ -173,7 +173,7 @@ model Order {
   pricePerVehicle        Decimal?            @map("price_per_vehicle") @db.Decimal(10, 2)
   carrierCost            Decimal?            @map("carrier_cost") @db.Decimal(10, 2)
   carrierCostPerVehicle  Decimal?            @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
-  carrierId              String?             @map("carrier_id") @db.VarChar(20)
+  carrierId              String?             @map("carrier_id") @db.VarChar(255)
   margin                 Decimal?            @map("margin") @db.Decimal(10, 2)
   marginPercentage       Decimal?            @map("margin_percentage") @db.Decimal(5, 2)
   assignedCarrierQuoteId String?             @map("assigned_carrier_quote_id") @db.VarChar(30)
@@ -281,7 +281,7 @@ model Notification {
 }
 
 model Carrier {
-  id                String                @id @db.VarChar(20)
+  id                String                @id @db.VarChar(255)
   name              String                @db.VarChar(255)
   dotNumber         String?               @unique @map("dot_number") @db.VarChar(20)
   mcNumber          String?               @unique @map("mc_number") @db.VarChar(20)
@@ -345,7 +345,7 @@ model Carrier {
 }
 model CarrierContact {
   id               String                @id @default(cuid()) @db.VarChar(30)
-  carrierId        String                @map("carrier_id") @db.VarChar(20)
+  carrierId        String                @map("carrier_id") @db.VarChar(255)
   name             String                @db.VarChar(255)
   title            String                @db.VarChar(100)
   email            String                @db.VarChar(255)
@@ -381,8 +381,8 @@ model CarrierContact {
 }
 
 model CarrierDocument {
-  id          String         @id @db.VarChar(36)
-  carrierId   String         @map("carrier_id") @db.VarChar(20)
+  id          String         @id @db.VarChar(255)
+  carrierId   String         @map("carrier_id") @db.VarChar(255)
   name        String         @db.VarChar(255)
   type        DocumentType
   url         String         @db.VarChar(500)
@@ -404,10 +404,10 @@ model CarrierDocument {
 }
 
 model CarrierQuoteRequest {
-  id                  String                   @id @default(cuid()) @db.VarChar(50)
+  id                  String                   @id @default(cuid()) @db.VarChar(30)
   quoteId             Int                      @map("quote_id")
-  carrierId           String                   @map("carrier_id") @db.VarChar(50)
-  requestId           String                   @unique @map("request_id") @db.VarChar(50)
+  carrierId           String                   @map("carrier_id") @db.VarChar(255)
+  requestId           String                   @unique @map("request_id") @db.VarChar(30)
   status              CarrierRequestStatus     @default(SENT)
   priority            RequestPriority          @default(NORMAL)
   requestedAmount     Decimal?                 @map("requested_amount") @db.Decimal(10, 2)
@@ -418,7 +418,7 @@ model CarrierQuoteRequest {
   deliveryFlexibility Int?                     @map("delivery_flexibility")
   requestMessage      String?                  @map("request_message")
   internalNotes       String?                  @map("internal_notes")
-  contactPersonId     String?                  @map("contact_person_id") @db.VarChar(50)
+  contactPersonId     String?                  @map("contact_person_id") @db.VarChar(30)
   sentAt              DateTime                 @default(now()) @map("sent_at")
   responseReceivedAt  DateTime?                @map("response_received_at")
   followUpCount       Int                      @default(0) @map("follow_up_count")
@@ -475,7 +475,7 @@ model CarrierQuote {
   id                    String              @id @default(cuid()) @db.VarChar(30)
   carrierRequestId      String              @map("carrier_request_id") @db.VarChar(30)
   quoteId               Int                 @map("quote_id")
-  carrierId             String              @map("carrier_id") @db.VarChar(20)
+  carrierId             String              @map("carrier_id") @db.VarChar(255)
   carrierQuoteId        String              @map("carrier_quote_id") @db.VarChar(50)
   status                CarrierQuoteStatus  @default(RECEIVED)
   carrierAmount         Decimal             @map("carrier_amount") @db.Decimal(10, 2)
@@ -646,7 +646,7 @@ model order_attachments {
 }
 
 model order_documents {
-  id          String         @id @db.VarChar(36)
+  id          String         @id @db.VarChar(255)
   order_id    Int
   name        String         @db.VarChar(255)
   type        DocumentType
@@ -670,7 +670,7 @@ model order_documents {
 }
 
 model quote_documents {
-  id          String         @id @db.VarChar(36)
+  id          String         @id @db.VarChar(255)
   quote_id    Int
   name        String         @db.VarChar(255)
   type        DocumentType
