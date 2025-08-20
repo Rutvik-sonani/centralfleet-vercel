@@ -613,9 +613,9 @@ export default function QuoteRequestPage() {
     // Final fallback - use the address as-is with generic location info
     return {
       address: fullAddress,
-      city: 'To be confirmed',
-      state: 'To be confirmed', 
-      zip: '00000'
+      city: '',
+      state: '', 
+      zip: ''
     }
   }
 
