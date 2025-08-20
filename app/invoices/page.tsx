@@ -583,25 +583,25 @@ export default function InvoicesPage() {
                     {getDateRangeButtonText()}
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[700px]">
-                  <DialogHeader>
-                    <DialogTitle className="flex items-center">
-                      <CalendarIcon className="h-5 w-5 mr-2" />
+                <DialogContent className="sm:max-w-[700px] w-[95vw] max-h-[90vh] overflow-y-auto">
+                  <DialogHeader className="pb-4">
+                    <DialogTitle className="flex items-center text-base md:text-lg">
+                      <CalendarIcon className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                       Select Date Range
                     </DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-6">
+                  <div className="space-y-4 md:space-y-6">
                     {/* Preset Options */}
                     <div>
-                      <h4 className="text-sm font-medium mb-3">Quick Filters</h4>
-                      <div className="grid grid-cols-2 gap-2">
+                      <h4 className="text-sm font-medium mb-2 md:mb-3">Quick Filters</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {Object.keys(getDateRangePresets()).map((presetName) => (
                           <Button
                             key={presetName}
                             variant={tempPreset === presetName ? "default" : "outline"}
                             size="sm"
                             onClick={() => handleDateRangePreset(presetName)}
-                            className="justify-start"
+                            className="justify-start text-xs md:text-sm h-9 md:h-10"
                           >
                             {presetName}
                           </Button>
@@ -611,10 +611,10 @@ export default function InvoicesPage() {
 
                     {/* Custom Range */}
                     <div>
-                      <h4 className="text-sm font-medium mb-3">Custom Range</h4>
-                      <div className="grid grid-cols-2 gap-6">
+                      <h4 className="text-sm font-medium mb-2 md:mb-3">Custom Range</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                         <div>
-                          <label className="text-sm text-gray-600 mb-2 block">From:</label>
+                          <label className="text-xs md:text-sm text-gray-600 mb-2 block">From:</label>
                           <DatePicker
                             selected={tempDateRange.from}
                             onSelect={(date) => {
@@ -624,7 +624,7 @@ export default function InvoicesPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-sm text-gray-600 mb-2 block">To:</label>
+                          <label className="text-xs md:text-sm text-gray-600 mb-2 block">To:</label>
                           <DatePicker
                             selected={tempDateRange.to}
                             onSelect={(date) => {
@@ -638,16 +638,18 @@ export default function InvoicesPage() {
 
                     {/* Selected Range Display */}
                     <div className="bg-blue-50 p-3 rounded-lg">
-                      <p className="text-sm font-medium text-blue-900">Selected:</p>
-                      <p className="text-sm text-blue-700">{getSelectedRangeText()}</p>
+                      <p className="text-xs md:text-sm font-medium text-blue-900">Selected:</p>
+                      <p className="text-xs md:text-sm text-blue-700 break-words">{getSelectedRangeText()}</p>
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex justify-end space-x-3">
-                      <Button variant="outline" onClick={handleCancelDateRange}>
+                    <div className="flex flex-col-reverse sm:flex-row justify-end space-y-reverse space-y-2 sm:space-y-0 sm:space-x-3 pt-2">
+                      <Button variant="outline" onClick={handleCancelDateRange} className="w-full sm:w-auto text-xs md:text-sm">
                         Cancel
                       </Button>
-                      <Button onClick={handleApplyDateRange}>Apply Filter</Button>
+                      <Button onClick={handleApplyDateRange} className="w-full sm:w-auto text-xs md:text-sm">
+                        Apply Filter
+                      </Button>
                     </div>
                   </div>
                 </DialogContent>
