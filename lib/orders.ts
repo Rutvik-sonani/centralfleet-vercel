@@ -390,7 +390,7 @@ export async function getOrderById(id: number): Promise<Order | null> {
         vehicle: true, // Include the specific vehicle for this order
         user: true,
         invoices: true, // Include the invoices for this order
-        carrier: true
+        Carrier: true
       }
     })
     
@@ -445,7 +445,7 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
         vehicle: true, // Include the specific vehicle for this order
         user: true,
         invoices: true, // Include the invoices for this order
-        carrier: true
+        Carrier: true
       }
     })
     
@@ -1020,7 +1020,7 @@ export async function getOrderWithEnhancedDetails(
         vehicle: true,
         user: true,
         invoices: true,
-        carrier: true
+        Carrier: true
       }
     })
     
