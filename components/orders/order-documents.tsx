@@ -117,6 +117,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
       const data = await response.json()
       
       if (data.success) {
+        console.log('Documents loaded:', data.documents)
         setDocuments(data.documents || [])
       } else {
         setError(data.error || 'Failed to load documents')
@@ -221,20 +222,63 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
     }
   }
 
-  const handleDownload = (document: OrderDocument) => {
-    // Create a temporary link to trigger download
-    const link = document.createElement('a')
-    link.href = document.url
-    link.download = document.name
-    link.target = '_blank'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+  const handleDownload = (doc: OrderDocument) => {
+    try {
+      console.log('Downloading file:', doc.name, 'URL:', doc.url)
+      
+      // Create a temporary link to trigger download
+      const link = document.createElement('a')
+      link.href = doc.url
+      link.download = doc.name
+      link.target = '_blank'
+      link.rel = 'noopener noreferrer'
+      
+      // Add the link to the DOM temporarily
+      document.body.appendChild(link)
+      
+      // Trigger the download
+      link.click()
+      
+      // Clean up
+      document.body.removeChild(link)
+      
+      // Show success message
+      toast({
+        title: "Download started",
+        description: `${doc.name} is being downloaded.`
+      })
+    } catch (error) {
+      console.error('Download error:', error)
+      toast({
+        variant: "destructive",
+        title: "Download failed",
+        description: "Failed to download the file. Please try again."
+      })
+    }
   }
 
-  const handleViewFile = (document: OrderDocument) => {
-    // Open file in new tab
-    window.open(document.url, '_blank')
+  const handleViewFile = (doc: OrderDocument) => {
+    try {
+      console.log('Viewing file:', doc.name, 'URL:', doc.url)
+      
+      // Open file in new tab
+      const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+      
+      if (!newWindow) {
+        toast({
+          variant: "destructive",
+          title: "Failed to open file",
+          description: "Please allow popups for this site to view files."
+        })
+      }
+    } catch (error) {
+      console.error('View file error:', error)
+      toast({
+        variant: "destructive",
+        title: "Failed to open file",
+        description: "Unable to open the file. Please try downloading it instead."
+      })
+    }
   }
 
   const handleCloseDialog = () => {

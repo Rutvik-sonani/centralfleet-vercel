@@ -3632,15 +3632,7 @@ export default function AdminQuoteDetailsPage() {
                 {/* Quote Attachments */}
                 <QuoteAttachments quoteId={quoteId.toString()} showUploadButton={true} />
 
-                {/* Quote Documents */}
-                <QuoteDocuments
-                  quoteId={quoteId.toString()}
-                  showUploadButton={true}
-                  onUpload={() => {
-                    // Refresh quote data if needed
-                    fetchQuote()
-                  }}
-                />
+
 
                 {/* Special Requirements - HIDDEN per business requirements */}
                 {/* {quote.specialRequirements && quote.specialRequirements.length > 0 && (
@@ -4918,24 +4910,14 @@ export default function AdminQuoteDetailsPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Documents & Files</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <FileText className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                  <p className="text-gray-500 mb-2">No documents uploaded</p>
-                  <p className="text-sm text-gray-400">
-                    Upload contracts, photos, or other files related to this quote
-                  </p>
-                  <Button variant="outline" className="mt-4 bg-transparent">
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Document
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <QuoteDocuments
+              quoteId={quoteId.toString()}
+              showUploadButton={true}
+              onUpload={() => {
+                // Refresh quote data if needed
+                fetchQuote()
+              }}
+            />
           </TabsContent>
         </Tabs>
 

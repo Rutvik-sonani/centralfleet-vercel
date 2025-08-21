@@ -45,8 +45,8 @@ export async function GET(
         users: {
           select: {
             id: true,
-            first_name: true,
-            last_name: true,
+            firstName: true,
+            lastName: true,
             email: true
           }
         }
@@ -161,6 +161,52 @@ export async function POST(
       )
     }
 
+    // Convert string type to proper enum value
+    let documentType: any
+    switch (type) {
+      case 'INSURANCE':
+        documentType = 'INSURANCE'
+        break
+      case 'REGISTRATION':
+        documentType = 'REGISTRATION'
+        break
+      case 'LICENSE':
+        documentType = 'LICENSE'
+        break
+      case 'CERTIFICATE':
+        documentType = 'CERTIFICATE'
+        break
+      case 'CONTRACT':
+        documentType = 'contract'
+        break
+      case 'INVOICE':
+        documentType = 'invoice'
+        break
+      case 'BILL_OF_LADING':
+        documentType = 'bill_of_lading'
+        break
+      case 'DELIVERY_RECEIPT':
+        documentType = 'delivery_receipt'
+        break
+      case 'PHOTO':
+        documentType = 'photo'
+        break
+      case 'DAMAGE_REPORT':
+        documentType = 'damage_report'
+        break
+      case 'INSPECTION':
+        documentType = 'inspection'
+        break
+      case 'OTHER':
+        documentType = 'OTHER'
+        break
+      default:
+        return NextResponse.json(
+          { error: 'Invalid document type' },
+          { status: 400 }
+        )
+    }
+
     // Generate unique filename
     const fileId = uuidv4()
     const fileExtension = path.extname(file.name)
@@ -182,7 +228,7 @@ export async function POST(
         id: uuidv4(),
         quote_id: numericQuoteId,
         name,
-        type: type as any, // Type assertion for enum
+        type: documentType,
         url: `/${filePath}`,
         uploaded_at: new Date(),
         file_size: file.size,
@@ -193,8 +239,8 @@ export async function POST(
         users: {
           select: {
             id: true,
-            first_name: true,
-            last_name: true,
+            firstName: true,
+            lastName: true,
             email: true
           }
         }
