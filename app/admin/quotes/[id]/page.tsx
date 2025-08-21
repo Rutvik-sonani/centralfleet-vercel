@@ -4025,9 +4025,11 @@ export default function AdminQuoteDetailsPage() {
                               // When filtering to favorites, select all visible favorites
                               const availableRecommended = carriersHook.carriers.filter(c => c.preferred && !carrierRequestStatuses[c.id])
                               setSelectedCarriers(availableRecommended.map(c => c.id))
+                            } else {
+                              // When showing all, clear selection
+                              setSelectedCarriers([])
                             }
                           }}
-                          className="bg-transparent"
                         >
                           <Star className="h-4 w-4 mr-2" />
                           {carrierFilters.preferred ? "Show All" : "Show Favorites"}
@@ -4043,9 +4045,11 @@ export default function AdminQuoteDetailsPage() {
                               // When filtering to verified, select all visible verified carriers
                               const availableFavorites = carriersHook.carriers.filter(c => c.verified && !carrierRequestStatuses[c.id])
                               setSelectedCarriers(availableFavorites.map(c => c.id))
+                            } else {
+                              // When showing all, clear selection
+                              setSelectedCarriers([])
                             }
                           }}
-                          className="bg-transparent"
                         >
                           <Shield className="h-4 w-4 mr-2" />
                           {carrierFilters.verified ? "Show All" : "Show Verified"}
