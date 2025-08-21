@@ -54,12 +54,12 @@ model User {
   customerStats           CustomerStats[]
   invoices                Invoice[]
   notifications           Notification[]
+  order_attachments       order_attachments[]
+  order_documents         order_documents[]
   orderNotes              OrderNote[]
   orders                  Order[]
   attachments             QuoteAttachment[]
-  orderAttachments        OrderAttachment[]
-  quoteDocuments          QuoteDocument[]
-  orderDocuments          OrderDocument[]
+  quote_documents         quote_documents[]
   quotes                  Quote[]
 
   @@map("users")
@@ -108,7 +108,7 @@ model Quote {
   carrierQuotes          CarrierQuote[]
   orders                 Order[]
   attachments            QuoteAttachment[]
-  documents              QuoteDocument[]
+  quote_documents        quote_documents[]
   vehicles               QuoteVehicle[]
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -152,42 +152,42 @@ model QuoteAttachment {
 }
 
 model Order {
-  id                     Int           @id @default(autoincrement())
-  orderId                String        @unique @map("order_id") @db.VarChar(20)
-  quoteId                Int           @map("quote_id")
-  userId                 Int           @map("user_id")
-  vehicleId              Int?          @map("vehicle_id")
-  status                 OrderStatus   @default(PENDING)
-  carrierName            String?       @map("carrier_name") @db.VarChar(255)
-  carrierContact         String?       @map("carrier_contact") @db.VarChar(100)
-  carrierPhone           String?       @map("carrier_phone") @db.VarChar(20)
-  carrierEmail           String?       @map("carrier_email") @db.VarChar(255)
-  trackingNumber         String?       @map("tracking_number") @db.VarChar(100)
-  estimatedPickupDate    DateTime?     @map("estimated_pickup_date") @db.Date
-  actualPickupDate       DateTime?     @map("actual_pickup_date") @db.Timestamp(6)
-  estimatedDeliveryDate  DateTime?     @map("estimated_delivery_date") @db.Date
-  actualDeliveryDate     DateTime?     @map("actual_delivery_date") @db.Timestamp(6)
-  createdAt              DateTime      @default(now()) @map("created_at")
-  updatedAt              DateTime      @updatedAt @map("updated_at")
-  customerPrice          Decimal?      @map("customer_price") @db.Decimal(10, 2)
-  pricePerVehicle        Decimal?      @map("price_per_vehicle") @db.Decimal(10, 2)
-  carrierCost            Decimal?      @map("carrier_cost") @db.Decimal(10, 2)
-  carrierCostPerVehicle  Decimal?      @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
-  carrierId              String?       @map("carrier_id") @db.VarChar(20)
-  margin                 Decimal?      @map("margin") @db.Decimal(10, 2)
-  marginPercentage       Decimal?      @map("margin_percentage") @db.Decimal(5, 2)
-  assignedCarrierQuoteId String?       @map("assigned_carrier_quote_id") @db.VarChar(30)
-  carrierSelectionMethod String?       @default("system") @map("carrier_selection_method") @db.VarChar(20)
-  dispatchInstructions   String?       @map("dispatch_instructions")
-  attachments            OrderAttachment[]
-  documents              OrderDocument[]
+  id                     Int                 @id @default(autoincrement())
+  orderId                String              @unique @map("order_id") @db.VarChar(20)
+  quoteId                Int                 @map("quote_id")
+  userId                 Int                 @map("user_id")
+  vehicleId              Int?                @map("vehicle_id")
+  status                 OrderStatus         @default(PENDING)
+  carrierName            String?             @map("carrier_name") @db.VarChar(255)
+  carrierContact         String?             @map("carrier_contact") @db.VarChar(100)
+  carrierPhone           String?             @map("carrier_phone") @db.VarChar(20)
+  carrierEmail           String?             @map("carrier_email") @db.VarChar(255)
+  trackingNumber         String?             @map("tracking_number") @db.VarChar(100)
+  estimatedPickupDate    DateTime?           @map("estimated_pickup_date") @db.Date
+  actualPickupDate       DateTime?           @map("actual_pickup_date") @db.Timestamp(6)
+  estimatedDeliveryDate  DateTime?           @map("estimated_delivery_date") @db.Date
+  actualDeliveryDate     DateTime?           @map("actual_delivery_date") @db.Timestamp(6)
+  createdAt              DateTime            @default(now()) @map("created_at")
+  updatedAt              DateTime            @updatedAt @map("updated_at")
+  customerPrice          Decimal?            @map("customer_price") @db.Decimal(10, 2)
+  pricePerVehicle        Decimal?            @map("price_per_vehicle") @db.Decimal(10, 2)
+  carrierCost            Decimal?            @map("carrier_cost") @db.Decimal(10, 2)
+  carrierCostPerVehicle  Decimal?            @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
+  carrierId              String?             @map("carrier_id") @db.VarChar(255)
+  margin                 Decimal?            @map("margin") @db.Decimal(10, 2)
+  marginPercentage       Decimal?            @map("margin_percentage") @db.Decimal(5, 2)
+  assignedCarrierQuoteId String?             @map("assigned_carrier_quote_id") @db.VarChar(30)
+  carrierSelectionMethod String?             @default("system") @map("carrier_selection_method") @db.VarChar(20)
+  dispatchInstructions   String?             @map("dispatch_instructions")
   invoices               Invoice[]
+  order_attachments      order_attachments[]
+  order_documents        order_documents[]
   notes                  OrderNote[]
-  assignedCarrierQuote   CarrierQuote? @relation(fields: [assignedCarrierQuoteId], references: [id])
-  carrier                Carrier?      @relation(fields: [carrierId], references: [id])
-  quote                  Quote         @relation(fields: [quoteId], references: [id])
-  user                   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicle                QuoteVehicle? @relation(fields: [vehicleId], references: [id])
+  assignedCarrierQuote   CarrierQuote?       @relation(fields: [assignedCarrierQuoteId], references: [id])
+  quote                  Quote               @relation(fields: [quoteId], references: [id])
+  user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle                QuoteVehicle?       @relation(fields: [vehicleId], references: [id])
+  Carrier                Carrier?            @relation(fields: [carrierId], references: [id])
 
   @@index([quoteId])
   @@index([userId])
@@ -196,60 +196,6 @@ model Order {
   @@index([assignedCarrierQuoteId])
   @@index([status])
   @@map("orders")
-}
-
-model OrderAttachment {
-  id         Int      @id @default(autoincrement())
-  orderId    Int      @map("order_id")
-  fileName   String   @map("file_name") @db.VarChar(255)
-  filePath   String   @map("file_path") @db.VarChar(500)
-  fileSize   Int?     @map("file_size")
-  fileType   String?  @map("file_type") @db.VarChar(100)
-  uploadedBy Int      @map("uploaded_by")
-  createdAt  DateTime @default(now()) @map("created_at")
-  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  uploader   User     @relation(fields: [uploadedBy], references: [id])
-
-  @@index([orderId])
-  @@map("order_attachments")
-}
-
-model QuoteDocument {
-  id          String         @id @default(cuid()) @db.VarChar(36)
-  quoteId     Int            @map("quote_id")
-  name        String         @db.VarChar(255)
-  type        DocumentType
-  url         String         @db.VarChar(500)
-  uploadedAt  DateTime       @default(now()) @map("uploaded_at")
-  fileSize    Int            @map("file_size")
-  mimeType    String         @map("mime_type") @db.VarChar(100)
-  uploadedBy  Int            @map("uploaded_by")
-  quote       Quote          @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  uploader    User           @relation(fields: [uploadedBy], references: [id])
-
-  @@index([quoteId])
-  @@index([type])
-  @@index([uploadedAt])
-  @@map("quote_documents")
-}
-
-model OrderDocument {
-  id          String         @id @default(cuid()) @db.VarChar(36)
-  orderId     Int            @map("order_id")
-  name        String         @db.VarChar(255)
-  type        DocumentType
-  url         String         @db.VarChar(500)
-  uploadedAt  DateTime       @default(now()) @map("uploaded_at")
-  fileSize    Int            @map("file_size")
-  mimeType    String         @map("mime_type") @db.VarChar(100)
-  uploadedBy  Int            @map("uploaded_by")
-  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  uploader    User           @relation(fields: [uploadedBy], references: [id])
-
-  @@index([orderId])
-  @@index([type])
-  @@index([uploadedAt])
-  @@map("order_documents")
 }
 
 model Invoice {
@@ -335,10 +281,10 @@ model Notification {
 }
 
 model Carrier {
-  id                String                @id @db.VarChar(20)
+  id                String                @id @db.VarChar(255)
   name              String                @db.VarChar(255)
-  dotNumber         String?                @unique @map("dot_number") @db.VarChar(20)
-  mcNumber          String?                @unique @map("mc_number") @db.VarChar(20)
+  dotNumber         String?               @unique @map("dot_number") @db.VarChar(20)
+  mcNumber          String?               @unique @map("mc_number") @db.VarChar(20)
   businessType      String?               @map("business_type") @db.VarChar(100)
   yearEstablished   Int?                  @map("year_established")
   website           String?               @db.VarChar(500)
@@ -378,14 +324,15 @@ model Carrier {
   verified          Boolean               @default(false)
   joinedDate        DateTime              @map("joined_date") @db.Date
   lastLoadDate      DateTime?             @map("last_load_date") @db.Date
+  carrierExternalId String?               @map("carrier_external_id") @db.VarChar(20)
   notes             String?
   createdAt         DateTime              @default(now()) @map("created_at")
   updatedAt         DateTime              @updatedAt @map("updated_at")
-  contacts          CarrierContact[]
-  documents         CarrierDocument[]
-  carrierRequests   CarrierQuoteRequest[]
-  carrierQuotes     CarrierQuote[]
-  orders            Order[]
+  contacts          CarrierContact[]      
+  documents         CarrierDocument[]     
+  carrierRequests   CarrierQuoteRequest[] 
+  carrierQuotes     CarrierQuote[]        
+  orders            Order[]               
 
   @@index([dotNumber])
   @@index([mcNumber])
@@ -396,10 +343,9 @@ model Carrier {
   @@index([createdAt])
   @@map("carriers")
 }
-
 model CarrierContact {
   id               String                @id @default(cuid()) @db.VarChar(30)
-  carrierId        String                @map("carrier_id") @db.VarChar(20)
+  carrierId        String                @map("carrier_id") @db.VarChar(255)
   name             String                @db.VarChar(255)
   title            String                @db.VarChar(100)
   email            String                @db.VarChar(255)
@@ -435,18 +381,24 @@ model CarrierContact {
 }
 
 model CarrierDocument {
-  id          String         @id @db.VarChar(36)
-  carrierId   String         @map("carrier_id") @db.VarChar(20)
+  id          String         @id @db.VarChar(255)
+  carrierId   String         @map("carrier_id") @db.VarChar(255)
   name        String         @db.VarChar(255)
   type        DocumentType
   url         String         @db.VarChar(500)
   uploadedAt  DateTime       @default(now()) @map("uploaded_at")
+  expiryDate  DateTime?      @map("expiry_date")
+  status      DocumentStatus @default(PENDING)
+  verifiedBy  String?        @map("verified_by") @db.VarChar(255)
+  verifiedAt  DateTime?      @map("verified_at")
   fileSize    Int            @map("file_size")
   mimeType    String         @map("mime_type") @db.VarChar(100)
+  description String?
   carrier     Carrier        @relation(fields: [carrierId], references: [id], onDelete: Cascade)
 
   @@index([carrierId])
   @@index([type])
+  @@index([status])
   @@index([uploadedAt])
   @@map("carrier_documents")
 }
@@ -454,7 +406,7 @@ model CarrierDocument {
 model CarrierQuoteRequest {
   id                  String                   @id @default(cuid()) @db.VarChar(30)
   quoteId             Int                      @map("quote_id")
-  carrierId           String                   @map("carrier_id") @db.VarChar(20)
+  carrierId           String                   @map("carrier_id") @db.VarChar(255)
   requestId           String                   @unique @map("request_id") @db.VarChar(30)
   status              CarrierRequestStatus     @default(SENT)
   priority            RequestPriority          @default(NORMAL)
@@ -523,7 +475,7 @@ model CarrierQuote {
   id                    String              @id @default(cuid()) @db.VarChar(30)
   carrierRequestId      String              @map("carrier_request_id") @db.VarChar(30)
   quoteId               Int                 @map("quote_id")
-  carrierId             String              @map("carrier_id") @db.VarChar(20)
+  carrierId             String              @map("carrier_id") @db.VarChar(255)
   carrierQuoteId        String              @map("carrier_quote_id") @db.VarChar(50)
   status                CarrierQuoteStatus  @default(RECEIVED)
   carrierAmount         Decimal             @map("carrier_amount") @db.Decimal(10, 2)
@@ -678,6 +630,94 @@ model CustomerStats {
   @@map("customer_stats")
 }
 
+model order_attachments {
+  id          Int      @id @default(autoincrement())
+  order_id    Int
+  file_name   String   @db.VarChar(255)
+  file_path   String   @db.VarChar(500)
+  file_size   Int?
+  file_type   String?  @db.VarChar(100)
+  uploaded_by Int
+  created_at  DateTime @default(now())
+  orders      Order    @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  users       User     @relation(fields: [uploaded_by], references: [id])
+
+  @@index([order_id])
+}
+
+model order_documents {
+  id          String         @id @db.VarChar(255)
+  order_id    Int
+  name        String         @db.VarChar(255)
+  type        DocumentType
+  url         String         @db.VarChar(500)
+  uploaded_at DateTime       @default(now())
+  expiry_date DateTime?
+  status      DocumentStatus @default(PENDING)
+  verified_by String?        @db.VarChar(255)
+  verified_at DateTime?
+  file_size   Int
+  mime_type   String         @db.VarChar(100)
+  description String?
+  uploaded_by Int
+  orders      Order          @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  users       User           @relation(fields: [uploaded_by], references: [id])
+
+  @@index([order_id])
+  @@index([status])
+  @@index([type])
+  @@index([uploaded_at])
+}
+
+model quote_documents {
+  id          String         @id @db.VarChar(255)
+  quote_id    Int
+  name        String         @db.VarChar(255)
+  type        DocumentType
+  url         String         @db.VarChar(500)
+  uploaded_at DateTime       @default(now())
+  expiry_date DateTime?
+  status      DocumentStatus @default(PENDING)
+  verified_by String?        @db.VarChar(255)
+  verified_at DateTime?
+  file_size   Int
+  mime_type   String         @db.VarChar(100)
+  description String?
+  uploaded_by Int
+  quotes      Quote          @relation(fields: [quote_id], references: [id], onDelete: Cascade)
+  users       User           @relation(fields: [uploaded_by], references: [id])
+
+  @@index([quote_id])
+  @@index([status])
+  @@index([type])
+  @@index([uploaded_at])
+}
+
+model EmailLog {
+  id                String         @id @default(cuid()) @db.VarChar(30)
+  emailKey          String         @unique @map("email_key") @db.VarChar(255)
+  recipientEmail    String         @map("recipient_email") @db.VarChar(255)
+  templateType      String         @map("template_type") @db.VarChar(100)
+  relatedEntityType String?        @map("related_entity_type") @db.VarChar(50)
+  relatedEntityId   String?        @map("related_entity_id") @db.VarChar(50)
+  status            EmailLogStatus @default(PENDING)
+  attempts          Int            @default(1)
+  messageId         String?        @map("message_id") @db.VarChar(255)
+  errorMessage      String?        @map("error_message")
+  emailData         Json?          @map("email_data")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  sentAt            DateTime?      @map("sent_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  @@index([emailKey])
+  @@index([recipientEmail])
+  @@index([status])
+  @@index([templateType])
+  @@index([relatedEntityType, relatedEntityId])
+  @@index([createdAt])
+  @@map("email_logs")
+}
+
 enum Role {
   CUSTOMER @map("customer")
   ADMIN    @map("admin")
@@ -818,17 +858,21 @@ enum DocumentType {
   REGISTRATION     @map("registration")
   LICENSE          @map("license")
   CERTIFICATE      @map("certificate")
-  CONTRACT         @map("contract")
-  INVOICE          @map("invoice")
-  BILL_OF_LADING   @map("bill_of_lading")
-  DELIVERY_RECEIPT @map("delivery_receipt")
-  PHOTO            @map("photo")
-  DAMAGE_REPORT    @map("damage_report")
-  INSPECTION       @map("inspection")
   OTHER            @map("other")
+  contract
+  invoice
+  bill_of_lading
+  delivery_receipt
+  photo
+  damage_report
+  inspection
 }
 
-
+enum DocumentStatus {
+  VALID   @map("valid")
+  EXPIRED @map("expired")
+  PENDING @map("pending")
+}
 
 enum NoteType {
   MANUAL            @map("note")
@@ -864,4 +908,10 @@ enum ActivityType {
   ORDER         @map("order")
   INVOICE       @map("invoice")
   COMMUNICATION @map("communication")
+}
+
+enum EmailLogStatus {
+  PENDING @map("pending")
+  SENT    @map("sent")
+  FAILED  @map("failed")
 }
