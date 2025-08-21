@@ -324,7 +324,8 @@ export default function AdminQuoteDetailsPage() {
   const { toast } = useToast()
   const isMobile = useIsMobile()
   const { user } = useAuth()
-  
+  const [recommendationStats, setRecommendationStats] = useState(false)
+
   // Enhanced state management
   const [quote, setQuote] = useState<Quote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -480,7 +481,7 @@ export default function AdminQuoteDetailsPage() {
     status: 'active',
     limit: carrierPageSize,
     offset: (carrierCurrentPage - 1) * carrierPageSize,
-    sort_by: 'rating',
+    sort_by: 'performance_score',
     sort_order: 'desc',
     preferred: carrierFilters.preferred || undefined,
     verified: carrierFilters.verified || undefined,
@@ -967,8 +968,10 @@ export default function AdminQuoteDetailsPage() {
         sendByEmail: true
       }
 
+      console.log(requestConfig, "CONFIG", "Carrier Request Config", quote?.id)
+
       if (quote) {
-        await carrierRequestsHook.sendRequests(parseInt(quote.id), requestConfig, adminId)
+        await carrierRequestsHook.sendRequests((quote.id), requestConfig, adminId)
       }
       
       // Refresh carrier request statuses after sending
@@ -4026,7 +4029,9 @@ export default function AdminQuoteDetailsPage() {
                           variant={carrierFilters.preferred ? "default" : "outline"}
                           size="sm"
                           onClick={() => {
+                            
                             const newPreferred = !carrierFilters.preferred
+                            setRecommendationStats(false);
                             setCarrierFilters(prev => ({ ...prev, preferred: newPreferred }))
                             setCarrierCurrentPage(1)
                             if (newPreferred) {
@@ -4040,9 +4045,9 @@ export default function AdminQuoteDetailsPage() {
                           }}
                         >
                           <Star className="h-4 w-4 mr-2" />
-                          {carrierFilters.preferred ? "Show All" : "Show Favorites"}
+                          Select Favorites
                         </Button>
-                        <Button
+                        {/* <Button
                           variant={carrierFilters.verified ? "default" : "outline"}
                           size="sm"
                           onClick={() => {
@@ -4061,20 +4066,21 @@ export default function AdminQuoteDetailsPage() {
                         >
                           <Shield className="h-4 w-4 mr-2" />
                           {carrierFilters.verified ? "Show All" : "Show Verified"}
-                        </Button>
+                        </Button> */}
                         <Button
-                          variant="outline"
+                          variant={recommendationStats ? "default" : "outline"}
                           size="sm"
                           onClick={async () => {
                             if (!quote) return;
+                            setRecommendationStats(prev => !prev)
                             const response = await fetch(`/api/carrier-recommendations?pickup_city=${quote.route.pickup.city}&pickup_province=${quote.route.pickup.state}&dropoff_city=${quote.route.delivery.city}&dropoff_province=${quote.route.delivery.state}`)
                             const data = await response.json()
                             if (data.success && data.data.carriers) {
-                              carriersHook.setCarriers(data.data.carriers)
+                              carriersHook.setCarriers(data.data.carriers.map((c: any) => ({...c, isRecommended: true})))
                             }
                           }}
                         >
-                          <RefreshCw className="h-4 w-4 mr-2" />
+                          <Star className="h-4 w-4 mr-2" />
                           Recommendations
                         </Button>
                       </div>
@@ -4099,7 +4105,7 @@ export default function AdminQuoteDetailsPage() {
                           </div>
                         </div>
                         <Select 
-                          defaultValue="rating"
+                          defaultValue="performance"
                           onValueChange={(value) => {
                             let sortBy, sortOrder
                             if (value === 'performance') {
@@ -4340,8 +4346,13 @@ export default function AdminQuoteDetailsPage() {
                                             {carrier.preferred && (
                                               <Star className="h-4 w-4 text-yellow-500 fill-current" />
                                             )}
+                                            
                                             {carrier.verified && (
                                               <Badge className="bg-green-100 text-green-800 text-xs px-2 py-0">VER</Badge>
+                                            )}
+
+                                            {carrier.isRecommended && (
+                                              <Badge className="bg-blue-100 text-blue-800 text-xs px-2 py-0">REC</Badge>
                                             )}
                                           </div>
                                           <p className="text-xs text-gray-500">{carrier.dot_number}</p>
@@ -4418,13 +4429,25 @@ export default function AdminQuoteDetailsPage() {
                                             Follow Up
                                           </Button>
                                         ) : (
-                                          <Button 
+                                          <>
+                                          {selectedCarriers.includes(carrier.id) ? (
+                                            <Button 
                                             size="sm" 
-                                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                                            className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground border h-9 rounded-md px-3 text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                                            onClick={() => handleCarrierSelection(carrier.id)}
+                                          >
+                                            Remove
+                                          </Button>
+                                          ) : (
+                                            <Button 
+                                            size="sm" 
+                                            className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground border h-9 rounded-md px-3 text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
                                             onClick={() => handleCarrierSelection(carrier.id)}
                                           >
                                             Request Quote
                                           </Button>
+                                          )}
+                                          </>
                                         )}
                                         <Button
                                           variant="ghost"
