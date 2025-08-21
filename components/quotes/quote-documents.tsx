@@ -1,0 +1,493 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import {
+  FileText,
+  Download,
+  Image,
+  File,
+  Paperclip,
+  Calendar,
+  User,
+  ExternalLink,
+  Upload,
+  X
+} from "lucide-react"
+import { formatDate } from "@/lib/utils/date-time"
+import { useToast } from "@/hooks/use-toast"
+
+interface QuoteDocument {
+  id: string
+  name: string
+  type: string
+  url: string
+  uploadedAt: string
+  fileSize: number
+  mimeType: string
+  uploader: {
+    id: string
+    first_name: string
+    last_name: string
+    email: string
+  }
+}
+
+interface QuoteDocumentsProps {
+  quoteId: string
+  showUploadButton?: boolean
+  onUpload?: () => void
+}
+
+// Utility function to format file size
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 Bytes'
+  const k = 1024
+  const sizes = ['Bytes', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+// Utility function to get file icon
+const getFileIcon = (fileType: string) => {
+  if (fileType.startsWith('image/')) {
+    return <Image className="h-5 w-5" />
+  } else if (fileType === 'application/pdf') {
+    return <FileText className="h-5 w-5" />
+  } else {
+    return <File className="h-5 w-5" />
+  }
+}
+
+// Utility function to get file type badge color
+const getFileTypeBadgeColor = (fileType: string): string => {
+  if (fileType.startsWith('image/')) {
+    return 'bg-green-100 text-green-800'
+  } else if (fileType === 'application/pdf') {
+    return 'bg-red-100 text-red-800'
+  } else if (fileType.includes('word')) {
+    return 'bg-blue-100 text-blue-800'
+  } else {
+    return 'bg-gray-100 text-gray-800'
+  }
+}
+
+// Document type options
+const documentTypes = [
+  { value: 'INSURANCE', label: 'Insurance' },
+  { value: 'REGISTRATION', label: 'Registration' },
+  { value: 'LICENSE', label: 'License' },
+  { value: 'CERTIFICATE', label: 'Certificate' },
+  { value: 'CONTRACT', label: 'Contract' },
+  { value: 'INVOICE', label: 'Invoice' },
+  { value: 'BILL_OF_LADING', label: 'Bill of Lading' },
+  { value: 'DELIVERY_RECEIPT', label: 'Delivery Receipt' },
+  { value: 'PHOTO', label: 'Photo' },
+  { value: 'DAMAGE_REPORT', label: 'Damage Report' },
+  { value: 'INSPECTION', label: 'Inspection' },
+  { value: 'OTHER', label: 'Other' }
+]
+
+export default function QuoteDocuments({ quoteId, showUploadButton = false, onUpload }: QuoteDocumentsProps) {
+  const [documents, setDocuments] = useState<QuoteDocument[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showUploadDialog, setShowUploadDialog] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [documentName, setDocumentName] = useState("")
+  const [documentType, setDocumentType] = useState("")
+  const [isUploading, setIsUploading] = useState(false)
+  const { toast } = useToast()
+
+  useEffect(() => {
+    fetchDocuments()
+  }, [quoteId])
+
+  const fetchDocuments = async () => {
+    setIsLoading(true)
+    setError(null)
+    
+    try {
+      const response = await fetch(`/api/quotes/${quoteId}/documents`)
+      const data = await response.json()
+      
+      if (data.success) {
+        setDocuments(data.documents || [])
+      } else {
+        setError(data.error || 'Failed to load documents')
+      }
+    } catch (error) {
+      console.error('Error fetching documents:', error)
+      setError('Failed to load documents')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file) {
+      // Validate file type
+      const allowedTypes = [
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'image/jpg',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ]
+
+      if (!allowedTypes.includes(file.type)) {
+        toast({
+          variant: "destructive",
+          title: "Invalid file type",
+          description: "Please select a PDF, JPG, PNG, DOC, or DOCX file."
+        })
+        return
+      }
+
+      // Validate file size (10MB limit)
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          variant: "destructive",
+          title: "File too large",
+          description: "Please select a file smaller than 10MB."
+        })
+        return
+      }
+
+      setSelectedFile(file)
+      setDocumentName(file.name)
+    }
+  }
+
+  const handleUpload = async () => {
+    if (!selectedFile || !documentName || !documentType) {
+      toast({
+        variant: "destructive",
+        title: "Missing information",
+        description: "Please select a file, enter a name, and choose a document type."
+      })
+      return
+    }
+
+    setIsUploading(true)
+
+    try {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+      formData.append('name', documentName)
+      formData.append('type', documentType)
+
+      const response = await fetch(`/api/quotes/${quoteId}/documents`, {
+        method: 'POST',
+        body: formData
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast({
+          title: "Document uploaded successfully",
+          description: `${documentName} has been uploaded.`
+        })
+        
+        // Reset form
+        setSelectedFile(null)
+        setDocumentName("")
+        setDocumentType("")
+        setShowUploadDialog(false)
+        
+        // Refresh documents
+        fetchDocuments()
+        onUpload?.()
+      } else {
+        throw new Error(data.error || 'Upload failed')
+      }
+    } catch (error) {
+      console.error('Upload error:', error)
+      toast({
+        variant: "destructive",
+        title: "Upload failed",
+        description: error instanceof Error ? error.message : "Failed to upload document. Please try again."
+      })
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const handleDownload = (document: QuoteDocument) => {
+    // Create a temporary link to trigger download
+    const link = document.createElement('a')
+    link.href = document.url
+    link.download = document.name
+    link.target = '_blank'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  const handleViewFile = (document: QuoteDocument) => {
+    // Open file in new tab
+    window.open(document.url, '_blank')
+  }
+
+  const handleCloseDialog = () => {
+    setShowUploadDialog(false)
+    setSelectedFile(null)
+    setDocumentName("")
+    setDocumentType("")
+  }
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Paperclip className="h-5 w-5 mr-2" />
+            Quote Documents
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="animate-pulse">
+                <div className="h-16 bg-gray-200 rounded"></div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Paperclip className="h-5 w-5 mr-2" />
+            Quote Documents
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-6">
+            <FileText className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+            <p className="text-sm text-red-600">{error}</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center">
+              <Paperclip className="h-5 w-5 mr-2" />
+              Quote Documents ({documents.length})
+            </CardTitle>
+            {showUploadButton && (
+              <Button variant="outline" size="sm" onClick={() => setShowUploadDialog(true)}>
+                <Upload className="h-4 w-4 mr-2" />
+                Add Document
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {documents.length === 0 ? (
+            <div className="text-center py-8">
+              <FileText className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+              <h3 className="text-lg font-medium text-gray-900 mb-1">No documents uploaded</h3>
+              <p className="text-sm text-gray-500">
+                {showUploadButton 
+                  ? "Upload contracts, photos, or other files related to this quote"
+                  : "No documents have been uploaded for this quote yet"
+                }
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {documents.map((document, index) => (
+                <div key={document.id}>
+                  {index > 0 && <Separator />}
+                  <div className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                    <div className="flex items-center space-x-3 flex-1 min-w-0">
+                      <div className="flex-shrink-0 text-gray-500">
+                        {getFileIcon(document.mimeType)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center space-x-2 mb-1">
+                          <h4 className="text-sm font-medium text-gray-900 truncate">
+                            {document.name}
+                          </h4>
+                          <Badge variant="secondary" className="text-xs">
+                            {document.type.replace('_', ' ')}
+                          </Badge>
+                          <Badge 
+                            variant="secondary" 
+                            className={`text-xs ${getFileTypeBadgeColor(document.mimeType)}`}
+                          >
+                            {document.mimeType.split('/').pop()?.toUpperCase()}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center space-x-4 text-xs text-gray-500">
+                          <span className="flex items-center">
+                            <File className="h-3 w-3 mr-1" />
+                            {formatFileSize(document.fileSize)}
+                          </span>
+                          <span className="flex items-center">
+                            <Calendar className="h-3 w-3 mr-1" />
+                            {formatDate(document.uploadedAt)}
+                          </span>
+                          <span className="flex items-center">
+                            <User className="h-3 w-3 mr-1" />
+                            {document.uploader.first_name} {document.uploader.last_name}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-1 ml-3">
+                      {document.mimeType.startsWith('image/') || document.mimeType === 'application/pdf' ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleViewFile(document)}
+                          className="h-8 w-8 p-0"
+                          title="View file"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDownload(document)}
+                        className="h-8 w-8 p-0"
+                        title="Download file"
+                      >
+                        <Download className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Upload Dialog */}
+      <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Upload Document</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* File Selection */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Select File
+              </label>
+              <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-gray-400 transition-colors">
+                {!selectedFile ? (
+                  <div>
+                    <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-sm text-gray-500 mb-2">
+                      Upload PDF, JPG, PNG, DOC, or DOCX files up to 10MB
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => document.getElementById('file-input')?.click()}
+                    >
+                      Choose File
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center space-x-2">
+                    {getFileIcon(selectedFile.type)}
+                    <span className="text-sm font-medium">{selectedFile.name}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedFile(null)}
+                      className="h-6 w-6 p-0"
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <input
+                id="file-input"
+                type="file"
+                onChange={handleFileSelect}
+                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                className="hidden"
+              />
+            </div>
+
+            {/* Document Name */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Document Name
+              </label>
+              <input
+                type="text"
+                value={documentName}
+                onChange={(e) => setDocumentName(e.target.value)}
+                placeholder="Enter document name..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {/* Document Type */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Document Type
+              </label>
+              <Select value={documentType} onValueChange={setDocumentType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select document type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {documentTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={handleCloseDialog}
+              disabled={isUploading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpload}
+              disabled={!selectedFile || !documentName || !documentType || isUploading}
+            >
+              {isUploading ? "Uploading..." : "Upload Document"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

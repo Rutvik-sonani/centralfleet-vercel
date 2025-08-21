@@ -17,6 +17,7 @@ import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
+import OrderDocuments from "@/components/orders/order-documents"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
 import {
@@ -2117,26 +2118,14 @@ export default function AdminOrderDetailsPage() {
           </TabsContent>
 
           <TabsContent value="documents" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Documents & Files</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-12">
-                  <div className="text-gray-400 mb-4">
-                    <FileText className="h-12 w-12 mx-auto" />
-                  </div>
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No documents uploaded</h3>
-                  <p className="text-gray-500 mb-4">
-                    Upload contracts, photos, or other documents related to this order.
-                  </p>
-                  <Button className="bg-blue-600 hover:bg-blue-700">
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload Document
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <OrderDocuments
+              orderId={orderId}
+              showUploadButton={true}
+              onUpload={() => {
+                // Refresh order data if needed
+                fetchOrder()
+              }}
+            />
           </TabsContent>
         </Tabs>
 

@@ -39,19 +39,19 @@ export async function GET(
     }
 
     // Fetch documents from database
-    const documents = await prisma.quoteDocument.findMany({
-      where: { quoteId: numericQuoteId },
+    const documents = await prisma.quote_documents.findMany({
+      where: { quote_id: numericQuoteId },
       include: {
-        uploader: {
+        users: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            first_name: true,
+            last_name: true,
             email: true
           }
         }
       },
-      orderBy: { uploadedAt: 'desc' }
+      orderBy: { uploaded_at: 'desc' }
     })
 
     return NextResponse.json({
@@ -61,10 +61,10 @@ export async function GET(
         name: doc.name,
         type: doc.type,
         url: doc.url,
-        uploadedAt: doc.uploadedAt,
-        fileSize: doc.fileSize,
-        mimeType: doc.mimeType,
-        uploader: doc.uploader
+        uploadedAt: doc.uploaded_at,
+        fileSize: doc.file_size,
+        mimeType: doc.mime_type,
+        uploader: doc.users
       }))
     })
 
@@ -177,23 +177,24 @@ export async function POST(
     await writeFile(fullPath, buffer)
 
     // Create document record in database
-    const document = await prisma.quoteDocument.create({
+    const document = await prisma.quote_documents.create({
       data: {
-        quoteId: numericQuoteId,
+        id: uuidv4(),
+        quote_id: numericQuoteId,
         name,
         type: type as any, // Type assertion for enum
         url: `/${filePath}`,
-        uploadedAt: new Date(),
-        fileSize: file.size,
-        mimeType: file.type,
-        uploadedBy: parseInt(user.id)
+        uploaded_at: new Date(),
+        file_size: file.size,
+        mime_type: file.type,
+        uploaded_by: parseInt(user.id)
       },
       include: {
-        uploader: {
+        users: {
           select: {
             id: true,
-            firstName: true,
-            lastName: true,
+            first_name: true,
+            last_name: true,
             email: true
           }
         }
@@ -208,10 +209,10 @@ export async function POST(
         name: document.name,
         type: document.type,
         url: document.url,
-        uploadedAt: document.uploadedAt,
-        fileSize: document.fileSize,
-        mimeType: document.mimeType,
-        uploader: document.uploader
+        uploadedAt: document.uploaded_at,
+        fileSize: document.file_size,
+        mimeType: document.mime_type,
+        uploader: document.users
       }
     }, { status: 201 })
 

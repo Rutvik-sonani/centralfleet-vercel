@@ -11,6 +11,7 @@ import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import { getOrderById } from "@/lib/api/orders"
 import { formatDate, formatTime, formatTimelineDate, formatTimelineTime, formatCurrency } from "@/lib/utils/date-time"
+import OrderDocuments from "@/components/orders/order-documents"
 import {
   ArrowLeft,
   MapPin,
@@ -608,6 +609,16 @@ export default function OrderDetailsPage() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Order Documents */}
+            <OrderDocuments 
+              orderId={orderId} 
+              showUploadButton={true}
+              onUpload={() => {
+                // Refresh order data if needed
+                fetchOrder()
+              }}
+            />
 
             {/* Quick Actions */}
             <Card>
