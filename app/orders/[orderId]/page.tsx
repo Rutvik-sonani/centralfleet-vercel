@@ -176,20 +176,20 @@ export default function OrderDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [showMap, setShowMap] = useState(false)
 
-  useEffect(() => {
-    const fetchOrder = async () => {
-      setIsLoading(true)
-      try {
-        const orderData = await getOrderById(orderId)
-        setOrder(orderData)
-      } catch (error) {
-        console.error('Error fetching order:', error)
-        setOrder(null)
-      } finally {
-        setIsLoading(false)
-      }
+  const fetchOrder = async () => {
+    setIsLoading(true)
+    try {
+      const orderData = await getOrderById(orderId)
+      setOrder(orderData)
+    } catch (error) {
+      console.error('Error fetching order:', error)
+      setOrder(null)
+    } finally {
+      setIsLoading(false)
     }
+  }
 
+  useEffect(() => {
     fetchOrder()
   }, [orderId])
 
@@ -501,6 +501,15 @@ export default function OrderDetailsPage() {
               </CardContent>
             </Card>
 
+            {/* Order Documents */}
+            <OrderDocuments 
+              orderId={orderId} 
+              showUploadButton={true}
+              onUpload={() => {
+                // Refresh order data if needed
+                fetchOrder()
+              }}
+            />
 
           </div>
 
@@ -609,16 +618,6 @@ export default function OrderDetailsPage() {
                 </CardContent>
               </Card>
             )}
-
-            {/* Order Documents */}
-            <OrderDocuments 
-              orderId={orderId} 
-              showUploadButton={true}
-              onUpload={() => {
-                // Refresh order data if needed
-                fetchOrder()
-              }}
-            />
 
             {/* Quick Actions */}
             <Card>

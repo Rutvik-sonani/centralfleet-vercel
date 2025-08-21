@@ -906,6 +906,16 @@ export default function QuoteDetailsPage() {
               </Card>
             )}
 
+            {/* Quote Documents */}
+            <QuoteDocuments 
+              quoteId={quoteId} 
+              showUploadButton={true}
+              onUpload={() => {
+                // Refresh quote data if needed
+                fetchQuote()
+              }}
+            />
+
             {/* Quote Attachments */}
             <QuoteAttachments quoteId={quoteId} />
 
@@ -1042,16 +1052,6 @@ export default function QuoteDetailsPage() {
                 )}
               </CardContent>
             </Card>
-
-            {/* Quote Documents */}
-            <QuoteDocuments 
-              quoteId={quoteId} 
-              showUploadButton={true}
-              onUpload={() => {
-                // Refresh quote data if needed
-                fetchQuote()
-              }}
-            />
 
             {/* Additional Actions */}
             {quote.status === "quote_accepted" && (
