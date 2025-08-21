@@ -267,7 +267,7 @@ export async function PATCH(
       })
 
       // Update order with new data
-      updatedOrder = await prisma.order.update({
+      await prisma.order.update({
         where: { id: orderId },
         data: {
           customerPrice: orderData.customerPrice ? parseFloat(orderData.customerPrice) : null,
@@ -276,14 +276,11 @@ export async function PATCH(
           marginPercentage: orderData.marginPercent ? parseFloat(orderData.marginPercent) : null,
           ...(orderData.pickupDate && { estimatedPickupDate: new Date(orderData.pickupDate) }),
           ...(orderData.deliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
-        },
-        include: {
-          vehicle: true,
-          user: true,
-          quote: true,
-          assignedCarrierQuote: true,
         }
       })
+      
+      // Get the complete updated order with all relationships (same as GET endpoint)
+      updatedOrder = await getOrderById(orderId)
 
       // Create automatic internal note for order summary updates
       const changes = []

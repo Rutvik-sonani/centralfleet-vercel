@@ -436,10 +436,10 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     status: statusInfo.status,
     statusLabel: statusInfo.label,
     priority: 'medium' as const,
-    customerPrice: parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
-    carrierCost: parseInt(adminOrder.quote?.carrierCost) || undefined,
-    margin: parseInt(adminOrder.quote?.margin) || undefined,
-    marginPercent: parseFloat(adminOrder.quote?.marginPercentage) || undefined,
+    customerPrice: parseInt(adminOrder.customerPrice) || adminOrder.total_amount || 0,
+    carrierCost: parseInt(adminOrder.carrierCost) || undefined,
+    margin: parseInt(adminOrder.margin) == 0 ? 0 : parseInt(adminOrder.margin) || undefined,
+    marginPercent: parseFloat(adminOrder.marginPercentage) == 0 ? 0 : parseFloat(adminOrder.marginPercentage) || undefined,
     requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
     deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,
@@ -461,15 +461,15 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
     assignedVA: 'Admin User',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    carrier: adminOrder.carrier_name ? {
-      id: `carrier-${adminOrder.id}`,
-      name: adminOrder.carrier_name,
-      rating: 4.5,
-      onTimeRate: 95,
-      dotNumber: 'DOT-123456',
-      contactPhone: adminOrder.carrier_phone || 'Not available',
-      contactEmail: 'Not available',
-      contactPerson: adminOrder.carrier_contact || 'Unknown',
+    carrier: adminOrder.carrierId ? {
+      id: adminOrder.carrierId,
+      name: adminOrder.Carrier?.name,
+      rating: 'Coming Soon',
+      onTimeRate: adminOrder.Carrier?.onTimeRate || 'Coming Soon',
+      dotNumber: adminOrder.Carrier?.dotNumber || 'Not available',
+      contactPhone: adminOrder.Carrier?.contactPhone || 'Not available',
+      contactEmail: adminOrder.Carrier?.contactEmail || 'Not available',
+      contactPerson: adminOrder.Carrier?.contactName || 'Unknown',
     } : undefined,
     timeline: createTimeline(
       adminOrder.status, 
@@ -798,7 +798,71 @@ export default function AdminOrderDetailsPage() {
   const saveEditing = async () => {
     if (!order || !editingSection || !adminOrder) return
 
-    // Update the enhanced order state immediately for UI responsiveness
+    // Handle backend integration for summary section
+    if (editingSection === "summary") {
+      try {
+        setIsLoading(true)
+
+        // Calculate margin values
+        const customerPrice = editValues.customerPrice || 0
+        const carrierCost = editValues.carrierCost || 0
+        const margin = customerPrice - carrierCost
+        const marginPercent = customerPrice > 0 ? Math.round((margin / customerPrice) * 100) : 0
+
+        const response = await fetch(`/api/admin/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_order',
+            orderData: {
+              customerPrice: customerPrice,
+              carrierCost: carrierCost,
+              margin: margin,
+              marginPercent: marginPercent,
+              pickupDate: editValues.pickupDate,
+              deliveryDate: editValues.deliveryDate,
+            },
+            author_id: 1, // TODO: Get from auth context
+            author_name: 'Admin User' // TODO: Get from auth context
+          })
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update order')
+        }
+
+        const result = await response.json()
+
+        // Update local state with backend response
+        if (result.order) {
+          // Update the order summary
+          setOrder({...order, ...convertToEnhancedOrder(result)})
+          setAdminOrder({...adminOrder, ...convertToEnhancedOrder(result)})
+        }
+
+        cancelEditing()
+
+        // Show success message
+        toast({
+          title: "Success",
+          description: "Order summary updated successfully!",
+        })
+
+      } catch (error) {
+        console.error('Error updating order summary:', error)
+        toast({
+          title: "Error",
+          description: error instanceof Error ? error.message : "Failed to update order summary",
+          variant: "destructive",
+        })
+      } finally {
+        setIsLoading(false)
+      }
+      return
+    }
+
+    // Handle other sections with local state updates only (existing functionality)
     const updatedOrder = { ...order }
 
     switch (editingSection) {
@@ -839,19 +903,6 @@ export default function AdminOrderDetailsPage() {
             contact: editValues.deliveryContact,
             phone: editValues.deliveryPhone,
           },
-        }
-        break
-      case "summary":
-        updatedOrder.customerPrice = editValues.customerPrice
-        updatedOrder.carrierCost = editValues.carrierCost
-        updatedOrder.pickupDate = editValues.pickupDate
-        updatedOrder.deliveryDate = editValues.deliveryDate
-        // Recalculate margin
-        if (editValues.customerPrice && editValues.carrierCost) {
-          updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
-          updatedOrder.marginPercent = Math.round(
-            ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
-          )
         }
         break
     }
@@ -1261,14 +1312,14 @@ export default function AdminOrderDetailsPage() {
                         : "bg-gray-100 text-gray-800"
                   } text-xs px-2 py-1`}
                 >
-                  {order.priority.toUpperCase()}
+                  {order.priority?.toUpperCase() || 'MEDIUM'}
                 </Badge>
               </div>
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
                 <div className="flex items-center gap-1">
                   <Building className="h-4 w-4" />
                   <span className="hover:text-blue-600 cursor-pointer">
-                    {order.customer.name}
+                    {order?.customer?.name}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1927,10 +1978,27 @@ export default function AdminOrderDetailsPage() {
 
                       {editingSection === "summary" && (
                         <div className="flex gap-2 mt-4 pt-4 border-t">
-                          <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
-                            Save
+                          <Button 
+                            onClick={saveEditing} 
+                            size="sm" 
+                            className="bg-blue-600 hover:bg-blue-700"
+                            disabled={isLoading}
+                          >
+                            {isLoading ? (
+                              <>
+                                <div className="animate-spin rounded-full h-3 w-3 border border-white border-t-transparent mr-2"></div>
+                                Saving...
+                              </>
+                            ) : (
+                              "Save"
+                            )}
                           </Button>
-                          <Button onClick={cancelEditing} size="sm" variant="outline">
+                          <Button 
+                            onClick={cancelEditing} 
+                            size="sm" 
+                            variant="outline"
+                            disabled={isLoading}
+                          >
                             Cancel
                           </Button>
                         </div>
