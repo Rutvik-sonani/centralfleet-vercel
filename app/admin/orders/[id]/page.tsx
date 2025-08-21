@@ -494,16 +494,16 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       carrierQuotes: adminOrder.quote.carrierQuotes
     } : undefined,
     invoice: adminOrder.invoices && adminOrder.invoices.length > 0 ? {
-      id: adminOrder.invoices[0].id.toString(),
-      number: adminOrder.invoices[0].invoiceId,
-      paymentStatus: adminOrder.invoices[0].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
-      invoiceStatus: adminOrder.invoices[0].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
-      amountDue: parseFloat(adminOrder.invoices[0].totalAmount) || 0,
-      amountPaid: adminOrder.invoices[0].paidDate ? parseFloat(adminOrder.invoices[0].totalAmount) || 0 : undefined,
-      dueDate: adminOrder.invoices[0].dueDate ? new Date(adminOrder.invoices[0].dueDate).toISOString().split('T')[0] : '',
-      sentDate: adminOrder.invoices[0].issueDate ? new Date(adminOrder.invoices[0].issueDate).toISOString().split('T')[0] : undefined,
-      paidDate: adminOrder.invoices[0].paidDate ? new Date(adminOrder.invoices[0].paidDate).toISOString().split('T')[0] : undefined,
-      paymentMethod: adminOrder.invoices[0].paymentMethod || undefined,
+      id: adminOrder.invoices[adminOrder.invoices.length - 1].id.toString(),
+      number: adminOrder.invoices[adminOrder.invoices.length - 1].invoiceId,
+      paymentStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
+      invoiceStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
+      amountDue: parseFloat(adminOrder.invoices[adminOrder.invoices.length - 1].totalAmount) || 0,
+      amountPaid: adminOrder.invoices[adminOrder.invoices.length - 1].paidDate ? parseFloat(adminOrder.invoices[adminOrder.invoices.length - 1].totalAmount) || 0 : undefined,
+      dueDate: adminOrder.invoices[adminOrder.invoices.length - 1].dueDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].dueDate).toISOString().split('T')[0] : '',
+      sentDate: adminOrder.invoices[adminOrder.invoices.length - 1].issueDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].issueDate).toISOString().split('T')[0] : undefined,
+      paidDate: adminOrder.invoices[adminOrder.invoices.length - 1].paidDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].paidDate).toISOString().split('T')[0] : undefined,
+      paymentMethod: adminOrder.invoices[adminOrder.invoices.length - 1].paymentMethod || undefined,
       paymentNotes: undefined
     } : undefined,
     invoices: adminOrder.invoices || [],
@@ -632,6 +632,8 @@ export default function AdminOrderDetailsPage() {
   const [showEmailCustomerModal, setShowEmailCustomerModal] = useState(false)
   const [showContactCarrierModal, setShowContactCarrierModal] = useState(false)
   const [showShareOrderModal, setShowShareOrderModal] = useState(false)
+  const [showSendInvoiceModal, setShowSendInvoiceModal] = useState(false)
+  const [showMarkAsPaidModal, setShowMarkAsPaidModal] = useState(false)
 
   // Success states
   const [showUpdateSuccess, setShowUpdateSuccess] = useState(false)
@@ -798,11 +800,11 @@ export default function AdminOrderDetailsPage() {
   const saveEditing = async () => {
     if (!order || !editingSection || !adminOrder) return
 
-    // Handle backend integration for summary section
-    if (editingSection === "summary") {
-      try {
-        setIsLoading(true)
+    try {
+      setIsLoading(true)
 
+      // Handle backend integration for summary section
+      if (editingSection === "summary") {
         // Calculate margin values
         const customerPrice = editValues.customerPrice || 0
         const carrierCost = editValues.carrierCost || 0
@@ -836,85 +838,135 @@ export default function AdminOrderDetailsPage() {
 
         // Update local state with backend response
         if (result.order) {
-          // Update the order summary
           setOrder({...order, ...convertToEnhancedOrder(result)})
           setAdminOrder({...adminOrder, ...convertToEnhancedOrder(result)})
         }
 
         cancelEditing()
 
-        // Show success message
         toast({
           title: "Success",
           description: "Order summary updated successfully!",
         })
 
-      } catch (error) {
-        console.error('Error updating order summary:', error)
-        toast({
-          title: "Error",
-          description: error instanceof Error ? error.message : "Failed to update order summary",
-          variant: "destructive",
-        })
-      } finally {
-        setIsLoading(false)
+        return
       }
-      return
+
+      // Handle backend integration for vehicle section
+      if (editingSection === "vehicle") {
+        const response = await fetch(`/api/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_vehicle',
+            vehicleData: {
+              year: editValues.year,
+              make: editValues.make,
+              model: editValues.model,
+              vin: editValues.vin,
+              condition: editValues.condition,
+              transportType: editValues.transportType,
+            }
+          })
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update vehicle information')
+        }
+
+        const result = await response.json()
+
+        // Update local state with backend response
+        if (result.order) {
+          setOrder({...order, vehicle: result.order.vehicle})
+          setAdminOrder({...adminOrder, vehicle: result.order.vehicle})
+        }
+
+        cancelEditing()
+
+        toast({
+          title: "Success",
+          description: "Vehicle information updated successfully!",
+        })
+
+        return
+      }
+
+      // Handle backend integration for route section
+      if (editingSection === "route") {
+        const response = await fetch(`/api/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_route',
+            routeData: {
+              pickupAddress: editValues.pickupAddress,
+              pickupContactName: editValues.pickupContact,
+              pickupContactPhone: editValues.pickupPhone,
+              deliveryAddress: editValues.deliveryAddress,
+              deliveryContactName: editValues.deliveryContact,
+              deliveryContactPhone: editValues.deliveryPhone,
+            }
+          })
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update route information')
+        }
+
+        const result = await response.json()
+
+        // Update local state with backend response
+        if (result.order) {
+          setOrder({...order, ...convertToEnhancedOrder(result)})
+          setAdminOrder({...adminOrder, ...convertToEnhancedOrder(result)})
+        }
+
+        cancelEditing()
+
+        toast({
+          title: "Success",
+          description: "Route information updated successfully!",
+        })
+
+        return
+      }
+
+      // Handle other sections with local state updates only (customer, etc.)
+      const updatedOrder = { ...order }
+
+      switch (editingSection) {
+        case "customer":
+          updatedOrder.customer = {
+            ...updatedOrder.customer,
+            name: editValues.name,
+            contact: editValues.contact,
+            phone: editValues.phone,
+            email: editValues.email,
+          }
+          break
+      }
+
+      setOrder(updatedOrder)
+      cancelEditing()
+
+      toast({
+        title: "Success",
+        description: "Order updated successfully!",
+      })
+
+    } catch (error) {
+      console.error('Error updating order:', error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update order",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
     }
-
-    // Handle other sections with local state updates only (existing functionality)
-    const updatedOrder = { ...order }
-
-    switch (editingSection) {
-      case "vehicle":
-        updatedOrder.vehicle = {
-          ...updatedOrder.vehicle,
-          year: editValues.year,
-          make: editValues.make,
-          model: editValues.model,
-          vin: editValues.vin,
-          condition: editValues.condition,
-          transportType: editValues.transportType,
-        }
-        break
-      case "customer":
-        updatedOrder.customer = {
-          ...updatedOrder.customer,
-          name: editValues.name,
-          contact: editValues.contact,
-          phone: editValues.phone,
-          email: editValues.email,
-        }
-        break
-      case "route":
-        updatedOrder.route = {
-          ...updatedOrder.route,
-          pickup: {
-            ...updatedOrder.route.pickup!,
-            address: editValues.pickupAddress,
-            date: editValues.pickupDate,
-            contact: editValues.pickupContact,
-            phone: editValues.pickupPhone,
-          },
-          delivery: {
-            ...updatedOrder.route.delivery!,
-            address: editValues.deliveryAddress,
-            date: editValues.deliveryDate,
-            contact: editValues.deliveryContact,
-            phone: editValues.deliveryPhone,
-          },
-        }
-        break
-    }
-
-    setOrder(updatedOrder)
-    cancelEditing()
-
-    // Show success message
-    toast({
-      title: "Success",
-      description: "Order updated successfully!",
-    })
   }
 
   const cancelEditing = () => {
@@ -2058,6 +2110,85 @@ export default function AdminOrderDetailsPage() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* Invoice Information */}
+                {order.invoice && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Invoice Information</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
+                          <span
+                            className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
+                            onClick={() => router.push(`/admin/invoices/${order.invoice?.id}`)}
+                          >
+                            {order.invoice.number}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Payment Status:</span>
+                          <Badge className={`${getPaymentStatusColor(order.invoice.paymentStatus)} text-xs px-2 py-1`}>
+                            {order.invoice.paymentStatus === "paid"
+                              ? "Paid"
+                              : order.invoice.paymentStatus === "unpaid"
+                                ? "Unpaid"
+                                : order.invoice.paymentStatus === "processing"
+                                  ? "Processing"
+                                  : "Overdue"}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Amount Due:</span>
+                          <span className="text-sm font-semibold text-gray-900">
+                            ${order.invoice.amountDue.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Due Date:</span>
+                          <span className="text-sm text-gray-900">{order.invoice.dueDate}</span>
+                        </div>
+                        {order.invoice.sentDate && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-500">Sent Date:</span>
+                            <span className="text-sm text-gray-900">{order.invoice.sentDate}</span>
+                          </div>
+                        )}
+                        {order.invoice.paidDate && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-500">Paid Date:</span>
+                            <span className="text-sm text-gray-900">{order.invoice.paidDate}</span>
+                          </div>
+                        )}
+
+                        {/* Invoice Actions */}
+                        <div className="flex gap-2 pt-3 border-t">
+                          {order.invoice.invoiceStatus === "unsent" && (
+                            <Button
+                              size="sm"
+                              onClick={() => setShowSendInvoiceModal(true)}
+                              className="flex-1 bg-blue-600 hover:bg-blue-700"
+                            >
+                              <Send className="h-4 w-4 mr-2" />
+                              Send Invoice
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.push(`/admin/invoices/${order.invoice?.id}`)}
+                            className="bg-transparent"
+                          >
+                            <FileText className="h-4 w-4 mr-2" />
+                            View
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* Quick Actions */}
                 <Card>

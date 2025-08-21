@@ -586,7 +586,7 @@ export async function updateOrderStatus(
 }
 
 export interface UpdateVehicleData {
-  year?: number
+  year?: number | string
   make?: string
   model?: string
   vin?: string
@@ -623,9 +623,12 @@ export async function updateOrderVehicle(
     const updateData: Prisma.QuoteVehicleUpdateInput = {}
     const changes = []
     
-    if (vehicleData.year !== undefined && vehicleData.year !== currentVehicle.year) {
-      updateData.year = vehicleData.year
-      changes.push(`Year: ${currentVehicle.year} → ${vehicleData.year}`)
+    if (vehicleData.year !== undefined) {
+      const yearInt = parseInt(vehicleData.year.toString())
+      if (!isNaN(yearInt) && yearInt !== currentVehicle.year) {
+        updateData.year = yearInt
+        changes.push(`Year: ${currentVehicle.year} → ${yearInt}`)
+      }
     }
     
     if (vehicleData.make !== undefined && vehicleData.make !== currentVehicle.make) {
