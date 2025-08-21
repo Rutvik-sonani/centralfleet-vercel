@@ -295,7 +295,7 @@ export default function AdminQuotesPage() {
             <p className="text-gray-600 mt-1">Manage transport quote requests and responses</p>
           </div>
           <Link
-            href="/admin/quotes/new"
+            href="/admin/quote-request"
             className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
           >
             <Plus className="h-4 w-4 mr-2" />
@@ -601,7 +601,7 @@ export default function AdminQuotesPage() {
                   </Button>
                 ) : (
                   <Link
-                    href="/admin/quotes/new"
+                    href="/admin/quote-request"
                     className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
                   >
                     <Plus className="h-4 w-4 mr-2" />

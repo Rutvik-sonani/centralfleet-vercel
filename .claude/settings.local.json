@@ -36,7 +36,8 @@
       "Bash(npm install:*)",
       "Bash(pkill:*)",
       "mcp__playwright__browser_navigate_back",
-      "Bash(rm:*)"
+      "Bash(rm:*)",
+      "Bash(cp:*)"
     ],
     "deny": []
   }
