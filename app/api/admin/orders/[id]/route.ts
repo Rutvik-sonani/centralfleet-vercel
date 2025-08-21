@@ -143,6 +143,26 @@ export async function PATCH(
       }
       
       updatedOrder = await updateOrderCarrier(orderId, carrier_data)
+    } else if (action === 'dispatch_order') {
+      // Combined dispatch operation for better performance
+      if (!carrier_data || !carrier_data.carrier_name) {
+        return NextResponse.json(
+          { error: 'Carrier information is required for dispatch' },
+          { status: 400 }
+        )
+      }
+      
+      // Update carrier information first
+      const carrierUpdate = await updateOrderCarrier(orderId, carrier_data)
+      if (!carrierUpdate) {
+        return NextResponse.json(
+          { error: 'Failed to update carrier information' },
+          { status: 500 }
+        )
+      }
+      
+      // Update status to confirmed with tracking data in parallel with async operations
+      updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions)
     } else if (action === 'regenerate_invoice') {
       // Check if order exists
       const order = await prisma.order.findUnique({
@@ -247,7 +267,7 @@ export async function PATCH(
       })
 
       // Update order with new data
-      updatedOrder = await prisma.order.update({
+      await prisma.order.update({
         where: { id: orderId },
         data: {
           customerPrice: orderData.customerPrice ? parseFloat(orderData.customerPrice) : null,
@@ -256,14 +276,11 @@ export async function PATCH(
           marginPercentage: orderData.marginPercent ? parseFloat(orderData.marginPercent) : null,
           ...(orderData.pickupDate && { estimatedPickupDate: new Date(orderData.pickupDate) }),
           ...(orderData.deliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
-        },
-        include: {
-          vehicle: true,
-          user: true,
-          quote: true,
-          assignedCarrierQuote: true,
         }
       })
+      
+      // Get the complete updated order with all relationships (same as GET endpoint)
+      updatedOrder = await getOrderById(orderId)
 
       // Create automatic internal note for order summary updates
       const changes = []

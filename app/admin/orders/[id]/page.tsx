@@ -436,10 +436,10 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     status: statusInfo.status,
     statusLabel: statusInfo.label,
     priority: 'medium' as const,
-    customerPrice: parseInt(adminOrder.quote?.totalPrice) || adminOrder.total_amount || 0,
-    carrierCost: parseInt(adminOrder.quote?.carrierCost) || undefined,
-    margin: parseInt(adminOrder.quote?.margin) || undefined,
-    marginPercent: parseFloat(adminOrder.quote?.marginPercentage) || undefined,
+    customerPrice: parseInt(adminOrder.customerPrice) || adminOrder.total_amount || 0,
+    carrierCost: parseInt(adminOrder.carrierCost) || undefined,
+    margin: parseInt(adminOrder.margin) == 0 ? 0 : parseInt(adminOrder.margin) || undefined,
+    marginPercent: parseFloat(adminOrder.marginPercentage) == 0 ? 0 : parseFloat(adminOrder.marginPercentage) || undefined,
     requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
     deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,
@@ -461,15 +461,15 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
     assignedVA: 'Admin User',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    carrier: adminOrder.carrier_name ? {
-      id: `carrier-${adminOrder.id}`,
-      name: adminOrder.carrier_name,
-      rating: 4.5,
-      onTimeRate: 95,
-      dotNumber: 'DOT-123456',
-      contactPhone: adminOrder.carrier_phone || 'Not available',
-      contactEmail: 'Not available',
-      contactPerson: adminOrder.carrier_contact || 'Unknown',
+    carrier: adminOrder.carrierId ? {
+      id: adminOrder.carrierId,
+      name: adminOrder.Carrier?.name,
+      rating: 'Coming Soon',
+      onTimeRate: adminOrder.Carrier?.onTimeRate || 'Coming Soon',
+      dotNumber: adminOrder.Carrier?.dotNumber || 'Not available',
+      contactPhone: adminOrder.Carrier?.contactPhone || 'Not available',
+      contactEmail: adminOrder.Carrier?.contactEmail || 'Not available',
+      contactPerson: adminOrder.Carrier?.contactName || 'Unknown',
     } : undefined,
     timeline: createTimeline(
       adminOrder.status, 
@@ -494,16 +494,16 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       carrierQuotes: adminOrder.quote.carrierQuotes
     } : undefined,
     invoice: adminOrder.invoices && adminOrder.invoices.length > 0 ? {
-      id: adminOrder.invoices[0].id.toString(),
-      number: adminOrder.invoices[0].invoiceId,
-      paymentStatus: adminOrder.invoices[0].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
-      invoiceStatus: adminOrder.invoices[0].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
-      amountDue: parseFloat(adminOrder.invoices[0].totalAmount) || 0,
-      amountPaid: adminOrder.invoices[0].paidDate ? parseFloat(adminOrder.invoices[0].totalAmount) || 0 : undefined,
-      dueDate: adminOrder.invoices[0].dueDate ? new Date(adminOrder.invoices[0].dueDate).toISOString().split('T')[0] : '',
-      sentDate: adminOrder.invoices[0].issueDate ? new Date(adminOrder.invoices[0].issueDate).toISOString().split('T')[0] : undefined,
-      paidDate: adminOrder.invoices[0].paidDate ? new Date(adminOrder.invoices[0].paidDate).toISOString().split('T')[0] : undefined,
-      paymentMethod: adminOrder.invoices[0].paymentMethod || undefined,
+      id: adminOrder.invoices[adminOrder.invoices.length - 1].id.toString(),
+      number: adminOrder.invoices[adminOrder.invoices.length - 1].invoiceId,
+      paymentStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
+      invoiceStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
+      amountDue: parseFloat(adminOrder.invoices[adminOrder.invoices.length - 1].totalAmount) || 0,
+      amountPaid: adminOrder.invoices[adminOrder.invoices.length - 1].paidDate ? parseFloat(adminOrder.invoices[adminOrder.invoices.length - 1].totalAmount) || 0 : undefined,
+      dueDate: adminOrder.invoices[adminOrder.invoices.length - 1].dueDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].dueDate).toISOString().split('T')[0] : '',
+      sentDate: adminOrder.invoices[adminOrder.invoices.length - 1].issueDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].issueDate).toISOString().split('T')[0] : undefined,
+      paidDate: adminOrder.invoices[adminOrder.invoices.length - 1].paidDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].paidDate).toISOString().split('T')[0] : undefined,
+      paymentMethod: adminOrder.invoices[adminOrder.invoices.length - 1].paymentMethod || undefined,
       paymentNotes: undefined
     } : undefined,
     invoices: adminOrder.invoices || [],
@@ -632,6 +632,8 @@ export default function AdminOrderDetailsPage() {
   const [showEmailCustomerModal, setShowEmailCustomerModal] = useState(false)
   const [showContactCarrierModal, setShowContactCarrierModal] = useState(false)
   const [showShareOrderModal, setShowShareOrderModal] = useState(false)
+  const [showSendInvoiceModal, setShowSendInvoiceModal] = useState(false)
+  const [showMarkAsPaidModal, setShowMarkAsPaidModal] = useState(false)
 
   // Success states
   const [showUpdateSuccess, setShowUpdateSuccess] = useState(false)
@@ -798,72 +800,173 @@ export default function AdminOrderDetailsPage() {
   const saveEditing = async () => {
     if (!order || !editingSection || !adminOrder) return
 
-    // Update the enhanced order state immediately for UI responsiveness
-    const updatedOrder = { ...order }
+    try {
+      setIsLoading(true)
 
-    switch (editingSection) {
-      case "vehicle":
-        updatedOrder.vehicle = {
-          ...updatedOrder.vehicle,
-          year: editValues.year,
-          make: editValues.make,
-          model: editValues.model,
-          vin: editValues.vin,
-          condition: editValues.condition,
-          transportType: editValues.transportType,
+      // Handle backend integration for summary section
+      if (editingSection === "summary") {
+        // Calculate margin values
+        const customerPrice = editValues.customerPrice || 0
+        const carrierCost = editValues.carrierCost || 0
+        const margin = customerPrice - carrierCost
+        const marginPercent = customerPrice > 0 ? Math.round((margin / customerPrice) * 100) : 0
+
+        const response = await fetch(`/api/admin/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_order',
+            orderData: {
+              customerPrice: customerPrice,
+              carrierCost: carrierCost,
+              margin: margin,
+              marginPercent: marginPercent,
+              pickupDate: editValues.pickupDate,
+              deliveryDate: editValues.deliveryDate,
+            },
+            author_id: 1, // TODO: Get from auth context
+            author_name: 'Admin User' // TODO: Get from auth context
+          })
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update order')
         }
-        break
-      case "customer":
-        updatedOrder.customer = {
-          ...updatedOrder.customer,
-          name: editValues.name,
-          contact: editValues.contact,
-          phone: editValues.phone,
-          email: editValues.email,
+
+        const result = await response.json()
+
+        // Update local state with backend response
+        if (result.order) {
+          setOrder({...order, ...convertToEnhancedOrder(result)})
+          setAdminOrder({...adminOrder, ...convertToEnhancedOrder(result)})
         }
-        break
-      case "route":
-        updatedOrder.route = {
-          ...updatedOrder.route,
-          pickup: {
-            ...updatedOrder.route.pickup!,
-            address: editValues.pickupAddress,
-            date: editValues.pickupDate,
-            contact: editValues.pickupContact,
-            phone: editValues.pickupPhone,
-          },
-          delivery: {
-            ...updatedOrder.route.delivery!,
-            address: editValues.deliveryAddress,
-            date: editValues.deliveryDate,
-            contact: editValues.deliveryContact,
-            phone: editValues.deliveryPhone,
-          },
+
+        cancelEditing()
+
+        toast({
+          title: "Success",
+          description: "Order summary updated successfully!",
+        })
+
+        return
+      }
+
+      // Handle backend integration for vehicle section
+      if (editingSection === "vehicle") {
+        const response = await fetch(`/api/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_vehicle',
+            vehicleData: {
+              year: editValues.year,
+              make: editValues.make,
+              model: editValues.model,
+              vin: editValues.vin,
+              condition: editValues.condition,
+              transportType: editValues.transportType,
+            }
+          })
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update vehicle information')
         }
-        break
-      case "summary":
-        updatedOrder.customerPrice = editValues.customerPrice
-        updatedOrder.carrierCost = editValues.carrierCost
-        updatedOrder.pickupDate = editValues.pickupDate
-        updatedOrder.deliveryDate = editValues.deliveryDate
-        // Recalculate margin
-        if (editValues.customerPrice && editValues.carrierCost) {
-          updatedOrder.margin = editValues.customerPrice - editValues.carrierCost
-          updatedOrder.marginPercent = Math.round(
-            ((editValues.customerPrice - editValues.carrierCost) / editValues.customerPrice) * 100,
-          )
+
+        const result = await response.json()
+
+        // Update local state with backend response
+        if (result.order) {
+          setOrder({...order, vehicle: result.order.vehicle})
+          setAdminOrder({...adminOrder, vehicle: result.order.vehicle})
         }
-        break
+
+        cancelEditing()
+
+        toast({
+          title: "Success",
+          description: "Vehicle information updated successfully!",
+        })
+
+        return
+      }
+
+      // Handle backend integration for route section
+      if (editingSection === "route") {
+        const response = await fetch(`/api/orders/${orderId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update_route',
+            routeData: {
+              pickupAddress: editValues.pickupAddress,
+              pickupContactName: editValues.pickupContact,
+              pickupContactPhone: editValues.pickupPhone,
+              deliveryAddress: editValues.deliveryAddress,
+              deliveryContactName: editValues.deliveryContact,
+              deliveryContactPhone: editValues.deliveryPhone,
+            }
+          })
+        })
+
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update route information')
+        }
+
+        const result = await response.json()
+
+        // Update local state with backend response
+        if (result.order) {
+          setOrder({...order, ...convertToEnhancedOrder(result)})
+          setAdminOrder({...adminOrder, ...convertToEnhancedOrder(result)})
+        }
+
+        cancelEditing()
+
+        toast({
+          title: "Success",
+          description: "Route information updated successfully!",
+        })
+
+        return
+      }
+
+      // Handle other sections with local state updates only (customer, etc.)
+      const updatedOrder = { ...order }
+
+      switch (editingSection) {
+        case "customer":
+          updatedOrder.customer = {
+            ...updatedOrder.customer,
+            name: editValues.name,
+            contact: editValues.contact,
+            phone: editValues.phone,
+            email: editValues.email,
+          }
+          break
+      }
+
+      setOrder(updatedOrder)
+      cancelEditing()
+
+      toast({
+        title: "Success",
+        description: "Order updated successfully!",
+      })
+
+    } catch (error) {
+      console.error('Error updating order:', error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update order",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
     }
-
-    setOrder(updatedOrder)
-    cancelEditing()
-
-    // Show success message
-    toast({
-      title: "Success",
-      description: "Order updated successfully!",
-    })
   }
 
   const cancelEditing = () => {
@@ -934,46 +1037,33 @@ export default function AdminOrderDetailsPage() {
     if (!order || !adminOrder) return
 
     try {
-      // First, update carrier information
-      const carrierResponse = await fetch(`/api/admin/orders/${orderId}`, {
+      // Combined dispatch operation - single API call for better performance
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'update_carrier',
+          action: 'dispatch_order',
           carrier_data: {
             carrier_name: dispatchData.carrier.name,
             carrier_contact: dispatchData.carrier.contactPerson,
             carrier_phone: dispatchData.carrier.contactPhone,
-            carrier_email: dispatchData.carrier.contactEmail
-
-          }
-        })
-      })
-
-      const carrierResult = await carrierResponse.json()
-      if (!carrierResult.success) {
-        throw new Error(carrierResult.error || 'Failed to update carrier information')
-      }
-
-      // Then, update order status to confirmed (dispatched) with tracking data and dispatch instructions
-      const statusResponse = await fetch(`/api/admin/orders/${orderId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_status',
-          status: 'confirmed',
+            carrier_email: dispatchData.carrier.contactEmail,
+            carrier_id: dispatchData.carrier.id
+          },
           tracking_data: {
             estimated_pickup_date: dispatchData.pickupDate,
             estimated_delivery_date: dispatchData.deliveryDate
           },
-          dispatch_instructions: dispatchData.instructions
+          dispatch_instructions: dispatchData.instructions,
+          author_id: adminOrder.assignedVA?.id,
+          author_name: adminOrder.assignedVA?.name || 'Admin'
         })
       })
 
-      const statusResult = await statusResponse.json()
-      if (statusResult.success && statusResult.order) {
-        setAdminOrder(statusResult.order)
-        const enhancedOrder = convertToEnhancedOrder(statusResult)
+      const result = await response.json()
+      if (result.success && result.order) {
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
         setOrder(enhancedOrder)
         setShowDispatchModal(false)
         
@@ -984,7 +1074,7 @@ export default function AdminOrderDetailsPage() {
       } else {
         toast({
           title: "Error",
-          description: 'Failed to update order status: ' + (statusResult.error || 'Unknown error'),
+          description: result.error || 'Failed to dispatch order',
           variant: "destructive",
         })
       }
@@ -1274,14 +1364,14 @@ export default function AdminOrderDetailsPage() {
                         : "bg-gray-100 text-gray-800"
                   } text-xs px-2 py-1`}
                 >
-                  {order.priority.toUpperCase()}
+                  {order.priority?.toUpperCase() || 'MEDIUM'}
                 </Badge>
               </div>
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
                 <div className="flex items-center gap-1">
                   <Building className="h-4 w-4" />
                   <span className="hover:text-blue-600 cursor-pointer">
-                    {order.customer.name}
+                    {order?.customer?.name}
                   </span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1940,10 +2030,27 @@ export default function AdminOrderDetailsPage() {
 
                       {editingSection === "summary" && (
                         <div className="flex gap-2 mt-4 pt-4 border-t">
-                          <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
-                            Save
+                          <Button 
+                            onClick={saveEditing} 
+                            size="sm" 
+                            className="bg-blue-600 hover:bg-blue-700"
+                            disabled={isLoading}
+                          >
+                            {isLoading ? (
+                              <>
+                                <div className="animate-spin rounded-full h-3 w-3 border border-white border-t-transparent mr-2"></div>
+                                Saving...
+                              </>
+                            ) : (
+                              "Save"
+                            )}
                           </Button>
-                          <Button onClick={cancelEditing} size="sm" variant="outline">
+                          <Button 
+                            onClick={cancelEditing} 
+                            size="sm" 
+                            variant="outline"
+                            disabled={isLoading}
+                          >
                             Cancel
                           </Button>
                         </div>
@@ -2003,6 +2110,85 @@ export default function AdminOrderDetailsPage() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* Invoice Information */}
+                {order.invoice && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Invoice Information</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
+                          <span
+                            className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
+                            onClick={() => router.push(`/admin/invoices/${order.invoice?.id}`)}
+                          >
+                            {order.invoice.number}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Payment Status:</span>
+                          <Badge className={`${getPaymentStatusColor(order.invoice.paymentStatus)} text-xs px-2 py-1`}>
+                            {order.invoice.paymentStatus === "paid"
+                              ? "Paid"
+                              : order.invoice.paymentStatus === "unpaid"
+                                ? "Unpaid"
+                                : order.invoice.paymentStatus === "processing"
+                                  ? "Processing"
+                                  : "Overdue"}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Amount Due:</span>
+                          <span className="text-sm font-semibold text-gray-900">
+                            ${order.invoice.amountDue.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-500">Due Date:</span>
+                          <span className="text-sm text-gray-900">{order.invoice.dueDate}</span>
+                        </div>
+                        {order.invoice.sentDate && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-500">Sent Date:</span>
+                            <span className="text-sm text-gray-900">{order.invoice.sentDate}</span>
+                          </div>
+                        )}
+                        {order.invoice.paidDate && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-500">Paid Date:</span>
+                            <span className="text-sm text-gray-900">{order.invoice.paidDate}</span>
+                          </div>
+                        )}
+
+                        {/* Invoice Actions */}
+                        <div className="flex gap-2 pt-3 border-t">
+                          {order.invoice.invoiceStatus === "unsent" && (
+                            <Button
+                              size="sm"
+                              onClick={() => setShowSendInvoiceModal(true)}
+                              className="flex-1 bg-blue-600 hover:bg-blue-700"
+                            >
+                              <Send className="h-4 w-4 mr-2" />
+                              Send Invoice
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.push(`/admin/invoices/${order.invoice?.id}`)}
+                            className="bg-transparent"
+                          >
+                            <FileText className="h-4 w-4 mr-2" />
+                            View
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* Quick Actions */}
                 <Card>

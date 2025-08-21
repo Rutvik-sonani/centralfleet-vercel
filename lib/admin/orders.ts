@@ -1,4 +1,4 @@
-import { prisma } from '../prisma'
+import { prisma, setMiddlewareBypass } from '../prisma'
 import { Prisma } from '@prisma/client'
 import { Order } from '../orders'
 import { logStatusChange } from './order-notes'
@@ -245,6 +245,8 @@ export async function updateOrderCarrier(
   }
 ): Promise<Order | null> {
   try {
+    // Temporarily disable middleware for carrier updates to prevent query spam
+    setMiddlewareBypass(true)
     // First get the order to find the associated quote
     const currentOrder = await prisma.order.findUnique({
       where: { id: orderId },
@@ -271,8 +273,33 @@ export async function updateOrderCarrier(
     
     // Try to find the carrier and carrier quote to link properly
     if (carrierData.carrier_id) {
-      // If carrier_id is provided, use it directly
-      carrierId = carrierData.carrier_id
+      // Validate that the carrier_id actually exists in the database
+      const existingCarrier = await prisma.carrier.findUnique({
+        where: { id: carrierData.carrier_id }
+      })
+      
+      if (existingCarrier) {
+        carrierId = carrierData.carrier_id
+        console.log(`✅ Using existing carrier ID: ${carrierId}`)
+      } else {
+        console.warn(`⚠️ Carrier ID ${carrierData.carrier_id} not found in database, falling back to name lookup`)
+        // Fall back to name-based lookup if carrier_id doesn't exist
+        const carrier = await prisma.carrier.findFirst({
+          where: {
+            name: {
+              contains: carrierData.carrier_name,
+              mode: 'insensitive'
+            }
+          }
+        })
+        
+        if (carrier) {
+          carrierId = carrier.id
+          console.log(`✅ Found carrier by name: ${carrier.name} (ID: ${carrierId})`)
+        } else {
+          console.log(`ℹ️ No matching carrier found for name: ${carrierData.carrier_name}`)
+        }
+      }
     } else {
       // Try to find carrier by name
       const carrier = await prisma.carrier.findFirst({
@@ -286,6 +313,9 @@ export async function updateOrderCarrier(
       
       if (carrier) {
         carrierId = carrier.id
+        console.log(`✅ Found carrier by name: ${carrier.name} (ID: ${carrierId})`)
+      } else {
+        console.log(`ℹ️ No matching carrier found for name: ${carrierData.carrier_name}`)
       }
     }
     
@@ -377,6 +407,9 @@ export async function updateOrderCarrier(
   } catch (error) {
     console.error('Error updating order carrier:', error)
     return null
+  } finally {
+    // Re-enable middleware after carrier update
+    setMiddlewareBypass(false)
   }
 }
 
