@@ -126,6 +126,8 @@ interface Quote {
       contact: string
       phone: string
       notes: string
+      city: string
+      state: string
     }
     delivery: {
       address: string
@@ -133,6 +135,8 @@ interface Quote {
       contact: string
       phone: string
       notes: string
+      city: string
+      state: string
     }
   }
   vehicles: Array<{
@@ -2253,14 +2257,18 @@ export default function AdminQuoteDetailsPage() {
             date: formatDate(apiQuote.pickup_date) || 'TBD',
             contact: apiQuote.pickup_contact_name || 'No contact',
             phone: apiQuote.pickup_contact_phone || 'No phone',
-            notes: apiQuote.pickup_instructions || 'No notes'
+            notes: apiQuote.pickup_instructions || 'No notes',
+            city: apiQuote.pickup_city || 'Unknown',
+            state: apiQuote.pickup_state || 'Unknown'
           },
           delivery: {
             address: apiQuote.delivery_address || 'No address provided',
             date: formatDate(apiQuote.delivery_date) || 'TBD',
             contact: apiQuote.delivery_contact_name || 'No contact',
             phone: apiQuote.delivery_contact_phone || 'No phone',
-            notes: apiQuote.delivery_instructions || 'No notes'
+            notes: apiQuote.delivery_instructions || 'No notes',
+            city: apiQuote.delivery_city || 'Unknown',
+            state: apiQuote.delivery_state || 'Unknown'
           }
         },
         vehicles: transformVehicles(apiQuote.vehicles) || [],
@@ -4053,6 +4061,21 @@ export default function AdminQuoteDetailsPage() {
                         >
                           <Shield className="h-4 w-4 mr-2" />
                           {carrierFilters.verified ? "Show All" : "Show Verified"}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={async () => {
+                            if (!quote) return;
+                            const response = await fetch(`/api/carrier-recommendations?pickup_city=${quote.route.pickup.city}&pickup_province=${quote.route.pickup.state}&dropoff_city=${quote.route.delivery.city}&dropoff_province=${quote.route.delivery.state}`)
+                            const data = await response.json()
+                            if (data.success && data.data.carriers) {
+                              carriersHook.setCarriers(data.data.carriers)
+                            }
+                          }}
+                        >
+                          <RefreshCw className="h-4 w-4 mr-2" />
+                          Recommendations
                         </Button>
                       </div>
                     </div>
