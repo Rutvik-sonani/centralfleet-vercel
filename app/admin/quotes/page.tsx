@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -93,7 +93,7 @@ interface AdminQuote {
 }
 
 
-export default function AdminQuotesPage() {
+function AdminQuotesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const isMobile = useIsMobile()
@@ -1006,5 +1006,36 @@ export default function AdminQuotesPage() {
 
       </div>
     </DashboardLayout>
+  )
+}
+
+// Loading component for Suspense fallback
+function QuotesPageLoading() {
+  return (
+    <DashboardLayout currentPage="quotes">
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Quote Management</h1>
+            <p className="text-gray-600 mt-1">Loading quotes...</p>
+          </div>
+        </div>
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-4" />
+            <p className="text-sm text-gray-600">Loading quote management...</p>
+          </div>
+        </div>
+      </div>
+    </DashboardLayout>
+  )
+}
+
+// Main export with Suspense wrapper
+export default function AdminQuotesPage() {
+  return (
+    <Suspense fallback={<QuotesPageLoading />}>
+      <AdminQuotesContent />
+    </Suspense>
   )
 }
