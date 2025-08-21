@@ -27,6 +27,14 @@ export const prisma = globalForPrisma.prisma ?? new PrismaClient({
 // Store previous order status for comparison
 const orderStatusCache = new Map<number, string>()
 
+// Bypass flag for bulk operations to prevent middleware spam
+let middlewareBypass = false
+
+// Function to temporarily disable middleware during bulk operations
+export const setMiddlewareBypass = (bypass: boolean) => {
+  middlewareBypass = bypass
+}
+
 // Quote creation middleware - send customer confirmation
 prisma.$use(async (params, next) => {
   if (params.model === 'Quote' && params.action === 'create') {
@@ -147,25 +155,35 @@ prisma.$use(async (params, next) => {
 
 // Order status change middleware - send status-based emails
 prisma.$use(async (params, next) => {
-  // Capture old status before update
+  // Skip middleware entirely if bypass is enabled (for bulk operations)
+  if (middlewareBypass) {
+    return next(params)
+  }
+
+  // Capture old status before update - ONLY if status field is being updated
   if (params.model === 'Order' && params.action === 'update' && params.args?.where?.id) {
     const orderId = params.args.where.id
     
-    // Get current status before update
-    const currentOrder = await prisma.order.findUnique({
-      where: { id: orderId },
-      select: { status: true },
-    })
-    
-    if (currentOrder?.status) {
-      orderStatusCache.set(orderId, currentOrder.status)
+    // Only query current status if the update includes status field changes
+    if (params.args?.data?.status !== undefined) {
+      // Check if we already have cached status to avoid redundant queries
+      if (!orderStatusCache.has(orderId)) {
+        const currentOrder = await prisma.order.findUnique({
+          where: { id: orderId },
+          select: { status: true },
+        })
+        
+        if (currentOrder?.status) {
+          orderStatusCache.set(orderId, currentOrder.status)
+        }
+      }
     }
   }
   
   const result = await next(params)
   
-  // Check for status changes after update
-  if (params.model === 'Order' && params.action === 'update' && result?.id) {
+  // Check for status changes after update - ONLY if status was updated (and not bypassed)
+  if (!middlewareBypass && params.model === 'Order' && params.action === 'update' && result?.id && params.args?.data?.status !== undefined) {
     const orderId = result.id
     const oldStatus = orderStatusCache.get(orderId)
     const newStatus = result.status

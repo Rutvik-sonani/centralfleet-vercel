@@ -934,46 +934,33 @@ export default function AdminOrderDetailsPage() {
     if (!order || !adminOrder) return
 
     try {
-      // First, update carrier information
-      const carrierResponse = await fetch(`/api/admin/orders/${orderId}`, {
+      // Combined dispatch operation - single API call for better performance
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'update_carrier',
+          action: 'dispatch_order',
           carrier_data: {
             carrier_name: dispatchData.carrier.name,
             carrier_contact: dispatchData.carrier.contactPerson,
             carrier_phone: dispatchData.carrier.contactPhone,
-            carrier_email: dispatchData.carrier.contactEmail
-
-          }
-        })
-      })
-
-      const carrierResult = await carrierResponse.json()
-      if (!carrierResult.success) {
-        throw new Error(carrierResult.error || 'Failed to update carrier information')
-      }
-
-      // Then, update order status to confirmed (dispatched) with tracking data and dispatch instructions
-      const statusResponse = await fetch(`/api/admin/orders/${orderId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update_status',
-          status: 'confirmed',
+            carrier_email: dispatchData.carrier.contactEmail,
+            carrier_id: dispatchData.carrier.id
+          },
           tracking_data: {
             estimated_pickup_date: dispatchData.pickupDate,
             estimated_delivery_date: dispatchData.deliveryDate
           },
-          dispatch_instructions: dispatchData.instructions
+          dispatch_instructions: dispatchData.instructions,
+          author_id: adminOrder.assignedVA?.id,
+          author_name: adminOrder.assignedVA?.name || 'Admin'
         })
       })
 
-      const statusResult = await statusResponse.json()
-      if (statusResult.success && statusResult.order) {
-        setAdminOrder(statusResult.order)
-        const enhancedOrder = convertToEnhancedOrder(statusResult)
+      const result = await response.json()
+      if (result.success && result.order) {
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
         setOrder(enhancedOrder)
         setShowDispatchModal(false)
         
@@ -984,7 +971,7 @@ export default function AdminOrderDetailsPage() {
       } else {
         toast({
           title: "Error",
-          description: 'Failed to update order status: ' + (statusResult.error || 'Unknown error'),
+          description: result.error || 'Failed to dispatch order',
           variant: "destructive",
         })
       }

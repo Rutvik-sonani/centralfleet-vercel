@@ -143,6 +143,26 @@ export async function PATCH(
       }
       
       updatedOrder = await updateOrderCarrier(orderId, carrier_data)
+    } else if (action === 'dispatch_order') {
+      // Combined dispatch operation for better performance
+      if (!carrier_data || !carrier_data.carrier_name) {
+        return NextResponse.json(
+          { error: 'Carrier information is required for dispatch' },
+          { status: 400 }
+        )
+      }
+      
+      // Update carrier information first
+      const carrierUpdate = await updateOrderCarrier(orderId, carrier_data)
+      if (!carrierUpdate) {
+        return NextResponse.json(
+          { error: 'Failed to update carrier information' },
+          { status: 500 }
+        )
+      }
+      
+      // Update status to confirmed with tracking data in parallel with async operations
+      updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions)
     } else if (action === 'regenerate_invoice') {
       // Check if order exists
       const order = await prisma.order.findUnique({
