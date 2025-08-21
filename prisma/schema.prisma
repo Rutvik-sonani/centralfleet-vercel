@@ -173,7 +173,7 @@ model Order {
   pricePerVehicle        Decimal?            @map("price_per_vehicle") @db.Decimal(10, 2)
   carrierCost            Decimal?            @map("carrier_cost") @db.Decimal(10, 2)
   carrierCostPerVehicle  Decimal?            @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
-  carrierId              String?             @map("carrier_id") @db.VarChar(20)
+  carrierId              String?             @map("carrier_id") @db.VarChar(255)
   margin                 Decimal?            @map("margin") @db.Decimal(10, 2)
   marginPercentage       Decimal?            @map("margin_percentage") @db.Decimal(5, 2)
   assignedCarrierQuoteId String?             @map("assigned_carrier_quote_id") @db.VarChar(30)
@@ -184,10 +184,10 @@ model Order {
   order_documents        order_documents[]
   notes                  OrderNote[]
   assignedCarrierQuote   CarrierQuote?       @relation(fields: [assignedCarrierQuoteId], references: [id])
-  carrier                Carrier?            @relation(fields: [carrierId], references: [id])
   quote                  Quote               @relation(fields: [quoteId], references: [id])
   user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                QuoteVehicle?       @relation(fields: [vehicleId], references: [id])
+  Carrier                Carrier?            @relation(fields: [carrierId], references: [id])
 
   @@index([quoteId])
   @@index([userId])
@@ -281,7 +281,7 @@ model Notification {
 }
 
 model Carrier {
-  id                String                @id @db.VarChar(20)
+  id                String                @id @db.VarChar(255)
   name              String                @db.VarChar(255)
   dotNumber         String?               @unique @map("dot_number") @db.VarChar(20)
   mcNumber          String?               @unique @map("mc_number") @db.VarChar(20)
@@ -324,14 +324,15 @@ model Carrier {
   verified          Boolean               @default(false)
   joinedDate        DateTime              @map("joined_date") @db.Date
   lastLoadDate      DateTime?             @map("last_load_date") @db.Date
+  carrierExternalId String?               @map("carrier_external_id") @db.VarChar(20)
   notes             String?
   createdAt         DateTime              @default(now()) @map("created_at")
   updatedAt         DateTime              @updatedAt @map("updated_at")
-  contacts          CarrierContact[]
-  documents         CarrierDocument[]
-  carrierRequests   CarrierQuoteRequest[]
-  carrierQuotes     CarrierQuote[]
-  orders            Order[]
+  contacts          CarrierContact[]      
+  documents         CarrierDocument[]     
+  carrierRequests   CarrierQuoteRequest[] 
+  carrierQuotes     CarrierQuote[]        
+  orders            Order[]               
 
   @@index([dotNumber])
   @@index([mcNumber])
@@ -342,10 +343,9 @@ model Carrier {
   @@index([createdAt])
   @@map("carriers")
 }
-
 model CarrierContact {
   id               String                @id @default(cuid()) @db.VarChar(30)
-  carrierId        String                @map("carrier_id") @db.VarChar(20)
+  carrierId        String                @map("carrier_id") @db.VarChar(255)
   name             String                @db.VarChar(255)
   title            String                @db.VarChar(100)
   email            String                @db.VarChar(255)
@@ -381,8 +381,8 @@ model CarrierContact {
 }
 
 model CarrierDocument {
-  id          String         @id @db.VarChar(36)
-  carrierId   String         @map("carrier_id") @db.VarChar(20)
+  id          String         @id @db.VarChar(255)
+  carrierId   String         @map("carrier_id") @db.VarChar(255)
   name        String         @db.VarChar(255)
   type        DocumentType
   url         String         @db.VarChar(500)
@@ -406,7 +406,7 @@ model CarrierDocument {
 model CarrierQuoteRequest {
   id                  String                   @id @default(cuid()) @db.VarChar(30)
   quoteId             Int                      @map("quote_id")
-  carrierId           String                   @map("carrier_id") @db.VarChar(20)
+  carrierId           String                   @map("carrier_id") @db.VarChar(255)
   requestId           String                   @unique @map("request_id") @db.VarChar(30)
   status              CarrierRequestStatus     @default(SENT)
   priority            RequestPriority          @default(NORMAL)
@@ -475,7 +475,7 @@ model CarrierQuote {
   id                    String              @id @default(cuid()) @db.VarChar(30)
   carrierRequestId      String              @map("carrier_request_id") @db.VarChar(30)
   quoteId               Int                 @map("quote_id")
-  carrierId             String              @map("carrier_id") @db.VarChar(20)
+  carrierId             String              @map("carrier_id") @db.VarChar(255)
   carrierQuoteId        String              @map("carrier_quote_id") @db.VarChar(50)
   status                CarrierQuoteStatus  @default(RECEIVED)
   carrierAmount         Decimal             @map("carrier_amount") @db.Decimal(10, 2)
@@ -646,7 +646,7 @@ model order_attachments {
 }
 
 model order_documents {
-  id          String         @id @db.VarChar(36)
+  id          String         @id @db.VarChar(255)
   order_id    Int
   name        String         @db.VarChar(255)
   type        DocumentType
@@ -670,7 +670,7 @@ model order_documents {
 }
 
 model quote_documents {
-  id          String         @id @db.VarChar(36)
+  id          String         @id @db.VarChar(255)
   quote_id    Int
   name        String         @db.VarChar(255)
   type        DocumentType
@@ -691,6 +691,31 @@ model quote_documents {
   @@index([status])
   @@index([type])
   @@index([uploaded_at])
+}
+
+model EmailLog {
+  id                String         @id @default(cuid()) @db.VarChar(30)
+  emailKey          String         @unique @map("email_key") @db.VarChar(255)
+  recipientEmail    String         @map("recipient_email") @db.VarChar(255)
+  templateType      String         @map("template_type") @db.VarChar(100)
+  relatedEntityType String?        @map("related_entity_type") @db.VarChar(50)
+  relatedEntityId   String?        @map("related_entity_id") @db.VarChar(50)
+  status            EmailLogStatus @default(PENDING)
+  attempts          Int            @default(1)
+  messageId         String?        @map("message_id") @db.VarChar(255)
+  errorMessage      String?        @map("error_message")
+  emailData         Json?          @map("email_data")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  sentAt            DateTime?      @map("sent_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  @@index([emailKey])
+  @@index([recipientEmail])
+  @@index([status])
+  @@index([templateType])
+  @@index([relatedEntityType, relatedEntityId])
+  @@index([createdAt])
+  @@map("email_logs")
 }
 
 enum Role {
@@ -883,31 +908,6 @@ enum ActivityType {
   ORDER         @map("order")
   INVOICE       @map("invoice")
   COMMUNICATION @map("communication")
-}
-
-model EmailLog {
-  id                String            @id @default(cuid()) @db.VarChar(30)
-  emailKey          String            @unique @map("email_key") @db.VarChar(255)
-  recipientEmail    String            @map("recipient_email") @db.VarChar(255)
-  templateType      String            @map("template_type") @db.VarChar(100)
-  relatedEntityType String?           @map("related_entity_type") @db.VarChar(50)
-  relatedEntityId   String?           @map("related_entity_id") @db.VarChar(50)
-  status            EmailLogStatus    @default(PENDING)
-  attempts          Int               @default(1)
-  messageId         String?           @map("message_id") @db.VarChar(255)
-  errorMessage      String?           @map("error_message") @db.Text
-  emailData         Json?             @map("email_data")
-  createdAt         DateTime          @default(now()) @map("created_at")
-  sentAt            DateTime?         @map("sent_at")
-  updatedAt         DateTime          @updatedAt @map("updated_at")
-
-  @@index([emailKey])
-  @@index([recipientEmail])
-  @@index([status])
-  @@index([templateType])
-  @@index([relatedEntityType, relatedEntityId])
-  @@index([createdAt])
-  @@map("email_logs")
 }
 
 enum EmailLogStatus {
