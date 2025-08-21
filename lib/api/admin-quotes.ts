@@ -218,6 +218,16 @@ export function useAdminQuotes(initialFilters: QuoteFilters = {}) {
   useEffect(() => {
     loadQuotes()
   }, []) // Only run on mount
+  
+  // React to pagination and configuration changes
+  useEffect(() => {
+    if (initialFilters.page !== currentFilters.page || 
+        initialFilters.limit !== currentFilters.limit ||
+        initialFilters.sort_by !== currentFilters.sort_by ||
+        initialFilters.sort_order !== currentFilters.sort_order) {
+      loadQuotes(initialFilters)
+    }
+  }, [initialFilters.page, initialFilters.limit, initialFilters.sort_by, initialFilters.sort_order, currentFilters, loadQuotes])
 
   return {
     // Data

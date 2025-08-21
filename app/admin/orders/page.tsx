@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useEffect, useMemo, Suspense } from "react"
+import { useState, useEffect, useMemo, Suspense, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/admin-layout"
 import { formatDate, formatCurrency } from "@/lib/utils/date-time"
 import {
@@ -33,7 +34,9 @@ import {
   ExternalLink,
   AlertCircle,
   Edit,
-  Trash2
+  Trash2,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -166,10 +169,16 @@ function AdminOrdersContent() {
   const [selectedOrders, setSelectedOrders] = useState<number[]>([])
   const [sortBy, setSortBy] = useState("created_at")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc")
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = searchParams.get('page')
+    return page ? parseInt(page) : 1
+  })
   const [totalOrders, setTotalOrders] = useState(0)
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
-  const ordersPerPage = 20
+  const [pageSize, setPageSize] = useState(() => {
+    const limit = searchParams.get('limit')
+    return limit ? parseInt(limit) : 20
+  })
 
   // Load orders and stats
   const loadData = async () => {
@@ -180,8 +189,8 @@ function AdminOrdersContent() {
           status: statusFilter !== "all" ? statusFilter : undefined,
           search: searchTerm || undefined,
           quote_id: quoteParam || undefined,
-          limit: ordersPerPage,
-          offset: (currentPage - 1) * ordersPerPage,
+          limit: pageSize,
+          offset: (currentPage - 1) * pageSize,
           sort_by: sortBy,
           sort_order: sortOrder
         }),
@@ -204,7 +213,39 @@ function AdminOrdersContent() {
 
   useEffect(() => {
     loadData()
-  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, quoteParam])
+  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam])
+
+  // URL parameter management
+  const updateUrlParams = useCallback((params: { page?: number; limit?: number; status?: string }) => {
+    const newSearchParams = new URLSearchParams(searchParams.toString())
+    
+    if (params.page !== undefined) {
+      if (params.page === 1) {
+        newSearchParams.delete('page')
+      } else {
+        newSearchParams.set('page', params.page.toString())
+      }
+    }
+    
+    if (params.limit !== undefined) {
+      if (params.limit === 20) {
+        newSearchParams.delete('limit')
+      } else {
+        newSearchParams.set('limit', params.limit.toString())
+      }
+    }
+    
+    if (params.status !== undefined) {
+      if (params.status === 'all') {
+        newSearchParams.delete('status')
+      } else {
+        newSearchParams.set('status', params.status)
+      }
+    }
+    
+    const newUrl = newSearchParams.toString() ? `?${newSearchParams.toString()}` : '/admin/orders'
+    router.push(`/admin/orders${newUrl.startsWith('?') ? newUrl : `?${newUrl}`}`, { scroll: false })
+  }, [router, searchParams])
 
   // Enhanced search and filtering
   const filteredOrders = useMemo(() => {
@@ -224,14 +265,32 @@ function AdminOrdersContent() {
     return filtered
   }, [orders, vaFilter, carrierFilter])
 
+  // Pagination calculations
+  const totalPages = Math.ceil(totalOrders / pageSize)
+  const startIndex = ((currentPage - 1) * pageSize) + 1
+  const endIndex = Math.min(currentPage * pageSize, totalOrders)
+
   const handleSearch = (term: string) => {
     setSearchTerm(term)
     setCurrentPage(1)
+    updateUrlParams({ page: 1 })
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
     setCurrentPage(1)
+    updateUrlParams({ status, page: 1 })
+  }
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+    updateUrlParams({ page })
+  }
+
+  const handlePageSizeChange = (newPageSize: number) => {
+    setPageSize(newPageSize)
+    setCurrentPage(1)
+    updateUrlParams({ limit: newPageSize, page: 1 })
   }
 
   const handleSort = (field: string) => {
@@ -242,6 +301,7 @@ function AdminOrdersContent() {
       setSortOrder("desc")
     }
     setCurrentPage(1)
+    updateUrlParams({ page: 1 })
   }
 
   const handleSelectOrder = (orderId: number) => {
@@ -285,10 +345,8 @@ function AdminOrdersContent() {
     setCarrierFilter("all")
     setCurrentPage(1)
     
-    // Clear quote parameter from URL if present
-    if (quoteParam) {
-      router.push('/admin/orders')
-    }
+    // Clear all parameters from URL
+    router.push('/admin/orders', { scroll: false })
   }
 
   const handleBulkAction = (action: string) => {
@@ -324,7 +382,6 @@ function AdminOrdersContent() {
 
 
 
-  const totalPages = Math.ceil(totalOrders / ordersPerPage)
 
   if (loading && orders.length === 0) {
     return (
@@ -888,35 +945,6 @@ function AdminOrdersContent() {
               </div>
             )}
 
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200">
-                <div className="flex items-center text-sm text-gray-700">
-                  Showing {((currentPage - 1) * ordersPerPage) + 1} to {Math.min(currentPage * ordersPerPage, totalOrders)} of {totalOrders} orders
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                  >
-                    Previous
-                  </Button>
-                  <span className="text-sm text-gray-700">
-                    Page {currentPage} of {totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -951,33 +979,102 @@ function AdminOrdersContent() {
         )}
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4">
-            <div className="flex items-center text-sm text-gray-700">
-              Showing {((currentPage - 1) * ordersPerPage) + 1} to {Math.min(currentPage * ordersPerPage, totalOrders)} of {totalOrders} orders
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-              >
-                Previous
-              </Button>
-              <span className="text-sm text-gray-700">
-                Page {currentPage} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+        {totalOrders > 0 && (
+          <Card className="bg-white border border-gray-200 rounded-xl shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="text-sm text-gray-600">
+                    Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalOrders)} of {totalOrders} orders
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-600">Show:</span>
+                    <Select value={pageSize.toString()} onValueChange={(value) => handlePageSizeChange(parseInt(value))} disabled={loading}>
+                      <SelectTrigger className="w-20 h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="100">100</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <span className="text-sm text-gray-600">per page</span>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1 || loading}
+                    className="h-8 px-3"
+                  >
+                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronLeft className="h-3 w-3" />}
+                    Previous
+                  </Button>
+                  
+                  <div className="flex items-center gap-1 mx-2">
+                    {/* Page numbers */}
+                    {Array.from({ length: Math.min(5, Math.ceil(totalOrders / pageSize)) }, (_, i) => {
+                      const totalPages = Math.ceil(totalOrders / pageSize)
+                      let pageNum
+                      if (totalPages <= 5) {
+                        pageNum = i + 1
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i
+                      } else {
+                        pageNum = currentPage - 2 + i
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNum)}
+                          disabled={loading}
+                          className="h-8 w-8 p-0 text-xs"
+                        >
+                          {pageNum}
+                        </Button>
+                      )
+                    })}
+                    
+                    {Math.ceil(totalOrders / pageSize) > 5 && currentPage < Math.ceil(totalOrders / pageSize) - 2 && (
+                      <>
+                        <span className="text-xs text-gray-400 mx-1">...</span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePageChange(Math.ceil(totalOrders / pageSize))}
+                          disabled={loading}
+                          className="h-8 w-8 p-0 text-xs"
+                        >
+                          {Math.ceil(totalOrders / pageSize)}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === Math.ceil(totalOrders / pageSize) || loading}
+                    className="h-8 px-3"
+                  >
+                    Next
+                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronRight className="h-3 w-3" />}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
     </DashboardLayout>

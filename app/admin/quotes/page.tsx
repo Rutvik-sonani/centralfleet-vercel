@@ -1,12 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 import DashboardLayout from "@/components/layout/admin-layout";
 import { useAdminQuotes, useQuoteStats } from "@/lib/api/admin-quotes"
@@ -35,6 +36,9 @@ import {
   X,
   Grid,
   LayoutList,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
 } from "lucide-react"
 
 // Enhanced Quote interface for admin
@@ -91,7 +95,18 @@ interface AdminQuote {
 
 export default function AdminQuotesPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const isMobile = useIsMobile()
+  
+  // Initialize state from URL parameters
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = searchParams.get('page')
+    return page ? parseInt(page, 10) : 1
+  })
+  const [pageSize, setPageSize] = useState(() => {
+    const limit = searchParams.get('limit')
+    return limit ? parseInt(limit, 10) : 10
+  })
   
   // API integration
   const {
@@ -105,8 +120,8 @@ export default function AdminQuotesPage() {
     performBulkActionAndRefresh,
     clearFilters: clearApiFilters
   } = useAdminQuotes({
-    page: 1,
-    limit: 50,
+    page: currentPage,
+    limit: pageSize,
     sort_by: 'created_at',
     sort_order: 'desc'
   })
@@ -116,9 +131,9 @@ export default function AdminQuotesPage() {
   // Local state for UI
   const [selectedQuotes, setSelectedQuotes] = useState<string[]>([])
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
-  const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all")
-  const [vaFilter, setVaFilter] = useState("all")
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || "")
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || "all")
+  const [vaFilter, setVaFilter] = useState(() => searchParams.get('assigned_va') || "all")
 
   
   // Use API quotes or fallback to empty array
@@ -128,29 +143,37 @@ export default function AdminQuotesPage() {
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       updateFilters({
-        search: searchTerm || undefined,
+        search: searchTerm?.trim() || undefined,
         status: statusFilter !== "all" ? statusFilter : undefined,
         assigned_va: vaFilter !== "all" ? vaFilter : undefined
       })
     }, 500) // Debounce API calls
     
     return () => clearTimeout(timeoutId)
-      }, [searchTerm, statusFilter, vaFilter, updateFilters])
+  }, [searchTerm, statusFilter, vaFilter]) // Removed updateFilters from dependencies
   
   const filteredQuotes = quotes // API handles filtering
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
+    updateUrlParams({ search: term, page: 1 }) // Reset to page 1 when searching
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
+    updateUrlParams({ status: status, page: 1 }) // Reset to page 1 when filtering
+  }
+
+  const handleVaFilter = (va: string) => {
+    setVaFilter(va)
+    updateUrlParams({ assigned_va: va, page: 1 }) // Reset to page 1 when filtering
   }
 
   const clearFilters = () => {
     setSearchTerm("")
     setStatusFilter("all")
     setVaFilter("all")
+    updateUrlParams({ search: null, status: null, assigned_va: null, page: 1 })
     clearApiFilters()
   }
 
@@ -223,6 +246,41 @@ export default function AdminQuotesPage() {
       setViewMode("table")
     }
   }, [isMobile])
+
+  // Update URL parameters while maintaining state
+  const updateUrlParams = (updates: Record<string, string | number | null>) => {
+    const params = new URLSearchParams(searchParams.toString())
+    
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === null || value === '' || value === 'all') {
+        params.delete(key)
+      } else {
+        params.set(key, value.toString())
+      }
+    })
+    
+    router.replace(`/admin/quotes?${params.toString()}`, { scroll: false })
+  }
+
+  // Pagination handlers
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page)
+    updateUrlParams({ page: page })
+    // useAdminQuotes will automatically trigger API call when currentPage changes
+  }
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size)
+    setCurrentPage(1)
+    updateUrlParams({ page: 1, limit: size })
+    // useAdminQuotes will automatically trigger API call when pageSize and currentPage change
+  }
+
+  // Calculate pagination info
+  const totalPages = pagination?.total_pages || 0
+  const totalItems = pagination?.total_items || 0
+  const startIndex = ((currentPage - 1) * pageSize) + 1
+  const endIndex = Math.min(startIndex + pageSize - 1, totalItems)
 
 
 
@@ -357,11 +415,12 @@ export default function AdminQuotesPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleStatusFilter(tab.key)}
+                    disabled={loading}
                     className={`flex items-center space-x-2 ${
                       statusFilter === tab.key
                         ? "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100"
                         : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
-                    }`}
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     <Icon className="h-4 w-4" />
                     <span>{tab.label}</span>
@@ -382,6 +441,7 @@ export default function AdminQuotesPage() {
                     placeholder="Search by Quote ID, Customer, VA, VIN, vehicle, or route..."
                     value={searchTerm}
                     onChange={(e) => handleSearch(e.target.value)}
+                    disabled={loading}
                     className="pl-10 pr-10"
                   />
                   {searchTerm && (
@@ -398,8 +458,9 @@ export default function AdminQuotesPage() {
               <div className="flex gap-2">
                 <select
                   value={vaFilter}
-                  onChange={(e) => setVaFilter(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  onChange={(e) => handleVaFilter(e.target.value)}
+                  disabled={loading}
+                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="all">All VAs</option>
                   <option value="Maria Rodriguez">Maria Rodriguez</option>
@@ -410,8 +471,8 @@ export default function AdminQuotesPage() {
 
 
                 {(searchTerm || statusFilter !== "all" || vaFilter !== "all") && (
-                  <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
-                    <X className="h-4 w-4 mr-2" />
+                  <Button variant="outline" onClick={clearFilters} disabled={loading} className="flex items-center bg-transparent">
+                    {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <X className="h-4 w-4 mr-2" />}
                     Clear Filters
                   </Button>
                 )}
@@ -421,10 +482,19 @@ export default function AdminQuotesPage() {
             {/* Filter Summary */}
             {(searchTerm || statusFilter !== "all" || vaFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
-                Showing {filteredQuotes.length} of {quotes.length} quotes
-                {searchTerm && ` matching "${searchTerm}"`}
-                {statusFilter !== "all" && ` with status "${statusFilter}"`}
-                {vaFilter !== "all" && ` assigned to "${vaFilter}"`}
+                {loading ? (
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span>Filtering quotes...</span>
+                  </div>
+                ) : (
+                  <>
+                    Showing {filteredQuotes.length} of {quotes.length} quotes
+                    {searchTerm && ` matching "${searchTerm}"`}
+                    {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                    {vaFilter !== "all" && ` assigned to "${vaFilter}"`}
+                  </>
+                )}
               </div>
             )}
           </CardContent>
@@ -463,7 +533,7 @@ export default function AdminQuotesPage() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Quotes ({filteredQuotes.length})</span>
+              <span>Quotes{!loading && ` (${filteredQuotes.length})`}</span>
               <div className="flex items-center gap-2">
                 {/* View Toggle */}
                 <div className="flex items-center border border-gray-300 rounded-md">
@@ -488,16 +558,41 @@ export default function AdminQuotesPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            {filteredQuotes.length === 0 ? (
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-blue-600 mx-auto mb-4" />
+                  <p className="text-sm text-gray-600">Loading quotes...</p>
+                </div>
+              </div>
+            ) : error ? (
+              <div className="text-center py-12">
+                <div className="text-red-400 mb-4">
+                  <AlertCircle className="h-12 w-12 mx-auto" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Error loading quotes</h3>
+                <p className="text-gray-500 mb-4">
+                  {error || "There was an error loading the quotes. Please try again."}
+                </p>
+                <Button variant="outline" onClick={() => window.location.reload()}>
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Retry
+                </Button>
+              </div>
+            ) : filteredQuotes.length === 0 ? (
               <div className="text-center py-12">
                 <div className="text-gray-400 mb-4">
                   <Package className="h-12 w-12 mx-auto" />
                 </div>
-                <h3 className="text-lg font-medium text-gray-900 mb-2">No quotes found</h3>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  {searchTerm || statusFilter !== "all" || vaFilter !== "all"
+                    ? "No quotes match your filters"
+                    : "No quotes found"}
+                </h3>
                 <p className="text-gray-500 mb-4">
                   {searchTerm || statusFilter !== "all" || vaFilter !== "all"
-                    ? "Try adjusting your search or filter criteria."
-                    : "Quotes will appear here as they are requested."}
+                    ? "Try adjusting your search terms or filter criteria to find more quotes."
+                    : "Quotes will appear here as they are requested by customers."}
                 </p>
                 {searchTerm || statusFilter !== "all" || vaFilter !== "all" ? (
                   <Button variant="outline" onClick={clearFilters}>
@@ -810,6 +905,104 @@ export default function AdminQuotesPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Pagination */}
+        {totalItems > 0 && (
+          <Card className="bg-white border border-gray-200 rounded-xl shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="text-sm text-gray-600">
+                    Showing {startIndex} to {endIndex} of {totalItems} quotes
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-600">Show:</span>
+                    <Select value={pageSize.toString()} onValueChange={(value) => handlePageSizeChange(parseInt(value))} disabled={loading}>
+                      <SelectTrigger className="w-20 h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                        <SelectItem value="100">100</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <span className="text-sm text-gray-600">per page</span>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1 || loading}
+                    className="h-8 px-3"
+                  >
+                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronLeft className="h-3 w-3" />}
+                    Previous
+                  </Button>
+                  
+                  <div className="flex items-center gap-1 mx-2">
+                    {/* Page numbers */}
+                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                      let pageNum
+                      if (totalPages <= 5) {
+                        pageNum = i + 1
+                      } else if (currentPage <= 3) {
+                        pageNum = i + 1
+                      } else if (currentPage >= totalPages - 2) {
+                        pageNum = totalPages - 4 + i
+                      } else {
+                        pageNum = currentPage - 2 + i
+                      }
+                      
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNum)}
+                          disabled={loading}
+                          className="h-8 w-8 p-0 text-xs"
+                        >
+                          {pageNum}
+                        </Button>
+                      )
+                    })}
+                    
+                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                      <>
+                        <span className="text-xs text-gray-400 mx-1">...</span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handlePageChange(totalPages)}
+                          disabled={loading}
+                          className="h-8 w-8 p-0 text-xs"
+                        >
+                          {totalPages}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalPages || loading}
+                    className="h-8 px-3"
+                  >
+                    Next
+                    {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ChevronRight className="h-3 w-3" />}
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
       </div>
     </DashboardLayout>
