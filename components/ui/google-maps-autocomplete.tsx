@@ -105,7 +105,7 @@ export default function GoogleMapsAutocomplete({
   }
 
   return (
-    <div className={className}>
+    <div>
       <Label htmlFor={id} className="text-sm font-medium text-gray-700">
         {label} {required && "*"}
       </Label>
@@ -117,7 +117,7 @@ export default function GoogleMapsAutocomplete({
           value={value}
           onChange={handleInputChange}
           disabled={disabled || isLoading}
-          className={`mt-1 ${error ? "border-red-500" : ""}`}
+          className={`mt-1 ${error ? "border-red-500" : ""} ${className}`}
         />
         {isLoading && (
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2">

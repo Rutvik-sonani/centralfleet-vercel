@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useMobileOptimizations } from "@/hooks/use-mobile"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -375,13 +376,21 @@ export default function InvoiceDetailsPage() {
   if (isLoading) {
     return (
       <DashboardLayout currentPage="invoices">
-        <div className="space-y-6">
-          <Card className="card">
-            <CardContent className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mr-3" />
-              <span className="text-gray-600">Loading invoice details...</span>
-            </CardContent>
-          </Card>
+        <div className="space-y-4 md:space-y-6 p-1">
+          <div className="animate-pulse">
+            <div className="h-6 md:h-8 bg-gray-200 rounded w-48 md:w-64 mb-3 md:mb-4"></div>
+            <div className="h-24 md:h-32 bg-gray-200 rounded mb-4 md:mb-6"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
+              <div className="lg:col-span-2 space-y-3 md:space-y-4">
+                <div className="h-32 md:h-48 bg-gray-200 rounded"></div>
+                <div className="h-24 md:h-32 bg-gray-200 rounded"></div>
+              </div>
+              <div className="space-y-3 md:space-y-4">
+                <div className="h-24 md:h-32 bg-gray-200 rounded"></div>
+                <div className="h-20 md:h-24 bg-gray-200 rounded"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </DashboardLayout>
     )
@@ -390,7 +399,7 @@ export default function InvoiceDetailsPage() {
   if (error) {
     return (
       <DashboardLayout currentPage="invoices">
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 p-1">
           <Breadcrumbs
             items={[
               { label: "Invoices", href: "/invoices" },
@@ -398,17 +407,17 @@ export default function InvoiceDetailsPage() {
             ]}
           />
           <Card className="card">
-            <CardContent className="flex items-center justify-center py-12">
-              <AlertTriangle className="h-8 w-8 text-red-600 mr-3" />
+            <CardContent className="flex items-center justify-center py-8 md:py-12">
+              <AlertTriangle className="h-6 w-6 md:h-8 md:w-8 text-red-600 mr-3" />
               <div className="text-center">
-                <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Invoice</h3>
-                <p className="text-gray-500 mb-4">{error}</p>
-                <div className="flex gap-3 justify-center">
-                  <Button onClick={() => window.location.reload()} variant="outline">
+                <h3 className="text-base md:text-lg font-medium text-gray-900 mb-2">Error Loading Invoice</h3>
+                <p className="text-sm md:text-base text-gray-500 mb-4 px-4">{error}</p>
+                <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 justify-center">
+                  <Button onClick={() => window.location.reload()} variant="outline" className="text-xs md:text-sm">
                     Retry
                   </Button>
-                  <Button onClick={handleBack} variant="outline">
-                    <ArrowLeft className="h-4 w-4 mr-2" />
+                  <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
+                    <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     Back to Invoices
                   </Button>
                 </div>
@@ -423,7 +432,7 @@ export default function InvoiceDetailsPage() {
   if (!invoice) {
     return (
       <DashboardLayout currentPage="invoices">
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 p-1">
           <Breadcrumbs
             items={[
               { label: "Invoices", href: "/invoices" },
@@ -431,12 +440,12 @@ export default function InvoiceDetailsPage() {
             ]}
           />
           <Card className="card">
-            <CardContent className="text-center py-12">
-              <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <h1 className="text-2xl font-bold text-gray-900 mb-4">Invoice Not Found</h1>
-              <p className="text-gray-600 mb-6">The invoice you're looking for doesn't exist or has been removed.</p>
-              <Button onClick={handleBack} variant="outline">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+            <CardContent className="text-center py-8 md:py-12">
+              <FileText className="h-8 w-8 md:h-12 md:w-12 text-gray-400 mx-auto mb-4" />
+              <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-3 md:mb-4">Invoice Not Found</h1>
+              <p className="text-sm md:text-base text-gray-600 mb-4 md:mb-6 px-4">The invoice you're looking for doesn't exist or has been removed.</p>
+              <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
+                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Back to Invoices
               </Button>
             </CardContent>
@@ -448,7 +457,7 @@ export default function InvoiceDetailsPage() {
 
   return (
     <DashboardLayout currentPage="invoices">
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         {/* Breadcrumbs */}
         <Breadcrumbs
           items={[
@@ -458,26 +467,31 @@ export default function InvoiceDetailsPage() {
         />
 
         {/* Page Header */}
-        <div className="bg-white rounded-lg border p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="bg-white rounded-lg border p-4 md:p-6">
+          <div className="flex flex-col gap-4">
             <div className="flex-1">
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900">{invoice.number}</h1>
-                <Badge className={`${getStatusColor(invoice.status)} text-sm px-3 py-1`}>{invoice.statusLabel}</Badge>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2">
+                <h1 className="text-lg md:text-2xl font-bold text-gray-900">{invoice.number}</h1>
+                <Badge className={`${getStatusColor(invoice.status)} text-xs md:text-sm px-2 md:px-3 py-1 self-start`}>{invoice.statusLabel}</Badge>
               </div>
-              <p className="text-lg text-gray-700 mb-1">Order: {invoice.order.id}</p>
-              <p className="text-sm text-gray-500">
-                Issue Date: {invoice.issueDate} • Due Date: {invoice.dueDate}
-                {invoice.paidDate && ` • Paid: ${invoice.paidDate}`}
+              <p className="text-sm md:text-lg text-gray-700 mb-1">Order: {invoice.order.id}</p>
+              <p className="text-xs md:text-sm text-gray-500">
+                Issue Date: {invoice.issueDate}
+                <span className="hidden sm:inline"> • Due Date: {invoice.dueDate}</span>
+                {invoice.paidDate && <span className="hidden sm:inline"> • Paid: {invoice.paidDate}</span>}
               </p>
+              <div className="text-xs text-gray-500 sm:hidden mt-1 space-y-1">
+                <p>Due Date: {invoice.dueDate}</p>
+                {invoice.paidDate && <p>Paid: {invoice.paidDate}</p>}
+              </div>
             </div>
-            <div className="flex gap-3">
-              <Button onClick={handleBack} variant="outline">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+              <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
+                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Back to Invoices
               </Button>
-              <Button onClick={handleDownloadPDF} variant="outline">
-                <Download className="h-4 w-4 mr-2" />
+              <Button onClick={handleDownloadPDF} variant="outline" className="text-xs md:text-sm">
+                <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Download PDF
               </Button>
             </div>
@@ -485,22 +499,22 @@ export default function InvoiceDetailsPage() {
         </div>
 
         {/* Main Content */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
           {/* Left Column - Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-4 md:space-y-6">
             {/* Invoice Header */}
             <Card>
-              <CardHeader>
-                <CardTitle>Invoice Details</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Invoice Details</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <CardContent className="p-4 md:p-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                   {/* Company Info */}
                   <div>
-                    <h3 className="text-sm font-medium text-gray-900 mb-3">From</h3>
+                    <h3 className="text-xs md:text-sm font-medium text-gray-900 mb-3">From</h3>
                     <div className="space-y-2">
-                      <p className="font-medium text-gray-900">{invoice.company.name}</p>
-                      <div className="text-sm text-gray-600">
+                      <p className="text-sm md:text-base font-medium text-gray-900">{invoice.company.name}</p>
+                      <div className="text-xs md:text-sm text-gray-600">
                         <p>{invoice.company.address.street}</p>
                         <p>
                           {invoice.company.address.city}, {invoice.company.address.province}{" "}
@@ -508,13 +522,13 @@ export default function InvoiceDetailsPage() {
                         </p>
                         <p>{invoice.company.address.country}</p>
                       </div>
-                      <div className="text-sm text-gray-600 mt-3">
+                      <div className="text-xs md:text-sm text-gray-600 mt-3">
                         <div className="flex items-center">
-                          <Phone className="h-4 w-4 mr-2" />
+                          <Phone className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                           {invoice.company.phone}
                         </div>
                         <div className="flex items-center mt-1">
-                          <Mail className="h-4 w-4 mr-2" />
+                          <Mail className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                           {invoice.company.email}
                         </div>
                       </div>
@@ -524,20 +538,20 @@ export default function InvoiceDetailsPage() {
 
                   {/* Customer Info */}
                   <div>
-                    <h3 className="text-sm font-medium text-gray-900 mb-3">Bill To</h3>
+                    <h3 className="text-xs md:text-sm font-medium text-gray-900 mb-3">Bill To</h3>
                     <div className="space-y-2">
-                      <p className="font-medium text-gray-900">{invoice.customer.company}</p>
-                      <p className="text-gray-700">{invoice.customer.name}</p>
+                      <p className="text-sm md:text-base font-medium text-gray-900">{invoice.customer.company}</p>
+                      <p className="text-xs md:text-sm text-gray-700">{invoice.customer.name}</p>
                       
                       {/* Billing Address Section */}
                       {isLoadingBillingAddress ? (
-                        <div className="text-sm text-gray-500">
-                          <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
+                        <div className="text-xs md:text-sm text-gray-500">
+                          <Loader2 className="h-3 w-3 md:h-4 md:w-4 animate-spin inline mr-2" />
                           Loading billing address...
                         </div>
                       ) : userBillingAddress ? (
                         <div className="space-y-2">
-                          <div className="text-sm text-gray-600">
+                          <div className="text-xs md:text-sm text-gray-600">
                             <p>{userBillingAddress.address}</p>
                             <p>
                               {userBillingAddress.city}, {userBillingAddress.province}{" "}
@@ -548,7 +562,7 @@ export default function InvoiceDetailsPage() {
                         </div>
                       ) : (
                         <div className="space-y-3">
-                          <div className="text-sm text-gray-500">
+                          <div className="text-xs md:text-sm text-gray-500">
                             <p>No billing address found</p>
                             <p className="text-xs">Please add a billing address to your profile</p>
                           </div>
@@ -565,13 +579,13 @@ export default function InvoiceDetailsPage() {
                       )}
                       
                       {/* Contact Information - Using phone/email from invoice data */}
-                      <div className="text-sm text-gray-600 mt-3">
+                      <div className="text-xs md:text-sm text-gray-600 mt-3">
                         <div className="flex items-center">
-                          <Phone className="h-4 w-4 mr-2" />
+                          <Phone className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                           {invoice.customer.phone !== 'N/A' ? invoice.customer.phone : 'Phone not available'}
                         </div>
                         <div className="flex items-center mt-1">
-                          <Mail className="h-4 w-4 mr-2" />
+                          <Mail className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                           {invoice.customer.email !== 'N/A' ? invoice.customer.email : 'Email not available'}
                         </div>
                       </div>
@@ -583,41 +597,41 @@ export default function InvoiceDetailsPage() {
 
             {/* Related Order */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <FileText className="h-5 w-5 mr-2" />
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="flex items-center text-base md:text-lg">
+                  <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Related Order
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-4 md:p-6">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-500">Order ID</p>
+                      <p className="text-xs md:text-sm font-medium text-gray-500">Order ID</p>
                       <p
-                        className="text-lg font-medium text-blue-600 cursor-pointer hover:text-blue-800"
+                        className="text-sm md:text-lg font-medium text-blue-600 cursor-pointer hover:text-blue-800"
                         onClick={handleViewOrder}
                       >
                         {invoice.order.id}
                       </p>
                     </div>
-                    <Badge className={`${getStatusColor(invoice.order.status)} text-sm px-3 py-1`}>
+                    <Badge className={`${getStatusColor(invoice.order.status)} text-xs md:text-sm px-2 md:px-3 py-1`}>
                       {invoice.order.status.charAt(0).toUpperCase() + invoice.order.status.slice(1).replace('_', ' ')}
                     </Badge>
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-gray-500">Vehicle</p>
-                    <p className="text-sm text-gray-900">{invoice.order.vehicle}</p>
+                    <p className="text-xs md:text-sm font-medium text-gray-500">Vehicle</p>
+                    <p className="text-xs md:text-sm text-gray-900">{invoice.order.vehicle}</p>
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-gray-500">Route</p>
-                    <div className="flex items-center text-sm text-gray-900">
-                      <MapPin className="h-4 w-4 mr-1" />
+                    <p className="text-xs md:text-sm font-medium text-gray-500">Route</p>
+                    <div className="flex items-center text-xs md:text-sm text-gray-900">
+                      <MapPin className="h-3 w-3 md:h-4 md:w-4 mr-1" />
                       {invoice.order.route}
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" onClick={handleViewOrder}>
-                    <Eye className="h-4 w-4 mr-2" />
+                  <Button variant="outline" size="sm" onClick={handleViewOrder} className="text-xs md:text-sm">
+                    <Eye className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     View Order Details
                   </Button>
                 </div>
@@ -626,10 +640,10 @@ export default function InvoiceDetailsPage() {
 
             {/* Line Items */}
             <Card>
-              <CardHeader>
-                <CardTitle>Services</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Services</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-4 md:p-6">
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-gray-50 border-b">
@@ -685,11 +699,11 @@ export default function InvoiceDetailsPage() {
 
             {/* Terms and Conditions */}
             <Card>
-              <CardHeader>
-                <CardTitle>Terms & Conditions</CardTitle>
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="text-base md:text-lg">Terms & Conditions</CardTitle>
               </CardHeader>
-              <CardContent>
-                <ul className="space-y-2 text-sm text-gray-600">
+              <CardContent className="p-4 md:p-6">
+                <ul className="space-y-2 text-xs md:text-sm text-gray-600">
                   {invoice.terms.map((term, index) => (
                     <li key={index} className="flex items-start">
                       <span className="text-gray-400 mr-2">•</span>
@@ -702,32 +716,32 @@ export default function InvoiceDetailsPage() {
           </div>
 
           {/* Right Column - Actions & Info */}
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             {/* Invoice Summary */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <FileText className="h-5 w-5 mr-2" />
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="flex items-center text-base md:text-lg">
+                  <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Invoice Summary
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Invoice:</span>
-                    <span className="text-sm font-medium">{invoice.number}</span>
+              <CardContent className="p-4 md:p-6">
+                <div className="space-y-2 md:space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Invoice:</span>
+                    <span className="text-xs md:text-sm font-medium">{invoice.number}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Issue Date:</span>
-                    <span className="text-sm text-gray-900">{invoice.issueDate}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Issue Date:</span>
+                    <span className="text-xs md:text-sm text-gray-900">{invoice.issueDate}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Due Date:</span>
-                    <span className="text-sm text-gray-900">{invoice.dueDate}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Due Date:</span>
+                    <span className="text-xs md:text-sm text-gray-900">{invoice.dueDate}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">${invoice.amount.toLocaleString()}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs md:text-sm text-gray-500">Amount:</span>
+                    <span className="text-lg md:text-xl font-bold text-gray-900">${invoice.amount.toLocaleString()}</span>
                   </div>
                 </div>
               </CardContent>
@@ -735,18 +749,18 @@ export default function InvoiceDetailsPage() {
 
             {/* Payment Status */}
             <Card className={`${invoice.status === "paid" ? "border-green-200" : "border-orange-200"}`}>
-              <CardHeader>
-                <CardTitle className="flex items-center">
+              <CardHeader className="p-4 md:p-6">
+                <CardTitle className="flex items-center text-base md:text-lg">
                   {invoice.status === "paid" ? (
-                    <CheckCircle className="h-5 w-5 mr-2 text-green-600" />
+                    <CheckCircle className="h-4 w-4 md:h-5 md:w-5 mr-2 text-green-600" />
                   ) : (
-                    <Clock className="h-5 w-5 mr-2 text-orange-600" />
+                    <Clock className="h-4 w-4 md:h-5 md:w-5 mr-2 text-orange-600" />
                   )}
                   Payment Status
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <Badge className={`${getStatusColor(invoice.status)} text-sm px-3 py-1 mb-3`}>
+              <CardContent className="p-4 md:p-6">
+                <Badge className={`${getStatusColor(invoice.status)} text-xs md:text-sm px-2 md:px-3 py-1 mb-3`}>
                   {invoice.statusLabel}
                 </Badge>
 
@@ -784,20 +798,20 @@ export default function InvoiceDetailsPage() {
             {invoice.status !== "cancelled" && (
               
             <Card>
-            <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
+            <CardHeader className="p-4 md:p-6">
+              <CardTitle className="text-base md:text-lg">Quick Actions</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start">
-                <Download className="h-4 w-4 mr-2" />
+            <CardContent className="p-4 md:p-6 space-y-2">
+              <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 hover:border-blue-200 text-xs md:text-sm">
+                <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Download PDF
               </Button>
 
               {invoice.status !== "paid" && (
                 <div className="space-y-3">
                   <div className="text-center">
-                    <p className="text-sm font-medium text-gray-700 mb-1">Payment Methods</p>
-                    <p className="text-lg font-bold text-green-600">${invoice.amount.toLocaleString()}</p>
+                    <p className="text-xs md:text-sm font-medium text-gray-700 mb-1">Payment Methods</p>
+                    <p className="text-lg md:text-xl font-bold text-green-600">${invoice.amount.toLocaleString()}</p>
                   </div>
                   
                   <Button 
@@ -805,10 +819,10 @@ export default function InvoiceDetailsPage() {
                       console.log('Stripe button clicked!')
                       handlePaymentMethod('stripe')
                     }} 
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between"
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between text-xs md:text-sm"
                   >
                     <div className="flex items-center">
-                      <CreditCard className="h-4 w-4 mr-2" />
+                      <CreditCard className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                       <span>Pay with Stripe</span>
                     </div>
                     <span className="text-xs">Instant</span>
@@ -817,10 +831,10 @@ export default function InvoiceDetailsPage() {
                   <Button 
                     onClick={() => handlePaymentMethod('check')} 
                     variant="outline" 
-                    className="w-full justify-between hover:bg-gray-50"
+                    className="w-full justify-between hover:bg-gray-50 text-xs md:text-sm"
                   >
                     <div className="flex items-center">
-                      <FileText className="h-4 w-4 mr-2" />
+                      <FileText className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                       <span>Pay by Check</span>
                     </div>
                     <span className="text-xs text-gray-500">5-7 days</span>
@@ -829,10 +843,10 @@ export default function InvoiceDetailsPage() {
                   <Button 
                     onClick={() => handlePaymentMethod('bank_transfer')} 
                     variant="outline" 
-                    className="w-full justify-between hover:bg-gray-50"
+                    className="w-full justify-between hover:bg-gray-50 text-xs md:text-sm"
                   >
                     <div className="flex items-center">
-                      <CreditCard className="h-4 w-4 mr-2" />
+                      <CreditCard className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                       <span>Bank Transfer</span>
                     </div>
                     <span className="text-xs text-gray-500">1-3 days</span>
@@ -840,18 +854,18 @@ export default function InvoiceDetailsPage() {
                 </div>
               )}
 
-              <Button variant="outline" className="w-full justify-start">
-                <Mail className="h-4 w-4 mr-2" />
+              <Button variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 text-xs md:text-sm">
+                <Mail className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Email Invoice
               </Button>
 
-              <Button variant="outline" className="w-full justify-start">
-                <MessageCircle className="h-4 w-4 mr-2" />
+              <Button variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 text-xs md:text-sm">
+                <MessageCircle className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Contact Support
               </Button>
 
-              <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start">
-                <Eye className="h-4 w-4 mr-2" />
+              <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 text-xs md:text-sm">
+                <Eye className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 View Related Order
               </Button>
             </CardContent>

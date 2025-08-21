@@ -976,20 +976,20 @@ export default function QuoteRequestPage() {
   if (isSubmitted && activeTab === "standard") {
     return (
       <DashboardLayout>
-        <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="min-h-[50vh] md:min-h-[60vh] flex items-center justify-center p-4">
           <Card className="card max-w-md w-full text-center">
-            <CardContent className="p-8">
-              <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                <CheckCircle className="h-8 w-8 text-green-600" />
+            <CardContent className="p-6 md:p-8">
+              <div className="bg-green-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-3 md:mb-4 flex items-center justify-center">
+                <CheckCircle className="h-6 w-6 md:h-8 md:w-8 text-green-600" />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Quote Request Submitted!</h2>
-              <p className="text-gray-600 mb-4">
-                Your quote request has been successfully submitted with ID: <strong>{quoteRequestId}</strong>
+              <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Quote Request Submitted!</h2>
+              <p className="text-sm md:text-base text-gray-600 mb-3 md:mb-4">
+                Your quote request has been successfully submitted with ID: <strong className="break-all">{quoteRequestId}</strong>
               </p>
-              <p className="text-sm text-gray-500 mb-6">
+              <p className="text-xs md:text-sm text-gray-500 mb-4 md:mb-6">
                 We'll send quotes to your email within 2 hours. You'll be redirected to your orders page shortly.
               </p>
-              <Button onClick={() => (window.location.href = "/quotes")} className="btn-primary">
+              <Button onClick={() => (window.location.href = "/quotes")} className="btn-primary text-xs md:text-sm">
               View My Quotes
               </Button>
             </CardContent>
@@ -1001,37 +1001,39 @@ export default function QuoteRequestPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-6xl mx-auto space-y-8">
+      <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
         {/* Header */}
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-gray-900">Request Transport Quotes</h1>
-          <p className="text-gray-600 mt-2">Choose your preferred method to request vehicle transport quotes</p>
+        <div className="text-center px-4">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Request Transport Quotes</h1>
+          <p className="text-sm md:text-base text-gray-600 mt-2">Choose your preferred method to request vehicle transport quotes</p>
         </div>
 
         {/* Tab Selector */}
         <Card className="card">
-          <CardContent className="p-6">
+          <CardContent className="p-4 md:p-6">
             <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg">
               <button
                 onClick={() => setActiveTab("standard")}
-                className={`flex-1 py-3 px-4 rounded-md text-sm font-medium transition-colors ${
+                className={`flex-1 py-2 md:py-3 px-2 md:px-4 rounded-md text-xs md:text-sm font-medium transition-colors ${
                   activeTab === "standard" ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                <div className="flex items-center justify-center space-x-2">
-                  <Car className="h-4 w-4" />
-                  <span>Standard Quote</span>
+                <div className="flex items-center justify-center space-x-1 md:space-x-2">
+                  <Car className="h-3 w-3 md:h-4 md:w-4" />
+                  <span className="hidden sm:inline">Standard Quote</span>
+                  <span className="sm:hidden">Standard</span>
                 </div>
               </button>
               <button
                 onClick={() => setActiveTab("bulk")}
-                className={`flex-1 py-3 px-4 rounded-md text-sm font-medium transition-colors ${
+                className={`flex-1 py-2 md:py-3 px-2 md:px-4 rounded-md text-xs md:text-sm font-medium transition-colors ${
                   activeTab === "bulk" ? "bg-white text-blue-600 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                <div className="flex items-center justify-center space-x-2">
-                  <Upload className="h-4 w-4" />
-                  <span>Bulk Upload</span>
+                <div className="flex items-center justify-center space-x-1 md:space-x-2">
+                  <Upload className="h-3 w-3 md:h-4 md:w-4" />
+                  <span className="hidden sm:inline">Bulk Upload</span>
+                  <span className="sm:hidden">Bulk</span>
                 </div>
               </button>
             </div>
@@ -1043,8 +1045,8 @@ export default function QuoteRequestPage() {
           <>
             {/* Progress Indicator */}
             <Card className="card">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
+              <CardContent className="p-4 md:p-6">
+                <div className="flex items-center justify-between overflow-x-auto">
                   {steps.map((step, index) => {
                     const Icon = step.icon
                     const isActive = currentStep === step.number
@@ -1052,13 +1054,13 @@ export default function QuoteRequestPage() {
                     const isClickable = currentStep > step.number
 
                     return (
-                      <div key={step.number} className="flex items-center flex-1">
+                      <div key={step.number} className="flex items-center flex-1 min-w-0">
                         <div
                           className={`flex items-center cursor-pointer ${isClickable ? "hover:opacity-80" : ""}`}
                           onClick={() => isClickable && goToStep(step.number)}
                         >
                           <div
-                            className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${
+                            className={`w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center border-2 ${
                               isCompleted
                                 ? "bg-green-600 border-green-600 text-white"
                                 : isActive
@@ -1066,11 +1068,11 @@ export default function QuoteRequestPage() {
                                   : "bg-white border-gray-300 text-gray-400"
                             }`}
                           >
-                            {isCompleted ? <CheckCircle className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+                            {isCompleted ? <CheckCircle className="h-4 w-4 md:h-5 md:w-5" /> : <Icon className="h-4 w-4 md:h-5 md:w-5" />}
                           </div>
-                          <div className="ml-3">
+                          <div className="ml-2 md:ml-3 hidden sm:block">
                             <p
-                              className={`text-sm font-medium ${
+                              className={`text-xs md:text-sm font-medium ${
                                 isActive ? "text-blue-600" : isCompleted ? "text-green-600" : "text-gray-400"
                               }`}
                             >
@@ -1087,7 +1089,7 @@ export default function QuoteRequestPage() {
                         </div>
                         {index < steps.length - 1 && (
                           <div
-                            className={`flex-1 h-0.5 mx-4 ${currentStep > step.number ? "bg-green-600" : "bg-gray-300"}`}
+                            className={`flex-1 h-0.5 mx-2 md:mx-4 ${currentStep > step.number ? "bg-green-600" : "bg-gray-300"}`}
                           />
                         )}
                       </div>
@@ -1099,24 +1101,24 @@ export default function QuoteRequestPage() {
 
             {/* Step Content */}
             <Card className="card">
-              <CardContent className="p-8">
+              <CardContent className="p-4 md:p-8">
                 {/* Step 1 - Route Information */}
                 {currentStep === 1 && (
-                  <div className="space-y-6">
-                    <div className="text-center mb-8">
-                      <h2 className="text-2xl font-bold text-gray-900">Route & Contact Details</h2>
-                      <p className="text-gray-600 mt-2">Tell us your pickup and delivery locations</p>
+                  <div className="space-y-4 md:space-y-6">
+                    <div className="text-center mb-6 md:mb-8">
+                      <h2 className="text-xl md:text-2xl font-bold text-gray-900">Route & Contact Details</h2>
+                      <p className="text-sm md:text-base text-gray-600 mt-2">Tell us your pickup and delivery locations</p>
                     </div>
 
                     {/* Pickup Information */}
-                    <div className="border border-gray-200 rounded-lg p-6">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                        <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center mr-2">
-                          <span className="text-green-600 text-sm font-bold">P</span>
+                    <div className="border border-gray-200 rounded-lg p-4 md:p-6">
+                      <h3 className="text-base md:text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
+                        <div className="w-5 h-5 md:w-6 md:h-6 bg-green-100 rounded-full flex items-center justify-center mr-2">
+                          <span className="text-green-600 text-xs md:text-sm font-bold">P</span>
                         </div>
                         Pickup Information
                       </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                         <div className="md:col-span-2">
                           <GoogleMapsAutocompleteWithSaved
                             id="pickupAddress"
@@ -1138,7 +1140,7 @@ export default function QuoteRequestPage() {
                         </div>
 
                         <div>
-                          <Label htmlFor="pickupContactName" className="text-sm font-medium text-gray-700">
+                          <Label htmlFor="pickupContactName" className="text-xs md:text-sm font-medium text-gray-700">
                             Contact Person *
                           </Label>
                           <Input
@@ -1146,7 +1148,7 @@ export default function QuoteRequestPage() {
                             placeholder="Contact name"
                             value={standardFormData.pickupContactName}
                             onChange={(e) => handleInputChange("pickupContactName", e.target.value)}
-                            className={`mt-1 ${errors.pickupContactName ? "border-red-500" : ""}`}
+                            className={`mt-1 text-sm ${errors.pickupContactName ? "border-red-500" : ""}`}
                             maxLength={50}
                           />
                           {errors.pickupContactName && (
@@ -1158,7 +1160,7 @@ export default function QuoteRequestPage() {
                         </div>
 
                         <div>
-                          <Label htmlFor="pickupContactPhone" className="text-sm font-medium text-gray-700">
+                          <Label htmlFor="pickupContactPhone" className="text-xs md:text-sm font-medium text-gray-700">
                             Contact Phone *
                           </Label>
                           <Input
@@ -1167,7 +1169,7 @@ export default function QuoteRequestPage() {
                             value={standardFormData.pickupContactPhone}
                             onChange={(e) => handlePhoneInput("pickupContactPhone", e.target.value)}
                             onBlur={() => handlePhoneBlur("pickupContactPhone")}
-                            className={`mt-1 ${errors.pickupContactPhone ? "border-red-500" : ""}`}
+                            className={`mt-1 text-sm ${errors.pickupContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
                           />
                           {errors.pickupContactPhone && (
@@ -1179,7 +1181,7 @@ export default function QuoteRequestPage() {
                         </div>
 
                         <div className="md:col-span-2">
-                          <Label htmlFor="pickupInstructions" className="text-sm font-medium text-gray-700">
+                          <Label htmlFor="pickupInstructions" className="text-xs md:text-sm font-medium text-gray-700">
                             Pickup Instructions (Optional)
                           </Label>
                           <Textarea
@@ -1187,7 +1189,7 @@ export default function QuoteRequestPage() {
                             placeholder="Any special instructions for pickup..."
                             value={standardFormData.pickupInstructions}
                             onChange={(e) => updateStandardFormData("pickupInstructions", e.target.value)}
-                            className="mt-1"
+                            className="mt-1 text-sm"
                             rows={2}
                           />
                         </div>
@@ -1195,22 +1197,22 @@ export default function QuoteRequestPage() {
                     </div>
 
                     {/* Delivery Information */}
-                    <div className="border border-gray-200 rounded-lg p-6">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                        <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center mr-2">
-                          <span className="text-blue-600 text-sm font-bold">D</span>
+                    <div className="border border-gray-200 rounded-lg p-4 md:p-6">
+                      <h3 className="text-base md:text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
+                        <div className="w-5 h-5 md:w-6 md:h-6 bg-blue-100 rounded-full flex items-center justify-center mr-2">
+                          <span className="text-blue-600 text-xs md:text-sm font-bold">D</span>
                         </div>
                         Delivery Information
                       </h3>
 
-                      <div className="mb-4">
+                      <div className="mb-3 md:mb-4">
                         <div className="flex items-center space-x-2">
                           <Checkbox
                             id="useRegisteredAddress"
                             checked={standardFormData.useRegisteredAddress}
                             onCheckedChange={handleUseRegisteredAddress}
                           />
-                          <Label htmlFor="useRegisteredAddress" className="text-sm text-gray-700">
+                          <Label htmlFor="useRegisteredAddress" className="text-xs md:text-sm text-gray-700">
                             Use my registered address
                           </Label>
                         </div>
@@ -1219,7 +1221,7 @@ export default function QuoteRequestPage() {
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                         <div className="md:col-span-2">
                           <GoogleMapsAutocompleteWithSaved
                             id="deliveryAddress"
@@ -1242,7 +1244,7 @@ export default function QuoteRequestPage() {
                         </div>
 
                         <div>
-                          <Label htmlFor="deliveryContactName" className="text-sm font-medium text-gray-700">
+                          <Label htmlFor="deliveryContactName" className="text-xs md:text-sm font-medium text-gray-700">
                             Contact Person *
                           </Label>
                           <Input
@@ -1250,7 +1252,7 @@ export default function QuoteRequestPage() {
                             placeholder="Contact name"
                             value={standardFormData.deliveryContactName}
                             onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
-                            className={`mt-1 ${errors.deliveryContactName ? "border-red-500" : ""}`}
+                            className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                             maxLength={50}
                             disabled={standardFormData.useRegisteredAddress}
                           />
@@ -1263,7 +1265,7 @@ export default function QuoteRequestPage() {
                         </div>
 
                         <div>
-                          <Label htmlFor="deliveryContactPhone" className="text-sm font-medium text-gray-700">
+                          <Label htmlFor="deliveryContactPhone" className="text-xs md:text-sm font-medium text-gray-700">
                             Contact Phone *
                           </Label>
                           <Input
@@ -1272,7 +1274,7 @@ export default function QuoteRequestPage() {
                             value={standardFormData.deliveryContactPhone}
                             onChange={(e) => handlePhoneInput("deliveryContactPhone", e.target.value)}
                             onBlur={() => handlePhoneBlur("deliveryContactPhone")}
-                            className={`mt-1 ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
+                            className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
                             disabled={standardFormData.useRegisteredAddress}
                           />
@@ -1285,7 +1287,7 @@ export default function QuoteRequestPage() {
                         </div>
 
                         <div className="md:col-span-2">
-                          <Label htmlFor="deliveryInstructions" className="text-sm font-medium text-gray-700">
+                          <Label htmlFor="deliveryInstructions" className="text-xs md:text-sm font-medium text-gray-700">
                             Delivery Instructions (Optional)
                           </Label>
                           <Textarea
@@ -1293,7 +1295,7 @@ export default function QuoteRequestPage() {
                             placeholder="Any special instructions for delivery..."
                             value={standardFormData.deliveryInstructions}
                             onChange={(e) => updateStandardFormData("deliveryInstructions", e.target.value)}
-                            className="mt-1"
+                            className="mt-1 text-sm"
                             rows={2}
                           />
                         </div>
@@ -1304,31 +1306,31 @@ export default function QuoteRequestPage() {
 
                 {/* Step 2 - Vehicle Details */}
                 {currentStep === 2 && (
-                  <div className="space-y-6">
-                    <div className="text-center mb-8">
-                      <h2 className="text-2xl font-bold text-gray-900">Vehicle Information</h2>
-                      <p className="text-gray-600 mt-2">Provide details for accurate quotes</p>
+                  <div className="space-y-4 md:space-y-6">
+                    <div className="text-center mb-6 md:mb-8">
+                      <h2 className="text-xl md:text-2xl font-bold text-gray-900">Vehicle Information</h2>
+                      <p className="text-sm md:text-base text-gray-600 mt-2">Provide details for accurate quotes</p>
                     </div>
 
                     {standardFormData.vehicles.map((vehicle, index) => (
                       <Card key={vehicle.id} className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between">
-                          <CardTitle className="text-lg">Vehicle {index + 1}</CardTitle>
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                          <CardTitle className="text-base md:text-lg">Vehicle {index + 1}</CardTitle>
                           {standardFormData.vehicles.length > 1 && (
                             <Button variant="ghost" size="sm" onClick={() => removeVehicle(index)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           )}
                         </CardHeader>
-                        <CardContent className="space-y-4">
+                        <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
                           <div>
-                            <Label className="text-sm font-medium text-gray-700">VIN Number *</Label>
+                            <Label className="text-xs md:text-sm font-medium text-gray-700">VIN Number *</Label>
                             <div className="flex gap-2 mt-1">
                               <Input
                                 placeholder="17-character VIN"
                                 value={vehicle.vin}
                                 onChange={(e) => handleVinInput(index, e.target.value)}
-                                className={`flex-1 ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
+                                className={`flex-1 text-sm ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
                                 maxLength={17}
                               />
                               <Button
@@ -1336,12 +1338,13 @@ export default function QuoteRequestPage() {
                                 variant="outline"
                                 onClick={() => handleVinLookup(index)}
                                 disabled={!vehicle.vin || vehicle.vin.length !== 17 || vinLookupLoading[vehicle.id]}
-                                className="px-4"
+                                className="px-2 md:px-4 text-xs md:text-sm"
                               >
                                 {vinLookupLoading[vehicle.id] ? (
                                   <>
-                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
-                                    Looking up...
+                                    <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-b-2 border-gray-600 mr-1 md:mr-2"></div>
+                                    <span className="hidden sm:inline">Looking up...</span>
+                                    <span className="sm:hidden">...</span>
                                   </>
                                 ) : (
                                   'Lookup'
@@ -1358,19 +1361,20 @@ export default function QuoteRequestPage() {
                             )}
                             <p className="text-xs text-gray-500 mt-1">
                               <Info className="h-3 w-3 inline mr-1" />
-                              Enter VIN and click Lookup to auto-fill vehicle details
+                              <span className="hidden sm:inline">Enter VIN and click Lookup to auto-fill vehicle details</span>
+                              <span className="sm:hidden">Enter VIN and click Lookup</span>
                             </p>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
                             <div>
-                              <Label className="text-sm font-medium text-gray-700">Year *</Label>
+                              <Label className="text-xs md:text-sm font-medium text-gray-700">Year *</Label>
                               <Select
                                 value={vehicle.year}
                                 onValueChange={(value) => handleYearInput(index, value)}
                               >
                                 <SelectTrigger
-                                  className={`mt-1 ${errors[`vehicle_${index}_year`] ? "border-red-500" : ""}`}
+                                  className={`mt-1 text-sm ${errors[`vehicle_${index}_year`] ? "border-red-500" : ""}`}
                                 >
                                   <SelectValue placeholder="Select year" />
                                 </SelectTrigger>
@@ -1388,13 +1392,13 @@ export default function QuoteRequestPage() {
                             </div>
 
                             <div>
-                              <Label className="text-sm font-medium text-gray-700">Make *</Label>
+                              <Label className="text-xs md:text-sm font-medium text-gray-700">Make *</Label>
                               <Select
                                 value={vehicle.make}
                                 onValueChange={(value) => updateVehicle(index, "make", value)}
                               >
                                 <SelectTrigger
-                                  className={`mt-1 ${errors[`vehicle_${index}_make`] ? "border-red-500" : ""}`}
+                                  className={`mt-1 text-sm ${errors[`vehicle_${index}_make`] ? "border-red-500" : ""}`}
                                 >
                                   <SelectValue placeholder="Select make" />
                                 </SelectTrigger>
@@ -1412,12 +1416,12 @@ export default function QuoteRequestPage() {
                             </div>
 
                             <div>
-                              <Label className="text-sm font-medium text-gray-700">Model *</Label>
+                              <Label className="text-xs md:text-sm font-medium text-gray-700">Model *</Label>
                               <Input
                                 placeholder="e.g., Civic, Camry, X5"
                                 value={vehicle.model}
                                 onChange={(e) => updateVehicle(index, "model", e.target.value)}
-                                className={`mt-1 ${errors[`vehicle_${index}_model`] ? "border-red-500" : ""}`}
+                                className={`mt-1 text-sm ${errors[`vehicle_${index}_model`] ? "border-red-500" : ""}`}
                               />
                               {errors[`vehicle_${index}_model`] && (
                                 <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_model`]}</p>
@@ -1425,9 +1429,9 @@ export default function QuoteRequestPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                             <div>
-                              <Label className="text-sm font-medium text-gray-700 mb-3 block">
+                              <Label className="text-xs md:text-sm font-medium text-gray-700 mb-2 md:mb-3 block">
                                 Vehicle Condition *
                               </Label>
                               <RadioGroup
@@ -1436,11 +1440,11 @@ export default function QuoteRequestPage() {
                               >
                                 <div className="flex items-center space-x-2">
                                   <RadioGroupItem value="running" id={`running-${index}`} />
-                                  <Label htmlFor={`running-${index}`}>Running</Label>
+                                  <Label htmlFor={`running-${index}`} className="text-xs md:text-sm">Running</Label>
                                 </div>
                                 <div className="flex items-center space-x-2">
                                   <RadioGroupItem value="non-running" id={`non-running-${index}`} />
-                                  <Label htmlFor={`non-running-${index}`}>Non-Running</Label>
+                                  <Label htmlFor={`non-running-${index}`} className="text-xs md:text-sm">Non-Running</Label>
                                 </div>
                               </RadioGroup>
                               {errors[`vehicle_${index}_condition`] && (
@@ -1449,32 +1453,33 @@ export default function QuoteRequestPage() {
                             </div>
 
                             <div>
-                              <Label className="text-sm font-medium text-gray-700 mb-3 block">Transport Type *</Label>
+                              <Label className="text-xs md:text-sm font-medium text-gray-700 mb-2 md:mb-3 block">Transport Type *</Label>
                               <RadioGroup
                                 value={vehicle.transportType}
                                 onValueChange={(value) => updateVehicle(index, "transportType", value)}
                               >
                                 <div className="flex items-center space-x-2">
                                   <RadioGroupItem value="open" id={`open-${index}`} />
-                                  <Label htmlFor={`open-${index}`}>
+                                  <Label htmlFor={`open-${index}`} className="text-xs md:text-sm">
                                     <div className="flex items-center">
-                                      <Truck className="h-4 w-4 mr-2" />
+                                      <Truck className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                                       Open Transport
                                     </div>
                                   </Label>
                                 </div>
                                 <div className="flex items-center space-x-2">
                                   <RadioGroupItem value="enclosed" id={`enclosed-${index}`} />
-                                  <Label htmlFor={`enclosed-${index}`}>
+                                  <Label htmlFor={`enclosed-${index}`} className="text-xs md:text-sm">
                                     <div className="flex items-center">
-                                      <Shield className="h-4 w-4 mr-2" />
+                                      <Shield className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                                       Enclosed Transport
                                     </div>
                                   </Label>
                                 </div>
                               </RadioGroup>
                               <p className="text-xs text-gray-500 mt-1">
-                                Open is more affordable, Enclosed for luxury/classic cars
+                                <span className="hidden sm:inline">Open is more affordable, Enclosed for luxury/classic cars</span>
+                                <span className="sm:hidden">Open (affordable) vs Enclosed (luxury)</span>
                               </p>
                               {errors[`vehicle_${index}_transportType`] && (
                                 <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_transportType`]}</p>
@@ -1483,10 +1488,10 @@ export default function QuoteRequestPage() {
                           </div>
 
                           <div>
-                            <Label className="text-sm font-medium text-gray-700 mb-2 block">
+                            <Label className="text-xs md:text-sm font-medium text-gray-700 mb-2 block">
                               Release Form (Optional)
                             </Label>
-                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-gray-400 transition-colors">
+                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-3 md:p-4 text-center hover:border-gray-400 transition-colors">
                               <input
                                 type="file"
                                 id={`releaseForm-${index}`}
@@ -1503,8 +1508,8 @@ export default function QuoteRequestPage() {
                                 htmlFor={`releaseForm-${index}`}
                                 className="cursor-pointer flex flex-col items-center space-y-2"
                               >
-                                <Upload className="h-8 w-8 text-gray-400" />
-                                <span className="text-sm text-gray-600">
+                                <Upload className="h-6 w-6 md:h-8 md:w-8 text-gray-400" />
+                                <span className="text-xs md:text-sm text-gray-600">
                                   {vehicle.releaseForm ? vehicle.releaseForm.name : "Click to upload release form"}
                                 </span>
                                 <span className="text-xs text-gray-500">PDF, JPG, PNG up to 10MB</span>
@@ -1512,14 +1517,14 @@ export default function QuoteRequestPage() {
                             </div>
                             {vehicle.releaseForm && (
                               <div className="mt-2 flex items-center justify-between bg-gray-50 p-2 rounded">
-                                <span className="text-sm text-gray-700">{vehicle.releaseForm.name}</span>
+                                <span className="text-xs md:text-sm text-gray-700 truncate">{vehicle.releaseForm.name}</span>
                                 <Button
                                   type="button"
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => updateVehicle(index, "releaseForm", null)}
                                 >
-                                  <X className="h-4 w-4" />
+                                  <X className="h-3 w-3 md:h-4 md:w-4" />
                                 </Button>
                               </div>
                             )}
@@ -1528,8 +1533,8 @@ export default function QuoteRequestPage() {
                       </Card>
                     ))}
 
-                    <Button variant="outline" onClick={addVehicle} className="w-full bg-transparent">
-                      <Plus className="h-4 w-4 mr-2" />
+                    <Button variant="outline" onClick={addVehicle} className="w-full bg-transparent text-xs md:text-sm">
+                      <Plus className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                       Add Another Vehicle
                     </Button>
                   </div>
@@ -1537,15 +1542,15 @@ export default function QuoteRequestPage() {
 
                 {/* Step 3 - Additional Information */}
                 {currentStep === 3 && (
-                  <div className="space-y-6">
-                    <div className="text-center mb-8">
-                      <h2 className="text-2xl font-bold text-gray-900">Additional Information</h2>
-                      <p className="text-gray-600 mt-2">Help us provide the best service for your needs</p>
+                  <div className="space-y-4 md:space-y-6">
+                    <div className="text-center mb-6 md:mb-8">
+                      <h2 className="text-xl md:text-2xl font-bold text-gray-900">Additional Information</h2>
+                      <p className="text-sm md:text-base text-gray-600 mt-2">Help us provide the best service for your needs</p>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="space-y-4 md:space-y-6">
                       <div>
-                        <Label htmlFor="specialInstructions" className="text-sm font-medium text-gray-700">
+                        <Label htmlFor="specialInstructions" className="text-xs md:text-sm font-medium text-gray-700">
                           Special Instructions (Optional)
                         </Label>
                         <Textarea
@@ -1553,16 +1558,16 @@ export default function QuoteRequestPage() {
                           placeholder="Any special handling requirements, delivery preferences, or other important details..."
                           value={standardFormData.specialInstructions}
                           onChange={(e) => updateStandardFormData("specialInstructions", e.target.value)}
-                          className="mt-1"
+                          className="mt-1 text-sm"
                           rows={4}
                         />
                       </div>
-                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                        <div className="flex items-start space-x-3">
-                          <Info className="h-5 w-5 text-blue-600 mt-0.5" />
+                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 md:p-4">
+                        <div className="flex items-start space-x-2 md:space-x-3">
+                          <Info className="h-4 w-4 md:h-5 md:w-5 text-blue-600 mt-0.5 flex-shrink-0" />
                           <div>
-                            <h4 className="text-sm font-medium text-blue-900">Quote Processing</h4>
-                            <p className="text-sm text-blue-700 mt-1">
+                            <h4 className="text-xs md:text-sm font-medium text-blue-900">Quote Processing</h4>
+                            <p className="text-xs md:text-sm text-blue-700 mt-1">
                               We'll review your request and send competitive quotes from our network of verified
                               carriers within 2-4 hours. You'll receive quotes via email and can review them in your
                               dashboard.
@@ -1576,36 +1581,38 @@ export default function QuoteRequestPage() {
 
                 {/* Step 4 - Review & Submit */}
                 {currentStep === 4 && (
-                  <div className="space-y-6">
-                    <div className="text-center mb-8">
-                      <h2 className="text-2xl font-bold text-gray-900">Review Your Quote Request</h2>
-                      <p className="text-gray-600 mt-2">Please verify all information before submitting</p>
+                  <div className="space-y-4 md:space-y-6">
+                    <div className="text-center mb-6 md:mb-8">
+                      <h2 className="text-xl md:text-2xl font-bold text-gray-900">Review Your Quote Request</h2>
+                      <p className="text-sm md:text-base text-gray-600 mt-2">Please verify all information before submitting</p>
                     </div>
 
-                    <div className="space-y-6">
+                    <div className="space-y-4 md:space-y-6">
                       {/* Route Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between">
-                          <CardTitle className="text-lg">Route Information</CardTitle>
-                          <Button variant="ghost" size="sm" onClick={() => goToStep(1)}>
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                          <CardTitle className="text-base md:text-lg">Route Information</CardTitle>
+                          <Button variant="ghost" size="sm" onClick={() => goToStep(1)} className="text-xs md:text-sm">
                             Edit
                           </Button>
                         </CardHeader>
-                        <CardContent className="space-y-4">
-                          <div className="flex items-center text-gray-600">
-                            <MapPin className="h-4 w-4 mr-2" />
-                            {standardFormData.pickupAddress} → {standardFormData.deliveryAddress}
+                        <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
+                          <div className="flex items-start text-gray-600">
+                            <MapPin className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-1 flex-shrink-0" />
+                            <span className="text-xs md:text-sm break-words">
+                              {standardFormData.pickupAddress} → {standardFormData.deliveryAddress}
+                            </span>
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-xs md:text-sm">
                             <div>
-                              <p className="font-medium text-gray-900">Pickup Contact:</p>
-                              <p className="text-gray-600">{standardFormData.pickupContactName || "Not specified"}</p>
-                              <p className="text-gray-600">{standardFormData.pickupContactPhone || "Not specified"}</p>
+                              <p className="font-medium text-gray-900 text-xs md:text-sm">Pickup Contact:</p>
+                              <p className="text-gray-600 break-words">{standardFormData.pickupContactName || "Not specified"}</p>
+                              <p className="text-gray-600 break-all">{standardFormData.pickupContactPhone || "Not specified"}</p>
                             </div>
                             <div>
-                              <p className="font-medium text-gray-900">Delivery Contact:</p>
-                              <p className="text-gray-600">{standardFormData.deliveryContactName || "Not specified"}</p>
-                              <p className="text-gray-600">
+                              <p className="font-medium text-gray-900 text-xs md:text-sm">Delivery Contact:</p>
+                              <p className="text-gray-600 break-words">{standardFormData.deliveryContactName || "Not specified"}</p>
+                              <p className="text-gray-600 break-all">
                                 {standardFormData.deliveryContactPhone || "Not specified"}
                               </p>
                             </div>
@@ -1615,19 +1622,19 @@ export default function QuoteRequestPage() {
 
                       {/* Vehicle Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between">
-                          <CardTitle className="text-lg">Vehicle Information</CardTitle>
-                          <Button variant="ghost" size="sm" onClick={() => goToStep(2)}>
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                          <CardTitle className="text-base md:text-lg">Vehicle Information</CardTitle>
+                          <Button variant="ghost" size="sm" onClick={() => goToStep(2)} className="text-xs md:text-sm">
                             Edit
                           </Button>
                         </CardHeader>
-                        <CardContent className="space-y-3">
+                        <CardContent className="space-y-2 md:space-y-3 p-4 md:p-6">
                           {standardFormData.vehicles.map((vehicle, index) => (
-                            <div key={vehicle.id} className="border-l-4 border-blue-500 pl-4">
-                              <p className="font-medium text-gray-900">
+                            <div key={vehicle.id} className="border-l-4 border-blue-500 pl-3 md:pl-4">
+                              <p className="font-medium text-gray-900 text-sm md:text-base">
                                 Vehicle {index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
                               </p>
-                              <p className="text-sm text-gray-600">
+                              <p className="text-xs md:text-sm text-gray-600 break-all">
                                 VIN: {vehicle.vin} • Condition: {vehicle.condition} • Transport: {vehicle.transportType}
                               </p>
                             </div>
@@ -1640,28 +1647,28 @@ export default function QuoteRequestPage() {
                         standardFormData.expeditedService ||
                         standardFormData.insuranceRequired) && (
                         <Card className="border border-gray-200">
-                          <CardHeader className="flex flex-row items-center justify-between">
-                            <CardTitle className="text-lg">Additional Information</CardTitle>
-                            <Button variant="ghost" size="sm" onClick={() => goToStep(3)}>
+                          <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                            <CardTitle className="text-base md:text-lg">Additional Information</CardTitle>
+                            <Button variant="ghost" size="sm" onClick={() => goToStep(3)} className="text-xs md:text-sm">
                               Edit
                             </Button>
                           </CardHeader>
-                          <CardContent className="space-y-3">
+                          <CardContent className="space-y-2 md:space-y-3 p-4 md:p-6">
                             {standardFormData.specialInstructions && (
                               <div>
-                                <p className="font-medium text-gray-900">Special Instructions:</p>
-                                <p className="text-sm text-gray-600">{standardFormData.specialInstructions}</p>
+                                <p className="font-medium text-gray-900 text-xs md:text-sm">Special Instructions:</p>
+                                <p className="text-xs md:text-sm text-gray-600">{standardFormData.specialInstructions}</p>
                               </div>
                             )}
                             {standardFormData.expeditedService && (
-                              <div className="flex items-center text-sm text-gray-600">
-                                <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                              <div className="flex items-center text-xs md:text-sm text-gray-600">
+                                <CheckCircle className="h-3 w-3 md:h-4 md:w-4 mr-2 text-green-600" />
                                 Expedited Service Requested
                               </div>
                             )}
                             {standardFormData.insuranceRequired && (
-                              <div className="flex items-center text-sm text-gray-600">
-                                <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+                              <div className="flex items-center text-xs md:text-sm text-gray-600">
+                                <CheckCircle className="h-3 w-3 md:h-4 md:w-4 mr-2 text-green-600" />
                                 Additional Insurance Coverage Requested
                               </div>
                             )}
@@ -1676,35 +1683,41 @@ export default function QuoteRequestPage() {
             </Card>
 
             {/* Navigation Buttons */}
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-3">
               <Button
                 variant="outline"
                 onClick={prevStep}
                 disabled={currentStep === 1}
-                className="flex items-center bg-transparent"
+                className="flex items-center bg-transparent text-xs md:text-sm"
               >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Previous
+                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                <span className="hidden sm:inline">Previous</span>
+                <span className="sm:hidden">Prev</span>
               </Button>
 
               {currentStep < 4 ? (
-                <Button onClick={nextStep} className="bg-blue-600 hover:bg-blue-700 text-white flex items-center">
-                  Next
-                  <ArrowRight className="h-4 w-4 ml-2" />
+                <Button onClick={nextStep} className="bg-blue-600 hover:bg-blue-700 text-white flex items-center text-xs md:text-sm">
+                  <span className="hidden sm:inline">Next</span>
+                  <span className="sm:hidden">Next</span>
+                  <ArrowRight className="h-3 w-3 md:h-4 md:w-4 ml-2" />
                 </Button>
               ) : (
                 <Button
                   onClick={handleStandardSubmit}
                   disabled={isSubmitting}
-                  className="bg-blue-600 hover:bg-blue-700 text-white flex items-center min-w-[200px]"
+                  className="bg-blue-600 hover:bg-blue-700 text-white flex items-center text-xs md:text-sm min-w-[120px] md:min-w-[200px]"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Submitting...
+                      <Loader2 className="h-3 w-3 md:h-4 md:w-4 mr-2 animate-spin" />
+                      <span className="hidden sm:inline">Submitting...</span>
+                      <span className="sm:hidden">Submit</span>
                     </>
                   ) : (
-                    "Submit Quote Request"
+                    <>
+                      <span className="hidden sm:inline">Submit Quote Request</span>
+                      <span className="sm:hidden">Submit</span>
+                    </>
                   )}
                 </Button>
               )}
@@ -1714,18 +1727,18 @@ export default function QuoteRequestPage() {
 
         {/* Bulk Upload Tab */}
         {activeTab === "bulk" && (
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             {/* Upload Phase */}
             {bulkPhase === "upload" && (
               <>
                 {/* Hero Section */}
                 <Card className="card">
-                  <CardContent className="p-8 text-center">
-                    <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                      <Upload className="h-8 w-8 text-blue-600" />
+                  <CardContent className="p-6 md:p-8 text-center">
+                    <div className="bg-blue-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-3 md:mb-4 flex items-center justify-center">
+                      <Upload className="h-6 w-6 md:h-8 md:w-8 text-blue-600" />
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
-                    <p className="text-gray-600 max-w-2xl mx-auto">
+                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
+                    <p className="text-sm md:text-base text-gray-600 max-w-2xl mx-auto px-4">
                       Upload multiple release forms and let our AI extract vehicle details, pickup locations, and
                       contact information to generate optimized transport quotes.
                     </p>
@@ -1734,9 +1747,9 @@ export default function QuoteRequestPage() {
 
                 {/* Upload Area */}
                 <Card className="card">
-                  <CardContent className="p-8">
+                  <CardContent className="p-4 md:p-8">
                     <div
-                      className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 transition-colors cursor-pointer"
+                      className="border-2 border-dashed border-gray-300 rounded-lg p-6 md:p-12 text-center hover:border-blue-400 transition-colors cursor-pointer"
                       onDrop={(e) => {
                         e.preventDefault()
                         handleFileUpload(e.dataTransfer.files)
@@ -1752,12 +1765,12 @@ export default function QuoteRequestPage() {
                         className="hidden"
                         onChange={(e) => handleFileUpload(e.target.files)}
                       />
-                      <Upload className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                      <h3 className="text-lg font-medium text-gray-900 mb-2">
+                      <Upload className="h-8 w-8 md:h-12 md:w-12 text-gray-400 mx-auto mb-3 md:mb-4" />
+                      <h3 className="text-base md:text-lg font-medium text-gray-900 mb-2">
                         Drop release forms here or click to upload
                       </h3>
-                      <p className="text-gray-500 mb-4">Support PDF, JPG, PNG files • Up to 50 files</p>
-                      <Button variant="outline" className="mx-auto bg-transparent">
+                      <p className="text-sm md:text-base text-gray-500 mb-3 md:mb-4 px-4">Support PDF, JPG, PNG files • Up to 50 files</p>
+                      <Button variant="outline" className="mx-auto bg-transparent text-xs md:text-sm">
                         Choose Files
                       </Button>
                     </div>
@@ -1765,25 +1778,25 @@ export default function QuoteRequestPage() {
                     {/* File List */}
                     {uploadedFiles.length > 0 && (
                       <div className="mt-6">
-                        <h4 className="text-sm font-medium text-gray-900 mb-3">
+                        <h4 className="text-xs md:text-sm font-medium text-gray-900 mb-2 md:mb-3">
                           Uploaded Files ({uploadedFiles.length})
                         </h4>
-                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                        <div className="space-y-2 max-h-48 md:max-h-60 overflow-y-auto">
                           {uploadedFiles.map((file) => (
-                            <div key={file.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                              <div className="flex items-center space-x-3">
+                            <div key={file.id} className="flex items-center justify-between p-2 md:p-3 bg-gray-50 rounded-lg">
+                              <div className="flex items-center space-x-2 md:space-x-3 min-w-0">
                                 {file.type === "pdf" ? (
-                                  <FileText className="h-5 w-5 text-red-500" />
+                                  <FileText className="h-4 w-4 md:h-5 md:w-5 text-red-500 flex-shrink-0" />
                                 ) : (
-                                  <ImageIcon className="h-5 w-5 text-blue-500" />
+                                  <ImageIcon className="h-4 w-4 md:h-5 md:w-5 text-blue-500 flex-shrink-0" />
                                 )}
-                                <div>
-                                  <p className="text-sm font-medium text-gray-900">{file.name}</p>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs md:text-sm font-medium text-gray-900 truncate">{file.name}</p>
                                   <p className="text-xs text-gray-500">{file.size}</p>
                                 </div>
                               </div>
                               <Button variant="ghost" size="sm" onClick={() => removeUploadedFile(file.id)}>
-                                <X className="h-4 w-4" />
+                                <X className="h-3 w-3 md:h-4 md:w-4" />
                               </Button>
                             </div>
                           ))}
@@ -1792,12 +1805,12 @@ export default function QuoteRequestPage() {
                     )}
 
                     {/* Info Box */}
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
-                      <div className="flex items-start space-x-3">
-                        <Info className="h-5 w-5 text-blue-600 mt-0.5" />
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 md:p-4 mt-4 md:mt-6">
+                      <div className="flex items-start space-x-2 md:space-x-3">
+                        <Info className="h-4 w-4 md:h-5 md:w-5 text-blue-600 mt-0.5 flex-shrink-0" />
                         <div>
-                          <h4 className="text-sm font-medium text-blue-900">AI Processing Features</h4>
-                          <ul className="text-sm text-blue-700 mt-1 space-y-1">
+                          <h4 className="text-xs md:text-sm font-medium text-blue-900">AI Processing Features</h4>
+                          <ul className="text-xs md:text-sm text-blue-700 mt-1 space-y-1">
                             <li>• Automatically extracts vehicle details (VIN, year, make, model)</li>
                             <li>• Identifies pickup locations and contact information</li>
                             <li>• Groups vehicles by proximity for optimized routing</li>
@@ -1808,13 +1821,14 @@ export default function QuoteRequestPage() {
                     </div>
 
                     {/* Process Button */}
-                    <div className="mt-6 text-center">
+                    <div className="mt-4 md:mt-6 text-center">
                       <Button
                         onClick={handleProcessReleaseforms}
                         disabled={uploadedFiles.length === 0}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-8"
+                        className="bg-blue-600 hover:bg-blue-700 text-white px-6 md:px-8 text-xs md:text-sm w-full sm:w-auto"
                       >
-                        Process Release Forms ({uploadedFiles.length})
+                        <span className="hidden sm:inline">Process Release Forms ({uploadedFiles.length})</span>
+                        <span className="sm:hidden">Process Files ({uploadedFiles.length})</span>
                       </Button>
                     </div>
                   </CardContent>
@@ -1825,17 +1839,17 @@ export default function QuoteRequestPage() {
             {/* Processing Phase */}
             {bulkPhase === "processing" && (
               <Card className="card">
-                <CardContent className="p-12 text-center">
-                  <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-6 flex items-center justify-center">
-                    <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
+                <CardContent className="p-6 md:p-12 text-center">
+                  <div className="bg-blue-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-4 md:mb-6 flex items-center justify-center">
+                    <Loader2 className="h-6 w-6 md:h-8 md:w-8 text-blue-600 animate-spin" />
                   </div>
-                  <h2 className="text-2xl font-bold text-gray-900 mb-6">Processing Release Forms</h2>
+                  <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">Processing Release Forms</h2>
 
-                  <div className="space-y-4 max-w-md mx-auto">
+                  <div className="space-y-3 md:space-y-4 max-w-md mx-auto">
                     {processingSteps.map((step, index) => (
-                      <div key={index} className="flex items-center space-x-3">
+                      <div key={index} className="flex items-center space-x-2 md:space-x-3">
                         <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                          className={`w-5 h-5 md:w-6 md:h-6 rounded-full flex items-center justify-center ${
                             index < processingStep
                               ? "bg-green-600 text-white"
                               : index === processingStep
@@ -1844,14 +1858,14 @@ export default function QuoteRequestPage() {
                           }`}
                         >
                           {index < processingStep ? (
-                            <CheckCircle className="h-4 w-4" />
+                            <CheckCircle className="h-3 w-3 md:h-4 md:w-4" />
                           ) : index === processingStep ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <Loader2 className="h-3 w-3 md:h-4 md:w-4 animate-spin" />
                           ) : (
                             <span className="text-xs">{index + 1}</span>
                           )}
                         </div>
-                        <span className={`text-sm ${index <= processingStep ? "text-gray-900" : "text-gray-400"}`}>
+                        <span className={`text-xs md:text-sm ${index <= processingStep ? "text-gray-900" : "text-gray-400"}`}>
                           {step}
                         </span>
                       </div>
@@ -1865,42 +1879,42 @@ export default function QuoteRequestPage() {
             {bulkPhase === "review" && (
               <>
                 <Card className="card">
-                  <CardContent className="p-6">
-                    <h2 className="text-2xl font-bold text-gray-900 mb-6">
+                  <CardContent className="p-4 md:p-6">
+                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-4 md:mb-6">
                       Review Extracted Data & Set Delivery Options
                     </h2>
 
-                    <div className="space-y-6 mb-8">
+                    <div className="space-y-4 md:space-y-6 mb-6 md:mb-8">
                       {extractedData.map((data) => {
                         const deliveryOption = vehicleDeliveryOptions[data.id] || { useRegisteredAddress: true }
 
                         return (
                           <Card key={data.id} className="border border-gray-200">
-                            <CardContent className="p-6">
-                              <div className="flex items-start justify-between mb-4">
-                                <div className="flex items-center space-x-2">
-                                  <FileText className="h-4 w-4 text-gray-500" />
-                                  <span className="text-sm font-medium text-gray-900">{data.fileName}</span>
+                            <CardContent className="p-4 md:p-6">
+                              <div className="flex items-start justify-between mb-3 md:mb-4">
+                                <div className="flex items-center space-x-2 min-w-0">
+                                  <FileText className="h-3 w-3 md:h-4 md:w-4 text-gray-500 flex-shrink-0" />
+                                  <span className="text-xs md:text-sm font-medium text-gray-900 truncate">{data.fileName}</span>
                                 </div>
                                 <Button variant="ghost" size="sm" onClick={() => handleEditVehicle(data.id)}>
-                                  <Edit className="h-4 w-4" />
+                                  <Edit className="h-3 w-3 md:h-4 md:w-4" />
                                 </Button>
                               </div>
 
-                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                                 {/* Vehicle & Pickup Info */}
-                                <div className="space-y-4">
+                                <div className="space-y-3 md:space-y-4">
                                   <div>
-                                    <p className="font-medium text-gray-700 mb-1">Vehicle Details</p>
-                                    <p className="text-gray-900 font-medium">
+                                    <p className="font-medium text-gray-700 mb-1 text-xs md:text-sm">Vehicle Details</p>
+                                    <p className="text-gray-900 font-medium text-sm md:text-base">
                                       {data.vehicle.year} {data.vehicle.make} {data.vehicle.model}
                                     </p>
-                                    <p className="text-xs text-gray-500">VIN: {data.vehicle.vin}</p>
+                                    <p className="text-xs text-gray-500 break-all">VIN: {data.vehicle.vin}</p>
                                   </div>
 
                                   <div>
-                                    <p className="font-medium text-gray-700 mb-1">Pickup Location</p>
-                                    <p className="text-gray-600 text-sm">{data.pickup.address}</p>
+                                    <p className="font-medium text-gray-700 mb-1 text-xs md:text-sm">Pickup Location</p>
+                                    <p className="text-gray-600 text-xs md:text-sm break-words">{data.pickup.address}</p>
                                     <p className="text-xs text-gray-500">
                                       {data.pickup.contact} • {data.pickup.phone}
                                     </p>
@@ -1908,9 +1922,9 @@ export default function QuoteRequestPage() {
                                 </div>
 
                                 {/* Delivery Options */}
-                                <div className="space-y-4">
+                                <div className="space-y-3 md:space-y-4">
                                   <div>
-                                    <p className="font-medium text-gray-700 mb-3">Delivery Options</p>
+                                    <p className="font-medium text-gray-700 mb-2 md:mb-3 text-xs md:text-sm">Delivery Options</p>
                                     <RadioGroup
                                       value={deliveryOption.useRegisteredAddress ? "registered" : "custom"}
                                       onValueChange={(value) => {
@@ -1925,13 +1939,13 @@ export default function QuoteRequestPage() {
                                     >
                                       <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="registered" id={`registered-${data.id}`} />
-                                        <Label htmlFor={`registered-${data.id}`} className="text-sm">
+                                        <Label htmlFor={`registered-${data.id}`} className="text-xs md:text-sm">
                                           Use my registered address
                                         </Label>
                                       </div>
                                       <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="custom" id={`custom-${data.id}`} />
-                                        <Label htmlFor={`custom-${data.id}`} className="text-sm">
+                                        <Label htmlFor={`custom-${data.id}`} className="text-xs md:text-sm">
                                           Deliver to different address
                                         </Label>
                                       </div>
@@ -1940,17 +1954,17 @@ export default function QuoteRequestPage() {
 
                                   {/* Registered Address Display */}
                                   {deliveryOption.useRegisteredAddress && (
-                                    <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
-                                      <p className="font-medium text-blue-900 text-sm">Smith Auto Dealership</p>
-                                      <p className="text-blue-700 text-sm">456 Oak Street, Toronto, ON M5V 2T6</p>
-                                      <p className="text-blue-600 text-xs">John Smith • (416) 555-0123</p>
+                                    <div className="bg-blue-50 border border-blue-200 p-2 md:p-3 rounded-lg">
+                                      <p className="font-medium text-blue-900 text-xs md:text-sm">Smith Auto Dealership</p>
+                                      <p className="text-blue-700 text-xs md:text-sm break-words">456 Oak Street, Toronto, ON M5V 2T6</p>
+                                      <p className="text-blue-600 text-xs break-words">John Smith • (416) 555-0123</p>
                                     </div>
                                   )}
 
                                   {/* Custom Address Form */}
                                   {!deliveryOption.useRegisteredAddress && (
-                                    <div className="space-y-3">
-                                      <div className="grid grid-cols-1 gap-3">
+                                    <div className="space-y-2 md:space-y-3">
+                                      <div className="grid grid-cols-1 gap-2 md:gap-3">
                                         <Input
                                           placeholder="Street Address"
                                           value={deliveryOption.customAddress?.street || ""}
@@ -1966,7 +1980,7 @@ export default function QuoteRequestPage() {
                                               },
                                             }))
                                           }}
-                                          className="text-sm"
+                                          className="text-xs md:text-sm"
                                         />
                                         <div className="grid grid-cols-2 gap-2">
                                           <Input
@@ -1984,7 +1998,7 @@ export default function QuoteRequestPage() {
                                                 },
                                               }))
                                             }}
-                                            className="text-sm"
+                                            className="text-xs md:text-sm"
                                           />
                                           <Input
                                             placeholder="State/Province"
@@ -2001,7 +2015,7 @@ export default function QuoteRequestPage() {
                                                 },
                                               }))
                                             }}
-                                            className="text-sm"
+                                            className="text-xs md:text-sm"
                                           />
                                         </div>
                                         <div className="grid grid-cols-2 gap-2">
@@ -2020,7 +2034,7 @@ export default function QuoteRequestPage() {
                                                 },
                                               }))
                                             }}
-                                            className="text-sm"
+                                            className="text-xs md:text-sm"
                                           />
                                           <Input
                                             placeholder="Contact Name"
@@ -2037,7 +2051,7 @@ export default function QuoteRequestPage() {
                                                 },
                                               }))
                                             }}
-                                            className="text-sm"
+                                            className="text-xs md:text-sm"
                                           />
                                         </div>
                                         <Input
@@ -2058,12 +2072,12 @@ export default function QuoteRequestPage() {
                                               }))
                                             }
                                           }}
-                                          className="text-sm"
+                                          className="text-xs md:text-sm"
                                           maxLength={15}
                                         />
                                       </div>
 
-                                      <div className="flex space-x-2">
+                                      <div className="flex flex-col sm:flex-row gap-2">
                                         <Button
                                           variant="outline"
                                           size="sm"
@@ -2071,7 +2085,8 @@ export default function QuoteRequestPage() {
                                           onClick={() => handleShowAddCustomAddress(data.id)}
                                         >
                                           <Plus className="h-3 w-3 mr-1" />
-                                          Add Custom Address
+                                          <span className="hidden sm:inline">Add Custom Address</span>
+                                          <span className="sm:hidden">Add Address</span>
                                         </Button>
                                         <Button
                                           variant="outline"

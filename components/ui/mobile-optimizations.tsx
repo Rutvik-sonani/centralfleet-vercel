@@ -4,6 +4,7 @@ import type React from "react"
 import { useEffect, useState } from "react"
 import { useTouchInteractions, useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
+import { X } from "lucide-react"
 
 // Hook for enhanced mobile interactions
 function useMobileOptimizations() {
@@ -341,8 +342,15 @@ function MobileSheet({ isOpen, onClose, children, title }: MobileSheetProps) {
         
         {/* Header */}
         {title && (
-          <div className="px-4 py-3 border-b">
+          <div className="px-4 py-3 border-b flex items-center justify-between">
             <h2 className="text-lg font-semibold">{title}</h2>
+            <TouchTarget
+              onClick={onClose}
+              className="p-1 hover:bg-gray-100 rounded-full"
+              size="sm"
+            >
+              <X className="h-5 w-5 text-gray-500" />
+            </TouchTarget>
           </div>
         )}
         
