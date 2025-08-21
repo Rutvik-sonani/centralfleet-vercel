@@ -31,7 +31,7 @@ import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import { useToast } from "@/hooks/use-toast"
 import { useIsMobile } from "@/hooks/use-mobile"
-import useCarrierRequests, { CarrierRequest } from "@/hooks/useCarrierRequests"
+import useCarrierRequests from "@/hooks/useCarrierRequests"
 import useCarrierQuotes, { CarrierQuoteSummary } from "@/hooks/useCarrierQuotes"
 import useCarriers, { Carrier } from "@/hooks/useCarriers"
 import useManualQuotes from "@/hooks/useManualQuotes"
@@ -168,6 +168,8 @@ interface Quote {
   priority: "low" | "medium" | "high" | "urgent"
   specialRequirements?: string[]
   specialInstructions?: string
+  carrierCost?: number
+  selectedCarrierQuoteId?: string
 }
 
 // Enhanced interfaces for carrier management
@@ -255,7 +257,7 @@ interface EmailTemplate {
 
 interface EditQuoteData {
   customerPrice: number
-  validUntil: Date | undefined
+  validUntil: Date | undefined | null
 }
 
 // Utility function to get status-specific quotes
@@ -281,18 +283,18 @@ const getStatusSpecificQuotes = (
         id: `quote-${quoteId}-1`,
         carrierId: "carrier-1",
         carrierName: "Swift Transport",
+        carrierRating: 4.8,
         quoteAmount: carrierCost,
-        transitDays: 5,
+        customerPrice: quote?.pricing?.totalPrice || carrierCost * 1.25,
+        margin: quote?.pricing?.totalPrice ? quote.pricing.totalPrice - carrierCost : carrierCost * 0.25,
+        marginPercentage: quote?.pricing?.totalPrice ? ((quote.pricing.totalPrice - carrierCost) / quote.pricing.totalPrice) * 100 : 25,
         validUntil: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        receivedTime: "2 hours ago",
-        notes: "Standard transport service",
-        margin: quote?.pricing?.totalPrice ? quote.pricing.totalPrice - carrierCost : 0,
-        marginPercentage: quote?.pricing?.totalPrice ? ((quote.pricing.totalPrice - carrierCost) / quote.pricing.totalPrice) * 100 : 0,
         responseTime: "2h",
         specialTerms: "",
         insuranceIncluded: true,
         trackingAvailable: true,
         estimatedDelivery: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+        notes: "Standard transport service",
         attachments: [],
         isSelected: true,
         competitiveScore: 85,
@@ -356,6 +358,10 @@ export default function AdminQuoteDetailsPage() {
   // Inline editing state
   const [editingSection, setEditingSection] = useState<string | null>(null)
   const [editingVehicleIndex, setEditingVehicleIndex] = useState<number>(0)
+  const [validationErrors, setValidationErrors] = useState<{
+    customerPrice?: string;
+    validUntil?: string;
+  }>({})
   const [editValues, setEditValues] = useState({
     customerPrice: 0,
     validUntil: "",
@@ -438,7 +444,7 @@ export default function AdminQuoteDetailsPage() {
   
   // Initialize hooks for carrier requests and quotes management
   const carrierRequestsHook = useCarrierRequests({ 
-    quote_id: quoteId || undefined 
+    quoteId: quoteId || undefined 
   })
   const carrierQuotesHook = useCarrierQuotes({ 
     quote_id: quoteId || undefined 
@@ -620,13 +626,9 @@ export default function AdminQuoteDetailsPage() {
           break;
         case 'response':
         case 'avg_response_time':
-          // Parse response time from string like "29.5hrs" to number
-          aValue = typeof a.avgResponseTime === 'string' 
-            ? parseFloat(a.avgResponseTime.replace(/[^\d.]/g, '')) || 999999
-            : (a.avgResponseTime || 999999);
-          bValue = typeof b.avgResponseTime === 'string'
-            ? parseFloat(b.avgResponseTime.replace(/[^\d.]/g, '')) || 999999
-            : (b.avgResponseTime || 999999);
+          // avgResponseTime is already a number in the Carrier interface
+          aValue = a.avgResponseTime || 999999;
+          bValue = b.avgResponseTime || 999999;
           // For response time, lower is better, so we'll handle this in the comparison
           break;
         case 'name':
@@ -961,7 +963,9 @@ export default function AdminQuoteDetailsPage() {
         sendByEmail: true
       }
 
-      await carrierRequestsHook.sendRequests(quote.id, requestConfig, adminId)
+      if (quote) {
+        await carrierRequestsHook.sendRequests(parseInt(quote.id), requestConfig, adminId)
+      }
       
       // Refresh carrier request statuses after sending
       if (quote?.id) {
@@ -1027,7 +1031,7 @@ export default function AdminQuoteDetailsPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          status: 'sent'
+          status: 'sent_to_customer'
         }),
       })
 
@@ -1275,8 +1279,8 @@ export default function AdminQuoteDetailsPage() {
         customerAmount: customerAmt,
         margin,
         marginPercentage,
-        estimatedPickupDate: quoteResponseData.estimatedPickupDate || null,
-        estimatedDeliveryDate: quoteResponseData.estimatedDeliveryDate || null,
+        estimatedPickupDate: quoteResponseData.estimatedPickupDate || undefined,
+        estimatedDeliveryDate: quoteResponseData.estimatedDeliveryDate || undefined,
         transitDays: parseInt(quoteResponseData.transitDays) || null,
         paymentTerms: quoteResponseData.paymentTerms || null,
         validUntil: quoteResponseData.validUntil || null,
@@ -1529,6 +1533,9 @@ export default function AdminQuoteDetailsPage() {
     if (!quote) return
     
     setEditingSection(section)
+    // Clear validation errors when starting to edit
+    setValidationErrors({})
+    
     if (section === "pricing") {
       setEditValues({
         ...editValues,
@@ -1570,6 +1577,27 @@ export default function AdminQuoteDetailsPage() {
 
     try {
       if (editingSection === "pricing") {
+        // Clear previous validation errors
+        const errors: { customerPrice?: string; validUntil?: string } = {}
+        
+        // Validate required fields for pricing
+        if (!editValues.customerPrice || editValues.customerPrice <= 0) {
+          errors.customerPrice = "Customer price is required and must be greater than 0."
+        }
+
+        if (!editValues.validUntil) {
+          errors.validUntil = "Valid until date is required."
+        }
+
+        // If there are validation errors, set them and return
+        if (Object.keys(errors).length > 0) {
+          setValidationErrors(errors)
+          return
+        }
+
+        // Clear errors if validation passes
+        setValidationErrors({})
+
         // Convert date string to ISO format if provided
         const validUntilISO = editValues.validUntil 
           ? new Date(editValues.validUntil).toISOString()
@@ -3678,16 +3706,26 @@ export default function AdminQuoteDetailsPage() {
                       <div>
                         <p className="text-sm font-medium text-gray-500">Customer Price</p>
                         {editingSection === "pricing" ? (
-                          <Input
-                            type="number"
-                            value={editValues.customerPrice || ""}
-                            onChange={(e) =>
-                              setEditValues({ ...editValues, customerPrice: Number.parseFloat(e.target.value) || 0 })
-                            }
-                            onKeyDown={handleKeyDown}
-                            placeholder="Enter customer price"
-                            autoFocus
-                          />
+                          <div>
+                            <Input
+                              type="number"
+                              value={editValues.customerPrice || ""}
+                              onChange={(e) => {
+                                setEditValues({ ...editValues, customerPrice: Number.parseFloat(e.target.value) || 0 })
+                                // Clear error when user starts typing
+                                if (validationErrors.customerPrice) {
+                                  setValidationErrors({ ...validationErrors, customerPrice: undefined })
+                                }
+                              }}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Enter customer price"
+                              autoFocus
+                              className={validationErrors.customerPrice ? "border-red-500" : ""}
+                            />
+                            {validationErrors.customerPrice && (
+                              <p className="text-red-500 text-sm mt-1">{validationErrors.customerPrice}</p>
+                            )}
+                          </div>
                         ) : (
                           <p className="text-2xl font-bold text-gray-900">
                             {quote.pricing?.totalPrice ? `$${quote.pricing.totalPrice.toLocaleString()}` : "--"}
@@ -3703,12 +3741,24 @@ export default function AdminQuoteDetailsPage() {
                       <div>
                         <p className="text-sm font-medium text-gray-500">Valid Until</p>
                         {editingSection === "pricing" ? (
-                          <Input
-                            type="date"
-                            value={editValues.validUntil || ""}
-                            onChange={(e) => setEditValues({ ...editValues, validUntil: e.target.value })}
-                            onKeyDown={handleKeyDown}
-                          />
+                          <div>
+                            <Input
+                              type="date"
+                              value={editValues.validUntil || ""}
+                              onChange={(e) => {
+                                setEditValues({ ...editValues, validUntil: e.target.value })
+                                // Clear error when user starts typing
+                                if (validationErrors.validUntil) {
+                                  setValidationErrors({ ...validationErrors, validUntil: undefined })
+                                }
+                              }}
+                              onKeyDown={handleKeyDown}
+                              className={validationErrors.validUntil ? "border-red-500" : ""}
+                            />
+                            {validationErrors.validUntil && (
+                              <p className="text-red-500 text-sm mt-1">{validationErrors.validUntil}</p>
+                            )}
+                          </div>
                         ) : (
                           <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "--"}</p>
                         )}
@@ -5668,7 +5718,7 @@ export default function AdminQuoteDetailsPage() {
 
                     console.log(requestConfig, 'requestConfig', quote.id, adminId)
 
-                    await carrierRequestsHook.sendRequests(quote.id, requestConfig, adminId)
+                    await carrierRequestsHook.sendRequests(parseInt(quote.id), requestConfig, adminId)
                     
                     setShowSendRequestDialog(false)
                     setSelectedCarriers([])
@@ -6039,7 +6089,7 @@ export default function AdminQuoteDetailsPage() {
                   </div>
                 </div>
               </div>
-              <p className="text-sm text-gray-600">The quote will be sent to {quote?.customer?.contact?.email} and the status will be updated to "Awaiting Response".</p>
+              <p className="text-sm text-gray-600">The quote will be sent to {quote?.customer?.email} and the status will be updated to "Awaiting Response".</p>
               
               <div className="flex justify-end gap-3">
                 <Button variant="outline" onClick={() => setShowSendQuoteConfirmation(false)}>
