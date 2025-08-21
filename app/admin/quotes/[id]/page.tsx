@@ -536,8 +536,14 @@ export default function AdminQuoteDetailsPage() {
 
       const result = await response.json();
       if (result.success) {
-        // Update local carriers state to reflect the change
-        carriersHook.refresh();
+        // Update only the specific carrier in local state instead of full reload
+        const updatedCarriers = carriersHook.carriers.map(carrier => 
+          carrier.id === carrierId 
+            ? { ...carrier, preferred: !currentPreferred }
+            : carrier
+        );
+        // Use internal state update instead of expensive refresh
+        carriersHook.setCarriers(updatedCarriers);
         
         toast({
           title: "Success",
@@ -975,8 +981,7 @@ export default function AdminQuoteDetailsPage() {
           // Force a small delay to ensure state updates
           await new Promise(resolve => setTimeout(resolve, 100));
           
-          // Also refresh the carriers list to ensure UI updates
-          carriersHook.refresh();
+          // No need to refresh carriers list - only request statuses changed
 
           setRetryCount(prev => prev + 1);
           

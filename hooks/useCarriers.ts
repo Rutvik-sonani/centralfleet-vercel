@@ -431,7 +431,8 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
     clearFilters,
     searchCarriers,
     sortCarriers,
-    refresh
+    refresh,
+    setCarriers // Expose setCarriers for optimized local updates
   }
 }
 
