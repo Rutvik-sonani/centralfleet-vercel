@@ -872,7 +872,9 @@ function calculateDaysActive(createdAt: Date): number {
 function getStatusLabel(status: string): string {
   const statusLabels: Record<string, string> = {
     'REQUESTED': 'New Request',
-    'SOURCING': 'Sourcing Rates',
+    'SOURCING_RATES': 'Sourcing Rates',
+    'READY_FOR_REVIEW': 'Ready for Review',
+    'CARRIER_ASSIGNED': 'Carrier Assigned',
     'SENT': 'Awaiting Response',
     'ACCEPTED': 'Accepted',
     'REJECTED': 'Declined',

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 import DashboardLayout from "@/components/layout/admin-layout";
-import { useAdminQuotes, useQuoteStats } from "@/lib/api/admin-quotes"
+import { useAdminQuotes, useQuoteStats, AdminQuote } from "@/lib/api/admin-quotes"
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
   Search,
@@ -40,57 +40,6 @@ import {
   ChevronRight,
   Loader2,
 } from "lucide-react"
-
-// Enhanced Quote interface for admin
-interface AdminQuote {
-  id: string
-  customer_name: string
-  customer_contact: {
-    name: string
-    email: string
-    phone: string
-  }
-  assigned_va: string
-  route: {
-    from: string
-    to: string
-    pickup: {
-      address: string
-      date: string
-      contact: string
-      phone: string
-    }
-    delivery: {
-      address: string
-      date: string
-      contact: string
-      phone: string
-    }
-  }
-  vehicles: Array<{
-    id: string
-    year: string
-    make: string
-    model: string
-    vin: string
-    condition: string
-    transportType: string
-  }>
-  pricing?: {
-    pricePerVehicle: number
-    totalPrice: number
-    margin: number
-    validUntil: string
-  }
-  status: "quote_requested" | "sourcing_rates" | "quote_sent" | "quote_accepted" | "quote_rejected" | "expired"
-  statusLabel: string
-  requestDate: string
-  responseDate?: string
-  acceptedDate?: string
-  rejectedDate?: string
-  days_active: number
-  priority: "low" | "medium" | "high"
-}
 
 
 function AdminQuotesContent() {
@@ -142,9 +91,22 @@ function AdminQuotesContent() {
   // Sync local filters with API when they change
   useEffect(() => {
     const timeoutId = setTimeout(() => {
+      // Map UI filter keys to database statuses
+      const statusMapping: Record<string, string> = {
+        'quote_requested': 'REQUESTED',
+        'sourcing_rates': 'SOURCING_RATES',
+        'ready_for_review': 'READY_FOR_REVIEW',
+        'carrier_assigned': 'CARRIER_ASSIGNED',
+        'quote_sent': 'SENT',
+        'quote_accepted': 'ACCEPTED',
+        'quote_rejected': 'REJECTED'
+      }
+      
+      const dbStatus = statusFilter !== "all" ? statusMapping[statusFilter] || statusFilter : undefined
+      
       updateFilters({
         search: searchTerm?.trim() || undefined,
-        status: statusFilter !== "all" ? statusFilter : undefined,
+        status: dbStatus,
         assigned_va: vaFilter !== "all" ? vaFilter : undefined
       })
     }, 500) // Debounce API calls
@@ -160,8 +122,34 @@ function AdminQuotesContent() {
   }
 
   const handleStatusFilter = (status: string) => {
+    // Map UI filter keys to database statuses (uppercase)
+    const statusMapping: Record<string, string> = {
+      'quote_requested': 'REQUESTED',
+      'sourcing_rates': 'SOURCING_RATES',
+      'ready_for_review': 'READY_FOR_REVIEW',
+      'carrier_assigned': 'CARRIER_ASSIGNED',
+      'quote_sent': 'SENT',
+      'quote_accepted': 'ACCEPTED',
+      'quote_rejected': 'REJECTED'
+    }
+    
+    const dbStatus = status === 'all' ? 'all' : statusMapping[status] || status
     setStatusFilter(status)
-    updateUrlParams({ status: status, page: 1 }) // Reset to page 1 when filtering
+    updateUrlParams({ status: dbStatus, page: 1 }) // Reset to page 1 when filtering
+  }
+
+  // Helper function to get display status for filter summary
+  const getDisplayStatus = (statusFilter: string) => {
+    const statusLabels: Record<string, string> = {
+      'quote_requested': 'New Requests',
+      'sourcing_rates': 'Sourcing',
+      'ready_for_review': 'Ready for Review',
+      'carrier_assigned': 'Carrier Assigned',
+      'quote_sent': 'Awaiting Response',
+      'quote_accepted': 'Accepted',
+      'quote_rejected': 'Declined'
+    }
+    return statusLabels[statusFilter] || statusFilter
   }
 
   const handleVaFilter = (va: string) => {
@@ -181,8 +169,12 @@ function AdminQuotesContent() {
     switch (status) {
       case "requested":
         return "bg-amber-100 text-amber-800 border-amber-200"
-      case "sourcing":
+      case "sourcing_rates":
         return "bg-blue-100 text-blue-800 border-blue-200"
+      case "ready_for_review":
+        return "bg-purple-100 text-purple-800 border-purple-200"
+      case "carrier_assigned":
+        return "bg-indigo-100 text-indigo-800 border-indigo-200"
       case "sent":
         return "bg-indigo-100 text-indigo-800 border-indigo-200"
       case "accepted":
@@ -376,35 +368,47 @@ function AdminQuotesContent() {
             {/* Status Tabs */}
             <div className="flex flex-wrap gap-2 mb-4">
               {[
-                { key: "all", label: "All", count: quotes.length, icon: FileText },
+                { key: "all", label: "All", count: pagination?.total_all_items || pagination?.total_items || quotes.length, icon: FileText },
                 {
                   key: "quote_requested",
                   label: "New Requests",
-                  count: quotes.filter((q) => q.status === "quote_requested").length,
+                  count: apiFilters?.status_counts?.requested || 0,
                   icon: AlertCircle,
                 },
                 {
                   key: "sourcing_rates",
                   label: "Sourcing",
-                  count: quotes.filter((q) => q.status === "sourcing_rates").length,
+                  count: apiFilters?.status_counts?.sourcing_rates || 0,
                   icon: Search,
+                },
+                {
+                  key: "ready_for_review",
+                  label: "Ready for Review",
+                  count: apiFilters?.status_counts?.ready_for_review || 0,
+                  icon: Clock,
+                },
+                {
+                  key: "carrier_assigned",
+                  label: "Carrier Assigned",
+                  count: apiFilters?.status_counts?.carrier_assigned || 0,
+                  icon: CheckCircle,
                 },
                 {
                   key: "quote_sent",
                   label: "Awaiting Response",
-                  count: quotes.filter((q) => q.status === "quote_sent").length,
+                  count: apiFilters?.status_counts?.sent || 0,
                   icon: Clock,
                 },
                 {
                   key: "quote_accepted",
                   label: "Accepted",
-                  count: quotes.filter((q) => q.status === "quote_accepted").length,
+                  count: apiFilters?.status_counts?.accepted || 0,
                   icon: CheckCircle,
                 },
                 {
                   key: "quote_rejected",
                   label: "Declined",
-                  count: quotes.filter((q) => q.status === "quote_rejected").length,
+                  count: apiFilters?.status_counts?.rejected || 0,
                   icon: X,
                 },
               ].map((tab) => {
@@ -489,9 +493,9 @@ function AdminQuotesContent() {
                   </div>
                 ) : (
                   <>
-                    Showing {filteredQuotes.length} of {quotes.length} quotes
+                    Showing {filteredQuotes.length} of {pagination?.total_items || 0} quotes
                     {searchTerm && ` matching "${searchTerm}"`}
-                    {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                    {statusFilter !== "all" && ` with status "${getDisplayStatus(statusFilter)}"`}
                     {vaFilter !== "all" && ` assigned to "${vaFilter}"`}
                   </>
                 )}
@@ -533,7 +537,7 @@ function AdminQuotesContent() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Quotes{!loading && ` (${filteredQuotes.length})`}</span>
+              <span>Quotes{!loading && ` (${pagination?.total_all_items || pagination?.total_items || filteredQuotes.length})`}</span>
               <div className="flex items-center gap-2">
                 {/* View Toggle */}
                 <div className="flex items-center border border-gray-300 rounded-md">
@@ -672,7 +676,7 @@ function AdminQuotesContent() {
                               </div>
                               <div className="flex items-center text-xs text-gray-400 leading-tight">
                                 <Calendar className="h-3 w-3 mr-1" />
-                                {quote.requestDate || quote.request_date || new Date(quote.created_at).toLocaleDateString()}
+                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
                               </div>
                             </div>
                           </Link>
@@ -684,11 +688,11 @@ function AdminQuotesContent() {
                           >
                             <div className="space-y-0.5">
                               <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                {quote.customer?.name || quote.customer_name || 'Unknown Customer'}
+                                {quote.customer?.name || 'Unknown Customer'}
                               </p>
                               <div className="flex items-center space-x-2 text-xs text-gray-500">
                                 <Phone className="h-3 w-3" />
-                                <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone || quote.customer_contact?.phone || 'N/A'}</span>
+                                <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone || 'N/A'}</span>
                               </div>
                             </div>
                           </Link>
@@ -726,7 +730,7 @@ function AdminQuotesContent() {
                                 <span className="truncate max-w-[140px]">
                                   {quote.route ? 
                                     `${quote.route.from} → ${quote.route.to}` : 
-                                    `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
+                                    `${quote.route?.pickup?.address || 'N/A'} → ${quote.route?.delivery?.address || 'N/A'}`
                                   }
                                 </span>
                               </div>
@@ -739,9 +743,9 @@ function AdminQuotesContent() {
                             className="block"
                           >
                             <div className="text-sm text-gray-900 leading-tight">
-                              {quote.pricing || quote.total_price ? (
+                              {quote.pricing ? (
                                 <p className="text-sm font-medium text-gray-900 leading-tight">
-                                  ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
+                                  ${(quote.pricing?.total_price || 0).toLocaleString()}
                                 </p>
                               ) : (
                                 <span className="text-gray-400 italic">Pending</span>
@@ -757,7 +761,7 @@ function AdminQuotesContent() {
                             <Badge
                               className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
                             >
-                              {quote.statusLabel || quote.status_label || quote.status}
+                              {quote.status_label || quote.status}
                             </Badge>
                           </Link>
                         </td>

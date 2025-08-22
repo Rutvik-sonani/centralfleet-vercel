@@ -8,6 +8,7 @@ export interface AdminQuotesResponse {
     current_page: number
     total_pages: number
     total_items: number
+    total_all_items: number
     items_per_page: number
     has_next: boolean
     has_previous: boolean
@@ -66,7 +67,7 @@ export interface AdminQuote {
     margin: number
     valid_until: string
   }
-  status: 'quote_requested' | 'sourcing_rates' | 'quote_sent' | 'quote_accepted' | 'quote_rejected' | 'expired'
+  status: 'requested' | 'sourcing_rates' | 'ready_for_review' | 'carrier_assigned' | 'sent' | 'accepted' | 'rejected' | 'expired'
   status_label: string
   request_date: string
   response_date?: string
