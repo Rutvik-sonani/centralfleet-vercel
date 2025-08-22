@@ -1741,6 +1741,7 @@ export default function AdminQuoteDetailsPage() {
           title: "Quote updated",
           description: "Quote information has been successfully updated.",
         })
+        setEditingSection(null)
       } else if (editingSection === "vehicle") {
         // Determine if we're adding a new vehicle or updating an existing one
         const isAddingNew = editingVehicleIndex === -1
@@ -1792,6 +1793,7 @@ export default function AdminQuoteDetailsPage() {
             ? "New vehicle has been successfully added to the quote." 
             : "Vehicle information has been successfully updated.",
         })
+        setEditingSection(null)
       } else if (editingSection === "route") {
         // Make API call to update route information
         const response = await fetch(`/api/admin/quotes/${quote.id}`, {
@@ -1835,6 +1837,7 @@ export default function AdminQuoteDetailsPage() {
           title: "Route updated",
           description: "Route information has been successfully updated.",
         })
+        setEditingSection(null)
       }
     } catch (error) {
       console.error('Error updating quote:', error)
@@ -1845,7 +1848,6 @@ export default function AdminQuoteDetailsPage() {
       })
     } finally {
       setIsSavingQuote(false)
-      setEditingSection(null)
     }
   }
 
