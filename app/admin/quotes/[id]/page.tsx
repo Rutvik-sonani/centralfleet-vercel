@@ -2404,20 +2404,26 @@ export default function AdminQuoteDetailsPage() {
           }
         ]
       case "ready_for_review":
-        return [
+        const actions = [
           {
             label: "Send to Customer",
             action: "send_to_customer",
             variant: "primary" as const,
             icon: Send,
           },
-          // {
-          //   label: "Request Changes",
-          //   action: "request_changes",
-          //   variant: "secondary" as const,
-          //   icon: Edit3,
-          // },
         ]
+        
+        // Add Prepare Customer Quote button if pricing is incomplete
+        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil)) {
+          actions.push({
+            label: "Prepare Customer Quote",
+            action: "prepare_quote",
+            variant: "secondary" as const,
+            icon: Edit3,
+          })
+        }
+        
+        return actions
       case "sent_to_customer":
         return [
           {
@@ -3134,6 +3140,8 @@ export default function AdminQuoteDetailsPage() {
                                     ) : null}
                                   </div>
                                 )}
+
+
 
                                 {/* Progress Bar for Active Steps */}
                                 {step.current && !step.completed && (
