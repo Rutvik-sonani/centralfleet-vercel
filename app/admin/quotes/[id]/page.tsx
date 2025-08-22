@@ -353,6 +353,7 @@ export default function AdminQuoteDetailsPage() {
     bestQuote: number | null
   } | null>(null)
   const [isLoadingMetrics, setIsLoadingMetrics] = useState(false)
+  const [isSavingQuote, setIsSavingQuote] = useState(false)
   const [showEditQuoteModal, setShowEditQuoteModal] = useState(false)
   const [editingQuote, setEditingQuote] = useState<any>(null)
   const [showMap, setShowMap] = useState(false)
@@ -1653,6 +1654,8 @@ export default function AdminQuoteDetailsPage() {
   const saveEditing = async () => {
     if (!quote || !editingSection) return
 
+    setIsSavingQuote(true)
+
     try {
       if (editingSection === "pricing") {
         // Clear previous validation errors
@@ -1665,6 +1668,16 @@ export default function AdminQuoteDetailsPage() {
 
         if (!editValues.validUntil) {
           errors.validUntil = "Valid until date is required."
+        } else {
+          const selectedDate = new Date(editValues.validUntil)
+          const today = new Date()
+          today.setHours(0, 0, 0, 0) // Set to start of day for fair comparison
+          
+          if (isNaN(selectedDate.getTime())) {
+            errors.validUntil = "Please enter a valid date."
+          } else if (selectedDate < today) {
+            errors.validUntil = "Valid until date must be today or in the future."
+          }
         }
 
         // If there are validation errors, set them and return
@@ -1830,9 +1843,10 @@ export default function AdminQuoteDetailsPage() {
         description: "Failed to update quote. Please try again.",
         variant: "destructive",
       })
+    } finally {
+      setIsSavingQuote(false)
+      setEditingSection(null)
     }
-
-    setEditingSection(null)
   }
 
   const cancelEditing = () => {
@@ -3888,10 +3902,22 @@ export default function AdminQuoteDetailsPage() {
 
                       {editingSection === "pricing" && (
                         <div className="flex gap-2 mt-4 pt-4 border-t">
-                          <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
-                            Save
+                          <Button 
+                            onClick={saveEditing} 
+                            size="sm" 
+                            className="bg-blue-600 hover:bg-blue-700"
+                            disabled={isSavingQuote}
+                          >
+                            {isSavingQuote ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Saving...
+                              </>
+                            ) : (
+                              'Save'
+                            )}
                           </Button>
-                          <Button onClick={cancelEditing} size="sm" variant="outline">
+                          <Button onClick={cancelEditing} size="sm" variant="outline" disabled={isSavingQuote}>
                             Cancel
                           </Button>
                         </div>
