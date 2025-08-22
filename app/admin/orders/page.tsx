@@ -939,28 +939,18 @@ function AdminOrdersContent() {
                                <p className="text-xs text-gray-700">
                                  {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
                                </p>
+                               <div className="flex items-center gap-2">
+                                 <p className="text-xs text-gray-500">Revenue: {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}</p>
+                                 {(() => {
+                                   const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                                   return margin > 0 ? (
+                                     <span className={`text-xs font-medium ${getMarginColor(margin)}`}>
+                                       {margin}%
+                                     </span>
+                                   ) : null
+                                 })()}
+                               </div>
                              </div>
-                           </div>
-
-                           {/* Revenue and Margin */}
-                           <div className="flex justify-between items-center mb-2">
-                             <div>
-                               <p className="text-xs text-gray-500">Revenue</p>
-                               <p className="text-sm font-semibold text-gray-900">
-                                 {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}
-                               </p>
-                             </div>
-                             {(() => {
-                               const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
-                               return margin > 0 ? (
-                                 <div className="text-right">
-                                   <p className="text-xs text-gray-500">Margin</p>
-                                   <span className={`text-sm font-semibold ${getMarginColor(margin)}`}>
-                                     {margin}%
-                                   </span>
-                                 </div>
-                               ) : null
-                             })()}
                            </div>
 
                            {/* Action buttons */}
@@ -969,18 +959,18 @@ function AdminOrdersContent() {
                                <Calendar className="h-3 w-3 inline mr-1" />
                                {formatDate(order.created_at) || "N/A"}
                              </div>
-                             <div className="flex space-x-1">
-                               <Link
-                                 href={`/admin/orders/${order.id}`}
-                                 className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
-                               >
-                                 <Eye className="h-3 w-3 mr-1" />
-                                 View
-                               </Link>
-                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                 <MoreHorizontal className="h-3 w-3" />
-                               </Button>
-                             </div>
+                                                           <div className="flex space-x-1">
+                                <Link
+                                  href={`/admin/orders/${order.id}`}
+                                  className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  View
+                                </Link>
+                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                                  <MoreHorizontal className="h-3 w-3" />
+                                </Button>
+                              </div>
                            </div>
                          </div>
                        </div>
