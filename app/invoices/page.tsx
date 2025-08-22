@@ -28,9 +28,10 @@ import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-detail
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
 import PaymentModal from "@/components/modals/payment-modal"
 import { useRouter } from "next/navigation"
-import { getInvoices, getInvoiceSummary, Invoice } from "@/lib/api/invoices"
+import { getInvoices, getInvoiceSummary, getInvoiceById, Invoice } from "@/lib/api/invoices"
 import { useAuth } from "@/contexts/auth-context"
 import { Pagination, usePagination } from "@/components/ui/pagination"
+import { generateInvoicePDF } from "@/lib/pdf-generator"
 
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
@@ -129,6 +130,98 @@ const getDateRangePresets = () => {
   }
 }
 
+// Helper function to transform API invoice data to PDF format
+const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: any) => {
+  const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
+    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
+    : 'Vehicle Info N/A'
+  
+  const route = apiInvoice.order?.quote 
+    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    : 'Route N/A'
+  
+  return {
+    id: apiInvoice.invoice_id,
+    number: apiInvoice.invoice_id,
+    status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled") || "unpaid",
+    statusLabel: apiInvoice.status.charAt(0).toUpperCase() + apiInvoice.status.slice(1),
+    issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    dueDate: new Date(apiInvoice.due_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    paidDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }) : undefined,
+    amount: apiInvoice.total_amount,
+    subtotal: apiInvoice.subtotal,
+    tax: apiInvoice.tax_amount,
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0),
+    lineItems: apiInvoice.lineItems?.map(item => ({
+      description: item.description,
+      details: `Quantity: ${item.quantity}`,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      total: item.total_price,
+    })) || [
+      {
+        description: 'Vehicle Transport Service',
+        details: vehicleInfo,
+        quantity: 1,
+        unitPrice: apiInvoice.subtotal,
+        total: apiInvoice.subtotal,
+      }
+    ],
+    customer: {
+      name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 'N/A',
+      email: apiInvoice.user?.email || apiInvoice.customer?.email || 'N/A',
+      phone: apiInvoice.user?.phone || apiInvoice.customer?.phone || 'N/A',
+      company: apiInvoice.customer?.company || 'N/A',
+      billingAddress: userBillingAddress ? {
+        street: userBillingAddress.address || 'N/A',
+        city: userBillingAddress.city || 'N/A',
+        province: userBillingAddress.province || 'N/A',
+        postalCode: userBillingAddress.postalCode || 'N/A',
+        country: userBillingAddress.country || 'Canada',
+      } : {
+        street: apiInvoice.customer?.billing_address?.street || 'N/A',
+        city: apiInvoice.customer?.billing_address?.city || 'N/A',
+        province: apiInvoice.customer?.billing_address?.province || 'N/A',
+        postalCode: apiInvoice.customer?.billing_address?.postal_code || 'N/A',
+        country: apiInvoice.customer?.billing_address?.country || 'Canada',
+      },
+    },
+    company: {
+      name: apiInvoice.fromCompanyName || 'Central Fleet Transport',
+      address: {
+        street: apiInvoice.fromStreetAddress || '456 Transport Way',
+        city: apiInvoice.fromCity || 'Montreal',
+        province: apiInvoice.fromProvince || 'QC',
+        postalCode: apiInvoice.fromPostalCode || 'H3B 2Y7',
+        country: apiInvoice.fromCountry || 'Canada',
+      },
+      phone: apiInvoice.fromPhone || '(514) 556-3597',
+      email: apiInvoice.fromEmail || 'info@centralfleet.ca',
+      taxId: apiInvoice.fromTaxId || '123456789 RT0001',
+    },
+    payment: apiInvoice.payment_method ? {
+      method: apiInvoice.payment_method,
+      reference: apiInvoice.payment_reference || 'N/A',
+      processedDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
+        month: 'long', day: 'numeric', year: 'numeric' 
+      }) : 'N/A',
+      amount: apiInvoice.total_amount,
+    } : undefined,
+    terms: apiInvoice.terms ? apiInvoice.terms.split('. ').filter(term => term.trim()) : [
+      'Payment is due within 30 days of invoice date',
+      'Late payments may incur additional fees',
+      'All services are subject to our Terms of Service',
+      'Insurance coverage: $100,000 per vehicle',
+    ],
+  }
+}
+
 export default function InvoicesPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -150,6 +243,7 @@ export default function InvoicesPage() {
   const [selectedPaymentInvoice, setSelectedPaymentInvoice] = useState<{ id: string; amount: number } | null>(null)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
+  const [userBillingAddress, setUserBillingAddress] = useState<any>(null)
   
   // API state
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -164,6 +258,30 @@ export default function InvoicesPage() {
 
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
+  
+  // Fetch user's billing address
+  const fetchUserBillingAddress = async () => {
+    try {
+      const response = await fetch('/api/profile/me', {
+        credentials: 'include'
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.user && data.user.billingAddress) {
+          setUserBillingAddress(data.user.billingAddress)
+        } else {
+          setUserBillingAddress(null)
+        }
+      } else {
+        console.warn('Profile API returned error status:', response.status)
+        setUserBillingAddress(null)
+      }
+    } catch (err) {
+      console.error('Error fetching user billing address:', err)
+      setUserBillingAddress(null)
+    }
+  }
   
   // Load invoices data
   const loadData = async () => {
@@ -201,6 +319,7 @@ export default function InvoicesPage() {
   useEffect(() => {
     if (!isAuthLoading) {
       loadData()
+      fetchUserBillingAddress()
     }
   }, [statusFilter, user, isAuthLoading, pagination.currentPage, searchTerm])
 
@@ -335,12 +454,28 @@ export default function InvoicesPage() {
     setLoadingStates((prev) => ({ ...prev, [invoiceId]: isLoading }))
   }
 
-  const handleDownloadPDF = (invoiceId: string) => {
+  const handleDownloadPDF = async (invoiceId: string) => {
     setLoading(invoiceId, true)
-    setTimeout(() => {
+    try {
+      // Fetch the full invoice data
+      const fullInvoice = await getInvoiceById(invoiceId)
+      if (!fullInvoice) {
+        alert(`❌ Could not load invoice ${invoiceId}`)
+        return
+      }
+      
+      // Transform to PDF format
+      const pdfInvoice = await transformInvoiceForPDF(fullInvoice, userBillingAddress)
+      
+      // Generate and download the PDF
+      generateInvoicePDF(pdfInvoice)
+      
+    } catch (error) {
+      console.error('Error generating PDF:', error)
+      alert(`❌ Failed to generate PDF for invoice ${invoiceId}`)
+    } finally {
       setLoading(invoiceId, false)
-      alert(`📄 Invoice PDF downloaded for ${invoiceId}`)
-    }, 1000)
+    }
   }
 
   const handleDateRangePreset = (presetName: string) => {
@@ -721,7 +856,11 @@ export default function InvoicesPage() {
                             disabled={loadingStates[invoice.id]}
                             className="p-1"
                           >
-                            <Download className="h-4 w-4" />
+                            {loadingStates[invoice.id] ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
                           </Button>
                         </div>
                       </div>
@@ -854,7 +993,11 @@ export default function InvoicesPage() {
                             onClick={() => handleDownloadPDF(invoice.id)}
                             disabled={loadingStates[invoice.id]}
                           >
-                            <Download className="h-4 w-4" />
+                            {loadingStates[invoice.id] ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
                           </Button>
                         </div>
                       </td>
