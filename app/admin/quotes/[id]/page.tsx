@@ -94,7 +94,7 @@ import {
   ArrowRight,
   Edit3,
   Loader2,
-  Shield
+  Shield,
   AlertTriangle
 } from "lucide-react"
 

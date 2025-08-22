@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { jwtVerify } from 'jose';
+import { zohoBooksService } from '@/lib/services/zoho-books-service';
 
 // Environment validation - use the JWT_SECRET from .env
 const JWT_SECRET = process.env.JWT_SECRET || "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
@@ -89,6 +90,35 @@ export async function createUser(userData: {
         role: role === 'ADMIN' ? 'ADMIN' : 'CUSTOMER',
       },
     });
+
+    // Create Zoho Books contact for customer users
+    if (role !== 'ADMIN') {
+      try {
+        console.log('Creating Zoho Books contact for new user:', email);
+        const zohoResult = await zohoBooksService.createContactFromUser({
+          firstName,
+          lastName,
+          email,
+          company,
+          phone: null,
+          billingAddress: null,
+        });
+
+        // Update user with Zoho contact ID
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            zohoContactId: zohoResult.contactId,
+            zohoBillingAddressId: zohoResult.billingAddressId,
+          },
+        });
+
+        console.log('Successfully created Zoho Books contact:', zohoResult.contactId);
+      } catch (zohoError) {
+        console.error('Failed to create Zoho Books contact (continuing with user creation):', zohoError);
+        // Continue with user creation even if Zoho fails
+      }
+    }
 
     return {
       ...user,

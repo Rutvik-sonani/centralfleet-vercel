@@ -595,27 +595,6 @@ export async function createInvoiceForDispatchedOrder(orderId: number) {
       return existingInvoice
     }
 
-    // Generate unique invoice ID
-    const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-    const lastInvoice = await prisma.invoice.findFirst({
-      where: {
-        invoiceId: {
-          startsWith: `INV-${invoiceToday}-`
-        }
-      },
-      orderBy: {
-        invoiceId: 'desc'
-      }
-    })
-
-    let invoiceCounter = 1
-    if (lastInvoice) {
-      const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
-      invoiceCounter = lastNumber + 1
-    }
-
-    const invoiceId = `INV-${invoiceToday}-${invoiceCounter.toString().padStart(4, '0')}`
-
     // Use order's customerPrice, fallback to quote pricing if needed
     let subtotal = 0
     if (order.customerPrice) {
@@ -632,25 +611,49 @@ export async function createInvoiceForDispatchedOrder(orderId: number) {
     const taxAmount = (subtotal * taxRate) / 100
     const totalAmount = subtotal + taxAmount
 
-    console.log(`Creating invoice ${invoiceId} for dispatched order ${order.orderId} - $${subtotal}`)
+    console.log(`Creating invoice with Zoho integration for dispatched order ${order.orderId} - $${subtotal}`)
 
-    const invoice = await prisma.invoice.create({
-      data: {
-        invoiceId,
-        orderId: order.id,
-        userId: order.userId,
-        issueDate: new Date(),
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        subtotal,
-        taxRate,
-        taxAmount,
-        totalAmount,
-        terms: `Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.`,
-        notes: `Invoice automatically generated for dispatched order ${order.orderId} - ${order.vehicle?.year} ${order.vehicle?.make} ${order.vehicle?.model}`
-      }
+    // Use the Zoho-integrated createInvoice function from lib/invoices.ts
+    const { createInvoice } = await import('./invoices')
+    
+    // Prepare line items for the invoice with correct snake_case format
+    const lineItems = []
+    if (order.quote?.vehicles && order.quote.vehicles.length > 0) {
+      // Create line items for each vehicle
+      order.quote.vehicles.forEach((vehicle, index) => {
+        lineItems.push({
+          description: `Vehicle Transport - ${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`,
+          quantity: 1,
+          unit_price: subtotal / order.quote.vehicles.length, // Split cost evenly across vehicles
+          total_price: subtotal / order.quote.vehicles.length
+        })
+      })
+    } else {
+      // Single line item if no vehicles specified
+      lineItems.push({
+        description: `Vehicle Transport Service - Order ${order.orderId}`,
+        quantity: 1,
+        unit_price: subtotal,
+        total_price: subtotal
+      })
+    }
+
+    // Create invoice using the Zoho-integrated function with correct snake_case field names
+    const invoice = await createInvoice({
+      order_id: order.id,
+      user_id: order.userId,
+      issue_date: new Date().toISOString(),
+      due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      subtotal,
+      tax_rate: taxRate,
+      tax_amount: taxAmount,
+      total_amount: totalAmount,
+      terms: `Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.`,
+      notes: `Invoice automatically generated for dispatched order ${order.orderId} - ${order.vehicle?.year || 'Vehicle'} ${order.vehicle?.make || ''} ${order.vehicle?.model || ''}`,
+      line_items: lineItems
     })
 
-    console.log(`Invoice created successfully: ${invoice.invoiceId} for order ${order.orderId}`)
+    console.log(`Invoice created successfully with Zoho integration: ${invoice.invoiceId} for order ${order.orderId}${invoice.zohoInvoiceId ? ` (Zoho ID: ${invoice.zohoInvoiceId})` : ' (Zoho integration failed but local invoice created)'}`)
     return invoice
 
   } catch (error) {

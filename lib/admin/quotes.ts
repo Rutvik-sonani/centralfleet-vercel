@@ -288,22 +288,31 @@ export async function updateQuoteStatus(
 ): Promise<Quote | null> {
   try {
     const result = await prisma.$transaction(async (tx) => {
+
+      console.log("-------------------------------- TRANSACTION START --------------------------------")
       // Prepare update data
       const updateData: Prisma.QuoteUpdateInput = {
         status: status.toUpperCase() as any
       }
-      
+
+      console.log("-------------------------------- UPDATE DATA --------------------------------")
+      console.log(updateData)
       // Add timestamp for status change
       if (status === 'sent') {
         updateData.sentAt = new Date()
       } else if (status === 'accepted' || status === 'rejected') {
         updateData.respondedAt = new Date()
       }
+
+      console.log("-------------------------------- STATUS --------------------------------")
       
       // Add admin notes if provided
       if (adminNotes) {
         updateData.internalNotes = adminNotes
-      }
+      } 
+
+      console.log("-------------------------------- ADMIN NOTES --------------------------------")
+      console.log(adminNotes, quoteId, updateData)
       
       // Update the quote
       const updatedQuote = await tx.quote.update({
@@ -315,6 +324,9 @@ export async function updateQuoteStatus(
           attachments: true
         }
       })
+
+      console.log("-------------------------------- UPDATED QUOTE --------------------------------")
+      console.log(updatedQuote)
       
       // If quote is accepted, create orders for each vehicle
       if (status === 'accepted') {

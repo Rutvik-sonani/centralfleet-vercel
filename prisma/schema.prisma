@@ -43,6 +43,8 @@ model User {
   totalSpent              Decimal                  @default(0) @map("total_spent") @db.Decimal(12, 2)
   billingAddress          Json?                    @map("billing_address")
   notificationPreferences Json?                    @map("notification_preferences")
+  zohoContactId           String?                  @map("zoho_contact_id") @db.VarChar(50)
+  zohoBillingAddressId    String?                  @map("zoho_billing_address_id") @db.VarChar(50)
   addresses               Address[]
   actionedCarrierRequests CarrierQuoteRequest[]    @relation("RequestLastActionBy")
   sentCarrierRequests     CarrierQuoteRequest[]    @relation("RequestSentBy")
@@ -230,6 +232,7 @@ model Invoice {
   fromProvince      String?           @map("from_province") @db.VarChar(50)
   fromStreetAddress String?           @map("from_street_address") @db.VarChar(255)
   fromTaxId         String?           @map("from_tax_id") @db.VarChar(100)
+  zohoInvoiceId     String?           @map("zoho_invoice_id") @db.VarChar(50)
   lineItems         InvoiceLineItem[]
   order             Order             @relation(fields: [orderId], references: [id])
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)

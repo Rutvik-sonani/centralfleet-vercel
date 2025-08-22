@@ -1,5 +1,6 @@
 import { prisma } from './prisma'
 import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem } from '@prisma/client'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
 
 export interface Invoice extends PrismaInvoice {
   lineItems?: InvoiceLineItem[]
@@ -192,6 +193,64 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
     })
     
     console.log('DB: Transaction completed successfully')
+    
+    // Create Zoho Books invoice
+    try {
+      console.log('Creating Zoho Books invoice for invoice ID:', result.invoice.id);
+      
+      // Get user with Zoho contact information
+      const user = await prisma.user.findUnique({
+        where: { id: data.user_id },
+        select: {
+          zohoContactId: true,
+          zohoBillingAddressId: true,
+          role: true
+        }
+      });
+
+      if (user && user.zohoContactId && user.role === 'CUSTOMER') {
+        // Prepare invoice data for Zoho
+        const zohoInvoiceData = {
+          userId: data.user_id,
+          issueDate: result.invoice.issueDate,
+          subtotal: data.subtotal,
+          taxAmount: data.tax_amount,
+          totalAmount: data.total_amount,
+          notes: data.notes,
+          terms: data.terms,
+          lineItems: data.line_items.map(item => ({
+            description: item.description,
+            details: item.details,
+            quantity: item.quantity,
+            unitPrice: item.unit_price,
+            totalPrice: item.total_price
+          }))
+        };
+
+        const zohoResult = await zohoBooksService.createInvoiceFromInvoice(
+          zohoInvoiceData,
+          {
+            zohoContactId: user.zohoContactId,
+            zohoBillingAddressId: user.zohoBillingAddressId
+          }
+        );
+
+        // Update invoice with Zoho invoice ID
+        await prisma.invoice.update({
+          where: { id: result.invoice.id },
+          data: {
+            zohoInvoiceId: zohoResult.invoiceId
+          }
+        });
+
+        console.log('Successfully created Zoho Books invoice:', zohoResult.invoiceId);
+      } else {
+        console.log('User does not have Zoho contact ID or is not a customer, skipping Zoho invoice creation');
+      }
+    } catch (zohoError) {
+      console.error('Failed to create Zoho Books invoice (continuing with local invoice):', zohoError);
+      // Continue with invoice creation even if Zoho fails
+    }
     
     // Fetch the complete invoice with relations
     const completeInvoice = await getInvoiceById(result.invoice.id)

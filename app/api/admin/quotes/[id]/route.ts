@@ -223,7 +223,7 @@ export async function PATCH(
         const { updateQuoteStatus: mainUpdateQuoteStatus } = await import('@/lib/quotes')
         console.log('Admin route: Calling updateQuoteStatus with:', { numericId, status: processedStatus, pricing })
         updatedQuote = await mainUpdateQuoteStatus(numericId, processedStatus, pricing)
-        console.log('Admin route: updateQuoteStatus result:', updatedQuote ? 'success' : 'failed')
+          console.log('Admin route: updateQuoteStatus result:', updatedQuote ? 'success' : 'failed')
         
         // If we have processed metadata, update the admin notes
         if (processedAdminNotes && processedAdminNotes !== (admin_notes || '')) {

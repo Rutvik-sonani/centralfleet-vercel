@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
 import { validateNotificationPreferences } from '@/lib/types/notification-preferences'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
 
 export async function PUT(request: NextRequest) {
   try {
@@ -129,7 +130,7 @@ export async function PUT(request: NextRequest) {
       }
       
       // Update billing address using Prisma (avoids enum issues)
-      await prisma.user.update({
+      const updatedUser = await prisma.user.update({
         where: { id: userId },
         data: {
           billingAddress: sanitizedBillingAddress,
@@ -138,6 +139,66 @@ export async function PUT(request: NextRequest) {
       })
       
       console.log('Billing address updated successfully:', sanitizedBillingAddress)
+
+      // Update Zoho Books contact with billing address if user has a Zoho contact ID
+      if (updatedUser.zohoContactId) {
+        try {
+          console.log('Updating Zoho Books contact billing address:', updatedUser.zohoContactId);
+          const zohoResult = await zohoBooksService.updateContactFromUser(
+            updatedUser.zohoContactId,
+            {
+              firstName: updatedUser.firstName,
+              lastName: updatedUser.lastName,
+              email: updatedUser.email,
+              company: updatedUser.company,
+              phone: updatedUser.phone,
+              billingAddress: sanitizedBillingAddress,
+            }
+          );
+
+          // Update user with new billing address ID if different
+          if (zohoResult.billingAddressId && zohoResult.billingAddressId !== updatedUser.zohoBillingAddressId) {
+            await prisma.user.update({
+              where: { id: userId },
+              data: {
+                zohoBillingAddressId: zohoResult.billingAddressId,
+              },
+            });
+          }
+
+          console.log('Successfully updated Zoho Books contact billing address');
+        } catch (zohoError) {
+          console.error('Failed to update Zoho Books contact billing address (continuing):', zohoError);
+          // Continue even if Zoho update fails
+        }
+      } else if (updatedUser.role === 'CUSTOMER') {
+        // If user doesn't have a Zoho contact ID, create one
+        try {
+          console.log('Creating Zoho Books contact for existing user:', updatedUser.email);
+          const zohoResult = await zohoBooksService.createContactFromUser({
+            firstName: updatedUser.firstName,
+            lastName: updatedUser.lastName,
+            email: updatedUser.email,
+            company: updatedUser.company,
+            phone: updatedUser.phone,
+            billingAddress: sanitizedBillingAddress,
+          });
+
+          // Update user with Zoho contact ID
+          await prisma.user.update({
+            where: { id: userId },
+            data: {
+              zohoContactId: zohoResult.contactId,
+              zohoBillingAddressId: zohoResult.billingAddressId,
+            },
+          });
+
+          console.log('Successfully created Zoho Books contact for existing user:', zohoResult.contactId);
+        } catch (zohoError) {
+          console.error('Failed to create Zoho Books contact for existing user (continuing):', zohoError);
+          // Continue even if Zoho creation fails
+        }
+      }
       
     } else if (notificationPreferences) {
       // Handle notification preferences update only
@@ -194,10 +255,33 @@ export async function PUT(request: NextRequest) {
         updateData.notificationPreferences = validateNotificationPreferences(notificationPreferences)
       }
       
-      await prisma.user.update({
+      const basicInfoUpdatedUser = await prisma.user.update({
         where: { id: userId },
         data: updateData
       })
+
+      // Update Zoho Books contact with basic info changes if user has a Zoho contact ID
+      if (basicInfoUpdatedUser.zohoContactId && (firstName || lastName || company || phone)) {
+        try {
+          console.log('Updating Zoho Books contact basic info:', basicInfoUpdatedUser.zohoContactId);
+          await zohoBooksService.updateContactFromUser(
+            basicInfoUpdatedUser.zohoContactId,
+            {
+              firstName: basicInfoUpdatedUser.firstName,
+              lastName: basicInfoUpdatedUser.lastName,
+              email: basicInfoUpdatedUser.email,
+              company: basicInfoUpdatedUser.company,
+              phone: basicInfoUpdatedUser.phone,
+              billingAddress: basicInfoUpdatedUser.billingAddress as any,
+            }
+          );
+
+          console.log('Successfully updated Zoho Books contact basic info');
+        } catch (zohoError) {
+          console.error('Failed to update Zoho Books contact basic info (continuing):', zohoError);
+          // Continue even if Zoho update fails
+        }
+      }
     }
 
     // Get updated user for response

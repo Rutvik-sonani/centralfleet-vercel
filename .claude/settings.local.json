@@ -40,7 +40,8 @@
       "Bash(cp:*)",
       "mcp__sequential-thinking__process_thought",
       "mcp__sequential-thinking__generate_summary",
-      "mcp__playwright__browser_install"
+      "mcp__playwright__browser_install",
+      "Bash(psql:*)"
     ],
     "deny": []
   }

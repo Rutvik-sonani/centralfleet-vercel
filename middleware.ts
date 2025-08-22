@@ -40,7 +40,7 @@ export async function middleware(request: NextRequest) {
   const isAdminAPIRoute = pathname.startsWith('/api/admin');
   
   // API protected routes (customer API routes)
-  const isProtectedAPIRoute = pathname.startsWith('/api/') && !pathname.startsWith('/api/auth') && !isAdminAPIRoute;
+  const isProtectedAPIRoute = pathname.startsWith('/api/') && !pathname.startsWith('/api/auth') && !pathname.startsWith('/api/test') && !isAdminAPIRoute;
   
   // Skip authentication for public routes
   if (isPublicRoute && !isAdminRoute) {

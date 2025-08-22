@@ -1,0 +1,505 @@
+interface ZohoTokenResponse {
+  access_token: string;
+  expires_in: number;
+  token_type: string;
+}
+
+interface ZohoBillingAddress {
+  attention: string;
+  address: string;
+  street2?: string;
+  state_code: string;
+  city: string;
+  state: string;
+  zip: string | number;
+  country: string;
+  fax?: string;
+  phone?: string;
+}
+
+interface ZohoContactPerson {
+  salutation?: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone?: string;
+  mobile?: string;
+  designation?: string;
+  department?: string;
+  skype?: string;
+  is_primary_contact: boolean;
+}
+
+interface ZohoContactRequest {
+  contact_name: string;
+  company_name: string;
+  contact_type: "customer";
+  customer_sub_type: "business";
+  billing_address?: ZohoBillingAddress;
+  contact_persons: ZohoContactPerson[];
+}
+
+interface ZohoContactResponse {
+  contact: {
+    contact_id: string;
+    contact_name: string;
+    company_name: string;
+    billing_address?: {
+      address_id: string;
+      attention: string;
+      address: string;
+      street2?: string;
+      state_code: string;
+      city: string;
+      state: string;
+      zip: string;
+      country: string;
+      fax?: string;
+      phone?: string;
+    };
+  };
+}
+
+interface ZohoErrorResponse {
+  code: number;
+  message: string;
+}
+
+interface ZohoInvoiceLineItem {
+  item_id?: string;
+  description: string;
+  rate: number;
+  quantity: number;
+  unit?: string;
+  discount_amount?: number;
+  discount?: number;
+  tax_id?: string;
+}
+
+interface ZohoInvoiceRequest {
+  customer_id: string;
+  date: string;
+  is_discount_before_tax?: boolean;
+  discount_type?: string;
+  is_inclusive_tax?: boolean;
+  exchange_rate?: number;
+  line_items: ZohoInvoiceLineItem[];
+  notes?: string;
+  terms?: string;
+  billing_address_id?: string;
+}
+
+interface ZohoInvoiceResponse {
+  invoice: {
+    invoice_id: string;
+    invoice_number: string;
+    customer_id: string;
+    customer_name: string;
+    status: string;
+    date: string;
+    due_date: string;
+    sub_total: number;
+    tax_total: number;
+    total: number;
+    balance: number;
+    billing_address?: {
+      address_id: string;
+      attention: string;
+      address: string;
+      street2?: string;
+      city: string;
+      state: string;
+      zip: string;
+      country: string;
+    };
+    line_items: Array<{
+      line_item_id: string;
+      description: string;
+      rate: number;
+      quantity: number;
+      unit: string;
+      item_total: number;
+    }>;
+  };
+}
+
+export class ZohoBooksService {
+  private readonly baseUrl = 'https://www.zohoapis.ca/books/v3';
+  private readonly organizationId = '110000768765';
+  private readonly refreshToken = process.env.ZOHO_REFRESH_TOKEN || '1000.dca781d43f5c38d072682ddf53eeed51.7fd13fc83842353f536a3c249e679d9c';
+  private readonly clientId = process.env.ZOHO_CLIENT_ID || '1000.EXSTBFYUIE440M8MSO64R98AZ39BIR';
+  private readonly clientSecret = process.env.ZOHO_CLIENT_SECRET || 'f3233be2a5e10d0437bc289dc58f3faf2be6191c4c';
+  
+  private accessToken: string | null = null;
+  private tokenExpiry: number = 0;
+
+  /**
+   * Get a valid access token, refreshing if necessary
+   */
+  private async getAccessToken(): Promise<string> {
+    const now = Date.now();
+    
+    // Check if we have a valid token
+    if (this.accessToken && now < this.tokenExpiry) {
+      return this.accessToken;
+    }
+
+    try {
+      const response = await fetch('https://accounts.zohocloud.ca/oauth/v2/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          refresh_token: this.refreshToken,
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+          grant_type: 'refresh_token',
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to refresh token: ${response.status} ${response.statusText}`);
+      }
+
+      const data: ZohoTokenResponse = await response.json();
+      
+      this.accessToken = data.access_token;
+      // Set expiry to 50 minutes (tokens are valid for 1 hour, but we refresh early)
+      this.tokenExpiry = now + (50 * 60 * 1000);
+      
+      return this.accessToken;
+    } catch (error) {
+      console.error('Error refreshing Zoho access token:', error);
+      throw new Error('Failed to get Zoho access token');
+    }
+  }
+
+  /**
+   * Make an authenticated request to Zoho Books API
+   */
+  private async makeRequest<T>(
+    endpoint: string, 
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
+    body?: any
+  ): Promise<T> {
+    const accessToken = await this.getAccessToken();
+    const url = `${this.baseUrl}${endpoint}?organization_id=${this.organizationId}`;
+
+    const headers: Record<string, string> = {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    };
+
+    const config: RequestInit = {
+      method,
+      headers,
+    };
+
+    if (body && (method === 'POST' || method === 'PUT')) {
+      config.body = JSON.stringify(body);
+    }
+
+    try {
+      const response = await fetch(url, config);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+        
+        try {
+          const errorData = JSON.parse(errorText) as ZohoErrorResponse;
+          errorMessage = `Zoho API Error ${errorData.code}: ${errorData.message}`;
+        } catch {
+          // If we can't parse the error, use the raw text
+          errorMessage += ` - ${errorText}`;
+        }
+        
+        throw new Error(errorMessage);
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error(`Zoho Books API request failed for ${endpoint}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a customer contact in Zoho Books
+   */
+  async createContact(contactData: ZohoContactRequest): Promise<ZohoContactResponse> {
+    try {
+      console.log('Creating Zoho Books contact:', contactData.contact_name);
+      const response = await this.makeRequest<ZohoContactResponse>(
+        '/contacts',
+        'POST',
+        contactData
+      );
+      
+      console.log('Successfully created Zoho Books contact:', response.contact.contact_id);
+      return response;
+    } catch (error) {
+      console.error('Failed to create Zoho Books contact:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update a customer contact in Zoho Books
+   */
+  async updateContact(contactId: string, contactData: ZohoContactRequest): Promise<ZohoContactResponse> {
+    try {
+      console.log('Updating Zoho Books contact:', contactId);
+      const response = await this.makeRequest<ZohoContactResponse>(
+        `/contacts/${contactId}`,
+        'PUT',
+        contactData
+      );
+      
+      console.log('Successfully updated Zoho Books contact:', contactId);
+      return response;
+    } catch (error) {
+      console.error('Failed to update Zoho Books contact:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Convert user data to Zoho contact format
+   */
+  private userToZohoContact(user: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    company: string;
+    phone?: string | null;
+    billingAddress?: any;
+  }): ZohoContactRequest {
+    const contactPerson: ZohoContactPerson = {
+      first_name: user.firstName,
+      last_name: user.lastName,
+      email: user.email,
+      is_primary_contact: true,
+    };
+
+    if (user.phone) {
+      contactPerson.phone = user.phone;
+    }
+
+    const contactRequest: ZohoContactRequest = {
+      contact_name: user.company || `${user.firstName} ${user.lastName}`,
+      company_name: user.company || `${user.firstName} ${user.lastName}`,
+      contact_type: "customer",
+      customer_sub_type: "business",
+      contact_persons: [contactPerson],
+    };
+
+    // Add billing address if available
+    if (user.billingAddress) {
+      const billing = user.billingAddress;
+      contactRequest.billing_address = {
+        attention: `${user.firstName} ${user.lastName}`,
+        address: billing.address || '',
+        street2: billing.street2,
+        state_code: billing.state || billing.province || '',
+        city: billing.city || '',
+        state: billing.state || billing.province || '',
+        zip: billing.postalCode || billing.zip || '',
+        country: billing.country || 'Canada',
+        phone: user.phone || undefined,
+      };
+    }
+
+    return contactRequest;
+  }
+
+  /**
+   * Create a Zoho Books contact from user data
+   */
+  async createContactFromUser(user: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    company: string;
+    phone?: string | null;
+    billingAddress?: any;
+  }): Promise<{ contactId: string; billingAddressId?: string }> {
+    const contactData = this.userToZohoContact(user);
+    const response = await this.createContact(contactData);
+    
+    return {
+      contactId: response.contact.contact_id,
+      billingAddressId: response.contact.billing_address?.address_id,
+    };
+  }
+
+  /**
+   * Update a Zoho Books contact from user data
+   */
+  async updateContactFromUser(
+    contactId: string,
+    user: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      company: string;
+      phone?: string | null;
+      billingAddress?: any;
+    }
+  ): Promise<{ contactId: string; billingAddressId?: string }> {
+    const contactData = this.userToZohoContact(user);
+    const response = await this.updateContact(contactId, contactData);
+    
+    return {
+      contactId: response.contact.contact_id,
+      billingAddressId: response.contact.billing_address?.address_id,
+    };
+  }
+
+  /**
+   * Get contact details by ID
+   */
+  async getContact(contactId: string): Promise<ZohoContactResponse> {
+    try {
+      const response = await this.makeRequest<ZohoContactResponse>(`/contacts/${contactId}`);
+      return response;
+    } catch (error) {
+      console.error('Failed to get Zoho Books contact:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create an invoice in Zoho Books
+   */
+  async createInvoice(invoiceData: ZohoInvoiceRequest): Promise<ZohoInvoiceResponse> {
+    try {
+      console.log('Creating Zoho Books invoice for customer:', invoiceData.customer_id);
+      const response = await this.makeRequest<ZohoInvoiceResponse>(
+        '/invoices',
+        'POST',
+        invoiceData
+      );
+      
+      console.log('Successfully created Zoho Books invoice:', response.invoice.invoice_id);
+      return response;
+    } catch (error) {
+      console.error('Failed to create Zoho Books invoice:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Convert our invoice data to Zoho invoice format
+   */
+  private invoiceToZohoInvoice(invoice: {
+    userId: number;
+    issueDate: Date;
+    subtotal: number;
+    taxAmount: number;
+    totalAmount: number;
+    notes?: string;
+    terms?: string;
+    lineItems: Array<{
+      description: string;
+      details?: string;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }>;
+  }, user: {
+    zohoContactId?: string;
+    zohoBillingAddressId?: string;
+  }): ZohoInvoiceRequest {
+    if (!user.zohoContactId) {
+      throw new Error('User does not have a Zoho contact ID');
+    }
+
+    const zohoLineItems: ZohoInvoiceLineItem[] = invoice.lineItems.map(item => ({
+      description: item.description + (item.details ? ` - ${item.details}` : ''),
+      rate: Number(item.unitPrice),
+      quantity: item.quantity,
+      unit: " ",
+      tax_id: "30379000000251340" // Default tax ID - this should be configurable
+    }));
+
+    const zohoInvoice: ZohoInvoiceRequest = {
+      customer_id: user.zohoContactId,
+      date: invoice.issueDate.toISOString().split('T')[0], // YYYY-MM-DD format
+      is_discount_before_tax: true,
+      discount_type: "item_level",
+      is_inclusive_tax: false,
+      exchange_rate: 1,
+      line_items: zohoLineItems,
+      notes: invoice.notes || "Looking forward for your business.",
+      terms: invoice.terms || "Terms & Conditions apply"
+    };
+
+    // Add billing address if available
+    if (user.zohoBillingAddressId) {
+      zohoInvoice.billing_address_id = user.zohoBillingAddressId;
+    }
+
+    return zohoInvoice;
+  }
+
+  /**
+   * Create a Zoho Books invoice from our invoice data
+   */
+  async createInvoiceFromInvoice(invoice: {
+    userId: number;
+    issueDate: Date;
+    subtotal: number;
+    taxAmount: number;
+    totalAmount: number;
+    notes?: string;
+    terms?: string;
+    lineItems: Array<{
+      description: string;
+      details?: string;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }>;
+  }, user: {
+    zohoContactId?: string;
+    zohoBillingAddressId?: string;
+  }): Promise<{ invoiceId: string }> {
+    const zohoInvoiceData = this.invoiceToZohoInvoice(invoice, user);
+    const response = await this.createInvoice(zohoInvoiceData);
+    
+    return {
+      invoiceId: response.invoice.invoice_id,
+    };
+  }
+
+  /**
+   * Get invoice details by ID
+   */
+  async getInvoice(invoiceId: string): Promise<ZohoInvoiceResponse> {
+    try {
+      const response = await this.makeRequest<ZohoInvoiceResponse>(`/invoices/${invoiceId}`);
+      return response;
+    } catch (error) {
+      console.error('Failed to get Zoho Books invoice:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Test the connection to Zoho Books API
+   */
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.makeRequest('/contacts', 'GET');
+      return true;
+    } catch (error) {
+      console.error('Zoho Books connection test failed:', error);
+      return false;
+    }
+  }
+}
+
+// Export a singleton instance
+export const zohoBooksService = new ZohoBooksService();
