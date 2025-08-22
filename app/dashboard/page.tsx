@@ -423,29 +423,39 @@ export default function DashboardPage() {
   return (
     <DashboardLayout currentPage="dashboard">
       <div className="space-y-8">
-        {/* Welcome Section */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Welcome back, {user?.firstName || 'User'}!</h1>
-            <p className="text-gray-600 mt-1">Here's what's happening with your shipments today.</p>
+        {/* Welcome Section - Responsive */}
+        <div className="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-left">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+              Welcome back, {user?.firstName || 'User'}!
+            </h1>
+            <p className="text-sm sm:text-base text-gray-600 mt-1">
+              Here's what's happening with your shipments today.
+            </p>
           </div>
-          <div className="mt-4 sm:mt-0 flex space-x-3">
-
+          <div className="flex flex-row sm:flex-row items-center space-x-2 sm:space-x-3">
             <Button
-              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center"
+              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center py-2.5 sm:py-2 flex-1 sm:flex-none"
               onClick={() => (window.location.href = "/quote-request")}
             >
               <Plus className="h-4 w-4 mr-2" />
-              Request New Quote
+              <span className="text-sm sm:text-base">Request New Quote</span>
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleRefresh} disabled={isRefreshing} title="Refresh data">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={handleRefresh} 
+              disabled={isRefreshing} 
+              title="Refresh data"
+              className="flex-shrink-0"
+            >
               {isRefreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </Button>
           </div>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        {/* Stats Grid - Responsive */}
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
           {stats.map((stat, index) => {
             const IconComponent = iconMap[stat.icon as keyof typeof iconMap] || Package
             const cardTypes = ["active", "delivered", "quotes", "invoices"]
@@ -455,15 +465,15 @@ export default function DashboardPage() {
                 className="card cursor-pointer hover:shadow-lg transition-shadow duration-200"
                 onClick={() => handleStatCardClick(cardTypes[index])}
               >
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">{stat.title}</p>
-                      <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                      <p className="text-sm text-gray-500 mt-1">{stat.subValue}</p>
+                <CardContent className="p-3 sm:p-4 lg:p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-2 sm:space-y-0">
+                    <div className="flex-1">
+                      <p className="text-xs sm:text-sm font-medium text-gray-600 truncate">{stat.title}</p>
+                      <p className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900 mt-0.5 sm:mt-1">{stat.value}</p>
+                      <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1 truncate">{stat.subValue}</p>
                     </div>
-                    <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                      <IconComponent className={`h-6 w-6 ${stat.color}`} />
+                    <div className={`self-end sm:self-auto p-2 sm:p-2.5 lg:p-3 rounded-lg ${stat.bgColor}`}>
+                      <IconComponent className={`h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6 ${stat.color}`} />
                     </div>
                   </div>
                 </CardContent>
@@ -474,219 +484,335 @@ export default function DashboardPage() {
 
         {/* Recent Quotes and Orders */}
         <div className="space-y-6 lg:space-y-8">
-          {/* Recent Quotes */}
+          {/* Recent Quotes - Responsive */}
           <Card className="card">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-lg font-semibold">Recent Quotes</CardTitle>
-                <p className="text-sm text-gray-500 mt-1">Quotes awaiting your decision</p>
+            <CardHeader className="flex flex-row items-center justify-between p-4 sm:p-6">
+              <div className="text-left">
+                <CardTitle className="text-base sm:text-lg font-semibold">Recent Quotes</CardTitle>
+                <p className="text-xs sm:text-sm text-gray-500 mt-1">Quotes awaiting your decision</p>
               </div>
-              <Button variant="outline" size="sm" onClick={handleViewAllQuotes}>
+              <Button variant="outline" size="sm" onClick={handleViewAllQuotes} className="flex-shrink-0">
                 View All
               </Button>
             </CardHeader>
             <CardContent className="p-0">
               {quotes.length === 0 ? (
-                <div className="text-center py-12">
-                  <div className="bg-gray-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                    <FileText className="h-8 w-8 text-gray-400" />
+                <div className="text-center py-8 sm:py-12 px-4">
+                  <div className="bg-gray-100 p-3 sm:p-4 rounded-full w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-3 sm:mb-4 flex items-center justify-center">
+                    <FileText className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
                   </div>
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No pending quotes</h3>
-                  <p className="text-gray-500">All quotes have been reviewed</p>
+                  <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">No pending quotes</h3>
+                  <p className="text-sm text-gray-500">All quotes have been reviewed</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50 border-b border-gray-200">
-                      <tr>
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Vehicle
-                        </th>
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Route
-                        </th>
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Quote
-                        </th>
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Expires
-                        </th>
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                      {quotes.map((quote) => (
-                        <tr key={quote.id} className="hover:bg-gray-50">
-                          <td className="py-4 px-6">
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">{quote.vehicle}</p>
-                              <p className="text-xs text-gray-500">VIN: ...{quote.vin}</p>
+                <>
+                  {/* Mobile Card View */}
+                  <div className="block sm:hidden space-y-3 p-4">
+                    {quotes.map((quote) => (
+                      <Card key={quote.id} className="border border-gray-200">
+                        <CardContent className="p-4">
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-start">
+                              <div className="flex-1">
+                                <p className="text-sm font-medium text-gray-900 truncate">{quote.vehicle}</p>
+                                <p className="text-xs text-gray-500">VIN: ...{quote.vin}</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-sm font-bold text-green-600">${quote.amount.toFixed(2)} CAD</p>
+                                <p className={`text-xs font-medium ${quote.urgent ? "text-red-600" : "text-gray-900"}`}>
+                                  {quote.expiresIn} left
+                                </p>
+                              </div>
                             </div>
-                          </td>
-                          <td className="py-4 px-6">
-                            <div className="flex items-center text-sm text-gray-600">
-                              <MapPin className="h-3 w-3 mr-1" />
-                              {quote.route.from} → {quote.route.to}
+                            
+                            <div className="flex items-center text-xs text-gray-600">
+                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate">{quote.route.from} → {quote.route.to}</span>
                             </div>
-                          </td>
-                          <td className="py-4 px-6">
-                            <p className="text-sm font-bold text-green-600">${quote.amount.toFixed(2)} CAD</p>
-                          </td>
-                          <td className="py-4 px-6">
-                            <p className={`text-sm font-medium ${quote.urgent ? "text-red-600" : "text-gray-900"}`}>
-                              {quote.expiresIn} left
-                            </p>
-                          </td>
-                          <td className="py-4 px-6">
-                            <div className="flex items-center space-x-2">
-                              <Button
-                                size="sm"
-                                className="bg-green-600 hover:bg-green-700 text-white"
-                                onClick={() => handleAcceptQuote(quote.id)}
-                                disabled={processingQuotes.has(quote.id)}
-                              >
-                                {processingQuotes.has(quote.id) ? (
-                                  <>
-                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                    Accept
-                                  </>
-                                ) : (
-                                  'Accept'
-                                )}
-                              </Button>
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                onClick={() => handleRejectQuote(quote.id)}
-                                disabled={processingQuotes.has(quote.id)}
-                              >
-                                {processingQuotes.has(quote.id) ? (
-                                  <>
-                                    <Loader2 className="h-3 w-3 mr-1 animate-spin" />
-                                    Reject
-                                  </>
-                                ) : (
-                                  'Reject'
-                                )}
-                              </Button>
+                            
+                            <div className="flex flex-col space-y-2">
+                              <div className="flex space-x-2">
+                                <Button
+                                  size="sm"
+                                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                                  onClick={() => handleAcceptQuote(quote.id)}
+                                  disabled={processingQuotes.has(quote.id)}
+                                >
+                                  {processingQuotes.has(quote.id) ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                      Accept
+                                    </>
+                                  ) : (
+                                    'Accept'
+                                  )}
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="flex-1"
+                                  onClick={() => handleRejectQuote(quote.id)}
+                                  disabled={processingQuotes.has(quote.id)}
+                                >
+                                  {processingQuotes.has(quote.id) ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                      Reject
+                                    </>
+                                  ) : (
+                                    'Reject'
+                                  )}
+                                </Button>
+                              </div>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="text-blue-600 hover:text-blue-800"
+                                className="text-blue-600 hover:text-blue-800 w-full"
                                 onClick={() => router.push(`/quotes/${quote.id}`)}
                               >
-                                Details
+                                View Details
                               </Button>
                             </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
 
-          {/* Recent Orders and Notifications Grid */}
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 lg:gap-8">
-            <div className="xl:col-span-2">
-              <Card className="card">
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle className="text-lg font-semibold">Recent Orders</CardTitle>
-                  <Button variant="outline" size="sm" onClick={handleViewAllOrders}>
-                    View All
-                  </Button>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
+                  {/* Desktop/Tablet Table View */}
+                  <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full">
                       <thead className="bg-gray-50 border-b border-gray-200">
                         <tr>
-                          <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Order
-                          </th>
-                          <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Vehicle
                           </th>
-                          <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Route
                           </th>
-                          <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Status
+                          <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Quote
                           </th>
-                          <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Amount
+                          <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Expires
+                          </th>
+                          <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Actions
                           </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200">
-                        {orders.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="py-12 text-center">
-                              <div className="bg-gray-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                                <Package className="h-8 w-8 text-gray-400" />
+                        {quotes.map((quote) => (
+                          <tr key={quote.id} className="hover:bg-gray-50">
+                            <td className="py-4 px-4 lg:px-6">
+                              <div>
+                                <p className="text-sm font-medium text-gray-900">{quote.vehicle}</p>
+                                <p className="text-xs text-gray-500">VIN: ...{quote.vin}</p>
                               </div>
-                              <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
-                              <p className="text-gray-500">Start by requesting a quote</p>
+                            </td>
+                            <td className="py-4 px-4 lg:px-6">
+                              <div className="flex items-center text-sm text-gray-600">
+                                <MapPin className="h-3 w-3 mr-1" />
+                                {quote.route.from} → {quote.route.to}
+                              </div>
+                            </td>
+                            <td className="py-4 px-4 lg:px-6">
+                              <p className="text-sm font-bold text-green-600">${quote.amount.toFixed(2)} CAD</p>
+                            </td>
+                            <td className="py-4 px-4 lg:px-6">
+                              <p className={`text-sm font-medium ${quote.urgent ? "text-red-600" : "text-gray-900"}`}>
+                                {quote.expiresIn} left
+                              </p>
+                            </td>
+                            <td className="py-4 px-4 lg:px-6">
+                              <div className="flex items-center space-x-1 lg:space-x-2">
+                                <Button
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700 text-white text-xs lg:text-sm px-2 lg:px-3"
+                                  onClick={() => handleAcceptQuote(quote.id)}
+                                  disabled={processingQuotes.has(quote.id)}
+                                >
+                                  {processingQuotes.has(quote.id) ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                      Accept
+                                    </>
+                                  ) : (
+                                    'Accept'
+                                  )}
+                                </Button>
+                                <Button 
+                                  variant="outline" 
+                                  size="sm" 
+                                  className="text-xs lg:text-sm px-2 lg:px-3"
+                                  onClick={() => handleRejectQuote(quote.id)}
+                                  disabled={processingQuotes.has(quote.id)}
+                                >
+                                  {processingQuotes.has(quote.id) ? (
+                                    <>
+                                      <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                      Reject
+                                    </>
+                                  ) : (
+                                    'Reject'
+                                  )}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-blue-600 hover:text-blue-800 text-xs lg:text-sm px-2 lg:px-3"
+                                  onClick={() => router.push(`/quotes/${quote.id}`)}
+                                >
+                                  Details
+                                </Button>
+                              </div>
                             </td>
                           </tr>
-                        ) : (
-                          orders.map((order) => (
-                            <tr
-                              key={order.id}
-                              className="hover:bg-gray-50 cursor-pointer"
-                              onClick={() => router.push(`/orders/${order.id}`)}
-                            >
-                              <td className="py-4 px-6">
-                                <div>
-                                  <p className="text-sm font-medium text-blue-600">{order.id}</p>
-                                  <p className="text-xs text-gray-500">VIN: ...{order.vin}</p>
-                                </div>
-                              </td>
-                              <td className="py-4 px-6">
-                                <p className="text-sm font-medium text-gray-900">{order.vehicle}</p>
-                              </td>
-                              <td className="py-4 px-6">
-                                <div className="flex items-center text-sm text-gray-600">
-                                  <MapPin className="h-3 w-3 mr-1" />
-                                  {order.route}
-                                </div>
-                              </td>
-                              <td className="py-4 px-6">
-                                <Badge className={`status-badge ${getStatusColor(order.status)}`}>
-                                  {order.statusLabel}
-                                </Badge>
-                              </td>
-                              <td className="py-4 px-6">
-                                <p className="text-sm font-medium text-gray-900">{order.amount}</p>
-                              </td>
-                            </tr>
-                          ))
-                        )}
+                        ))}
                       </tbody>
                     </table>
                   </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Orders and Notifications Grid - Responsive */}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 lg:gap-8">
+            <div className="xl:col-span-2">
+              <Card className="card">
+                <CardHeader className="flex flex-row items-center justify-between p-4 sm:p-6">
+                  <CardTitle className="text-base sm:text-lg font-semibold text-left">Recent Orders</CardTitle>
+                  <Button variant="outline" size="sm" onClick={handleViewAllOrders} className="flex-shrink-0">
+                    View All
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                  {orders.length === 0 ? (
+                    <div className="text-center py-8 sm:py-12 px-4">
+                      <div className="bg-gray-100 p-3 sm:p-4 rounded-full w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-3 sm:mb-4 flex items-center justify-center">
+                        <Package className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
+                      </div>
+                      <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">No orders found</h3>
+                      <p className="text-sm text-gray-500">Start by requesting a quote</p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Mobile Card View */}
+                      <div className="block sm:hidden space-y-3 p-4">
+                        {orders.map((order) => (
+                          <Card 
+                            key={order.id} 
+                            className="border border-gray-200 cursor-pointer hover:shadow-md transition-shadow"
+                            onClick={() => router.push(`/orders/${order.id}`)}
+                          >
+                            <CardContent className="p-4">
+                              <div className="space-y-3">
+                                <div className="flex justify-between items-start">
+                                  <div className="flex-1">
+                                    <p className="text-sm font-medium text-blue-600">#{order.id}</p>
+                                    <p className="text-xs text-gray-500">VIN: ...{order.vin}</p>
+                                  </div>
+                                  <Badge className={`status-badge ${getStatusColor(order.status)} text-xs`}>
+                                    {order.statusLabel}
+                                  </Badge>
+                                </div>
+                                
+                                <div>
+                                  <p className="text-sm font-medium text-gray-900 truncate">{order.vehicle}</p>
+                                  <div className="flex items-center text-xs text-gray-600 mt-1">
+                                    <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                    <span className="truncate">{order.route}</span>
+                                  </div>
+                                </div>
+                                
+                                <div className="flex justify-between items-center pt-2 border-t border-gray-100">
+                                  <span className="text-xs text-gray-500">Amount</span>
+                                  <span className="text-sm font-medium text-gray-900">{order.amount}</span>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+
+                      {/* Desktop/Tablet Table View */}
+                      <div className="hidden sm:block overflow-x-auto">
+                        <table className="w-full">
+                          <thead className="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                              <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Order
+                              </th>
+                              <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Vehicle
+                              </th>
+                              <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Route
+                              </th>
+                              <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Status
+                              </th>
+                              <th className="text-left py-3 px-4 lg:px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Amount
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-200">
+                            {orders.map((order) => (
+                              <tr
+                                key={order.id}
+                                className="hover:bg-gray-50 cursor-pointer"
+                                onClick={() => router.push(`/orders/${order.id}`)}
+                              >
+                                <td className="py-4 px-4 lg:px-6">
+                                  <div>
+                                    <p className="text-sm font-medium text-blue-600">{order.id}</p>
+                                    <p className="text-xs text-gray-500">VIN: ...{order.vin}</p>
+                                  </div>
+                                </td>
+                                <td className="py-4 px-4 lg:px-6">
+                                  <p className="text-sm font-medium text-gray-900">{order.vehicle}</p>
+                                </td>
+                                <td className="py-4 px-4 lg:px-6">
+                                  <div className="flex items-center text-sm text-gray-600">
+                                    <MapPin className="h-3 w-3 mr-1" />
+                                    {order.route}
+                                  </div>
+                                </td>
+                                <td className="py-4 px-4 lg:px-6">
+                                  <Badge className={`status-badge ${getStatusColor(order.status)}`}>
+                                    {order.statusLabel}
+                                  </Badge>
+                                </td>
+                                <td className="py-4 px-4 lg:px-6">
+                                  <p className="text-sm font-medium text-gray-900">{order.amount}</p>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </div>
 
-            {/* Notifications Panel */}
+            {/* Notifications Panel - Responsive */}
             <div>
               <Card className="card">
-                <CardHeader>
-                  <CardTitle className="text-lg font-semibold">Recent Updates</CardTitle>
+                <CardHeader className="p-4 sm:p-6">
+                  <CardTitle className="text-base sm:text-lg font-semibold text-left">Recent Updates</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-3 sm:space-y-4 p-4 sm:p-6 pt-0">
                   {notifications.length === 0 ? (
-                    <div className="text-center py-8">
-                      <div className="bg-gray-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                        <Bell className="h-8 w-8 text-gray-400" />
+                    <div className="text-center py-6 sm:py-8">
+                      <div className="bg-gray-100 p-3 sm:p-4 rounded-full w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-3 sm:mb-4 flex items-center justify-center">
+                        <Bell className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
                       </div>
-                      <h3 className="text-lg font-medium text-gray-900 mb-2">No recent updates</h3>
-                      <p className="text-gray-500">You're all caught up!</p>
+                      <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-2">No recent updates</h3>
+                      <p className="text-sm text-gray-500">You're all caught up!</p>
                     </div>
                   ) : (
                     notifications.map((notification) => {
@@ -694,17 +820,17 @@ export default function DashboardPage() {
                       const colorClasses = getNotificationColor(notification.type)
                       
                       return (
-                        <div key={notification.id} className="flex items-start space-x-3">
-                          <div className={`p-2 rounded-full ${colorClasses}`}>
-                            <Icon className="h-4 w-4" />
+                        <div key={notification.id} className="flex items-start space-x-3 p-3 sm:p-0 rounded-lg sm:rounded-none bg-gray-50 sm:bg-transparent">
+                          <div className={`p-2 rounded-full ${colorClasses} flex-shrink-0`}>
+                            <Icon className="h-3 w-3 sm:h-4 sm:w-4" />
                           </div>
-                          <div className="flex-1">
-                            <p className="text-sm font-medium text-gray-900">{notification.title}</p>
-                            <p className="text-xs text-gray-500">{notification.message}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-900 truncate">{notification.title}</p>
+                            <p className="text-xs text-gray-500 line-clamp-2 sm:line-clamp-none">{notification.message}</p>
                             <p className="text-xs text-gray-400 mt-1">{formatNotificationTime(notification.createdAt)}</p>
                           </div>
                           {!notification.isRead && (
-                            <div className="w-2 h-2 bg-blue-600 rounded-full mt-2"></div>
+                            <div className="w-2 h-2 bg-blue-600 rounded-full mt-2 flex-shrink-0"></div>
                           )}
                         </div>
                       )
@@ -714,10 +840,10 @@ export default function DashboardPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full mt-4 bg-transparent"
+                    className="w-full mt-4 bg-transparent text-sm"
                     onClick={handleViewAllNotifications}
                   >
-                    View All Notifications
+                    <span>View All Notifications</span>
                     {notificationCount > 0 && (
                       <span className="ml-2 bg-red-500 text-white text-xs rounded-full px-2 py-0.5">
                         {notificationCount}
@@ -730,12 +856,12 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Toast Notification */}
+        {/* Toast Notification - Responsive */}
         {toastMessage && (
-          <div className="fixed bottom-4 right-4 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg z-50">
+          <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-auto bg-green-600 text-white px-4 sm:px-6 py-3 rounded-lg shadow-lg z-50 max-w-sm sm:max-w-none mx-auto sm:mx-0">
             <div className="flex items-center">
-              <CheckCircle className="h-5 w-5 mr-2" />
-              {toastMessage}
+              <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 mr-2 flex-shrink-0" />
+              <span className="text-sm sm:text-base truncate">{toastMessage}</span>
             </div>
           </div>
         )}
