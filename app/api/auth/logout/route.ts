@@ -34,3 +34,35 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+// Support GET for manual token clearing (useful for troubleshooting)
+export async function GET() {
+  try {
+    const response = NextResponse.json({ 
+      success: true, 
+      message: 'Auth token cleared - please login again to get updated token structure' 
+    })
+    
+    // Clear authentication cookie
+    const cookieOptions = {
+      httpOnly: true,
+      secure: IS_PRODUCTION,
+      sameSite: 'lax' as const,
+      path: '/',
+      maxAge: 0,
+      ...(COOKIE_DOMAIN && { domain: COOKIE_DOMAIN })
+    };
+    
+    response.cookies.set('auth-token', '', cookieOptions);
+    
+    console.log(`Auth token manually cleared at ${new Date().toISOString()}`)
+    
+    return response
+  } catch (error) {
+    console.error('Token clear error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}

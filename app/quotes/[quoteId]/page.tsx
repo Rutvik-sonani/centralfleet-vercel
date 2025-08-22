@@ -26,7 +26,9 @@ import {
   Mail,
   Map,
   FileText,
+  AlertTriangle,
 } from "lucide-react"
+import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
 import QuoteDocuments from "@/components/quotes/quote-documents"
@@ -66,7 +68,7 @@ interface Quote {
     totalPrice: number
     validUntil: string
   }
-  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected"
+  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_expired"
   statusLabel: string
   requestDate: string
   responseDate?: string
@@ -75,6 +77,9 @@ interface Quote {
   rejectionReason?: string
   generatedOrderIds?: string[]
   specialInstructions?: string
+  expiresIn?: string
+  isUrgent?: boolean
+  isExpired?: boolean
 }
 
 // Sample data - in real app this would come from API
@@ -210,7 +215,17 @@ const sampleQuoteData: Record<string, Quote> = {
   },
 }
 
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string, isExpired?: boolean, isUrgent?: boolean) => {
+  // Override with expired styling if quote is expired
+  if (isExpired || status === "quote_expired") {
+    return "bg-red-100 text-red-800 border-red-200"
+  }
+  
+  // Show urgent styling if quote is urgent but not expired
+  if (isUrgent) {
+    return "bg-orange-100 text-orange-800 border-orange-200"
+  }
+  
   switch (status) {
     case "quote_requested":
       return "bg-orange-100 text-orange-800"
@@ -225,7 +240,11 @@ const getStatusColor = (status: string) => {
   }
 }
 
-const getCustomStatusLabel = (status: string, hasQuote: boolean) => {
+const getCustomStatusLabel = (status: string, hasQuote: boolean, isExpired?: boolean) => {
+  if (isExpired || status === "quote_expired") {
+    return "Expired"
+  }
+  
   if (status === "quote_requested" || (status === "quote_sent" && !hasQuote)) {
     return "Requested"
   }
@@ -255,6 +274,12 @@ export default function QuoteDetailsPage() {
   const [pdfProgress, setPdfProgress] = useState(0)
   const [showSuccessToast, setShowSuccessToast] = useState(false)
   const [showMap, setShowMap] = useState(false)
+  const [isClient, setIsClient] = useState(false)
+
+  // Prevent hydration mismatch by only calculating expiration on client
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   useEffect(() => {
     const fetchQuote = async () => {
@@ -635,7 +660,16 @@ export default function QuoteDetailsPage() {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
-                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>{getCustomStatusLabel(quote.status, !!quote.pricing)}</Badge>
+                {(() => {
+                  const expirationStatus = isClient && quote.pricing?.validUntil 
+                    ? getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
+                    : null
+                  return (
+                    <Badge className={`${getStatusColor(quote.status, isClient ? expirationStatus?.isExpired : false, isClient ? expirationStatus?.isUrgent : false)} text-sm px-3 py-1`}>
+                      {getCustomStatusLabel(quote.status, !!quote.pricing, isClient ? expirationStatus?.isExpired : false)}
+                    </Badge>
+                  )
+                })()}
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 {quote.vehicles.length === 1
@@ -952,6 +986,23 @@ export default function QuoteDetailsPage() {
                       <span className="text-sm text-gray-500">Valid Until:</span>
                       <span className="text-sm text-gray-900">{formatDateTime(quote.pricing.validUntil)}</span>
                     </div>
+                    {isClient && (() => {
+                      const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
+                      if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
+                        return (
+                          <div className="bg-gray-50 rounded p-2 mt-2">
+                            <div className={`flex items-center text-xs ${expirationStatus.isExpired ? 'text-red-600' : expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-600'}`}>
+                              <Clock className="h-3 w-3 mr-1" />
+                              <span className="font-medium">
+                                {expirationStatus.isExpired ? 'Expired' : expirationStatus.timeLeft}
+                              </span>
+                              {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
+                            </div>
+                          </div>
+                        )
+                      }
+                      return null
+                    })()}
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Per Vehicle:</span>
                       <span className="text-sm text-gray-900">${quote.pricing.pricePerVehicle.toLocaleString()}</span>

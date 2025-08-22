@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -18,7 +18,9 @@ import {
   Upload,
   ImageIcon,
   FileText,
+  AlertTriangle,
 } from "lucide-react"
+import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 
 interface Quote {
   id: string
@@ -52,7 +54,7 @@ interface Quote {
     totalPrice: number
     validUntil: string
   }
-  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected"
+  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_expired"
   statusLabel: string
   requestDate: string
   responseDate?: string
@@ -60,6 +62,9 @@ interface Quote {
   rejectedDate?: string
   rejectionReason?: string
   generatedOrderIds?: string[]
+  expiresIn?: string
+  isUrgent?: boolean
+  isExpired?: boolean
 }
 
 interface QuoteDetailsModalProps {
@@ -71,6 +76,12 @@ interface QuoteDetailsModalProps {
 const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModalProps) => {
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
+  const [isClient, setIsClient] = useState(false)
+
+  // Prevent hydration mismatch by only calculating expiration on client
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   if (!selectedQuote) return null
 
@@ -100,7 +111,17 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
     window.location.href = "/quote-request"
   }
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status: string, isExpired?: boolean, isUrgent?: boolean) => {
+    // Override with expired styling if quote is expired
+    if (isExpired || status === "quote_expired") {
+      return "bg-red-100 text-red-800 border-red-200"
+    }
+    
+    // Show urgent styling if quote is urgent but not expired
+    if (isUrgent) {
+      return "bg-orange-100 text-orange-800 border-orange-200"
+    }
+    
     switch (status) {
       case "quote_requested":
         return "bg-orange-100 text-orange-800"
@@ -114,6 +135,11 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
         return "bg-gray-100 text-gray-800"
     }
   }
+
+  // Get expiration status for consistent display - only on client to prevent hydration issues
+  const expirationStatus = isClient && selectedQuote.pricing?.validUntil 
+    ? getQuoteExpirationStatus(selectedQuote.pricing.validUntil, selectedQuote.status)
+    : null
 
   // Quote timeline data
   const timeline = [
@@ -166,8 +192,8 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
             <div>
               <div className="flex items-center gap-3 mb-1">
                 <DialogTitle className="text-lg font-semibold text-gray-900">{selectedQuote.id}</DialogTitle>
-                <Badge className={`text-xs px-2 py-1 ${getStatusColor(selectedQuote.status)}`}>
-                  {selectedQuote.statusLabel}
+                <Badge className={`text-xs px-2 py-1 ${getStatusColor(selectedQuote.status, isClient ? selectedQuote.isExpired : false, isClient ? selectedQuote.isUrgent : false)}`}>
+                  {isClient && expirationStatus?.isExpired ? 'Expired' : selectedQuote.statusLabel}
                 </Badge>
               </div>
               <p className="text-sm text-gray-600">
@@ -388,6 +414,17 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
                       <span className="text-gray-500">Valid Until:</span>
                       <span>{selectedQuote.pricing.validUntil}</span>
                     </div>
+                    {isClient && expirationStatus && expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized' && (
+                      <div className="bg-gray-50 rounded p-2 mt-2">
+                        <div className={`flex items-center text-xs ${expirationStatus.isExpired ? 'text-red-600' : expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-600'}`}>
+                          <Clock className="h-3 w-3 mr-1" />
+                          <span className="font-medium">
+                            {expirationStatus.isExpired ? 'Expired' : expirationStatus.timeLeft}
+                          </span>
+                          {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2">

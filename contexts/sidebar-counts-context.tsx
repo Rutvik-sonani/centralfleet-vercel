@@ -31,6 +31,7 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [isClient, setIsClient] = useState(false)
 
   const fetchCounts = async () => {
     try {
@@ -55,11 +56,13 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
         setLastUpdated(new Date())
         setError(null)
         
-        // Cache in localStorage with timestamp
-        localStorage.setItem('sidebar_counts', JSON.stringify({
-          counts: data.counts,
-          timestamp: Date.now()
-        }))
+        // Cache in localStorage with timestamp (client-side only)
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('sidebar_counts', JSON.stringify({
+            counts: data.counts,
+            timestamp: Date.now()
+          }))
+        }
       } else {
         throw new Error('Invalid response format')
       }
@@ -67,14 +70,16 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
       console.error('Error fetching sidebar counts:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch counts')
       
-      // Try to load from cache if available
-      const cached = localStorage.getItem('sidebar_counts')
-      if (cached) {
-        try {
-          const { counts: cachedCounts } = JSON.parse(cached)
-          setCounts(cachedCounts)
-        } catch {
-          // Ignore cache parse errors
+      // Try to load from cache if available (client-side only)
+      if (typeof window !== 'undefined') {
+        const cached = localStorage.getItem('sidebar_counts')
+        if (cached) {
+          try {
+            const { counts: cachedCounts } = JSON.parse(cached)
+            setCounts(cachedCounts)
+          } catch {
+            // Ignore cache parse errors
+          }
         }
       }
     } finally {
@@ -83,6 +88,8 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
   }
 
   const loadFromCache = () => {
+    if (typeof window === 'undefined') return false
+    
     try {
       const cached = localStorage.getItem('sidebar_counts')
       if (cached) {
@@ -103,7 +110,14 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
     return false
   }
 
+  // Prevent hydration mismatch
   useEffect(() => {
+    setIsClient(true)
+  }, [])
+
+  useEffect(() => {
+    if (!isClient) return
+    
     // Try to load from cache first
     if (!loadFromCache()) {
       // If no valid cache, fetch from API
@@ -116,7 +130,7 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
     }, 5 * 60 * 1000) // 5 minutes
 
     return () => clearInterval(interval)
-  }, [])
+  }, [isClient])
 
   const value: SidebarCountsContextType = {
     counts,

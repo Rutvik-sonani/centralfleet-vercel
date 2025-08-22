@@ -37,14 +37,22 @@ const mockUser: User = {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isClient, setIsClient] = useState(false)
+
+  // Prevent hydration mismatch
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   // Check for existing session on mount
   useEffect(() => {
+    if (!isClient) return
+    
     const checkAuth = async () => {
       try {
-        // Check localStorage for existing session
-        const storedUser = localStorage.getItem("central-fleet-user")
-        const storedToken = localStorage.getItem("central-fleet-token")
+        // Check localStorage for existing session (client-side only)
+        const storedUser = typeof window !== 'undefined' ? localStorage.getItem("central-fleet-user") : null
+        const storedToken = typeof window !== 'undefined' ? localStorage.getItem("central-fleet-token") : null
 
         if (storedUser && storedToken) {
           // Validate token (in real app, this would be an API call)
@@ -53,16 +61,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (error) {
         console.error("Auth check failed:", error)
-        // Clear invalid data
-        localStorage.removeItem("central-fleet-user")
-        localStorage.removeItem("central-fleet-token")
+        // Clear invalid data (client-side only)
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem("central-fleet-user")
+          localStorage.removeItem("central-fleet-token")
+        }
       } finally {
         setIsLoading(false)
       }
     }
 
     checkAuth()
-  }, [])
+  }, [isClient])
 
   const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
@@ -75,9 +85,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (email === "john.smith@dealership.com" && password === "password123") {
         const token = `mock-jwt-token-${Date.now()}`
 
-        // Store user and token
-        localStorage.setItem("central-fleet-user", JSON.stringify(mockUser))
-        localStorage.setItem("central-fleet-token", token)
+        // Store user and token (client-side only)
+        if (typeof window !== 'undefined') {
+          localStorage.setItem("central-fleet-user", JSON.stringify(mockUser))
+          localStorage.setItem("central-fleet-token", token)
+        }
 
         setUser(mockUser)
         return { success: true }
@@ -92,17 +104,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = () => {
-    localStorage.removeItem("central-fleet-user")
-    localStorage.removeItem("central-fleet-token")
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem("central-fleet-user")
+      localStorage.removeItem("central-fleet-token")
+      window.location.href = "/login"
+    }
     setUser(null)
-    window.location.href = "/login"
   }
 
   const updateUser = (userData: Partial<User>) => {
     if (user) {
       const updatedUser = { ...user, ...userData }
       setUser(updatedUser)
-      localStorage.setItem("central-fleet-user", JSON.stringify(updatedUser))
+      if (typeof window !== 'undefined') {
+        localStorage.setItem("central-fleet-user", JSON.stringify(updatedUser))
+      }
     }
   }
 

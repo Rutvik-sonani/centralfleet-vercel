@@ -95,7 +95,10 @@ import {
   Edit3,
   Loader2,
   Shield
+  AlertTriangle
 } from "lucide-react"
+
+import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 
 // Enhanced timeline utilities
 import {
@@ -366,6 +369,7 @@ export default function AdminQuoteDetailsPage() {
 
   // Inline editing state
   const [editingSection, setEditingSection] = useState<string | null>(null)
+  const [isClient, setIsClient] = useState(false)
   const [editingVehicleIndex, setEditingVehicleIndex] = useState<number>(0)
   const [validationErrors, setValidationErrors] = useState<{
     customerPrice?: string;
@@ -2677,7 +2681,22 @@ export default function AdminQuoteDetailsPage() {
     setItemsPerPage(isMobile ? 5 : 10)
   }, [isMobile])
 
-  const getStatusColor = (status: string) => {
+  // Prevent hydration mismatch by only calculating expiration on client
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
+
+  const getStatusColor = (status: string, isExpired?: boolean, isUrgent?: boolean) => {
+    // Override with expired styling if quote is expired
+    if (isExpired) {
+      return "bg-red-100 text-red-800 border-red-200"
+    }
+    
+    // Show urgent styling if quote is urgent but not expired
+    if (isUrgent) {
+      return "bg-orange-100 text-orange-800 border-orange-200"
+    }
+    
     switch (status) {
       case "new_request":
         return "bg-blue-100 text-blue-800"
@@ -2945,9 +2964,16 @@ export default function AdminQuoteDetailsPage() {
               {/* Header with API Status Indicator */}
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{quote.id}</h1>
-                <Badge className={`${getStatusColor(quote.status)} text-sm px-3 py-1`}>
-                  {quote.statusLabel}
-                </Badge>
+                {(() => {
+                  const expirationStatus = isClient && quote.pricing?.validUntil 
+                    ? getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
+                    : null
+                  return (
+                    <Badge className={`${getStatusColor(quote.status, isClient ? expirationStatus?.isExpired : false, isClient ? expirationStatus?.isUrgent : false)} text-sm px-3 py-1`}>
+                      {isClient && expirationStatus?.isExpired ? 'Expired' : quote.statusLabel}
+                    </Badge>
+                  )
+                })()}
                 {quote.priority && (
                   <Badge className={`${getPriorityColor(quote.priority)} text-xs px-2 py-1`}>
                     {quote.priority.toUpperCase()}
@@ -3868,6 +3894,24 @@ export default function AdminQuoteDetailsPage() {
                         ) : (
                           <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "--"}</p>
                         )}
+                        {/* Expiration status display */}
+                        {!editingSection?.includes("pricing") && isClient && quote.pricing?.validUntil && (() => {
+                          const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
+                          if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
+                            return (
+                              <div className="bg-gray-50 rounded p-2 mt-2">
+                                <div className={`flex items-center text-xs ${expirationStatus.isExpired ? 'text-red-600' : expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-600'}`}>
+                                  <Clock className="h-3 w-3 mr-1" />
+                                  <span className="font-medium">
+                                    {expirationStatus.isExpired ? 'Expired' : expirationStatus.timeLeft}
+                                  </span>
+                                  {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
+                                </div>
+                              </div>
+                            )
+                          }
+                          return null
+                        })()}
                       </div>
 
                       <div className="grid grid-cols-3 gap-4 text-sm">

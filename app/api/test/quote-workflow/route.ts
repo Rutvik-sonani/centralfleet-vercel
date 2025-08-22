@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
               responseMessage: notes || 'Test carrier response',
               status: 'RECEIVED',
               receivedAt: new Date(),
-              carrierQuoteId: `CQR-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.toString().padStart(3, '0')}`
+              carrierQuoteId: `CQ-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.slice(-6)}`
             }
           })
           
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
               responseMessage: `Test response ${i + 1}`,
               status: 'RECEIVED',
               receivedAt: new Date(),
-              carrierQuoteId: `CQR-TEST-${Date.now()}-${quote.id}-${carrier.id}`
+              carrierQuoteId: `CQ-TEST-${Date.now()}-${quote.id}-${carrier.id.slice(-6)}`
             }
           })
         } else {

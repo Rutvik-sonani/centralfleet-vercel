@@ -38,9 +38,17 @@ const mockUser: User = {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isClient, setIsClient] = useState(false)
+
+  // Prevent hydration mismatch by only accessing localStorage on client
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   // Check for existing session on mount
   useEffect(() => {
+    if (!isClient) return
+    
     const checkAuth = async () => {
       console.log('AuthContext: Starting auth check at:', new Date().toISOString())
       try {
@@ -85,9 +93,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           })
         }
 
-        // If server session failed, check localStorage for fallback
-        const storedUser = localStorage.getItem("central-fleet-user")
-        const storedToken = localStorage.getItem("central-fleet-token")
+        // If server session failed, check localStorage for fallback (client-side only)
+        const storedUser = typeof window !== 'undefined' ? localStorage.getItem("central-fleet-user") : null
+        const storedToken = typeof window !== 'undefined' ? localStorage.getItem("central-fleet-token") : null
 
         if (storedUser && storedToken) {
           console.log("AuthContext: Using stored user data as fallback")
@@ -97,8 +105,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             console.log('AuthContext: Fallback authentication successful for:', userData.email)
           } catch (parseError) {
             console.error('AuthContext: Failed to parse stored user data:', parseError)
-            localStorage.removeItem("central-fleet-user")
-            localStorage.removeItem("central-fleet-token")
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem("central-fleet-user")
+              localStorage.removeItem("central-fleet-token")
+            }
             setUser(null)
           }
         } else {
@@ -111,9 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           stack: error instanceof Error ? error.stack : undefined,
           timestamp: new Date().toISOString()
         })
-        // Clear invalid data
-        localStorage.removeItem("central-fleet-user")
-        localStorage.removeItem("central-fleet-token")
+        // Clear invalid data (client-side only)
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem("central-fleet-user")
+          localStorage.removeItem("central-fleet-token")
+        }
         setUser(null)
       } finally {
         console.log('AuthContext: Auth check complete at:', new Date().toISOString())
@@ -122,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     checkAuth()
-  }, [])
+  }, [isClient])
 
   const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
@@ -148,10 +160,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           timestamp: new Date().toISOString(),
           hasToken: !!data.token
         })
-        // Store user and token
-        localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
-        if (data.token) {
-          localStorage.setItem("central-fleet-token", data.token)
+        // Store user and token (client-side only)
+        if (typeof window !== 'undefined') {
+          localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+          if (data.token) {
+            localStorage.setItem("central-fleet-token", data.token)
+          }
         }
 
         setUser(data.user)
@@ -179,8 +193,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     console.log('AuthContext: Logging out user')
-    localStorage.removeItem("central-fleet-user")
-    localStorage.removeItem("central-fleet-token")
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem("central-fleet-user")
+      localStorage.removeItem("central-fleet-token")
+    }
     setUser(null)
     // Don't redirect here - let the component handle it
   }
@@ -189,7 +205,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (user) {
       const updatedUser = { ...user, ...userData }
       setUser(updatedUser)
-      localStorage.setItem("central-fleet-user", JSON.stringify(updatedUser))
+      if (typeof window !== 'undefined') {
+        localStorage.setItem("central-fleet-user", JSON.stringify(updatedUser))
+      }
     }
   }
 
@@ -206,7 +224,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const data = await response.json()
         if (data.success && data.user) {
           setUser(data.user)
-          localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+          if (typeof window !== 'undefined') {
+            localStorage.setItem("central-fleet-user", JSON.stringify(data.user))
+          }
         }
       }
     } catch (error) {
