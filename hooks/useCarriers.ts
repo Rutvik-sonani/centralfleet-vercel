@@ -417,6 +417,12 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
     return () => clearTimeout(timeoutId)
   }, [initialFilters.limit, initialFilters.offset, initialFilters.preferred, initialFilters.verified, initialFilters.search, initialFilters.sort_by, initialFilters.sort_order])
 
+  // Method to set carriers and update total count
+  const setCarriersWithTotal = useCallback((newCarriers: Carrier[], newTotal?: number) => {
+    setCarriers(newCarriers)
+    setTotal(newTotal !== undefined ? newTotal : newCarriers.length)
+  }, [])
+
   return {
     // State
     carriers,
@@ -432,7 +438,8 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
     searchCarriers,
     sortCarriers,
     refresh,
-    setCarriers // Expose setCarriers for optimized local updates
+    setCarriers, // Expose setCarriers for optimized local updates
+    setCarriersWithTotal // New method to set carriers and total together
   }
 }
 

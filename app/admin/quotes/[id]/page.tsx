@@ -325,6 +325,8 @@ export default function AdminQuoteDetailsPage() {
   const isMobile = useIsMobile()
   const { user } = useAuth()
   const [recommendationStats, setRecommendationStats] = useState(false)
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false)
+  const [recommendedCarrierIds, setRecommendedCarrierIds] = useState<Set<string>>(new Set())
 
   // Enhanced state management
   const [quote, setQuote] = useState<Quote | null>(null)
@@ -923,9 +925,17 @@ export default function AdminQuoteDetailsPage() {
   const [localSortBy, setLocalSortBy] = useState('performance_score')
   const [localSortOrder, setLocalSortOrder] = useState<'asc' | 'desc'>('desc')
   
+  // Add isRecommended property to carriers based on stored IDs
+  const carriersWithRecommendedFlag = useMemo(() => {
+    return carriersHook.carriers.map(carrier => ({
+      ...carrier,
+      isRecommended: recommendedCarrierIds.has(carrier.id)
+    }))
+  }, [carriersHook.carriers, recommendedCarrierIds])
+
   const filteredAndSortedCarriers = useMemo(() => {
-    return sortCarriersLocally(carriersHook.carriers, localSortBy, localSortOrder)
-  }, [carriersHook.carriers, localSortBy, localSortOrder, sortCarriersLocally])
+    return sortCarriersLocally(carriersWithRecommendedFlag, localSortBy, localSortOrder)
+  }, [carriersWithRecommendedFlag, localSortBy, localSortOrder, sortCarriersLocally])
 
   // Handle search with debouncing via the carriers hook
   const handleCarrierSearch = useCallback((searchTerm: string) => {
@@ -940,6 +950,58 @@ export default function AdminQuoteDetailsPage() {
         : [...prev, carrierId]
     )
   }
+
+  // Handle carrier recommendations toggle
+  const handleToggleRecommendations = useCallback(async () => {
+    if (!quote) return;
+
+    const newRecommendationStats = !recommendationStats;
+    setRecommendationStats(newRecommendationStats);
+
+    if (newRecommendationStats) {
+      // Load recommendations
+      setLoadingRecommendations(true);
+      try {
+        const response = await fetch(
+          `/api/carrier-recommendations?pickup_city=${encodeURIComponent(quote.route.pickup.city)}&pickup_province=${encodeURIComponent(quote.route.pickup.state)}&dropoff_city=${encodeURIComponent(quote.route.delivery.city)}&dropoff_province=${encodeURIComponent(quote.route.delivery.state)}`
+        );
+        
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        if (data.success && data.data.carriers) {
+          const recommendedCarriers = data.data.carriers.map((c: any) => ({...c, isRecommended: true}));
+          const recommendedIds = new Set(recommendedCarriers.map(c => c.id));
+          setRecommendedCarrierIds(recommendedIds);
+          carriersHook.setCarriersWithTotal(recommendedCarriers, recommendedCarriers.length);
+          setCarrierCurrentPage(1);
+          toast({
+            title: "Recommendations Loaded",
+            description: `Found ${recommendedCarriers.length} recommended carriers for this route.`,
+          });
+        } else {
+          throw new Error(data.message || 'Failed to load recommendations');
+        }
+      } catch (error) {
+        console.error('Error loading recommendations:', error);
+        setRecommendationStats(false); // Reset state on error
+        toast({
+          title: "Error Loading Recommendations",
+          description: error instanceof Error ? error.message : "Failed to load carrier recommendations",
+          variant: "destructive",
+        });
+      } finally {
+        setLoadingRecommendations(false);
+      }
+    } else {
+      // Show all carriers again (but keep recommended IDs for persistent tagging)
+      carriersHook.refresh();
+      setCarrierCurrentPage(1);
+    }
+  }, [quote, recommendationStats, carriersHook, toast]);
 
   const handleSendFollowUp = () => {
     // Implementation for sending follow-up emails
@@ -4029,9 +4091,9 @@ export default function AdminQuoteDetailsPage() {
                           variant={carrierFilters.preferred ? "default" : "outline"}
                           size="sm"
                           onClick={() => {
-                            
                             const newPreferred = !carrierFilters.preferred
                             setRecommendationStats(false);
+                            setRecommendedCarrierIds(new Set()); // Clear recommendations when switching to other filters
                             setCarrierFilters(prev => ({ ...prev, preferred: newPreferred }))
                             setCarrierCurrentPage(1)
                             if (newPreferred) {
@@ -4070,18 +4132,15 @@ export default function AdminQuoteDetailsPage() {
                         <Button
                           variant={recommendationStats ? "default" : "outline"}
                           size="sm"
-                          onClick={async () => {
-                            if (!quote) return;
-                            setRecommendationStats(prev => !prev)
-                            const response = await fetch(`/api/carrier-recommendations?pickup_city=${quote.route.pickup.city}&pickup_province=${quote.route.pickup.state}&dropoff_city=${quote.route.delivery.city}&dropoff_province=${quote.route.delivery.state}`)
-                            const data = await response.json()
-                            if (data.success && data.data.carriers) {
-                              carriersHook.setCarriers(data.data.carriers.map((c: any) => ({...c, isRecommended: true})))
-                            }
-                          }}
+                          onClick={handleToggleRecommendations}
+                          disabled={loadingRecommendations}
                         >
-                          <Star className="h-4 w-4 mr-2" />
-                          Recommendations
+                          {loadingRecommendations ? (
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <Star className="h-4 w-4 mr-2" />
+                          )}
+                          {recommendationStats ? "Show All" : "Recommendations"}
                         </Button>
                       </div>
                     </div>
