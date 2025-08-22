@@ -69,6 +69,8 @@ interface Order {
   actual_delivery_date?: string
   created_at: string
   updated_at: string
+  customerPrice?: number
+  carrierCost?: number
   customer?: {
     id: number
     first_name: string
@@ -133,6 +135,11 @@ const getMarginColor = (margin: number) => {
   if (margin >= 20) return "text-blue-600"
   if (margin >= 15) return "text-orange-600"
   return "text-red-600"
+}
+
+const calculateMargin = (customerPrice?: number, carrierCost?: number): number => {
+  if (!customerPrice || !carrierCost || customerPrice === 0) return 0
+  return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
 }
 
 const getStatusIcon = (status: string) => {
@@ -675,7 +682,10 @@ function AdminOrdersContent() {
                         Carrier
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Amount
+                        Revenue
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Margin
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Status
@@ -797,8 +807,23 @@ function AdminOrdersContent() {
                               className="block"
                             >
                               <p className="text-sm font-medium text-gray-900 leading-tight">
-                                {formatCurrency(order.customerPrice) || "N/A"}
+                                {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}
                               </p>
+                            </Link>
+                          </td>
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/orders/${order.id}`}
+                              className="block"
+                            >
+                              {(() => {
+                                const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                                return (
+                                  <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
+                                    {margin}%
+                                  </span>
+                                )
+                              })()}
                             </Link>
                           </td>
                           <td className="py-3 px-6">
@@ -914,7 +939,17 @@ function AdminOrdersContent() {
                                <p className="text-xs text-gray-700">
                                  {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
                                </p>
-                               <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice) || "N/A"}</p>
+                               <div className="flex items-center gap-2">
+                                 <p className="text-xs text-gray-500">Revenue: {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}</p>
+                                 {(() => {
+                                   const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                                   return margin > 0 ? (
+                                     <span className={`text-xs font-medium ${getMarginColor(margin)}`}>
+                                       {margin}%
+                                     </span>
+                                   ) : null
+                                 })()}
+                               </div>
                              </div>
                            </div>
 
