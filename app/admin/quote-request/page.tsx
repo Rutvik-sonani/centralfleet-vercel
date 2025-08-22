@@ -38,8 +38,20 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import GoogleMapsAutocompleteWithSaved from "@/components/ui/google-maps-autocomplete-with-saved"
+import UserSearchDropdown from "@/components/ui/user-search-dropdown"
 
 // Types
+interface User {
+  id: number
+  email: string
+  name: string
+  phone: string
+  company_name: string
+  role: string
+  quotes_count: number
+  orders_count: number
+}
+
 interface Vehicle {
   id: string
   vin?: string
@@ -175,6 +187,9 @@ const initialStandardFormData: StandardFormData = {
 export default function QuoteRequestPage() {
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
+  
+  // User selection state
+  const [selectedUser, setSelectedUser] = useState<User | null>(null)
   
   // Main state
   const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
@@ -622,7 +637,12 @@ export default function QuoteRequestPage() {
   const handleStandardSubmit = async () => {
     if (!validateStep(4)) return
     if (!user?.id) {
-      setErrors({ submit: 'User not logged in. Please log in to create a quote.' });
+      setErrors({ submit: 'Admin not logged in. Please log in to create a quote.' });
+      return;
+    }
+    
+    if (!selectedUser) {
+      setErrors({ submit: 'Please select a user to create the quote for.' });
       return;
     }
 
@@ -671,9 +691,24 @@ export default function QuoteRequestPage() {
       }
 
       // Debug: Log the data being sent
-      console.log('Creating quote with data:', quoteData)
+      console.log('Creating admin quote with data:', quoteData)
       
-      const result = await createQuote({ ...quoteData, user_id: parseInt(user.id) })
+      // Use admin API endpoint with selected user ID
+      const response = await fetch('/api/admin/quotes/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ...quoteData, selected_user_id: selectedUser.id })
+      })
+      
+      const data = await response.json()
+      
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to create quote')
+      }
+      
+      const result = data.quote
       
       if (result) {
         // Upload release form files if any
@@ -984,13 +1019,13 @@ export default function QuoteRequestPage() {
               </div>
               <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Quote Request Submitted!</h2>
               <p className="text-sm md:text-base text-gray-600 mb-3 md:mb-4">
-                Your quote request has been successfully submitted with ID: <strong className="break-all">{quoteRequestId}</strong>
+                Quote request has been successfully created for <strong>{selectedUser?.name || selectedUser?.email}</strong> with ID: <strong className="break-all">{quoteRequestId}</strong>
               </p>
               <p className="text-xs md:text-sm text-gray-500 mb-4 md:mb-6">
-                We'll send quotes to your email within 2 hours. You'll be redirected to your orders page shortly.
+                The user will receive quote notifications via email. You'll be redirected to the admin quotes page shortly.
               </p>
-              <Button onClick={() => (window.location.href = "/quotes")} className="btn-primary text-xs md:text-sm">
-              View My Quotes
+              <Button onClick={() => (window.location.href = "/admin/quotes")} className="btn-primary text-xs md:text-sm">
+              View Admin Quotes
               </Button>
             </CardContent>
           </Card>
@@ -1004,8 +1039,8 @@ export default function QuoteRequestPage() {
       <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
         {/* Header */}
         <div className="text-center px-4">
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Request Transport Quotes</h1>
-          <p className="text-sm md:text-base text-gray-600 mt-2">Choose your preferred method to request vehicle transport quotes</p>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Create User Quote Request</h1>
+          <p className="text-sm md:text-base text-gray-600 mt-2">Create transport quotes on behalf of users</p>
         </div>
 
         {/* Tab Selector */}
@@ -1036,6 +1071,43 @@ export default function QuoteRequestPage() {
                   <span className="sm:hidden">Bulk</span>
                 </div>
               </button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* User Selection for Admin */}
+        <Card className="card">
+          <CardContent className="p-4 md:p-6">
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select User</h3>
+                <p className="text-sm text-gray-600 mb-4">Choose the user you want to create a quote for</p>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="md:col-span-2">
+                  <UserSearchDropdown
+                    onUserSelect={setSelectedUser}
+                    selectedUser={selectedUser}
+                    placeholder="Search and select user..."
+                    error={errors.submit?.includes('select a user') ? 'Please select a user' : undefined}
+                  />
+                </div>
+                
+                {selectedUser && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                    <div className="flex items-center space-x-2 mb-2">
+                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <p className="text-sm font-medium text-green-900">Selected User</p>
+                    </div>
+                    <p className="text-sm text-green-800 font-medium">{selectedUser.name || selectedUser.email}</p>
+                    {selectedUser.company_name && (
+                      <p className="text-xs text-green-700">{selectedUser.company_name}</p>
+                    )}
+                    <p className="text-xs text-green-600">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                  </div>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
