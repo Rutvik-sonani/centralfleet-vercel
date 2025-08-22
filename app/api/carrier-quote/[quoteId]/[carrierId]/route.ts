@@ -240,8 +240,8 @@ export async function POST(
         responseMessage: notes || null,
         status: 'RECEIVED',
         receivedAt: new Date(),
-        // Generate a unique carrier quote ID
-        carrierQuoteId: `CQR-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.toString().padStart(3, '0')}`
+        // Generate a unique carrier quote ID (limited to 50 chars)
+        carrierQuoteId: `CQ-${new Date().toISOString().split('T')[0].replace(/-/g, '')}-${quote.id.toString().padStart(4, '0')}-${carrier.id.slice(-6)}`
       }
     })
 
