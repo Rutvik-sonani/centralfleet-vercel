@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import DashboardLayout from "@/components/layout/admin-layout";
 import { useAdminQuotes, useQuoteStats, AdminQuote } from "@/lib/api/admin-quotes"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { getQuoteExpirationStatus, formatExpirationDate } from "@/lib/utils/quote-expiration"
 import {
   Search,
   Filter,
@@ -39,6 +40,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  AlertTriangle,
 } from "lucide-react"
 
 
@@ -165,7 +167,17 @@ function AdminQuotesContent() {
     clearApiFilters()
   }
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status: string, expirationStatus?: any) => {
+    // Override with expired styling if quote is expired
+    if (expirationStatus?.isExpired) {
+      return "bg-red-100 text-red-800 border-red-200"
+    }
+    
+    // Show urgent styling if quote is urgent but not expired
+    if (expirationStatus?.isUrgent) {
+      return "bg-orange-100 text-orange-800 border-orange-200"
+    }
+    
     switch (status) {
       case "requested":
         return "bg-amber-100 text-amber-800 border-amber-200"
@@ -744,9 +756,28 @@ function AdminQuotesContent() {
                           >
                             <div className="text-sm text-gray-900 leading-tight">
                               {quote.pricing ? (
-                                <p className="text-sm font-medium text-gray-900 leading-tight">
-                                  ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
-                                </p>
+                                <>
+                                  <p className="text-sm font-medium text-gray-900 leading-tight">
+                                    ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
+                                  </p>
+                                  {(() => {
+                                    const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
+                                    // Don't show expiration for final statuses or when no expiry is set or quote is finalized
+                                    if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
+                                      return (
+                                        <p className={`text-xs leading-tight flex items-center ${
+                                          expirationStatus.isExpired ? 'text-red-600' : 
+                                          expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                        }`}>
+                                          <Clock className="h-3 w-3 mr-1" />
+                                          {expirationStatus.timeLeft}
+                                          {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
+                                        </p>
+                                      )
+                                    }
+                                    return null
+                                  })()}
+                                </>
                               ) : (
                                 <span className="text-gray-400 italic">Pending</span>
                               )}
@@ -758,11 +789,17 @@ function AdminQuotesContent() {
                             href={`/admin/quotes/${quote.quote_id || quote.id}`}
                             className="block"
                           >
-                            <Badge
-                              className={`status-badge ${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
-                            >
-                              {quote.status_label || quote.status}
-                            </Badge>
+                            {(() => {
+                              const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
+                              const statusLabel = expirationStatus.isExpired ? 'EXPIRED' : (quote.status_label || quote.status)
+                              return (
+                                <Badge
+                                  className={`status-badge ${getStatusColor(quote.status, expirationStatus)} text-xs px-2 py-1 whitespace-nowrap`}
+                                >
+                                  {statusLabel}
+                                </Badge>
+                              )
+                            })()}
                           </Link>
                         </td>
                         <td className="py-3 px-6">
@@ -814,9 +851,15 @@ function AdminQuotesContent() {
                                 {quote.quote_id || quote.id}
                               </Link>
                             </div>
-                                                         <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(quote.status)} text-xs px-2 py-1`}>
-                               {quote.status_label || quote.status}
-                             </div>
+                                                         {(() => {
+                               const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
+                               const statusLabel = expirationStatus.isExpired ? 'EXPIRED' : (quote.status_label || quote.status)
+                               return (
+                                 <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(quote.status, expirationStatus)} text-xs px-2 py-1`}>
+                                   {statusLabel}
+                                 </div>
+                               )
+                             })()}
                           </div>
 
                           {/* Customer info */}
@@ -878,6 +921,23 @@ function AdminQuotesContent() {
                                  {quote.assigned_va ? `VA: ${quote.assigned_va}` : "No VA assigned"}
                                </p>
                                <p className="text-xs text-gray-500">Amount: ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString() || "Pending"}</p>
+                               {(() => {
+                                 const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
+                                 // Don't show expiration for final statuses or when no expiry is set or quote is finalized
+                                 if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
+                                   return (
+                                     <p className={`text-xs flex items-center ${
+                                       expirationStatus.isExpired ? 'text-red-600' : 
+                                       expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                     }`}>
+                                       <Clock className="h-3 w-3 mr-1" />
+                                       Expires: {expirationStatus.timeLeft}
+                                       {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
+                                     </p>
+                                   )
+                                 }
+                                 return null
+                               })()}
                             </div>
                           </div>
 
