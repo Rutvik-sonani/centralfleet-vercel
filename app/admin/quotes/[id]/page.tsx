@@ -93,6 +93,7 @@ import {
   CheckCircle2,
   ArrowRight,
   Edit3,
+  Loader2,
   Shield
 } from "lucide-react"
 
@@ -687,6 +688,7 @@ export default function AdminQuoteDetailsPage() {
   // Quote comparison and selection states
   const [selectedQuote, setSelectedQuote] = useState<string | null>(null)
   const [selectedReceivedQuote, setSelectedReceivedQuote] = useState<string | null>(null)
+  const [processingReceivedQuoteId, setProcessingReceivedQuoteId] = useState<string | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
 
@@ -1474,6 +1476,11 @@ export default function AdminQuoteDetailsPage() {
       return
     }
 
+    if (processingReceivedQuoteId) {
+      return
+    }
+    setProcessingReceivedQuoteId(carrierQuoteId)
+
     try {
       if (selectedReceivedQuote === carrierQuoteId) {
         // Cancel/deselect the current quote
@@ -1504,6 +1511,8 @@ export default function AdminQuoteDetailsPage() {
         description: `Failed to ${selectedReceivedQuote === carrierQuoteId ? 'deselect' : 'select'} quote: ${error instanceof Error ? error.message : 'Unknown error'}`,
         variant: "destructive"
       })
+    } finally {
+      setProcessingReceivedQuoteId(null)
     }
   }
 
@@ -4777,9 +4786,16 @@ export default function AdminQuoteDetailsPage() {
                                     ? 'hover:bg-white-700 border-gray-300' 
                                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                                   }`}
+                                  disabled={processingReceivedQuoteId === quote.id}
                                   onClick={() => handleSelectReceivedQuote(quote.id)}
                                 >
-                                  {isSelected ? (
+                                  {processingReceivedQuoteId === quote.id ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      {/* {isSelected ? 'Cancelling...' : 'Selecting...'} */}
+                                      {isSelected ? 'Updating...' : 'Updating...'}
+                                    </>
+                                  ) : isSelected ? (
                                     <>
                                       <X className="w-4 h-4 mr-2" />
                                       Cancel
