@@ -25,60 +25,155 @@ export async function middleware(request: NextRequest) {
     response.headers.set('X-XSS-Protection', '1; mode=block');
   }
   
-  // Check if the route is an admin route
-  if (pathname.startsWith('/admin')) {
-    // Get the auth token from cookies
-    const authToken = request.cookies.get('auth-token');
-
-    console.log("authToken:  ================>", authToken)
-    
-    // If no authentication token, redirect to login
-    if (!authToken || !authToken.value) {
-      console.log(`Middleware: No auth token found for ${pathname} at ${timestamp}, redirecting to login`);
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
-    
-    // Validate JWT token using Edge Runtime compatible jose library
-    try {
-      console.log(authToken, "xxxxxxxxxxxxxxxxxxxxxxxxxx");
-
-      // Convert JWT_SECRET to Uint8Array for jose
-      const secret = new TextEncoder().encode(JWT_SECRET);
-      
-      // Verify the JWT token
-      const { payload } = await jwtVerify(authToken.value, secret);
-      console.log("decoded =====>", payload);
-      
-      if (!payload.userId) {
-        console.warn(`Middleware: Invalid token structure for ${pathname} at ${timestamp}`);
-        return NextResponse.redirect(new URL('/login', request.url));
-      }
-      
-      console.log(`Middleware: Valid authentication for admin route ${pathname} at ${timestamp}`);
-      return response;
-    } catch (error) {
-      console.error(`Middleware: Token validation failed for ${pathname}:`, {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        timestamp
-      });
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
+  // Routes that don't require authentication
+  const publicRoutes = ['/login', '/register', '/'];
+  const isPublicRoute = publicRoutes.includes(pathname);
+  
+  // Routes that require authentication
+  const protectedRoutes = ['/dashboard', '/quotes', '/orders', '/profile', '/invoices', '/quote-request'];
+  const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
+  
+  // Admin routes
+  const isAdminRoute = pathname.startsWith('/admin');
+  
+  // API admin routes
+  const isAdminAPIRoute = pathname.startsWith('/api/admin');
+  
+  // API protected routes (customer API routes)
+  const isProtectedAPIRoute = pathname.startsWith('/api/') && !pathname.startsWith('/api/auth') && !isAdminAPIRoute;
+  
+  // Skip authentication for public routes
+  if (isPublicRoute && !isAdminRoute) {
+    return response;
   }
   
-  // For non-admin routes, continue with security headers
-  return response;
+  // Get the auth token from cookies
+  const authToken = request.cookies.get('auth-token');
+  
+  // If no authentication token and route requires auth, redirect to login
+  if (!authToken || !authToken.value) {
+    if (isAdminRoute || isProtectedRoute || isAdminAPIRoute || isProtectedAPIRoute) {
+      console.log(`Middleware: No auth token found for ${pathname} at ${timestamp}, redirecting to login`);
+      
+      // For API routes, return JSON error instead of redirect
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'Authentication required' },
+          { status: 401 }
+        );
+      }
+      
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
+    return response;
+  }
+  
+  // Validate JWT token and check roles
+  try {
+    // Convert JWT_SECRET to Uint8Array for jose
+    const secret = new TextEncoder().encode(JWT_SECRET);
+    
+    // Verify the JWT token
+    const { payload } = await jwtVerify(authToken.value, secret);
+    console.log("decoded =====>", payload);
+    
+    if (!payload.userId) {
+      console.warn(`Middleware: Invalid token structure for ${pathname} at ${timestamp}`);
+      
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'Invalid token structure' },
+          { status: 401 }
+        );
+      }
+      
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
+    
+    // Handle legacy tokens without role field - force re-authentication
+    if (!payload.role) {
+      console.warn(`Middleware: Legacy token without role detected for ${pathname} at ${timestamp}, clearing cookie and forcing re-login`);
+      
+      if (pathname.startsWith('/api/')) {
+        const response = NextResponse.json(
+          { error: 'Token update required - please login again' },
+          { status: 401 }
+        );
+        response.cookies.delete('auth-token');
+        return response;
+      }
+      
+      const response = NextResponse.redirect(new URL('/login', request.url));
+      response.cookies.delete('auth-token');
+      return response;
+    }
+    
+    const userRole = payload.role as string;
+    
+    // Check admin routes - require ADMIN role
+    if (isAdminRoute || isAdminAPIRoute) {
+      if (userRole !== 'ADMIN') {
+        console.warn(`Middleware: Access denied for ${pathname}. User role: ${userRole}, required: ADMIN at ${timestamp}`);
+        
+        if (pathname.startsWith('/api/')) {
+          return NextResponse.json(
+            { error: 'Admin access required' },
+            { status: 403 }
+          );
+        }
+        
+        // Redirect non-admin users trying to access admin routes to their dashboard
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+    }
+    
+    // Check customer routes - prevent ADMIN from accessing customer routes
+    if (isProtectedRoute && userRole === 'ADMIN') {
+      console.warn(`Middleware: Admin user trying to access customer route ${pathname} at ${timestamp}, redirecting to admin dashboard`);
+      return NextResponse.redirect(new URL('/admin/', request.url));
+    }
+    
+    // Check customer API routes - allow both CUSTOMER and ADMIN for now (ADMIN might need to impersonate)
+    if (isProtectedAPIRoute) {
+      if (!['CUSTOMER', 'ADMIN'].includes(userRole)) {
+        console.warn(`Middleware: Invalid role for API route ${pathname}. User role: ${userRole} at ${timestamp}`);
+        return NextResponse.json(
+          { error: 'Access denied' },
+          { status: 403 }
+        );
+      }
+    }
+    
+    console.log(`Middleware: Valid authentication and authorization for ${pathname}. User role: ${userRole} at ${timestamp}`);
+    return response;
+    
+  } catch (error) {
+    console.error(`Middleware: Token validation failed for ${pathname}:`, {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      timestamp
+    });
+    
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json(
+        { error: 'Authentication error' },
+        { status: 401 }
+      );
+    }
+    
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
 }
 
 export const config = {
   matcher: [
     /*
      * Match all request paths except for the ones starting with:
-     * - api (API routes)
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - public files (images, etc.)
+     * Note: We now include API routes for authentication and authorization
      */
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

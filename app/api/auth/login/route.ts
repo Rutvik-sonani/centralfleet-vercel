@@ -42,7 +42,11 @@ export async function POST(request: NextRequest) {
 
     // Generate JWT token using jose library
     const secret = new TextEncoder().encode(JWT_SECRET);
-    const token = await new SignJWT({ userId: user.id })
+    const token = await new SignJWT({ 
+      userId: user.id,
+      role: user.role,
+      email: user.email
+    })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
       .setExpirationTime('7d')
