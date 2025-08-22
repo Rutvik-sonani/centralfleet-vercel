@@ -775,9 +775,9 @@ function AdminQuotesContent() {
                               <Eye className="h-3 w-3 mr-1" />
                               View
                             </Link>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                            {/* <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                               <MoreHorizontal className="h-4 w-4" />
-                            </Button>
+                            </Button> */}
                           </div>
                         </td>
                       </tr>
@@ -895,9 +895,9 @@ function AdminQuotesContent() {
                                  <Eye className="h-3 w-3 mr-1" />
                                  View
                                </Link>
-                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                               {/* <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
                                  <MoreHorizontal className="h-3 w-3" />
-                               </Button>
+                               </Button> */}
                              </div>
                           </div>
                         </div>
