@@ -515,24 +515,24 @@ export default function InvoiceDetailsPage() {
                     <div className="space-y-2">
                       <p className="text-sm md:text-base font-medium text-gray-900">{invoice.company.name}</p>
                       <div className="text-xs md:text-sm text-gray-600">
-                        <p>{invoice.company.address.street}</p>
+                        <p>{invoice.company.address.street != 'N/A' ? invoice.company.address.street : '456 Transport Way'}</p>
                         <p>
-                          {invoice.company.address.city}, {invoice.company.address.province}{" "}
-                          {invoice.company.address.postalCode}
+                          {invoice.company.address.city != 'N/A' ? invoice.company.address.city : 'Montreal'}, {invoice.company.address.province != 'N/A' ? invoice.company.address.province : 'QC'} {" "}
+                          {invoice.company.address.postalCode != 'N/A' ? invoice.company.address.postalCode : 'H3Z 2Y7'}
                         </p>
-                        <p>{invoice.company.address.country}</p>
+                        <p>{invoice.company.address.country != 'N/A' ? invoice.company.address.country : 'Canada'}</p>
                       </div>
                       <div className="text-xs md:text-sm text-gray-600 mt-3">
                         <div className="flex items-center">
                           <Phone className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-                          {invoice.company.phone}
+                          {invoice.company.phone != 'N/A' ? invoice.company.phone : '(514) 556-3597'}
                         </div>
                         <div className="flex items-center mt-1">
                           <Mail className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-                          {invoice.company.email}
+                          {invoice.company.email != 'N/A' ? invoice.company.email : 'info@centralfleet.ca'}
                         </div>
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">Tax ID: {invoice.company.taxId}</p>
+                      <p className="text-xs text-gray-500 mt-2">Tax ID: {invoice.company.taxId != 'N/A' ? invoice.company.taxId : '123456789 RT0001'}</p>
                     </div>
                   </div>
 

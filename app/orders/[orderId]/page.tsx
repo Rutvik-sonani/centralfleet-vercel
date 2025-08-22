@@ -535,7 +535,7 @@ export default function OrderDetailsPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Amount:</span>
-                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.quote?.totalPrice) || "Quote pending"}</span>
+                    <span className="text-lg font-bold text-gray-900">{formatCurrency(order.customerPrice) || "Quote pending"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Status:</span>

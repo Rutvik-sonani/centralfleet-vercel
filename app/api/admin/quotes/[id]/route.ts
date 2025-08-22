@@ -230,7 +230,7 @@ export async function PATCH(
           try {
             await prisma.quote.update({
               where: { id: numericId },
-              data: { adminNotes: processedAdminNotes }
+              data: { internalNotes: processedAdminNotes }
             })
           } catch (notesError) {
             console.warn('Failed to update admin notes:', notesError)

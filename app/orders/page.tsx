@@ -614,7 +614,7 @@ function OrdersContent() {
                               className="block"
                             >
                               <p className="text-sm font-medium text-gray-900 leading-tight">
-                                {formatCurrency(order.quote?.totalPrice)}
+                                {formatCurrency(order.customerPrice)}
                               </p>
                             </Link>
                           </td>

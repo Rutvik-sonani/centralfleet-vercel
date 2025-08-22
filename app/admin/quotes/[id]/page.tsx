@@ -1038,7 +1038,7 @@ export default function AdminQuoteDetailsPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          status: 'sent_to_customer'
+          status: 'sent'
         }),
       })
 
@@ -3913,7 +3913,7 @@ export default function AdminQuoteDetailsPage() {
                             className="inline-flex items-center justify-center w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
                           >
                             <Truck className="h-4 w-4 mr-2" />
-                            {quote.vehicles.length > 1 ? "View Orders" : `View Order ${quote.orderId}`}
+                            {quote.vehicles.length > 1 ? "View Orders" : `View Order`}
                           </Link>
                         </div>
                       )}
@@ -4285,7 +4285,7 @@ export default function AdminQuoteDetailsPage() {
                                     return responseTime
                                   }
 
-                                  if(responseTime.includes('hrs')) {
+                                  if(typeof responseTime === 'string' && responseTime.includes('hrs')) {
                                     responseTime = Number(responseTime.replace('hrs', '')) * 60 || 'N/A'
                                   }
                                   

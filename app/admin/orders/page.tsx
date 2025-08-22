@@ -797,7 +797,7 @@ function AdminOrdersContent() {
                               className="block"
                             >
                               <p className="text-sm font-medium text-gray-900 leading-tight">
-                                {formatCurrency(order.quote?.totalPrice) || "N/A"}
+                                {formatCurrency(order.customerPrice) || "N/A"}
                               </p>
                             </Link>
                           </td>

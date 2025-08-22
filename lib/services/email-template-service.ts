@@ -199,9 +199,6 @@ Central Fleet Team`
         <p>Thank you,<br>
         <strong>Central Fleet Team</strong></p>
         
-        <p style="font-size: 12px; color: #666; margin-top: 30px;">
-          <em>(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)</em>
-        </p>
       </div>
     `,
     textBody: `Hello [CUSTOMER_NAME],
@@ -212,9 +209,7 @@ Your order has been created and confirmed.
 View your order here: [ORDER_LINK]
 
 Thank you,
-Central Fleet Team
-
-(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)`
+Central Fleet Team`
   },
 
   // 5. Order Confirmation
@@ -246,9 +241,7 @@ Central Fleet Team
         <p>Thank you,<br>
         <strong>Central Fleet Team</strong></p>
         
-        <p style="font-size: 12px; color: #666; margin-top: 30px;">
-          <em>(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)</em>
-        </p>
+        
       </div>
     `,
     textBody: `Hello [CUSTOMER_NAME],
@@ -263,9 +256,7 @@ Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
 View your order here: [ORDER_LINK]
 
 Thank you,
-Central Fleet Team
-
-(IF ADMIN ACCEPTS FOR CUSTOMER – WE HAVE OPTION TO SEND THIS NOTIF OR NOT)`
+Central Fleet Team`
   },
 
   // 6. Pickup Notification (Merged with In-Transit Update)
@@ -871,6 +862,56 @@ export class EmailTemplateService {
   }
 
   /**
+   * Send quote accepted confirmation to customer
+   */
+  async sendQuoteAcceptedToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    quoteId: string;
+    orderId: string;
+    orderLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'quote_accepted_confirmation',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        QUOTE_ID: data.quoteId,
+        ORDER_ID: data.orderId,
+        ORDER_LINK: data.orderLink,
+      },
+    });
+  }
+
+  /**
+   * Send quote notification to customer
+   */
+  async sendQuoteNotificationToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    quoteId: string;
+    vehicleDetails: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    notificationMessage: string;
+    quoteLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'quote_request_confirmation',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        QUOTE_ID: data.quoteId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_LOCATION: data.pickupLocation,
+        DELIVERY_LOCATION: data.deliveryLocation,
+        NOTIFICATION_MESSAGE: data.notificationMessage,
+        QUOTE_LINK: data.quoteLink,
+      },
+    });
+  }
+
+  /**
    * Send order confirmation to customer
    */
   async sendOrderConfirmationToCustomer(data: {
@@ -935,7 +976,7 @@ export class EmailTemplateService {
         VEHICLE_DETAILS: data.vehicleDetails,
         PICKUP_DATE: data.pickupDate,
         ETA_DATE: data.estimatedDeliveryDate,
-        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${data.orderId}`,
+        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${data.orderId}`,
       },
     });
   }
@@ -961,7 +1002,7 @@ export class EmailTemplateService {
         VEHICLE_DETAILS: data.vehicleDetails,
         DELIVERY_DATE: data.deliveryDate,
         DELIVERY_LOCATION: data.deliveryLocation,
-        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${data.orderId}`,
+        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${data.orderId}`,
       },
       attachments: data.bolAttachment ? [data.bolAttachment] : undefined,
     });
@@ -1025,7 +1066,7 @@ export class EmailTemplateService {
         PAYMENT_DATE: data.paymentDate,
         PAYMENT_METHOD: data.paymentMethod,
         VEHICLE_DETAILS: data.vehicleDetails,
-        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${data.orderId}`,
+        ORDER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${data.orderId}`,
       },
     });
   }

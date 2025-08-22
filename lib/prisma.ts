@@ -92,6 +92,109 @@ prisma.$use(async (params, next) => {
   return next(params)
 })
 
+// Quote status change middleware - send quote ready and acceptance emails
+prisma.$use(async (params, next) => {
+  // Skip middleware entirely if bypass is enabled (for bulk operations)
+  if (middlewareBypass) {
+    return next(params)
+  }
+
+  // Capture old status before update - ONLY if status field is being updated
+  if (params.model === 'Quote' && params.action === 'update' && params.args?.where?.id) {
+    const quoteId = params.args.where.id
+    
+    // Only query current status if the update includes status field changes
+    if (params.args?.data?.status !== undefined) {
+      // Get current quote status to compare
+      const currentQuote = await prisma.quote.findUnique({
+        where: { id: quoteId },
+        select: { status: true },
+      })
+      
+      const result = await next(params)
+      
+      // Check for status changes after update
+      if (result?.id && currentQuote?.status !== result.status) {
+        const oldStatus = currentQuote.status
+        const newStatus = result.status
+        
+        // Send email for specific status changes
+        if ((oldStatus !== 'SENT' && newStatus === 'SENT') || 
+            (oldStatus !== 'ACCEPTED' && newStatus === 'ACCEPTED')) {
+          
+          setImmediate(async () => {
+            try {
+              // Get complete quote data with relations
+              const quoteData = await prisma.quote.findUnique({
+                where: { id: quoteId },
+                include: {
+                  user: true,
+                  vehicles: true,
+                },
+              })
+              
+              if (quoteData?.user?.email) {
+                console.log(`[PRISMA MIDDLEWARE] Quote status changed: ${oldStatus} → ${newStatus} for quote ${quoteData.quoteId}`)
+                
+                let templateType: string
+                let templateData: any
+
+                if (newStatus === 'SENT') {
+                  // Quote Ready/Sent to Customer
+                  templateType = 'quote_ready'
+                  templateData = {
+                    customerEmail: quoteData.user.email,
+                    customerName: quoteData.user.firstName || 'Customer',
+                    quoteId: quoteData.quoteId,
+                    pickupLocation: `${quoteData.pickupCity}, ${quoteData.pickupState}`,
+                    deliveryLocation: `${quoteData.deliveryCity}, ${quoteData.deliveryState}`,
+                    vehicleDetails: quoteData.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                    rate: quoteData.totalPrice ? `$${quoteData.totalPrice.toFixed(2)}` : 'TBD',
+                    estimatedTransitTime: '2–3 days', // Default, can be made dynamic
+                    quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/quote/${quoteData.quoteId}`,
+                  }
+                } else if (newStatus === 'ACCEPTED') {
+                  // Quote Accepted Confirmation
+                  templateType = 'quote_accepted'
+                  templateData = {
+                    customerEmail: quoteData.user.email,
+                    customerName: quoteData.user.firstName || 'Customer',
+                    quoteId: quoteData.quoteId,
+                    orderId: 'TBD', // Will be set when order is created
+                    orderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/dashboard`,
+                  }
+                }
+
+                const emailResult = await emailQueueService.queueEmail({
+                  recipientEmail: quoteData.user.email,
+                  templateType,
+                  relatedEntityType: 'quote',
+                  relatedEntityId: quoteData.quoteId,
+                  templateData
+                })
+                
+                if (emailResult.success && !emailResult.skipped) {
+                  console.log(`[PRISMA MIDDLEWARE] Quote status email sent successfully: ${emailResult.messageId}`)
+                } else if (emailResult.skipped) {
+                  console.log(`[PRISMA MIDDLEWARE] Quote status email skipped: ${emailResult.reason}`)
+                } else {
+                  console.error(`[PRISMA MIDDLEWARE] Failed to send quote status email: ${emailResult.error}`)
+                }
+              }
+            } catch (error) {
+              console.error('[PRISMA MIDDLEWARE] Error sending quote status email:', error)
+            }
+          })
+        }
+      }
+      
+      return result
+    }
+  }
+  
+  return next(params)
+})
+
 // CarrierQuoteRequest creation middleware - send carrier quote request
 prisma.$use(async (params, next) => {
   if (params.model === 'CarrierQuoteRequest' && params.action === 'create') {
@@ -129,7 +232,7 @@ prisma.$use(async (params, next) => {
                 pickupLocation: `${requestData.quote.pickupCity}, ${requestData.quote.pickupState}`,
                 deliveryLocation: `${requestData.quote.deliveryCity}, ${requestData.quote.deliveryState}`,
                 vehicleDetails: requestData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/quotes/${requestData.id}`,
+                carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${requestData.quote.quoteId}/${requestData.carrier.id}`,
               }
             })
             
@@ -202,6 +305,7 @@ prisma.$use(async (params, next) => {
                   vehicles: true,
                 },
               },
+              invoices: true
             },
           })
           
@@ -224,7 +328,82 @@ prisma.$use(async (params, next) => {
                   vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
                   estimatedPickupDate: orderData.estimatedPickupDate?.toLocaleDateString() || 'TBD',
                   estimatedDeliveryDate: orderData.estimatedDeliveryDate?.toLocaleDateString() || 'TBD',
-                  trackingLink: `${process.env.NEXT_PUBLIC_BASE_URL}/track/${orderData.orderId}`,
+                  trackingLink: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${orderData.orderId}`,
+                }
+                
+                // Send additional emails for CONFIRMED status (dispatch)
+                // 1. Invoice Sent Email to Customer
+                setImmediate(async () => {
+                  try {
+                    const invoiceEmailResult = await emailQueueService.queueEmail({
+                      recipientEmail: orderData.user.email,
+                      templateType: 'invoice_sent',
+                      relatedEntityType: 'order',
+                      relatedEntityId: orderData.orderId || orderId.toString(),
+                      templateData: {
+                        customerEmail: orderData.user.email,
+                        customerName: orderData.user.firstName || 'Customer',
+                        orderId: orderData.orderId || orderId.toString(),
+                        vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                        pickupCity: orderData.quote.pickupCity,
+                        pickupState: orderData.quote.pickupState,
+                        deliveryCity: orderData.quote.deliveryCity,
+                        deliveryState: orderData.quote.deliveryState,
+                        amount: orderData.customerPrice ? orderData.customerPrice.toFixed(2) : '0.00',
+                        invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${orderData.invoices[0].invoiceId}`,
+                      }
+                    })
+                    
+                    if (invoiceEmailResult.success && !invoiceEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Invoice sent email delivered successfully: ${invoiceEmailResult.messageId}`)
+                    } else if (invoiceEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Invoice sent email skipped: ${invoiceEmailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send invoice email: ${invoiceEmailResult.error}`)
+                    }
+                  } catch (error) {
+                    console.error('[PRISMA MIDDLEWARE] Error sending invoice email:', error)
+                  }
+                })
+                
+                // 2. Dispatch Email to Carrier (if carrier details available)
+                if (orderData.carrierEmail || orderData.carrierName) {
+                  setImmediate(async () => {
+                    try {
+                      const carrierEmailResult = await emailQueueService.queueEmail({
+                        recipientEmail: orderData.carrierEmail || 'dispatch@centralfleet.com', // Fallback if no carrier email
+                        templateType: 'carrier_dispatch',
+                        relatedEntityType: 'order',
+                        relatedEntityId: orderData.orderId || orderId.toString(),
+                        templateData: {
+                          carrierEmail: orderData.carrierEmail || 'dispatch@centralfleet.com',
+                          carrierName: orderData.carrierName || 'Carrier',
+                          orderId: orderData.orderId || orderId.toString(),
+                          vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                          pickupLocation: `${orderData.quote.pickupAddress}, ${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
+                          deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                          pickupContact: orderData.quote.pickupContactName && orderData.quote.pickupContactPhone 
+                            ? `${orderData.quote.pickupContactName} (${orderData.quote.pickupContactPhone})` 
+                            : 'TBD',
+                          deliveryContact: orderData.quote.deliveryContactName && orderData.quote.deliveryContactPhone 
+                            ? `${orderData.quote.deliveryContactName} (${orderData.quote.deliveryContactPhone})` 
+                            : 'TBD',
+                          carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-orders/${orderData.orderId}`,
+                          dispatchInstructions: orderData.dispatchInstructions || '',
+                        }
+                      })
+                      
+                      if (carrierEmailResult.success && !carrierEmailResult.skipped) {
+                        console.log(`[PRISMA MIDDLEWARE] Carrier dispatch email sent successfully: ${carrierEmailResult.messageId}`)
+                      } else if (carrierEmailResult.skipped) {
+                        console.log(`[PRISMA MIDDLEWARE] Carrier dispatch email skipped: ${carrierEmailResult.reason}`)
+                      } else {
+                        console.error(`[PRISMA MIDDLEWARE] Failed to send carrier dispatch email: ${carrierEmailResult.error}`)
+                      }
+                    } catch (error) {
+                      console.error('[PRISMA MIDDLEWARE] Error sending carrier dispatch email:', error)
+                    }
+                  })
                 }
                 break
                 

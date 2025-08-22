@@ -146,6 +146,21 @@ export class EmailQueueService {
         case 'carrier_quote_request':
           emailResult = await emailTemplateService.sendQuoteRequestToCarrier(templateData)
           break
+        case 'quote_ready':
+          emailResult = await emailTemplateService.sendQuoteReadyToCustomer(templateData)
+          break
+        case 'quote_accepted':
+          emailResult = await emailTemplateService.sendQuoteAcceptedToCustomer(templateData)
+          break
+        case 'invoice_sent':
+          emailResult = await emailTemplateService.sendInvoiceToCustomer(templateData)
+          break
+        case 'carrier_dispatch':
+          emailResult = await emailTemplateService.sendDispatchToCarrier(templateData)
+          break
+        case 'notification_quote':
+          emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(templateData)
+          break
         default:
           throw new Error(`Unknown template type: ${emailLog.templateType}`)
       }
