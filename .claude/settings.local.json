@@ -37,7 +37,10 @@
       "Bash(pkill:*)",
       "mcp__playwright__browser_navigate_back",
       "Bash(rm:*)",
-      "Bash(cp:*)"
+      "Bash(cp:*)",
+      "mcp__sequential-thinking__process_thought",
+      "mcp__sequential-thinking__generate_summary",
+      "mcp__playwright__browser_install"
     ],
     "deny": []
   }
