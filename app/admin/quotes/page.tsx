@@ -730,7 +730,7 @@ function AdminQuotesContent() {
                                 <span className="truncate max-w-[140px]">
                                   {quote.route ? 
                                     `${quote.route.from} → ${quote.route.to}` : 
-                                    `${quote.route?.pickup?.address || 'N/A'} → ${quote.route?.delivery?.address || 'N/A'}`
+                                    `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
                                   }
                                 </span>
                               </div>
@@ -745,7 +745,7 @@ function AdminQuotesContent() {
                             <div className="text-sm text-gray-900 leading-tight">
                               {quote.pricing ? (
                                 <p className="text-sm font-medium text-gray-900 leading-tight">
-                                  ${(quote.pricing?.total_price || 0).toLocaleString()}
+                                  ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
                                 </p>
                               ) : (
                                 <span className="text-gray-400 italic">Pending</span>
