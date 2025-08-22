@@ -93,7 +93,8 @@ import {
   CheckCircle2,
   ArrowRight,
   Edit3,
-  Shield,
+  Loader2,
+  Shield
   AlertTriangle
 } from "lucide-react"
 
@@ -355,6 +356,7 @@ export default function AdminQuoteDetailsPage() {
     bestQuote: number | null
   } | null>(null)
   const [isLoadingMetrics, setIsLoadingMetrics] = useState(false)
+  const [isSavingQuote, setIsSavingQuote] = useState(false)
   const [showEditQuoteModal, setShowEditQuoteModal] = useState(false)
   const [editingQuote, setEditingQuote] = useState<any>(null)
   const [showMap, setShowMap] = useState(false)
@@ -691,6 +693,7 @@ export default function AdminQuoteDetailsPage() {
   // Quote comparison and selection states
   const [selectedQuote, setSelectedQuote] = useState<string | null>(null)
   const [selectedReceivedQuote, setSelectedReceivedQuote] = useState<string | null>(null)
+  const [processingReceivedQuoteId, setProcessingReceivedQuoteId] = useState<string | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
 
@@ -1478,6 +1481,11 @@ export default function AdminQuoteDetailsPage() {
       return
     }
 
+    if (processingReceivedQuoteId) {
+      return
+    }
+    setProcessingReceivedQuoteId(carrierQuoteId)
+
     try {
       if (selectedReceivedQuote === carrierQuoteId) {
         // Cancel/deselect the current quote
@@ -1508,6 +1516,8 @@ export default function AdminQuoteDetailsPage() {
         description: `Failed to ${selectedReceivedQuote === carrierQuoteId ? 'deselect' : 'select'} quote: ${error instanceof Error ? error.message : 'Unknown error'}`,
         variant: "destructive"
       })
+    } finally {
+      setProcessingReceivedQuoteId(null)
     }
   }
 
@@ -1648,6 +1658,8 @@ export default function AdminQuoteDetailsPage() {
   const saveEditing = async () => {
     if (!quote || !editingSection) return
 
+    setIsSavingQuote(true)
+
     try {
       if (editingSection === "pricing") {
         // Clear previous validation errors
@@ -1660,6 +1672,16 @@ export default function AdminQuoteDetailsPage() {
 
         if (!editValues.validUntil) {
           errors.validUntil = "Valid until date is required."
+        } else {
+          const selectedDate = new Date(editValues.validUntil)
+          const today = new Date()
+          today.setHours(0, 0, 0, 0) // Set to start of day for fair comparison
+          
+          if (isNaN(selectedDate.getTime())) {
+            errors.validUntil = "Please enter a valid date."
+          } else if (selectedDate < today) {
+            errors.validUntil = "Valid until date must be today or in the future."
+          }
         }
 
         // If there are validation errors, set them and return
@@ -1723,6 +1745,7 @@ export default function AdminQuoteDetailsPage() {
           title: "Quote updated",
           description: "Quote information has been successfully updated.",
         })
+        setEditingSection(null)
       } else if (editingSection === "vehicle") {
         // Determine if we're adding a new vehicle or updating an existing one
         const isAddingNew = editingVehicleIndex === -1
@@ -1774,6 +1797,7 @@ export default function AdminQuoteDetailsPage() {
             ? "New vehicle has been successfully added to the quote." 
             : "Vehicle information has been successfully updated.",
         })
+        setEditingSection(null)
       } else if (editingSection === "route") {
         // Make API call to update route information
         const response = await fetch(`/api/admin/quotes/${quote.id}`, {
@@ -1817,6 +1841,7 @@ export default function AdminQuoteDetailsPage() {
           title: "Route updated",
           description: "Route information has been successfully updated.",
         })
+        setEditingSection(null)
       }
     } catch (error) {
       console.error('Error updating quote:', error)
@@ -1825,9 +1850,9 @@ export default function AdminQuoteDetailsPage() {
         description: "Failed to update quote. Please try again.",
         variant: "destructive",
       })
+    } finally {
+      setIsSavingQuote(false)
     }
-
-    setEditingSection(null)
   }
 
   const cancelEditing = () => {
@@ -2399,20 +2424,26 @@ export default function AdminQuoteDetailsPage() {
           }
         ]
       case "ready_for_review":
-        return [
+        const actions = [
           {
             label: "Send to Customer",
             action: "send_to_customer",
             variant: "primary" as const,
             icon: Send,
           },
-          // {
-          //   label: "Request Changes",
-          //   action: "request_changes",
-          //   variant: "secondary" as const,
-          //   icon: Edit3,
-          // },
         ]
+        
+        // Add Prepare Customer Quote button if pricing is incomplete
+        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil)) {
+          actions.push({
+            label: "Prepare Customer Quote",
+            action: "prepare_quote",
+            variant: "secondary" as const,
+            icon: Edit3,
+          })
+        }
+        
+        return actions
       case "sent_to_customer":
         return [
           {
@@ -3151,6 +3182,8 @@ export default function AdminQuoteDetailsPage() {
                                     ) : null}
                                   </div>
                                 )}
+
+
 
                                 {/* Progress Bar for Active Steps */}
                                 {step.current && !step.completed && (
@@ -3915,10 +3948,22 @@ export default function AdminQuoteDetailsPage() {
 
                       {editingSection === "pricing" && (
                         <div className="flex gap-2 mt-4 pt-4 border-t">
-                          <Button onClick={saveEditing} size="sm" className="bg-blue-600 hover:bg-blue-700">
-                            Save
+                          <Button 
+                            onClick={saveEditing} 
+                            size="sm" 
+                            className="bg-blue-600 hover:bg-blue-700"
+                            disabled={isSavingQuote}
+                          >
+                            {isSavingQuote ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Saving...
+                              </>
+                            ) : (
+                              'Save'
+                            )}
                           </Button>
-                          <Button onClick={cancelEditing} size="sm" variant="outline">
+                          <Button onClick={cancelEditing} size="sm" variant="outline" disabled={isSavingQuote}>
                             Cancel
                           </Button>
                         </div>
@@ -4821,9 +4866,16 @@ export default function AdminQuoteDetailsPage() {
                                     ? 'hover:bg-white-700 border-gray-300' 
                                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                                   }`}
+                                  disabled={processingReceivedQuoteId === quote.id}
                                   onClick={() => handleSelectReceivedQuote(quote.id)}
                                 >
-                                  {isSelected ? (
+                                  {processingReceivedQuoteId === quote.id ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      {/* {isSelected ? 'Cancelling...' : 'Selecting...'} */}
+                                      {isSelected ? 'Updating...' : 'Updating...'}
+                                    </>
+                                  ) : isSelected ? (
                                     <>
                                       <X className="w-4 h-4 mr-2" />
                                       Cancel

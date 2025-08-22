@@ -101,16 +101,16 @@ export default function AnalyticsPage() {
   return (
     <DashboardLayout currentPage="analytics">
       <div className="space-y-8">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Customer Analytics</h1>
-          <p className="text-gray-600 mt-1">Track your shipping performance and trends</p>
+        {/* Header - Responsive */}
+        <div className="text-left">
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Customer Analytics</h1>
+          <p className="text-sm sm:text-base text-gray-600 mt-1">Track your shipping performance and trends</p>
         </div>
 
-        {/* Controls */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        {/* Controls - Responsive */}
+        <div className="flex flex-col space-y-3 sm:space-y-0 sm:flex-row sm:justify-between sm:items-center">
           <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-48">
+            <SelectTrigger className="w-full sm:w-48">
               <Calendar className="h-4 w-4 mr-2" />
               <SelectValue />
             </SelectTrigger>
@@ -122,24 +122,24 @@ export default function AnalyticsPage() {
               <SelectItem value="custom">Custom range</SelectItem>
             </SelectContent>
           </Select>
-          <Button onClick={handleExport} className="bg-blue-600 hover:bg-blue-700 text-white">
+          <Button onClick={handleExport} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto">
             <Download className="h-4 w-4 mr-2" />
             Export Data
           </Button>
         </div>
 
-        {/* Charts Grid - Row 1 */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Charts Grid - Row 1 - Responsive */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Monthly Shipment Volumes */}
           <Card className="card">
-            <CardHeader>
-              <CardTitle className="flex items-center text-lg font-semibold">
-                <Truck className="h-5 w-5 mr-2 text-blue-600" />
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+                <Truck className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Monthly Shipment Volumes
               </CardTitle>
-              <p className="text-sm text-gray-600">Track your shipping activity over time</p>
+              <p className="text-xs sm:text-sm text-gray-600">Track your shipping activity over time</p>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4 sm:p-6">
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analyticsData.monthlyShipments}>
@@ -158,10 +158,10 @@ export default function AnalyticsPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-4 flex items-center justify-between text-sm">
-                <span className="text-gray-600">Latest: {analyticsData.monthlyShipments[analyticsData.monthlyShipments.length - 1]?.month}</span>
-                <div className="flex items-center text-green-600">
-                  <TrendingUp className="h-4 w-4 mr-1" />
+              <div className="mt-4 flex flex-col space-y-2 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between text-xs sm:text-sm">
+                <span className="text-gray-600 text-center sm:text-left">Latest: {analyticsData.monthlyShipments[analyticsData.monthlyShipments.length - 1]?.month}</span>
+                <div className="flex items-center justify-center sm:justify-end text-green-600">
+                  <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
                   <span>{analyticsData.monthlyShipments[analyticsData.monthlyShipments.length - 1]?.shipments} shipments</span>
                 </div>
               </div>
@@ -170,23 +170,23 @@ export default function AnalyticsPage() {
 
           {/* Average Delivery Times */}
           <Card className="card">
-            <CardHeader>
-              <CardTitle className="flex items-center text-lg font-semibold">
-                <Clock className="h-5 w-5 mr-2 text-blue-600" />
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+                <Clock className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Average Delivery Times
               </CardTitle>
-              <p className="text-sm text-gray-600">Monitor delivery performance trends</p>
+              <p className="text-xs sm:text-sm text-gray-600">Monitor delivery performance trends</p>
             </CardHeader>
-            <CardContent>
-              {/* Key Metrics */}
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                <div className="bg-blue-50 p-3 rounded-lg">
-                  <p className="text-sm text-gray-600">Overall Average</p>
-                  <p className="text-lg font-semibold text-gray-900">{analyticsData.keyMetrics.overallAverage} days</p>
+            <CardContent className="p-4 sm:p-6">
+              {/* Key Metrics - Responsive */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
+                <div className="bg-blue-50 p-3 rounded-lg text-center sm:text-left">
+                  <p className="text-xs sm:text-sm text-gray-600">Overall Average</p>
+                  <p className="text-base sm:text-lg font-semibold text-gray-900">{analyticsData.keyMetrics.overallAverage} days</p>
                 </div>
-                <div className="bg-green-50 p-3 rounded-lg">
-                  <p className="text-sm text-gray-600">Best Route</p>
-                  <p className="text-sm font-semibold text-gray-900">{analyticsData.keyMetrics.bestRoute}</p>
+                <div className="bg-green-50 p-3 rounded-lg text-center sm:text-left">
+                  <p className="text-xs sm:text-sm text-gray-600">Best Route</p>
+                  <p className="text-xs sm:text-sm font-semibold text-gray-900">{analyticsData.keyMetrics.bestRoute}</p>
                 </div>
               </div>
               <div className="h-48">
@@ -216,22 +216,22 @@ export default function AnalyticsPage() {
           </Card>
         </div>
 
-        {/* Charts Grid - Row 2 */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Charts Grid - Row 2 - Responsive */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Cost Trends Over Time */}
           <Card className="card">
-            <CardHeader>
-              <CardTitle className="flex items-center text-lg font-semibold">
-                <DollarSign className="h-5 w-5 mr-2 text-blue-600" />
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+                <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Cost Trends Over Time
               </CardTitle>
-              <p className="text-sm text-gray-600">Quarterly cost analysis and savings</p>
+              <p className="text-xs sm:text-sm text-gray-600">Quarterly cost analysis and savings</p>
             </CardHeader>
-            <CardContent>
-              {/* Savings Highlight */}
-              <div className="bg-green-50 p-4 rounded-lg mb-4">
-                <p className="text-sm text-gray-600">Total Savings vs. Retail</p>
-                <p className="text-2xl font-bold text-green-600">${(analyticsData.keyMetrics.totalSavings || 0).toLocaleString()}</p>
+            <CardContent className="p-4 sm:p-6">
+              {/* Savings Highlight - Responsive */}
+              <div className="bg-green-50 p-3 sm:p-4 rounded-lg mb-4 text-center sm:text-left">
+                <p className="text-xs sm:text-sm text-gray-600">Total Savings vs. Retail</p>
+                <p className="text-xl sm:text-2xl font-bold text-green-600">${(analyticsData.keyMetrics.totalSavings || 0).toLocaleString()}</p>
               </div>
               <div className="h-48">
                 <ResponsiveContainer width="100%" height="100%">
@@ -265,14 +265,14 @@ export default function AnalyticsPage() {
 
           {/* On-Time Delivery Percentage */}
           <Card className="card">
-            <CardHeader>
-              <CardTitle className="flex items-center text-lg font-semibold">
-                <Target className="h-5 w-5 mr-2 text-blue-600" />
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+                <Target className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 On-Time Delivery Performance
               </CardTitle>
-              <p className="text-sm text-gray-600">Current performance vs. targets</p>
+              <p className="text-xs sm:text-sm text-gray-600">Current performance vs. targets</p>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4 sm:p-6">
               <div className="flex items-center justify-center h-48">
                 <div className="relative">
                   <ResponsiveContainer width={200} height={200}>
@@ -288,34 +288,34 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4 mt-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 mt-4">
                 <div className="text-center">
-                  <p className="text-sm text-gray-600">Target</p>
-                  <p className="text-lg font-semibold text-gray-900">95%</p>
+                  <p className="text-xs sm:text-sm text-gray-600">Target</p>
+                  <p className="text-base sm:text-lg font-semibold text-gray-900">95%</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-sm text-gray-600">Industry Avg</p>
-                  <p className="text-lg font-semibold text-gray-900">89%</p>
+                  <p className="text-xs sm:text-sm text-gray-600">Industry Avg</p>
+                  <p className="text-base sm:text-lg font-semibold text-gray-900">89%</p>
                 </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Full Width - Top Locations */}
+        {/* Full Width - Top Locations - Responsive */}
         <Card className="card">
-          <CardHeader>
-            <CardTitle className="flex items-center text-lg font-semibold">
-              <MapPin className="h-5 w-5 mr-2 text-blue-600" />
+          <CardHeader className="p-4 sm:p-6">
+            <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+              <MapPin className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
               Top Locations Insights
             </CardTitle>
-            <p className="text-sm text-gray-600">Most popular pickup and delivery locations</p>
+            <p className="text-xs sm:text-sm text-gray-600">Most popular pickup and delivery locations</p>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <CardContent className="p-4 sm:p-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
               {/* Pickup Locations */}
               <div>
-                <h3 className="text-sm font-medium text-gray-900 mb-4">Top Pickup Cities</h3>
+                <h3 className="text-xs sm:text-sm font-medium text-gray-900 mb-3 sm:mb-4 text-center lg:text-left">Top Pickup Cities</h3>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -325,7 +325,7 @@ export default function AnalyticsPage() {
                         cy="50%"
                         outerRadius={80}
                         dataKey="value"
-                        label={({ name, value }) => `${name} ${value.toFixed(0)}%`}>
+                        label={({ name, value }) => `${name} ${value ? value.toFixed(0) : 0}%`}>
                         {analyticsData.pickupLocations.map((entry:any, index:number) => (
                           <Cell key={`pickup-${index}`} fill={PIE_CHART_COLORS[index % PIE_CHART_COLORS.length]} />
                         ))}
@@ -338,7 +338,7 @@ export default function AnalyticsPage() {
 
               {/* Delivery Locations */}
               <div>
-                <h3 className="text-sm font-medium text-gray-900 mb-4">Top Delivery Cities</h3>
+                <h3 className="text-xs sm:text-sm font-medium text-gray-900 mb-3 sm:mb-4 text-center lg:text-left">Top Delivery Cities</h3>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -348,7 +348,7 @@ export default function AnalyticsPage() {
                         cy="50%"
                         outerRadius={80}
                         dataKey="value"
-                        label={({ name, value }) => `${name} ${value.toFixed(0)}%`}>
+                        label={({ name, value }) => `${name} ${value ? value.toFixed(0) : 0}%`}>
                         {analyticsData.deliveryLocations.map((entry:any, index:number) => (
                           <Cell key={`delivery-${index}`} fill={PIE_CHART_COLORS[index % PIE_CHART_COLORS.length]} />
                         ))}
@@ -360,15 +360,15 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
-            {/* Popular Routes Table */}
-            <div className="mt-8">
-              <h3 className="text-sm font-medium text-gray-900 mb-4">Most Popular Routes</h3>
-              <div className="bg-gray-50 rounded-lg p-4">
-                <div className="space-y-3">
+            {/* Popular Routes Table - Responsive */}
+            <div className="mt-6 sm:mt-8">
+              <h3 className="text-xs sm:text-sm font-medium text-gray-900 mb-3 sm:mb-4 text-center sm:text-left">Most Popular Routes</h3>
+              <div className="bg-gray-50 rounded-lg p-3 sm:p-4">
+                <div className="space-y-2 sm:space-y-3">
                   {analyticsData.popularRoutes.map((route:any, index:number) => (
-                    <div key={index} className="flex justify-between items-center">
-                      <span className="text-sm text-gray-900">{route.route}</span>
-                      <span className="text-sm font-medium text-blue-600">{route.shipments} shipments</span>
+                    <div key={index} className="flex flex-col space-y-1 sm:space-y-0 sm:flex-row sm:justify-between sm:items-center">
+                      <span className="text-xs sm:text-sm text-gray-900 text-center sm:text-left">{route.route}</span>
+                      <span className="text-xs sm:text-sm font-medium text-blue-600 text-center sm:text-right">{route.shipments} shipments</span>
                     </div>
                   ))}
                 </div>

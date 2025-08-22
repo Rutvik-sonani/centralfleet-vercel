@@ -69,6 +69,8 @@ interface Order {
   actual_delivery_date?: string
   created_at: string
   updated_at: string
+  customerPrice?: number
+  carrierCost?: number
   customer?: {
     id: number
     first_name: string
@@ -133,6 +135,11 @@ const getMarginColor = (margin: number) => {
   if (margin >= 20) return "text-blue-600"
   if (margin >= 15) return "text-orange-600"
   return "text-red-600"
+}
+
+const calculateMargin = (customerPrice?: number, carrierCost?: number): number => {
+  if (!customerPrice || !carrierCost || customerPrice === 0) return 0
+  return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
 }
 
 const getStatusIcon = (status: string) => {
@@ -675,7 +682,10 @@ function AdminOrdersContent() {
                         Carrier
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Amount
+                        Revenue
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Margin
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Status
@@ -797,8 +807,23 @@ function AdminOrdersContent() {
                               className="block"
                             >
                               <p className="text-sm font-medium text-gray-900 leading-tight">
-                                {formatCurrency(order.customerPrice) || "N/A"}
+                                {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}
                               </p>
+                            </Link>
+                          </td>
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/orders/${order.id}`}
+                              className="block"
+                            >
+                              {(() => {
+                                const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                                return (
+                                  <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
+                                    {margin}%
+                                  </span>
+                                )
+                              })()}
                             </Link>
                           </td>
                           <td className="py-3 px-6">
@@ -914,8 +939,28 @@ function AdminOrdersContent() {
                                <p className="text-xs text-gray-700">
                                  {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
                                </p>
-                               <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice) || "N/A"}</p>
                              </div>
+                           </div>
+
+                           {/* Revenue and Margin */}
+                           <div className="flex justify-between items-center mb-2">
+                             <div>
+                               <p className="text-xs text-gray-500">Revenue</p>
+                               <p className="text-sm font-semibold text-gray-900">
+                                 {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}
+                               </p>
+                             </div>
+                             {(() => {
+                               const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                               return margin > 0 ? (
+                                 <div className="text-right">
+                                   <p className="text-xs text-gray-500">Margin</p>
+                                   <span className={`text-sm font-semibold ${getMarginColor(margin)}`}>
+                                     {margin}%
+                                   </span>
+                                 </div>
+                               ) : null
+                             })()}
                            </div>
 
                            {/* Action buttons */}
@@ -924,18 +969,18 @@ function AdminOrdersContent() {
                                <Calendar className="h-3 w-3 inline mr-1" />
                                {formatDate(order.created_at) || "N/A"}
                              </div>
-                                                           <div className="flex space-x-1">
-                                <Link
-                                  href={`/admin/orders/${order.id}`}
-                                  className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
-                                >
-                                  <Eye className="h-3 w-3 mr-1" />
-                                  View
-                                </Link>
-                                <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                  <MoreHorizontal className="h-3 w-3" />
-                                </Button>
-                              </div>
+                             <div className="flex space-x-1">
+                               <Link
+                                 href={`/admin/orders/${order.id}`}
+                                 className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
+                               >
+                                 <Eye className="h-3 w-3 mr-1" />
+                                 View
+                               </Link>
+                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                                 <MoreHorizontal className="h-3 w-3" />
+                               </Button>
+                             </div>
                            </div>
                          </div>
                        </div>

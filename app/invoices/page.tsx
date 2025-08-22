@@ -22,17 +22,16 @@ import {
   Filter,
   Loader2,
   Eye,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+
 } from "lucide-react"
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
 import PaymentModal from "@/components/modals/payment-modal"
 import { useRouter } from "next/navigation"
-import { getInvoices, getInvoiceSummary, Invoice } from "@/lib/api/invoices"
+import { getInvoices, getInvoiceSummary, getInvoiceById, Invoice } from "@/lib/api/invoices"
 import { useAuth } from "@/contexts/auth-context"
+import { Pagination, usePagination } from "@/components/ui/pagination"
+import { generateInvoicePDF } from "@/lib/pdf-generator"
 
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
@@ -48,7 +47,7 @@ const formatInvoiceForDisplay = (invoice: Invoice) => {
   
   return {
     id: invoice.invoice_id,
-    orderId: invoice.order?.order_id || 'N/A',
+    orderId: invoice.order?.orderId || invoice.order?.id || 'N/A',
     vehicleVin,
     vehicleInfo,
     route,
@@ -131,6 +130,98 @@ const getDateRangePresets = () => {
   }
 }
 
+// Helper function to transform API invoice data to PDF format
+const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: any) => {
+  const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
+    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
+    : 'Vehicle Info N/A'
+  
+  const route = apiInvoice.order?.quote 
+    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    : 'Route N/A'
+  
+  return {
+    id: apiInvoice.invoice_id,
+    number: apiInvoice.invoice_id,
+    status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled") || "unpaid",
+    statusLabel: apiInvoice.status.charAt(0).toUpperCase() + apiInvoice.status.slice(1),
+    issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    dueDate: new Date(apiInvoice.due_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    paidDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }) : undefined,
+    amount: apiInvoice.total_amount,
+    subtotal: apiInvoice.subtotal,
+    tax: apiInvoice.tax_amount,
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0),
+    lineItems: apiInvoice.lineItems?.map(item => ({
+      description: item.description,
+      details: `Quantity: ${item.quantity}`,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      total: item.total_price,
+    })) || [
+      {
+        description: 'Vehicle Transport Service',
+        details: vehicleInfo,
+        quantity: 1,
+        unitPrice: apiInvoice.subtotal,
+        total: apiInvoice.subtotal,
+      }
+    ],
+    customer: {
+      name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 'N/A',
+      email: apiInvoice.user?.email || apiInvoice.customer?.email || 'N/A',
+      phone: apiInvoice.user?.phone || apiInvoice.customer?.phone || 'N/A',
+      company: apiInvoice.customer?.company || 'N/A',
+      billingAddress: userBillingAddress ? {
+        street: userBillingAddress.address || 'N/A',
+        city: userBillingAddress.city || 'N/A',
+        province: userBillingAddress.province || 'N/A',
+        postalCode: userBillingAddress.postalCode || 'N/A',
+        country: userBillingAddress.country || 'Canada',
+      } : {
+        street: apiInvoice.customer?.billing_address?.street || 'N/A',
+        city: apiInvoice.customer?.billing_address?.city || 'N/A',
+        province: apiInvoice.customer?.billing_address?.province || 'N/A',
+        postalCode: apiInvoice.customer?.billing_address?.postal_code || 'N/A',
+        country: apiInvoice.customer?.billing_address?.country || 'Canada',
+      },
+    },
+    company: {
+      name: apiInvoice.fromCompanyName || 'Central Fleet Transport',
+      address: {
+        street: apiInvoice.fromStreetAddress || '456 Transport Way',
+        city: apiInvoice.fromCity || 'Montreal',
+        province: apiInvoice.fromProvince || 'QC',
+        postalCode: apiInvoice.fromPostalCode || 'H3B 2Y7',
+        country: apiInvoice.fromCountry || 'Canada',
+      },
+      phone: apiInvoice.fromPhone || '(514) 556-3597',
+      email: apiInvoice.fromEmail || 'info@centralfleet.ca',
+      taxId: apiInvoice.fromTaxId || '123456789 RT0001',
+    },
+    payment: apiInvoice.payment_method ? {
+      method: apiInvoice.payment_method,
+      reference: apiInvoice.payment_reference || 'N/A',
+      processedDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
+        month: 'long', day: 'numeric', year: 'numeric' 
+      }) : 'N/A',
+      amount: apiInvoice.total_amount,
+    } : undefined,
+    terms: apiInvoice.terms ? apiInvoice.terms.split('. ').filter(term => term.trim()) : [
+      'Payment is due within 30 days of invoice date',
+      'Late payments may incur additional fees',
+      'All services are subject to our Terms of Service',
+      'Insurance coverage: $100,000 per vehicle',
+    ],
+  }
+}
+
 export default function InvoicesPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -152,6 +243,7 @@ export default function InvoicesPage() {
   const [selectedPaymentInvoice, setSelectedPaymentInvoice] = useState<{ id: string; amount: number } | null>(null)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
+  const [userBillingAddress, setUserBillingAddress] = useState<any>(null)
   
   // API state
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -160,12 +252,36 @@ export default function InvoicesPage() {
   const [error, setError] = useState<string | null>(null)
   
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1)
   const [totalInvoices, setTotalInvoices] = useState(0)
   const itemsPerPage = 10
+  const pagination = usePagination(totalInvoices, itemsPerPage)
 
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
+  
+  // Fetch user's billing address
+  const fetchUserBillingAddress = async () => {
+    try {
+      const response = await fetch('/api/profile/me', {
+        credentials: 'include'
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.user && data.user.billingAddress) {
+          setUserBillingAddress(data.user.billingAddress)
+        } else {
+          setUserBillingAddress(null)
+        }
+      } else {
+        console.warn('Profile API returned error status:', response.status)
+        setUserBillingAddress(null)
+      }
+    } catch (err) {
+      console.error('Error fetching user billing address:', err)
+      setUserBillingAddress(null)
+    }
+  }
   
   // Load invoices data
   const loadData = async () => {
@@ -181,12 +297,12 @@ export default function InvoicesPage() {
       setError(null)
       
       const [invoicesResult, summaryData] = await Promise.all([
-        getInvoices(user.id, statusFilter !== "all" ? statusFilter : undefined, {
+        getInvoices(Number(user.id), statusFilter !== "all" ? statusFilter : undefined, {
           limit: itemsPerPage,
-          offset: (currentPage - 1) * itemsPerPage,
+          offset: (pagination.currentPage - 1) * itemsPerPage,
           search: searchTerm
         }),
-        getInvoiceSummary(user.id)
+        getInvoiceSummary(Number(user.id))
       ])
       
       setInvoices(invoicesResult.invoices)
@@ -203,46 +319,26 @@ export default function InvoicesPage() {
   useEffect(() => {
     if (!isAuthLoading) {
       loadData()
+      fetchUserBillingAddress()
     }
-  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
+  }, [statusFilter, user, isAuthLoading, pagination.currentPage, searchTerm])
 
-  // Pagination calculations
-  const totalPages = Math.ceil(totalInvoices / itemsPerPage)
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = startIndex + itemsPerPage
   const displayedInvoices = invoices.map(formatInvoiceForDisplay) // API handles pagination and filtering
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
-    setCurrentPage(1) // Reset to first page when searching
+    pagination.setCurrentPage(1) // Reset to first page when searching
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
-    setCurrentPage(1) // Reset to first page when filtering
+    pagination.setCurrentPage(1) // Reset to first page when filtering
   }
 
   const clearSearch = () => {
     setSearchTerm("")
     setStatusFilter("all")
-    setCurrentPage(1) // Reset to first page when clearing
-  }
-
-  // Pagination handlers
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page)
-  }
-
-  const handlePreviousPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1)
-    }
-  }
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1)
-    }
+    pagination.setCurrentPage(1) // Reset to first page when clearing
   }
 
   // Calculate status counts for tabs
@@ -338,7 +434,7 @@ export default function InvoicesPage() {
     setStatusFilter("all")
     setDateRange({ from: undefined, to: undefined })
     setSelectedDatePreset("")
-    setCurrentPage(1) // Reset to first page when clearing filters
+    pagination.setCurrentPage(1) // Reset to first page when clearing filters
   }
 
   const handleInvoiceClick = (invoiceId: string) => {
@@ -358,12 +454,28 @@ export default function InvoicesPage() {
     setLoadingStates((prev) => ({ ...prev, [invoiceId]: isLoading }))
   }
 
-  const handleDownloadPDF = (invoiceId: string) => {
+  const handleDownloadPDF = async (invoiceId: string) => {
     setLoading(invoiceId, true)
-    setTimeout(() => {
+    try {
+      // Fetch the full invoice data
+      const fullInvoice = await getInvoiceById(invoiceId)
+      if (!fullInvoice) {
+        alert(`❌ Could not load invoice ${invoiceId}`)
+        return
+      }
+      
+      // Transform to PDF format
+      const pdfInvoice = await transformInvoiceForPDF(fullInvoice, userBillingAddress)
+      
+      // Generate and download the PDF
+      generateInvoicePDF(pdfInvoice)
+      
+    } catch (error) {
+      console.error('Error generating PDF:', error)
+      alert(`❌ Failed to generate PDF for invoice ${invoiceId}`)
+    } finally {
       setLoading(invoiceId, false)
-      alert(`📄 Invoice PDF downloaded for ${invoiceId}`)
-    }, 1000)
+    }
   }
 
   const handleDateRangePreset = (presetName: string) => {
@@ -469,29 +581,29 @@ export default function InvoicesPage() {
         {/* Main Content - Only show when not loading and no error */}
         {!isLoading && !error && (
           <>
-            {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Invoices & Billing</h1>
-            <p className="text-gray-600 mt-1">Manage your transport invoices and payments</p>
+            {/* Page Header - Responsive */}
+        <div className="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-left">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Invoices & Billing</h1>
+            <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your transport invoices and payments</p>
           </div>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Summary Cards - Responsive */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           {summaryStats.map((stat) => {
             const Icon = stat.icon
             return (
               <Card key={stat.title} className="card">
-                <CardContent className="p-6">
+                <CardContent className="p-4 sm:p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">{stat.title}</p>
-                      <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                      <p className="text-sm text-gray-500 mt-1">{stat.subValue}</p>
+                      <p className="text-xs sm:text-sm font-medium text-gray-600">{stat.title}</p>
+                      <p className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                      <p className="text-xs sm:text-sm text-gray-500 mt-1">{stat.subValue}</p>
                     </div>
-                    <div className={`p-3 rounded-lg ${stat.bgColor}`}>
-                      <Icon className={`h-6 w-6 ${stat.color}`} />
+                    <div className={`p-2 sm:p-3 rounded-lg ${stat.bgColor}`}>
+                      <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${stat.color}`} />
                     </div>
                   </div>
                 </CardContent>
@@ -500,10 +612,10 @@ export default function InvoicesPage() {
           })}
         </div>
 
-        {/* Status Tabs - Consistent with Orders Section */}
+        {/* Status Tabs - Responsive */}
         <Card className="card">
-          <CardContent className="p-6">
-            <div className="flex flex-wrap gap-2 mb-4">
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex overflow-x-auto gap-2 mb-4 pb-1 -mx-1 px-1 sm:flex-wrap sm:overflow-x-visible sm:mx-0 sm:px-0 sm:pb-0">
               {statusTabs.map((tab) => {
                 const Icon = tab.icon
                 return (
@@ -512,15 +624,15 @@ export default function InvoicesPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleStatusFilter(tab.key)}
-                    className={`flex items-center space-x-2 ${
+                    className={`flex items-center justify-center space-x-1 sm:space-x-2 text-xs sm:text-sm whitespace-nowrap flex-shrink-0 ${
                       statusFilter === tab.key
                         ? "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100"
                         : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-3 w-3 sm:h-4 sm:w-4" />
                     <span>{tab.label}</span>
-                    <Badge variant="secondary" className="ml-1">
+                    <Badge variant="secondary" className="ml-1 text-xs">
                       {tab.count}
                     </Badge>
                   </Button>
@@ -528,16 +640,16 @@ export default function InvoicesPage() {
               })}
             </div>
 
-            {/* Enhanced Search */}
-            <div className="flex flex-col sm:flex-row gap-4">
+            {/* Enhanced Search - Responsive */}
+            <div className="flex flex-col space-y-3 sm:space-y-0 sm:flex-row sm:gap-4">
               <div className="flex-1">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Search by invoice number, order ID, VIN, vehicle, amount, or route..."
+                    placeholder="Search by invoice, order ID, VIN, vehicle..."
                     value={searchTerm}
                     onChange={(e) => handleSearch(e.target.value)}
-                    className="pl-10 pr-10"
+                    className="pl-10 pr-10 text-sm"
                   />
                   {searchTerm && (
                     <button
@@ -551,16 +663,16 @@ export default function InvoicesPage() {
               </div>
 
               {(searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to) && (
-                <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
+                <Button variant="outline" onClick={clearFilters} className="flex items-center justify-center bg-transparent w-full sm:w-auto">
                   <X className="h-4 w-4 mr-2" />
                   Clear Filters
                 </Button>
               )}
             </div>
 
-            {/* Filter Summary */}
+            {/* Filter Summary - Responsive */}
             {(searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to) && (
-              <div className="mt-3 text-sm text-gray-600">
+              <div className="mt-3 text-xs sm:text-sm text-gray-600 text-center sm:text-left">
                 Showing {Math.min(itemsPerPage, totalInvoices)} of {totalInvoices} invoices
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
@@ -570,16 +682,16 @@ export default function InvoicesPage() {
           </CardContent>
         </Card>
 
-        {/* Invoices Table */}
+        {/* Invoices Table - Responsive */}
         <Card className="card">
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             <CardTitle className="flex items-center justify-between">
-              <span>Invoices ({totalInvoices})</span>
+              <span className="text-xl sm:text-2xl font-bold text-gray-900">Invoices ({totalInvoices})</span>
               <Dialog open={isDateRangeModalOpen} onOpenChange={setIsDateRangeModalOpen}>
                 <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" onClick={openDateRangeModal}>
+                  <Button variant="outline" size="sm" onClick={openDateRangeModal} className="flex-shrink-0">
                     <Filter className="h-4 w-4 mr-2" />
-                    {getDateRangeButtonText()}
+                    <span className="truncate">{getDateRangeButtonText()}</span>
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-[700px]">
@@ -654,6 +766,128 @@ export default function InvoicesPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            {/* Mobile Card View */}
+            <div className="block sm:hidden">
+              {displayedInvoices.length > 0 ? (
+                <div className="p-4 space-y-4">
+                  {displayedInvoices.map((invoice) => (
+                    <div key={invoice.id} className="bg-gray-50 rounded-lg p-4 space-y-3">
+                      {/* Invoice ID and Status */}
+                      <div className="flex justify-between items-start">
+                        <div
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                          onClick={() => router.push(`/invoices/${invoice.id}`)}
+                        >
+                          {invoice.id}
+                        </div>
+                        <Badge className={`${getStatusColor(invoice.status)} text-xs px-2 py-1`}>
+                          {invoice.statusLabel}
+                        </Badge>
+                      </div>
+
+                      {/* Order ID */}
+                      <div>
+                        <p className="text-xs text-gray-500 mb-1">Order ID</p>
+                        <div
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                          onClick={() => router.push(`/orders/${invoice.orderId}`)}
+                        >
+                          {invoice.orderId}
+                        </div>
+                        <Badge className={`${getStatusColor(invoice.orderStatus)} text-xs mt-1`}>
+                          Order: {invoice.orderStatus.replace("_", " ")}
+                        </Badge>
+                      </div>
+
+                      {/* Vehicle Info */}
+                      <div>
+                        <p className="text-xs text-gray-500 mb-1">Vehicle</p>
+                        <p className="text-sm font-medium text-gray-900">{invoice.vehicleInfo}</p>
+                        <p className="text-xs text-gray-600">VIN: ...{invoice.vehicleVin}</p>
+                      </div>
+
+                      {/* Amount and Dates */}
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="text-xs text-gray-500">Amount</p>
+                          <p className="text-sm font-medium text-gray-900">${invoice.amount.toLocaleString()}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-gray-500">Due Date</p>
+                          <p className="text-sm text-gray-900">{formatDate(invoice.dueDate)}</p>
+                          {invoice.status === "overdue" && (
+                            <div className="flex items-center text-xs text-red-600 mt-1">
+                              <AlertTriangle className="h-3 w-3 mr-1" />
+                              Overdue
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Dates and Actions */}
+                      <div className="flex justify-between items-center pt-2 border-t border-gray-200">
+                        <div className="text-xs text-gray-500">
+                          <div className="flex items-center mb-1">
+                            <CalendarIcon className="h-3 w-3 mr-1" />
+                            Issued: {formatDate(invoice.issuedDate)}
+                          </div>
+                          {invoice.paidDate && (
+                            <div className="flex items-center text-green-600">
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Paid: {formatDate(invoice.paidDate)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex space-x-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="View Invoice Details"
+                            onClick={() => router.push(`/invoices/${invoice.id}`)}
+                            className="p-1"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Download PDF"
+                            onClick={() => handleDownloadPDF(invoice.id)}
+                            disabled={loadingStates[invoice.id]}
+                            className="p-1"
+                          >
+                            {loadingStates[invoice.id] ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 px-4">
+                  <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No invoices found</h3>
+                  <p className="text-gray-500 mb-4">
+                    {searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to
+                      ? "Try adjusting your search, filter, or date range criteria."
+                      : "Invoices will appear here once your orders are completed."}
+                  </p>
+                  {(searchTerm || statusFilter !== "all" || dateRange.from || dateRange.to) && (
+                    <Button variant="outline" onClick={clearFilters}>
+                      <X className="h-4 w-4 mr-2" />
+                      Clear Filters
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Desktop/Tablet Table View */}
+            <div className="hidden sm:block">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -759,7 +993,11 @@ export default function InvoicesPage() {
                             onClick={() => handleDownloadPDF(invoice.id)}
                             disabled={loadingStates[invoice.id]}
                           >
-                            <Download className="h-4 w-4" />
+                            {loadingStates[invoice.id] ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
                           </Button>
                         </div>
                       </td>
@@ -767,6 +1005,7 @@ export default function InvoicesPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
             </div>
           </CardContent>
         </Card>
@@ -795,107 +1034,31 @@ export default function InvoicesPage() {
         )}
 
         {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <Card className="card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {startIndex + 1} to {Math.min(endIndex, totalInvoices)} of {totalInvoices} results
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  {/* First Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronsLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Previous Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePreviousPage}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Page Numbers */}
-                  <div className="flex items-center space-x-1">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      let pageNumber;
-                      if (totalPages <= 5) {
-                        pageNumber = i + 1;
-                      } else if (currentPage <= 3) {
-                        pageNumber = i + 1;
-                      } else if (currentPage >= totalPages - 2) {
-                        pageNumber = totalPages - 4 + i;
-                      } else {
-                        pageNumber = currentPage - 2 + i;
-                      }
-                      
-                      return (
-                        <Button
-                          key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => handlePageChange(pageNumber)}
-                          className="min-w-[40px]"
-                        >
-                          {pageNumber}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Next Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Last Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronsRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Pagination
+          currentPage={pagination.currentPage}
+          totalItems={totalInvoices}
+          itemsPerPage={itemsPerPage}
+          onPageChange={pagination.handlePageChange}
+          itemName="invoices"
+          loading={isLoading}
+        />
 
-        {/* Bulk Actions Footer */}
+
+        {/* Bulk Actions Footer - Responsive */}
         {displayedInvoices.length > 0 && (
           <Card className="card">
             <CardContent className="p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-sm text-gray-600 mb-3 sm:mb-0">
+              <div className="flex flex-col space-y-3 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-xs sm:text-sm text-gray-600 text-center sm:text-left">
                   Showing {Math.min(itemsPerPage, totalInvoices)} of {totalInvoices} invoices
                   {(dateRange.from || dateRange.to) && <span className="ml-2 text-blue-600">• Date filtered</span>}
                 </div>
-                <div className="flex space-x-3">
-                  <Button variant="outline" size="sm">
+                <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
+                  <Button variant="outline" size="sm" className="w-full sm:w-auto">
                     <Download className="h-4 w-4 mr-2" />
                     Download All
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" className="w-full sm:w-auto">
                     Export to CSV
                   </Button>
                 </div>

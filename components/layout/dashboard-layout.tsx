@@ -60,6 +60,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const [isChatbotOpen, setIsChatbotOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [isSearchFocused, setIsSearchFocused] = useState(false)
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const { isMobile } = useMobileOptimizations()
   const { counts: customerCounts, loading: countsLoading } = useCustomerCounts()
 
@@ -202,8 +203,13 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
               <div className="flex justify-between items-center">
                 {/* Mobile menu button */}
                 <div className="flex items-center lg:hidden">
-                  <Button variant="ghost" size="sm">
-                    <Menu className="h-5 w-5" />
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setIsMobileSidebarOpen(true)}
+                    className="h-10 w-10 p-0 hover:bg-gray-100 active:bg-gray-200 transition-colors"
+                  >
+                    <Menu className="h-6 w-6" />
                   </Button>
                 </div>
 
@@ -323,6 +329,156 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
             </div>
           </main>
         </div>
+
+        {/* Mobile Sidebar Overlay */}
+        {isMobileSidebarOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex">
+            {/* Backdrop */}
+            <div 
+              className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm animate-in fade-in duration-300" 
+              onClick={() => setIsMobileSidebarOpen(false)} 
+            />
+            
+            {/* Sidebar */}
+            <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white shadow-2xl animate-in slide-in-from-left duration-300 ease-out">
+              {/* Close button */}
+              <div className="absolute top-0 right-0 -mr-12 pt-4">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsMobileSidebarOpen(false)}
+                  className="ml-1 flex items-center justify-center h-10 w-10 rounded-full text-white hover:bg-white/20"
+                >
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+
+              {/* Mobile Sidebar Content */}
+              <div className="flex-1 overflow-y-auto">
+                {/* Logo Section */}
+                <div className="flex items-center flex-shrink-0 px-6 py-8">
+                  <div className="relative">
+                    <div className="bg-blue-600 p-3 rounded-lg shadow-sm">
+                      <Truck className="h-6 w-6 text-white" />
+                    </div>
+                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-sm"></div>
+                  </div>
+                  <div className="ml-4">
+                    <h1 className="text-xl font-bold text-gray-900">Central Fleet</h1>
+                    <p className="text-sm text-gray-500">Customer Portal</p>
+                  </div>
+                </div>
+
+                {/* Mobile Navigation */}
+                <nav className="flex-1 px-4 space-y-2">
+                  {navigation.map((item) => {
+                    const Icon = item.icon
+                    const isActive = currentPage === item.id
+                    return (
+                      <div key={item.name} className="relative group">
+                        <Link
+                          href={item.href}
+                          onClick={() => setIsMobileSidebarOpen(false)}
+                          className={`group flex items-center px-4 py-4 text-base font-medium rounded-lg transition-all duration-200 relative active:bg-gray-100 ${
+                            isActive
+                              ? "bg-blue-50 text-blue-700 shadow-sm"
+                              : "text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-sm"
+                          }`}
+                        >
+                          <div className="relative">
+                            <Icon
+                              className={`flex-shrink-0 h-5 w-5 transition-colors duration-200 ${
+                                isActive ? "text-blue-600" : "text-gray-400 group-hover:text-gray-600"
+                              }`}
+                            />
+                          </div>
+                          <div className="ml-4 flex-1 flex items-center justify-between">
+                            <span>{item.name}</span>
+                            {item.count && (
+                              <span
+                                className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-colors duration-200 ${
+                                  isActive ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                {item.count}
+                              </span>
+                            )}
+                          </div>
+                        </Link>
+                      </div>
+                    )
+                  })}
+                </nav>
+
+                {/* Mobile Bottom Section */}
+                <div className="flex-shrink-0 p-4 space-y-2">
+                  <div className="relative group">
+                    <Link
+                      href="/profile"
+                      onClick={() => setIsMobileSidebarOpen(false)}
+                      className="group flex items-center px-4 py-4 text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-sm rounded-lg transition-all duration-200 active:bg-gray-100"
+                    >
+                      <Settings className="flex-shrink-0 h-5 w-5 text-gray-400 group-hover:text-gray-600 transition-colors duration-200" />
+                      <span className="ml-4">Settings</span>
+                    </Link>
+                  </div>
+
+                  <div className="relative group">
+                    <Link
+                      href="/help"
+                      onClick={() => setIsMobileSidebarOpen(false)}
+                      className="group flex items-center px-4 py-4 text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-sm rounded-lg transition-all duration-200 active:bg-gray-100"
+                    >
+                      <HelpCircle className="flex-shrink-0 h-5 w-5 text-gray-400 group-hover:text-gray-600 transition-colors duration-200" />
+                      <span className="ml-4">Help & Support</span>
+                    </Link>
+                  </div>
+
+                  {/* Mobile Contact Info */}
+                  <div className="bg-gray-50 rounded-lg p-4 mt-3">
+                    <div className="flex items-center">
+                      <div className="bg-green-100 p-2 rounded-lg mr-3">
+                        <Phone className="h-4 w-4 text-green-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500 font-medium">24/7 Support</p>
+                        <p className="text-sm font-bold text-gray-900">(514) 556-3597</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mobile User Info */}
+                  <div className="bg-blue-50 rounded-lg p-4 mt-3">
+                    <div className="flex items-center">
+                      <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center mr-3">
+                        <span className="text-white font-bold text-sm">
+                          {user?.firstName?.[0]}
+                          {user?.lastName?.[0]}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">
+                          {user?.firstName} {user?.lastName}
+                        </p>
+                        <p className="text-xs text-gray-500">{user?.company}</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setIsMobileSidebarOpen(false)
+                        handleLogout()
+                      }}
+                      className="flex items-center w-full text-left px-3 py-2 mt-3 text-sm text-red-600 hover:bg-red-50 rounded-lg font-medium transition-colors duration-200"
+                    >
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Notification Modal */}
         <NotificationsModal 

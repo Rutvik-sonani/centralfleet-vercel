@@ -22,10 +22,7 @@ import {
   DollarSign,
   FileText,
   CheckCircle,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+
   Grid,
   LayoutList,
   AlertTriangle,
@@ -34,6 +31,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
+import { Pagination, usePagination } from "@/components/ui/pagination"
 
 // Helper functions for expired quote handling
 function calculateTimeLeft(validUntil: string): string {
@@ -310,10 +308,10 @@ export default function QuotesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1)
   const [totalQuotes, setTotalQuotes] = useState(0)
   const [viewMode, setViewMode] = useState<"table" | "grid">("table")
   const itemsPerPage = 10
+  const pagination = usePagination(totalQuotes, itemsPerPage)
   
   // Status counts state - fetched from server instead of calculated client-side
   const [statusCounts, setStatusCounts] = useState({
@@ -351,7 +349,7 @@ export default function QuotesPage() {
       
       const result = await getQuotes(Number(user.id), backendStatus, {
         limit: itemsPerPage,
-        offset: (currentPage - 1) * itemsPerPage,
+        offset: (pagination.currentPage - 1) * itemsPerPage,
         search: searchTerm
       })
       
@@ -397,7 +395,7 @@ export default function QuotesPage() {
     } finally {
       setLoading(false)
     }
-  }, [user?.id, statusFilter, currentPage, searchTerm, itemsPerPage])
+  }, [user?.id, statusFilter, pagination.currentPage, searchTerm, itemsPerPage])
 
   // Load status counts from API - simplified approach
   const loadStatusCounts = useCallback(async () => {
@@ -464,7 +462,7 @@ export default function QuotesPage() {
     if (!isAuthLoading) {
       loadData()
     }
-  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm, loadData])
+  }, [statusFilter, user, isAuthLoading, pagination.currentPage, searchTerm, loadData])
 
   // Refresh counts when window gains focus (user returns from another tab/window)
   useEffect(() => {
@@ -478,43 +476,20 @@ export default function QuotesPage() {
     return () => window.removeEventListener('focus', handleFocus)
   }, [user?.id, loading, loadStatusCounts])
 
-  // Pagination calculations
-  const totalPages = Math.ceil(totalQuotes / itemsPerPage)
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = startIndex + itemsPerPage
-  const displayedQuotes = quotes // API handles pagination and filtering
-
   const handleSearch = (term: string) => {
     setSearchTerm(term)
-    setCurrentPage(1) // Reset to first page when searching
+    pagination.setCurrentPage(1) // Reset to first page when searching
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
-    setCurrentPage(1) // Reset to first page when filtering
+    pagination.setCurrentPage(1) // Reset to first page when filtering
   }
 
   const clearSearch = () => {
     setSearchTerm("")
     setStatusFilter("all")
-    setCurrentPage(1) // Reset to first page when clearing
-  }
-
-  // Pagination handlers
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page)
-  }
-
-  const handlePreviousPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1)
-    }
-  }
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1)
-    }
+    pagination.setCurrentPage(1) // Reset to first page when clearing
   }
 
   const handleViewQuote = (quote: Quote) => {
@@ -608,82 +583,81 @@ export default function QuotesPage() {
   return (
     <DashboardLayout currentPage="quotes">
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Quotes</h1>
-            <p className="text-gray-600 mt-1">Manage your transport quote requests</p>
+        {/* Header - Responsive */}
+        <div className="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-left">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Quotes</h1>
+            <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your transport quote requests</p>
           </div>
           <Link
             href="/quote-request"
-            
             rel="noopener noreferrer"
-            className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+            className="inline-flex items-center justify-center px-4 py-2.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm w-full sm:w-auto"
           >
             <Plus className="h-4 w-4 mr-2" />
             Request New Quote
           </Link>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Summary Cards - Responsive */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
           <Card className="card">
-            <CardContent className="p-6">
+            <CardContent className="p-4 sm:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Pending Quotes</p>
-                  <p className="text-2xl font-bold text-gray-900">
+                  <p className="text-xs sm:text-sm font-medium text-gray-600">Pending Quotes</p>
+                  <p className="text-xl sm:text-2xl font-bold text-gray-900">
                     {statusCounts.quote_requested}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Awaiting response</p>
                 </div>
-                <div className="h-12 w-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                  <Clock className="h-6 w-6 text-orange-600" />
+                <div className="h-10 w-10 sm:h-12 sm:w-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                  <Clock className="h-5 w-5 sm:h-6 sm:w-6 text-orange-600" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
           <Card className="card">
-            <CardContent className="p-6">
+            <CardContent className="p-4 sm:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Ready to Review</p>
-                  <p className="text-2xl font-bold text-gray-900">
+                  <p className="text-xs sm:text-sm font-medium text-gray-600">Ready to Review</p>
+                  <p className="text-xl sm:text-2xl font-bold text-gray-900">
                     {statusCounts.quote_sent}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Action needed</p>
                 </div>
-                <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                  <Eye className="h-6 w-6 text-blue-600" />
+                <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <Eye className="h-5 w-5 sm:h-6 sm:w-6 text-blue-600" />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="card">
-            <CardContent className="p-6">
+          <Card className="card sm:col-span-2 lg:col-span-1">
+            <CardContent className="p-4 sm:p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Total Quote Value</p>
-                  <p className="text-2xl font-bold text-gray-900">
+                  <p className="text-xs sm:text-sm font-medium text-gray-600">Total Quote Value</p>
+                  <p className="text-xl sm:text-2xl font-bold text-gray-900">
                     ${quotes.reduce((sum, q) => sum + (q.pricing?.totalPrice || 0), 0).toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">{statusCounts.all} quotes total</p>
                 </div>
-                <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <DollarSign className="h-6 w-6 text-green-600" />
+                <div className="h-10 w-10 sm:h-12 sm:w-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <DollarSign className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />
                 </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Enhanced Filters */}
+        {/* Enhanced Filters - Responsive */}
         <Card className="card">
-          <CardContent className="p-6">
-            {/* Status Tabs - Updated to match Invoices styling */}
-            <div className="flex flex-wrap gap-2 mb-4">
+          <CardContent className="p-4 sm:p-6">
+            {/* Status Tabs - Responsive */}
+            <div className="flex overflow-x-auto gap-2 mb-4 pb-1 -mx-1 px-1 sm:flex-wrap sm:overflow-x-visible sm:mx-0 sm:px-0 sm:pb-0">
               {[
                 { key: "all", label: "All", count: statusCounts.all, icon: FileText },
                 {
@@ -724,15 +698,15 @@ export default function QuotesPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => handleStatusFilter(tab.key)}
-                    className={`flex items-center space-x-2 ${
+                    className={`flex items-center justify-center space-x-1 sm:space-x-2 text-xs sm:text-sm whitespace-nowrap flex-shrink-0 ${
                       statusFilter === tab.key
                         ? "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100"
                         : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-3 w-3 sm:h-4 sm:w-4" />
                     <span>{tab.label}</span>
-                    <Badge variant="secondary" className="ml-1">
+                    <Badge variant="secondary" className="ml-1 text-xs">
                       {tab.count}
                     </Badge>
                   </Button>
@@ -740,16 +714,16 @@ export default function QuotesPage() {
               })}
             </div>
 
-            {/* Enhanced Search - Updated to match Invoices styling */}
-            <div className="flex flex-col sm:flex-row gap-4">
+            {/* Enhanced Search - Responsive */}
+            <div className="flex flex-col space-y-3 sm:space-y-0 sm:flex-row sm:gap-4">
               <div className="flex-1">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Search by Quote ID, VIN, vehicle, route, or status..."
+                    placeholder="Search by Quote ID, VIN, vehicle, route..."
                     value={searchTerm}
                     onChange={(e) => handleSearch(e.target.value)}
-                    className="pl-10 pr-10"
+                    className="pl-10 pr-10 text-sm"
                   />
                   {searchTerm && (
                     <button
@@ -763,16 +737,16 @@ export default function QuotesPage() {
               </div>
 
               {(searchTerm || statusFilter !== "all") && (
-                <Button variant="outline" onClick={clearSearch} className="flex items-center bg-transparent">
+                <Button variant="outline" onClick={clearSearch} className="flex items-center justify-center bg-transparent w-full sm:w-auto">
                   <X className="h-4 w-4 mr-2" />
                   Clear Filters
                 </Button>
               )}
             </div>
 
-            {/* Filter Summary */}
+            {/* Filter Summary - Responsive */}
             {(searchTerm || statusFilter !== "all") && (
-              <div className="mt-3 text-sm text-gray-600">
+              <div className="mt-3 text-xs sm:text-sm text-gray-600 text-center sm:text-left">
                 Showing {Math.min(itemsPerPage, totalQuotes)} of {totalQuotes} quotes
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${getStatusDisplayName(statusFilter)}"`}
@@ -781,13 +755,13 @@ export default function QuotesPage() {
           </CardContent>
         </Card>
 
-        {/* Quotes Table */}
+        {/* Quotes Table - Responsive */}
         <Card className="card">
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             <CardTitle className="flex items-center justify-between">
-              <span>Quotes ({totalQuotes})</span>
+              <span className="text-xl sm:text-2xl font-bold text-gray-900">Quotes ({totalQuotes})</span>
               <div className="flex items-center gap-2">
-                {/* View Toggle */}
+                {/* View Toggle - Now visible on all screen sizes */}
                 <div className="flex items-center border border-gray-300 rounded-md">
                   <Button
                     variant={viewMode === "table" ? "default" : "ghost"}
@@ -810,6 +784,303 @@ export default function QuotesPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            {/* Mobile Card View */}
+            <div className="block sm:hidden">
+              {loading ? (
+                <div className="p-4 space-y-4">
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <div key={`mobile-loading-${index}`} className="bg-gray-50 rounded-lg p-4">
+                      <div className="animate-pulse space-y-3">
+                        <div className="flex justify-between">
+                          <div className="h-4 bg-gray-200 rounded w-24"></div>
+                          <div className="h-6 bg-gray-200 rounded w-16"></div>
+                        </div>
+                        <div className="h-3 bg-gray-200 rounded w-32"></div>
+                        <div className="h-3 bg-gray-200 rounded w-48"></div>
+                        <div className="h-3 bg-gray-200 rounded w-20"></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : quotes.length > 0 ? (
+                viewMode === "table" ? (
+                  // Mobile Table View
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[800px]">
+                      <thead className="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-40">
+                            Quote ID
+                          </th>
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-44">
+                            Vehicle
+                          </th>
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-48">
+                            Route
+                          </th>
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-20">
+                            Status
+                          </th>
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                            Amount
+                          </th>
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-16">
+                            Action
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {quotes.map((quote: Quote) => (
+                          <tr key={quote.id} className="hover:bg-gray-50">
+                            <td className="py-3 px-3 w-40">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                rel="noopener noreferrer"
+                                className="block"
+                              >
+                                <div className="space-y-1">
+                                  <p className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer truncate">
+                                    {quote.id}
+                                  </p>
+                                  <div className="flex items-center text-xs text-gray-400">
+                                    <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
+                                    <span className="text-xs truncate">{formatDateTime(quote.requestDate)}</span>
+                                  </div>
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="py-3 px-3 w-44">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                rel="noopener noreferrer"
+                                className="block"
+                              >
+                                <div className="space-y-1">
+                                  <p className="text-xs font-medium text-gray-900 truncate">
+                                    {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                    {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1}`}
+                                  </p>
+                                  <p className="text-xs text-gray-500 truncate">
+                                    VIN: {quote.vehicles[0].vin}
+                                  </p>
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="py-3 px-3 w-48">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                rel="noopener noreferrer"
+                                className="block"
+                              >
+                                <div className="space-y-1">
+                                  <div className="flex items-center text-xs text-gray-600">
+                                    <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                    <span className="truncate">
+                                      {quote.route.pickup.address.length > 15 
+                                        ? quote.route.pickup.address.substring(0, 15) + "..." 
+                                        : quote.route.pickup.address} → {
+                                        quote.route.delivery.address.length > 15 
+                                        ? quote.route.delivery.address.substring(0, 15) + "..."
+                                        : quote.route.delivery.address
+                                      }
+                                    </span>
+                                  </div>
+                                  {quote.status !== "quote_requested" && quote.route.pickup.date && (
+                                    <p className="text-xs text-gray-400 truncate">
+                                      Pickup: {quote.route.pickup.date}
+                                    </p>
+                                  )}
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="py-3 px-3 w-20">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                rel="noopener noreferrer"
+                                className="block"
+                              >
+                                <Badge
+                                  className={`${getStatusColor(quote.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                                >
+                                  {getCustomStatusLabel(quote.status, !!quote.pricing, quote.isExpired)}
+                                </Badge>
+                              </Link>
+                            </td>
+                            <td className="py-3 px-3 w-24">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                rel="noopener noreferrer"
+                                className="block"
+                              >
+                                <div className="text-xs text-gray-900">
+                                  {quote.pricing ? (
+                                    <>
+                                      <p className="text-xs font-medium text-gray-900 whitespace-nowrap">
+                                        ${quote.pricing.totalPrice.toLocaleString()}
+                                      </p>
+                                      {quote.expiresIn && quote.status === "quote_sent" && (
+                                        <p className={`text-xs whitespace-nowrap ${
+                                          quote.isExpired ? 'text-red-600' : 
+                                          quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                        }`}>
+                                          {quote.expiresIn}
+                                        </p>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span className="text-gray-400 italic text-xs">Pending</span>
+                                  )}
+                                </div>
+                              </Link>
+                            </td>
+                            <td className="py-3 px-3 w-16">
+                              <Link
+                                href={`/quotes/${quote.id}`}
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center px-2 py-1 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                                title="View Details"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  // Grid View for Mobile
+                  <div className="p-4">
+                    <div className="grid grid-cols-1 gap-4">
+                      {quotes.map((quote: Quote) => (
+                        <div key={quote.id} className="border border-gray-300 rounded-lg p-4 space-y-3 bg-white">
+                          {/* Quote ID and Status */}
+                          <div className="flex justify-between items-start">
+                            <Link
+                              href={`/quotes/${quote.id}`}
+                              rel="noopener noreferrer"
+                              className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                            >
+                              {quote.id}
+                            </Link>
+                            <Badge
+                              className={`${getStatusColor(quote.status)} text-xs px-2 py-1`}
+                            >
+                              {getCustomStatusLabel(quote.status, !!quote.pricing, quote.isExpired)}
+                            </Badge>
+                          </div>
+
+                          {/* Vehicle Info */}
+                          <div>
+                            <p className="text-xs text-gray-500 mb-1">Vehicle</p>
+                            <p className="text-sm font-medium text-gray-900">
+                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                              {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
+                            </p>
+                            <p className="text-xs text-gray-600">VIN: {quote.vehicles[0].vin}</p>
+                          </div>
+
+                          {/* Route Info */}
+                          <div>
+                            <p className="text-xs text-gray-500 mb-1">Route</p>
+                            <div className="flex items-center text-sm text-gray-900">
+                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                              <span className="truncate">
+                                {quote.route.pickup.address} → {quote.route.delivery.address}
+                              </span>
+                            </div>
+                            {quote.status !== "quote_requested" && quote.route.pickup.date && (
+                              <p className="text-xs text-gray-600 mt-1">
+                                Pickup: {quote.route.pickup.date}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Price and Vehicle Count */}
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <p className="text-xs text-gray-500">Amount</p>
+                              <p className="text-sm font-medium text-gray-900">
+                                {quote.pricing ? (
+                                  <>
+                                    ${quote.pricing.totalPrice.toLocaleString()}
+                                    {quote.expiresIn && quote.status === "quote_sent" && (
+                                      <span className={`block text-xs ${
+                                        quote.isExpired ? 'text-red-600' : 
+                                        quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                      }`}>
+                                        {quote.expiresIn}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-gray-400 italic">Pending</span>
+                                )}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-xs text-gray-500">Vehicles</p>
+                              <div className="flex items-center text-sm text-gray-900">
+                                <Car className="h-4 w-4 mr-1 text-gray-400" />
+                                {quote.vehicles.length}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Date and Action */}
+                          <div className="flex justify-between items-center pt-2 border-t border-gray-200">
+                            <div className="flex items-center text-xs text-gray-500">
+                              <Calendar className="h-3 w-3 mr-1" />
+                              {formatDateTime(quote.requestDate)}
+                            </div>
+                            <Link
+                              href={`/quotes/${quote.id}`}
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                              <Eye className="h-3 w-3 mr-1" />
+                              View
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div className="text-center py-12 px-4">
+                  <div className="text-gray-400 mb-4">
+                    <Package className="h-12 w-12 mx-auto" />
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No quotes found</h3>
+                  <p className="text-gray-500 mb-4">
+                    {searchTerm || statusFilter !== "all"
+                      ? "Try adjusting your search or filter criteria."
+                      : "You haven't requested any quotes yet."}
+                  </p>
+                  {searchTerm || statusFilter !== "all" ? (
+                    <Button variant="outline" onClick={clearSearch}>
+                      <X className="h-4 w-4 mr-2" />
+                      Clear Filters
+                    </Button>
+                  ) : (
+                    <Link
+                      href="/quote-request"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Request Your First Quote
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Desktop/Tablet Table View */}
+            <div className="hidden sm:block">
             {viewMode === "table" ? (
               <div className="overflow-x-auto">
                 <table className="w-full">
@@ -880,7 +1151,7 @@ export default function QuotesPage() {
                         </td>
                       </tr>
                     ))
-                  ) : displayedQuotes.map((quote) => (
+                  ) : quotes.map((quote: Quote) => (
                     <tr
                       key={quote.id}
                       className="hover:bg-gray-50 h-16"
@@ -1023,7 +1294,7 @@ export default function QuotesPage() {
                       </td>
                     </tr>
                   ))}
-                  {!loading && displayedQuotes.length === 0 && quotes.length > 0 && (
+                  {!loading && quotes.length === 0 && quotes.length > 0 && (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-gray-500">
                         No quotes match your current filters
@@ -1045,7 +1316,7 @@ export default function QuotesPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {displayedQuotes.map((quote) => (
+                    {quotes.map((quote: Quote) => (
                       <div
                         key={quote.id}
                         className="border rounded-lg overflow-hidden transition-all duration-200 border-gray-200"
@@ -1181,7 +1452,6 @@ export default function QuotesPage() {
                 ) : (
                   <Link
                     href="/quote-request"
-                    
                     rel="noopener noreferrer"
                     className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium text-sm"
                   >
@@ -1191,99 +1461,23 @@ export default function QuotesPage() {
                 )}
               </div>
             )}
+            </div>
           </CardContent>
         </Card>
 
         {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <Card className="card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {startIndex + 1} to {Math.min(endIndex, totalQuotes)} of {totalQuotes} results
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  {/* First Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronsLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Previous Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePreviousPage}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Page Numbers */}
-                  <div className="flex items-center space-x-1">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      let pageNumber;
-                      if (totalPages <= 5) {
-                        pageNumber = i + 1;
-                      } else if (currentPage <= 3) {
-                        pageNumber = i + 1;
-                      } else if (currentPage >= totalPages - 2) {
-                        pageNumber = totalPages - 4 + i;
-                      } else {
-                        pageNumber = currentPage - 2 + i;
-                      }
-                      
-                      return (
-                        <Button
-                          key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => handlePageChange(pageNumber)}
-                          className="min-w-[40px]"
-                        >
-                          {pageNumber}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Next Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Last Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronsRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Pagination
+          currentPage={pagination.currentPage}
+          totalItems={totalQuotes}
+          itemsPerPage={itemsPerPage}
+          onPageChange={pagination.handlePageChange}
+          itemName="quotes"
+          loading={loading}
+        />
       </div>
 
       {/* Quote Details Modal */}
-      <QuoteDetailsModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedQuote={selectedQuote} />
+      <QuoteDetailsModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedQuote={selectedQuote as any} />
     </DashboardLayout>
   )
 }
