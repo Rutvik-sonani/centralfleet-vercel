@@ -22,10 +22,7 @@ import {
   DollarSign,
   FileText,
   CheckCircle,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+
   Grid,
   LayoutList,
   AlertTriangle,
@@ -34,6 +31,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
+import { Pagination, usePagination } from "@/components/ui/pagination"
 
 // Helper functions for expired quote handling
 function calculateTimeLeft(validUntil: string): string {
@@ -310,10 +308,10 @@ export default function QuotesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1)
   const [totalQuotes, setTotalQuotes] = useState(0)
   const [viewMode, setViewMode] = useState<"table" | "grid">("table")
   const itemsPerPage = 10
+  const pagination = usePagination(totalQuotes, itemsPerPage)
   
   // Status counts state - fetched from server instead of calculated client-side
   const [statusCounts, setStatusCounts] = useState({
@@ -351,7 +349,7 @@ export default function QuotesPage() {
       
       const result = await getQuotes(Number(user.id), backendStatus, {
         limit: itemsPerPage,
-        offset: (currentPage - 1) * itemsPerPage,
+        offset: (pagination.currentPage - 1) * itemsPerPage,
         search: searchTerm
       })
       
@@ -397,7 +395,7 @@ export default function QuotesPage() {
     } finally {
       setLoading(false)
     }
-  }, [user?.id, statusFilter, currentPage, searchTerm, itemsPerPage])
+  }, [user?.id, statusFilter, pagination.currentPage, searchTerm, itemsPerPage])
 
   // Load status counts from API - simplified approach
   const loadStatusCounts = useCallback(async () => {
@@ -464,7 +462,7 @@ export default function QuotesPage() {
     if (!isAuthLoading) {
       loadData()
     }
-  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm, loadData])
+  }, [statusFilter, user, isAuthLoading, pagination.currentPage, searchTerm, loadData])
 
   // Refresh counts when window gains focus (user returns from another tab/window)
   useEffect(() => {
@@ -478,43 +476,20 @@ export default function QuotesPage() {
     return () => window.removeEventListener('focus', handleFocus)
   }, [user?.id, loading, loadStatusCounts])
 
-  // Pagination calculations
-  const totalPages = Math.ceil(totalQuotes / itemsPerPage)
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = startIndex + itemsPerPage
-  const displayedQuotes = quotes // API handles pagination and filtering
-
   const handleSearch = (term: string) => {
     setSearchTerm(term)
-    setCurrentPage(1) // Reset to first page when searching
+    pagination.setCurrentPage(1) // Reset to first page when searching
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
-    setCurrentPage(1) // Reset to first page when filtering
+    pagination.setCurrentPage(1) // Reset to first page when filtering
   }
 
   const clearSearch = () => {
     setSearchTerm("")
     setStatusFilter("all")
-    setCurrentPage(1) // Reset to first page when clearing
-  }
-
-  // Pagination handlers
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page)
-  }
-
-  const handlePreviousPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1)
-    }
-  }
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1)
-    }
+    pagination.setCurrentPage(1) // Reset to first page when clearing
   }
 
   const handleViewQuote = (quote: Quote) => {
@@ -872,7 +847,7 @@ export default function QuotesPage() {
                         </td>
                       </tr>
                     ))
-                  ) : displayedQuotes.map((quote) => (
+                  ) : quotes.map((quote: Quote) => (
                     <tr
                       key={quote.id}
                       className="hover:bg-gray-50 h-16"
@@ -1004,7 +979,7 @@ export default function QuotesPage() {
                       </td>
                     </tr>
                   ))}
-                  {!loading && displayedQuotes.length === 0 && quotes.length > 0 && (
+                  {!loading && quotes.length === 0 && quotes.length > 0 && (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-gray-500">
                         No quotes match your current filters
@@ -1026,7 +1001,7 @@ export default function QuotesPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {displayedQuotes.map((quote) => (
+                    {quotes.map((quote: Quote) => (
                       <div
                         key={quote.id}
                         className="border rounded-lg overflow-hidden transition-all duration-200 border-gray-200"
@@ -1165,95 +1140,18 @@ export default function QuotesPage() {
         </Card>
 
         {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <Card className="card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {startIndex + 1} to {Math.min(endIndex, totalQuotes)} of {totalQuotes} results
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  {/* First Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronsLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Previous Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePreviousPage}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Page Numbers */}
-                  <div className="flex items-center space-x-1">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      let pageNumber;
-                      if (totalPages <= 5) {
-                        pageNumber = i + 1;
-                      } else if (currentPage <= 3) {
-                        pageNumber = i + 1;
-                      } else if (currentPage >= totalPages - 2) {
-                        pageNumber = totalPages - 4 + i;
-                      } else {
-                        pageNumber = currentPage - 2 + i;
-                      }
-                      
-                      return (
-                        <Button
-                          key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => handlePageChange(pageNumber)}
-                          className="min-w-[40px]"
-                        >
-                          {pageNumber}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Next Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Last Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronsRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Pagination
+          currentPage={pagination.currentPage}
+          totalItems={totalQuotes}
+          itemsPerPage={itemsPerPage}
+          onPageChange={pagination.handlePageChange}
+          itemName="quotes"
+          loading={loading}
+        />
       </div>
 
       {/* Quote Details Modal */}
-      <QuoteDetailsModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedQuote={selectedQuote} />
+      <QuoteDetailsModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedQuote={selectedQuote as any} />
     </DashboardLayout>
   )
 }

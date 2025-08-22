@@ -22,10 +22,7 @@ import {
   Filter,
   Loader2,
   Eye,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+
 } from "lucide-react"
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
@@ -33,6 +30,7 @@ import PaymentModal from "@/components/modals/payment-modal"
 import { useRouter } from "next/navigation"
 import { getInvoices, getInvoiceSummary, Invoice } from "@/lib/api/invoices"
 import { useAuth } from "@/contexts/auth-context"
+import { Pagination, usePagination } from "@/components/ui/pagination"
 
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
@@ -48,7 +46,7 @@ const formatInvoiceForDisplay = (invoice: Invoice) => {
   
   return {
     id: invoice.invoice_id,
-    orderId: invoice.order?.order_id || 'N/A',
+    orderId: invoice.order?.orderId || invoice.order?.id || 'N/A',
     vehicleVin,
     vehicleInfo,
     route,
@@ -160,9 +158,9 @@ export default function InvoicesPage() {
   const [error, setError] = useState<string | null>(null)
   
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1)
   const [totalInvoices, setTotalInvoices] = useState(0)
   const itemsPerPage = 10
+  const pagination = usePagination(totalInvoices, itemsPerPage)
 
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
@@ -181,12 +179,12 @@ export default function InvoicesPage() {
       setError(null)
       
       const [invoicesResult, summaryData] = await Promise.all([
-        getInvoices(user.id, statusFilter !== "all" ? statusFilter : undefined, {
+        getInvoices(Number(user.id), statusFilter !== "all" ? statusFilter : undefined, {
           limit: itemsPerPage,
-          offset: (currentPage - 1) * itemsPerPage,
+          offset: (pagination.currentPage - 1) * itemsPerPage,
           search: searchTerm
         }),
-        getInvoiceSummary(user.id)
+        getInvoiceSummary(Number(user.id))
       ])
       
       setInvoices(invoicesResult.invoices)
@@ -204,45 +202,24 @@ export default function InvoicesPage() {
     if (!isAuthLoading) {
       loadData()
     }
-  }, [statusFilter, user, isAuthLoading, currentPage, searchTerm])
+  }, [statusFilter, user, isAuthLoading, pagination.currentPage, searchTerm])
 
-  // Pagination calculations
-  const totalPages = Math.ceil(totalInvoices / itemsPerPage)
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = startIndex + itemsPerPage
   const displayedInvoices = invoices.map(formatInvoiceForDisplay) // API handles pagination and filtering
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
-    setCurrentPage(1) // Reset to first page when searching
+    pagination.setCurrentPage(1) // Reset to first page when searching
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
-    setCurrentPage(1) // Reset to first page when filtering
+    pagination.setCurrentPage(1) // Reset to first page when filtering
   }
 
   const clearSearch = () => {
     setSearchTerm("")
     setStatusFilter("all")
-    setCurrentPage(1) // Reset to first page when clearing
-  }
-
-  // Pagination handlers
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page)
-  }
-
-  const handlePreviousPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage(currentPage - 1)
-    }
-  }
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage(currentPage + 1)
-    }
+    pagination.setCurrentPage(1) // Reset to first page when clearing
   }
 
   // Calculate status counts for tabs
@@ -338,7 +315,7 @@ export default function InvoicesPage() {
     setStatusFilter("all")
     setDateRange({ from: undefined, to: undefined })
     setSelectedDatePreset("")
-    setCurrentPage(1) // Reset to first page when clearing filters
+    pagination.setCurrentPage(1) // Reset to first page when clearing filters
   }
 
   const handleInvoiceClick = (invoiceId: string) => {
@@ -795,91 +772,15 @@ export default function InvoicesPage() {
         )}
 
         {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <Card className="card">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  Showing {startIndex + 1} to {Math.min(endIndex, totalInvoices)} of {totalInvoices} results
-                </div>
-                
-                <div className="flex items-center space-x-2">
-                  {/* First Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(1)}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronsLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Previous Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePreviousPage}
-                    disabled={currentPage === 1}
-                    className="p-2"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Page Numbers */}
-                  <div className="flex items-center space-x-1">
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                      let pageNumber;
-                      if (totalPages <= 5) {
-                        pageNumber = i + 1;
-                      } else if (currentPage <= 3) {
-                        pageNumber = i + 1;
-                      } else if (currentPage >= totalPages - 2) {
-                        pageNumber = totalPages - 4 + i;
-                      } else {
-                        pageNumber = currentPage - 2 + i;
-                      }
-                      
-                      return (
-                        <Button
-                          key={pageNumber}
-                          variant={currentPage === pageNumber ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => handlePageChange(pageNumber)}
-                          className="min-w-[40px]"
-                        >
-                          {pageNumber}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Next Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleNextPage}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Last Page */}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handlePageChange(totalPages)}
-                    disabled={currentPage === totalPages}
-                    className="p-2"
-                  >
-                    <ChevronsRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <Pagination
+          currentPage={pagination.currentPage}
+          totalItems={totalInvoices}
+          itemsPerPage={itemsPerPage}
+          onPageChange={pagination.handlePageChange}
+          itemName="invoices"
+          loading={isLoading}
+        />
+
 
         {/* Bulk Actions Footer */}
         {displayedInvoices.length > 0 && (
