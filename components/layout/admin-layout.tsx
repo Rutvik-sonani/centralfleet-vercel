@@ -20,6 +20,7 @@ import {
   X,
   ChevronDown,
   Search,
+  Mail,
   Bell,
   HelpCircle,
 } from "lucide-react"
@@ -93,11 +94,13 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
       showCount: true,
     },
     {
-      name: "Analytics",
-      href: "/admin/analytics",
-      icon: BarChart3,
-      id: "analytics",
-    },
+      name: "Email Logs",
+      href: "/admin/email-logs",
+      icon: Mail,
+      id: "email-logs",
+      count: 0,
+      showCount: false,
+    }
   ]
 
   // Handle responsive sidebar state
