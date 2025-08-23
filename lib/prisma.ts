@@ -146,11 +146,15 @@ prisma.$use(async (params, next) => {
                     customerEmail: quoteData.user.email,
                     customerName: quoteData.user.firstName || 'Customer',
                     quoteId: quoteData.quoteId,
-                    pickupLocation: `${quoteData.pickupCity}, ${quoteData.pickupState}`,
-                    deliveryLocation: `${quoteData.deliveryCity}, ${quoteData.deliveryState}`,
                     vehicleDetails: quoteData.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                    rate: quoteData.totalPrice ? `$${quoteData.totalPrice.toFixed(2)}` : 'TBD',
-                    estimatedTransitTime: '2–3 days', // Default, can be made dynamic
+                    pickupCity: quoteData.pickupCity,
+                    pickupState: quoteData.pickupState,
+                    deliveryCity: quoteData.deliveryCity,
+                    deliveryState: quoteData.deliveryState,
+                    pickupAddress: quoteData.pickupAddress,
+                    deliveryAddress: quoteData.deliveryAddress,
+                    price: quoteData.totalPrice ? quoteData.totalPrice.toFixed(2) : 'TBD',
+                    timeline: '2–3 days', // Default, can be made dynamic
                     quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/quote/${quoteData.quoteId}`,
                   }
                 } else if (newStatus === 'ACCEPTED') {
@@ -345,10 +349,8 @@ prisma.$use(async (params, next) => {
                         customerName: orderData.user.firstName || 'Customer',
                         orderId: orderData.orderId || orderId.toString(),
                         vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                        pickupCity: orderData.quote.pickupCity,
-                        pickupState: orderData.quote.pickupState,
-                        deliveryCity: orderData.quote.deliveryCity,
-                        deliveryState: orderData.quote.deliveryState,
+                        pickupAddress: orderData.quote.pickupAddress || `${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
+                        deliveryAddress: orderData.quote.deliveryAddress || `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
                         amount: orderData.customerPrice ? orderData.customerPrice.toFixed(2) : '0.00',
                         invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${orderData.invoices[0].invoiceId}`,
                       }

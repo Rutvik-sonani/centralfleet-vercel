@@ -43,8 +43,8 @@ model User {
   totalSpent              Decimal                  @default(0) @map("total_spent") @db.Decimal(12, 2)
   billingAddress          Json?                    @map("billing_address")
   notificationPreferences Json?                    @map("notification_preferences")
-  zohoContactId           String?                  @map("zoho_contact_id") @db.VarChar(50)
   zohoBillingAddressId    String?                  @map("zoho_billing_address_id") @db.VarChar(50)
+  zohoContactId           String?                  @map("zoho_contact_id") @db.VarChar(50)
   addresses               Address[]
   actionedCarrierRequests CarrierQuoteRequest[]    @relation("RequestLastActionBy")
   sentCarrierRequests     CarrierQuoteRequest[]    @relation("RequestSentBy")
@@ -186,10 +186,10 @@ model Order {
   order_documents        order_documents[]
   notes                  OrderNote[]
   assignedCarrierQuote   CarrierQuote?       @relation(fields: [assignedCarrierQuoteId], references: [id])
+  Carrier                Carrier?            @relation(fields: [carrierId], references: [id])
   quote                  Quote               @relation(fields: [quoteId], references: [id])
   user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                QuoteVehicle?       @relation(fields: [vehicleId], references: [id])
-  Carrier                Carrier?            @relation(fields: [carrierId], references: [id])
 
   @@index([quoteId])
   @@index([userId])
@@ -331,11 +331,11 @@ model Carrier {
   notes             String?
   createdAt         DateTime              @default(now()) @map("created_at")
   updatedAt         DateTime              @updatedAt @map("updated_at")
-  contacts          CarrierContact[]      
-  documents         CarrierDocument[]     
-  carrierRequests   CarrierQuoteRequest[] 
-  carrierQuotes     CarrierQuote[]        
-  orders            Order[]               
+  contacts          CarrierContact[]
+  documents         CarrierDocument[]
+  carrierRequests   CarrierQuoteRequest[]
+  carrierQuotes     CarrierQuote[]
+  orders            Order[]
 
   @@index([dotNumber])
   @@index([mcNumber])
@@ -346,6 +346,7 @@ model Carrier {
   @@index([createdAt])
   @@map("carriers")
 }
+
 model CarrierContact {
   id               String                @id @default(cuid()) @db.VarChar(30)
   carrierId        String                @map("carrier_id") @db.VarChar(255)

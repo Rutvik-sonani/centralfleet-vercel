@@ -62,8 +62,8 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
         <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
           <h3 style="margin-top: 0; color: #333;">Transport Details</h3>
           <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
-          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
-          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+          <p><strong>Pickup:</strong> [PICKUP_ADDRESS]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_ADDRESS]</p>
         </div>
         
         <p>Please submit your best rate and availability using the link below:</p>
@@ -81,8 +81,8 @@ export const EMAIL_TEMPLATES: EmailTemplate[] = [
 We have a new transport request:
 
 Vehicle(s): [VEHICLE_DETAILS]
-Pickup: [PICKUP_CITY], [PICKUP_STATE]
-Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+Pickup: [PICKUP_ADDRESS]
+Delivery: [DELIVERY_ADDRESS]
 
 Please submit your best rate and availability using the link below:
 [CARRIER_QUOTE_LINK]
@@ -146,8 +146,8 @@ Central Fleet Team`
         <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
           <h3 style="margin-top: 0; color: #333;">Quote Details</h3>
           <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
-          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
-          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+          <p><strong>Pickup:</strong> [PICKUP_ADDRESS]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_ADDRESS]</p>
           <p><strong>Rate:</strong> $[PRICE]</p>
           <p><strong>Estimated Transit Time:</strong> [TIMELINE]</p>
         </div>
@@ -165,8 +165,8 @@ Central Fleet Team`
 Your transport quote is ready:
 
 Vehicle: [VEHICLE_DETAILS]
-Pickup: [PICKUP_CITY], [PICKUP_STATE]
-Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+Pickup: [PICKUP_ADDRESS]
+Delivery: [DELIVERY_ADDRESS]
 Rate: $[PRICE]
 Estimated Transit Time: [TIMELINE]
 
@@ -230,8 +230,8 @@ Central Fleet Team`
         <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
           <h3 style="margin-top: 0; color: #333;">Order Details</h3>
           <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
-          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
-          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+          <p><strong>Pickup:</strong> [PICKUP_ADDRESS]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_ADDRESS]</p>
         </div>
         
         <div style="text-align: center; margin: 30px 0;">
@@ -250,8 +250,8 @@ Your order has been confirmed.
 
 Order Details:
 Vehicle: [VEHICLE_DETAILS]
-Pickup: [PICKUP_CITY], [PICKUP_STATE]
-Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+Pickup: [PICKUP_ADDRESS]
+Delivery: [DELIVERY_ADDRESS]
 
 View your order here: [ORDER_LINK]
 
@@ -364,8 +364,8 @@ Attachment: BILL OF LADING (BOL)`,
         <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
           <h3 style="margin-top: 0; color: #333;">Order Details</h3>
           <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
-          <p><strong>Pickup:</strong> [PICKUP_CITY], [PICKUP_STATE]</p>
-          <p><strong>Delivery:</strong> [DELIVERY_CITY], [DELIVERY_STATE]</p>
+          <p><strong>Pickup:</strong> [PICKUP_ADDRESS]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_ADDRESS]</p>
           <p><strong>Total:</strong> $[AMOUNT]</p>
         </div>
         
@@ -387,8 +387,8 @@ Please find your invoice attached.
 
 Order Details:
 Vehicle: [VEHICLE_DETAILS]
-Pickup: [PICKUP_CITY], [PICKUP_STATE]
-Delivery: [DELIVERY_CITY], [DELIVERY_STATE]
+Pickup: [PICKUP_ADDRESS]
+Delivery: [DELIVERY_ADDRESS]
 Total: $[AMOUNT]
 
 You can also view your invoice here: [INVOICE_LINK]
@@ -776,7 +776,7 @@ export class EmailTemplateService {
     vehicleDetails: string;
     carrierQuoteLink: string;
   }): Promise<EmailResult> {
-    // Parse location strings to extract city and state
+    // Parse location strings to extract city and state for subject line
     const parseLocation = (location: string) => {
       const parts = location.split(', ');
       return {
@@ -799,6 +799,8 @@ export class EmailTemplateService {
         PICKUP_STATE: pickup.state,
         DELIVERY_CITY: delivery.city,
         DELIVERY_STATE: delivery.state,
+        PICKUP_ADDRESS: data.pickupLocation,
+        DELIVERY_ADDRESS: data.deliveryLocation,
         CARRIER_QUOTE_LINK: data.carrierQuoteLink,
       },
     });
@@ -839,6 +841,8 @@ export class EmailTemplateService {
     pickupState: string;
     deliveryCity: string;
     deliveryState: string;
+    pickupAddress: string;
+    deliveryAddress: string;
     price: string;
     timeline: string;
     quoteLink: string;
@@ -854,6 +858,8 @@ export class EmailTemplateService {
         PICKUP_STATE: data.pickupState,
         DELIVERY_CITY: data.deliveryCity,
         DELIVERY_STATE: data.deliveryState,
+        PICKUP_ADDRESS: data.pickupAddress,
+        DELIVERY_ADDRESS: data.deliveryAddress,
         PRICE: data.price,
         TIMELINE: data.timeline,
         QUOTE_LINK: data.quoteLink,
@@ -926,7 +932,7 @@ export class EmailTemplateService {
     estimatedDeliveryDate: string;
     trackingLink: string;
   }): Promise<EmailResult> {
-    // Parse location strings to extract city and state
+    // Parse location strings to extract city and state for subject line
     const parseLocation = (location: string) => {
       const parts = location.split(', ');
       return {
@@ -949,6 +955,8 @@ export class EmailTemplateService {
         PICKUP_STATE: pickup.state,
         DELIVERY_CITY: delivery.city,
         DELIVERY_STATE: delivery.state,
+        PICKUP_ADDRESS: data.pickupLocation,
+        DELIVERY_ADDRESS: data.deliveryLocation,
         ORDER_LINK: data.trackingLink,
       },
     });
@@ -1016,10 +1024,8 @@ export class EmailTemplateService {
     customerName: string;
     orderId: string;
     vehicleDetails: string;
-    pickupCity: string;
-    pickupState: string;
-    deliveryCity: string;
-    deliveryState: string;
+    pickupAddress: string;
+    deliveryAddress: string;
     amount: string;
     invoiceLink: string;
     invoiceAttachment?: EmailAttachment;
@@ -1031,10 +1037,8 @@ export class EmailTemplateService {
         CUSTOMER_NAME: data.customerName,
         ORDER_ID: data.orderId,
         VEHICLE_DETAILS: data.vehicleDetails,
-        PICKUP_CITY: data.pickupCity,
-        PICKUP_STATE: data.pickupState,
-        DELIVERY_CITY: data.deliveryCity,
-        DELIVERY_STATE: data.deliveryState,
+        PICKUP_ADDRESS: data.pickupAddress,
+        DELIVERY_ADDRESS: data.deliveryAddress,
         AMOUNT: data.amount,
         INVOICE_LINK: data.invoiceLink,
       },
