@@ -2424,17 +2424,20 @@ export default function AdminQuoteDetailsPage() {
           }
         ]
       case "ready_for_review":
-        const actions = [
-          {
+        const actions = []
+        
+        // Only show Send to Customer button if pricing is complete
+        if (quote && quote.pricing?.totalPrice && quote.pricing?.totalPrice > 0 && quote.pricing?.validUntil && quote.pricing.validUntil.trim() !== '' && quote.pricing.validUntil !== '--') {
+          actions.push({
             label: "Send to Customer",
             action: "send_to_customer",
             variant: "primary" as const,
             icon: Send,
-          },
-        ]
+          })
+        }
         
         // Add Prepare Customer Quote button if pricing is incomplete
-        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil)) {
+        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil || quote.pricing?.totalPrice <= 0 || quote.pricing.validUntil.trim() === '' || quote.pricing.validUntil === '--')) {
           actions.push({
             label: "Prepare Customer Quote",
             action: "prepare_quote",
