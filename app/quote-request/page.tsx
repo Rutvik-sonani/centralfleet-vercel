@@ -554,14 +554,98 @@ export default function QuoteRequestPage() {
     }
   }
 
-  const handleUseRegisteredAddress = (checked: boolean) => {
+  const handleUseRegisteredAddress = async (checked: boolean) => {
     updateStandardFormData("useRegisteredAddress", checked)
 
     if (checked) {
-      updateStandardFormData("deliveryAddress", "456 Oak Street, Toronto, ON M5V 2T6")
-      updateStandardFormData("deliveryContactName", "John Smith")
-      updateStandardFormData("deliveryContactPhone", "(416) 555-0123")
+      try {
+        // Fetch user profile data from API
+        const response = await fetch('/api/profile/me', {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'Cache-Control': 'no-cache'
+          }
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          if (data.success && data.user) {
+            // Use user's PERSONAL information specifically (not company info)
+            const fullName = `${data.user.firstName || ''} ${data.user.lastName || ''}`.trim()
+            
+            // Priority order for personal information only:
+            // 1. User's personal profile address (user.address)
+            // 2. Main personal saved address (isPersonal=true)
+            // 3. Fallback to user name/email/phone from profile
+            
+            let addressToUse = ''
+            let contactPerson = fullName || data.user.email || ''
+            let contactPhone = data.user.phone || ''
+
+            // First priority: Use user's personal profile address
+            if (data.user.address && data.user.address.trim()) {
+              addressToUse = data.user.address.trim()
+            }
+
+            // Second priority: Check for personal saved addresses (not business/company addresses)
+            if (data.user.addresses && data.user.addresses.length > 0) {
+              // ONLY look for personal addresses (isPersonal=true), ignore company addresses
+              const personalAddresses = data.user.addresses.filter((addr: any) => addr.isPersonal === true)
+              
+              if (personalAddresses.length > 0) {
+                // Find main personal address, or use first personal address
+                const mainPersonalAddress = personalAddresses.find((addr: any) => addr.isMain === true)
+                const selectedPersonalAddress = mainPersonalAddress || personalAddresses[0]
+                
+                if (selectedPersonalAddress) {
+                  // Use personal address if profile address is empty
+                  if (!addressToUse) {
+                    addressToUse = selectedPersonalAddress.address || ''
+                  }
+                  // Use personal contact info if available
+                  if (selectedPersonalAddress.contactPerson) {
+                    contactPerson = selectedPersonalAddress.contactPerson
+                  }
+                  if (selectedPersonalAddress.contactPhone) {
+                    contactPhone = selectedPersonalAddress.contactPhone
+                  }
+                }
+              }
+            }
+
+            // Always use personal profile data for contact info (override saved address contact info)
+            // This ensures we use the person's actual name from Personal Information section
+            contactPerson = fullName || contactPerson
+            contactPhone = data.user.phone || contactPhone
+
+            // Populate the form fields with personal information only
+            updateStandardFormData("deliveryAddress", addressToUse)
+            updateStandardFormData("deliveryContactName", contactPerson)
+            updateStandardFormData("deliveryContactPhone", contactPhone)
+          } else {
+            console.error('Failed to fetch user profile:', data)
+            // Fallback to empty values if API fails
+            updateStandardFormData("deliveryAddress", "")
+            updateStandardFormData("deliveryContactName", "")
+            updateStandardFormData("deliveryContactPhone", "")
+          }
+        } else {
+          console.error('Profile API request failed:', response.status, response.statusText)
+          // Fallback to empty values if API fails
+          updateStandardFormData("deliveryAddress", "")
+          updateStandardFormData("deliveryContactName", "")
+          updateStandardFormData("deliveryContactPhone", "")
+        }
+      } catch (error) {
+        console.error('Error fetching user profile:', error)
+        // Fallback to empty values if request fails
+        updateStandardFormData("deliveryAddress", "")
+        updateStandardFormData("deliveryContactName", "")
+        updateStandardFormData("deliveryContactPhone", "")
+      }
     } else {
+      // Clear the fields when unchecked
       updateStandardFormData("deliveryAddress", "")
       updateStandardFormData("deliveryContactName", "")
       updateStandardFormData("deliveryContactPhone", "")
@@ -1238,7 +1322,6 @@ export default function QuoteRequestPage() {
                               }
                             }}
                             error={errors.deliveryAddress}
-                            disabled={standardFormData.useRegisteredAddress}
                             required={true}
                           />
                         </div>
@@ -1254,7 +1337,6 @@ export default function QuoteRequestPage() {
                             onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
                             className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                             maxLength={50}
-                            disabled={standardFormData.useRegisteredAddress}
                           />
                           {errors.deliveryContactName && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
@@ -1276,7 +1358,6 @@ export default function QuoteRequestPage() {
                             onBlur={() => handlePhoneBlur("deliveryContactPhone")}
                             className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
-                            disabled={standardFormData.useRegisteredAddress}
                           />
                           {errors.deliveryContactPhone && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
