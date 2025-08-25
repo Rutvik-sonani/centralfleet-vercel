@@ -367,8 +367,8 @@ export default function AdminInvoiceDetailsPage() {
   }
 
   const handleViewOrder = () => {
-    if (invoice?.order?.order_id) {
-      router.push(`/admin/orders/${invoice.order.order_id}`)
+    if (invoice?.order?.id) {
+      router.push(`/admin/orders/${invoice.order.id}`)
     }
   }
 
