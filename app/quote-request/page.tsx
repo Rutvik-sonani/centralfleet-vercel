@@ -142,7 +142,7 @@ const carMakes = [
   "Volvo",
 ]
 
-const years = Array.from({ length: 25 }, (_, i) => (2024 - i).toString())
+const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
 
 const initialStandardFormData: StandardFormData = {
   pickupAddress: "",
