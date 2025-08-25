@@ -1728,6 +1728,13 @@ export default function QuoteRequestPage() {
         {/* Bulk Upload Tab */}
         {activeTab === "bulk" && (
           <div className="space-y-4 md:space-y-6">
+            <Card className="card">
+              <CardContent className="p-6 md:p-8 text-center">
+                <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
+                <p className="text-sm md:text-base text-gray-600">This feature will be available shortly.</p>
+              </CardContent>
+            </Card>
+            <div className="hidden">
             {/* Upload Phase */}
             {bulkPhase === "upload" && (
               <>
@@ -1737,7 +1744,7 @@ export default function QuoteRequestPage() {
                     <div className="bg-blue-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-3 md:mb-4 flex items-center justify-center">
                       <Upload className="h-6 w-6 md:h-8 md:w-8 text-blue-600" />
                     </div>
-                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
+                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
                     <p className="text-sm md:text-base text-gray-600 max-w-2xl mx-auto px-4">
                       Upload multiple release forms and let our AI extract vehicle details, pickup locations, and
                       contact information to generate optimized transport quotes.
@@ -2729,6 +2736,7 @@ export default function QuoteRequestPage() {
                 </Card>
               </>
             )}
+            </div>
           </div>
         )}
       </div>

@@ -1076,41 +1076,43 @@ export default function QuoteRequestPage() {
         </Card>
 
         {/* User Selection for Admin */}
-        <Card className="card">
-          <CardContent className="p-4 md:p-6">
-            <div className="space-y-3">
-              <div>
-                <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select User</h3>
-                <p className="text-sm text-gray-600 mb-4">Choose the user you want to create a quote for</p>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="md:col-span-2">
-                  <UserSearchDropdown
-                    onUserSelect={setSelectedUser}
-                    selectedUser={selectedUser}
-                    placeholder="Search and select user..."
-                    error={errors.submit?.includes('select a user') ? 'Please select a user' : undefined}
-                  />
+        {activeTab !== "bulk" && (
+          <Card className="card">
+            <CardContent className="p-4 md:p-6">
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select User</h3>
+                  <p className="text-sm text-gray-600 mb-4">Choose the user you want to create a quote for</p>
                 </div>
                 
-                {selectedUser && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <p className="text-sm font-medium text-green-900">Selected User</p>
-                    </div>
-                    <p className="text-sm text-green-800 font-medium">{selectedUser.name || selectedUser.email}</p>
-                    {selectedUser.company_name && (
-                      <p className="text-xs text-green-700">{selectedUser.company_name}</p>
-                    )}
-                    <p className="text-xs text-green-600">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="md:col-span-2">
+                    <UserSearchDropdown
+                      onUserSelect={setSelectedUser}
+                      selectedUser={selectedUser}
+                      placeholder="Search and select user..."
+                      error={errors.submit?.includes('select a user') ? 'Please select a user' : undefined}
+                    />
                   </div>
-                )}
+                  
+                  {selectedUser && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2 mb-2">
+                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                        <p className="text-sm font-medium text-green-900">Selected User</p>
+                      </div>
+                      <p className="text-sm text-green-800 font-medium">{selectedUser.name || selectedUser.email}</p>
+                      {selectedUser.company_name && (
+                        <p className="text-xs text-green-700">{selectedUser.company_name}</p>
+                      )}
+                      <p className="text-xs text-green-600">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Standard Quote Tab */}
         {activeTab === "standard" && (
@@ -1800,6 +1802,13 @@ export default function QuoteRequestPage() {
         {/* Bulk Upload Tab */}
         {activeTab === "bulk" && (
           <div className="space-y-4 md:space-y-6">
+            <Card className="card">
+              <CardContent className="p-6 md:p-8 text-center">
+                <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
+                <p className="text-sm md:text-base text-gray-600">This feature will be available shortly.</p>
+              </CardContent>
+            </Card>
+            <div className="hidden">
             {/* Upload Phase */}
             {bulkPhase === "upload" && (
               <>
@@ -1809,7 +1818,7 @@ export default function QuoteRequestPage() {
                     <div className="bg-blue-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-3 md:mb-4 flex items-center justify-center">
                       <Upload className="h-6 w-6 md:h-8 md:w-8 text-blue-600" />
                     </div>
-                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
+                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
                     <p className="text-sm md:text-base text-gray-600 max-w-2xl mx-auto px-4">
                       Upload multiple release forms and let our AI extract vehicle details, pickup locations, and
                       contact information to generate optimized transport quotes.
@@ -2801,6 +2810,7 @@ export default function QuoteRequestPage() {
                 </Card>
               </>
             )}
+            </div>
           </div>
         )}
       </div>
