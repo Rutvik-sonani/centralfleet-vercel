@@ -1662,7 +1662,7 @@ export default function QuoteRequestPage() {
                     <div className="space-y-4 md:space-y-6">
                       {/* Route Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6 !pb-0">
                           <CardTitle className="text-base md:text-lg">Route Information</CardTitle>
                           <Button variant="ghost" size="sm" onClick={() => goToStep(1)} className="text-xs md:text-sm">
                             Edit
@@ -1694,7 +1694,7 @@ export default function QuoteRequestPage() {
 
                       {/* Vehicle Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6 !pb-0">
                           <CardTitle className="text-base md:text-lg">Vehicle Information</CardTitle>
                           <Button variant="ghost" size="sm" onClick={() => goToStep(2)} className="text-xs md:text-sm">
                             Edit
