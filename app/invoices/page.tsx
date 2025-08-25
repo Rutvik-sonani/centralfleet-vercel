@@ -32,6 +32,7 @@ import { getInvoices, getInvoiceSummary, getInvoiceById, Invoice } from "@/lib/a
 import { useAuth } from "@/contexts/auth-context"
 import { Pagination, usePagination } from "@/components/ui/pagination"
 import { generateInvoicePDF } from "@/lib/pdf-generator"
+import { generateInvoicePDFReact } from "@/lib/pdf-react"
 
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
@@ -467,8 +468,37 @@ export default function InvoicesPage() {
       // Transform to PDF format
       const pdfInvoice = await transformInvoiceForPDF(fullInvoice, userBillingAddress)
       
-      // Generate and download the PDF
-      generateInvoicePDF(pdfInvoice)
+      // Generate and download the PDF using React-PDF for pixel-perfect design
+      await generateInvoicePDFReact({
+        number: pdfInvoice.number,
+        issueDate: pdfInvoice.issueDate,
+        subtotal: pdfInvoice.subtotal,
+        tax: pdfInvoice.tax,
+        taxRate: pdfInvoice.taxRate,
+        amount: pdfInvoice.amount,
+        customer: {
+          name: pdfInvoice.customer.name,
+          company: pdfInvoice.customer.company,
+          billingAddress: {
+            street: pdfInvoice.customer.billingAddress.street,
+            city: pdfInvoice.customer.billingAddress.city,
+            province: pdfInvoice.customer.billingAddress.province,
+            postalCode: pdfInvoice.customer.billingAddress.postalCode,
+          },
+        },
+        company: {
+          name: pdfInvoice.company.name,
+          address: {
+            street: pdfInvoice.company.address.street,
+            city: pdfInvoice.company.address.city,
+            province: pdfInvoice.company.address.province,
+            postalCode: pdfInvoice.company.address.postalCode,
+          },
+          phone: pdfInvoice.company.phone,
+          email: pdfInvoice.company.email,
+        },
+        lineItems: pdfInvoice.lineItems,
+      })
       
     } catch (error) {
       console.error('Error generating PDF:', error)

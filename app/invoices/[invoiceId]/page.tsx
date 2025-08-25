@@ -29,6 +29,7 @@ import { getInvoiceById, Invoice as ApiInvoice } from "@/lib/api/invoices"
 import StripePayment from "@/components/payments/stripe-payment"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { generateInvoicePDF } from "@/lib/pdf-generator"
+import { generateInvoicePDFReact } from "@/lib/pdf-react"
 
 interface DisplayInvoice {
   id: string
@@ -304,7 +305,7 @@ export default function InvoiceDetailsPage() {
     }
   }
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     if (invoice) {
       // Create a new invoice object with updated billing address if user has one
       const pdfInvoice = userBillingAddress ? {
@@ -323,8 +324,36 @@ export default function InvoiceDetailsPage() {
           email: invoice.customer.email
         }
       } : invoice
-      
-      generateInvoicePDF(pdfInvoice)
+      await generateInvoicePDFReact({
+        number: pdfInvoice.number,
+        issueDate: pdfInvoice.issueDate,
+        subtotal: pdfInvoice.subtotal,
+        tax: pdfInvoice.tax,
+        taxRate: pdfInvoice.taxRate,
+        amount: pdfInvoice.amount,
+        customer: {
+          name: pdfInvoice.customer.name,
+          company: pdfInvoice.customer.company,
+          billingAddress: {
+            street: pdfInvoice.customer.billingAddress.street,
+            city: pdfInvoice.customer.billingAddress.city,
+            province: pdfInvoice.customer.billingAddress.province,
+            postalCode: pdfInvoice.customer.billingAddress.postalCode,
+          },
+        },
+        company: {
+          name: pdfInvoice.company.name,
+          address: {
+            street: pdfInvoice.company.address.street,
+            city: pdfInvoice.company.address.city,
+            province: pdfInvoice.company.address.province,
+            postalCode: pdfInvoice.company.address.postalCode,
+          },
+          phone: pdfInvoice.company.phone,
+          email: pdfInvoice.company.email,
+        },
+        lineItems: pdfInvoice.lineItems,
+      })
     }
   }
 
