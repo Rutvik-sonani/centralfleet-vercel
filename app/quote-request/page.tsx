@@ -176,6 +176,9 @@ export default function QuoteRequestPage() {
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
   
+  // Loading state for address fetching
+  const [isLoadingAddressData, setIsLoadingAddressData] = useState(false)
+  
   // Main state
   const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
 
@@ -558,6 +561,8 @@ export default function QuoteRequestPage() {
     updateStandardFormData("useRegisteredAddress", checked)
 
     if (checked) {
+      setIsLoadingAddressData(true)
+      
       try {
         // Fetch user profile data from API
         const response = await fetch('/api/profile/me', {
@@ -643,6 +648,8 @@ export default function QuoteRequestPage() {
         updateStandardFormData("deliveryAddress", "")
         updateStandardFormData("deliveryContactName", "")
         updateStandardFormData("deliveryContactPhone", "")
+      } finally {
+        setIsLoadingAddressData(false)
       }
     } else {
       // Clear the fields when unchecked
@@ -1295,10 +1302,17 @@ export default function QuoteRequestPage() {
                             id="useRegisteredAddress"
                             checked={standardFormData.useRegisteredAddress}
                             onCheckedChange={handleUseRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           <Label htmlFor="useRegisteredAddress" className="text-xs md:text-sm text-gray-700">
                             Use my registered address
                           </Label>
+                          {isLoadingAddressData && (
+                            <div className="flex items-center space-x-1">
+                              <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                              <span className="text-xs text-blue-600">Loading address...</span>
+                            </div>
+                          )}
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
                           Auto-fill delivery details from your account profile
@@ -1332,11 +1346,12 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactName"
-                            placeholder="Contact name"
+                            placeholder={isLoadingAddressData ? "Loading..." : "Contact name"}
                             value={standardFormData.deliveryContactName}
                             onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
                             className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                             maxLength={50}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactName && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
@@ -1352,12 +1367,13 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactPhone"
-                            placeholder="(xxx) xxx-xxxx"
+                            placeholder={isLoadingAddressData ? "Loading..." : "(xxx) xxx-xxxx"}
                             value={standardFormData.deliveryContactPhone}
                             onChange={(e) => handlePhoneInput("deliveryContactPhone", e.target.value)}
                             onBlur={() => handlePhoneBlur("deliveryContactPhone")}
                             className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactPhone && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
