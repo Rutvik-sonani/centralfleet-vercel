@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { emailQueueService } from './services/email-queue-service'
+import { Dropdown } from 'react-day-picker'
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
@@ -155,7 +156,7 @@ prisma.$use(async (params, next) => {
                     deliveryAddress: quoteData.deliveryAddress,
                     price: quoteData.totalPrice ? quoteData.totalPrice.toFixed(2) : 'TBD',
                     timeline: '2–3 days', // Default, can be made dynamic
-                    quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/quote/${quoteData.quoteId}`,
+                    quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/quotes/${quoteData.quoteId}`,
                   }
                 } else if (newStatus === 'ACCEPTED') {
                   // Quote Accepted Confirmation
@@ -233,8 +234,12 @@ prisma.$use(async (params, next) => {
                 carrierEmail: requestData.carrier.contactEmail,
                 carrierName: requestData.carrier.name || 'Carrier',
                 quoteId: requestData.quote.quoteId,
-                pickupLocation: `${requestData.quote.pickupCity}, ${requestData.quote.pickupState}`,
-                deliveryLocation: `${requestData.quote.deliveryCity}, ${requestData.quote.deliveryState}`,
+                pickupCity: requestData.quote.pickupCity,
+                pickupState: requestData.quote.pickupState,
+                deliveryCity: requestData.quote.deliveryCity,
+                deliveryState: requestData.quote.deliveryState,
+                pickupAddress: requestData.quote.pickupAddress,
+                deliveryAddress: requestData.quote.deliveryAddress,
                 vehicleDetails: requestData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
                 carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${requestData.quote.quoteId}/${requestData.carrier.id}`,
               }
@@ -327,6 +332,12 @@ prisma.$use(async (params, next) => {
                   customerName: orderData.user.firstName || 'Customer',
                   orderId: orderData.orderId || orderId.toString(),
                   quoteId: orderData.quote.quoteId,
+                  pickupCity: orderData.quote.pickupCity,
+                  pickupState: orderData.quote.pickupState,
+                  deliveryCity: orderData.quote.deliveryCity,
+                  deliveryState: orderData.quote.deliveryState,
+                  pickupAddress: orderData.quote.pickupAddress,
+                  deliveryAddress: orderData.quote.deliveryAddress,
                   pickupLocation: `${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
                   deliveryLocation: `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
                   vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
@@ -352,7 +363,7 @@ prisma.$use(async (params, next) => {
                         pickupAddress: orderData.quote.pickupAddress || `${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
                         deliveryAddress: orderData.quote.deliveryAddress || `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
                         amount: orderData.customerPrice ? orderData.customerPrice.toFixed(2) : '0.00',
-                        invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${orderData.invoices[0].invoiceId}`,
+                        invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${orderData.invoices?.[0]?.invoiceId}`,
                       }
                     })
                     
@@ -381,6 +392,12 @@ prisma.$use(async (params, next) => {
                           carrierEmail: orderData.carrierEmail || 'dispatch@centralfleet.com',
                           carrierName: orderData.carrierName || 'Carrier',
                           orderId: orderData.orderId || orderId.toString(),
+                          pickupCity: orderData.quote.pickupCity,
+                          pickupState: orderData.quote.pickupState,
+                          deliveryCity: orderData.quote.deliveryCity,
+                          deliveryState: orderData.quote.deliveryState,
+                          pickupAddress: orderData.quote.pickupAddress,
+                          deliveryAddress: orderData.quote.deliveryAddress,
                           vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
                           pickupLocation: `${orderData.quote.pickupAddress}, ${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
                           deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,

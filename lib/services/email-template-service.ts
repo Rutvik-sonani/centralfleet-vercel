@@ -785,8 +785,8 @@ export class EmailTemplateService {
       };
     };
     
-    const pickup = parseLocation(data.pickupLocation);
-    const delivery = parseLocation(data.deliveryLocation);
+    // const pickup = parseLocation(data.pickupLocation);
+    // const delivery = parseLocation(data.deliveryLocation);
     
     return this.sendEmail({
       templateId: 'quote_request_carrier',
@@ -795,12 +795,12 @@ export class EmailTemplateService {
         CARRIER_NAME: data.carrierName,
         QUOTE_ID: data.quoteId,
         VEHICLE_DETAILS: data.vehicleDetails,
-        PICKUP_CITY: pickup.city,
-        PICKUP_STATE: pickup.state,
-        DELIVERY_CITY: delivery.city,
-        DELIVERY_STATE: delivery.state,
-        PICKUP_ADDRESS: data.pickupLocation,
-        DELIVERY_ADDRESS: data.deliveryLocation,
+        PICKUP_CITY: data.pickupCity,
+        PICKUP_STATE: data.pickupState,
+        DELIVERY_CITY: data.deliveryCity,
+        DELIVERY_STATE: data.deliveryState,
+        PICKUP_ADDRESS: data.pickupAddress,
+        DELIVERY_ADDRESS: data.deliveryAddress,
         CARRIER_QUOTE_LINK: data.carrierQuoteLink,
       },
     });
@@ -941,8 +941,8 @@ export class EmailTemplateService {
       };
     };
     
-    const pickup = parseLocation(data.pickupLocation);
-    const delivery = parseLocation(data.deliveryLocation);
+    // const pickup = parseLocation(data.pickupLocation);
+    // const delivery = parseLocation(data.deliveryLocation);
     
     return this.sendEmail({
       templateId: 'order_confirmation',
@@ -955,8 +955,8 @@ export class EmailTemplateService {
         PICKUP_STATE: pickup.state,
         DELIVERY_CITY: delivery.city,
         DELIVERY_STATE: delivery.state,
-        PICKUP_ADDRESS: data.pickupLocation,
-        DELIVERY_ADDRESS: data.deliveryLocation,
+        PICKUP_ADDRESS: data.pickupAddress,
+        DELIVERY_ADDRESS: data.deliveryAddress,
         ORDER_LINK: data.trackingLink,
       },
     });
