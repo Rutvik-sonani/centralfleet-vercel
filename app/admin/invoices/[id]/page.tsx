@@ -1125,14 +1125,14 @@ export default function AdminInvoiceDetailsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {invoice.lineItems && invoice.lineItems.length > 0 ? (
-                        invoice.lineItems.map((item, index) => (
+                      {(editingSections.services ? lineItemsForm : invoice.lineItems || []).length > 0 ? (
+                        (editingSections.services ? lineItemsForm : invoice.lineItems || []).map((item, index) => (
                           <tr key={index} className="border-b">
                             <td className="py-3 px-3">
                               {editingSections.services ? (
                                 <div className="space-y-2">
                                   <Input 
-                                    value={lineItemsForm[index]?.description || item.description} 
+                                    value={item.description || ''} 
                                     onChange={(e) => {
                                       const updatedItems = [...lineItemsForm]
                                       updatedItems[index] = { ...updatedItems[index], description: e.target.value }
@@ -1142,7 +1142,7 @@ export default function AdminInvoiceDetailsPage() {
                                     className="text-sm" 
                                   />
                                   <Input 
-                                    value={lineItemsForm[index]?.details || `Details for ${item.description}`} 
+                                    value={item.details || ''} 
                                     onChange={(e) => {
                                       const updatedItems = [...lineItemsForm]
                                       updatedItems[index] = { ...updatedItems[index], details: e.target.value }
@@ -1155,7 +1155,7 @@ export default function AdminInvoiceDetailsPage() {
                               ) : (
                                 <div>
                                   <p className="text-sm font-medium text-gray-900">{item.description}</p>
-                                  <p className="text-xs text-gray-500">Details for {item.description}</p>
+                                  <p className="text-xs text-gray-500">{item.description}</p>
                                 </div>
                               )}
                             </td>
@@ -1163,11 +1163,11 @@ export default function AdminInvoiceDetailsPage() {
                               {editingSections.services ? (
                                 <Input 
                                   type="number" 
-                                  value={lineItemsForm[index]?.quantity || item.quantity} 
+                                  value={item.quantity || 1} 
                                   onChange={(e) => {
                                     const updatedItems = [...lineItemsForm]
                                     const quantity = parseInt(e.target.value) || 1
-                                    const unitPrice = updatedItems[index]?.unit_price || item.unit_price
+                                    const unitPrice = item.unit_price || 0
                                     updatedItems[index] = { 
                                       ...updatedItems[index], 
                                       quantity,
@@ -1194,11 +1194,11 @@ export default function AdminInvoiceDetailsPage() {
                               {editingSections.services ? (
                                 <Input 
                                   type="number" 
-                                  value={lineItemsForm[index]?.unit_price || item.unit_price} 
+                                  value={item.unit_price || 0} 
                                   onChange={(e) => {
                                     const updatedItems = [...lineItemsForm]
                                     const unitPrice = parseFloat(e.target.value) || 0
-                                    const quantity = updatedItems[index]?.quantity || item.quantity
+                                    const quantity = item.quantity || 1
                                     updatedItems[index] = { 
                                       ...updatedItems[index], 
                                       unit_price: unitPrice,
@@ -1224,7 +1224,7 @@ export default function AdminInvoiceDetailsPage() {
                             <td className="py-3 px-3 text-right text-sm font-medium text-gray-900">
                               {editingSections.services ? (
                                 <div className="flex items-center justify-end gap-2">
-                                  <span>{formatCurrency(lineItemsForm[index]?.total_price || item.total_price)}</span>
+                                  <span>{formatCurrency(item.total_price || 0)}</span>
                                   <Button 
                                     variant="ghost" 
                                     size="sm" 
@@ -1297,10 +1297,10 @@ export default function AdminInvoiceDetailsPage() {
                           const newItem = {
                             id: 0,
                             description: 'New Service',
-                            details: 'Service details',
+                            details: '',
                             quantity: 1,
-                            unit_price: 2000,
-                            total_price: 2000
+                            unit_price: 0,
+                            total_price: 0
                           }
                           const updatedItems = [...lineItemsForm, newItem]
                           setLineItemsForm(updatedItems)
