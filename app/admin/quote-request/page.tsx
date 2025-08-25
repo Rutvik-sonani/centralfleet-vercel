@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -190,6 +190,7 @@ export default function QuoteRequestPage() {
   
   // User selection state
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [isLoadingAddressData, setIsLoadingAddressData] = useState(false)
   
   // Main state
   const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
@@ -569,19 +570,121 @@ export default function QuoteRequestPage() {
     }
   }
 
-  const handleUseRegisteredAddress = (checked: boolean) => {
+  // Reusable function to fetch and populate user address data
+  const fetchAndPopulateUserAddress = async (user: User) => {
+    if (!user) {
+      console.error('No user provided for address auto-fill')
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+      return
+    }
+
+    setIsLoadingAddressData(true)
+
+    try {
+      // Fetch the selected user's profile data from API
+      const response = await fetch(`/api/admin/customers/${user.id}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.customer) {
+          // Use selected user's PERSONAL information specifically (not company info)
+          // Extract name from customer data - the API returns contactPerson which is firstName + lastName
+          const fullName = data.customer.contactPerson || data.customer.name || ''
+          
+          // Priority order for personal information only:
+          // 1. User's personal profile address (customer.address)
+          // 2. Main personal saved address (from savedAddresses)
+          // 3. Fallback to user name/email/phone from profile
+          
+          let addressToUse = ''
+          let contactPerson = fullName || data.customer.email || ''
+          let contactPhone = data.customer.phone || ''
+
+          // First priority: Use user's personal profile address
+          if (data.customer.address && data.customer.address.trim()) {
+            addressToUse = data.customer.address.trim()
+          }
+
+          // Second priority: Check for saved addresses 
+          if (data.customer.savedAddresses && data.customer.savedAddresses.length > 0) {
+            // Find main address, or use first address
+            const mainAddress = data.customer.savedAddresses.find((addr: any) => addr.isMain === true)
+            const selectedAddress = mainAddress || data.customer.savedAddresses[0]
+            
+            if (selectedAddress) {
+              // Use saved address if profile address is empty
+              if (!addressToUse) {
+                addressToUse = selectedAddress.address || ''
+              }
+            }
+          }
+
+          // Always use personal profile data for contact info
+          // This ensures we use the person's actual name from Personal Information section
+          contactPerson = fullName || contactPerson
+          contactPhone = data.customer.phone || contactPhone
+
+          // Populate the form fields with selected user's personal information
+          updateStandardFormData("deliveryAddress", addressToUse)
+          updateStandardFormData("deliveryContactName", contactPerson)
+          updateStandardFormData("deliveryContactPhone", contactPhone)
+        } else {
+          console.error('Failed to fetch customer profile:', data)
+          // Fallback to empty values if API fails
+          updateStandardFormData("deliveryAddress", "")
+          updateStandardFormData("deliveryContactName", "")
+          updateStandardFormData("deliveryContactPhone", "")
+        }
+      } else {
+        console.error('Customer API request failed:', response.status, response.statusText)
+        // Fallback to empty values if API fails
+        updateStandardFormData("deliveryAddress", "")
+        updateStandardFormData("deliveryContactName", "")
+        updateStandardFormData("deliveryContactPhone", "")
+      }
+    } catch (error) {
+      console.error('Error fetching customer profile:', error)
+      // Fallback to empty values if request fails
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+    } finally {
+      setIsLoadingAddressData(false)
+    }
+  }
+
+  const handleUseRegisteredAddress = async (checked: boolean) => {
     updateStandardFormData("useRegisteredAddress", checked)
 
-    if (checked) {
-      updateStandardFormData("deliveryAddress", "456 Oak Street, Toronto, ON M5V 2T6")
-      updateStandardFormData("deliveryContactName", "John Smith")
-      updateStandardFormData("deliveryContactPhone", "(416) 555-0123")
-    } else {
+    if (checked && selectedUser) {
+      await fetchAndPopulateUserAddress(selectedUser)
+    } else if (!checked) {
+      // Clear the fields when unchecked
       updateStandardFormData("deliveryAddress", "")
       updateStandardFormData("deliveryContactName", "")
       updateStandardFormData("deliveryContactPhone", "")
     }
   }
+
+  // Auto-update delivery information when selected user changes (if checkbox is checked)
+  useEffect(() => {
+    if (standardFormData.useRegisteredAddress && selectedUser) {
+      fetchAndPopulateUserAddress(selectedUser)
+    } else if (standardFormData.useRegisteredAddress && !selectedUser) {
+      // Clear fields if checkbox is checked but no user is selected
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+    }
+  }, [selectedUser]) // Only trigger when selectedUser changes
 
   // Helper function to parse address into components
   const parseAddress = (fullAddress: string) => {
@@ -1285,13 +1388,20 @@ export default function QuoteRequestPage() {
                             id="useRegisteredAddress"
                             checked={standardFormData.useRegisteredAddress}
                             onCheckedChange={handleUseRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           <Label htmlFor="useRegisteredAddress" className="text-xs md:text-sm text-gray-700">
                             Use my registered address
                           </Label>
+                          {isLoadingAddressData && (
+                            <div className="flex items-center space-x-1">
+                              <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                              <span className="text-xs text-blue-600">Loading address...</span>
+                            </div>
+                          )}
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                          Auto-fill delivery details from your account profile
+                          Auto-fill delivery details from selected user's account profile
                         </p>
                       </div>
 
@@ -1312,7 +1422,6 @@ export default function QuoteRequestPage() {
                               }
                             }}
                             error={errors.deliveryAddress}
-                            disabled={standardFormData.useRegisteredAddress}
                             required={true}
                           />
                         </div>
@@ -1323,12 +1432,12 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactName"
-                            placeholder="Contact name"
+                            placeholder={isLoadingAddressData ? "Loading..." : "Contact name"}
                             value={standardFormData.deliveryContactName}
                             onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
                             className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                             maxLength={50}
-                            disabled={standardFormData.useRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactName && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
@@ -1344,13 +1453,13 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactPhone"
-                            placeholder="(xxx) xxx-xxxx"
+                            placeholder={isLoadingAddressData ? "Loading..." : "(xxx) xxx-xxxx"}
                             value={standardFormData.deliveryContactPhone}
                             onChange={(e) => handlePhoneInput("deliveryContactPhone", e.target.value)}
                             onBlur={() => handlePhoneBlur("deliveryContactPhone")}
                             className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
-                            disabled={standardFormData.useRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactPhone && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
