@@ -242,7 +242,7 @@ export function QuoteInformationWithCarrierCost({
                   Set customer price and valid until date to send quote to customer.
                 </p>
               </div>
-              {quote.pricing && (
+              {quote.pricing && quote.pricing.totalPrice && quote.pricing.totalPrice > 0 && quote.pricing.validUntil && quote.pricing.validUntil.trim() !== '' && quote.pricing.validUntil !== '--' && (
                 <Button
                   className="w-full bg-blue-600 hover:bg-blue-700"
                   onClick={onSendToCustomer}
@@ -278,7 +278,7 @@ export function QuoteInformationWithCarrierCost({
                   </div>
                 )}
               </div>
-              {quote.pricing && (
+              {quote.pricing && quote.pricing.totalPrice && quote.pricing.totalPrice > 0 && quote.pricing.validUntil && quote.pricing.validUntil.trim() !== '' && quote.pricing.validUntil !== '--' && (
                 <Button
                   className="w-full bg-blue-600 hover:bg-blue-700"
                   onClick={onSendToCustomer}
@@ -326,10 +326,12 @@ export function QuoteInformationWithCarrierCost({
                   <p className="text-sm text-purple-700">Quote prepared and ready to send to customer.</p>
                 </div>
               )}
-              <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={onSendToCustomer}>
-                <Send className="h-4 w-4 mr-2" />
-                Send to Customer
-              </Button>
+              {quote.pricing && quote.pricing.totalPrice && quote.pricing.totalPrice > 0 && quote.pricing.validUntil && quote.pricing.validUntil.trim() !== '' && quote.pricing.validUntil !== '--' && (
+                <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={onSendToCustomer}>
+                  <Send className="h-4 w-4 mr-2" />
+                  Send to Customer
+                </Button>
+              )}
             </div>
           )}
 

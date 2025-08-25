@@ -702,10 +702,12 @@ function AdminQuotesContent() {
                               <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
                                 {quote.customer?.name || 'Unknown Customer'}
                               </p>
-                              <div className="flex items-center space-x-2 text-xs text-gray-500">
-                                <Phone className="h-3 w-3" />
-                                <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone || 'N/A'}</span>
-                              </div>
+                              {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
+                                <div className="flex items-center space-x-2 text-xs text-gray-500">
+                                  <Phone className="h-3 w-3" />
+                                  <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone}</span>
+                                </div>
+                              )}
                             </div>
                           </Link>
                         </td>
@@ -870,10 +872,12 @@ function AdminQuotesContent() {
                             {quote.customer?.company && (
                               <p className="text-xs text-gray-500 truncate">{quote.customer.company}</p>
                             )}
-                            <div className="flex items-center space-x-2 text-xs text-gray-500">
-                              <Phone className="h-3 w-3" />
-                              <span className="truncate">{quote.customer?.contact?.phone || 'N/A'}</span>
-                            </div>
+                            {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
+                              <div className="flex items-center space-x-2 text-xs text-gray-500">
+                                <Phone className="h-3 w-3" />
+                                <span className="truncate">{quote.customer?.contact?.phone}</span>
+                              </div>
+                            )}
                           </div>
 
                           {/* Vehicle info */}

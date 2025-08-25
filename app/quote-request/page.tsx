@@ -142,7 +142,7 @@ const carMakes = [
   "Volvo",
 ]
 
-const years = Array.from({ length: 25 }, (_, i) => (2024 - i).toString())
+const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
 
 const initialStandardFormData: StandardFormData = {
   pickupAddress: "",
@@ -175,6 +175,9 @@ const initialStandardFormData: StandardFormData = {
 export default function QuoteRequestPage() {
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
+  
+  // Loading state for address fetching
+  const [isLoadingAddressData, setIsLoadingAddressData] = useState(false)
   
   // Main state
   const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
@@ -554,14 +557,102 @@ export default function QuoteRequestPage() {
     }
   }
 
-  const handleUseRegisteredAddress = (checked: boolean) => {
+  const handleUseRegisteredAddress = async (checked: boolean) => {
     updateStandardFormData("useRegisteredAddress", checked)
 
     if (checked) {
-      updateStandardFormData("deliveryAddress", "456 Oak Street, Toronto, ON M5V 2T6")
-      updateStandardFormData("deliveryContactName", "John Smith")
-      updateStandardFormData("deliveryContactPhone", "(416) 555-0123")
+      setIsLoadingAddressData(true)
+      
+      try {
+        // Fetch user profile data from API
+        const response = await fetch('/api/profile/me', {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'Cache-Control': 'no-cache'
+          }
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          if (data.success && data.user) {
+            // Use user's PERSONAL information specifically (not company info)
+            const fullName = `${data.user.firstName || ''} ${data.user.lastName || ''}`.trim()
+            
+            // Priority order for personal information only:
+            // 1. User's personal profile address (user.address)
+            // 2. Main personal saved address (isPersonal=true)
+            // 3. Fallback to user name/email/phone from profile
+            
+            let addressToUse = ''
+            let contactPerson = fullName || data.user.email || ''
+            let contactPhone = data.user.phone || ''
+
+            // First priority: Use user's personal profile address
+            if (data.user.address && data.user.address.trim()) {
+              addressToUse = data.user.address.trim()
+            }
+
+            // Second priority: Check for personal saved addresses (not business/company addresses)
+            if (data.user.addresses && data.user.addresses.length > 0) {
+              // ONLY look for personal addresses (isPersonal=true), ignore company addresses
+              const personalAddresses = data.user.addresses.filter((addr: any) => addr.isPersonal === true)
+              
+              if (personalAddresses.length > 0) {
+                // Find main personal address, or use first personal address
+                const mainPersonalAddress = personalAddresses.find((addr: any) => addr.isMain === true)
+                const selectedPersonalAddress = mainPersonalAddress || personalAddresses[0]
+                
+                if (selectedPersonalAddress) {
+                  // Use personal address if profile address is empty
+                  if (!addressToUse) {
+                    addressToUse = selectedPersonalAddress.address || ''
+                  }
+                  // Use personal contact info if available
+                  if (selectedPersonalAddress.contactPerson) {
+                    contactPerson = selectedPersonalAddress.contactPerson
+                  }
+                  if (selectedPersonalAddress.contactPhone) {
+                    contactPhone = selectedPersonalAddress.contactPhone
+                  }
+                }
+              }
+            }
+
+            // Always use personal profile data for contact info (override saved address contact info)
+            // This ensures we use the person's actual name from Personal Information section
+            contactPerson = fullName || contactPerson
+            contactPhone = data.user.phone || contactPhone
+
+            // Populate the form fields with personal information only
+            updateStandardFormData("deliveryAddress", addressToUse)
+            updateStandardFormData("deliveryContactName", contactPerson)
+            updateStandardFormData("deliveryContactPhone", contactPhone)
+          } else {
+            console.error('Failed to fetch user profile:', data)
+            // Fallback to empty values if API fails
+            updateStandardFormData("deliveryAddress", "")
+            updateStandardFormData("deliveryContactName", "")
+            updateStandardFormData("deliveryContactPhone", "")
+          }
+        } else {
+          console.error('Profile API request failed:', response.status, response.statusText)
+          // Fallback to empty values if API fails
+          updateStandardFormData("deliveryAddress", "")
+          updateStandardFormData("deliveryContactName", "")
+          updateStandardFormData("deliveryContactPhone", "")
+        }
+      } catch (error) {
+        console.error('Error fetching user profile:', error)
+        // Fallback to empty values if request fails
+        updateStandardFormData("deliveryAddress", "")
+        updateStandardFormData("deliveryContactName", "")
+        updateStandardFormData("deliveryContactPhone", "")
+      } finally {
+        setIsLoadingAddressData(false)
+      }
     } else {
+      // Clear the fields when unchecked
       updateStandardFormData("deliveryAddress", "")
       updateStandardFormData("deliveryContactName", "")
       updateStandardFormData("deliveryContactPhone", "")
@@ -1211,10 +1302,17 @@ export default function QuoteRequestPage() {
                             id="useRegisteredAddress"
                             checked={standardFormData.useRegisteredAddress}
                             onCheckedChange={handleUseRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           <Label htmlFor="useRegisteredAddress" className="text-xs md:text-sm text-gray-700">
                             Use my registered address
                           </Label>
+                          {isLoadingAddressData && (
+                            <div className="flex items-center space-x-1">
+                              <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                              <span className="text-xs text-blue-600">Loading address...</span>
+                            </div>
+                          )}
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
                           Auto-fill delivery details from your account profile
@@ -1238,7 +1336,6 @@ export default function QuoteRequestPage() {
                               }
                             }}
                             error={errors.deliveryAddress}
-                            disabled={standardFormData.useRegisteredAddress}
                             required={true}
                           />
                         </div>
@@ -1249,12 +1346,12 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactName"
-                            placeholder="Contact name"
+                            placeholder={isLoadingAddressData ? "Loading..." : "Contact name"}
                             value={standardFormData.deliveryContactName}
                             onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
                             className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                             maxLength={50}
-                            disabled={standardFormData.useRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactName && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
@@ -1270,13 +1367,13 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactPhone"
-                            placeholder="(xxx) xxx-xxxx"
+                            placeholder={isLoadingAddressData ? "Loading..." : "(xxx) xxx-xxxx"}
                             value={standardFormData.deliveryContactPhone}
                             onChange={(e) => handlePhoneInput("deliveryContactPhone", e.target.value)}
                             onBlur={() => handlePhoneBlur("deliveryContactPhone")}
                             className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
-                            disabled={standardFormData.useRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactPhone && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
@@ -1590,7 +1687,7 @@ export default function QuoteRequestPage() {
                     <div className="space-y-4 md:space-y-6">
                       {/* Route Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6 !pb-0">
                           <CardTitle className="text-base md:text-lg">Route Information</CardTitle>
                           <Button variant="ghost" size="sm" onClick={() => goToStep(1)} className="text-xs md:text-sm">
                             Edit
@@ -1622,7 +1719,7 @@ export default function QuoteRequestPage() {
 
                       {/* Vehicle Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6 !pb-0">
                           <CardTitle className="text-base md:text-lg">Vehicle Information</CardTitle>
                           <Button variant="ghost" size="sm" onClick={() => goToStep(2)} className="text-xs md:text-sm">
                             Edit
@@ -1728,6 +1825,13 @@ export default function QuoteRequestPage() {
         {/* Bulk Upload Tab */}
         {activeTab === "bulk" && (
           <div className="space-y-4 md:space-y-6">
+            <Card className="card">
+              <CardContent className="p-6 md:p-8 text-center">
+                <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
+                <p className="text-sm md:text-base text-gray-600">This feature will be available shortly.</p>
+              </CardContent>
+            </Card>
+            <div className="hidden">
             {/* Upload Phase */}
             {bulkPhase === "upload" && (
               <>
@@ -1737,7 +1841,7 @@ export default function QuoteRequestPage() {
                     <div className="bg-blue-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-3 md:mb-4 flex items-center justify-center">
                       <Upload className="h-6 w-6 md:h-8 md:w-8 text-blue-600" />
                     </div>
-                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
+                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
                     <p className="text-sm md:text-base text-gray-600 max-w-2xl mx-auto px-4">
                       Upload multiple release forms and let our AI extract vehicle details, pickup locations, and
                       contact information to generate optimized transport quotes.
@@ -2729,6 +2833,7 @@ export default function QuoteRequestPage() {
                 </Card>
               </>
             )}
+            </div>
           </div>
         )}
       </div>

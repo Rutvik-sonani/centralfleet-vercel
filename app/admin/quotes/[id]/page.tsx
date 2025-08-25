@@ -361,6 +361,8 @@ export default function AdminQuoteDetailsPage() {
   const [editingQuote, setEditingQuote] = useState<any>(null)
   const [showMap, setShowMap] = useState(false)
   const [showSendQuoteConfirmation, setShowSendQuoteConfirmation] = useState(false)
+  const [isSendingQuote, setIsSendingQuote] = useState(false)
+  const [isDecliningQuote, setIsDecliningQuote] = useState(false)
   const [carrierCost, setCarrierCost] = useState<number>(0)
   const [editQuoteData, setEditQuoteData] = useState<EditQuoteData>({
     customerPrice: 0,
@@ -1100,6 +1102,7 @@ export default function AdminQuoteDetailsPage() {
     if (!quote) return
 
     try {
+      setIsSendingQuote(true)
       // Call the API to update the quote status to "sent"
       const response = await fetch(`/api/admin/quotes/${quote.id}`, {
         method: 'PATCH',
@@ -1145,6 +1148,8 @@ export default function AdminQuoteDetailsPage() {
         description: "Failed to send quote to customer. Please try again.",
         variant: "destructive",
       })
+    } finally {
+      setIsSendingQuote(false)
     }
 
     setShowSendQuoteConfirmation(false)
@@ -2013,6 +2018,7 @@ export default function AdminQuoteDetailsPage() {
     }
 
     try {
+      setIsDecliningQuote(true)
       const response = await fetch(`/api/admin/quotes/${quote.id}`, {
         method: 'PATCH',
         headers: {
@@ -2073,6 +2079,8 @@ export default function AdminQuoteDetailsPage() {
         description: "Failed to decline quote. Please try again.",
         variant: "destructive",
       })
+    } finally {
+      setIsDecliningQuote(false)
     }
   }
 
@@ -2424,17 +2432,20 @@ export default function AdminQuoteDetailsPage() {
           }
         ]
       case "ready_for_review":
-        const actions = [
-          {
+        const actions = []
+        
+        // Only show Send to Customer button if pricing is complete
+        if (quote && quote.pricing?.totalPrice && quote.pricing?.totalPrice > 0 && quote.pricing?.validUntil && quote.pricing.validUntil.trim() !== '' && quote.pricing.validUntil !== '--') {
+          actions.push({
             label: "Send to Customer",
             action: "send_to_customer",
             variant: "primary" as const,
             icon: Send,
-          },
-        ]
+          })
+        }
         
         // Add Prepare Customer Quote button if pricing is incomplete
-        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil)) {
+        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil || quote.pricing?.totalPrice <= 0 || quote.pricing.validUntil.trim() === '' || quote.pricing.validUntil === '--')) {
           actions.push({
             label: "Prepare Customer Quote",
             action: "prepare_quote",
@@ -3210,26 +3221,39 @@ export default function AdminQuoteDetailsPage() {
                       <div className="space-y-4 mt-4">
                         
                       <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t">
-                        {getNextStepActions(quote.status).map((action, index) => (
-                          <Button
-                            key={index}
-                            onClick={() => handleNextStepAction(action.action)}
-                            size="default"
-                            variant={action.variant === "primary" ? "default" : "outline"}
-                            className={`ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-primary-foreground h-9 rounded-md px-3 ${
-                              action.variant === "primary"
-                                ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-blue-200"
-                                : action.variant === "accept"
-                                  ? "bg-green-600 hover:bg-green-700 text-white border-green-600 shadow-md hover:shadow-green-200"
-                                  : action.variant === "decline"
-                                    ? "bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-md hover:shadow-red-200"
-                                    : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
-                            }`}
-                          >
-                              <action.icon className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
-                              <span className="text-xs sm:text-sm leading-tight break-words">{action.label}</span>
-                           </Button>
-                        ))}
+                        {getNextStepActions(quote.status).map((action, index) => {
+                          const isLoading = action.action === "send_to_customer" && isSendingQuote;
+                          return (
+                            <Button
+                              key={index}
+                              onClick={() => handleNextStepAction(action.action)}
+                              size="default"
+                              variant={action.variant === "primary" ? "default" : "outline"}
+                              disabled={isLoading}
+                              className={`ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-primary-foreground h-9 rounded-md px-3 ${
+                                action.variant === "primary"
+                                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-blue-200"
+                                  : action.variant === "accept"
+                                    ? "bg-green-600 hover:bg-green-700 text-white border-green-600 shadow-md hover:shadow-green-200"
+                                    : action.variant === "decline"
+                                      ? "bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-md hover:shadow-red-200"
+                                      : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
+                              }`}
+                            >
+                              {isLoading ? (
+                                <>
+                                  <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0 animate-spin" />
+                                  <span className="text-xs sm:text-sm leading-tight break-words">Sending...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <action.icon className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
+                                  <span className="text-xs sm:text-sm leading-tight break-words">{action.label}</span>
+                                </>
+                              )}
+                            </Button>
+                          );
+                        })}
                       </div>
                       
                       
@@ -6297,12 +6321,21 @@ export default function AdminQuoteDetailsPage() {
               <p className="text-sm text-gray-600">The quote will be sent to {quote?.customer?.email} and the status will be updated to "Awaiting Response".</p>
               
               <div className="flex justify-end gap-3">
-                <Button variant="outline" onClick={() => setShowSendQuoteConfirmation(false)}>
+                <Button variant="outline" onClick={() => setShowSendQuoteConfirmation(false)} disabled={isSendingQuote}>
                   Cancel
                 </Button>
-                <Button onClick={handleConfirmSendQuote} className="bg-blue-600 hover:bg-blue-700">
-                  <Send className="h-4 w-4 mr-2" />
-                  Send Quote
+                <Button onClick={handleConfirmSendQuote} className="bg-blue-600 hover:bg-blue-700" disabled={isSendingQuote}>
+                  {isSendingQuote ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4 mr-2" />
+                      Send Quote
+                    </>
+                  )}
                 </Button>
               </div>
             </div>
@@ -6457,15 +6490,25 @@ export default function AdminQuoteDetailsPage() {
               </div>
 
               <div className="flex justify-end gap-3">
-                <Button variant="outline" onClick={() => setShowDeclineQuoteModal(false)}>
+                <Button variant="outline" onClick={() => setShowDeclineQuoteModal(false)} disabled={isDecliningQuote}>
                   Cancel
                 </Button>
                 <Button
                   onClick={handleConfirmDeclineQuote}
                   className="bg-red-600 hover:bg-red-700 text-white border-red-600"
+                  disabled={isDecliningQuote}
                 >
-                  <AlertCircle className="h-4 w-4 mr-2" />
-                  Decline Quote
+                  {isDecliningQuote ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Declining...
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-4 w-4 mr-2" />
+                      Decline Quote
+                    </>
+                  )}
                 </Button>
               </div>
             </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -154,7 +154,7 @@ const carMakes = [
   "Volvo",
 ]
 
-const years = Array.from({ length: 25 }, (_, i) => (2024 - i).toString())
+const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
 
 const initialStandardFormData: StandardFormData = {
   pickupAddress: "",
@@ -190,6 +190,7 @@ export default function QuoteRequestPage() {
   
   // User selection state
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [isLoadingAddressData, setIsLoadingAddressData] = useState(false)
   
   // Main state
   const [activeTab, setActiveTab] = useState<"standard" | "bulk">("standard")
@@ -569,19 +570,121 @@ export default function QuoteRequestPage() {
     }
   }
 
-  const handleUseRegisteredAddress = (checked: boolean) => {
+  // Reusable function to fetch and populate user address data
+  const fetchAndPopulateUserAddress = async (user: User) => {
+    if (!user) {
+      console.error('No user provided for address auto-fill')
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+      return
+    }
+
+    setIsLoadingAddressData(true)
+
+    try {
+      // Fetch the selected user's profile data from API
+      const response = await fetch(`/api/admin/customers/${user.id}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.customer) {
+          // Use selected user's PERSONAL information specifically (not company info)
+          // Extract name from customer data - the API returns contactPerson which is firstName + lastName
+          const fullName = data.customer.contactPerson || data.customer.name || ''
+          
+          // Priority order for personal information only:
+          // 1. User's personal profile address (customer.address)
+          // 2. Main personal saved address (from savedAddresses)
+          // 3. Fallback to user name/email/phone from profile
+          
+          let addressToUse = ''
+          let contactPerson = fullName || data.customer.email || ''
+          let contactPhone = data.customer.phone || ''
+
+          // First priority: Use user's personal profile address
+          if (data.customer.address && data.customer.address.trim()) {
+            addressToUse = data.customer.address.trim()
+          }
+
+          // Second priority: Check for saved addresses 
+          if (data.customer.savedAddresses && data.customer.savedAddresses.length > 0) {
+            // Find main address, or use first address
+            const mainAddress = data.customer.savedAddresses.find((addr: any) => addr.isMain === true)
+            const selectedAddress = mainAddress || data.customer.savedAddresses[0]
+            
+            if (selectedAddress) {
+              // Use saved address if profile address is empty
+              if (!addressToUse) {
+                addressToUse = selectedAddress.address || ''
+              }
+            }
+          }
+
+          // Always use personal profile data for contact info
+          // This ensures we use the person's actual name from Personal Information section
+          contactPerson = fullName || contactPerson
+          contactPhone = data.customer.phone || contactPhone
+
+          // Populate the form fields with selected user's personal information
+          updateStandardFormData("deliveryAddress", addressToUse)
+          updateStandardFormData("deliveryContactName", contactPerson)
+          updateStandardFormData("deliveryContactPhone", contactPhone)
+        } else {
+          console.error('Failed to fetch customer profile:', data)
+          // Fallback to empty values if API fails
+          updateStandardFormData("deliveryAddress", "")
+          updateStandardFormData("deliveryContactName", "")
+          updateStandardFormData("deliveryContactPhone", "")
+        }
+      } else {
+        console.error('Customer API request failed:', response.status, response.statusText)
+        // Fallback to empty values if API fails
+        updateStandardFormData("deliveryAddress", "")
+        updateStandardFormData("deliveryContactName", "")
+        updateStandardFormData("deliveryContactPhone", "")
+      }
+    } catch (error) {
+      console.error('Error fetching customer profile:', error)
+      // Fallback to empty values if request fails
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+    } finally {
+      setIsLoadingAddressData(false)
+    }
+  }
+
+  const handleUseRegisteredAddress = async (checked: boolean) => {
     updateStandardFormData("useRegisteredAddress", checked)
 
-    if (checked) {
-      updateStandardFormData("deliveryAddress", "456 Oak Street, Toronto, ON M5V 2T6")
-      updateStandardFormData("deliveryContactName", "John Smith")
-      updateStandardFormData("deliveryContactPhone", "(416) 555-0123")
-    } else {
+    if (checked && selectedUser) {
+      await fetchAndPopulateUserAddress(selectedUser)
+    } else if (!checked) {
+      // Clear the fields when unchecked
       updateStandardFormData("deliveryAddress", "")
       updateStandardFormData("deliveryContactName", "")
       updateStandardFormData("deliveryContactPhone", "")
     }
   }
+
+  // Auto-update delivery information when selected user changes (if checkbox is checked)
+  useEffect(() => {
+    if (standardFormData.useRegisteredAddress && selectedUser) {
+      fetchAndPopulateUserAddress(selectedUser)
+    } else if (standardFormData.useRegisteredAddress && !selectedUser) {
+      // Clear fields if checkbox is checked but no user is selected
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+    }
+  }, [selectedUser]) // Only trigger when selectedUser changes
 
   // Helper function to parse address into components
   const parseAddress = (fullAddress: string) => {
@@ -1076,41 +1179,43 @@ export default function QuoteRequestPage() {
         </Card>
 
         {/* User Selection for Admin */}
-        <Card className="card">
-          <CardContent className="p-4 md:p-6">
-            <div className="space-y-3">
-              <div>
-                <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select User</h3>
-                <p className="text-sm text-gray-600 mb-4">Choose the user you want to create a quote for</p>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="md:col-span-2">
-                  <UserSearchDropdown
-                    onUserSelect={setSelectedUser}
-                    selectedUser={selectedUser}
-                    placeholder="Search and select user..."
-                    error={errors.submit?.includes('select a user') ? 'Please select a user' : undefined}
-                  />
+        {activeTab !== "bulk" && (
+          <Card className="card">
+            <CardContent className="p-4 md:p-6">
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select User</h3>
+                  <p className="text-sm text-gray-600 mb-4">Choose the user you want to create a quote for</p>
                 </div>
                 
-                {selectedUser && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <p className="text-sm font-medium text-green-900">Selected User</p>
-                    </div>
-                    <p className="text-sm text-green-800 font-medium">{selectedUser.name || selectedUser.email}</p>
-                    {selectedUser.company_name && (
-                      <p className="text-xs text-green-700">{selectedUser.company_name}</p>
-                    )}
-                    <p className="text-xs text-green-600">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="md:col-span-2">
+                    <UserSearchDropdown
+                      onUserSelect={setSelectedUser}
+                      selectedUser={selectedUser}
+                      placeholder="Search and select user..."
+                      error={errors.submit?.includes('select a user') ? 'Please select a user' : undefined}
+                    />
                   </div>
-                )}
+                  
+                  {selectedUser && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+                      <div className="flex items-center space-x-2 mb-2">
+                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                        <p className="text-sm font-medium text-green-900">Selected User</p>
+                      </div>
+                      <p className="text-sm text-green-800 font-medium">{selectedUser.name || selectedUser.email}</p>
+                      {selectedUser.company_name && (
+                        <p className="text-xs text-green-700">{selectedUser.company_name}</p>
+                      )}
+                      <p className="text-xs text-green-600">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Standard Quote Tab */}
         {activeTab === "standard" && (
@@ -1283,13 +1388,20 @@ export default function QuoteRequestPage() {
                             id="useRegisteredAddress"
                             checked={standardFormData.useRegisteredAddress}
                             onCheckedChange={handleUseRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           <Label htmlFor="useRegisteredAddress" className="text-xs md:text-sm text-gray-700">
                             Use my registered address
                           </Label>
+                          {isLoadingAddressData && (
+                            <div className="flex items-center space-x-1">
+                              <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                              <span className="text-xs text-blue-600">Loading address...</span>
+                            </div>
+                          )}
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                          Auto-fill delivery details from your account profile
+                          Auto-fill delivery details from selected user's account profile
                         </p>
                       </div>
 
@@ -1310,7 +1422,6 @@ export default function QuoteRequestPage() {
                               }
                             }}
                             error={errors.deliveryAddress}
-                            disabled={standardFormData.useRegisteredAddress}
                             required={true}
                           />
                         </div>
@@ -1321,12 +1432,12 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactName"
-                            placeholder="Contact name"
+                            placeholder={isLoadingAddressData ? "Loading..." : "Contact name"}
                             value={standardFormData.deliveryContactName}
                             onChange={(e) => handleInputChange("deliveryContactName", e.target.value)}
                             className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                             maxLength={50}
-                            disabled={standardFormData.useRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactName && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
@@ -1342,13 +1453,13 @@ export default function QuoteRequestPage() {
                           </Label>
                           <Input
                             id="deliveryContactPhone"
-                            placeholder="(xxx) xxx-xxxx"
+                            placeholder={isLoadingAddressData ? "Loading..." : "(xxx) xxx-xxxx"}
                             value={standardFormData.deliveryContactPhone}
                             onChange={(e) => handlePhoneInput("deliveryContactPhone", e.target.value)}
                             onBlur={() => handlePhoneBlur("deliveryContactPhone")}
                             className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                             maxLength={20}
-                            disabled={standardFormData.useRegisteredAddress}
+                            disabled={isLoadingAddressData}
                           />
                           {errors.deliveryContactPhone && (
                             <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
@@ -1662,7 +1773,7 @@ export default function QuoteRequestPage() {
                     <div className="space-y-4 md:space-y-6">
                       {/* Route Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6 !pb-0">
                           <CardTitle className="text-base md:text-lg">Route Information</CardTitle>
                           <Button variant="ghost" size="sm" onClick={() => goToStep(1)} className="text-xs md:text-sm">
                             Edit
@@ -1694,7 +1805,7 @@ export default function QuoteRequestPage() {
 
                       {/* Vehicle Summary */}
                       <Card className="border border-gray-200">
-                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
+                        <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6 !pb-0">
                           <CardTitle className="text-base md:text-lg">Vehicle Information</CardTitle>
                           <Button variant="ghost" size="sm" onClick={() => goToStep(2)} className="text-xs md:text-sm">
                             Edit
@@ -1800,6 +1911,13 @@ export default function QuoteRequestPage() {
         {/* Bulk Upload Tab */}
         {activeTab === "bulk" && (
           <div className="space-y-4 md:space-y-6">
+            <Card className="card">
+              <CardContent className="p-6 md:p-8 text-center">
+                <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
+                <p className="text-sm md:text-base text-gray-600">This feature will be available shortly.</p>
+              </CardContent>
+            </Card>
+            <div className="hidden">
             {/* Upload Phase */}
             {bulkPhase === "upload" && (
               <>
@@ -1809,7 +1927,7 @@ export default function QuoteRequestPage() {
                     <div className="bg-blue-100 p-3 md:p-4 rounded-full w-12 h-12 md:w-16 md:h-16 mx-auto mb-3 md:mb-4 flex items-center justify-center">
                       <Upload className="h-6 w-6 md:h-8 md:w-8 text-blue-600" />
                     </div>
-                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Quote Upload</h2>
+                    <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-2">Bulk Upload coming soon</h2>
                     <p className="text-sm md:text-base text-gray-600 max-w-2xl mx-auto px-4">
                       Upload multiple release forms and let our AI extract vehicle details, pickup locations, and
                       contact information to generate optimized transport quotes.
@@ -2801,6 +2919,7 @@ export default function QuoteRequestPage() {
                 </Card>
               </>
             )}
+            </div>
           </div>
         )}
       </div>

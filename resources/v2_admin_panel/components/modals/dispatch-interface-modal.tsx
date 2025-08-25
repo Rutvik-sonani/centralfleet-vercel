@@ -201,6 +201,20 @@ const calculateDatesForCarrier = (carrier: CarrierQuote, orderDate: string) => {
   }
 }
 
+// Helper function to extract number of days from transit days string
+function extractTransitDays(transitDaysString: string): number {
+  const match = transitDaysString.match(/(\d+)/);
+  return match ? parseInt(match[1]) : 5; // Default to 5 days if can't parse
+}
+
+// Helper function to add days to a date
+function addDaysToDate(dateString: string, days: number): string {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+}
+
 export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispatch }: DispatchInterfaceModalProps) {
   const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("") 
   const [dispatchInstructions, setDispatchInstructions] = useState("")
@@ -210,6 +224,43 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isDispatching, setIsDispatching] = useState(false)
+
+  // Function to calculate delivery date based on pickup date and selected carrier
+  const calculateDeliveryDate = (pickupDate: string, carrierId: string) => {
+    if (!pickupDate || !carrierId) return '';
+    
+    const selectedCarrier = availableCarriers.find(carrier => carrier.id === carrierId);
+    if (!selectedCarrier) return '';
+    
+    const transitDays = extractTransitDays(selectedCarrier.quote.transitDays);
+    return addDaysToDate(pickupDate, transitDays);
+  };
+
+  // Handler for pickup date change
+  const handlePickupDateChange = (newPickupDate: string) => {
+    setDispatchPickupDate(newPickupDate);
+    
+    // Auto-calculate delivery date if carrier is selected
+    if (selectedDispatchCarrier) {
+      const newDeliveryDate = calculateDeliveryDate(newPickupDate, selectedDispatchCarrier);
+      if (newDeliveryDate) {
+        setDispatchDeliveryDate(newDeliveryDate);
+      }
+    }
+  };
+
+  // Handler for carrier selection change
+  const handleCarrierSelectionChange = (carrierId: string) => {
+    setSelectedDispatchCarrier(carrierId);
+    
+    // Auto-calculate delivery date if pickup date is set
+    if (dispatchPickupDate) {
+      const newDeliveryDate = calculateDeliveryDate(dispatchPickupDate, carrierId);
+      if (newDeliveryDate) {
+        setDispatchDeliveryDate(newDeliveryDate);
+      }
+    }
+  };
 
   // Load carrier quotes when modal opens
   useEffect(() => {
@@ -248,7 +299,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           // Pre-select the carrier that matches selectedCarrierQuoteId if available
           const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId;
           const selectedCarrier = selectedCarrierQuoteId 
-            ? transformedCarriers.find(carrier => carrier.id === selectedCarrierQuoteId)
+            ? transformedCarriers.find((carrier: CarrierQuote) => carrier.id === selectedCarrierQuoteId)
             : transformedCarriers[0]; // Default to first carrier
           
           if (selectedCarrier) {
@@ -256,11 +307,24 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             
             // Set initial dates from the selected carrier
             const selectedQuote = order.quote.carrierQuotes.find((q: any) => q.id === selectedCarrier.id);
-            if (selectedQuote?.estimatedPickupDate && selectedQuote?.estimatedDeliveryDate) {
+            if (selectedQuote?.estimatedPickupDate) {
               const pickupDate = new Date(selectedQuote.estimatedPickupDate).toISOString().split('T')[0];
-              const deliveryDate = new Date(selectedQuote.estimatedDeliveryDate).toISOString().split('T')[0];
               setDispatchPickupDate(pickupDate);
-              setDispatchDeliveryDate(deliveryDate);
+              
+              // Calculate delivery date based on carrier's transit days
+              const transitDays = extractTransitDays(selectedCarrier.quote.transitDays);
+              const calculatedDeliveryDate = addDaysToDate(pickupDate, transitDays);
+              setDispatchDeliveryDate(calculatedDeliveryDate);
+            } else {
+              // If no pickup date available, set to tomorrow and calculate delivery
+              const tomorrow = new Date();
+              tomorrow.setDate(tomorrow.getDate() + 1);
+              const pickupDate = tomorrow.toISOString().split('T')[0];
+              setDispatchPickupDate(pickupDate);
+              
+              const transitDays = extractTransitDays(selectedCarrier.quote.transitDays);
+              const calculatedDeliveryDate = addDaysToDate(pickupDate, transitDays);
+              setDispatchDeliveryDate(calculatedDeliveryDate);
             }
           }
         } else {
@@ -401,7 +465,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                         <input
                           type="radio"
                           checked={selectedDispatchCarrier === carrier.id}
-                          onChange={() => setSelectedDispatchCarrier(carrier.id)}
+                          onChange={() => handleCarrierSelectionChange(carrier.id)}
                           className="text-blue-600 focus:ring-blue-500"
                         />
                         <h4 className="font-medium text-gray-900">{carrier.name}</h4>
@@ -444,7 +508,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                 id="pickupDate"
                 type="date"
                 value={dispatchPickupDate}
-                onChange={(e) => setDispatchPickupDate(e.target.value)}
+                onChange={(e) => handlePickupDateChange(e.target.value)}
               />
             </div>
             <div>
