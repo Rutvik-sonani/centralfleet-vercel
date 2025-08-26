@@ -43,6 +43,18 @@ import {
   AlertTriangle,
 } from "lucide-react"
 
+// Margin calculation functions (similar to orders page)
+const getMarginColor = (margin: number) => {
+  if (margin >= 25) return "text-green-600"
+  if (margin >= 20) return "text-blue-600"
+  if (margin >= 15) return "text-orange-600"
+  return "text-red-600"
+}
+
+const calculateMargin = (customerPrice?: number, carrierCost?: number): number => {
+  if (!customerPrice || !carrierCost || customerPrice === 0) return 0
+  return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
+}
 
 function AdminQuotesContent() {
   const router = useRouter()
@@ -654,6 +666,9 @@ function AdminQuotesContent() {
                         Amount
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Margin
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Status
                       </th>
                       <th className="relative py-3 px-6">
@@ -760,7 +775,7 @@ function AdminQuotesContent() {
                               {quote.pricing ? (
                                 <>
                                   <p className="text-sm font-medium text-gray-900 leading-tight">
-                                    ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString()}
+                                    ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString()}
                                   </p>
                                   {(() => {
                                     const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
@@ -783,6 +798,44 @@ function AdminQuotesContent() {
                               ) : (
                                 <span className="text-gray-400 italic">Pending</span>
                               )}
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <div className="text-sm text-gray-900 leading-tight">
+                              {(() => {
+                                // First check if marginPercentage is directly available
+                                const marginPercentage = quote.marginPercentage || quote.margin_percentage
+                                if (marginPercentage && marginPercentage > 0) {
+                                  const margin = Number(marginPercentage)
+                                  return (
+                                    <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
+                                      {margin.toFixed(0)}%
+                                    </span>
+                                  )
+                                }
+                                
+                                // Fallback to calculating from customer price and carrier cost
+                                const customerPrice = quote.pricing?.total_price || quote.total_price || 0
+                                const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
+                                
+                                if (customerPrice > 0 && carrierCost > 0) {
+                                  const margin = calculateMargin(customerPrice, carrierCost)
+                                  return (
+                                    <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
+                                      {margin}%
+                                    </span>
+                                  )
+                                } else {
+                                  return (
+                                    <span className="text-gray-400 italic">—</span>
+                                  )
+                                }
+                              })()}
                             </div>
                           </Link>
                         </td>
@@ -924,7 +977,37 @@ function AdminQuotesContent() {
                                                              <p className="text-xs text-gray-700">
                                  {quote.assigned_va ? `VA: ${quote.assigned_va}` : "No VA assigned"}
                                </p>
-                               <p className="text-xs text-gray-500">Amount: ${(quote.pricing?.totalPrice || quote.total_price || 0).toLocaleString() || "Pending"}</p>
+                               <p className="text-xs text-gray-500">Amount: ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString() || "Pending"}</p>
+                               {(() => {
+                                 // First check if marginPercentage is directly available
+                                 const marginPercentage = quote.marginPercentage || quote.margin_percentage
+                                 if (marginPercentage && marginPercentage > 0) {
+                                   const margin = Number(marginPercentage)
+                                   return (
+                                     <p className="text-xs text-gray-500">
+                                       Margin: <span className={`font-medium ${getMarginColor(margin)}`}>
+                                         {margin.toFixed(0)}%
+                                       </span>
+                                     </p>
+                                   )
+                                 }
+                                 
+                                 // Fallback: Show margin if both customer price and carrier cost are available
+                                 const customerPrice = quote.pricing?.total_price || quote.total_price || 0
+                                 const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
+                                 
+                                 if (customerPrice > 0 && carrierCost > 0) {
+                                   const margin = calculateMargin(customerPrice, carrierCost)
+                                   return (
+                                     <p className="text-xs text-gray-500">
+                                       Margin: <span className={`font-medium ${getMarginColor(margin)}`}>
+                                         {margin}%
+                                       </span>
+                                     </p>
+                                   )
+                                 }
+                                 return null
+                               })()}
                                {(() => {
                                  const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
                                  // Don't show expiration for final statuses or when no expiry is set or quote is finalized
@@ -949,7 +1032,7 @@ function AdminQuotesContent() {
                           <div className="flex justify-between items-center pt-4 border-t border-gray-100">
                                                          <div className="text-xs text-gray-500 flex items-center gap-1">
                                <Calendar className="h-3 w-3 inline mr-1" />
-                               {quote.request_date || quote.requestDate || new Date(quote.created_at).toLocaleDateString()}
+                               {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
                              </div>
                                                          <div className="flex space-x-1">
                                <Link

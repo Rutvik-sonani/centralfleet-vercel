@@ -152,15 +152,32 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       transformed.days_active = calculateDaysActive(quote.createdAt)
       transformed.status_label = getStatusLabel(quote.status)
       
-      // Calculate margin if pricing exists
+      // Include actual margin and carrier cost data from database
       if (quote.pricePerVehicle && quote.totalPrice) {
-        const estimatedCost = Number(quote.pricePerVehicle) * 0.75 // Assume 25% margin baseline
-        const margin = ((Number(quote.totalPrice) - estimatedCost) / Number(quote.totalPrice)) * 100
         transformed.pricing = {
           ...transformed.pricing,
-          margin: Math.round(margin)
+          margin: quote.margin ? Number(quote.margin) : undefined,
+          carrier_cost: quote.carrierCost ? Number(quote.carrierCost) : undefined
         }
       }
+      
+      // Add margin percentage and carrier cost at root level for easier access
+      if (quote.marginPercentage) {
+        transformed.marginPercentage = Number(quote.marginPercentage)
+        transformed.margin_percentage = Number(quote.marginPercentage)
+      }
+      
+      if (quote.carrierCost) {
+        transformed.carrierCost = Number(quote.carrierCost)
+        transformed.carrier_cost = Number(quote.carrierCost)
+      }
+      
+      // Add additional fields for compatibility
+      transformed.total_price = quote.totalPrice ? Number(quote.totalPrice) : undefined
+      transformed.valid_until = quote.validUntil?.toISOString()
+      transformed.validUntil = quote.validUntil?.toISOString()
+      transformed.pickup_city = quote.pickupCity
+      transformed.delivery_city = quote.deliveryCity
       
       return transformed
     })
