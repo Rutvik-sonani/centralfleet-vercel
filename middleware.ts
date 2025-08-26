@@ -153,6 +153,15 @@ export async function middleware(request: NextRequest) {
       timestamp
     });
     
+    // If this is a login API request and token is expired/invalid, clear the cookie and allow the request to proceed
+    if (pathname === '/api/auth/login') {
+      console.log(`Middleware: Clearing expired/invalid cookie for login attempt at ${timestamp}`);
+      const response = NextResponse.next();
+      response.cookies.delete('auth-token');
+      return response;
+    }
+    
+    // For other API routes, return authentication error and clear the cookie
     if (pathname.startsWith('/api/')) {
       return NextResponse.json(
         { error: 'Authentication error' },

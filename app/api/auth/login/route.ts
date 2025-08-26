@@ -61,6 +61,9 @@ export async function POST(request: NextRequest) {
       token
     })
 
+    // Clear any existing auth cookie before setting the new one
+    response.cookies.delete('auth-token');
+
     // Set secure HTTP-only cookie with proper configuration
     const cookieOptions = {
       httpOnly: true,
