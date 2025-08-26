@@ -1072,7 +1072,7 @@ interface EmailTemplate {
   const calculateDistance = (apiQuote: any): string => {
     // Calculate distance based on pickup/delivery locations
     // This could integrate with a mapping service in production
-    return "Distance calculation TBD";
+    return "";
   };
 
   const formatDate = (dateString: string | null | undefined): string | undefined => {
