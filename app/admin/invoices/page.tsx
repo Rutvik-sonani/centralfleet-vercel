@@ -938,14 +938,14 @@ export default function AdminInvoicesPage() {
                           <td className="py-3 px-6">
                             <div className="space-y-0.5">
                               <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                {invoice.order?.vehicle 
-                                  ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}`
+                                {invoice.order?.quote?.vehicles?.[0] 
+                                  ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
                                   : 'N/A'
                                 }
                               </p>
-                              {invoice.order?.vehicle?.vin && (
+                              {invoice.order?.quote?.vehicles?.[0]?.vin && (
                                 <p className="text-xs text-gray-500 leading-tight">
-                                  VIN: ...{invoice.order.vehicle.vin.slice(-6)}
+                                  VIN: ...{invoice.order.quote.vehicles[0].vin.slice(-6)}
                                 </p>
                               )}
                             </div>
