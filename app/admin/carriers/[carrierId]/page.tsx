@@ -126,6 +126,7 @@ export default function CarrierDetailPage() {
   const [editingCompany, setEditingCompany] = useState(false)
   const [editingCoverage, setEditingCoverage] = useState(false)
   const [editingStatus, setEditingStatus] = useState(false)
+  const [editingName, setEditingName] = useState(false)
   const [addContactModalOpen, setAddContactModalOpen] = useState(false)
   const [messageModalOpen, setMessageModalOpen] = useState(false)
   const [selectedContact, setSelectedContact] = useState<any>(null)
@@ -133,6 +134,7 @@ export default function CarrierDetailPage() {
   // Form states
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
   const [companyForm, setCompanyForm] = useState<any>({})
+  const [nameForm, setNameForm] = useState<any>({})
   const [newContactForm, setNewContactForm] = useState({
     name: '',
     email: '',
@@ -439,6 +441,51 @@ export default function CarrierDetailPage() {
       } catch (error) {
         console.error('Error updating carrier status:', error)
         alert('Error updating carrier status')
+      }
+    }
+  }
+
+  // Name editing functions
+  const startEditingName = () => {
+    setEditingName(true)
+    setNameForm({
+      name: carrier?.name,
+    })
+  }
+
+  const cancelEditingName = () => {
+    setEditingName(false)
+    setNameForm({})
+  }
+
+  const saveName = async () => {
+    if (carrier && nameForm.name && nameForm.name.trim()) {
+      try {
+        const response = await fetch(`/api/admin/carriers/${carrier.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: nameForm.name.trim()
+          }),
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          setCarrier({
+            ...carrier,
+            name: nameForm.name.trim()
+          })
+          setEditingName(false)
+          setNameForm({})
+        } else {
+          console.error('Failed to update carrier name')
+          alert('Failed to update carrier name')
+        }
+      } catch (error) {
+        console.error('Error updating carrier name:', error)
+        alert('Error updating carrier name')
       }
     }
   }
@@ -938,7 +985,29 @@ export default function CarrierDetailPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900">{carrier.name}</h1>
+                {editingName ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={nameForm.name || ''}
+                      onChange={(e) => setNameForm({ ...nameForm, name: e.target.value })}
+                      className="text-2xl font-bold"
+                      placeholder="Carrier name"
+                    />
+                    <Button variant="outline" size="sm" onClick={saveName}>
+                      <Save className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={cancelEditingName}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-2xl font-bold text-gray-900">{carrier.name}</h1>
+                    <Button variant="ghost" size="sm" onClick={startEditingName}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   {editingStatus ? (
                     <div className="flex items-center gap-2">
@@ -991,10 +1060,6 @@ export default function CarrierDetailPage() {
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Carriers
-              </Button>
-              <Button onClick={handleRequestQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
-                <Plus className="h-4 w-4 mr-2" />
-                Request Quote
               </Button>
             </div>
           </div>

@@ -312,7 +312,7 @@ export default function CarriersPage() {
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [sortBy, setSortBy] = useState("name")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc")
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid")
+  const [viewMode, setViewMode] = useState<"grid" | "list">("list")
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   const [messageCarriers, setMessageCarriers] = useState<string[]>([])
   const [isUsingMockData, setIsUsingMockData] = useState(false)
