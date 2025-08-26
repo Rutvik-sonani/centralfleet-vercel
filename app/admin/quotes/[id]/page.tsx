@@ -1042,10 +1042,62 @@ export default function AdminQuoteDetailsPage() {
     }
   }, [quote, recommendationStats, carriersHook, toast]);
 
-  const handleSendFollowUp = () => {
-    // Implementation for sending follow-up emails
-    toast({ title: "Follow-up sent", description: "Follow-up emails have been sent to selected carriers." })
-    setShowFollowUpDialog(false)
+  const handleSendFollowUp = async () => {
+    if (selectedCarriers.length === 0 || !emailSubject || !customEmailBody || !quote?.id) {
+      toast({
+        title: "Validation Error",
+        description: "Please ensure carriers are selected and all fields are filled.",
+        variant: "destructive"
+      })
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/quotes/${quote.id}/send-follow-up`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          carrierIds: selectedCarriers,
+          subject: emailSubject,
+          message: customEmailBody
+        })
+      })
+
+      const result = await response.json()
+
+      if (response.ok && result.success) {
+        toast({
+          title: "Follow-up emails sent",
+          description: result.message || `Successfully sent follow-up emails to ${selectedCarriers.length} carriers.`
+        })
+        
+        // Clear the form and close dialog
+        setShowFollowUpDialog(false)
+        setSelectedCarriers([])
+        setEmailSubject('')
+        setCustomEmailBody('')
+        
+        // Log success details
+        if (result.summary) {
+          console.log('Follow-up email summary:', result.summary)
+        }
+      } else {
+        toast({
+          title: "Error sending follow-up emails",
+          description: result.error || "An unknown error occurred.",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      console.error('Error sending follow-up emails:', error)
+      toast({
+        title: "Network Error",
+        description: "Failed to send follow-up emails. Please check your connection and try again.",
+        variant: "destructive"
+      })
+    }
   }
 
   const handleFollowUp = (carrier: any) => {
@@ -1068,15 +1120,33 @@ export default function AdminQuoteDetailsPage() {
       )
 
       if (carrierRequest) {
-        // Update the request status to indicate follow-up was sent
-        await carrierRequestsHook.updateRequestStatus(carrierRequest.id, 'follow_up_sent', adminId)
-        
-        // Here you would typically send the actual email
-        // For now, we'll just show a success message
-        toast({ 
-          title: "Follow-up sent", 
-          description: `Follow-up email sent to ${selectedCarrierForFollowUp.name}` 
+        // Send the actual follow-up email
+        const response = await fetch(`/api/admin/carriers/${selectedCarrierForFollowUp.id}/send-follow-up`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            subject: followUpData.subject,
+            message: followUpData.message,
+            recipientEmail: selectedCarrierForFollowUp.contactEmail || selectedCarrierForFollowUp.email,
+            quoteId: quote?.id,
+            carrierQuoteId: carrierRequest.id
+          })
         })
+
+        const result = await response.json()
+        
+        if (response.ok && result.success) {
+          toast({ 
+            title: "Follow-up sent", 
+            description: result.skipped 
+              ? `Follow-up email was already sent recently to ${selectedCarrierForFollowUp.name}` 
+              : `Follow-up email sent to ${selectedCarrierForFollowUp.name}` 
+          })
+        } else {
+          throw new Error(result.error || 'Failed to send follow-up email')
+        }
       }
 
       setShowFollowUpModal(false)

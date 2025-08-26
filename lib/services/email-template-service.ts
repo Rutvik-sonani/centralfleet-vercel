@@ -604,6 +604,61 @@ View order details here: [CARRIER_ORDER_LINK]
 
 Thank you,
 Central Fleet Dispatch Team`
+  },
+
+  // 12. Carrier Follow-up Email
+  {
+    id: 'carrier_follow_up',
+    name: 'Carrier Follow-up Email',
+    subject: 'Follow-up: Quote Request - [QUOTE_ID]',
+    category: 'carrier',
+    trigger: 'Admin sends follow-up email to carriers who haven\'t responded.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <p>This is a friendly follow-up regarding our transport request:</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Transport Details</h3>
+          <p><strong>Quote ID:</strong> [QUOTE_ID]</p>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Route:</strong> [PICKUP_LOCATION] → [DELIVERY_LOCATION]</p>
+        </div>
+        
+        <div style="background: #e0f2fe; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #0EA5E9;">
+          <p style="margin: 0; font-size: 16px;">[CUSTOM_MESSAGE]</p>
+        </div>
+        
+        <p>We would appreciate your quote for this transport. Please submit your best rate and availability using the link below:</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[CARRIER_QUOTE_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Submit Quote</a>
+        </div>
+        
+        <p>If you have any questions or concerns, please don't hesitate to contact us.</p>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+This is a friendly follow-up regarding our transport request:
+
+Quote ID: [QUOTE_ID]
+Vehicle(s): [VEHICLE_DETAILS]
+Route: [PICKUP_LOCATION] → [DELIVERY_LOCATION]
+
+[CUSTOM_MESSAGE]
+
+We would appreciate your quote for this transport. Please submit your best rate and availability using the link below:
+[CARRIER_QUOTE_LINK]
+
+If you have any questions or concerns, please don't hesitate to contact us.
+
+Thank you,
+Central Fleet Dispatch Team`
   }
 ];
 
@@ -1235,6 +1290,35 @@ export class EmailTemplateService {
         ESTIMATED_PICKUP_DATE: data.estimatedPickupDate || 'To be confirmed',
         ESTIMATED_DELIVERY_DATE: data.estimatedDeliveryDate || 'To be confirmed',
         TRACKING_LINK: trackingLink,
+      },
+    });
+  }
+
+  /**
+   * Send follow-up email to carrier for quote request
+   */
+  async sendCarrierFollowUpEmail(data: {
+    carrierEmail: string;
+    carrierName: string;
+    quoteId: string;
+    subject: string;
+    message: string;
+    vehicleDetails: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    carrierQuoteLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'carrier_follow_up',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        QUOTE_ID: data.quoteId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_LOCATION: data.pickupLocation,
+        DELIVERY_LOCATION: data.deliveryLocation,
+        CUSTOM_MESSAGE: data.message,
+        CARRIER_QUOTE_LINK: data.carrierQuoteLink,
       },
     });
   }

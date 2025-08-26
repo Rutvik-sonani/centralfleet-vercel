@@ -16,9 +16,12 @@ export async function POST(
     const { id: carrierId } = await params
 
     // Validate required fields
-    if (!subject || !message || !recipientEmail) {
+    if (!subject || !message) {
       return NextResponse.json(
-        { error: 'Subject, message, and recipient email are required' },
+        { 
+          error: 'Subject and message are required',
+          received: { subject: !!subject, message: !!message, recipientEmail: !!recipientEmail }
+        },
         { status: 400 }
       )
     }
@@ -29,8 +32,8 @@ export async function POST(
       select: {
         id: true,
         name: true,
-        primaryContactEmail: true,
-        primaryContactName: true
+        contactEmail: true,
+        contactName: true
       }
     })
 
@@ -41,41 +44,48 @@ export async function POST(
       )
     }
 
+    // Use provided email or fall back to carrier's contact email
+    const finalRecipientEmail = recipientEmail || carrier.contactEmail
+    
+    if (!finalRecipientEmail) {
+      return NextResponse.json(
+        { error: 'No email address found for this carrier' },
+        { status: 400 }
+      )
+    }
+
     // Get quote details if provided
     let quote = null
     if (quoteId) {
       quote = await prisma.quote.findUnique({
         where: { quoteId: quoteId },
         include: {
-          customer: true,
-          vehicles: true,
-          pricing: true
+          user: true,
+          vehicles: true
         }
       })
     }
 
-    // Prepare email data for the template
+    // Generate carrier-specific quote link
+    const carrierQuoteLink = `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${quote?.quoteId || quoteId}/${carrier.id}`
+
+    // Prepare email data for the template - matching sendCarrierFollowUpEmail parameters
     const emailData = {
-      recipientEmail: recipientEmail,
-      recipientName: carrier.primaryContactName || carrier.name,
-      carrierId: carrier.id,
+      carrierEmail: finalRecipientEmail,
       carrierName: carrier.name,
+      quoteId: quote?.quoteId || quoteId || 'N/A',
       subject: subject,
       message: message,
-      quoteId: quote?.quoteId || quoteId || 'N/A',
-      carrierQuoteId: carrierQuoteId || 'N/A',
-      customerName: quote?.customer ? `${quote.customer.firstName} ${quote.customer.lastName}` : 'Customer',
-      vehicles: quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}`).join(', ') || 'Vehicle details not available',
+      vehicleDetails: quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}`).join(', ') || 'Vehicle details not available',
       pickupLocation: quote ? `${quote.pickupCity}, ${quote.pickupState}` : 'Pickup location not available',
       deliveryLocation: quote ? `${quote.deliveryCity}, ${quote.deliveryState}` : 'Delivery location not available',
-      adminPortalLink: `${process.env.NEXT_PUBLIC_BASE_URL}/admin/quotes/${quoteId}`,
-      timestamp: new Date().toISOString()
+      carrierQuoteLink: carrierQuoteLink
     }
 
     // Send email using the queue service
     const emailQueueService = new EmailQueueService()
     const emailResult = await emailQueueService.queueEmail({
-      recipientEmail: recipientEmail,
+      recipientEmail: finalRecipientEmail,
       templateType: 'carrier_follow_up',
       templateData: emailData,
       relatedEntityType: 'carrier',
@@ -101,7 +111,7 @@ export async function POST(
       carrier: {
         id: carrier.id,
         name: carrier.name,
-        email: recipientEmail
+        email: finalRecipientEmail
       }
     })
 
