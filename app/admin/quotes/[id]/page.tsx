@@ -20,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Calendar as CalendarUIComponent } from "@/components/ui/calendar"
+import { Calendar } from "@/components/ui/calendar"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
 import QuoteDocuments from "@/components/quotes/quote-documents"
@@ -57,7 +57,6 @@ import {
   Send,
   Users,
   User,
-  Calendar,
   Calendar as CalendarIcon,
   Star,
   X,
@@ -1199,11 +1198,11 @@ export default function AdminQuoteDetailsPage() {
       // When customer price is set, always move to ready_for_review regardless of carrier cost
       const newStatus = "ready_for_review"
 
-      // customerPrice and validUnitil are required
-      if (!editQuoteData.customerPrice || !editQuoteData.validUntil) {
+      // Only customerPrice is required, validUntil is optional
+      if (!editQuoteData.customerPrice) {
         toast({
           title: "Error",
-          description: "Customer price and valid until are required.",
+          description: "Customer price is required.",
           variant: "destructive",
         })
         return
@@ -1214,7 +1213,7 @@ export default function AdminQuoteDetailsPage() {
       const pricingData = {
         price_per_vehicle: editQuoteData.customerPrice / quote.vehicles.length,
         total_price: editQuoteData.customerPrice,
-        valid_until: editQuoteData.validUntil?.toISOString() || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+        valid_until: editQuoteData.validUntil?.toISOString() || null
       }
 
       // Make API call to update pricing and status
@@ -1634,7 +1633,7 @@ export default function AdminQuoteDetailsPage() {
     // Initialize editQuoteData with current quote values
     setEditQuoteData({
       customerPrice: quote.pricing?.pricePerVehicle || 0,
-      validUntil: quote.pricing?.validUntil ? new Date(quote.pricing.validUntil) : undefined,
+      validUntil: (quote.pricing?.validUntil && quote.pricing.validUntil !== "--") ? new Date(quote.pricing.validUntil) : null,
     })
     
     setShowEditQuoteModal(true)
@@ -2474,7 +2473,7 @@ export default function AdminQuoteDetailsPage() {
         }
         
         // Add Prepare Customer Quote button if pricing is incomplete
-        if (quote && (!quote.pricing?.totalPrice || !quote.pricing?.validUntil || quote.pricing?.totalPrice <= 0 || quote.pricing.validUntil.trim() === '' || quote.pricing.validUntil === '--')) {
+        if (quote && (!quote.pricing?.totalPrice || quote.pricing?.totalPrice <= 0 || quote.pricing.validUntil.trim() === '' || quote.pricing.validUntil === '--')) {
           actions.push({
             label: "Prepare Customer Quote",
             action: "prepare_quote",
@@ -3019,7 +3018,7 @@ export default function AdminQuoteDetailsPage() {
         />
 
         {/* Enhanced API-Integrated Page Header */}
-        <div className="bg-white rounded-lg border p-6">
+        <div className="bg-white rounded-lg border p-6 quote-header">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
               {/* Header with API Status Indicator */}
@@ -6264,32 +6263,30 @@ export default function AdminQuoteDetailsPage() {
               </div>
               <div>
                 <Label htmlFor="validUntil">Valid Until</Label>
-                <Popover open={showDatePicker} onOpenChange={setShowDatePicker}>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full justify-start text-left font-normal bg-transparent">
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? format(editQuoteData.validUntil, "PPP") : "Pick a date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0 z-[60]" align="start">
-                    <CalendarUIComponent
-                      mode="single"
-                      selected={editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? editQuoteData.validUntil : undefined}
-                      onSelect={(date) => {
-                        setEditQuoteData({ ...editQuoteData, validUntil: date })
-                        setShowDatePicker(false)
-                      }}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
+                <Input
+                  type="date"
+                  value={editQuoteData.validUntil && isValid(editQuoteData.validUntil) ? format(editQuoteData.validUntil, "yyyy-MM-dd") : ""}
+                  onChange={(e) => {
+                    const date = e.target.value ? new Date(e.target.value) : null
+                    setEditQuoteData({ ...editQuoteData, validUntil: date })
+                  }}
+                  className="w-full"
+                  placeholder="Optional - Leave empty for no expiration"
+                />
               </div>
               <div className="flex justify-end gap-3">
-                <Button variant="outline" onClick={() => setShowEditQuoteModal(false)}>
+                <Button variant="outline" onClick={() => setShowEditQuoteModal(false)} disabled={isLoading}>
                   Cancel
                 </Button>
-                <Button onClick={handleEditQuote} className="bg-blue-600 hover:bg-blue-700">
-                  Save Changes
+                <Button onClick={handleEditQuote} disabled={isLoading} className="bg-blue-600 hover:bg-blue-700">
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Changes"
+                  )}
                 </Button>
               </div>
             </div>

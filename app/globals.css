@@ -179,3 +179,8 @@
     @apply text-gray-600;
   }
 }
+
+
+.quote-header .rdp-root{
+  display: none;
+}
