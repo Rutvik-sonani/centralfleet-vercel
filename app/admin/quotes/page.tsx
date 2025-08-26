@@ -56,6 +56,25 @@ const calculateMargin = (customerPrice?: number, carrierCost?: number): number =
   return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
 }
 
+const calculateDaysUntilExpiration = (validUntil?: string): { days: number | null, isExpired: boolean, displayText: string } => {
+  if (!validUntil) {
+    return { days: null, isExpired: false, displayText: "—" } // Em dash for no expiration, matching Margin column
+  }
+  
+  const expirationDate = new Date(validUntil)
+  const today = new Date()
+  const diffTime = expirationDate.getTime() - today.getTime()
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+  
+  if (diffDays < 0) {
+    return { days: Math.abs(diffDays), isExpired: true, displayText: `Expired ${Math.abs(diffDays)}d ago` }
+  } else if (diffDays === 0) {
+    return { days: 0, isExpired: false, displayText: "Expires today" }
+  } else {
+    return { days: diffDays, isExpired: false, displayText: `${diffDays}d left` }
+  }
+}
+
 function AdminQuotesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -669,6 +688,9 @@ function AdminQuotesContent() {
                         Margin
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Days Active
+                      </th>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Status
                       </th>
                       <th className="relative py-3 px-6">
@@ -773,28 +795,9 @@ function AdminQuotesContent() {
                           >
                             <div className="text-sm text-gray-900 leading-tight">
                               {quote.pricing ? (
-                                <>
-                                  <p className="text-sm font-medium text-gray-900 leading-tight">
-                                    ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString()}
-                                  </p>
-                                  {(() => {
-                                    const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
-                                    // Don't show expiration for final statuses or when no expiry is set or quote is finalized
-                                    if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
-                                      return (
-                                        <p className={`text-xs leading-tight flex items-center ${
-                                          expirationStatus.isExpired ? 'text-red-600' : 
-                                          expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                        }`}>
-                                          <Clock className="h-3 w-3 mr-1" />
-                                          {expirationStatus.timeLeft}
-                                          {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
-                                        </p>
-                                      )
-                                    }
-                                    return null
-                                  })()}
-                                </>
+                                <p className="text-sm font-medium text-gray-900 leading-tight">
+                                  ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString()}
+                                </p>
                               ) : (
                                 <span className="text-gray-400 italic">Pending</span>
                               )}
@@ -833,6 +836,56 @@ function AdminQuotesContent() {
                                 } else {
                                   return (
                                     <span className="text-gray-400 italic">—</span>
+                                  )
+                                }
+                              })()}
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="py-3 px-6">
+                          <Link
+                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                            className="block"
+                          >
+                            <div className="text-sm text-gray-900 leading-tight">
+                              {(() => {
+                                const validUntil = quote.valid_until || quote.validUntil
+                                const expirationInfo = calculateDaysUntilExpiration(validUntil)
+                                
+                                if (expirationInfo.days === null) {
+                                  // No expiration date - infinite
+                                  return (
+                                    <span className="text-sm font-medium text-gray-500">
+                                      {expirationInfo.displayText}
+                                    </span>
+                                  )
+                                } else if (expirationInfo.isExpired) {
+                                  // Expired
+                                  return (
+                                    <span className="text-sm font-medium text-red-600">
+                                      {expirationInfo.displayText}
+                                    </span>
+                                  )
+                                } else if (expirationInfo.days <= 1) {
+                                  // Expires today or tomorrow - urgent
+                                  return (
+                                    <span className="text-sm font-medium text-orange-600">
+                                      {expirationInfo.displayText}
+                                    </span>
+                                  )
+                                } else if (expirationInfo.days <= 7) {
+                                  // Expires within a week - warning
+                                  return (
+                                    <span className="text-sm font-medium text-yellow-600">
+                                      {expirationInfo.displayText}
+                                    </span>
+                                  )
+                                } else {
+                                  // Normal expiration
+                                  return (
+                                    <span className="text-sm font-medium text-gray-700">
+                                      {expirationInfo.displayText}
+                                    </span>
                                   )
                                 }
                               })()}
@@ -917,44 +970,37 @@ function AdminQuotesContent() {
                              })()}
                           </div>
 
-                          {/* Customer info */}
-                          <div className="mb-2">
-                            <p className="text-sm font-medium text-gray-900 truncate">
-                              {quote.customer?.name || 'Unknown Customer'}
-                            </p>
-                            {quote.customer?.company && (
-                              <p className="text-xs text-gray-500 truncate">{quote.customer.company}</p>
-                            )}
-                            {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
-                              <div className="flex items-center space-x-2 text-xs text-gray-500">
-                                <Phone className="h-3 w-3" />
-                                <span className="truncate">{quote.customer?.contact?.phone}</span>
-                              </div>
-                            )}
-                          </div>
+                                                     {/* Customer info */}
+                           <div className="mb-3">
+                             <p className="text-sm font-medium text-gray-900 truncate">
+                               {quote.customer?.name || 'Unknown Customer'}
+                             </p>
+                             {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
+                               <div className="flex items-center space-x-1 text-xs text-gray-500 mt-1">
+                                 <Phone className="h-3 w-3" />
+                                 <span className="truncate">{quote.customer?.contact?.phone}</span>
+                               </div>
+                             )}
+                           </div>
 
-                          {/* Vehicle info */}
-                          {quote.vehicles?.[0] && (
-                            <div className="flex items-start mb-2">
-                              <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                                <Package className="h-3 w-3 text-blue-600" />
-                              </div>
-                              <div>
-                                <p className="text-xs text-gray-700">
-                                  {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
-                                </p>
-                                {quote.vehicles[0].vin && (
-                                  <p className="text-xs text-gray-500">VIN: {quote.vehicles[0].vin.slice(-6)}</p>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-                                                     {/* Route info */}
-                           <div className="flex items-start mb-2">
-                             <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                               <MapPin className="h-3 w-3 text-green-600" />
+                           {/* Vehicle info */}
+                           {quote.vehicles?.[0] && (
+                             <div className="flex items-center mb-2">
+                               <Car className="h-4 w-4 text-blue-600 mr-2" />
+                               <div>
+                                 <p className="text-xs text-gray-700">
+                                   {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                 </p>
+                                 {quote.vehicles.length > 1 && (
+                                   <p className="text-xs text-gray-500">+{quote.vehicles.length - 1} more vehicles</p>
+                                 )}
+                               </div>
                              </div>
+                           )}
+
+                           {/* Route info */}
+                           <div className="flex items-center mb-2">
+                             <MapPin className="h-4 w-4 text-green-600 mr-2" />
                              <div>
                                <p className="text-xs text-gray-700 truncate">
                                  {quote.route ? 
@@ -968,85 +1014,84 @@ function AdminQuotesContent() {
                              </div>
                            </div>
 
-                          {/* VA info */}
-                          <div className="flex items-start mb-2">
-                            <div className="w-5 h-5 bg-purple-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                              <User className="h-3 w-3 text-purple-600" />
-                            </div>
-                            <div>
-                                                             <p className="text-xs text-gray-700">
-                                 {quote.assigned_va ? `VA: ${quote.assigned_va}` : "No VA assigned"}
+
+                           {/* VA info with Days Active */}
+                           <div className="flex items-start mb-4">
+                             <div className="w-5 h-5 bg-purple-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                               <User className="h-3 w-3 text-purple-600" />
+                             </div>
+                             <div>
+                               <p className="text-xs text-gray-700">
+                                 VA: {quote.assigned_va || "Not assigned"}
                                </p>
-                               <p className="text-xs text-gray-500">Amount: ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString() || "Pending"}</p>
-                               {(() => {
-                                 // First check if marginPercentage is directly available
-                                 const marginPercentage = quote.marginPercentage || quote.margin_percentage
-                                 if (marginPercentage && marginPercentage > 0) {
-                                   const margin = Number(marginPercentage)
-                                   return (
-                                     <p className="text-xs text-gray-500">
-                                       Margin: <span className={`font-medium ${getMarginColor(margin)}`}>
+                               <p className="text-xs text-gray-500">
+                                 Active: {(() => {
+                                   const validUntil = quote.valid_until || quote.validUntil
+                                   const expirationInfo = calculateDaysUntilExpiration(validUntil)
+                                   return expirationInfo.displayText
+                                 })()}
+                               </p>
+                             </div>
+                           </div>
+                               {/* Price and Margin row */}
+                               <div className="flex justify-between items-center mb-3">
+                             <div>
+                               <p className="text-xs text-gray-500">Price</p>
+                               <p className="text-sm font-medium">
+                                 {quote.pricing ? 
+                                   `$${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString()}` : 
+                                   "Pending"
+                                 }
+                               </p>
+                             </div>
+                             <div>
+                               <p className="text-xs text-gray-500">Margin</p>
+                               <p className="text-sm font-medium">
+                                 {(() => {
+                                   // First check if marginPercentage is directly available
+                                   const marginPercentage = quote.marginPercentage || quote.margin_percentage
+                                   if (marginPercentage && marginPercentage > 0) {
+                                     const margin = Number(marginPercentage)
+                                     return (
+                                       <span className={getMarginColor(margin)}>
                                          {margin.toFixed(0)}%
                                        </span>
-                                     </p>
-                                   )
-                                 }
-                                 
-                                 // Fallback: Show margin if both customer price and carrier cost are available
-                                 const customerPrice = quote.pricing?.total_price || quote.total_price || 0
-                                 const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
-                                 
-                                 if (customerPrice > 0 && carrierCost > 0) {
-                                   const margin = calculateMargin(customerPrice, carrierCost)
-                                   return (
-                                     <p className="text-xs text-gray-500">
-                                       Margin: <span className={`font-medium ${getMarginColor(margin)}`}>
+                                     )
+                                   }
+                                   
+                                   // Fallback to calculating from customer price and carrier cost
+                                   const customerPrice = quote.pricing?.total_price || quote.total_price || 0
+                                   const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
+                                   
+                                   if (customerPrice > 0 && carrierCost > 0) {
+                                     const margin = calculateMargin(customerPrice, carrierCost)
+                                     return (
+                                       <span className={getMarginColor(margin)}>
                                          {margin}%
                                        </span>
-                                     </p>
-                                   )
-                                 }
-                                 return null
-                               })()}
-                               {(() => {
-                                 const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
-                                 // Don't show expiration for final statuses or when no expiry is set or quote is finalized
-                                 if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
-                                   return (
-                                     <p className={`text-xs flex items-center ${
-                                       expirationStatus.isExpired ? 'text-red-600' : 
-                                       expirationStatus.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                     }`}>
-                                       <Clock className="h-3 w-3 mr-1" />
-                                       Expires: {expirationStatus.timeLeft}
-                                       {expirationStatus.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
-                                     </p>
-                                   )
-                                 }
-                                 return null
-                               })()}
-                            </div>
-                          </div>
+                                     )
+                                   } else {
+                                     return "—"
+                                   }
+                                 })()}
+                               </p>
+                             </div>
+                           </div>
 
-                          {/* Action buttons */}
-                          <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-                                                         <div className="text-xs text-gray-500 flex items-center gap-1">
-                               <Calendar className="h-3 w-3 inline mr-1" />
+                                                     {/* Bottom row with date and View button */}
+                           <div className="flex justify-between items-center pt-2">
+                             <div className="text-xs text-gray-500 flex items-center">
+                               <Calendar className="h-3 w-3 mr-1" />
                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
                              </div>
-                                                         <div className="flex space-x-1">
-                               <Link
-                                 href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                                 className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-7 px-2 text-xs"
-                               >
-                                 <Eye className="h-3 w-3 mr-1" />
-                                 View
-                               </Link>
-                               {/* <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                 <MoreHorizontal className="h-3 w-3" />
-                               </Button> */}
-                             </div>
-                          </div>
+                             <Link
+                               href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                               className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 rounded-md h-7 px-3 text-xs"
+                             >
+                               <Eye className="h-3 w-3" />
+                               View
+                             </Link>
+                           </div>
                         </div>
                       </div>
                     )
