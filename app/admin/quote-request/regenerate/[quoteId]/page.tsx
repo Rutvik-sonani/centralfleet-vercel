@@ -191,6 +191,80 @@ export default function AdminRegenerateQuotePage() {
     { number: 5, title: "Review & Submit", icon: CheckCircle },
   ]
 
+  // Validation functions
+  const validatePhoneNumber = (phone: string): boolean => {
+    const cleanPhone = phone.replace(/\D/g, '')
+    return cleanPhone.length >= 10 && cleanPhone.length <= 15
+  }
+
+  const validateRequired = (value: string | undefined): boolean => {
+    return value ? value.trim().length > 0 : false
+  }
+
+  const validateMinLength = (value: string | undefined, minLength: number): boolean => {
+    return value ? value.trim().length >= minLength : false
+  }
+
+  // Validation step function
+  const validateStep = (step: number): boolean => {
+    const newErrors: Record<string, string> = {}
+
+    switch (step) {
+      case 2: // Route Details validation
+        // Pickup validation
+        if (!validateRequired(standardFormData.pickupAddress)) {
+          newErrors.pickupAddress = "Pickup address is required"
+        } else if (!validateMinLength(standardFormData.pickupAddress, 10)) {
+          newErrors.pickupAddress = "Pickup address must be at least 10 characters"
+        }
+        
+        if (!validateRequired(standardFormData.pickupContactName)) {
+          newErrors.pickupContactName = "Pickup contact name is required"
+        } else if (!validateMinLength(standardFormData.pickupContactName, 2)) {
+          newErrors.pickupContactName = "Pickup contact name must be at least 2 characters"
+        }
+        
+        if (!validateRequired(standardFormData.pickupContactPhone)) {
+          newErrors.pickupContactPhone = "Pickup contact phone is required"
+        } else if (!validatePhoneNumber(standardFormData.pickupContactPhone)) {
+          newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
+        }
+
+        // Delivery validation - always validate delivery information
+        if (!validateRequired(standardFormData.deliveryAddress)) {
+          newErrors.deliveryAddress = "Delivery address is required"
+        } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
+          newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
+        }
+        
+        if (!validateRequired(standardFormData.deliveryContactName)) {
+          newErrors.deliveryContactName = "Delivery contact name is required"
+        } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
+          newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
+        }
+        
+        if (!validateRequired(standardFormData.deliveryContactPhone)) {
+          newErrors.deliveryContactPhone = "Delivery contact phone is required"
+        } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
+          newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
+        }
+
+        // Optional: Validate pickup instructions length if provided
+        if (standardFormData.pickupInstructions && standardFormData.pickupInstructions.trim().length > 500) {
+          newErrors.pickupInstructions = "Pickup instructions must be less than 500 characters"
+        }
+
+        // Optional: Validate delivery instructions length if provided
+        if (standardFormData.deliveryInstructions && standardFormData.deliveryInstructions.trim().length > 500) {
+          newErrors.deliveryInstructions = "Delivery instructions must be less than 500 characters"
+        }
+        break
+    }
+
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
   // Load original quote data
   useEffect(() => {
     const loadOriginalQuote = async () => {
@@ -525,8 +599,11 @@ export default function AdminRegenerateQuotePage() {
                           })
                         }
                         placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
-                        className="mt-1 text-sm"
+                        className={`mt-1 text-sm ${errors.pickupAddress ? "border-red-500" : ""}`}
                       />
+                      {errors.pickupAddress && (
+                        <p className="text-red-500 text-xs mt-1">{errors.pickupAddress}</p>
+                      )}
                     </div>
 
                     <div>
@@ -543,9 +620,12 @@ export default function AdminRegenerateQuotePage() {
                             pickupContactName: e.target.value,
                           })
                         }
-                        className="mt-1 text-sm"
+                        className={`mt-1 text-sm ${errors.pickupContactName ? "border-red-500" : ""}`}
                         maxLength={50}
                       />
+                      {errors.pickupContactName && (
+                        <p className="text-red-500 text-xs mt-1">{errors.pickupContactName}</p>
+                      )}
                     </div>
 
                     <div>
@@ -562,9 +642,12 @@ export default function AdminRegenerateQuotePage() {
                             pickupContactPhone: e.target.value,
                           })
                         }
-                        className="mt-1 text-sm"
+                        className={`mt-1 text-sm ${errors.pickupContactPhone ? "border-red-500" : ""}`}
                         maxLength={20}
                       />
+                      {errors.pickupContactPhone && (
+                        <p className="text-red-500 text-xs mt-1">{errors.pickupContactPhone}</p>
+                      )}
                     </div>
 
                     <div className="md:col-span-2">
@@ -633,9 +716,11 @@ export default function AdminRegenerateQuotePage() {
                           })
                         }
                         placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
-                        className="mt-1 text-sm"
-                        disabled={standardFormData.useRegisteredAddress}
+                        className={`mt-1 text-sm ${errors.deliveryAddress ? "border-red-500" : ""}`}
                       />
+                      {errors.deliveryAddress && (
+                        <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress}</p>
+                      )}
                     </div>
 
                     <div>
@@ -652,10 +737,12 @@ export default function AdminRegenerateQuotePage() {
                             deliveryContactName: e.target.value,
                           })
                         }
-                        className="mt-1 text-sm"
+                        className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
                         maxLength={50}
-                        disabled={standardFormData.useRegisteredAddress}
                       />
+                      {errors.deliveryContactName && (
+                        <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
+                      )}
                     </div>
 
                     <div>
@@ -672,10 +759,12 @@ export default function AdminRegenerateQuotePage() {
                             deliveryContactPhone: e.target.value,
                           })
                         }
-                        className="mt-1 text-sm"
+                        className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                         maxLength={20}
-                        disabled={standardFormData.useRegisteredAddress}
                       />
+                      {errors.deliveryContactPhone && (
+                        <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
+                      )}
                     </div>
 
                     <div className="md:col-span-2">
@@ -1134,7 +1223,11 @@ export default function AdminRegenerateQuotePage() {
 
           {currentStep < 5 ? (
             <Button 
-              onClick={() => setCurrentStep(currentStep + 1)} 
+              onClick={() => {
+                if (validateStep(currentStep)) {
+                  setCurrentStep(currentStep + 1)
+                }
+              }} 
               className="bg-blue-600 hover:bg-blue-700 text-white flex items-center text-xs md:text-sm"
             >
               <span className="hidden sm:inline">Next</span>
