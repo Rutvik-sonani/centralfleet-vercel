@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
               customerAmount: (Number(carrierAmount) || 450.00) * 1.15,
               margin: (Number(carrierAmount) || 450.00) * 0.15,
               marginPercentage: 15.00,
-              transitDays: parseInt(transitTime) || 3,
+              transitDays: transitTime || "3",
               responseMessage: notes || 'Test carrier response',
               status: 'RECEIVED',
               receivedAt: new Date(),

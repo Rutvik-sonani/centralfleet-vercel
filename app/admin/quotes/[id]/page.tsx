@@ -601,9 +601,24 @@ export default function AdminQuoteDetailsPage() {
 
   // Transit time validation function
   const validateTransitTime = (value: string) => {
-    // Allow empty, single numbers, or number-number format
-    const pattern = /^$|^\d+$|^\d+-\d+$/;
+    // Allow empty, single numbers, or number-number format, plus intermediate states while typing
+    const pattern = /^$|^\d*$|^\d*-$|^\d+-\d*$/;
     return pattern.test(value);
+  };
+
+  // Helper function to parse transit days from string format (handles "6" and "6-7")
+  const parseTransitDays = (transitDays: string | null | undefined): number | null => {
+    if (!transitDays || typeof transitDays !== 'string') return null;
+    
+    // Handle ranges like "6-7" - take minimum for "fastest" comparison
+    if (transitDays.includes('-')) {
+      const [min] = transitDays.split('-').map(s => parseInt(s.trim(), 10));
+      return isNaN(min) ? null : min;
+    }
+    
+    // Handle single numbers like "6"
+    const parsed = parseInt(transitDays, 10);
+    return isNaN(parsed) ? null : parsed;
   };
   
   const manualQuotesHook = useManualQuotes()
@@ -614,6 +629,14 @@ export default function AdminQuoteDetailsPage() {
     autoRefresh: quote?.status === 'sourcing_rates',
     refreshInterval: 30000
   })
+
+  // Pre-calculate minimum transit days for performance
+  const minTransitDays = useMemo(() => {
+    const validTransitDays = carrierQuotesHook.quotes
+      .map(q => parseTransitDays(q.transitDays))
+      .filter(days => days != null && days > 0);
+    return validTransitDays.length > 0 ? Math.min(...validTransitDays) : null;
+  }, [carrierQuotesHook.quotes]);
 
   // Carrier management states (legacy - keeping for gradual migration)
   const [carrierPreferences, setCarrierPreferences] = useState<CarrierPreference[]>([])
@@ -1362,7 +1385,7 @@ export default function AdminQuoteDetailsPage() {
         marginPercentage,
         estimatedPickupDate: quoteResponseData.estimatedPickupDate || undefined,
         estimatedDeliveryDate: quoteResponseData.estimatedDeliveryDate || undefined,
-        transitDays: parseInt(quoteResponseData.transitDays) || null,
+        transitDays: quoteResponseData.transitDays || null,
         paymentTerms: quoteResponseData.paymentTerms || null,
         validUntil: quoteResponseData.validUntil || null,
         responseMessage: quoteResponseData.responseMessage || null,
@@ -2594,6 +2617,27 @@ export default function AdminQuoteDetailsPage() {
     if (assignedCarrier) return assignedCarrier.carrierName;
     
     return "Selected carrier";
+  };
+
+  // Get selected carrier transit days for display purposes
+  const getSelectedCarrierTransitDays = (): string => {
+    if (!quote?.selectedCarrierQuoteId) return "--";
+    
+    // Try to find from carrier quotes
+    const selectedQuote = carrierQuotesHook.data?.carrierQuotes?.find(
+      q => q.id === quote.selectedCarrierQuoteId
+    );
+    if (selectedQuote && selectedQuote.transitDays) {
+      return `${selectedQuote.transitDays} days`;
+    }
+    
+    // Try to find from assigned carriers
+    const assignedCarrier = carrierQuotesHook.assignedCarriers?.primary;
+    if (assignedCarrier && assignedCarrier.transitDays) {
+      return `${assignedCarrier.transitDays} days`;
+    }
+    
+    return "--";
   };
 
   // UI utility functions for margin and profit calculations
@@ -3978,11 +4022,25 @@ export default function AdminQuoteDetailsPage() {
                             {carrierCostHook.displayValues.margin}
                           </p>
                         </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4 text-sm mt-4">
                         <div>
                           <p className="font-medium text-gray-500">Profit</p>
                           <p className="text-green-600 font-semibold">
                             {carrierCostHook.displayValues.profit}
                           </p>
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-500">Transit Days</p>
+                          <p className="text-gray-900 font-semibold">
+                            {getSelectedCarrierTransitDays()}
+                          </p>
+                          {quote?.selectedCarrierQuoteId && (
+                            <p className="text-xs text-gray-600 mt-1">
+                              {getSelectedCarrierName()}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -4798,7 +4856,8 @@ export default function AdminQuoteDetailsPage() {
                           const minPrice = Math.min(...allPrices);
                           const currentPrice = parseFloat(quote.carrierAmount);
                           const isCheapest = currentPrice === minPrice;
-                          const isFastest = quote.transitDays && quote.transitDays <= Math.min(...carrierQuotesHook.quotes.map(q => q.transitDays || 999));
+                          const currentTransitDays = parseTransitDays(quote.transitDays);
+                          const isFastest = currentTransitDays && minTransitDays && currentTransitDays === minTransitDays;
                           const isSelected = selectedReceivedQuote === quote.id;
                           
                           return (
@@ -5077,8 +5136,8 @@ export default function AdminQuoteDetailsPage() {
                             </div>
                           </div>
                         </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
 
                     {/* Quick Actions */}
                     <div className="mt-6 pt-4 border-t border-gray-100">
@@ -6071,14 +6130,30 @@ export default function AdminQuoteDetailsPage() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="transitDays">Transit Days</Label>
-                    <Input
-                      id="transitDays"
-                      type="number"
-                      placeholder="5"
-                      value={quoteResponseData.transitDays}
-                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, transitDays: e.target.value }))}
-                    />
+                    <Label htmlFor="transitDays">Transit Time</Label>
+                    <div className="relative">
+                      <Input
+                        id="transitDays"
+                        type="text"
+                        placeholder="e.g., 3 or 2-3"
+                        value={quoteResponseData.transitDays}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          if (validateTransitTime(value)) {
+                            setQuoteResponseData(prev => ({ ...prev, transitDays: value }));
+                          }
+                        }}
+                        className="pr-12 h-11"
+                      />
+                      <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                        <span className="text-gray-500 text-sm">days</span>
+                      </div>
+                    </div>
+                    {quoteResponseData.transitDays && !validateTransitTime(quoteResponseData.transitDays) && (
+                      <p className="text-red-500 text-sm">
+                        Please enter a valid format (e.g., 3 or 2-3)
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -6237,19 +6312,33 @@ export default function AdminQuoteDetailsPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="editTransitDays">Transit Days</Label>
-                <Input
-                  id="editTransitDays"
-                  type="number"
-                  value={editReceivedQuoteData.transitDays || ""}
-                  onChange={(e) =>
-                    setEditReceivedQuoteData({
-                      ...editReceivedQuoteData,
-                      transitDays: Number.parseInt(e.target.value) || 0,
-                    })
-                  }
-                  placeholder="Enter transit days"
-                />
+                <Label htmlFor="editTransitDays">Transit Time</Label>
+                <div className="relative">
+                  <Input
+                    id="editTransitDays"
+                    type="text"
+                    value={editReceivedQuoteData.transitDays?.toString() || ""}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateTransitTime(value)) {
+                        setEditReceivedQuoteData({
+                          ...editReceivedQuoteData,
+                          transitDays: value,
+                        });
+                      }
+                    }}
+                    placeholder="e.g., 3 or 2-3"
+                    className="pr-12 h-11"
+                  />
+                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                    <span className="text-gray-500 text-sm">days</span>
+                  </div>
+                </div>
+                {editReceivedQuoteData.transitDays && !validateTransitTime(editReceivedQuoteData.transitDays.toString()) && (
+                  <p className="text-red-500 text-sm">
+                    Please enter a valid format (e.g., 3 or 2-3)
+                  </p>
+                )}
               </div>
               <div>
                 <Label htmlFor="editNotes">Notes</Label>

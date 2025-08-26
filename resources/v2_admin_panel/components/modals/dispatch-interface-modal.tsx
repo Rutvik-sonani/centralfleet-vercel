@@ -180,31 +180,21 @@ const getStatusColor = (status: string) => {
   }
 }
 
-// Helper function to calculate dates based on carrier selection
-const calculateDatesForCarrier = (carrier: CarrierQuote, orderDate: string) => {
-  const today = new Date()
-  const orderCreated = new Date(orderDate)
-
-  // Calculate pickup date (2-3 days from order for first carrier, 3-4 for second, etc.)
-  const pickupDaysFromOrder = carrier.id === "CAR-001" ? 2 : carrier.id === "CAR-002" ? 3 : 2
-  const pickupDate = new Date(today)
-  pickupDate.setDate(today.getDate() + pickupDaysFromOrder)
-
-  // Calculate delivery date based on transit days
-  const transitDays = carrier.id === "CAR-001" ? 3 : carrier.id === "CAR-002" ? 4 : 3
-  const deliveryDate = new Date(pickupDate)
-  deliveryDate.setDate(pickupDate.getDate() + transitDays)
-
-  return {
-    pickup: pickupDate.toISOString().split("T")[0],
-    delivery: deliveryDate.toISOString().split("T")[0],
-  }
-}
+// Removed calculateDatesForCarrier function - replaced with proper carrier-specific date calculation
 
 // Helper function to extract number of days from transit days string
 function extractTransitDays(transitDaysString: string): number {
-  const match = transitDaysString.match(/(\d+)/);
-  return match ? parseInt(match[1]) : 5; // Default to 5 days if can't parse
+  if (!transitDaysString) return 5;
+  
+  // Handle ranges like "6-7 days" - take the maximum for realistic delivery expectations
+  const rangeMatch = transitDaysString.match(/(\d+)-(\d+)/);
+  if (rangeMatch) {
+    return parseInt(rangeMatch[2]); // Take the maximum from range for conservative estimates
+  }
+  
+  // Handle single numbers like "5 days"
+  const singleMatch = transitDaysString.match(/(\d+)/);
+  return singleMatch ? parseInt(singleMatch[1]) : 5; // Default to 5 days if can't parse
 }
 
 // Helper function to add days to a date
@@ -341,17 +331,8 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     loadCarrierQuotes();
   }, [order?.quote?.carrierQuotes, order?.quote?.selectedCarrierQuoteId, isOpen]);
   
-  // Auto-calculate dates when carrier selection changes
-  useEffect(() => {
-    if (selectedDispatchCarrier && order) {
-      const selectedCarrier = availableCarriers.find((c) => c.id === selectedDispatchCarrier)
-      if (selectedCarrier) {
-        const dates = calculateDatesForCarrier(selectedCarrier, order.createdDate)
-        setDispatchPickupDate(dates.pickup)
-        setDispatchDeliveryDate(dates.delivery)
-      }
-    }
-  }, [selectedDispatchCarrier, order, availableCarriers])
+  // Removed conflicting date calculation useEffect - dates are now properly calculated 
+  // in the carrier selection handler and initial load effect
 
   const handleDispatch = async () => {
     if (!order || !selectedDispatchCarrier) return
@@ -457,7 +438,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                       ? "border-blue-500 bg-blue-50"
                       : "border-gray-200 hover:border-gray-300"
                   }`}
-                  onClick={() => setSelectedDispatchCarrier(carrier.id)}
+                  onClick={() => handleCarrierSelectionChange(carrier.id)}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
