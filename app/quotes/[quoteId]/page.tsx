@@ -27,6 +27,7 @@ import {
   Map,
   FileText,
   AlertTriangle,
+  RefreshCw,
 } from "lucide-react"
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
@@ -689,6 +690,22 @@ export default function QuoteDetailsPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Quotes
               </Link>
+              
+              {/* Regenerate Quote Button - Only show for expired quotes */}
+              {isClient && quote.pricing?.validUntil && (() => {
+                const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
+                return expirationStatus?.isExpired ? (
+                  <Button 
+                    variant="outline" 
+                    onClick={() => router.push(`/quote-request/regenerate/${quoteId}`)}
+                    className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                  >
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Regenerate Quote
+                  </Button>
+                ) : null
+              })()}
+              
               <Button 
                 variant="outline" 
                 onClick={handleDownloadPDF}
