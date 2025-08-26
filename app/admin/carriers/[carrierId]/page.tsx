@@ -356,19 +356,43 @@ export default function CarrierDetailPage() {
     setEditingCoverage(false)
     setCoverageForm({})
     setNewEquipment("")
+    setNewArea("")
   }
 
-  const saveCoverage = () => {
-    if (carrier) {
-      setCarrier({
-        ...carrier,
-        equipmentTypes: coverageForm.equipmentTypes,
-        coverageAreas: coverageForm.coverageAreas,
-      })
+  const saveCoverage = async () => {
+    if (carrier && coverageForm) {
+      try {
+        const response = await fetch(`/api/admin/carriers/${carrier.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            equipment_types: coverageForm.equipmentTypes,
+            coverage_areas: coverageForm.coverageAreas,
+          }),
+        })
+
+        if (response.ok) {
+          const result = await response.json()
+          setCarrier({
+            ...carrier,
+            equipmentTypes: coverageForm.equipmentTypes,
+            coverageAreas: coverageForm.coverageAreas,
+          })
+          setEditingCoverage(false)
+          setCoverageForm({})
+          setNewEquipment("")
+          setNewArea("")
+        } else {
+          console.error('Failed to update coverage areas and equipment')
+          alert('Failed to update coverage areas and equipment')
+        }
+      } catch (error) {
+        console.error('Error updating coverage areas and equipment:', error)
+        alert('Error updating coverage areas and equipment')
+      }
     }
-    setEditingCoverage(false)
-    setCoverageForm({})
-    setNewEquipment("")
   }
 
   // Status editing functions
