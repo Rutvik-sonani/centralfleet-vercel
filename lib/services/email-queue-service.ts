@@ -41,7 +41,8 @@ export class EmailQueueService {
     }
     
     // Add a date component to allow the same email once per day if needed
-    const dateComponent = new Date().toISOString().split('T')[0] // YYYY-MM-DD
+    // For testing: include hours/minutes to allow multiple sends per day
+    const dateComponent = new Date().toISOString().slice(0, 16) // YYYY-MM-DDTHH:MM
     keyParts.push(dateComponent)
     
     return keyParts.join(':')
@@ -133,6 +134,9 @@ export class EmailQueueService {
           break
         case 'order_confirmation':
           emailResult = await emailTemplateService.sendOrderConfirmationToCustomer(templateData)
+          break
+        case 'order_status_update':
+          emailResult = await emailTemplateService.sendOrderStatusUpdateToCustomer(templateData)
           break
         case 'pickup_notification':
           emailResult = await emailTemplateService.sendPickupNotificationToCustomer(templateData)

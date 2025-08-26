@@ -41,7 +41,9 @@
       "mcp__sequential-thinking__process_thought",
       "mcp__sequential-thinking__generate_summary",
       "mcp__playwright__browser_install",
-      "Bash(psql:*)"
+      "Bash(psql:*)",
+      "Bash(grep:*)",
+      "Bash(curl:*)"
     ],
     "deny": []
   }

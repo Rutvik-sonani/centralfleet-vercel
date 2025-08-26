@@ -259,6 +259,61 @@ Thank you,
 Central Fleet Team`
   },
 
+  // 5.5. Order Status Update (Custom Update)
+  {
+    id: 'order_status_update',
+    name: 'Order Status Update',
+    subject: '[CUSTOM_SUBJECT]',
+    category: 'customer',
+    trigger: 'Admin sends a custom status update to customer.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #e0f2fe; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #0EA5E9;">
+          <p style="margin: 0; font-size: 16px;"><strong>[CUSTOM_MESSAGE]</strong></p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Order Number:</strong> [ORDER_NUMBER]</p>
+          <p><strong>Current Status:</strong> [ORDER_STATUS]</p>
+          <p><strong>Vehicle:</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Route:</strong> [PICKUP_LOCATION] → [DELIVERY_LOCATION]</p>
+          <p><strong>Est. Pickup Date:</strong> [ESTIMATED_PICKUP_DATE]</p>
+          <p><strong>Est. Delivery Date:</strong> [ESTIMATED_DELIVERY_DATE]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[TRACKING_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Track Your Order</a>
+        </div>
+        
+        <p>If you have any questions, please don't hesitate to contact us.</p>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+[CUSTOM_MESSAGE]
+
+Order Details:
+Order Number: [ORDER_NUMBER]
+Current Status: [ORDER_STATUS]
+Vehicle: [VEHICLE_DETAILS]
+Route: [PICKUP_LOCATION] → [DELIVERY_LOCATION]
+Est. Pickup Date: [ESTIMATED_PICKUP_DATE]
+Est. Delivery Date: [ESTIMATED_DELIVERY_DATE]
+
+Track your order here: [TRACKING_LINK]
+
+If you have any questions, please don't hesitate to contact us.
+
+Thank you,
+Central Fleet Team`
+  },
+
   // 6. Pickup Notification (Merged with In-Transit Update)
   {
     id: 'pickup_notification',
@@ -1141,6 +1196,45 @@ export class EmailTemplateService {
         DELIVERY_CITY: data.deliveryCity,
         DELIVERY_STATE: data.deliveryState,
         CARRIER_ORDER_LINK: data.carrierOrderLink,
+      },
+    });
+  }
+
+  /**
+   * Send order status update to customer
+   */
+  async sendOrderStatusUpdateToCustomer(data: {
+    customerEmail: string;
+    customerName: string;
+    orderId: string;
+    orderNumber: string;
+    subject: string;
+    message: string;
+    status: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    estimatedPickupDate?: string;
+    estimatedDeliveryDate?: string;
+    vehicle: string;
+    trackingLink?: string;
+  }): Promise<EmailResult> {
+    const trackingLink = data.trackingLink || `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${data.orderId}`;
+    
+    return this.sendEmail({
+      templateId: 'order_status_update',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        ORDER_NUMBER: data.orderNumber,
+        CUSTOM_SUBJECT: data.subject,
+        CUSTOM_MESSAGE: data.message,
+        ORDER_STATUS: data.status,
+        VEHICLE_DETAILS: data.vehicle,
+        PICKUP_LOCATION: data.pickupLocation,
+        DELIVERY_LOCATION: data.deliveryLocation,
+        ESTIMATED_PICKUP_DATE: data.estimatedPickupDate || 'To be confirmed',
+        ESTIMATED_DELIVERY_DATE: data.estimatedDeliveryDate || 'To be confirmed',
+        TRACKING_LINK: trackingLink,
       },
     });
   }

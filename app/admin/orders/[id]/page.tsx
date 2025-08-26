@@ -1199,31 +1199,59 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
-  const handleSendUpdate = () => {
+  const handleSendUpdate = async () => {
     if (!order) return
 
-    const note = {
-      id: Date.now().toString(),
-      author: order.assignedVA,
-      content: `Sent status update to customer: "${updateSubject}"`,
-      timestamp: new Date().toLocaleString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      }),
-      type: "communication" as const,
+    try {
+      const response = await fetch(`/api/admin/orders/${order.id}/send-update`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          subject: updateSubject,
+          message: updateMessage,
+        }),
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        
+        // Add internal note about the sent update
+        const note = {
+          id: Date.now().toString(),
+          author: order.assignedVA || 'Admin User',
+          content: result.skipped 
+            ? `Status update skipped (already sent today): "${updateSubject}"` 
+            : `Status update sent to customer (${result.messageId}): "${updateSubject}"`,
+          timestamp: new Date().toLocaleString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          }),
+          type: "communication" as const,
+        }
+
+        setOrder({
+          ...order,
+          internalNotes: [note, ...(order.internalNotes || [])],
+        })
+
+        setShowSendUpdateModal(false)
+        setShowUpdateSuccess(true)
+      } else {
+        const error = await response.json()
+        console.error('Failed to send status update:', error)
+        // Show error message to user
+        alert('Failed to send status update: ' + (error.error || 'Unknown error'))
+      }
+    } catch (error) {
+      console.error('Error sending status update:', error)
+      alert('Failed to send status update. Please try again.')
     }
-
-    setOrder({
-      ...order,
-      internalNotes: [note, ...(order.internalNotes || [])],
-    })
-
-    setShowSendUpdateModal(false)
-    setShowUpdateSuccess(true)
   }
 
   const handleEmailCustomer = () => {
@@ -1408,7 +1436,7 @@ export default function AdminOrderDetailsPage() {
         <Tabs defaultValue="overview" className="space-y-4">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="communication">Communication</TabsTrigger>
+            {/* <TabsTrigger value="communication">Communication</TabsTrigger> */}
             <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
 
@@ -2205,14 +2233,14 @@ export default function AdminOrderDetailsPage() {
                         <Send className="h-4 w-4 mr-2" />
                         Send Update
                       </Button>
-                      <Button
+                      {/* <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
                         onClick={() => setShowEmailCustomerModal(true)}
                       >
                         <MessageCircle className="h-4 w-4 mr-2" />
                         Email Customer
-                      </Button>
+                      </Button> */}
                       {order.carrier && (
                         <Button
                           variant="outline"
@@ -2261,7 +2289,7 @@ export default function AdminOrderDetailsPage() {
                           {isRegeneratingInvoice ? 'Regenerating...' : 'Regenerate Invoice'}
                         </Button>
                       ) : null}
-                      <Button
+                      {/* <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
                         onClick={() => setShowShareOrderModal(true)}
@@ -2272,7 +2300,7 @@ export default function AdminOrderDetailsPage() {
                       <Button variant="outline" className="w-full justify-start bg-transparent">
                         <Download className="h-4 w-4 mr-2" />
                         Export Order
-                      </Button>
+                      </Button> */}
                     </div>
                   </CardContent>
                 </Card>
