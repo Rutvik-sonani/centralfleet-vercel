@@ -269,7 +269,7 @@ export default function AdminRegenerateQuotePage() {
       <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
         {/* Header */}
         <div className="text-center px-4">
-          <div className="flex items-center justify-center gap-4 mb-4">
+          <div className="flex items-center justify-between gap-4 mb-4">
             <Button
               variant="outline"
               size="sm"
