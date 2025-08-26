@@ -2998,6 +2998,22 @@ export default function AdminQuoteDetailsPage() {
                     {quote.customer.name}
                   </Link>
                 </div>
+                
+                {/* Regenerate Quote Button - Only show for expired quotes */}
+                {isClient && quote.pricing?.validUntil && (() => {
+                  const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
+                  return expirationStatus?.isExpired ? (
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => router.push(`/admin/quote-request/regenerate/${quoteId}`)}
+                      className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Regenerate Quote
+                    </Button>
+                  ) : null
+                })()}
                 <div className="flex items-center gap-1">
                   <Users className="h-4 w-4" />
                   <span>VA: {quote.assignedVA}</span>
@@ -4153,6 +4169,7 @@ export default function AdminQuoteDetailsPage() {
                       <MessageCircle className="h-4 w-4 mr-2" />
                       Send Message
                     </Button>
+                    
                     <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
                       <Download className="h-4 w-4 mr-2" />
                       Download Quote PDF
