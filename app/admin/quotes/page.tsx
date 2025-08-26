@@ -56,9 +56,26 @@ const calculateMargin = (customerPrice?: number, carrierCost?: number): number =
   return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
 }
 
-const calculateDaysUntilExpiration = (validUntil?: string): { days: number | null, isExpired: boolean, displayText: string } => {
+const getExpirationDisplayInfo = (validUntil?: string, status?: string): { days: number | null, isExpired: boolean, displayText: string } => {
+  const expirationStatus = getQuoteExpirationStatus(validUntil, status)
+  
+  // Handle quotes without validUntil - they never expire
+  if (expirationStatus.timeLeft === 'No expiry set') {
+    return { days: null, isExpired: false, displayText: "—" } // Em dash for no expiration
+  }
+  
+  if (expirationStatus.timeLeft === 'Quote finalized') {
+    return { days: null, isExpired: false, displayText: "-" }
+  }
+  
+  // For expired quotes that shouldn't auto-transition (like accepted quotes)
+  if (expirationStatus.isExpired && !expirationStatus.shouldAutoTransition) {
+    return { days: null, isExpired: false, displayText: "-" }
+  }
+  
+  // Only calculate days if we have a valid validUntil date
   if (!validUntil) {
-    return { days: null, isExpired: false, displayText: "—" } // Em dash for no expiration, matching Margin column
+    return { days: null, isExpired: false, displayText: "—" }
   }
   
   const expirationDate = new Date(validUntil)
@@ -850,7 +867,7 @@ function AdminQuotesContent() {
                             <div className="text-sm text-gray-900 leading-tight">
                               {(() => {
                                 const validUntil = quote.valid_until || quote.validUntil
-                                const expirationInfo = calculateDaysUntilExpiration(validUntil)
+                                const expirationInfo = getExpirationDisplayInfo(validUntil, quote.status)
                                 
                                 if (expirationInfo.days === null) {
                                   // No expiration date - infinite
@@ -1027,7 +1044,7 @@ function AdminQuotesContent() {
                                <p className="text-xs text-gray-500">
                                  Active: {(() => {
                                    const validUntil = quote.valid_until || quote.validUntil
-                                   const expirationInfo = calculateDaysUntilExpiration(validUntil)
+                                   const expirationInfo = getExpirationDisplayInfo(validUntil, quote.status)
                                    return expirationInfo.displayText
                                  })()}
                                </p>

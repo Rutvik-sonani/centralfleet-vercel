@@ -3976,7 +3976,7 @@ export default function AdminQuoteDetailsPage() {
                             )}
                           </div>
                         ) : (
-                          <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "--"}</p>
+                          <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "No expiry set"}</p>
                         )}
                         {/* Expiration status display */}
                         {!editingSection?.includes("pricing") && isClient && quote.pricing?.validUntil && (() => {
@@ -6425,7 +6425,7 @@ export default function AdminQuoteDetailsPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-blue-700">Valid Until:</span>
-                    <span className="text-blue-900 font-medium">{quote?.pricing?.validUntil}</span>
+                    <span className="text-blue-900 font-medium">{quote?.pricing?.validUntil || "No expiry set"}</span>
                   </div>
                 </div>
               </div>

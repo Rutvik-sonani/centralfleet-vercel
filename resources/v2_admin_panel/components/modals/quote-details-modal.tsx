@@ -412,7 +412,7 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500">Valid Until:</span>
-                      <span>{selectedQuote.pricing.validUntil}</span>
+                      <span>{selectedQuote.pricing.validUntil || 'No expiry set'}</span>
                     </div>
                     {isClient && expirationStatus && expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized' && (
                       <div className="bg-gray-50 rounded p-2 mt-2">

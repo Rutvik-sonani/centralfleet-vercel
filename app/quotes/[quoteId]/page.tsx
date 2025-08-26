@@ -1001,7 +1001,9 @@ export default function QuoteDetailsPage() {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Valid Until:</span>
-                      <span className="text-sm text-gray-900">{formatDateTime(quote.pricing.validUntil)}</span>
+                      <span className="text-sm text-gray-900">
+                        {quote.pricing.validUntil ? formatDateTime(quote.pricing.validUntil) : 'No expiry set'}
+                      </span>
                     </div>
                     {isClient && (() => {
                       const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)

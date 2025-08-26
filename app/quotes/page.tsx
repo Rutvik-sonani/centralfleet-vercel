@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import QuoteDetailsModal from "@/components/modals/quote-details-modal"
 import { formatDateTime } from "@/lib/utils/date-time"
+import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import {
   Search,
   Filter,
@@ -33,36 +34,7 @@ import { getQuotes, getQuoteSummary, transformQuoteForUI } from "@/lib/api/quote
 import { useAuth } from "@/contexts/auth-context"
 import { Pagination, usePagination } from "@/components/ui/pagination"
 
-// Helper functions for expired quote handling
-function calculateTimeLeft(validUntil: string): string {
-  const now = new Date()
-  const expiry = new Date(validUntil)
-  const diff = expiry.getTime() - now.getTime()
-  
-  if (diff <= 0) return 'Expired'
-  
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24))
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-  
-  if (days > 0) return `${days} day${days === 1 ? '' : 's'}`
-  if (hours > 0) return `${hours} hour${hours === 1 ? '' : 's'}`
-  return 'Less than 1 hour'
-}
-
-function isUrgent(validUntil: string): boolean {
-  const now = new Date()
-  const expiry = new Date(validUntil)
-  const diff = expiry.getTime() - now.getTime()
-  const hoursLeft = diff / (1000 * 60 * 60)
-  
-  return hoursLeft <= 24 // Consider urgent if less than 24 hours left
-}
-
-function isExpired(validUntil: string): boolean {
-  const now = new Date()
-  const expiry = new Date(validUntil)
-  return expiry.getTime() <= now.getTime()
-}
+// Note: Using comprehensive quote expiration logic from lib/utils/quote-expiration.ts
 
 interface Quote {
   id: string
@@ -356,21 +328,17 @@ export default function QuotesPage() {
       console.log('Quotes API result:', result)
       
       const transformedQuotes = result.quotes.map(transformQuoteForUI).map(quote => {
-        // Add expiry information
-        if (quote.pricing?.validUntil) {
-          const expiresIn = calculateTimeLeft(quote.pricing.validUntil)
-          const urgent = isUrgent(quote.pricing.validUntil)
-          const expired = isExpired(quote.pricing.validUntil)
-          
-          return {
-            ...quote,
-            expiresIn,
-            isUrgent: urgent,
-            isExpired: expired,
-            status: expired ? "quote_expired" as const : quote.status
-          }
+        // Add expiry information using comprehensive expiration logic for ALL quotes
+        const expirationStatus = getQuoteExpirationStatus(quote.pricing?.validUntil, quote.status)
+        
+        return {
+          ...quote,
+          expiresIn: expirationStatus.timeLeft,
+          isUrgent: expirationStatus.isUrgent,
+          isExpired: expirationStatus.isExpired,
+          // Only change status to expired if shouldAutoTransition is true
+          status: expirationStatus.shouldAutoTransition ? "quote_expired" as const : quote.status
         }
-        return quote
       })
       setQuotes(transformedQuotes)
       setTotalQuotes(result.total)
@@ -412,21 +380,17 @@ export default function QuotesPage() {
       
       // Transform quotes to UI format first, then count by UI status
       const transformedQuotes = allQuotes.map(transformQuoteForUI).map(quote => {
-        // Add expiry information
-        if (quote.pricing?.validUntil) {
-          const expiresIn = calculateTimeLeft(quote.pricing.validUntil)
-          const urgent = isUrgent(quote.pricing.validUntil)
-          const expired = isExpired(quote.pricing.validUntil)
-          
-          return {
-            ...quote,
-            expiresIn,
-            isUrgent: urgent,
-            isExpired: expired,
-            status: expired ? "quote_expired" as const : quote.status
-          }
+        // Add expiry information using comprehensive expiration logic for ALL quotes
+        const expirationStatus = getQuoteExpirationStatus(quote.pricing?.validUntil, quote.status)
+        
+        return {
+          ...quote,
+          expiresIn: expirationStatus.timeLeft,
+          isUrgent: expirationStatus.isUrgent,
+          isExpired: expirationStatus.isExpired,
+          // Only change status to expired if shouldAutoTransition is true
+          status: expirationStatus.shouldAutoTransition ? "quote_expired" as const : quote.status
         }
-        return quote
       })
       
       // Calculate counts from the transformed quote data (same format as displayed)
@@ -929,7 +893,7 @@ export default function QuotesPage() {
                                               quote.isExpired ? 'text-red-600' : 
                                               quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
                                             }`}>
-                                              {quote.isExpired ? 'Expired' : `${quote.expiresIn} left`}
+                                              {quote.isExpired ? 'Expired' : `${quote.expiresIn}`}
                                             </p>
                                           )
                                         }
@@ -1033,13 +997,13 @@ export default function QuotesPage() {
                                     } else if (quote.isUrgent) {
                                       return (
                                         <span className="text-orange-600">
-                                          {quote.expiresIn} left
+                                          {quote.expiresIn}
                                         </span>
                                       )
                                     } else {
                                       return (
                                         <span className="text-gray-700">
-                                          {quote.expiresIn} left
+                                          {quote.expiresIn}
                                         </span>
                                       )
                                     }
@@ -1316,13 +1280,13 @@ export default function QuotesPage() {
                                 } else if (quote.isUrgent) {
                                   return (
                                     <span className="text-sm font-medium text-orange-600">
-                                      {quote.expiresIn} left
+                                      {quote.expiresIn}
                                     </span>
                                   )
                                 } else {
                                   return (
                                     <span className="text-sm font-medium text-gray-700">
-                                      {quote.expiresIn} left
+                                      {quote.expiresIn}
                                     </span>
                                   )
                                 }
@@ -1456,13 +1420,13 @@ export default function QuotesPage() {
                                     } else if (quote.isUrgent) {
                                       return (
                                         <span className="text-orange-600">
-                                          {quote.expiresIn} left
+                                          {quote.expiresIn}
                                         </span>
                                       )
                                     } else {
                                       return (
                                         <span className="text-gray-700">
-                                          {quote.expiresIn} left
+                                          {quote.expiresIn}
                                         </span>
                                       )
                                     }
