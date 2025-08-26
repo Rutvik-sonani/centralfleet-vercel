@@ -425,7 +425,7 @@ export async function PATCH(
 
       // Update transitDays if provided
       if (pricing && pricing.transitDays !== undefined) {
-        updateData.transitDays = parseInt(pricing.transitDays)
+        updateData.transitDays = pricing.transitDays
       }
 
       // Update adminNotes if provided

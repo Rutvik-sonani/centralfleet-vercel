@@ -70,6 +70,13 @@ export default function CarrierQuotePage() {
     notes: ""
   })
 
+  // Transit time validation function
+  const validateTransitTime = (value: string) => {
+    // Allow empty, single numbers, or number-number format, plus intermediate states while typing
+    const pattern = /^$|^\d*$|^\d*-$|^\d+-\d*$/;
+    return pattern.test(value);
+  };
+
   useEffect(() => {
     const fetchQuote = async () => {
       setIsLoading(true)
@@ -366,15 +373,31 @@ export default function CarrierQuotePage() {
                   <Label htmlFor="transitTime" className="text-sm font-medium">
                     Transit Time *
                   </Label>
-                  <Input
-                    id="transitTime"
-                    type="text"
-                    placeholder="e.g., 5-7 days"
-                    value={submission.transitTime}
-                    onChange={(e) => setSubmission({ ...submission, transitTime: e.target.value })}
-                    required
-                  />
-                  <p className="text-xs text-gray-500">Expected delivery timeframe</p>
+                  <div className="relative">
+                    <Input
+                      id="transitTime"
+                      type="text"
+                      placeholder="e.g., 3 or 2-3"
+                      value={submission.transitTime}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (validateTransitTime(value)) {
+                          setSubmission({ ...submission, transitTime: value });
+                        }
+                      }}
+                      required
+                      className="pr-12 h-11"
+                    />
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                      <span className="text-gray-500 text-sm">days</span>
+                    </div>
+                  </div>
+                  {submission.transitTime && !validateTransitTime(submission.transitTime) && (
+                    <p className="text-red-500 text-sm">
+                      Please enter a valid format (e.g., 3 or 2-3)
+                    </p>
+                  )}
+                  <p className="text-xs text-gray-500">Enter estimated delivery time in business days</p>
                 </div>
               </div>
 

@@ -236,7 +236,7 @@ export async function POST(
         customerAmount: customerAmountNum,
         margin: marginNum,
         marginPercentage: marginPercentageNum,
-        transitDays: parseInt(transitTime) || null,
+        transitDays: transitTime || null,
         responseMessage: notes || null,
         status: 'RECEIVED',
         receivedAt: new Date(),
