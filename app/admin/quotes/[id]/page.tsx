@@ -2619,6 +2619,27 @@ export default function AdminQuoteDetailsPage() {
     return "Selected carrier";
   };
 
+  // Get selected carrier transit days for display purposes
+  const getSelectedCarrierTransitDays = (): string => {
+    if (!quote?.selectedCarrierQuoteId) return "--";
+    
+    // Try to find from carrier quotes
+    const selectedQuote = carrierQuotesHook.data?.carrierQuotes?.find(
+      q => q.id === quote.selectedCarrierQuoteId
+    );
+    if (selectedQuote && selectedQuote.transitDays) {
+      return `${selectedQuote.transitDays} days`;
+    }
+    
+    // Try to find from assigned carriers
+    const assignedCarrier = carrierQuotesHook.assignedCarriers?.primary;
+    if (assignedCarrier && assignedCarrier.transitDays) {
+      return `${assignedCarrier.transitDays} days`;
+    }
+    
+    return "--";
+  };
+
   // UI utility functions for margin and profit calculations
   const calculateMarginPercentage = (customerPrice: number, carrierCost: number): number => {
     if (!customerPrice || customerPrice <= 0 || !carrierCost || carrierCost <= 0) {
@@ -4001,11 +4022,25 @@ export default function AdminQuoteDetailsPage() {
                             {carrierCostHook.displayValues.margin}
                           </p>
                         </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-4 text-sm mt-4">
                         <div>
                           <p className="font-medium text-gray-500">Profit</p>
                           <p className="text-green-600 font-semibold">
                             {carrierCostHook.displayValues.profit}
                           </p>
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-500">Transit Days</p>
+                          <p className="text-gray-900 font-semibold">
+                            {getSelectedCarrierTransitDays()}
+                          </p>
+                          {quote?.selectedCarrierQuoteId && (
+                            <p className="text-xs text-gray-600 mt-1">
+                              {getSelectedCarrierName()}
+                            </p>
+                          )}
                         </div>
                       </div>
 
