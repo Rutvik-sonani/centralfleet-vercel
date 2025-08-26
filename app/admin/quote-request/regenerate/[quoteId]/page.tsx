@@ -35,6 +35,7 @@ import {
   RefreshCw,
   User,
   Users,
+  Search,
 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { createQuote } from "@/lib/api/quotes"
@@ -44,6 +45,39 @@ import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import GoogleMapsAutocompleteWithSaved from "@/components/ui/google-maps-autocomplete-with-saved"
 import UserSearchDropdown from "@/components/ui/user-search-dropdown"
 import { useToast } from "@/hooks/use-toast"
+
+// Constants
+const carMakes = [
+  "Acura",
+  "Audi", 
+  "BMW",
+  "Buick",
+  "Cadillac",
+  "Chevrolet",
+  "Chrysler",
+  "Dodge",
+  "Ford",
+  "GMC",
+  "Honda",
+  "Hyundai",
+  "Infiniti",
+  "Jeep",
+  "Kia",
+  "Lexus",
+  "Lincoln",
+  "Mazda",
+  "Mercedes-Benz",
+  "Mitsubishi",
+  "Nissan",
+  "Ram",
+  "Subaru",
+  "Tesla",
+  "Toyota",
+  "Volkswagen",
+  "Volvo",
+]
+
+const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
 
 // Types
 interface User {
@@ -145,6 +179,9 @@ export default function AdminRegenerateQuotePage() {
   const [newQuoteRequestId, setNewQuoteRequestId] = useState("")
   const [isLoadingQuote, setIsLoadingQuote] = useState(true)
   const [originalQuote, setOriginalQuote] = useState<any>(null)
+  
+  // VIN Lookup state
+  const [vinLookupLoading, setVinLookupLoading] = useState<Record<string, boolean>>({})
 
   const steps = [
     { number: 1, title: "Customer Info", icon: User },
@@ -228,6 +265,75 @@ export default function AdminRegenerateQuotePage() {
 
     loadOriginalQuote()
   }, [quoteId, toast])
+
+  const handleVinLookup = async (index: number) => {
+    const vehicle = standardFormData.vehicles[index]
+    if (!vehicle.vin || vehicle.vin.length !== 17) return
+
+    const vehicleId = vehicle.id
+    setVinLookupLoading(prev => ({ ...prev, [vehicleId]: true }))
+
+    try {
+      const response = await fetch('/api/vin-lookup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ vin: vehicle.vin }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        
+        // Update the vehicle with the fetched data
+        const updatedVehicles = [...standardFormData.vehicles]
+        updatedVehicles[index] = {
+          ...updatedVehicles[index],
+          year: data.year || updatedVehicles[index].year,
+          make: data.make || updatedVehicles[index].make,
+          model: data.model || updatedVehicles[index].model,
+        }
+        
+        setStandardFormData({
+          ...standardFormData,
+          vehicles: updatedVehicles,
+        })
+
+        // Show warning if make doesn't match our list
+        const matchingMake = carMakes.find(make => 
+          make.toLowerCase() === (data.make || '').toLowerCase()
+        )
+        
+        if (data.make && !matchingMake) {
+          toast({
+            title: "Make Not Found",
+            description: `"${data.make}" was not found in our make list. Please select the closest match.`,
+            variant: "default",
+          })
+        }
+
+        toast({
+          title: "VIN Lookup Successful",
+          description: "Vehicle information has been updated.",
+        })
+      } else {
+        toast({
+          title: "VIN Lookup Failed",
+          description: "Unable to fetch vehicle information for this VIN.",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error('VIN lookup error:', error)
+      toast({
+        title: "VIN Lookup Error",
+        description: "An error occurred while looking up the VIN.",
+        variant: "destructive",
+      })
+    } finally {
+      setVinLookupLoading(prev => ({ ...prev, [vehicleId]: false }))
+    }
+  }
 
   if (isLoadingQuote) {
     return (
@@ -622,60 +728,102 @@ export default function AdminRegenerateQuotePage() {
                     <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
                       <div>
                         <Label className="text-xs md:text-sm font-medium text-gray-700">VIN Number *</Label>
-                        <Input
-                          placeholder="17-character VIN"
-                          value={vehicle.vin}
-                          onChange={(e) => {
-                            const updatedVehicles = [...standardFormData.vehicles]
-                            updatedVehicles[index] = { ...updatedVehicles[index], vin: e.target.value }
-                            setStandardFormData({
-                              ...standardFormData,
-                              vehicles: updatedVehicles,
-                            })
-                          }}
-                          className="mt-1 text-sm"
-                          maxLength={17}
-                        />
+                        <div className="flex gap-2 mt-1">
+                          <Input
+                            placeholder="17-character VIN"
+                            value={vehicle.vin}
+                            onChange={(e) => {
+                              const updatedVehicles = [...standardFormData.vehicles]
+                              updatedVehicles[index] = { ...updatedVehicles[index], vin: e.target.value }
+                              setStandardFormData({
+                                ...standardFormData,
+                                vehicles: updatedVehicles,
+                              })
+                            }}
+                            className="text-sm flex-1"
+                            maxLength={17}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleVinLookup(index)}
+                            disabled={!vehicle.vin || vehicle.vin.length !== 17 || vinLookupLoading[vehicle.id]}
+                            className="px-3 py-2 h-auto text-xs whitespace-nowrap"
+                          >
+                            {vinLookupLoading[vehicle.id] ? (
+                              <>
+                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                <span className="hidden sm:inline">Looking up...</span>
+                                <span className="sm:hidden">...</span>
+                              </>
+                            ) : (
+                              <>
+                                <Search className="h-3 w-3 mr-1" />
+                                <span className="hidden sm:inline">Lookup</span>
+                                <span className="sm:hidden">VIN</span>
+                              </>
+                            )}
+                          </Button>
+                        </div>
                         <p className="text-xs text-gray-500 mt-1">
                           <Info className="h-3 w-3 inline mr-1" />
-                          <span className="hidden sm:inline">Enter VIN for auto-fill vehicle details</span>
-                          <span className="sm:hidden">Enter VIN for auto-fill</span>
+                          <span className="hidden sm:inline">Enter 17-character VIN and click Lookup to auto-fill vehicle details</span>
+                          <span className="sm:hidden">Enter VIN and click Lookup</span>
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
                         <div>
                           <Label className="text-xs md:text-sm font-medium text-gray-700">Year *</Label>
-                          <Input
-                            placeholder="2020"
+                          <Select
                             value={vehicle.year}
-                            onChange={(e) => {
+                            onValueChange={(value) => {
                               const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], year: e.target.value }
+                              updatedVehicles[index] = { ...updatedVehicles[index], year: value }
                               setStandardFormData({
                                 ...standardFormData,
                                 vehicles: updatedVehicles,
                               })
                             }}
-                            className="mt-1 text-sm"
-                          />
+                          >
+                            <SelectTrigger className="mt-1 text-sm">
+                              <SelectValue placeholder="Select year" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {years.map((year) => (
+                                <SelectItem key={year} value={year}>
+                                  {year}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
 
                         <div>
                           <Label className="text-xs md:text-sm font-medium text-gray-700">Make *</Label>
-                          <Input
-                            placeholder="Toyota"
+                          <Select
                             value={vehicle.make}
-                            onChange={(e) => {
+                            onValueChange={(value) => {
                               const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], make: e.target.value }
+                              updatedVehicles[index] = { ...updatedVehicles[index], make: value }
                               setStandardFormData({
                                 ...standardFormData,
                                 vehicles: updatedVehicles,
                               })
                             }}
-                            className="mt-1 text-sm"
-                          />
+                          >
+                            <SelectTrigger className="mt-1 text-sm">
+                              <SelectValue placeholder="Select make" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {carMakes.map((make) => (
+                                <SelectItem key={make} value={make}>
+                                  {make}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
 
                         <div>

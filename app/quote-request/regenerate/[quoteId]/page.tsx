@@ -43,6 +43,39 @@ import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import GoogleMapsAutocompleteWithSaved from "@/components/ui/google-maps-autocomplete-with-saved"
 import { useToast } from "@/hooks/use-toast"
 
+// Constants
+const carMakes = [
+  "Acura",
+  "Audi", 
+  "BMW",
+  "Buick",
+  "Cadillac",
+  "Chevrolet",
+  "Chrysler",
+  "Dodge",
+  "Ford",
+  "GMC",
+  "Honda",
+  "Hyundai",
+  "Infiniti",
+  "Jeep",
+  "Kia",
+  "Lexus",
+  "Lincoln",
+  "Mazda",
+  "Mercedes-Benz",
+  "Mitsubishi",
+  "Nissan",
+  "Ram",
+  "Subaru",
+  "Tesla",
+  "Toyota",
+  "Volkswagen",
+  "Volvo",
+]
+
+const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
+
 // Types
 interface Vehicle {
   id: string
@@ -129,6 +162,9 @@ export default function RegenerateQuotePage() {
   const [newQuoteRequestId, setNewQuoteRequestId] = useState("")
   const [isLoadingQuote, setIsLoadingQuote] = useState(true)
   const [originalQuote, setOriginalQuote] = useState<any>(null)
+  
+  // VIN Lookup state
+  const [vinLookupLoading, setVinLookupLoading] = useState<Record<string, boolean>>({})
 
   const steps = [
     { number: 1, title: "Route Details", icon: MapPin },
@@ -353,6 +389,101 @@ export default function RegenerateQuotePage() {
       ...standardFormData,
       vehicles: updatedVehicles,
     })
+  }
+
+  const handleVinLookup = async (index: number) => {
+    const vehicle = standardFormData.vehicles[index]
+    if (!vehicle.vin || vehicle.vin.length !== 17) return
+
+    const vehicleId = vehicle.id
+    setVinLookupLoading(prev => ({ ...prev, [vehicleId]: true }))
+
+    // Clear any previous VIN-related errors
+    setErrors(prev => {
+      const newErrors = { ...prev }
+      delete newErrors[`vehicle_${index}_vin`]
+      delete newErrors[`vehicle_${index}_year`]
+      delete newErrors[`vehicle_${index}_make`]
+      delete newErrors[`vehicle_${index}_model`]
+      delete newErrors[`vin_lookup_${index}`]
+      return newErrors
+    })
+
+    try {
+      const response = await fetch('/api/vin-lookup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ vin: vehicle.vin }),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        // Convert make to proper case to match dropdown options
+        const makeFromApi = data.vehicle.make
+        const properCaseMake = carMakes.find(make => 
+          make.toLowerCase() === makeFromApi.toLowerCase()
+        )
+        
+        const finalMake = properCaseMake || makeFromApi
+        
+        // Update all vehicle properties in a single state update to prevent race conditions
+        setStandardFormData((prev) => {
+          const updatedVehicles = [...prev.vehicles]
+          updatedVehicles[index] = {
+            ...updatedVehicles[index],
+            year: data.vehicle.year,
+            make: finalMake,
+            model: data.vehicle.model
+          }
+          
+          return { ...prev, vehicles: updatedVehicles }
+        })
+
+        // Clear any previous VIN-related errors
+        setErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors[`vehicle_${index}_vin`]
+          delete newErrors[`vehicle_${index}_year`]
+          delete newErrors[`vehicle_${index}_make`]
+          delete newErrors[`vehicle_${index}_model`]
+          delete newErrors[`vin_lookup_${index}`]
+          return newErrors
+        })
+
+        // Show make warning if not found in dropdown
+        if (!properCaseMake) {
+          setErrors(prev => ({
+            ...prev,
+            [`vin_lookup_${index}`]: `Warning: Make "${makeFromApi}" not found in dropdown options`
+          }))
+        }
+
+        // Show additional warnings if any (will override make warning if both exist)
+        if (data.warnings && data.warnings.length > 0) {
+          setErrors(prev => ({
+            ...prev,
+            [`vin_lookup_${index}`]: `Warning: ${data.warnings[0]}`
+          }))
+        }
+      } else {
+        // Handle error response
+        setErrors(prev => ({
+          ...prev,
+          [`vin_lookup_${index}`]: data.error || 'VIN lookup failed'
+        }))
+      }
+    } catch (error) {
+      console.error('VIN lookup error:', error)
+      setErrors(prev => ({
+        ...prev,
+        [`vin_lookup_${index}`]: 'Network error. Please check your connection and try again.'
+      }))
+    } finally {
+      setVinLookupLoading(prev => ({ ...prev, [vehicleId]: false }))
+    }
   }
 
   const handleStandardSubmit = async () => {
@@ -804,27 +935,67 @@ export default function RegenerateQuotePage() {
                     <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
                       <div>
                         <Label className="text-xs md:text-sm font-medium text-gray-700">VIN Number *</Label>
-                        <Input
-                          placeholder="17-character VIN"
-                          value={vehicle.vin}
-                          onChange={(e) => updateVehicle(index, "vin", e.target.value)}
-                          className={`mt-1 text-sm ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
-                          maxLength={17}
-                        />
+                        <div className="flex gap-2 mt-1">
+                          <Input
+                            placeholder="17-character VIN"
+                            value={vehicle.vin}
+                            onChange={(e) => updateVehicle(index, "vin", e.target.value.toUpperCase())}
+                            className={`flex-1 text-sm ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
+                            maxLength={17}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handleVinLookup(index)}
+                            disabled={!vehicle.vin || vehicle.vin.length !== 17 || vinLookupLoading[vehicle.id]}
+                            className="px-2 md:px-4 text-xs md:text-sm"
+                          >
+                            {vinLookupLoading[vehicle.id] ? (
+                              <>
+                                <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-b-2 border-gray-600 mr-1 md:mr-2"></div>
+                                <span className="hidden sm:inline">Looking up...</span>
+                                <span className="sm:hidden">...</span>
+                              </>
+                            ) : (
+                              'Lookup'
+                            )}
+                          </Button>
+                        </div>
                         {errors[`vehicle_${index}_vin`] && (
                           <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_vin`]}</p>
                         )}
+                        {errors[`vin_lookup_${index}`] && (
+                          <p className={`text-xs mt-1 ${errors[`vin_lookup_${index}`].startsWith('Warning:') ? 'text-amber-600' : 'text-red-500'}`}>
+                            {errors[`vin_lookup_${index}`]}
+                          </p>
+                        )}
+                        <p className="text-xs text-gray-500 mt-1">
+                          <Info className="h-3 w-3 inline mr-1" />
+                          <span className="hidden sm:inline">Enter VIN and click Lookup to auto-fill vehicle details</span>
+                          <span className="sm:hidden">Enter VIN and click Lookup</span>
+                        </p>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
                         <div>
                           <Label className="text-xs md:text-sm font-medium text-gray-700">Year *</Label>
-                          <Input
-                            placeholder="Year"
+                          <Select
                             value={vehicle.year}
-                            onChange={(e) => updateVehicle(index, "year", e.target.value)}
-                            className={`mt-1 text-sm ${errors[`vehicle_${index}_year`] ? "border-red-500" : ""}`}
-                          />
+                            onValueChange={(value) => updateVehicle(index, "year", value)}
+                          >
+                            <SelectTrigger
+                              className={`mt-1 text-sm ${errors[`vehicle_${index}_year`] ? "border-red-500" : ""}`}
+                            >
+                              <SelectValue placeholder="Select year" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {years.map((year) => (
+                                <SelectItem key={year} value={year}>
+                                  {year}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                           {errors[`vehicle_${index}_year`] && (
                             <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_year`]}</p>
                           )}
@@ -832,12 +1003,23 @@ export default function RegenerateQuotePage() {
 
                         <div>
                           <Label className="text-xs md:text-sm font-medium text-gray-700">Make *</Label>
-                          <Input
-                            placeholder="Make"
+                          <Select
                             value={vehicle.make}
-                            onChange={(e) => updateVehicle(index, "make", e.target.value)}
-                            className={`mt-1 text-sm ${errors[`vehicle_${index}_make`] ? "border-red-500" : ""}`}
-                          />
+                            onValueChange={(value) => updateVehicle(index, "make", value)}
+                          >
+                            <SelectTrigger
+                              className={`mt-1 text-sm ${errors[`vehicle_${index}_make`] ? "border-red-500" : ""}`}
+                            >
+                              <SelectValue placeholder="Select make" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {carMakes.map((make) => (
+                                <SelectItem key={make} value={make}>
+                                  {make}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                           {errors[`vehicle_${index}_make`] && (
                             <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_make`]}</p>
                           )}
