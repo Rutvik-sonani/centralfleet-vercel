@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
               customerAmount: carrierAmount * 1.15,
               margin: carrierAmount * 0.15,
               marginPercentage: 15.00,
-              transitDays: 3 + i,
+              transitDays: (3 + i).toString(),
               responseMessage: `Test response ${i + 1}`,
               status: 'RECEIVED',
               receivedAt: new Date(),
@@ -188,7 +188,7 @@ export async function POST(request: NextRequest) {
               customerAmount: carrierAmount * 1.15,
               margin: carrierAmount * 0.15,
               marginPercentage: 15.00,
-              transitDays: 3 + i,
+              transitDays: (3 + i).toString(),
               responseMessage: `Test response ${i + 1} - Updated`,
               receivedAt: new Date()
             }

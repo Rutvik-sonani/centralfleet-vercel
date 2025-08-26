@@ -408,7 +408,7 @@ export async function POST(request: NextRequest) {
         marginPercentage: parseFloat(calculatedMarginPercentage.toFixed(2)),
         estimatedPickupDate: estimatedPickupDate ? new Date(estimatedPickupDate) : null,
         estimatedDeliveryDate: estimatedDeliveryDate ? new Date(estimatedDeliveryDate) : null,
-        transitDays: transitDays || null,
+        transitDays: transitDays ? transitDays.toString() : null,
         transportType: transportType?.toUpperCase() || null,
         paymentTerms,
         validUntil: validUntil ? new Date(validUntil) : null,

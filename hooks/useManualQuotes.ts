@@ -8,7 +8,7 @@ export interface ManualQuoteData {
   customerAmount: number
   estimatedPickupDate?: string
   estimatedDeliveryDate?: string
-  transitDays?: number
+  transitDays?: string
   transportType?: string
   paymentTerms?: string
   validUntil?: string

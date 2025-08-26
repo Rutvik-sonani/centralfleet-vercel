@@ -100,7 +100,7 @@ export interface CarrierQuoteDetailed {
   service: {
     estimatedPickupDate?: string
     estimatedDeliveryDate?: string
-    transitDays?: number
+    transitDays?: string
     transportType?: string
     expeditedService: boolean
     trackingIncluded: boolean
@@ -192,7 +192,7 @@ export interface CarrierQuoteSummary {
   marginPercentage: number
   estimatedPickupDate?: string
   estimatedDeliveryDate?: string
-  transitDays?: number
+  transitDays?: string
   transportType?: string
   paymentTerms?: string
   validUntil?: string
@@ -245,7 +245,7 @@ export interface CreateManualQuoteData {
   marginPercentage?: number
   estimatedPickupDate?: string
   estimatedDeliveryDate?: string
-  transitDays?: number
+  transitDays?: string
   transportType?: string
   paymentTerms?: string
   validUntil?: string

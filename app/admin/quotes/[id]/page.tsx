@@ -5474,10 +5474,8 @@ export default function AdminQuoteDetailsPage() {
                     }
 
                     try {
-                      // Extract transit days from transit time string
-                      const transitDays = manualQuoteForm.transitTime 
-                        ? parseInt(manualQuoteForm.transitTime.split('-')[0]) || 5 
-                        : 5;
+                      // Extract transit days from transit time string - keep as string for API
+                      const transitDays = manualQuoteForm.transitTime || '5';
 
                       // Create manual quote via API
                       await manualQuotesHook.createManualQuote({
