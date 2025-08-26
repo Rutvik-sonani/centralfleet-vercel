@@ -5443,7 +5443,7 @@ export default function AdminQuoteDetailsPage() {
                 <Button 
                   type="button"
                   className="bg-blue-600 hover:bg-blue-700 px-6"
-                  disabled={!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount || parseFloat(manualQuoteForm.quoteAmount) <= 0}
+                  disabled={!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount || parseFloat(manualQuoteForm.quoteAmount) <= 0 || manualQuotesHook.loading}
                   onClick={async () => {
                     // Validate required fields
                     if (!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount) {
@@ -5524,7 +5524,14 @@ export default function AdminQuoteDetailsPage() {
                     }
                   }}
                 >
-                  Add Manual Quote
+                  {manualQuotesHook.loading ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Adding...
+                    </>
+                  ) : (
+                    "Add Manual Quote"
+                  )}
                 </Button>
               </div>
             </div>
