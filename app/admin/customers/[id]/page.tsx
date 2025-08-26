@@ -1011,41 +1011,6 @@ export default function CustomerDetailPage() {
                 </div>
               </CardContent>
             </Card>
-
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={handleAddContact}
-                    className="flex items-center space-x-2 bg-transparent"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    <span>Add New Contact</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleEmailCustomer}
-                    className="flex items-center space-x-2 bg-transparent"
-                  >
-                    <Mail className="h-4 w-4" />
-                    <span>Email Customer</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleViewAllOrders}
-                    className="flex items-center space-x-2 bg-transparent"
-                  >
-                    <History className="h-4 w-4" />
-                    <span>View Order History</span>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
           </TabsContent>
 
           <TabsContent value="current-activity" className="space-y-4">

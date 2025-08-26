@@ -166,6 +166,7 @@ export interface CreateCarrierData {
 
 export interface UpdateCarrierData extends Partial<CreateCarrierData> {
   id: string
+  address?: string // Combined address field from frontend
 }
 
 // Get all carriers with filters
@@ -278,7 +279,7 @@ export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise
           lastQuoteDate: lastQuoteDate
         }
         
-        return transformCarrierToFrontend(carrierWithDynamicData)
+        return transformCarrierToFrontend(carrierWithDynamicData, [])
       })
     )
     
@@ -299,8 +300,21 @@ export async function getCarrierById(carrierId: string): Promise<Carrier | null>
     if (!carrier) {
       return null
     }
+
+    // Load actual contacts from carrier_contacts table
+    const contacts = await prisma.carrierContact.findMany({
+      where: {
+        carrierId: carrierId,
+        status: 'ACTIVE'
+      },
+      orderBy: [
+        { isPrimary: 'desc' }, // Primary contacts first
+        { type: 'asc' },
+        { name: 'asc' }
+      ]
+    })
     
-    return transformCarrierToFrontend(carrier)
+    return transformCarrierToFrontend(carrier, contacts)
   } catch (error) {
     console.error('Error getting carrier by ID:', error)
     return null
@@ -378,7 +392,7 @@ export async function createCarrier(data: CreateCarrierData): Promise<Carrier | 
       data: carrierData
     })
     
-    return transformCarrierToFrontend(newCarrier)
+    return transformCarrierToFrontend(newCarrier, [])
   } catch (error) {
     console.error('Error creating carrier:', error)
     console.error('Error details:', {
@@ -414,6 +428,24 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
     if (data.province !== undefined) updateData.province = data.province
     if (data.postal_code !== undefined) updateData.postalCode = data.postal_code
     if (data.country !== undefined) updateData.country = data.country
+    
+    // Handle combined address field (from frontend)
+    if (data.address !== undefined) {
+      // Try to parse the address format: "123 Main St, Toronto, ON M5V 3A8"
+      const addressParts = data.address.split(',')
+      if (addressParts.length >= 3) {
+        updateData.streetAddress = addressParts[0].trim()
+        updateData.city = addressParts[1].trim()
+        const lastPart = addressParts[2].trim().split(' ')
+        if (lastPart.length >= 2) {
+          updateData.province = lastPart[0].trim()
+          updateData.postalCode = lastPart.slice(1).join(' ').trim()
+        }
+      } else {
+        // If parsing fails, store as street address
+        updateData.streetAddress = data.address
+      }
+    }
     if (data.equipment_types !== undefined) updateData.equipmentTypes = data.equipment_types
     if (data.coverage_areas !== undefined) updateData.coverageAreas = data.coverage_areas
     if (data.capacity !== undefined) updateData.capacity = data.capacity
@@ -436,7 +468,7 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
       data: updateData
     })
     
-    return transformCarrierToFrontend(updatedCarrier)
+    return transformCarrierToFrontend(updatedCarrier, [])
   } catch (error) {
     console.error('Error updating carrier:', error)
     return null
@@ -654,7 +686,7 @@ async function getCarrierLastQuoteDate(carrierId: string): Promise<Date | null> 
 }
 
 // Helper function to transform database carrier to frontend format
-function transformCarrierToFrontend(carrier: any): Carrier {
+function transformCarrierToFrontend(carrier: any, contacts: any[] = []): Carrier {
   return {
     id: carrier.id,
     name: carrier.name,
@@ -677,9 +709,17 @@ function transformCarrierToFrontend(carrier: any): Carrier {
       country: carrier.country
     },
     
-    // For now, just include primary contact in contacts array
-    // This can be expanded to support multiple contacts in the future
-    contacts: [{
+    // Use actual contacts from carrier_contacts table, or fallback to carrier data
+    contacts: contacts.length > 0 ? contacts.map(contact => ({
+      id: contact.id,
+      name: contact.name,
+      title: contact.title,
+      email: contact.email,
+      phone: contact.phone || '',
+      mobile: contact.mobile || contact.phone || '',
+      type: contact.isPrimary ? 'primary' : 'secondary',
+      notes: contact.notes || ''
+    })) : [{
       id: '1',
       name: carrier.contactName,
       title: carrier.contactTitle || 'Primary Contact',

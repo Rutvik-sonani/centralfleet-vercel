@@ -488,7 +488,7 @@ model CarrierQuote {
   marginPercentage      Decimal             @map("margin_percentage") @db.Decimal(5, 2)
   estimatedPickupDate   DateTime?           @map("estimated_pickup_date")
   estimatedDeliveryDate DateTime?           @map("estimated_delivery_date")
-  transitDays           Int?                @map("transit_days")
+  transitDays           String?             @map("transit_days")
   transportType         TransportType?      @map("transport_type")
   paymentTerms          String?             @map("payment_terms") @db.VarChar(100)
   validUntil            DateTime?           @map("valid_until")

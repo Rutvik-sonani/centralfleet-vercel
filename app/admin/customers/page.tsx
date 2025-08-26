@@ -166,10 +166,6 @@ export default function AdminCustomersPage() {
               <RefreshCw className="h-4 w-4 mr-2" />
               Refresh
             </Button>
-            <Button variant="outline">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
             <Button onClick={() => router.push('/admin/customers/new')}>
               <UserPlus className="h-4 w-4 mr-2" />
               Add Customer

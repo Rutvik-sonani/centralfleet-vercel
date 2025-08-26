@@ -11,6 +11,8 @@ import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Phone,
   Mail,
@@ -131,6 +133,13 @@ export default function CarrierDetailPage() {
   // Form states
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
   const [companyForm, setCompanyForm] = useState<any>({})
+  const [newContactForm, setNewContactForm] = useState({
+    name: '',
+    email: '',
+    role: 'Primary Contact',
+    phone: '',
+    isPrimary: false
+  })
   const [coverageForm, setCoverageForm] = useState<any>({})
   const [statusForm, setStatusForm] = useState<any>({})
   const [newEquipment, setNewEquipment] = useState("")
@@ -160,7 +169,61 @@ export default function CarrierDetailPage() {
   }
 
   const handleAddContact = () => {
+    setNewContactForm({
+      name: '',
+      email: '',
+      role: 'Primary Contact',
+      phone: '',
+      isPrimary: false
+    })
     setAddContactModalOpen(true)
+  }
+
+  const handleSaveNewContact = async () => {
+    if (!newContactForm.name || !newContactForm.email) {
+      alert('Name and email are required')
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/carriers/${carrierId}/contacts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: newContactForm.name,
+          email: newContactForm.email,
+          role: newContactForm.role,
+          phone: newContactForm.phone,
+          isPrimary: newContactForm.isPrimary
+        }),
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        // Reload carrier data to ensure all contacts have correct primary status
+        // since backend handles primary contact logic automatically
+        const carrierResponse = await CarrierAPI.getCarrierAdmin(carrierId)
+        if (carrierResponse.success && carrier) {
+          setCarrier({ ...carrier, contacts: carrierResponse.carrier.contacts })
+        }
+        setAddContactModalOpen(false)
+        setNewContactForm({
+          name: '',
+          email: '',
+          role: 'Primary Contact',
+          phone: '',
+          isPrimary: false
+        })
+      } else {
+        const error = await response.json()
+        alert(`Failed to add contact: ${error.error || 'Unknown error'}`)
+      }
+    } catch (error) {
+      console.error('Error adding contact:', error)
+      alert('Error adding contact')
+    }
   }
 
   const handleMessageContact = (contact: any) => {
@@ -179,13 +242,45 @@ export default function CarrierDetailPage() {
     setContactForm({} as Contact)
   }
 
-  const saveContact = () => {
-    if (carrier) {
-      const updatedContacts = carrier.contacts.map((c) => (c.id === contactForm.id ? contactForm : c))
-      setCarrier({ ...carrier, contacts: updatedContacts })
+  const saveContact = async () => {
+    if (!contactForm.name || !contactForm.email) {
+      alert('Name and email are required')
+      return
     }
-    setEditingContact(null)
-    setContactForm({} as Contact)
+
+    try {
+      const response = await fetch(`/api/admin/carriers/${carrierId}/contacts/${contactForm.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: contactForm.name,
+          role: contactForm.role,
+          email: contactForm.email,
+          phone: contactForm.phone,
+          isPrimary: contactForm.isPrimary
+        }),
+      })
+
+      if (response.ok) {
+        const result = await response.json()
+        // Reload carrier data to ensure all contacts have correct primary status
+        // since backend handles primary contact logic automatically
+        const carrierResponse = await CarrierAPI.getCarrierAdmin(carrierId)
+        if (carrierResponse.success && carrier) {
+          setCarrier({ ...carrier, contacts: carrierResponse.carrier.contacts })
+        }
+        setEditingContact(null)
+        setContactForm({} as Contact)
+      } else {
+        const error = await response.json()
+        alert(`Error updating contact: ${error.error || 'Unknown error'}`)
+      }
+    } catch (error) {
+      console.error('Error updating contact:', error)
+      alert('Error updating contact. Please try again.')
+    }
   }
 
   // Company editing functions
@@ -197,6 +292,7 @@ export default function CarrierDetailPage() {
       businessType: carrier?.businessType,
       insuranceExpiry: carrier?.insuranceExpiry,
       ratePerMile: carrier?.ratePerMile,
+      address: carrier?.address,
     })
   }
 
@@ -218,13 +314,22 @@ export default function CarrierDetailPage() {
             mc_number: companyForm.mcNumber,
             business_type: companyForm.businessType,
             insurance_expiry: companyForm.insuranceExpiry,
-            rate_per_mile: companyForm.ratePerMile
+            rate_per_mile: companyForm.ratePerMile,
+            address: companyForm.address
           }),
         })
 
         if (response.ok) {
           const result = await response.json()
-          setCarrier({ ...carrier, ...companyForm })
+          setCarrier({ 
+            ...carrier, 
+            dotNumber: companyForm.dotNumber,
+            mcNumber: companyForm.mcNumber,
+            businessType: companyForm.businessType,
+            insuranceExpiry: companyForm.insuranceExpiry,
+            ratePerMile: companyForm.ratePerMile,
+            address: companyForm.address
+          })
           setEditingCompany(false)
           setCompanyForm({})
         } else {
@@ -526,7 +631,15 @@ export default function CarrierDetailPage() {
             joinedDate: apiCarrier.joinedDate || apiCarrier.joined_date || apiCarrier.created_at || "2022-03-15",
             activeLoads: calculatedMetrics.activeLoads,
             availableCapacity: Math.max((apiCarrier.available_capacity || 12) - calculatedMetrics.activeLoads, 0),
-            contacts: apiCarrier.contacts || [
+            contacts: apiCarrier.contacts.map((contact: any) => ({
+              id: contact.id,
+              name: contact.name,
+              role: contact.role,
+              title: contact.title,
+              phone: contact.phone,
+              email: contact.email,
+              isPrimary: contact.type === 'primary' ? true : false,
+            })) || [
               {
                 id: "1",
                 name: apiCarrier.contactName || apiCarrier.contact_name || "Primary Contact",
@@ -960,7 +1073,7 @@ export default function CarrierDetailPage() {
                                 />
                                 <div className="mt-2">
                                   <Select
-                                    value={contactForm.role}
+                                    value={contactForm.title}
                                     onValueChange={(value) => setContactForm({ ...contactForm, role: value })}
                                   >
                                     <SelectTrigger className="w-40">
@@ -1003,6 +1116,16 @@ export default function CarrierDetailPage() {
                                 onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
                               />
                             </div>
+                            <div className="flex items-center space-x-2">
+                              <Checkbox
+                                id="isPrimaryEdit"
+                                checked={contactForm.isPrimary || false}
+                                onCheckedChange={(checked) => setContactForm({ ...contactForm, isPrimary: checked as boolean })}
+                              />
+                              <Label htmlFor="isPrimaryEdit" className="text-sm font-normal">
+                                Set as Primary Contact
+                              </Label>
+                            </div>
                           </div>
                         </div>
                       ) : (
@@ -1012,12 +1135,17 @@ export default function CarrierDetailPage() {
                             <div className="flex items-center space-x-3">
                               <User className="h-4 w-4 text-gray-500" />
                               <div>
-                                <p className="font-medium text-gray-900">{contact.name}</p>
+                                <p className="font-medium text-gray-900">
+                                  {contact.name}
+                                  {contact.isPrimary && (
+                                    <span className="ml-2 text-xs text-blue-600 font-medium">• PRIMARY</span>
+                                  )}
+                                </p>
                                 <Badge
                                   variant={contact.isPrimary ? "secondary" : "outline"}
                                   className="text-xs mt-1 px-2 py-0.5"
                                 >
-                                  {contact.role}
+                                  {contact.title} {contact.isPrimary}
                                 </Badge>
                               </div>
                             </div>
@@ -1138,6 +1266,15 @@ export default function CarrierDetailPage() {
                           step="0.01"
                           value={companyForm.ratePerMile}
                           onChange={(e) => setCompanyForm({ ...companyForm, ratePerMile: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="address">Company Address</Label>
+                        <Input
+                          id="address"
+                          value={companyForm.address}
+                          placeholder="123 Main St, City, Province/State, Postal Code"
+                          onChange={(e) => setCompanyForm({ ...companyForm, address: e.target.value })}
                         />
                       </div>
                     </>
@@ -1564,6 +1701,81 @@ export default function CarrierDetailPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Add Contact Modal */}
+      <Dialog open={addContactModalOpen} onOpenChange={setAddContactModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add New Contact</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <Label htmlFor="contactName">Name *</Label>
+              <Input
+                id="contactName"
+                value={newContactForm.name}
+                onChange={(e) => setNewContactForm({ ...newContactForm, name: e.target.value })}
+                placeholder="John Smith"
+              />
+            </div>
+            <div>
+              <Label htmlFor="contactEmail">Email *</Label>
+              <Input
+                id="contactEmail"
+                type="email"
+                value={newContactForm.email}
+                onChange={(e) => setNewContactForm({ ...newContactForm, email: e.target.value })}
+                placeholder="john@carrier.com"
+              />
+            </div>
+            <div>
+              <Label htmlFor="contactRole">Role</Label>
+              <Select
+                value={newContactForm.role}
+                onValueChange={(value) => setNewContactForm({ ...newContactForm, role: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Primary Contact">Primary Contact</SelectItem>
+                  <SelectItem value="Dispatch">Dispatch</SelectItem>
+                  <SelectItem value="Accounting">Accounting</SelectItem>
+                  <SelectItem value="Operations">Operations</SelectItem>
+                  <SelectItem value="Sales">Sales</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="contactPhone">Phone</Label>
+              <Input
+                id="contactPhone"
+                value={newContactForm.phone}
+                onChange={(e) => setNewContactForm({ ...newContactForm, phone: e.target.value })}
+                placeholder="(555) 123-4567"
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="isPrimary"
+                checked={newContactForm.isPrimary}
+                onCheckedChange={(checked) => setNewContactForm({ ...newContactForm, isPrimary: checked as boolean })}
+              />
+              <Label htmlFor="isPrimary" className="text-sm font-normal">
+                Primary Contact
+              </Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddContactModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleSaveNewContact}>
+              Add Contact
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
     </DashboardLayout>
   )

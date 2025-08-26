@@ -163,6 +163,20 @@ export async function addCarrierContact(data: CreateContactData): Promise<Carrie
       }
     })
     
+    // 5. If this is a primary contact, update the main carrier table with contact info
+    if (contact.isPrimary) {
+      await prisma.carrier.update({
+        where: { id: data.carrierId },
+        data: {
+          contactName: contact.name,
+          contactTitle: contact.title,
+          contactEmail: contact.email,
+          contactPhone: contact.phone || contact.mobile || 'N/A',
+          contactMobile: contact.mobile || contact.phone || null
+        }
+      })
+    }
+    
     return {
       id: contact.id,
       carrierId: contact.carrierId,
@@ -253,6 +267,20 @@ export async function updateCarrierContact(
       data: updateData
     })
     
+    // 6. If this contact is now primary, update the main carrier table with contact info
+    if (contact.isPrimary) {
+      await prisma.carrier.update({
+        where: { id: carrierId },
+        data: {
+          contactName: contact.name,
+          contactTitle: contact.title,
+          contactEmail: contact.email,
+          contactPhone: contact.phone || contact.mobile || 'N/A',
+          contactMobile: contact.mobile || contact.phone || null
+        }
+      })
+    }
+    
     return {
       id: contact.id,
       carrierId: contact.carrierId,
@@ -311,14 +339,50 @@ export async function deleteCarrierContact(carrierId: string, contactId: string)
         })
         
         if (nextContact) {
-          await prisma.carrierContact.update({
+          const updatedContact = await prisma.carrierContact.update({
             where: { id: nextContact.id },
             data: {
               isPrimary: true,
               type: 'PRIMARY'
             }
           })
+          
+          // Update main carrier table with new primary contact info
+          await prisma.carrier.update({
+            where: { id: carrierId },
+            data: {
+              contactName: updatedContact.name,
+              contactTitle: updatedContact.title,
+              contactEmail: updatedContact.email,
+              contactPhone: updatedContact.phone || updatedContact.mobile || 'N/A',
+              contactMobile: updatedContact.mobile || updatedContact.phone || null
+            }
+          })
+        } else {
+          // No other contacts, clear main carrier contact info
+          await prisma.carrier.update({
+            where: { id: carrierId },
+            data: {
+              contactName: 'N/A',
+              contactTitle: null,
+              contactEmail: 'noreply@centralfleet.com',
+              contactPhone: 'N/A',
+              contactMobile: null
+            }
+          })
         }
+      } else {
+        // No other contacts exist, clear main carrier contact info
+        await prisma.carrier.update({
+          where: { id: carrierId },
+          data: {
+            contactName: 'N/A',
+            contactTitle: null,
+            contactEmail: 'noreply@centralfleet.com',
+            contactPhone: 'N/A',
+            contactMobile: null
+          }
+        })
       }
     }
     
