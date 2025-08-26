@@ -918,14 +918,23 @@ export default function QuotesPage() {
                                       <p className="text-xs font-medium text-gray-900 whitespace-nowrap">
                                         ${quote.pricing.totalPrice.toLocaleString()}
                                       </p>
-                                      {quote.expiresIn && quote.status === "quote_sent" && (
-                                        <p className={`text-xs whitespace-nowrap ${
-                                          quote.isExpired ? 'text-red-600' : 
-                                          quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                        }`}>
-                                          {quote.expiresIn}
-                                        </p>
-                                      )}
+                                      {(() => {
+                                        // Don't show expiration for final statuses (accepted, rejected, etc.)
+                                        const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
+                                        const isFinalStatus = finalStatuses.includes(quote.status);
+                                        
+                                        if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
+                                          return (
+                                            <p className={`text-xs whitespace-nowrap ${
+                                              quote.isExpired ? 'text-red-600' : 
+                                              quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
+                                            }`}>
+                                              {quote.isExpired ? 'Expired' : `${quote.expiresIn} left`}
+                                            </p>
+                                          )
+                                        }
+                                        return null;
+                                      })()}
                                     </>
                                   ) : (
                                     <span className="text-gray-400 italic text-xs">Pending</span>
@@ -998,35 +1007,53 @@ export default function QuotesPage() {
                             )}
                           </div>
 
-                          {/* Price and Vehicle Count */}
-                          <div className="flex justify-between items-center">
+                          {/* Price and Days Active */}
+                          <div className="flex justify-between items-center mb-2">
                             <div>
                               <p className="text-xs text-gray-500">Amount</p>
                               <p className="text-sm font-medium text-gray-900">
-                                {quote.pricing ? (
-                                  <>
-                                    ${quote.pricing.totalPrice.toLocaleString()}
-                                    {quote.expiresIn && quote.status === "quote_sent" && (
-                                      <span className={`block text-xs ${
-                                        quote.isExpired ? 'text-red-600' : 
-                                        quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                      }`}>
-                                        {quote.expiresIn}
-                                      </span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <span className="text-gray-400 italic">Pending</span>
-                                )}
+                                {quote.pricing ? `$${quote.pricing.totalPrice.toLocaleString()}` : <span className="text-gray-400 italic">Pending</span>}
                               </p>
                             </div>
                             <div className="text-right">
-                              <p className="text-xs text-gray-500">Vehicles</p>
-                              <div className="flex items-center text-sm text-gray-900">
-                                <Car className="h-4 w-4 mr-1 text-gray-400" />
-                                {quote.vehicles.length}
-                              </div>
+                              <p className="text-xs text-gray-500">Days Active</p>
+                              <p className="text-sm font-medium">
+                                {(() => {
+                                  // Don't show expiration for final statuses (accepted, rejected, etc.)
+                                  const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
+                                  const isFinalStatus = finalStatuses.includes(quote.status);
+                                  
+                                  if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
+                                    if (quote.isExpired) {
+                                      return (
+                                        <span className="text-red-600">
+                                          Expired
+                                        </span>
+                                      )
+                                    } else if (quote.isUrgent) {
+                                      return (
+                                        <span className="text-orange-600">
+                                          {quote.expiresIn} left
+                                        </span>
+                                      )
+                                    } else {
+                                      return (
+                                        <span className="text-gray-700">
+                                          {quote.expiresIn} left
+                                        </span>
+                                      )
+                                    }
+                                  }
+                                  return "—"
+                                })()}
+                              </p>
                             </div>
+                          </div>
+
+                          {/* Vehicle Count */}
+                          <div className="flex items-center text-sm text-gray-700 mb-2">
+                            <Car className="h-4 w-4 mr-1 text-gray-400" />
+                            {quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}
                           </div>
 
                           {/* Date and Action */}
@@ -1104,6 +1131,9 @@ export default function QuotesPage() {
                     <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Amount
                     </th>
+                    <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Days Active
+                    </th>
                     <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
                   </tr>
                 </thead>
@@ -1142,6 +1172,11 @@ export default function QuotesPage() {
                         <td className="py-3 px-6">
                           <div className="animate-pulse">
                             <div className="h-4 bg-gray-200 rounded w-16"></div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-6">
+                          <div className="animate-pulse">
+                            <div className="h-4 bg-gray-200 rounded w-20"></div>
                           </div>
                         </td>
                         <td className="py-3 px-6">
@@ -1250,33 +1285,52 @@ export default function QuotesPage() {
                         >
                           <div className="text-sm text-gray-900 leading-tight">
                             {quote.pricing ? (
-                              <>
-                                <p className="text-sm font-medium text-gray-900 leading-tight">
-                                  ${quote.pricing.totalPrice.toLocaleString()}
-                                </p>
-                                {(() => {
-                                  // Don't show expiration for final statuses (accepted, rejected, etc.)
-                                  const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
-                                  const isFinalStatus = finalStatuses.includes(quote.status);
-                                  
-                                  if (quote.expiresIn && quote.pricing.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
-                                    return (
-                                      <p className={`text-xs leading-tight flex items-center ${
-                                        quote.isExpired ? 'text-red-600' : 
-                                        quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                      }`}>
-                                        <Clock className="h-3 w-3 mr-1" />
-                                        {quote.expiresIn}
-                                        {quote.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
-                                      </p>
-                                    );
-                                  }
-                                  return null;
-                                })()}
-                              </>
+                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                                ${quote.pricing.totalPrice.toLocaleString()}
+                              </p>
                             ) : (
                               <span className="text-gray-400 italic">Pending</span>
                             )}
+                          </div>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-6">
+                        <Link
+                          href={`/quotes/${quote.id}`}
+                          rel="noopener noreferrer"
+                          className="block"
+                        >
+                          <div className="text-sm text-gray-900 leading-tight">
+                            {(() => {
+                              // Don't show expiration for final statuses (accepted, rejected, etc.)
+                              const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
+                              const isFinalStatus = finalStatuses.includes(quote.status);
+                              
+                              if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
+                                if (quote.isExpired) {
+                                  return (
+                                    <span className="text-sm font-medium text-red-600">
+                                      Expired
+                                    </span>
+                                  )
+                                } else if (quote.isUrgent) {
+                                  return (
+                                    <span className="text-sm font-medium text-orange-600">
+                                      {quote.expiresIn} left
+                                    </span>
+                                  )
+                                } else {
+                                  return (
+                                    <span className="text-sm font-medium text-gray-700">
+                                      {quote.expiresIn} left
+                                    </span>
+                                  )
+                                }
+                              }
+                              return (
+                                <span className="text-gray-400 italic">—</span>
+                              )
+                            })()}
                           </div>
                         </Link>
                       </td>
@@ -1296,7 +1350,7 @@ export default function QuotesPage() {
                   ))}
                   {!loading && quotes.length === 0 && quotes.length > 0 && (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-500">
+                      <td colSpan={8} className="py-12 text-center text-gray-500">
                         No quotes match your current filters
                       </td>
                     </tr>
@@ -1376,37 +1430,53 @@ export default function QuotesPage() {
                             </div>
                           </div>
 
-                          {/* Pricing info */}
+                          {/* Pricing and Days Active info */}
                           <div className="flex justify-between items-center mb-3">
                             <div>
                               <p className="text-xs text-gray-500">Amount</p>
                               <p className="text-sm font-medium">
                                 {quote.pricing ? `$${quote.pricing.totalPrice.toLocaleString()}` : "Pending"}
                               </p>
-                              {(() => {
-                                // Don't show expiration for final statuses (accepted, rejected, etc.)
-                                const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
-                                const isFinalStatus = finalStatuses.includes(quote.status);
-                                
-                                if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
-                                  return (
-                                    <p className={`text-xs flex items-center ${
-                                      quote.isExpired ? 'text-red-600' : 
-                                      quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                    }`}>
-                                      <Clock className="h-3 w-3 mr-1" />
-                                      {quote.expiresIn}
-                                      {quote.isExpired && <AlertTriangle className="h-3 w-3 ml-1" />}
-                                    </p>
-                                  );
-                                }
-                                return null;
-                              })()}
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500">Vehicles</p>
-                              <p className="text-sm font-medium">{quote.vehicles.length}</p>
+                              <p className="text-xs text-gray-500">Days Active</p>
+                              <p className="text-sm font-medium">
+                                {(() => {
+                                  // Don't show expiration for final statuses (accepted, rejected, etc.)
+                                  const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
+                                  const isFinalStatus = finalStatuses.includes(quote.status);
+                                  
+                                  if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
+                                    if (quote.isExpired) {
+                                      return (
+                                        <span className="text-red-600">
+                                          Expired
+                                        </span>
+                                      )
+                                    } else if (quote.isUrgent) {
+                                      return (
+                                        <span className="text-orange-600">
+                                          {quote.expiresIn} left
+                                        </span>
+                                      )
+                                    } else {
+                                      return (
+                                        <span className="text-gray-700">
+                                          {quote.expiresIn} left
+                                        </span>
+                                      )
+                                    }
+                                  }
+                                  return "—"
+                                })()}
+                              </p>
                             </div>
+                          </div>
+
+                          {/* Vehicle count */}
+                          <div className="flex items-center mb-2">
+                            <Car className="h-4 w-4 text-gray-400 mr-2" />
+                            <p className="text-sm text-gray-700">{quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""}</p>
                           </div>
 
                           {/* Action buttons */}

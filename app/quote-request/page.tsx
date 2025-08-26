@@ -339,25 +339,33 @@ export default function QuoteRequestPage() {
           newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
         }
 
-        // Delivery validation
-        if (!standardFormData.useRegisteredAddress) {
-          if (!validateRequired(standardFormData.deliveryAddress)) {
-            newErrors.deliveryAddress = "Delivery address is required"
-          } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
-            newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
-          }
-          
-          if (!validateRequired(standardFormData.deliveryContactName)) {
-            newErrors.deliveryContactName = "Delivery contact name is required"
-          } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
-            newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
-          }
-          
-          if (!validateRequired(standardFormData.deliveryContactPhone)) {
-            newErrors.deliveryContactPhone = "Delivery contact phone is required"
-          } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
-            newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
-          }
+        // Delivery validation - always validate delivery information
+        if (!validateRequired(standardFormData.deliveryAddress)) {
+          newErrors.deliveryAddress = "Delivery address is required"
+        } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
+          newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
+        }
+        
+        if (!validateRequired(standardFormData.deliveryContactName)) {
+          newErrors.deliveryContactName = "Delivery contact name is required"
+        } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
+          newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
+        }
+        
+        if (!validateRequired(standardFormData.deliveryContactPhone)) {
+          newErrors.deliveryContactPhone = "Delivery contact phone is required"
+        } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
+          newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
+        }
+
+        // Optional: Validate pickup instructions length if provided
+        if (standardFormData.pickupInstructions && standardFormData.pickupInstructions.trim().length > 500) {
+          newErrors.pickupInstructions = "Pickup instructions must be less than 500 characters"
+        }
+
+        // Optional: Validate delivery instructions length if provided
+        if (standardFormData.deliveryInstructions && standardFormData.deliveryInstructions.trim().length > 500) {
+          newErrors.deliveryInstructions = "Delivery instructions must be less than 500 characters"
         }
         break
 

@@ -352,25 +352,33 @@ export default function QuoteRequestPage() {
           newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
         }
 
-        // Delivery validation
-        if (!standardFormData.useRegisteredAddress) {
-          if (!validateRequired(standardFormData.deliveryAddress)) {
-            newErrors.deliveryAddress = "Delivery address is required"
-          } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
-            newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
-          }
-          
-          if (!validateRequired(standardFormData.deliveryContactName)) {
-            newErrors.deliveryContactName = "Delivery contact name is required"
-          } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
-            newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
-          }
-          
-          if (!validateRequired(standardFormData.deliveryContactPhone)) {
-            newErrors.deliveryContactPhone = "Delivery contact phone is required"
-          } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
-            newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
-          }
+        // Delivery validation - always validate delivery information
+        if (!validateRequired(standardFormData.deliveryAddress)) {
+          newErrors.deliveryAddress = "Delivery address is required"
+        } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
+          newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
+        }
+        
+        if (!validateRequired(standardFormData.deliveryContactName)) {
+          newErrors.deliveryContactName = "Delivery contact name is required"
+        } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
+          newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
+        }
+        
+        if (!validateRequired(standardFormData.deliveryContactPhone)) {
+          newErrors.deliveryContactPhone = "Delivery contact phone is required"
+        } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
+          newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
+        }
+
+        // Optional: Validate pickup instructions length if provided
+        if (standardFormData.pickupInstructions && standardFormData.pickupInstructions.trim().length > 500) {
+          newErrors.pickupInstructions = "Pickup instructions must be less than 500 characters"
+        }
+
+        // Optional: Validate delivery instructions length if provided
+        if (standardFormData.deliveryInstructions && standardFormData.deliveryInstructions.trim().length > 500) {
+          newErrors.deliveryInstructions = "Delivery instructions must be less than 500 characters"
         }
         break
 
@@ -1365,10 +1373,17 @@ export default function QuoteRequestPage() {
                             id="pickupInstructions"
                             placeholder="Any special instructions for pickup..."
                             value={standardFormData.pickupInstructions}
-                            onChange={(e) => updateStandardFormData("pickupInstructions", e.target.value)}
-                            className="mt-1 text-sm"
+                            onChange={(e) => handleInputChange("pickupInstructions", e.target.value)}
+                            className={`mt-1 text-sm ${errors.pickupInstructions ? "border-red-500" : ""}`}
                             rows={2}
+                            maxLength={500}
                           />
+                          {errors.pickupInstructions && (
+                            <p className="text-red-500 text-xs mt-1">{errors.pickupInstructions}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">
+                            Maximum 500 characters ({standardFormData.pickupInstructions.length}/500)
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -1477,10 +1492,17 @@ export default function QuoteRequestPage() {
                             id="deliveryInstructions"
                             placeholder="Any special instructions for delivery..."
                             value={standardFormData.deliveryInstructions}
-                            onChange={(e) => updateStandardFormData("deliveryInstructions", e.target.value)}
-                            className="mt-1 text-sm"
+                            onChange={(e) => handleInputChange("deliveryInstructions", e.target.value)}
+                            className={`mt-1 text-sm ${errors.deliveryInstructions ? "border-red-500" : ""}`}
                             rows={2}
+                            maxLength={500}
                           />
+                          {errors.deliveryInstructions && (
+                            <p className="text-red-500 text-xs mt-1">{errors.deliveryInstructions}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">
+                            Maximum 500 characters ({standardFormData.deliveryInstructions.length}/500)
+                          </p>
                         </div>
                       </div>
                     </div>

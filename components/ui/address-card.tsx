@@ -3,7 +3,7 @@
 import { Card, CardContent } from "./card"
 import { Button } from "./button"
 import { Badge } from "./badge"
-import { MapPin, Edit, Trash2, Star } from "lucide-react"
+import { MapPin, Edit, Trash2, Star, User, Phone } from "lucide-react"
 import { Address } from "./address-modal"
 
 interface AddressCardProps {
@@ -40,6 +40,36 @@ export default function AddressCard({
               <MapPin className="h-4 w-4 text-gray-500 mt-0.5 flex-shrink-0" />
               <p className="text-sm text-gray-600 leading-relaxed">{address.address}</p>
             </div>
+
+            {/* Contact Information */}
+            {(address.contactPerson || address.contactPhone) && (
+              <div className="mt-3 pt-2 border-t border-gray-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {address.contactPerson && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-center w-5 h-5 bg-blue-50 rounded-full flex-shrink-0">
+                        <User className="h-3 w-3 text-blue-600" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-gray-900 truncate">{address.contactPerson}</p>
+                        <p className="text-xs text-gray-500">Contact Person</p>
+                      </div>
+                    </div>
+                  )}
+                  {address.contactPhone && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-center w-5 h-5 bg-green-50 rounded-full flex-shrink-0">
+                        <Phone className="h-3 w-3 text-green-600" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-gray-900 truncate">{address.contactPhone}</p>
+                        <p className="text-xs text-gray-500">Phone Number</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {isEditing && (

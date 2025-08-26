@@ -66,6 +66,7 @@ export interface AdminQuote {
     total_price: number
     margin: number
     valid_until: string
+    carrier_cost?: number
   }
   status: 'requested' | 'sourcing_rates' | 'ready_for_review' | 'carrier_assigned' | 'sent' | 'accepted' | 'rejected' | 'expired'
   status_label: string
@@ -76,6 +77,16 @@ export interface AdminQuote {
   days_active: number
   created_at: string
   updated_at: string
+  // Additional fields for margin calculation
+  marginPercentage?: number
+  margin_percentage?: number
+  carrierCost?: number
+  carrier_cost?: number
+  total_price?: number
+  valid_until?: string
+  validUntil?: string
+  pickup_city?: string
+  delivery_city?: string
 }
 
 // Filter Types

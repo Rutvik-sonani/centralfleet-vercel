@@ -3051,9 +3051,9 @@ export default function AdminQuoteDetailsPage() {
                 <span className="text-gray-500 mx-2">•</span>
                 <span className="text-gray-600">
                   {quote?.route?.from} → {quote?.route?.to}
-                  {quote?.route?.distance !== 'Unknown' && (
+                  {/* {quote?.route?.distance !== 'Unknown' && (
                     <span className="text-gray-500 ml-2">({quote?.route?.distance})</span>
-                  )}
+                  )} */}
                 </span>
               </p>
 
@@ -3649,9 +3649,9 @@ export default function AdminQuoteDetailsPage() {
                         Route Information
                       </CardTitle>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs">
+                        {/* <Badge variant="outline" className="text-xs">
                           {quote?.route?.distance}
-                        </Badge>
+                        </Badge> */}
                         <Button
                           variant="outline"
                           size="sm"

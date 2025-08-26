@@ -142,6 +142,13 @@ const calculateMargin = (customerPrice?: number, carrierCost?: number): number =
   return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
 }
 
+const isOrderDispatched = (order: any): boolean => {
+  // Check if order has carrier assigned and is in dispatched status
+  const dispatchedStatuses = ['confirmed', 'awaiting_pickup', 'in_transit', 'delivered']
+  return dispatchedStatuses.includes(order.status?.toLowerCase()) && 
+         (order.carrierCost > 0 || order.carrierId)
+}
+
 const getStatusIcon = (status: string) => {
   switch (status.toLowerCase()) {
     case "delivered":
@@ -817,6 +824,13 @@ function AdminOrdersContent() {
                               className="block"
                             >
                               {(() => {
+                                if (!isOrderDispatched(order)) {
+                                  return (
+                                    <span className="text-sm font-medium text-gray-500">
+                                      —
+                                    </span>
+                                  )
+                                }
                                 const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
                                 return (
                                   <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
@@ -951,6 +965,16 @@ function AdminOrdersContent() {
                                </p>
                              </div>
                              {(() => {
+                               if (!isOrderDispatched(order)) {
+                                 return (
+                                   <div className="text-right">
+                                     <p className="text-xs text-gray-500">Margin</p>
+                                     <span className="text-sm font-semibold text-gray-500">
+                                       —
+                                     </span>
+                                   </div>
+                                 )
+                               }
                                const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
                                return margin > 0 ? (
                                  <div className="text-right">
