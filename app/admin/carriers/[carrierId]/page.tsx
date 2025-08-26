@@ -1063,8 +1063,8 @@ export default function CarrierDetailPage() {
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="quote-history">Quote History</TabsTrigger>
             <TabsTrigger value="active-loads">Active Loads</TabsTrigger>
-            <TabsTrigger value="performance">Performance</TabsTrigger>
-            <TabsTrigger value="documents">Documents</TabsTrigger>
+            {/* <TabsTrigger value="performance">Performance</TabsTrigger>
+            <TabsTrigger value="documents">Documents</TabsTrigger> */}
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
