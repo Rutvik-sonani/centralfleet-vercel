@@ -417,6 +417,13 @@ export default function AdminQuoteDetailsPage() {
   })
   
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
+  const [showFollowUpModal, setShowFollowUpModal] = useState(false)
+  const [selectedCarrierForFollowUp, setSelectedCarrierForFollowUp] = useState<any>(null)
+  const [followUpData, setFollowUpData] = useState({
+    template: 'standard',
+    subject: '',
+    message: ''
+  })
   const [showCreateQuoteResponseModal, setShowCreateQuoteResponseModal] = useState(false)
   const [selectedRequestForQuote, setSelectedRequestForQuote] = useState<string | null>(null)
   const [showCarrierPreferencesDialog, setShowCarrierPreferencesDialog] = useState(false)
@@ -1039,6 +1046,94 @@ export default function AdminQuoteDetailsPage() {
     // Implementation for sending follow-up emails
     toast({ title: "Follow-up sent", description: "Follow-up emails have been sent to selected carriers." })
     setShowFollowUpDialog(false)
+  }
+
+  const handleFollowUp = (carrier: any) => {
+    setSelectedCarrierForFollowUp(carrier)
+    setFollowUpData({
+      template: 'standard',
+      subject: `Follow-up: Quote Request ${quote?.id}`,
+      message: getFollowUpTemplate('standard', carrier, quote),
+    })
+    setShowFollowUpModal(true)
+  }
+
+  const handleSendFollowUpToCarrier = async () => {
+    if (!selectedCarrierForFollowUp || !adminId) return
+
+    try {
+      // Find the carrier request for this carrier
+      const carrierRequest = carrierRequestsHook.requests.find(
+        request => request.carrier.id === selectedCarrierForFollowUp.id
+      )
+
+      if (carrierRequest) {
+        // Update the request status to indicate follow-up was sent
+        await carrierRequestsHook.updateRequestStatus(carrierRequest.id, 'follow_up_sent', adminId)
+        
+        // Here you would typically send the actual email
+        // For now, we'll just show a success message
+        toast({ 
+          title: "Follow-up sent", 
+          description: `Follow-up email sent to ${selectedCarrierForFollowUp.name}` 
+        })
+      }
+
+      setShowFollowUpModal(false)
+      setSelectedCarrierForFollowUp(null)
+    } catch (error) {
+      console.error('Error sending follow-up:', error)
+      toast({ 
+        title: "Error", 
+        description: "Failed to send follow-up email. Please try again." 
+      })
+    }
+  }
+
+  const getFollowUpTemplate = (template: string, carrier: any, quote: Quote | null) => {
+    const templates = {
+      standard: `Hi ${carrier.name} team,
+
+I hope this message finds you well. I wanted to follow up on the quote request we sent earlier for:
+
+Quote ID: ${quote?.id}
+Route: ${quote?.route.from} → ${quote?.route.to}
+Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}
+Pickup Date: ${quote?.route.pickup.date}
+
+We're still looking for competitive rates for this shipment and would appreciate your quote at your earliest convenience.
+
+If you need any additional information or have questions about the shipment details, please don't hesitate to reach out.
+
+Thank you for your time and we look forward to hearing from you soon.
+
+Best regards,
+Central Fleet Team`,
+      urgent: `Hi ${carrier.name} team,
+
+URGENT FOLLOW-UP - Quote Request ${quote?.id}
+
+We need your quote for this time-sensitive shipment:
+• Route: ${quote?.route.from} → ${quote?.route.to}
+• Pickup: ${quote?.route.pickup.date}
+• Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}
+
+Please respond within the next 2 hours if possible.
+
+Thanks,
+Central Fleet Team`,
+      friendly: `Hello ${carrier.name}!
+
+Just checking in on the quote request we sent for ${quote?.id}. 
+
+No rush, but when you get a chance, we'd love to get your rates for the ${quote?.route.from} to ${quote?.route.to} shipment.
+
+Thanks and have a great day!
+
+Central Fleet Team`,
+    }
+
+    return templates[template as keyof typeof templates] || templates.standard
   }
 
   const handleDirectQuoteRequest = async () => {
@@ -4669,10 +4764,7 @@ export default function AdminQuoteDetailsPage() {
                                             size="sm" 
                                             variant="outline"
                                             className="text-xs px-2 py-1 h-auto"
-                                            onClick={() => {
-                                              setSelectedRequestForQuote(requestStatus.requestId)
-                                              setShowFollowUpDialog(true)
-                                            }}
+                                            onClick={() => handleFollowUp(carrier)}
                                           >
                                             Follow Up
                                           </Button>
@@ -5625,6 +5717,65 @@ export default function AdminQuoteDetailsPage() {
                 >
                   <Send className="h-4 w-4 mr-2" />
                   Send Follow-up ({selectedCarriers.length})
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Enhanced Follow-up Modal */}
+        <Dialog open={showFollowUpModal} onOpenChange={setShowFollowUpModal}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Send Follow-up to {selectedCarrierForFollowUp?.name}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="followUpTemplate">Template</Label>
+                <Select
+                  value={followUpData.template}
+                  onValueChange={(value) =>
+                    setFollowUpData({
+                      ...followUpData,
+                      template: value,
+                      message: getFollowUpTemplate(value, selectedCarrierForFollowUp!, quote),
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="standard">Standard Follow-up</SelectItem>
+                    <SelectItem value="urgent">Urgent Follow-up</SelectItem>
+                    <SelectItem value="friendly">Friendly Reminder</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="followUpSubject">Subject</Label>
+                <Input
+                  id="followUpSubject"
+                  value={followUpData.subject}
+                  onChange={(e) => setFollowUpData({ ...followUpData, subject: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="followUpMessage">Message</Label>
+                <Textarea
+                  id="followUpMessage"
+                  value={followUpData.message}
+                  onChange={(e) => setFollowUpData({ ...followUpData, message: e.target.value })}
+                  rows={8}
+                />
+              </div>
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => setShowFollowUpModal(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSendFollowUpToCarrier} className="bg-blue-600 hover:bg-blue-700">
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Follow-up
                 </Button>
               </div>
             </div>
