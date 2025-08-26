@@ -870,9 +870,9 @@ export default function QuoteDetailsPage() {
                     Route Information
                   </CardTitle>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs">
+                    {/* <Badge variant="outline" className="text-xs">
                       {quote.route.distance || "Distance TBD"}
-                    </Badge>
+                    </Badge> */}
                     <Button
                       variant="outline"
                       size="sm"
