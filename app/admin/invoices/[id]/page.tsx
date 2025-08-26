@@ -49,6 +49,7 @@ import {
   updateInvoiceTerms,
   Invoice 
 } from "@/lib/api/invoices"
+import { generateInvoicePDFReact } from "@/lib/pdf-react"
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -100,6 +101,7 @@ export default function AdminInvoiceDetailsPage() {
     paid_date: '',
   })
   const [isSaving, setIsSaving] = useState(false)
+  const [isDownloading, setIsDownloading] = useState(false)
 
   // Modal states
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
@@ -367,13 +369,62 @@ export default function AdminInvoiceDetailsPage() {
   }
 
   const handleViewOrder = () => {
-    if (invoice?.order?.id) {
-      router.push(`/admin/orders/${invoice.order.id}`)
+    if (invoice?.order?.orderId) {
+      router.push(`/admin/orders/${invoice.order.orderId}`)
+    } else {
+      alert('No associated order found')
     }
   }
 
-  const handleDownloadPDF = () => {
-    alert(`📄 Invoice PDF downloaded for ${invoiceId}`)
+  const handleDownloadPDF = async () => {
+    if (!invoice) return
+    
+    setIsDownloading(true)
+    try {
+      // Transform to PDF format
+      const pdfInvoice = await transformInvoiceForPDF(invoice)
+      
+      // Generate and download the PDF using React-PDF for pixel-perfect design
+      await generateInvoicePDFReact({
+        number: pdfInvoice.number,
+        issueDate: pdfInvoice.issueDate,
+        subtotal: pdfInvoice.subtotal,
+        tax: pdfInvoice.tax,
+        taxRate: pdfInvoice.taxRate,
+        amount: pdfInvoice.amount,
+        customer: {
+          name: pdfInvoice.customer.name,
+          company: pdfInvoice.customer.company,
+          billingAddress: {
+            street: pdfInvoice.customer.billingAddress.street,
+            city: pdfInvoice.customer.billingAddress.city,
+            province: pdfInvoice.customer.billingAddress.province,
+            postalCode: pdfInvoice.customer.billingAddress.postalCode,
+          },
+        },
+        company: {
+          name: pdfInvoice.company.name,
+          address: {
+            street: pdfInvoice.company.address.street,
+            city: pdfInvoice.company.address.city,
+            province: pdfInvoice.company.address.province,
+            postalCode: pdfInvoice.company.address.postalCode,
+          },
+          phone: pdfInvoice.company.phone,
+          email: pdfInvoice.company.email,
+        },
+        lineItems: pdfInvoice.lineItems,
+        pickupLocation: pdfInvoice.pickupLocation,
+        deliveryLocation: pdfInvoice.deliveryLocation,
+        vehicles: pdfInvoice.vehicles,
+      })
+      
+    } catch (error) {
+      console.error('Error generating PDF:', error)
+      alert(`❌ Failed to generate PDF for invoice ${invoice.invoice_id}`)
+    } finally {
+      setIsDownloading(false)
+    }
   }
 
   const handleEmailInvoice = () => {
@@ -691,6 +742,100 @@ export default function AdminInvoiceDetailsPage() {
       </AdminLayout>
     )
   }
+
+  // PDF generation functions
+  const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
+    // Extract vehicle information - try multiple sources
+    const vehicle = apiInvoice.order?.vehicle || apiInvoice.order?.quote?.vehicles?.[0]
+    
+    // Extract pickup and delivery addresses with proper structure
+    const pickupLocation = apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.pickupAddress || 'Address not available',
+      city: apiInvoice.order.quote.pickupCity || '',
+      state: apiInvoice.order.quote.pickupState || '',
+      zip: (apiInvoice.order.quote as any).pickupZip || ''
+    } : null
+      
+    const deliveryLocation = apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.deliveryAddress || 'Address not available', 
+      city: apiInvoice.order.quote.deliveryCity || '',
+      state: apiInvoice.order.quote.deliveryState || '',
+      zip: (apiInvoice.order.quote as any).deliveryZip || ''
+    } : null
+    
+    return {
+      number: apiInvoice.invoice_id,
+      issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
+        month: 'long', day: 'numeric', year: 'numeric' 
+      }),
+      subtotal: apiInvoice.subtotal,
+      tax: apiInvoice.tax_amount,
+      taxRate: (apiInvoice.tax_rate || ((apiInvoice as any).gst_rate || 0) + ((apiInvoice as any).pst_rate || 0)) * 100,
+      amount: apiInvoice.total_amount,
+      customer: {
+        name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 
+               apiInvoice.user ? `${apiInvoice.user.firstName} ${apiInvoice.user.lastName}` : 'Customer Name',
+        company: apiInvoice.customer?.company || apiInvoice.user?.company || 'Individual',
+        billingAddress: {
+          street: apiInvoice.customer?.billing_address?.street || 
+                  apiInvoice.user?.billingAddress?.address || 'Address not provided',
+          city: apiInvoice.customer?.billing_address?.city || 
+                apiInvoice.user?.billingAddress?.city || 'City not provided',
+          province: apiInvoice.customer?.billing_address?.province || 
+                    apiInvoice.user?.billingAddress?.province || 'Province not provided',
+          postalCode: apiInvoice.customer?.billing_address?.postal_code || 
+                      apiInvoice.user?.billingAddress?.postalCode || 'Postal code not provided',
+        },
+      },
+      company: {
+        name: (apiInvoice as any).fromCompanyName || 'Central Fleet Transport',
+        address: {
+          street: (apiInvoice as any).fromStreetAddress || '456 Transport Way',
+          city: (apiInvoice as any).fromCity || 'Montreal',
+          province: (apiInvoice as any).fromProvince || 'QC',
+          postalCode: (apiInvoice as any).fromPostalCode || 'H3B 2Y7',
+        },
+        phone: (apiInvoice as any).fromPhone || '(514) 556-3597',
+        email: (apiInvoice as any).fromEmail || 'info@centralfleet.ca',
+      },
+      lineItems: apiInvoice.order?.quote?.vehicles && apiInvoice.order.quote.vehicles.length > 1 ? 
+        apiInvoice.order.quote.vehicles.map((v, index) => ({
+          description: `Vehicle Transport Service (${v.year} ${v.make} ${v.model})`,
+          total: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
+        })) :
+        (vehicle ? [
+          {
+            description: `Vehicle Transport Service`,
+            total: apiInvoice.subtotal,
+          }
+        ] : apiInvoice.lineItems?.map(item => ({
+          description: item.description.length > 30 ? item.description.substring(0, 30) + '...' : item.description,
+          total: item.total_price,
+        })) || [
+          {
+            description: 'Vehicle Transport Service',
+            total: apiInvoice.subtotal,
+          }
+        ]),
+      pickupLocation,
+      deliveryLocation,
+      vehicles: apiInvoice.order?.quote?.vehicles ? 
+        apiInvoice.order.quote.vehicles.map(v => ({
+          year: v.year?.toString() || '',
+          make: v.make || '',
+          model: v.model || '',
+          vin: v.vin || '',
+        })) : 
+        (vehicle ? [{
+          year: vehicle.year?.toString() || '',
+          make: vehicle.make || '',
+          model: vehicle.model || '',
+          vin: vehicle.vin || '',
+        }] : null),
+    }
+  }
+
+
 
   const vehicleInfo = invoice.order?.quote?.vehicles?.[0] 
     ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
@@ -1949,9 +2094,18 @@ export default function AdminInvoiceDetailsPage() {
                 <Separator className="my-3" />
 
                 {/* Standard Actions */}
-                <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download PDF
+                <Button 
+                  onClick={handleDownloadPDF} 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  disabled={isDownloading}
+                >
+                  {isDownloading ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4 mr-2" />
+                  )}
+                  {isDownloading ? 'Generating PDF...' : 'Download PDF'}
                 </Button>
 
                 <Button onClick={handleEmailInvoice} variant="outline" className="w-full justify-start">

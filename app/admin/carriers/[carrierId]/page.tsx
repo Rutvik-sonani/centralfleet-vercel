@@ -152,7 +152,7 @@ export default function CarrierDetailPage() {
   }
 
   const handleRequestQuote = () => {
-    router.push(`/admin/quotes/new?carrier=${carrierId}`)
+    router.push(`/admin/quote-request?carrier=${carrierId}`)
   }
 
   const handleViewQuoteDetails = (quoteId: string) => {

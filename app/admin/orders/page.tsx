@@ -427,7 +427,7 @@ function AdminOrdersContent() {
               Export
             </Button> */}
             <Link
-              href="/admin/quotes/new"
+              href="/admin/quote-request"
               className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
             >
               <Plus className="h-4 w-4 mr-2" />
@@ -1011,7 +1011,7 @@ function AdminOrdersContent() {
                   </Button>
                 ) : (
                   <Link
-                    href="/admin/quotes/new"
+                    href="/admin/quote-request"
                     className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
                   >
                     <Plus className="h-4 w-4 mr-2" />

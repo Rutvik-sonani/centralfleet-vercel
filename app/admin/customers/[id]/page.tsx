@@ -192,7 +192,7 @@ export default function CustomerDetailPage() {
   }
 
   const handleCreateQuote = () => {
-    router.push(`/admin/quotes/new?customer=${customerId}`)
+    router.push(`/admin/quote-request?customer=${customerId}`)
   }
 
   const handleAddContact = () => {

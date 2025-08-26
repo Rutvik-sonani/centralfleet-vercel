@@ -678,7 +678,7 @@ export default function AdminDashboardPage() {
                   <Button 
                     className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
                     variant="outline"
-                    onClick={() => router.push('/admin/quotes/new')}
+                    onClick={() => router.push('/admin/quote-request')}
                   >
                     <FileText className="h-4 w-4 mr-3" />
                     Create New Quote

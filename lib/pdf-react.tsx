@@ -35,6 +35,25 @@ export type ReactPDFInvoice = {
     description: string
     total: number
   }>
+  // Enhanced fields for better data display
+  pickupLocation?: {
+    address: string
+    city: string
+    state: string
+    zip: string
+  } | null
+  deliveryLocation?: {
+    address: string
+    city: string
+    state: string
+    zip: string
+  } | null
+  vehicles?: Array<{
+    year: string
+    make: string
+    model: string
+    vin: string
+  }> | null
 }    
 
 export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<void> {
@@ -59,9 +78,9 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
     half: { flex: 1 },
     table: { width: '100%', marginTop: 14 },
     thRow: { flexDirection: 'row', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 700 },
-    th: { paddingVertical: 8, paddingHorizontal: 6, borderRightWidth: 1, borderRightColor: '#2563eb' },
+    th: { paddingVertical: 8, paddingHorizontal: 4, borderRightWidth: 1, borderRightColor: '#ffffff', fontSize: 9 },
     tdRow: { flexDirection: 'row', borderLeftWidth: 1, borderLeftColor: '#E2E8F0', borderRightWidth: 1, borderRightColor: '#E2E8F0' },
-    td: { paddingVertical: 10, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: '#E2E8F0', flexGrow: 1 },
+    td: { paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
     amountCell: { textAlign: 'right', fontWeight: 700 },
     totalsWrap: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12 },
     totalsBox: { width: 210, borderWidth: 1, borderColor: '#E2E8F0' },
@@ -107,7 +126,8 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Bill To</Text>
           <View style={styles.cardAccent} />
-          <Text>{data.customer.company || data.customer.name}</Text>
+          <Text>{data.customer.name}</Text>
+          {data.customer.company !== 'Individual' && <Text>{data.customer.company}</Text>}
           <Text>{data.customer.billingAddress.street}</Text>
           <Text>{`${data.customer.billingAddress.city}, ${data.customer.billingAddress.province} ${data.customer.billingAddress.postalCode}`}</Text>
         </View>
@@ -116,41 +136,76 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
           <View style={[styles.card, styles.half]}> 
             <Text style={styles.cardTitle}>Pickup Location</Text>
             <View style={styles.cardAccent} />
-            <Text>{data.customer.company || data.customer.name}</Text>
-            <Text>{data.customer.billingAddress.street}</Text>
-            <Text>{`${data.customer.billingAddress.city}, ${data.customer.billingAddress.province} ${data.customer.billingAddress.postalCode}`}</Text>
+            {data.pickupLocation ? (
+              <View>
+                <Text>{data.pickupLocation.address}</Text>
+                <Text>{data.pickupLocation.city}, {data.pickupLocation.state} {data.pickupLocation.zip}</Text>
+              </View>
+            ) : (
+              <Text>Pickup location not available</Text>
+            )}
           </View>
           <View style={[styles.card, styles.half]}> 
             <Text style={styles.cardTitle}>Delivery Location</Text>
             <View style={styles.cardAccent} />
-            <Text>{data.customer.company || data.customer.name}</Text>
-            <Text>{data.customer.billingAddress.street}</Text>
-            <Text>{`${data.customer.billingAddress.city}, ${data.customer.billingAddress.province} ${data.customer.billingAddress.postalCode}`}</Text>
+            {data.deliveryLocation ? (
+              <View>
+                <Text>{data.deliveryLocation.address}</Text>
+                <Text>{data.deliveryLocation.city}, {data.deliveryLocation.state} {data.deliveryLocation.zip}</Text>
+              </View>
+            ) : (
+              <Text>Delivery location not available</Text>
+            )}
           </View>
         </View>
 
         <View style={styles.table}>
           <View style={styles.thRow}>
-            <Text style={[styles.th, { width: 60 }]}>Year</Text>
-            <Text style={[styles.th, { width: 80 }]}>Make</Text>
-            <Text style={[styles.th, { width: 100 }]}>Model</Text>
-            <Text style={[styles.th, { width: 140 }]}>VIN</Text>
-            <Text style={[styles.th, { flexGrow: 1 }]}>Service</Text>
-            <Text style={[styles.th, { width: 80, textAlign: 'right' }]}>Amount</Text>
+            <Text style={[styles.th, { width: 45 }]}>Year</Text>
+            <Text style={[styles.th, { width: 70 }]}>Make</Text>
+            <Text style={[styles.th, { width: 70 }]}>Model</Text>
+            <Text style={[styles.th, { width: 85 }]}>VIN</Text>
+            <Text style={[styles.th, { width: 180 }]}>Service</Text>
+            <Text style={[styles.th, { width: 70, textAlign: 'right', borderRightWidth: 0 }]}>Amount</Text>
           </View>
-          {(data.lineItems && data.lineItems.length > 0 ? data.lineItems : [{ description: firstItem?.description || 'Transport Service', total: firstItem?.total ?? data.subtotal }]).map((it, idx) => (
-            <View key={`li-${idx}`} style={styles.tdRow}>
-              <Text style={[styles.td, { width: 60 }]}>—</Text>
-              <Text style={[styles.td, { width: 80 }]}>—</Text>
-              <Text style={[styles.td, { width: 100 }]}>—</Text>
-              <Text style={[styles.td, { width: 140 }]}>—</Text>
-              <Text style={[styles.td, { flexGrow: 1 }]}>{it.description}</Text>
-              <Text style={[styles.td, { width: 80, textAlign: 'right', fontWeight: 700 }]}>{currency(it.total)}</Text>
-            </View>
-          ))}
+          {data.vehicles && data.vehicles.length > 0 ? (
+            data.vehicles.map((vehicle, idx) => (
+              <View key={`vehicle-${idx}`} style={styles.tdRow}>
+                <Text style={[styles.td, { width: 45, fontSize: 9 }]}>{vehicle.year || '—'}</Text>
+                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.make || '—'}</Text>
+                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.model || '—'}</Text>
+                <Text style={[styles.td, { width: 85, fontSize: 8 }]}>
+                  {vehicle.vin ? `...${vehicle.vin.slice(-6)}` : '—'}
+                </Text>
+                <Text style={[styles.td, { width: 180, fontSize: 9 }]}>
+                  Vehicle Transport Service
+                </Text>
+                <Text style={[styles.td, { width: 70, textAlign: 'right', fontWeight: 700, fontSize: 9 }]}>
+                  {currency(data.subtotal / (data.vehicles?.length || 1))}
+                </Text>
+              </View>
+            ))
+          ) : (
+            (data.lineItems && data.lineItems.length > 0 ? data.lineItems : [{ description: firstItem?.description || 'Vehicle Transport Service', total: firstItem?.total ?? data.subtotal }]).map((it, idx) => (
+              <View key={`li-${idx}`} style={styles.tdRow}>
+                <Text style={[styles.td, { width: 45, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 85, fontSize: 8 }]}>—</Text>
+                <Text style={[styles.td, { width: 180, fontSize: 9 }]}>
+                  {it.description.replace(/\s*\(VIN:.*?\)/, '')}
+                </Text>
+                <Text style={[styles.td, { width: 70, textAlign: 'right', fontWeight: 700, fontSize: 9 }]}>{currency(it.total)}</Text>
+              </View>
+            ))
+          )}
           <View style={styles.tdRow}>
-            <Text style={[styles.td, { flexGrow: 1 }]}>FUEL SURCHARGE</Text>
-            <Text style={[styles.td, { width: 80, textAlign: 'right', fontStyle: 'italic' }]}>{currency(0)}</Text>
+            <Text style={[styles.td, { width: 45, fontSize: 9 }]}>—</Text>
+            <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+            <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+            <Text style={[styles.td, { width: 85, fontSize: 9 }]}>—</Text>
+            <Text style={[styles.td, { width: 180, fontSize: 9 }]}>FUEL SURCHARGE</Text>
+            <Text style={[styles.td, { width: 70, textAlign: 'right', fontStyle: 'italic', fontSize: 9 }]}>{currency(0)}</Text>
           </View>
         </View>
 
@@ -161,7 +216,7 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
               <Text style={styles.totalsAmount}>{currency(data.subtotal)}</Text>
             </View>
             <View style={styles.totalsRow}>
-              <Text style={styles.totalsLabel}>{`HST (${data.taxRate || 0}%)`}</Text>
+              <Text style={styles.totalsLabel}>{`HST (${(data.taxRate || 0).toFixed(2)}%)`}</Text>
               <Text style={styles.totalsAmount}>{currency(data.tax)}</Text>
             </View>
             <View style={styles.totalBarRow}>
