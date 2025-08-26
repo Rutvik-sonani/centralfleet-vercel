@@ -429,6 +429,7 @@ export default function AdminQuoteDetailsPage() {
   // Accept/Decline Quote Modal States
   const [showAcceptQuoteModal, setShowAcceptQuoteModal] = useState(false)
   const [showDeclineQuoteModal, setShowDeclineQuoteModal] = useState(false)
+  const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [acceptQuoteData, setAcceptQuoteData] = useState({
     notifyEmail: true,
     notifySMS: false,
@@ -1698,9 +1699,8 @@ export default function AdminQuoteDetailsPage() {
           errors.customerPrice = "Customer price is required and must be greater than 0."
         }
 
-        if (!editValues.validUntil) {
-          errors.validUntil = "Valid until date is required."
-        } else {
+        // Validate date format only if validUntil is provided (now optional)
+        if (editValues.validUntil) {
           const selectedDate = new Date(editValues.validUntil)
           const today = new Date()
           today.setHours(0, 0, 0, 0) // Set to start of day for fair comparison
@@ -1721,10 +1721,10 @@ export default function AdminQuoteDetailsPage() {
         // Clear errors if validation passes
         setValidationErrors({})
 
-        // Convert date string to ISO format if provided
+        // Convert date string to ISO format if provided, otherwise leave undefined/null
         const validUntilISO = editValues.validUntil 
           ? new Date(editValues.validUntil).toISOString()
-          : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+          : null
 
         // Prepare pricing data for API (matching the working pattern)
         // Treat customerPrice as total price, calculate per-vehicle price
@@ -1767,6 +1767,9 @@ export default function AdminQuoteDetailsPage() {
           
           // Refresh carrier cost hook to update margin and profit calculations
           await carrierCostHook.refreshData()
+          
+          // Trigger quote reload to get latest status and data from server
+          setRetryCount(prev => prev + 1)
         }
         
         toast({
@@ -1967,6 +1970,7 @@ export default function AdminQuoteDetailsPage() {
     if (!quote) return
 
     try {
+      setIsAcceptingQuote(true)
       const response = await fetch(`/api/admin/quotes/${quote.id}`, {
         method: 'PATCH',
         headers: {
@@ -2024,6 +2028,8 @@ export default function AdminQuoteDetailsPage() {
         description: "Failed to accept quote. Please try again.",
         variant: "destructive",
       })
+    } finally {
+      setIsAcceptingQuote(false)
     }
   }
 
@@ -2400,7 +2406,7 @@ export default function AdminQuoteDetailsPage() {
         pricing: {
           pricePerVehicle: apiQuote.price_per_vehicle || (apiQuote.total_price ? apiQuote.total_price / (apiQuote.vehicles?.length || 1) : null),
           totalPrice: apiQuote.total_price,
-          validUntil: formatDate(apiQuote.valid_until) || 'Not set',
+          validUntil: formatDate(apiQuote.valid_until) || '--',
           margin: calculateMargin(apiQuote) || 0,
           carrierCost: calculateCarrierCost(apiQuote) || 0
         },
@@ -4024,23 +4030,19 @@ export default function AdminQuoteDetailsPage() {
                         </div>
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-4 text-sm mt-4">
-                        <div>
+                      <div className="grid grid-cols-3 gap-4 text-sm mt-4">
+                        <div className="col-span-2">
+                        <p className="font-medium text-gray-500">Transit Days</p>
+                          <p className="text-gray-900 font-semibold">
+                            {getSelectedCarrierTransitDays()}
+                          </p>
+                          
+                        </div>
+                        <div className="col-span-1">
                           <p className="font-medium text-gray-500">Profit</p>
                           <p className="text-green-600 font-semibold">
                             {carrierCostHook.displayValues.profit}
                           </p>
-                        </div>
-                        <div>
-                          <p className="font-medium text-gray-500">Transit Days</p>
-                          <p className="text-gray-900 font-semibold">
-                            {getSelectedCarrierTransitDays()}
-                          </p>
-                          {quote?.selectedCarrierQuoteId && (
-                            <p className="text-xs text-gray-600 mt-1">
-                              {getSelectedCarrierName()}
-                            </p>
-                          )}
                         </div>
                       </div>
 
@@ -4068,7 +4070,7 @@ export default function AdminQuoteDetailsPage() {
                       )}
 
                       {/* Status-specific content */}
-                      {quote.status === "new_request" && (
+                      {false && quote.status === "new_request" && (
                         <div className="pt-4 border-t">
                           <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                             <div className="flex items-center gap-2 mb-2">
@@ -5958,7 +5960,7 @@ export default function AdminQuoteDetailsPage() {
                           hour: 'numeric',
                           minute: '2-digit'
                         }) : 
-                        'Not set'
+                        '--'
                       }
                     </span>
                   </div>
@@ -6523,12 +6525,21 @@ export default function AdminQuoteDetailsPage() {
               </div>
 
               <div className="flex justify-end gap-3">
-                <Button variant="outline" onClick={() => setShowAcceptQuoteModal(false)}>
+                <Button variant="outline" onClick={() => setShowAcceptQuoteModal(false)} disabled={isAcceptingQuote}>
                   Cancel
                 </Button>
-                <Button onClick={handleConfirmAcceptQuote} className="bg-green-600 hover:bg-green-700">
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Accept Quote
+                <Button onClick={handleConfirmAcceptQuote} className="bg-green-600 hover:bg-green-700" disabled={isAcceptingQuote}>
+                  {isAcceptingQuote ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Accepting...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Accept Quote
+                    </>
+                  )}
                 </Button>
               </div>
             </div>

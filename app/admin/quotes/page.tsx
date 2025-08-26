@@ -753,9 +753,14 @@ function AdminQuotesContent() {
                             className="block"
                           >
                             <div className="space-y-0.5">
-                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                {quote.customer?.name || 'Unknown Customer'}
-                              </p>
+                              <Link
+                                href={`/admin/customers/${quote.customer?.id}`}
+                                className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                              >
+                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                  {quote.customer?.name || 'Unknown Customer'}
+                                </p>
+                              </Link>
                               {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
                                 <div className="flex items-center space-x-2 text-xs text-gray-500">
                                   <Phone className="h-3 w-3" />
@@ -989,9 +994,14 @@ function AdminQuotesContent() {
 
                                                      {/* Customer info */}
                            <div className="mb-3">
-                             <p className="text-sm font-medium text-gray-900 truncate">
-                               {quote.customer?.name || 'Unknown Customer'}
-                             </p>
+                            <Link
+                              href={`/admin/customers/${quote.customer?.id}`}
+                              className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                            >
+                              <p className="text-sm font-medium text-gray-900 truncate">
+                                {quote.customer?.name || 'Unknown Customer'}
+                              </p>
+                            </Link>
                              {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
                                <div className="flex items-center space-x-1 text-xs text-gray-500 mt-1">
                                  <Phone className="h-3 w-3" />

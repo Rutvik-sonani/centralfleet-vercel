@@ -285,7 +285,7 @@ export async function PATCH(
           data: {
             pricePerVehicle: pricing.price_per_vehicle,
             totalPrice: pricing.total_price,
-            validUntil: pricing.valid_until ? new Date(pricing.valid_until) : undefined,
+            validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
             status: status.toUpperCase() as any,
             updatedAt: new Date()
           },

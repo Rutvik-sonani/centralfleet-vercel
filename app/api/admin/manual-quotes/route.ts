@@ -157,6 +157,15 @@ export async function POST(request: NextRequest) {
       }
     })
 
+    // Update quote status to SOURCING_RATES since we now have at least one carrier quote
+    await prisma.quote.update({
+      where: { id: quote.id },
+      data: { 
+        status: 'SOURCING_RATES',
+        updatedAt: new Date()
+      }
+    })
+
     return NextResponse.json({
       success: true,
       data: {

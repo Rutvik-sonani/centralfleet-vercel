@@ -262,7 +262,7 @@ export async function updateQuotePricing(
   pricing: {
     price_per_vehicle: number
     total_price: number
-    valid_until: string
+    valid_until: string | null
   }
 ): Promise<Quote | null> {
   try {
@@ -271,7 +271,7 @@ export async function updateQuotePricing(
       data: {
         pricePerVehicle: pricing.price_per_vehicle,
         totalPrice: pricing.total_price,
-        validUntil: new Date(pricing.valid_until)
+        validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null
       },
       include: {
         user: true,
