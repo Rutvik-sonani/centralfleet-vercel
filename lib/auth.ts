@@ -133,6 +133,42 @@ export async function createUser(userData: {
   }
 }
 
+export async function createUserWithoutPassword(userData: {
+  email: string;
+  firstName: string;
+  lastName: string;
+  company: string;
+  role?: 'CUSTOMER' | 'ADMIN';
+}): Promise<User | null> {
+  const { email, firstName, lastName, company, role = 'CUSTOMER' } = userData;
+
+  try {
+    const user = await prisma.user.create({
+      data: {
+        email,
+        firstName,
+        lastName,
+        company,
+        role: role === 'ADMIN' ? 'ADMIN' : 'CUSTOMER',
+        isEmailVerified: false,
+      },
+    });
+
+    console.log('User created successfully without Zoho integration:', user.id);
+
+    return {
+      ...user,
+      id: user.id.toString(),
+      password_hash: user.passwordHash || '',
+      created_at: user.createdAt,
+      updated_at: user.updatedAt,
+    };
+  } catch (error) {
+    console.error('Error creating user without password:', error);
+    return null;
+  }
+}
+
 export async function authenticateUser(email: string, password: string): Promise<User | null> {
   try {
     const user = await prisma.user.findUnique({

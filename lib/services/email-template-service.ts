@@ -606,7 +606,61 @@ Thank you,
 Central Fleet Dispatch Team`
   },
 
-  // 12. Carrier Follow-up Email
+  // 12. Email Verification for Registration
+  {
+    id: 'email_verification',
+    name: 'Email Verification for Registration',
+    subject: 'Welcome to Central Fleet - Verify Your Email',
+    category: 'customer',
+    trigger: 'User registers with passwordless registration flow.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="background: #3B82F6; color: white; padding: 20px; border-radius: 8px;">
+            <h1 style="margin: 0; font-size: 28px;">🚛 Central Fleet</h1>
+          </div>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 8px; margin-bottom: 20px;">
+          <h2 style="color: #333; margin-top: 0;">Welcome [CUSTOMER_NAME]!</h2>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            Thank you for registering with Central Fleet. To complete your account setup, please verify your email address and set up your password.
+          </p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="[VERIFICATION_LINK]" 
+               style="background: #3B82F6; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+              Verify Email & Set Password
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">
+            This verification link will expire in 24 hours. If you didn't create this account, please ignore this email.
+          </p>
+        </div>
+        
+        <div style="text-align: center; color: #999; font-size: 12px;">
+          <p>Central Fleet - Trusted Transport Solutions</p>
+          <p>If you're having trouble clicking the button, copy and paste this link into your browser:</p>
+          <p style="word-break: break-all;">[VERIFICATION_LINK]</p>
+        </div>
+      </div>
+    `,
+    textBody: `Welcome to Central Fleet!
+
+Hi [CUSTOMER_NAME],
+
+Thank you for registering with Central Fleet. To complete your account setup, please verify your email address and set up your password.
+
+Click this link to verify your email and set your password: [VERIFICATION_LINK]
+
+This verification link will expire in 24 hours. If you didn't create this account, please ignore this email.
+
+Best regards,
+Central Fleet Team`
+  },
+
+  // 13. Carrier Follow-up Email
   {
     id: 'carrier_follow_up',
     name: 'Carrier Follow-up Email',
@@ -1290,6 +1344,24 @@ export class EmailTemplateService {
         ESTIMATED_PICKUP_DATE: data.estimatedPickupDate || 'To be confirmed',
         ESTIMATED_DELIVERY_DATE: data.estimatedDeliveryDate || 'To be confirmed',
         TRACKING_LINK: trackingLink,
+      },
+    });
+  }
+
+  /**
+   * Send email verification for registration
+   */
+  async sendEmailVerification(data: {
+    customerEmail: string;
+    customerName: string;
+    verificationLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'email_verification',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        VERIFICATION_LINK: data.verificationLink,
       },
     });
   }

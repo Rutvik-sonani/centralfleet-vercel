@@ -1,5 +1,6 @@
 import { NotificationPreferences } from '@/lib/types/notification-preferences'
 import { emailTemplateService } from './email-template-service'
+import nodemailer from 'nodemailer'
 
 export interface EmailTemplate {
   subject: string

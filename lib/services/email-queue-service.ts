@@ -165,6 +165,9 @@ export class EmailQueueService {
         case 'carrier_follow_up':
           emailResult = await emailTemplateService.sendCarrierFollowUpEmail(templateData)
           break
+        case 'email_verification':
+          emailResult = await emailTemplateService.sendEmailVerification(templateData)
+          break
         case 'notification_quote':
           emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(templateData)
           break
