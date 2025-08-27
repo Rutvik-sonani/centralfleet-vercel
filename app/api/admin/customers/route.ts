@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { createUserWithoutPassword } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
+import { emailQueueService } from '@/lib/services/email-queue-service'
+import crypto from 'crypto'
 
 // GET /api/admin/customers - List customers with filtering and stats
 export async function GET(request: NextRequest) {
@@ -114,19 +118,19 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    const customerData = {
-      first_name,
-      last_name,
-      email,
-      phone,
-      company,
-      customer_type: customer_type || 'individual',
-      additional_data
-    }
-    
-    const customer = await createCustomer(customerData)
-    
-    if (!customer) {
+    console.log('Admin creating customer with passwordless flow...')
+    console.log('Customer data:', { first_name, last_name, email, company, customer_type })
+
+    // Create new user without password using existing function
+    const newUser = await createUserWithoutPassword({
+      email: email.toLowerCase(),
+      firstName: first_name.trim(),
+      lastName: last_name.trim(),
+      company: company.trim(),
+      role: 'CUSTOMER'
+    })
+
+    if (!newUser) {
       return NextResponse.json(
         { 
           success: false,
@@ -135,11 +139,65 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+
+    console.log('User created successfully without password:', newUser.id)
+
+    // Generate secure verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex')
+    const expiresAt = new Date()
+    expiresAt.setHours(expiresAt.getHours() + 72) // Token expires in 72 hours for admin invites
+
+    // Save verification token
+    await prisma.emailVerificationToken.create({
+      data: {
+        token: verificationToken,
+        userId: parseInt(newUser.id),
+        email: email.toLowerCase(),
+        expiresAt
+      }
+    })
+
+    console.log('Verification token created:', verificationToken)
+
+    // Send admin invitation email using email queue service
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const verificationUrl = `${baseUrl}/auth/verify-email/${verificationToken}`
     
+    try {
+      const emailResult = await emailQueueService.queueEmail({
+        recipientEmail: email.toLowerCase(),
+        templateType: 'admin_invite',
+        templateData: {
+          customerEmail: email.toLowerCase(),
+          customerName: `${first_name} ${last_name}`,
+          companyName: company,
+          verificationLink: verificationUrl
+        },
+        relatedEntityType: 'user',
+        relatedEntityId: newUser.id,
+        priority: 'high'
+      })
+      
+      console.log('Admin invitation email queued:', emailResult)
+    } catch (emailError) {
+      console.error('Failed to queue admin invitation email:', emailError)
+      // Don't fail the creation if email fails
+    }
+
+    const customerResponse = {
+      id: newUser.id,
+      email: newUser.email,
+      firstName: newUser.firstName,
+      lastName: newUser.lastName,
+      company: newUser.company,
+      role: newUser.role
+    }
+
     return NextResponse.json({
       success: true,
-      customer,
-      message: 'Customer created successfully'
+      customer: customerResponse,
+      message: 'Customer created successfully! An invitation email has been sent to complete registration.',
+      invitationSent: true
     }, { status: 201 })
     
   } catch (error) {

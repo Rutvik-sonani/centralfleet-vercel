@@ -660,7 +660,95 @@ Best regards,
 Central Fleet Team`
   },
 
-  // 13. Carrier Follow-up Email
+  // 13. Admin Invitation Email
+  {
+    id: 'admin_invite',
+    name: 'Admin Invitation for Customer Registration',
+    subject: 'Central Fleet Account Created - Complete Your Registration',
+    category: 'customer',
+    trigger: 'Admin creates customer account and invitation is sent.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="background: #3B82F6; color: white; padding: 20px; border-radius: 8px;">
+            <h1 style="margin: 0; font-size: 28px;">🚛 Central Fleet</h1>
+          </div>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 8px; margin-bottom: 20px;">
+          <h2 style="color: #333; margin-top: 0;">Welcome to Central Fleet, [CUSTOMER_NAME]!</h2>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            Great news! A Central Fleet account has been created for you and [COMPANY_NAME]. 
+            To get started with our transport services, please complete your account setup by verifying your email and creating your password.
+          </p>
+          
+          <div style="background: #e0f2fe; padding: 20px; border-radius: 6px; margin: 20px 0; border-left: 4px solid #0EA5E9;">
+            <h3 style="margin-top: 0; color: #333;">What's Next?</h3>
+            <ul style="color: #666; margin: 0; padding-left: 20px;">
+              <li>Click the button below to verify your email</li>
+              <li>Create a secure password for your account</li>
+              <li>Start getting quotes for your transport needs</li>
+            </ul>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="[VERIFICATION_LINK]" 
+               style="background: #10B981; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+              Complete Account Setup
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">
+            This invitation link will expire in 72 hours. Once you complete your registration, you'll have access to our customer portal where you can request quotes, track shipments, and manage your account.
+          </p>
+        </div>
+        
+        <div style="background: #fef3c7; padding: 20px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #F59E0B;">
+          <h3 style="margin-top: 0; color: #92400E;">Why Central Fleet?</h3>
+          <ul style="color: #92400E; margin: 0; padding-left: 20px;">
+            <li>Competitive rates from verified carriers</li>
+            <li>Real-time tracking and updates</li>
+            <li>24/7 customer support</li>
+            <li>Secure and insured transport</li>
+          </ul>
+        </div>
+        
+        <div style="text-align: center; color: #999; font-size: 12px;">
+          <p>Central Fleet - Trusted Transport Solutions</p>
+          <p>If you're having trouble clicking the button, copy and paste this link into your browser:</p>
+          <p style="word-break: break-all;">[VERIFICATION_LINK]</p>
+          <p>Questions? Contact our support team at support@centralfleet.com</p>
+        </div>
+      </div>
+    `,
+    textBody: `Welcome to Central Fleet!
+
+Hi [CUSTOMER_NAME],
+
+Great news! A Central Fleet account has been created for you and [COMPANY_NAME]. To get started with our transport services, please complete your account setup by verifying your email and creating your password.
+
+What's Next?
+- Click the link below to verify your email
+- Create a secure password for your account  
+- Start getting quotes for your transport needs
+
+Complete your account setup: [VERIFICATION_LINK]
+
+This invitation link will expire in 72 hours. Once you complete your registration, you'll have access to our customer portal where you can request quotes, track shipments, and manage your account.
+
+Why Central Fleet?
+- Competitive rates from verified carriers
+- Real-time tracking and updates
+- 24/7 customer support
+- Secure and insured transport
+
+Questions? Contact our support team at support@centralfleet.com
+
+Best regards,
+Central Fleet Team`
+  },
+
+  // 14. Carrier Follow-up Email
   {
     id: 'carrier_follow_up',
     name: 'Carrier Follow-up Email',
@@ -1361,6 +1449,26 @@ export class EmailTemplateService {
       to: data.customerEmail,
       variables: {
         CUSTOMER_NAME: data.customerName,
+        VERIFICATION_LINK: data.verificationLink,
+      },
+    });
+  }
+
+  /**
+   * Send admin invitation for customer registration
+   */
+  async sendAdminInvitation(data: {
+    customerEmail: string;
+    customerName: string;
+    companyName: string;
+    verificationLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'admin_invite',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        COMPANY_NAME: data.companyName,
         VERIFICATION_LINK: data.verificationLink,
       },
     });

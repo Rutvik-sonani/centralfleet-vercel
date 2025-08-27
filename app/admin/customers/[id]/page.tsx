@@ -39,6 +39,7 @@ import {
   Eye,
   FileText,
   Clock,
+  RefreshCw,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
@@ -193,6 +194,43 @@ export default function CustomerDetailPage() {
 
   const handleCreateQuote = () => {
     router.push(`/admin/quote-request?customer=${customerId}`)
+  }
+
+  const handleRegenerateLink = async () => {
+    if (!customer?.email) {
+      alert('No email address found for this customer')
+      return
+    }
+
+    const confirmMessage = `Send a new password setup link to ${customer.name} at ${customer.email}?`
+    
+    if (!confirm(confirmMessage)) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}/regenerate-link`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to regenerate link: ${response.status}`)
+      }
+
+      const result = await response.json()
+
+      if (result.success) {
+        alert(`Password setup link has been sent to ${customer.email}`)
+      } else {
+        throw new Error(result.error || 'Failed to regenerate link')
+      }
+    } catch (error) {
+      console.error('Error regenerating link:', error)
+      alert('Failed to regenerate password setup link. Please try again.')
+    }
   }
 
   const handleAddContact = () => {
@@ -620,6 +658,10 @@ export default function CustomerDetailPage() {
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Customers
+              </Button>
+              <Button onClick={handleRegenerateLink} variant="outline" className="text-orange-600 hover:text-orange-700 hover:bg-orange-50">
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Regenerate Link
               </Button>
               <Button onClick={handleCreateQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
                 <Plus className="h-4 w-4 mr-2" />
