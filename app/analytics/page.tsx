@@ -133,7 +133,7 @@ export default function AnalyticsPage() {
           {/* Monthly Shipment Volumes */}
           <Card className="card">
             <CardHeader className="p-4 sm:p-6">
-              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+              <CardTitle className="flex items-center text-lg">
                 <Truck className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Monthly Shipment Volumes
               </CardTitle>
@@ -171,7 +171,7 @@ export default function AnalyticsPage() {
           {/* Average Delivery Times */}
           <Card className="card">
             <CardHeader className="p-4 sm:p-6">
-              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+              <CardTitle className="flex items-center text-lg">
                 <Clock className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Average Delivery Times
               </CardTitle>
@@ -182,7 +182,7 @@ export default function AnalyticsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
                 <div className="bg-blue-50 p-3 rounded-lg text-center sm:text-left">
                   <p className="text-xs sm:text-sm text-gray-600">Overall Average</p>
-                  <p className="text-base sm:text-lg font-semibold text-gray-900">{analyticsData.keyMetrics.overallAverage} days</p>
+                  <p className="text-lg text-gray-900">{analyticsData.keyMetrics.overallAverage} days</p>
                 </div>
                 <div className="bg-green-50 p-3 rounded-lg text-center sm:text-left">
                   <p className="text-xs sm:text-sm text-gray-600">Best Route</p>
@@ -221,7 +221,7 @@ export default function AnalyticsPage() {
           {/* Cost Trends Over Time */}
           <Card className="card">
             <CardHeader className="p-4 sm:p-6">
-              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+              <CardTitle className="flex items-center text-lg">
                 <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Cost Trends Over Time
               </CardTitle>
@@ -266,7 +266,7 @@ export default function AnalyticsPage() {
           {/* On-Time Delivery Percentage */}
           <Card className="card">
             <CardHeader className="p-4 sm:p-6">
-              <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+              <CardTitle className="flex items-center text-lg">
                 <Target className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 On-Time Delivery Performance
               </CardTitle>
@@ -291,11 +291,11 @@ export default function AnalyticsPage() {
               <div className="grid grid-cols-2 gap-3 sm:gap-4 mt-4">
                 <div className="text-center">
                   <p className="text-xs sm:text-sm text-gray-600">Target</p>
-                  <p className="text-base sm:text-lg font-semibold text-gray-900">95%</p>
+                  <p className="text-lg text-gray-900">95%</p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs sm:text-sm text-gray-600">Industry Avg</p>
-                  <p className="text-base sm:text-lg font-semibold text-gray-900">89%</p>
+                  <p className="text-lg text-gray-900">89%</p>
                 </div>
               </div>
             </CardContent>
@@ -305,7 +305,7 @@ export default function AnalyticsPage() {
         {/* Full Width - Top Locations - Responsive */}
         <Card className="card">
           <CardHeader className="p-4 sm:p-6">
-            <CardTitle className="flex items-center text-base sm:text-lg font-semibold">
+            <CardTitle className="flex items-center text-lg">
               <MapPin className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
               Top Locations Insights
             </CardTitle>

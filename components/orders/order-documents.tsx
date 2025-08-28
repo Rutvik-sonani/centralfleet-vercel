@@ -292,7 +292,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
+          <CardTitle className="text-lg flex items-center">
             <Paperclip className="h-5 w-5 mr-2" />
             Order Documents
           </CardTitle>
@@ -314,7 +314,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
+          <CardTitle className="text-lg flex items-center">
             <Paperclip className="h-5 w-5 mr-2" />
             Order Documents
           </CardTitle>
@@ -334,7 +334,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center">
+            <CardTitle className="text-lg flex items-center">
               <Paperclip className="h-5 w-5 mr-2" />
               Order Documents ({documents.length})
             </CardTitle>

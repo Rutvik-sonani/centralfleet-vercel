@@ -439,7 +439,7 @@ export default function InvoiceDetailsPage() {
             <CardContent className="flex items-center justify-center py-8 md:py-12">
               <AlertTriangle className="h-6 w-6 md:h-8 md:w-8 text-red-600 mr-3" />
               <div className="text-center">
-                <h3 className="text-base md:text-lg font-medium text-gray-900 mb-2">Error Loading Invoice</h3>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Invoice</h3>
                 <p className="text-sm md:text-base text-gray-500 mb-4 px-4">{error}</p>
                 <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 justify-center">
                   <Button onClick={() => window.location.reload()} variant="outline" className="text-xs md:text-sm">
@@ -471,7 +471,7 @@ export default function InvoiceDetailsPage() {
           <Card className="card">
             <CardContent className="text-center py-8 md:py-12">
               <FileText className="h-8 w-8 md:h-12 md:w-12 text-gray-400 mx-auto mb-4" />
-              <h1 className="text-xl md:text-2xl font-bold text-gray-900 mb-3 md:mb-4">Invoice Not Found</h1>
+              <h1 className="text-2xl font-bold text-gray-900 mb-4">Invoice Not Found</h1>
               <p className="text-sm md:text-base text-gray-600 mb-4 md:mb-6 px-4">The invoice you're looking for doesn't exist or has been removed.</p>
               <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
                 <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
@@ -500,7 +500,7 @@ export default function InvoiceDetailsPage() {
           <div className="flex flex-col gap-4">
             <div className="flex-1">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2">
-                <h1 className="text-lg md:text-2xl font-bold text-gray-900">{invoice.number}</h1>
+                <h1 className="text-2xl font-bold text-gray-900">{invoice.number}</h1>
                 <Badge className={`${getStatusColor(invoice.status)} text-xs md:text-sm px-2 md:px-3 py-1 self-start`}>{invoice.statusLabel}</Badge>
               </div>
               <p className="text-sm md:text-lg text-gray-700 mb-1">Order: {invoice.order.id}</p>
@@ -534,7 +534,7 @@ export default function InvoiceDetailsPage() {
             {/* Invoice Header */}
             <Card>
               <CardHeader className="p-4 md:p-6">
-                <CardTitle className="text-base md:text-lg">Invoice Details</CardTitle>
+                <CardTitle className="text-lg">Invoice Details</CardTitle>
               </CardHeader>
               <CardContent className="p-4 md:p-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
@@ -627,7 +627,7 @@ export default function InvoiceDetailsPage() {
             {/* Related Order */}
             <Card>
               <CardHeader className="p-4 md:p-6">
-                <CardTitle className="flex items-center text-base md:text-lg">
+                <CardTitle className="flex items-center text-lg">
                   <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Related Order
                 </CardTitle>
@@ -670,7 +670,7 @@ export default function InvoiceDetailsPage() {
             {/* Line Items */}
             <Card>
               <CardHeader className="p-4 md:p-6">
-                <CardTitle className="text-base md:text-lg">Services</CardTitle>
+                <CardTitle className="text-lg">Services</CardTitle>
               </CardHeader>
               <CardContent className="p-4 md:p-6">
                 <div className="overflow-x-auto">
@@ -729,7 +729,7 @@ export default function InvoiceDetailsPage() {
             {/* Terms and Conditions */}
             <Card>
               <CardHeader className="p-4 md:p-6">
-                <CardTitle className="text-base md:text-lg">Terms & Conditions</CardTitle>
+                <CardTitle className="text-lg">Terms & Conditions</CardTitle>
               </CardHeader>
               <CardContent className="p-4 md:p-6">
                 <ul className="space-y-2 text-xs md:text-sm text-gray-600">
@@ -749,7 +749,7 @@ export default function InvoiceDetailsPage() {
             {/* Invoice Summary */}
             <Card>
               <CardHeader className="p-4 md:p-6">
-                <CardTitle className="flex items-center text-base md:text-lg">
+                <CardTitle className="flex items-center text-lg">
                   <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Invoice Summary
                 </CardTitle>
@@ -779,7 +779,7 @@ export default function InvoiceDetailsPage() {
             {/* Payment Status */}
             <Card className={`${invoice.status === "paid" ? "border-green-200" : "border-orange-200"}`}>
               <CardHeader className="p-4 md:p-6">
-                <CardTitle className="flex items-center text-base md:text-lg">
+                <CardTitle className="flex items-center text-lg">
                   {invoice.status === "paid" ? (
                     <CheckCircle className="h-4 w-4 md:h-5 md:w-5 mr-2 text-green-600" />
                   ) : (
@@ -828,7 +828,7 @@ export default function InvoiceDetailsPage() {
               
             <Card>
             <CardHeader className="p-4 md:p-6">
-              <CardTitle className="text-base md:text-lg">Quick Actions</CardTitle>
+              <CardTitle className="text-lg">Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className="p-4 md:p-6 space-y-2">
               <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 hover:border-blue-200 text-xs md:text-sm">

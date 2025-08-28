@@ -624,7 +624,7 @@ export default function RegenerateQuotePage() {
       <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
         {/* Header */}
         <div className="text-center px-4">
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Regenerate Transport Quote</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Regenerate Transport Quote</h1>
           <p className="text-sm md:text-base text-gray-600 mt-2">
             Creating a new quote based on: <strong>{quoteId}</strong>
           </p>
@@ -710,7 +710,7 @@ export default function RegenerateQuotePage() {
 
                 {/* Pickup Information */}
                 <div className="border border-gray-200 rounded-lg p-4 md:p-6">
-                  <h3 className="text-base md:text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
                     <div className="w-5 h-5 md:w-6 md:h-6 bg-green-100 rounded-full flex items-center justify-center mr-2">
                       <span className="text-green-600 text-xs md:text-sm font-bold">P</span>
                     </div>
@@ -805,7 +805,7 @@ export default function RegenerateQuotePage() {
 
                 {/* Delivery Information */}
                 <div className="border border-gray-200 rounded-lg p-4 md:p-6">
-                  <h3 className="text-base md:text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
                     <div className="w-5 h-5 md:w-6 md:h-6 bg-blue-100 rounded-full flex items-center justify-center mr-2">
                       <span className="text-blue-600 text-xs md:text-sm font-bold">D</span>
                     </div>
@@ -930,7 +930,7 @@ export default function RegenerateQuotePage() {
                 {standardFormData.vehicles.map((vehicle, index) => (
                   <Card key={vehicle.id} className="border border-gray-200">
                     <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-base md:text-lg">Vehicle {index + 1}</CardTitle>
+                      <CardTitle className="text-lg">Vehicle {index + 1}</CardTitle>
                       {standardFormData.vehicles.length > 1 && (
                         <Button variant="ghost" size="sm" onClick={() => removeVehicle(index)}>
                           <Trash2 className="h-4 w-4" />
@@ -1164,7 +1164,7 @@ export default function RegenerateQuotePage() {
                   {/* Route Summary */}
                   <Card className="border border-gray-200">
                     <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-base md:text-lg">Route Information</CardTitle>
+                      <CardTitle className="text-lg">Route Information</CardTitle>
                       <Button variant="ghost" size="sm" onClick={() => setCurrentStep(1)} className="text-xs md:text-sm">
                         Edit
                       </Button>
@@ -1196,7 +1196,7 @@ export default function RegenerateQuotePage() {
                   {/* Vehicle Summary */}
                   <Card className="border border-gray-200">
                     <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-base md:text-lg">Vehicle Information</CardTitle>
+                      <CardTitle className="text-lg">Vehicle Information</CardTitle>
                       <Button variant="ghost" size="sm" onClick={() => setCurrentStep(2)} className="text-xs md:text-sm">
                         Edit
                       </Button>
@@ -1219,7 +1219,7 @@ export default function RegenerateQuotePage() {
                   {standardFormData.specialInstructions && (
                     <Card className="border border-gray-200">
                       <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                        <CardTitle className="text-base md:text-lg">Additional Information</CardTitle>
+                        <CardTitle className="text-lg">Additional Information</CardTitle>
                         <Button variant="ghost" size="sm" onClick={() => setCurrentStep(3)} className="text-xs md:text-sm">
                           Edit
                         </Button>

@@ -3322,7 +3322,7 @@ Central Fleet Team`,
                 {/* Enhanced Progress Timeline */}
                 <Card className="shadow-sm hover:shadow-md transition-shadow duration-200">
                   <CardHeader className="pb-4">
-                    <CardTitle className="text-xl font-semibold text-gray-900">
+                    <CardTitle className="text-lg">
                       Quote Progress
                     </CardTitle>
                   </CardHeader>
@@ -3544,7 +3544,7 @@ Central Fleet Team`,
                               />
                             </div>
                           ) : (
-                            <p className="text-lg font-semibold text-gray-900">
+                            <p className="text-lg">
                               {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
                             </p>
                           )}
@@ -5212,7 +5212,7 @@ Central Fleet Team`,
                 {/* Communication Timeline */}
                 <Card className="border border-gray-200">
                   <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold text-gray-900">Communication Timeline</CardTitle>
+                    <CardTitle className="text-lg">Communication Timeline</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0">
                     <div className="space-y-4">
@@ -5332,7 +5332,7 @@ Central Fleet Team`,
                 {/* Quick Contact */}
                 <Card className="border border-gray-200">
                   <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold text-gray-900">Quick Contact</CardTitle>
+                    <CardTitle className="text-lg">Quick Contact</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-4">
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
@@ -5376,7 +5376,7 @@ Central Fleet Team`,
                 {/* Email Templates */}
                 <Card className="border border-gray-200">
                   <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold text-gray-900">Email Templates</CardTitle>
+                    <CardTitle className="text-lg">Email Templates</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-2">
                     {[
@@ -5402,7 +5402,7 @@ Central Fleet Team`,
                 {/* Communication Stats */}
                 <Card className="border border-gray-200">
                   <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold text-gray-900">Communication Stats</CardTitle>
+                    <CardTitle className="text-lg">Communication Stats</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-3">
                     <div className="flex items-center justify-between text-sm">

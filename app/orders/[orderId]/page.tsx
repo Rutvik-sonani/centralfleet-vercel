@@ -396,7 +396,7 @@ export default function OrderDetailsPage() {
             {/* Vehicle Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
+                <CardTitle className="flex items-center text-lg">
                   <Package className="h-5 w-5 mr-2" />
                   Vehicle Information
                 </CardTitle>
@@ -551,7 +551,7 @@ export default function OrderDetailsPage() {
             {/* Order Summary */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
+                <CardTitle className="flex items-center text-lg">
                   <FileText className="h-5 w-5 mr-2" />
                   Order Summary
                 </CardTitle>
@@ -679,7 +679,7 @@ export default function OrderDetailsPage() {
             {order?.carrier?.id && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center">
+                  <CardTitle className="flex items-center text-lg">
                     <Truck className="h-5 w-5 mr-2" />
                     Carrier Information
                   </CardTitle>
@@ -724,7 +724,7 @@ export default function OrderDetailsPage() {
             {/* Quick Actions */}
             <Card>
               <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
+                <CardTitle className="text-lg">Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
 

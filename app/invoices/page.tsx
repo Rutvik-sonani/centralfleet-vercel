@@ -614,7 +614,7 @@ export default function InvoicesPage() {
             {/* Page Header - Responsive */}
         <div className="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-left">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Invoices & Billing</h1>
+            <h1 className="text-2xl font-bold text-gray-900">Invoices & Billing</h1>
             <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your transport invoices and payments</p>
           </div>
         </div>

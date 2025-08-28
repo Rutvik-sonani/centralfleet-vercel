@@ -426,7 +426,7 @@ export default function DashboardPage() {
         {/* Welcome Section - Responsive */}
         <div className="flex flex-col space-y-4 sm:space-y-0 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-left">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-gray-900">
               Welcome back, {user?.firstName || 'User'}!
             </h1>
             <p className="text-sm sm:text-base text-gray-600 mt-1">
@@ -488,7 +488,7 @@ export default function DashboardPage() {
           <Card className="card">
             <CardHeader className="flex flex-row items-center justify-between p-4 sm:p-6">
               <div className="text-left">
-                <CardTitle className="text-base sm:text-lg font-semibold">Recent Quotes</CardTitle>
+                <CardTitle className="text-lg">Recent Quotes</CardTitle>
                 <p className="text-xs sm:text-sm text-gray-500 mt-1">Quotes awaiting your decision</p>
               </div>
               <Button variant="outline" size="sm" onClick={handleViewAllQuotes} className="flex-shrink-0">
@@ -682,7 +682,7 @@ export default function DashboardPage() {
             <div className="xl:col-span-2">
               <Card className="card">
                 <CardHeader className="flex flex-row items-center justify-between p-4 sm:p-6">
-                  <CardTitle className="text-base sm:text-lg font-semibold text-left">Recent Orders</CardTitle>
+                  <CardTitle className="text-lg">Recent Orders</CardTitle>
                   <Button variant="outline" size="sm" onClick={handleViewAllOrders} className="flex-shrink-0">
                     View All
                   </Button>
@@ -803,7 +803,7 @@ export default function DashboardPage() {
             <div>
               <Card className="card">
                 <CardHeader className="p-4 sm:p-6">
-                  <CardTitle className="text-base sm:text-lg font-semibold text-left">Recent Updates</CardTitle>
+                  <CardTitle className="text-lg">Recent Updates</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 sm:space-y-4 p-4 sm:p-6 pt-0">
                   {notifications.length === 0 ? (
