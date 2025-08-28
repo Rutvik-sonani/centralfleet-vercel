@@ -1662,9 +1662,9 @@ export default function AdminOrderDetailsPage() {
                         Route Information
                       </CardTitle>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs">
+                        {/* <Badge variant="outline" className="text-xs">
                           {order.route.distance}
-                        </Badge>
+                        </Badge> */}
                         <Button
                           variant="outline"
                           size="sm"
