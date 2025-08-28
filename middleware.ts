@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
   
   // Routes that don't require authentication
   const publicRoutes = ['/login', '/register', '/'];
-  const isPublicRoute = publicRoutes.includes(pathname);
+  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/carrier-quote/');
   
   // Routes that require authentication
   const protectedRoutes = ['/dashboard', '/quotes', '/orders', '/profile', '/invoices', '/quote-request'];
@@ -40,7 +40,7 @@ export async function middleware(request: NextRequest) {
   const isAdminAPIRoute = pathname.startsWith('/api/admin');
   
   // API protected routes (customer API routes)
-  const isProtectedAPIRoute = pathname.startsWith('/api/') && !pathname.startsWith('/api/auth') && !pathname.startsWith('/api/test') && !isAdminAPIRoute;
+  const isProtectedAPIRoute = pathname.startsWith('/api/') && !pathname.startsWith('/api/auth') && !pathname.startsWith('/api/test') && !pathname.startsWith('/api/carrier-quote') && !isAdminAPIRoute;
   
   // Skip authentication for public routes
   if (isPublicRoute && !isAdminRoute) {
