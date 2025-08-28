@@ -38,10 +38,27 @@ export interface Order extends PrismaOrder {
     email: string
     company: string
   }
+  carrier?: {
+    id: string
+    name: string
+    contactName: string
+    contactPhone: string
+    contactEmail: string
+  }
   invoice?: {
     id: number
     invoiceNumber: string
+    number: string
     status: string
+    paymentStatus: "unpaid" | "paid" | "processing" | "overdue"
+    invoiceStatus: "unsent" | "sent" | "completed" | "overdue"
+    amountDue: number
+    amountPaid?: number
+    dueDate: string
+    sentDate?: string
+    paidDate?: string
+    paymentMethod?: string
+    paymentNotes?: string
   }
   confirmedAt?: Date
 }
@@ -925,10 +942,27 @@ function transformOrder(order: any): Order {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
     } : undefined,
+    carrier: order.Carrier ? {
+      id: order.Carrier.id,
+      name: order.Carrier.name,
+      contactName: order.Carrier.contactName,
+      contactPhone: order.Carrier.contactPhone,
+      contactEmail: order.Carrier.contactEmail
+    } : undefined,
     invoice: order.invoices && order.invoices.length > 0 ? {
       id: order.invoices[order.invoices.length - 1].id,
       invoiceNumber: order.invoices[order.invoices.length - 1].invoiceId,
-      status: order.invoices[order.invoices.length - 1].status
+      number: order.invoices[order.invoices.length - 1].invoiceId,
+      status: order.invoices[order.invoices.length - 1].status.toLowerCase(),
+      paymentStatus: order.invoices[order.invoices.length - 1].status.toLowerCase(),
+      invoiceStatus: order.invoices[order.invoices.length - 1].status.toLowerCase(),
+      amountDue: parseFloat(order.invoices[order.invoices.length - 1].totalAmount.toString()) || 0,
+      amountPaid: order.invoices[order.invoices.length - 1].paidDate ? parseFloat(order.invoices[order.invoices.length - 1].totalAmount.toString()) || 0 : undefined,
+      dueDate: order.invoices[order.invoices.length - 1].dueDate ? order.invoices[order.invoices.length - 1].dueDate.toISOString().split('T')[0] : '',
+      sentDate: order.invoices[order.invoices.length - 1].issueDate ? order.invoices[order.invoices.length - 1].issueDate.toISOString().split('T')[0] : undefined,
+      paidDate: order.invoices[order.invoices.length - 1].paidDate ? order.invoices[order.invoices.length - 1].paidDate.toISOString().split('T')[0] : undefined,
+      paymentMethod: order.invoices[order.invoices.length - 1].paymentMethod || undefined,
+      paymentNotes: order.invoices[order.invoices.length - 1].notes || undefined
     } : undefined
   }
 }

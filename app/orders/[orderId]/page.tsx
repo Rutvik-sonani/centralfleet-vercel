@@ -54,6 +54,7 @@ interface Order {
   updated_at: string
   createdAt?: string
   updatedAt?: string
+  customerPrice?: number
   quote?: {
     id: number
     quoteId: string
@@ -96,10 +97,27 @@ interface Order {
     email: string
     company: string
   }
+  carrier?: {
+    id: string
+    name: string
+    contactName: string
+    contactPhone: string
+    contactEmail: string
+  }
   invoice?: {
     id: number
     invoiceNumber: string
+    number: string
     status: string
+    paymentStatus: "unpaid" | "paid" | "processing" | "overdue"
+    invoiceStatus: "unsent" | "sent" | "completed" | "overdue"
+    amountDue: number
+    amountPaid?: number
+    dueDate: string
+    sentDate?: string
+    paidDate?: string
+    paymentMethod?: string
+    paymentNotes?: string
   }
 }
 
@@ -116,6 +134,21 @@ const getStatusColor = (status: string) => {
       return "bg-orange-100 text-orange-800"
     case "cancelled":
       return "bg-red-100 text-red-800"
+    default:
+      return "bg-gray-100 text-gray-800"
+  }
+}
+
+const getPaymentStatusColor = (status: string) => {
+  switch (status.toLowerCase()) {
+    case "paid":
+      return "bg-green-100 text-green-800"
+    case "unpaid":
+      return "bg-red-100 text-red-800"
+    case "processing":
+      return "bg-blue-100 text-blue-800"
+    case "overdue":
+      return "bg-orange-100 text-orange-800"
     default:
       return "bg-gray-100 text-gray-800"
   }
@@ -572,6 +605,75 @@ export default function OrderDetailsPage() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Invoice Information */}
+            {order.invoice && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Invoice Information</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
+                      <span
+                        className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
+                        onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                      >
+                        {order.invoice.number || order.invoice.invoiceNumber}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-500">Payment Status:</span>
+                      <Badge className={`${getPaymentStatusColor(order.invoice.paymentStatus || order.invoice.status)} text-xs px-2 py-1`}>
+                        {(order.invoice.paymentStatus || order.invoice.status) === "paid"
+                          ? "Paid"
+                          : (order.invoice.paymentStatus || order.invoice.status) === "unpaid"
+                            ? "Unpaid"
+                            : (order.invoice.paymentStatus || order.invoice.status) === "processing"
+                              ? "Processing"
+                              : "Overdue"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-500">Amount Due:</span>
+                      <span className="text-sm font-semibold text-gray-900">
+                        ${(order.invoice.amountDue || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-500">Due Date:</span>
+                      <span className="text-sm text-gray-900">{order.invoice.dueDate || 'Not set'}</span>
+                    </div>
+                    {order.invoice.sentDate && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-gray-500">Sent Date:</span>
+                        <span className="text-sm text-gray-900">{order.invoice.sentDate}</span>
+                      </div>
+                    )}
+                    {order.invoice.paidDate && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-gray-500">Paid Date:</span>
+                        <span className="text-sm text-gray-900">{order.invoice.paidDate}</span>
+                      </div>
+                    )}
+
+                    {/* Invoice Actions */}
+                    <div className="flex gap-2 pt-3 border-t">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                        className="flex-1 bg-transparent"
+                      >
+                        <FileText className="h-4 w-4 mr-2" />
+                        View
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Carrier Information */}
             {order?.carrier?.id && (

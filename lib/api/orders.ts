@@ -63,6 +63,28 @@ export interface Order {
     email: string
     company: string
   }
+  carrier?: {
+    id: string
+    name: string
+    contactName: string
+    contactPhone: string
+    contactEmail: string
+  }
+  invoice?: {
+    id: number
+    invoiceNumber: string
+    number: string
+    status: string
+    paymentStatus: "unpaid" | "paid" | "processing" | "overdue"
+    invoiceStatus: "unsent" | "sent" | "completed" | "overdue"
+    amountDue: number
+    amountPaid?: number
+    dueDate: string
+    sentDate?: string
+    paidDate?: string
+    paymentMethod?: string
+    paymentNotes?: string
+  }
 }
 
 export async function getOrders(
