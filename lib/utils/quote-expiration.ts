@@ -45,7 +45,7 @@ export function calculateTimeLeft(validUntil: string | Date | null | undefined):
   if (hours === 1) return `1 hour left`
   if (minutes > 1) return `${minutes} minutes left`
   if (minutes === 1) return `1 minute left`
-  return 'Less than 1 minute'
+  return '--'
 }
 
 /**

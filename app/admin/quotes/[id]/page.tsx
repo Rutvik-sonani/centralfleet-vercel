@@ -4149,7 +4149,7 @@ Central Fleet Team`,
                           <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "No expiry set"}</p>
                         )}
                         {/* Expiration status display */}
-                        {!editingSection?.includes("pricing") && isClient && quote.pricing?.validUntil && (() => {
+                        {/* {!editingSection?.includes("pricing") && isClient && quote.pricing?.validUntil && (() => {
                           const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
                           if (expirationStatus.timeLeft !== 'No expiry set' && expirationStatus.timeLeft !== 'Quote finalized') {
                             return (
@@ -4165,7 +4165,7 @@ Central Fleet Team`,
                             )
                           }
                           return null
-                        })()}
+                        })()} */}
                       </div>
 
                       <div className="grid grid-cols-3 gap-4 text-sm">
