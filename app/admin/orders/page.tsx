@@ -848,7 +848,7 @@ function AdminOrdersContent() {
                               <Badge
                                 className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
                               >
-                                {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace(/_/g, ' ')}
                               </Badge>
                             </Link>
                           </td>
@@ -898,7 +898,7 @@ function AdminOrdersContent() {
                                </Link>
                              </div>
                              <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(order.status)} text-xs px-2 py-1`}>
-                               {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                               {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace(/_/g, ' ')}
                              </div>
                            </div>
 
