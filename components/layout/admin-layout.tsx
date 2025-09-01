@@ -28,6 +28,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { ImprovedAdminProtectedRoute } from "@/components/ui/improved-admin-errors"
+import { Toaster } from "@/components/ui/toaster"
 import { NotificationProvider } from "@/components/ui/simple-notification"
 import { SidebarCountsProvider, useSidebarCounts } from "@/contexts/sidebar-counts-context"
 
@@ -470,6 +471,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
           </main>
         </div>
         </div>
+        <Toaster />
       </ImprovedAdminProtectedRoute>
     </NotificationProvider>
   )

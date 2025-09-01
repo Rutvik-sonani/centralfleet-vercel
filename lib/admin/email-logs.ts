@@ -331,6 +331,23 @@ export async function getEmailLogById(id: string): Promise<EmailLogData | null> 
 
 export async function retryFailedEmail(id: string): Promise<boolean> {
   try {
+    // Get the email log first
+    const emailLog = await prisma.emailLog.findUnique({
+      where: { id }
+    })
+    
+    if (!emailLog) {
+      console.error('Email log not found for retry:', id)
+      return false
+    }
+    
+    if (emailLog.status !== 'FAILED') {
+      console.error('Email is not in FAILED status:', emailLog.status)
+      return false
+    }
+    
+    console.log(`[RETRY EMAIL] Starting retry for: ${emailLog.emailKey}`)
+    
     // Reset the email log status to PENDING for retry
     await prisma.emailLog.update({
       where: { id },
@@ -342,7 +359,20 @@ export async function retryFailedEmail(id: string): Promise<boolean> {
       }
     })
     
-    return true
+    // Import EmailQueueService to use its sendEmail method
+    const { emailQueueService } = await import('@/lib/services/email-queue-service')
+    
+    // Directly send the email using the existing service
+    const result = await emailQueueService.retrySingleEmail(id, emailLog.emailData)
+    
+    if (result.success) {
+      console.log(`[RETRY EMAIL] Successfully sent: ${emailLog.emailKey}`)
+      return true
+    } else {
+      console.error(`[RETRY EMAIL] Failed to send: ${emailLog.emailKey} - ${result.error}`)
+      return false
+    }
+    
   } catch (error) {
     console.error('Error retrying failed email:', error)
     return false

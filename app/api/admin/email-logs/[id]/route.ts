@@ -4,14 +4,14 @@ import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
   
   try {
-    const { id } = params
+    const { id } = await params
     
     if (!id) {
       return NextResponse.json(
@@ -44,14 +44,14 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
   
   try {
-    const { id } = params
+    const { id } = await params
     const data = await request.json()
     const { action } = data
     

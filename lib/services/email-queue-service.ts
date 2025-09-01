@@ -133,7 +133,20 @@ export class EmailQueueService {
           emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(templateData)
           break
         case 'order_confirmation':
-          emailResult = await emailTemplateService.sendOrderConfirmationToCustomer(templateData)
+          // Transform data for order confirmation
+          const orderConfirmationData = {
+            customerEmail: templateData.recipient?.email || emailLog.recipientEmail,
+            customerName: templateData.recipient?.firstName || 'Customer',
+            orderId: templateData.orderId || 'N/A',
+            quoteId: templateData.quoteId || 'N/A',
+            pickupLocation: templateData.pickupLocation || 'Pickup Location',
+            deliveryLocation: templateData.deliveryLocation || 'Delivery Location',
+            vehicleDetails: templateData.vehicleDetails || 'Vehicle',
+            estimatedPickupDate: templateData.estimatedPickupDate || 'TBD',
+            estimatedDeliveryDate: templateData.estimatedDeliveryDate || 'TBD',
+            trackingLink: templateData.trackingLink || `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${templateData.orderId || 'unknown'}`
+          }
+          emailResult = await emailTemplateService.sendOrderConfirmationToCustomer(orderConfirmationData)
           break
         case 'order_status_update':
           emailResult = await emailTemplateService.sendOrderStatusUpdateToCustomer(templateData)
@@ -173,6 +186,83 @@ export class EmailQueueService {
           break
         case 'notification_quote':
           emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(templateData)
+          break
+        case 'notification_order_update':
+          // Transform notification data to match the expected format
+          console.log(`[EMAIL QUEUE] Processing notification_order_update with templateData:`, JSON.stringify(templateData, null, 2))
+          
+          const orderUpdateData = {
+            customerEmail: templateData.recipient?.email || emailLog.recipientEmail,
+            customerName: templateData.recipient?.firstName || 'Customer',
+            orderId: templateData.orderId || 'N/A',
+            orderNumber: templateData.orderId || 'N/A',
+            subject: templateData.template?.subject || 'Order Update',
+            message: templateData.template?.html || templateData.template?.text || 'Order status has been updated.',
+            status: templateData.status || 'Updated',
+            pickupLocation: templateData.pickupLocation || 'TBD',
+            deliveryLocation: templateData.deliveryLocation || 'TBD',
+            vehicle: templateData.vehicleDetails || 'Vehicle',
+            trackingLink: templateData.trackingLink
+          }
+          
+          console.log(`[EMAIL QUEUE] Transformed orderUpdateData:`, JSON.stringify(orderUpdateData, null, 2))
+          emailResult = await emailTemplateService.sendOrderStatusUpdateToCustomer(orderUpdateData)
+          break
+        case 'notification_payment':
+          // Transform notification data for payment confirmation
+          const paymentData = {
+            customerEmail: templateData.recipient?.email || emailLog.recipientEmail,
+            customerName: templateData.recipient?.firstName || 'Customer',
+            invoiceId: templateData.invoiceId || 'N/A',
+            orderId: templateData.orderId || 'N/A',
+            amountPaid: templateData.amountPaid || '0.00',
+            paymentDate: templateData.paymentDate || new Date().toLocaleDateString(),
+            paymentMethod: templateData.paymentMethod || 'Credit Card',
+            vehicleDetails: templateData.vehicleDetails || 'Vehicle'
+          }
+          emailResult = await emailTemplateService.sendPaymentConfirmationToCustomer(paymentData)
+          break
+        case 'notification_delivery':
+          // Transform notification data for delivery confirmation
+          const deliveryData = {
+            customerEmail: templateData.recipient?.email || emailLog.recipientEmail,
+            customerName: templateData.recipient?.firstName || 'Customer',
+            orderId: templateData.orderId || 'N/A',
+            vehicleDetails: templateData.vehicleDetails || 'Vehicle',
+            deliveryDate: templateData.deliveryDate || new Date().toLocaleDateString(),
+            deliveryLocation: templateData.deliveryLocation || 'Delivery Location',
+            carrierName: templateData.carrierName || 'Carrier'
+          }
+          emailResult = await emailTemplateService.sendDeliveryConfirmationToCustomer(deliveryData)
+          break
+        case 'notification_system':
+          // Use order status update for system notifications
+          const systemData = {
+            customerEmail: templateData.recipient?.email || emailLog.recipientEmail,
+            customerName: templateData.recipient?.firstName || 'Customer',
+            orderId: templateData.orderId || 'N/A',
+            orderNumber: templateData.orderId || 'N/A',
+            subject: templateData.template?.subject || 'System Notification',
+            message: templateData.template?.html || templateData.template?.text || 'System notification.',
+            status: templateData.status || 'System Update',
+            pickupLocation: templateData.pickupLocation || 'TBD',
+            deliveryLocation: templateData.deliveryLocation || 'TBD',
+            vehicle: templateData.vehicleDetails || 'Vehicle'
+          }
+          emailResult = await emailTemplateService.sendOrderStatusUpdateToCustomer(systemData)
+          break
+        case 'notification_reminder':
+          // Use quote confirmation for reminders
+          const reminderData = {
+            customerEmail: templateData.recipient?.email || emailLog.recipientEmail,
+            customerName: templateData.recipient?.firstName || 'Customer',
+            quoteId: templateData.quoteId || 'N/A',
+            pickupLocation: templateData.pickupLocation || 'Pickup Location',
+            deliveryLocation: templateData.deliveryLocation || 'Delivery Location',
+            vehicleDetails: templateData.vehicleDetails || 'Vehicle',
+            customerPortalLink: templateData.customerPortalLink || `${process.env.NEXT_PUBLIC_BASE_URL}/dashboard`
+          }
+          emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(reminderData)
           break
         default:
           throw new Error(`Unknown template type: ${emailLog.templateType}`)
@@ -286,6 +376,25 @@ export class EmailQueueService {
     })
 
     console.log(`[EMAIL QUEUE] Cleaned up ${result.count} old email logs`)
+  }
+
+  /**
+   * Retry a single email by ID (used by the resend functionality)
+   */
+  async retrySingleEmail(emailLogId: string, templateData: any): Promise<EmailResult> {
+    try {
+      console.log(`[EMAIL QUEUE] Retrying single email: ${emailLogId}`)
+      
+      // Use the existing sendEmail method to process the retry
+      return await this.sendEmail(emailLogId, templateData)
+      
+    } catch (error: any) {
+      console.error(`[EMAIL QUEUE] Error retrying single email ${emailLogId}:`, error)
+      return {
+        success: false,
+        error: error.message || 'Unknown error retrying email'
+      }
+    }
   }
 
   /**
