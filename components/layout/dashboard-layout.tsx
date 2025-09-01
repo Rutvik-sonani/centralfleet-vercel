@@ -323,7 +323,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
           </header>
 
           {/* Main Content */}
-          <main className="flex-1 px-6 py-8 lg:px-8 overflow-y-auto bg-gray-50">
+          <main className="flex-1 px-4 py-6 lg:px-8 overflow-y-auto bg-gray-50">
             <div className="w-full space-y-8">
               {children}
             </div>
