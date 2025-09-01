@@ -65,12 +65,12 @@ const getExpirationDisplayInfo = (validUntil?: string, status?: string): { days:
   }
   
   if (expirationStatus.timeLeft === 'Quote finalized') {
-    return { days: null, isExpired: false, displayText: "-" }
+    return { days: null, isExpired: false, displayText: "—" }
   }
   
   // For expired quotes that shouldn't auto-transition (like accepted quotes)
   if (expirationStatus.isExpired && !expirationStatus.shouldAutoTransition) {
-    return { days: null, isExpired: false, displayText: "-" }
+    return { days: null, isExpired: false, displayText: "—" }
   }
   
   // Only calculate days if we have a valid validUntil date
@@ -877,7 +877,7 @@ function AdminQuotesContent() {
                                 if (expirationInfo.days === null) {
                                   // No expiration date - infinite
                                   return (
-                                    <span className="text-sm font-medium text-gray-500">
+                                    <span className="text-gray-400 italic">
                                       {expirationInfo.displayText}
                                     </span>
                                   )
