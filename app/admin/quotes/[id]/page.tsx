@@ -4361,11 +4361,6 @@ Central Fleet Team`,
                     <CardTitle className="flex items-center text-lg">
                       <User className="h-5 w-5 mr-2" />
                       Customer Information
-                      {/* API Status Indicator */}
-                      <div className="ml-2 flex items-center gap-1 px-2 py-1 bg-green-50 border border-green-200 rounded text-xs text-green-700">
-                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        API
-                      </div>
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
