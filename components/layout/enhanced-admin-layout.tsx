@@ -140,9 +140,9 @@ export default function EnhancedAdminLayout({
     return () => document.removeEventListener('click', handleClickOutside)
   }, [])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (confirm("Are you sure you want to log out?")) {
-      logout()
+      await logout()
     }
   }
 
