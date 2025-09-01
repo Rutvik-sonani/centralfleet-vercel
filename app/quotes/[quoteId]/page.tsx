@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
+import BillingAddressModal from "@/components/modals/billing-address-modal"
+import { useAuth } from "@/contexts/auth-context"
 import {
   ArrowLeft,
   MapPin,
@@ -265,6 +267,7 @@ const getCustomStatusLabel = (status: string, hasQuote: boolean, isExpired?: boo
 export default function QuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
+  const { user, refreshUser } = useAuth()
   const quoteId = params.quoteId as string
   const [quote, setQuote] = useState<Quote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -276,11 +279,38 @@ export default function QuoteDetailsPage() {
   const [showSuccessToast, setShowSuccessToast] = useState(false)
   const [showMap, setShowMap] = useState(false)
   const [isClient, setIsClient] = useState(false)
+  const [showBillingAddressModal, setShowBillingAddressModal] = useState(false)
+  const [userProfile, setUserProfile] = useState<any>(null)
 
   // Prevent hydration mismatch by only calculating expiration on client
   useEffect(() => {
     setIsClient(true)
   }, [])
+
+  // Fetch user profile data
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      if (!user) return
+      
+      try {
+        const response = await fetch('/api/profile/me', {
+          method: 'GET',
+          credentials: 'include',
+        })
+        
+        if (response.ok) {
+          const data = await response.json()
+          if (data.success && data.user) {
+            setUserProfile(data.user)
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch user profile:', error)
+      }
+    }
+
+    fetchUserProfile()
+  }, [user])
 
   useEffect(() => {
     const fetchQuote = async () => {
@@ -323,6 +353,29 @@ export default function QuoteDetailsPage() {
   }
 
   const handleAcceptQuote = async () => {
+    // Check if user has billing address
+    if (!userProfile?.billingAddress || !isValidBillingAddress(userProfile.billingAddress)) {
+      setShowBillingAddressModal(true)
+      return
+    }
+
+    // Proceed with quote acceptance
+    await proceedWithQuoteAcceptance()
+  }
+
+  const isValidBillingAddress = (billingAddress: any): boolean => {
+    if (!billingAddress) return false
+    
+    return !!(
+      billingAddress.fullName?.trim() &&
+      billingAddress.address?.trim() &&
+      billingAddress.city?.trim() &&
+      billingAddress.province?.trim() &&
+      billingAddress.postalCode?.trim()
+    )
+  }
+
+  const proceedWithQuoteAcceptance = async () => {
     setIsAcceptingQuote(true)
     try {
       const result = await acceptQuote(quoteId)
@@ -337,6 +390,47 @@ export default function QuoteDetailsPage() {
       alert("Failed to accept quote. Please try again.")
     } finally {
       setIsAcceptingQuote(false)
+    }
+  }
+
+  const handleSaveBillingAddress = async (billingAddress: any) => {
+    try {
+      const response = await fetch('/api/profile/update', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          billingAddress
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          // Update local user profile state
+          setUserProfile((prev: any) => ({
+            ...prev,
+            billingAddress
+          }))
+          
+          // Refresh user context
+          await refreshUser()
+          
+          // Close modal and proceed with quote acceptance
+          setShowBillingAddressModal(false)
+          await proceedWithQuoteAcceptance()
+        } else {
+          throw new Error(data.error || 'Failed to save billing address')
+        }
+      } else {
+        throw new Error('Failed to save billing address')
+      }
+    } catch (error) {
+      console.error('Error saving billing address:', error)
+      alert('Failed to save billing address. Please try again.')
+      throw error
     }
   }
 
@@ -384,9 +478,9 @@ export default function QuoteDetailsPage() {
       let y = 20;
 
       // Colors
-      const primaryColor = [37, 99, 235]; // Blue-600
-      const grayColor = [107, 114, 128]; // Gray-500
-      const lightGrayColor = [243, 244, 246]; // Gray-100
+      const primaryColor: [number, number, number] = [37, 99, 235]; // Blue-600
+      const grayColor: [number, number, number] = [107, 114, 128]; // Gray-500
+      const lightGrayColor: [number, number, number] = [243, 244, 246]; // Gray-100
 
       // Professional Header with Company Branding
       doc.setFillColor(...primaryColor);
@@ -963,7 +1057,7 @@ export default function QuoteDetailsPage() {
               showUploadButton={true}
               onUpload={() => {
                 // Refresh quote data if needed
-                fetchQuote()
+                // Quote data will be refreshed automatically
               }}
             />
 
@@ -1164,6 +1258,21 @@ export default function QuoteDetailsPage() {
             </div>
           </div>
         )}
+
+        {/* Billing Address Modal */}
+        <BillingAddressModal
+          isOpen={showBillingAddressModal}
+          onClose={() => setShowBillingAddressModal(false)}
+          onSave={handleSaveBillingAddress}
+          initialAddress={{
+            fullName: userProfile ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim() : "",
+            address: userProfile?.address || "",
+            city: "",
+            province: "",
+            postalCode: "",
+            country: "Canada"
+          }}
+        />
       </div>
     </DashboardLayout>
   )
