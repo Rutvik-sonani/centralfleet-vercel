@@ -136,7 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     checkAuth()
   }, [isClient])
 
-  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string; user?: any }> => {
     try {
       console.log('AuthContext: Starting login for:', email, 'at:', new Date().toISOString())
       setIsLoading(true)
@@ -169,7 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user)
-        return { success: true }
+        return { success: true, user: data.user }
       } else {
         const errorMessage = data.error || "Login failed"
         console.error('AuthContext: Login failed:', {

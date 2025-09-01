@@ -48,26 +48,19 @@ export default function LoginPage() {
 
     try {
       const result = await login(email, password)
-      console.log(result);
+      console.log('Login result:', result);
 
-      if (result.success && result.user) {
-        // Redirect will happ
-        // en automatically via 
-        if (result.user.role === "ADMIN") {
-          console.log('LoginPage: Admin user detected, redirecting to /admin')
-          router.push("/admin")
-          // window.location.replace("/admin");
-
-        } else {
-          console.log('LoginPage: Regular user detected, redirecting to /dashboard')
-          router.push("/dashboard")
-          // window.location.replace("/dashboard");
-
-        }
+      if (result.success) {
+        // Clear any existing error
+        setError("")
+        // Redirect will happen automatically via useEffect after auth state updates
+        console.log('LoginPage: Login successful, waiting for auth state update')
       } else {
+        console.error('Login failed:', result.error)
         setError(result.error || "Login failed")
       }
     } catch (err) {
+      console.error('Login exception:', err)
       setError("An unexpected error occurred")
     } finally {
       setIsLoading(false)
