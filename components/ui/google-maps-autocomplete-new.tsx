@@ -29,6 +29,7 @@ export default function GoogleMapsAutocomplete({
 }: GoogleMapsAutocompleteProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
+  const observerRef = useRef<MutationObserver | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const isInitializedRef = useRef(false)
@@ -85,6 +86,45 @@ export default function GoogleMapsAutocomplete({
             fields: ['address_components', 'formatted_address', 'geometry', 'place_id']
           })
 
+          // Ensure the dropdown container is properly configured for modal usage
+          setTimeout(() => {
+            const containers = document.querySelectorAll('.pac-container')
+            containers.forEach(container => {
+              const htmlContainer = container as HTMLElement
+              htmlContainer.style.zIndex = '9999'
+              htmlContainer.style.pointerEvents = 'auto'
+              htmlContainer.style.position = 'absolute'
+              
+              // Make all child elements clickable
+              const items = htmlContainer.querySelectorAll('.pac-item')
+              items.forEach(item => {
+                const htmlItem = item as HTMLElement
+                htmlItem.style.pointerEvents = 'auto'
+                htmlItem.style.cursor = 'pointer'
+              })
+            })
+          }, 100)
+
+          // Add a mutation observer to handle dynamically added suggestions
+          const observer = new MutationObserver(() => {
+            const containers = document.querySelectorAll('.pac-container')
+            containers.forEach(container => {
+              const htmlContainer = container as HTMLElement
+              htmlContainer.style.zIndex = '9999'
+              htmlContainer.style.pointerEvents = 'auto'
+              
+              const items = htmlContainer.querySelectorAll('.pac-item')
+              items.forEach(item => {
+                const htmlItem = item as HTMLElement
+                htmlItem.style.pointerEvents = 'auto'
+                htmlItem.style.cursor = 'pointer'
+              })
+            })
+          })
+
+          observer.observe(document.body, { childList: true, subtree: true })
+          observerRef.current = observer
+
           // Handle place selection
           autocomplete.addListener('place_changed', () => {
             const place = autocomplete.getPlace()
@@ -127,6 +167,10 @@ export default function GoogleMapsAutocomplete({
       if (autocompleteRef.current) {
         google.maps.event.clearInstanceListeners(autocompleteRef.current)
         autocompleteRef.current = null
+      }
+      if (observerRef.current) {
+        observerRef.current.disconnect()
+        observerRef.current = null
       }
       isInitializedRef.current = false
     }

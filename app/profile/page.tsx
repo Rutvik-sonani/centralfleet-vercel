@@ -14,7 +14,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import AddressModal, { Address } from "@/components/ui/address-modal"
 import AddressCard from "@/components/ui/address-card"
-import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 import { NotificationPreferences, defaultNotificationPreferences } from "@/lib/types/notification-preferences"
 
 export default function ProfilePage() {
@@ -57,9 +57,11 @@ export default function ProfilePage() {
     city: "",
     province: "",
     postalCode: "",
-    country: "Canada"
+    country: "Canada",
+    placeDetails: null
   })
   const [isBillingEditing, setIsBillingEditing] = useState(false)
+  const [billingAddressValue, setBillingAddressValue] = useState("")
 
   // Store Google Maps place details for the address
   const [addressPlaceDetails, setAddressPlaceDetails] = useState<any>(null)
@@ -127,7 +129,11 @@ export default function ProfilePage() {
 
               // Load billing address data
               if (data.user.billingAddress) {
-                setBillingAddress(data.user.billingAddress)
+                setBillingAddress({
+                  ...data.user.billingAddress,
+                  placeDetails: data.user.billingAddress.placeDetails || null
+                })
+                setBillingAddressValue(data.user.billingAddress.address || "")
               } else {
                 // Set defaults if no billing address exists
                 setBillingAddress({
@@ -136,8 +142,10 @@ export default function ProfilePage() {
                   city: "",
                   province: "",
                   postalCode: "",
-                  country: "Canada"
+                  country: "Canada",
+                  placeDetails: null
                 })
+                setBillingAddressValue(data.user.address || "")
               }
               
               // Load addresses if they exist
@@ -193,12 +201,64 @@ export default function ProfilePage() {
     setAddressPlaceDetails(placeDetails || null)
   }
 
+  // Extract address components from Google Places data
+  const extractBillingAddressComponents = (placeDetails: any) => {
+    if (!placeDetails || !placeDetails.address_components) {
+      return {}
+    }
+
+    let city = ""
+    let province = ""
+    let postalCode = ""
+    let country = ""
+
+    placeDetails.address_components.forEach((component: any) => {
+      const types = component.types
+
+      if (types.includes("locality")) {
+        city = component.long_name
+      } else if (types.includes("administrative_area_level_1")) {
+        province = component.short_name
+      } else if (types.includes("postal_code")) {
+        postalCode = component.long_name
+      } else if (types.includes("country")) {
+        country = component.long_name
+      }
+    })
+
+    return { city, province, postalCode, country }
+  }
+
+  // Handle Google Places address selection for billing
+  const handleBillingAddressAutocomplete = (address: string, placeDetails?: any) => {
+    setBillingAddressValue(address)
+    
+    if (placeDetails) {
+      const addressComponents = extractBillingAddressComponents(placeDetails)
+      
+      setBillingAddress(prev => ({
+        ...prev,
+        address,
+        city: addressComponents.city || prev.city,
+        province: addressComponents.province || prev.province,
+        postalCode: addressComponents.postalCode || prev.postalCode,
+        country: addressComponents.country || prev.country,
+        placeDetails
+      }))
+    } else {
+      setBillingAddress(prev => ({
+        ...prev,
+        address
+      }))
+    }
+  }
+
   const handleBillingAddressChange = (field: string, value: string) => {
     setBillingAddress((prev) => ({ ...prev, [field]: value }))
   }
 
   const handleSaveBillingAddress = async () => {
-    // Client-side validation
+    // Simplified validation since Google Places provides validated addresses
     const validationErrors = []
     
     if (!billingAddress.fullName.trim()) {
@@ -207,37 +267,6 @@ export default function ProfilePage() {
     
     if (!billingAddress.address.trim()) {
       validationErrors.push('Address is required')
-    }
-    
-    if (!billingAddress.city.trim()) {
-      validationErrors.push('City is required')
-    }
-    
-    if (!billingAddress.province.trim()) {
-      validationErrors.push('Province is required')
-    }
-    
-    if (!billingAddress.postalCode.trim()) {
-      validationErrors.push('Postal code is required')
-    }
-    
-    if (!billingAddress.country.trim()) {
-      validationErrors.push('Country is required')
-    }
-    
-    // Postal code format validation
-    if (billingAddress.country === 'Canada' && billingAddress.postalCode.trim()) {
-      const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
-      if (!canadianPostalRegex.test(billingAddress.postalCode.trim())) {
-        validationErrors.push('Please enter a valid Canadian postal code (e.g., A1A 1A1)')
-      }
-    }
-    
-    if (billingAddress.country === 'United States' && billingAddress.postalCode.trim()) {
-      const usZipRegex = /^\d{5}(-\d{4})?$/
-      if (!usZipRegex.test(billingAddress.postalCode.trim())) {
-        validationErrors.push('Please enter a valid US ZIP code (e.g., 12345 or 12345-6789)')
-      }
     }
     
     if (validationErrors.length > 0) {
@@ -1017,79 +1046,47 @@ export default function ProfilePage() {
                         </div>
 
                         <div className="space-y-2">
-                          <Label htmlFor="billingAddress">Address</Label>
-                          <Input
+                          <GoogleMapsAutocomplete
                             id="billingAddress"
-                            value={billingAddress.address}
-                            onChange={(e) => handleBillingAddressChange("address", e.target.value)}
-                            placeholder="Street address"
+                            label="Address"
+                            placeholder="Start typing your address..."
+                            value={billingAddressValue}
+                            onChange={handleBillingAddressAutocomplete}
                           />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="billingCity">City</Label>
-                            <Input
-                              id="billingCity"
-                              value={billingAddress.city}
-                              onChange={(e) => handleBillingAddressChange("city", e.target.value)}
-                              placeholder="City"
-                            />
+                        {/* Display extracted address components (read-only) */}
+                        {(billingAddress.city || billingAddress.province || billingAddress.postalCode || billingAddress.country) && (
+                          <div className="bg-gray-50 rounded-lg p-4 border">
+                            <h4 className="text-sm font-medium text-gray-700 mb-3">Address Details</h4>
+                            <div className="grid grid-cols-2 gap-3 text-sm">
+                              {billingAddress.city && (
+                                <div>
+                                  <span className="text-gray-500">City:</span>
+                                  <span className="ml-2 text-gray-900">{billingAddress.city}</span>
+                                </div>
+                              )}
+                              {billingAddress.province && (
+                                <div>
+                                  <span className="text-gray-500">Province/State:</span>
+                                  <span className="ml-2 text-gray-900">{billingAddress.province}</span>
+                                </div>
+                              )}
+                              {billingAddress.postalCode && (
+                                <div>
+                                  <span className="text-gray-500">Postal/ZIP Code:</span>
+                                  <span className="ml-2 text-gray-900">{billingAddress.postalCode}</span>
+                                </div>
+                              )}
+                              {billingAddress.country && (
+                                <div>
+                                  <span className="text-gray-500">Country:</span>
+                                  <span className="ml-2 text-gray-900">{billingAddress.country}</span>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="billingProvince">Province</Label>
-                            <Select
-                              value={billingAddress.province}
-                              onValueChange={(value) => handleBillingAddressChange("province", value)}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select province" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="AB">Alberta</SelectItem>
-                                <SelectItem value="BC">British Columbia</SelectItem>
-                                <SelectItem value="MB">Manitoba</SelectItem>
-                                <SelectItem value="NB">New Brunswick</SelectItem>
-                                <SelectItem value="NL">Newfoundland and Labrador</SelectItem>
-                                <SelectItem value="NS">Nova Scotia</SelectItem>
-                                <SelectItem value="ON">Ontario</SelectItem>
-                                <SelectItem value="PE">Prince Edward Island</SelectItem>
-                                <SelectItem value="QC">Quebec</SelectItem>
-                                <SelectItem value="SK">Saskatchewan</SelectItem>
-                                <SelectItem value="NT">Northwest Territories</SelectItem>
-                                <SelectItem value="NU">Nunavut</SelectItem>
-                                <SelectItem value="YT">Yukon</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div className="space-y-2">
-                            <Label htmlFor="billingPostalCode">Postal Code</Label>
-                            <Input
-                              id="billingPostalCode"
-                              value={billingAddress.postalCode}
-                              onChange={(e) => handleBillingAddressChange("postalCode", e.target.value)}
-                              placeholder="A1A 1A1"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="billingCountry">Country</Label>
-                            <Select
-                              value={billingAddress.country}
-                              onValueChange={(value) => handleBillingAddressChange("country", value)}
-                            >
-                              <SelectTrigger>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="Canada">Canada</SelectItem>
-                                <SelectItem value="United States">United States</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
+                        )}
 
                         <div className="flex justify-end space-x-3 pt-4">
                           <Button

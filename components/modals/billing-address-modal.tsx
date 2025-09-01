@@ -1,12 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Loader2, MapPin } from "lucide-react"
+import { Loader2, MapPin, AlertCircle } from "lucide-react"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 
 interface BillingAddress {
   fullName: string
@@ -15,12 +16,14 @@ interface BillingAddress {
   province: string
   postalCode: string
   country: string
+  placeDetails?: any
 }
 
 interface BillingAddressModalProps {
   isOpen: boolean
   onClose: () => void
   onSave: (address: BillingAddress) => Promise<void>
+  onSuccess?: () => void
   initialAddress?: Partial<BillingAddress>
 }
 
@@ -30,6 +33,7 @@ export default function BillingAddressModal({
   isOpen, 
   onClose, 
   onSave, 
+  onSuccess,
   initialAddress = {} 
 }: BillingAddressModalProps) {
   const [isLoading, setIsLoading] = useState(false)
@@ -39,9 +43,112 @@ export default function BillingAddressModal({
     city: initialAddress.city || "",
     province: initialAddress.province || "",
     postalCode: initialAddress.postalCode || "",
-    country: initialAddress.country || "Canada"
+    country: initialAddress.country || "Canada",
+    placeDetails: initialAddress.placeDetails || null
   })
   const [errors, setErrors] = useState<Partial<BillingAddress>>({})
+  const [addressValue, setAddressValue] = useState(initialAddress.address || "")
+  const [saveError, setSaveError] = useState("")
+
+  // Fix Google Places dropdown z-index issue in modal
+  useEffect(() => {
+    if (isOpen) {
+      // Set z-index for Google Places dropdown when modal is open
+      const style = document.createElement('style')
+      style.textContent = `
+        .pac-container {
+          z-index: 9999 !important;
+          pointer-events: auto !important;
+          position: absolute !important;
+        }
+        .pac-item {
+          cursor: pointer !important;
+          pointer-events: auto !important;
+        }
+        .pac-item:hover {
+          background-color: #e5e7eb !important;
+        }
+        /* Ensure modal doesn't block clicks on Google Places dropdown */
+        .pac-container * {
+          pointer-events: auto !important;
+        }
+        /* Ensure clicks work on all Google Places elements */
+        .pac-item-query {
+          pointer-events: auto !important;
+        }
+        .pac-matched {
+          pointer-events: auto !important;
+        }
+      `
+      document.head.appendChild(style)
+      
+      return () => {
+        // Clean up the style when modal closes
+        document.head.removeChild(style)
+      }
+    }
+  }, [isOpen])
+
+  // Extract address components from Google Places data
+  const extractAddressComponents = (placeDetails: any) => {
+    if (!placeDetails || !placeDetails.address_components) {
+      return {}
+    }
+
+    let city = ""
+    let province = ""
+    let postalCode = ""
+    let country = ""
+
+    placeDetails.address_components.forEach((component: any) => {
+      const types = component.types
+
+      if (types.includes("locality")) {
+        city = component.long_name
+      } else if (types.includes("administrative_area_level_1")) {
+        province = component.short_name
+      } else if (types.includes("postal_code")) {
+        postalCode = component.long_name
+      } else if (types.includes("country")) {
+        country = component.long_name
+      }
+    })
+
+    return { city, province, postalCode, country }
+  }
+
+  // Handle Google Places address selection
+  const handleAddressChange = (address: string, placeDetails?: any) => {
+    setAddressValue(address)
+    
+    if (placeDetails) {
+      const addressComponents = extractAddressComponents(placeDetails)
+      
+      setFormData(prev => ({
+        ...prev,
+        address,
+        city: addressComponents.city || prev.city,
+        province: addressComponents.province || prev.province,
+        postalCode: addressComponents.postalCode || prev.postalCode,
+        country: addressComponents.country || prev.country,
+        placeDetails
+      }))
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        address
+      }))
+    }
+    
+    // Clear address error when user selects/types
+    if (errors.address) {
+      setErrors(prev => ({ ...prev, address: undefined }))
+    }
+    // Clear save error when user makes changes
+    if (saveError) {
+      setSaveError("")
+    }
+  }
 
   const validateForm = (): boolean => {
     const newErrors: Partial<BillingAddress> = {}
@@ -51,17 +158,6 @@ export default function BillingAddressModal({
     }
     if (!formData.address.trim()) {
       newErrors.address = "Address is required"
-    }
-    if (!formData.city.trim()) {
-      newErrors.city = "City is required"
-    }
-    if (!formData.province.trim()) {
-      newErrors.province = "Province is required"
-    }
-    if (!formData.postalCode.trim()) {
-      newErrors.postalCode = "Postal code is required"
-    } else if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(formData.postalCode.trim())) {
-      newErrors.postalCode = "Invalid postal code format"
     }
 
     setErrors(newErrors)
@@ -76,11 +172,19 @@ export default function BillingAddressModal({
     }
 
     setIsLoading(true)
+    setSaveError("") // Clear any previous errors
+    
     try {
       await onSave(formData)
+      // If we reach here, save was successful
       onClose()
+      // Call success callback after closing modal
+      if (onSuccess) {
+        onSuccess()
+      }
     } catch (error) {
       console.error('Failed to save billing address:', error)
+      setSaveError("Failed to save billing address. Please check your connection and try again.")
     } finally {
       setIsLoading(false)
     }
@@ -92,6 +196,10 @@ export default function BillingAddressModal({
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: undefined }))
     }
+    // Clear save error when user makes changes
+    if (saveError) {
+      setSaveError("")
+    }
   }
 
   // Keep it simple like the profile page - just show Province and Postal Code
@@ -99,7 +207,7 @@ export default function BillingAddressModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" style={{ zIndex: 50 }}>
         <DialogHeader>
           <DialogTitle className="flex items-center">
             <MapPin className="h-5 w-5 mr-2" />
@@ -110,6 +218,18 @@ export default function BillingAddressModal({
         <div className="text-sm text-gray-600 mb-4">
           Please add your billing address to continue with quote acceptance.
         </div>
+
+        {/* Save Error Display */}
+        {saveError && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
+            <div className="flex items-center">
+              <AlertCircle className="h-4 w-4 text-red-600 mr-2 flex-shrink-0" />
+              <div className="text-red-600 text-sm">
+                {saveError}
+              </div>
+            </div>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -127,100 +247,52 @@ export default function BillingAddressModal({
           </div>
 
           <div>
-            <Label htmlFor="address">Street Address *</Label>
-            <Input
-              id="address"
-              value={formData.address}
-              onChange={(e) => handleInputChange('address', e.target.value)}
+            <GoogleMapsAutocomplete
+              id="billingAddress"
+              label="Address *"
+              placeholder="Start typing your address..."
+              value={addressValue}
+              onChange={handleAddressChange}
+              error={errors.address}
               className={errors.address ? "border-red-500" : ""}
-              placeholder="Enter your street address"
             />
             {errors.address && (
               <p className="text-sm text-red-600 mt-1">{errors.address}</p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="city">City *</Label>
-              <Input
-                id="city"
-                value={formData.city}
-                onChange={(e) => handleInputChange('city', e.target.value)}
-                className={errors.city ? "border-red-500" : ""}
-                placeholder="City"
-              />
-              {errors.city && (
-                <p className="text-sm text-red-600 mt-1">{errors.city}</p>
-              )}
+          {/* Display extracted address components (read-only) */}
+          {(formData.city || formData.province || formData.postalCode || formData.country) && (
+            <div className="bg-gray-50 rounded-lg p-4 border">
+              <h4 className="text-sm font-medium text-gray-700 mb-3">Address Details</h4>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {formData.city && (
+                  <div>
+                    <span className="text-gray-500">City:</span>
+                    <span className="ml-2 text-gray-900">{formData.city}</span>
+                  </div>
+                )}
+                {formData.province && (
+                  <div>
+                    <span className="text-gray-500">Province/State:</span>
+                    <span className="ml-2 text-gray-900">{formData.province}</span>
+                  </div>
+                )}
+                {formData.postalCode && (
+                  <div>
+                    <span className="text-gray-500">Postal/ZIP Code:</span>
+                    <span className="ml-2 text-gray-900">{formData.postalCode}</span>
+                  </div>
+                )}
+                {formData.country && (
+                  <div>
+                    <span className="text-gray-500">Country:</span>
+                    <span className="ml-2 text-gray-900">{formData.country}</span>
+                  </div>
+                )}
+              </div>
             </div>
-
-            <div>
-              <Label htmlFor="province">Province *</Label>
-              <Select 
-                value={formData.province} 
-                onValueChange={(value) => handleInputChange('province', value)}
-              >
-                <SelectTrigger className={errors.province ? "border-red-500" : ""}>
-                  <SelectValue placeholder="Select province" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="AB">Alberta</SelectItem>
-                  <SelectItem value="BC">British Columbia</SelectItem>
-                  <SelectItem value="MB">Manitoba</SelectItem>
-                  <SelectItem value="NB">New Brunswick</SelectItem>
-                  <SelectItem value="NL">Newfoundland and Labrador</SelectItem>
-                  <SelectItem value="NS">Nova Scotia</SelectItem>
-                  <SelectItem value="ON">Ontario</SelectItem>
-                  <SelectItem value="PE">Prince Edward Island</SelectItem>
-                  <SelectItem value="QC">Quebec</SelectItem>
-                  <SelectItem value="SK">Saskatchewan</SelectItem>
-                  <SelectItem value="NT">Northwest Territories</SelectItem>
-                  <SelectItem value="NU">Nunavut</SelectItem>
-                  <SelectItem value="YT">Yukon</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.province && (
-                <p className="text-sm text-red-600 mt-1">{errors.province}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="postalCode">Postal Code *</Label>
-              <Input
-                id="postalCode"
-                value={formData.postalCode}
-                onChange={(e) => handleInputChange('postalCode', e.target.value.toUpperCase())}
-                className={errors.postalCode ? "border-red-500" : ""}
-                placeholder="A1A 1A1"
-                maxLength={7}
-              />
-              {errors.postalCode && (
-                <p className="text-sm text-red-600 mt-1">{errors.postalCode}</p>
-              )}
-            </div>
-
-            <div>
-              <Label htmlFor="country">Country *</Label>
-              <Select 
-                value={formData.country} 
-                onValueChange={(value) => handleInputChange('country', value)}
-              >
-                <SelectTrigger className={errors.country ? "border-red-500" : ""}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Canada">Canada</SelectItem>
-                  <SelectItem value="United States">United States</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.country && (
-                <p className="text-sm text-red-600 mt-1">{errors.country}</p>
-              )}
-            </div>
-          </div>
+          )}
 
           <div className="flex gap-3 pt-4">
             <Button

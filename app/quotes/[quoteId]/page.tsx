@@ -418,9 +418,7 @@ export default function QuoteDetailsPage() {
           // Refresh user context
           await refreshUser()
           
-          // Close modal and proceed with quote acceptance
-          setShowBillingAddressModal(false)
-          await proceedWithQuoteAcceptance()
+          // Note: Modal will close and quote acceptance will continue automatically
         } else {
           throw new Error(data.error || 'Failed to save billing address')
         }
@@ -429,7 +427,7 @@ export default function QuoteDetailsPage() {
       }
     } catch (error) {
       console.error('Error saving billing address:', error)
-      alert('Failed to save billing address. Please try again.')
+      // Don't show alert here - let the modal handle error display
       throw error
     }
   }
@@ -1264,6 +1262,7 @@ export default function QuoteDetailsPage() {
           isOpen={showBillingAddressModal}
           onClose={() => setShowBillingAddressModal(false)}
           onSave={handleSaveBillingAddress}
+          onSuccess={proceedWithQuoteAcceptance}
           initialAddress={{
             fullName: userProfile ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim() : "",
             address: userProfile?.address || "",
