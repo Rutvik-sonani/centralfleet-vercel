@@ -72,9 +72,9 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
     { name: "Analytics", href: "/analytics", icon: BarChart3, id: "analytics" },
   ]
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (confirm("Are you sure you want to log out?")) {
-      logout()
+      await logout()
     }
   }
 
@@ -464,9 +464,9 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                       </div>
                     </div>
                     <button
-                      onClick={() => {
+                      onClick={async () => {
                         setIsMobileSidebarOpen(false)
-                        handleLogout()
+                        await handleLogout()
                       }}
                       className="flex items-center w-full text-left px-3 py-2 mt-3 text-sm text-red-600 hover:bg-red-50 rounded-lg font-medium transition-colors duration-200"
                     >

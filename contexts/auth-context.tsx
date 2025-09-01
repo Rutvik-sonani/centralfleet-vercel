@@ -18,7 +18,7 @@ interface AuthContextType {
   isLoading: boolean
   isAuthenticated: boolean
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
-  logout: () => void
+  logout: () => Promise<void>
   updateUser: (userData: Partial<User>) => void
   refreshUser: () => Promise<void>
 }
@@ -169,7 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user)
-        return { success: true, user: data.user }
+        return { success: true }
       } else {
         const errorMessage = data.error || "Login failed"
         console.error('AuthContext: Login failed:', {
@@ -191,12 +191,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const logout = () => {
+  const logout = async () => {
     console.log('AuthContext: Logging out user')
+    
+    try {
+      // Call the logout API to clear HTTP-only cookie
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include', // Include cookies for clearing
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      if (response.ok) {
+        console.log('AuthContext: Server logout successful')
+      } else {
+        console.warn('AuthContext: Server logout failed, but continuing with client logout')
+      }
+    } catch (error) {
+      console.error('AuthContext: Error calling logout API:', error)
+      // Continue with client-side logout even if server call fails
+    }
+
+    // Clear client-side storage
     if (typeof window !== 'undefined') {
       localStorage.removeItem("central-fleet-user")
       localStorage.removeItem("central-fleet-token")
     }
+    
     setUser(null)
     // Don't redirect here - let the component handle it
   }
