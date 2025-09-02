@@ -91,14 +91,14 @@ export default function EnhancedAdminLayout({
       count: 156,
       description: "Manage carriers"
     },
-    {
-      name: "Rates",
-      href: "/admin/rates",
-      icon: DollarSign,
-      id: "rates",
-      count: 6,
-      description: "Manage shipping rates"
-    },
+    // {
+    //   name: "Rates",
+    //   href: "/admin/rates",
+    //   icon: DollarSign,
+    //   id: "rates",
+    //   count: 6,
+    //   description: "Manage shipping rates"
+    // },
     {
       name: "Customers",
       href: "/admin/customers",
