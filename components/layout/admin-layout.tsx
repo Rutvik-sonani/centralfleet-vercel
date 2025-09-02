@@ -23,6 +23,7 @@ import {
   Mail,
   Bell,
   HelpCircle,
+  DollarSign,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -76,6 +77,14 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
       icon: Truck,
       id: "carriers",
       count: loading ? 0 : counts.carriers,
+      showCount: true,
+    },
+    {
+      name: "Rates",
+      href: "/admin/rates",
+      icon: DollarSign,
+      id: "rates",
+      count: 6,
       showCount: true,
     },
     {
@@ -142,11 +151,11 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
 
         {/* Desktop Sidebar */}
         <div
-          className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 transition-all duration-300 ease-out ${
+          className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 transition-all duration-300 ease-out max-h-screen overflow-hidden ${
             isSidebarOpen ? "lg:w-72" : "lg:w-20"
           }`}
         >
-          <div className="flex flex-col flex-grow bg-white/95 backdrop-blur-xl border-r border-gray-200/60 shadow-2xl shadow-slate-200/50">
+          <div className="flex flex-col h-full bg-white/95 backdrop-blur-xl border-r border-gray-200/60 shadow-2xl shadow-slate-200/50">
             {/* Logo Section */}
             <div
               className={`flex items-center flex-shrink-0 px-6 py-8 transition-all duration-300 ${!isSidebarOpen ? "px-4" : ""}`}
@@ -170,7 +179,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
+            <nav className="flex-1 px-4 py-2 space-y-2 overflow-y-auto min-h-0 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
               {navigation.map((item) => {
                 const Icon = item.icon
                 const isActive = currentPage === item.id
@@ -197,11 +206,11 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
                         )}
                       </div>
                       {isSidebarOpen && (
-                        <div className="ml-4 flex-1 flex items-center justify-between">
-                          <span>{item.name}</span>
+                        <div className="ml-4 flex-1 flex items-center justify-between min-w-0">
+                          <span className="truncate">{item.name}</span>
                           {item.showCount && (
                             <span
-                              className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 shadow-sm ${
+                              className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-all duration-300 shadow-sm flex-shrink-0 ${
                                 isActive ? "bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 shadow-blue-200/50" : "bg-gradient-to-r from-gray-100 to-slate-100 text-gray-600 shadow-gray-200/50"
                               }`}
                             >
@@ -226,7 +235,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
             </nav>
 
             {/* Bottom Section */}
-            <div className="flex-shrink-0 p-4 space-y-2">
+            <div className="flex-shrink-0 p-4 space-y-2 mt-auto">
               <div className="relative group">
                 <Link
                   href="/admin/settings"

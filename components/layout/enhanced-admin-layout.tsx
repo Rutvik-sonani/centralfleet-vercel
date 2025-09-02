@@ -24,6 +24,7 @@ import {
   HelpCircle,
   ChevronLeft,
   ChevronRight,
+  DollarSign,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -91,6 +92,14 @@ export default function EnhancedAdminLayout({
       description: "Manage carriers"
     },
     {
+      name: "Rates",
+      href: "/admin/rates",
+      icon: DollarSign,
+      id: "rates",
+      count: 6,
+      description: "Manage shipping rates"
+    },
+    {
       name: "Customers",
       href: "/admin/customers",
       icon: Users,
@@ -154,11 +163,11 @@ export default function EnhancedAdminLayout({
     <div className="min-h-screen bg-gray-50 flex">
       {/* Desktop Sidebar */}
       <div
-        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 transition-all duration-300 ease-out ${
+        className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 z-30 transition-all duration-300 ease-out max-h-screen overflow-hidden ${
           isSidebarOpen ? "lg:w-72" : "lg:w-20"
         }`}
       >
-        <div className="flex flex-col flex-grow bg-white border-r border-gray-200 shadow-sm">
+        <div className="flex flex-col h-full bg-white border-r border-gray-200 shadow-sm">
           {/* Logo Section */}
           <div
             className={`flex items-center flex-shrink-0 px-6 py-8 transition-all duration-300 ${
@@ -187,8 +196,8 @@ export default function EnhancedAdminLayout({
             )}
           </div>
 
-          {/* Navigation */}
-          <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
+                      {/* Navigation */}
+            <nav className="flex-1 px-4 py-2 space-y-2 overflow-y-auto min-h-0 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
             {navigation.map((item) => {
               const Icon = item.icon
               const isActive = currentPage === item.id || pathname.startsWith(item.href)
@@ -216,16 +225,16 @@ export default function EnhancedAdminLayout({
                       )}
                     </div>
                     {isSidebarOpen && (
-                      <div className="ml-4 flex-1 flex items-center justify-between">
-                        <div>
-                          <span>{item.name}</span>
+                      <div className="ml-4 flex-1 flex items-center justify-between min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <span className="truncate block">{item.name}</span>
                           {item.description && (
-                            <p className="text-xs text-gray-500 mt-0.5">{item.description}</p>
+                            <p className="text-xs text-gray-500 mt-0.5 truncate">{item.description}</p>
                           )}
                         </div>
                         {item.count && (
                           <span
-                            className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-colors duration-200 ${
+                            className={`inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-bold transition-colors duration-200 flex-shrink-0 ${
                               isActive ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"
                             }`}
                           >
@@ -250,7 +259,7 @@ export default function EnhancedAdminLayout({
           </nav>
 
           {/* Bottom Section */}
-          <div className="flex-shrink-0 p-4 space-y-2">
+          <div className="flex-shrink-0 p-4 space-y-2 mt-auto">
             {/* Settings */}
             <div className="relative group">
               <Link
