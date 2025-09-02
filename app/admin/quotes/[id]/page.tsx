@@ -2778,10 +2778,10 @@ Central Fleet Team`,
     if (!quote?.selectedCarrierQuoteId) return "No carrier selected";
     
     // Try to find from carrier quotes
-    const selectedQuote = carrierQuotesHook.data?.carrierQuotes?.find(
+    const selectedQuote = carrierQuotesHook.quotes?.find(
       q => q.id === quote.selectedCarrierQuoteId
     );
-    if (selectedQuote) return selectedQuote.carrierName;
+    if (selectedQuote) return selectedQuote.carrier.name;
     
     // Try to find from assigned carriers
     const assignedCarrier = carrierQuotesHook.assignedCarriers?.primary;
@@ -2793,9 +2793,9 @@ Central Fleet Team`,
   // Get selected carrier transit days for display purposes
   const getSelectedCarrierTransitDays = (): string => {
     if (!quote?.selectedCarrierQuoteId) return "--";
-    
+
     // Try to find from carrier quotes
-    const selectedQuote = carrierQuotesHook.data?.carrierQuotes?.find(
+    const selectedQuote = carrierQuotesHook.quotes?.find(
       q => q.id === quote.selectedCarrierQuoteId
     );
     if (selectedQuote && selectedQuote.transitDays) {
