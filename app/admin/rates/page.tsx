@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/admin-layout"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { useAdminRates, useRateStats, type AdminRate } from "@/lib/api/admin-rates"
 import {
   Search,
   Filter,
@@ -42,79 +43,8 @@ import {
   Zap,
 } from "lucide-react"
 
-// Mock data for rates - in real implementation, this would come from API
-interface Rate {
-  id: string
-  rate_id: string
-  carrier: {
-    name: string
-    id: string
-  }
-  route: {
-    from: string
-    to: string
-  }
-  vehicle: {
-    year: number
-    make: string
-    model: string
-  }
-  equipment: string
-  price: number
-  valid_until: string
-  source: string
-  status: string
-  created_at: string
-  updated_at: string
-}
-
-interface RateStats {
-  active_rates: number
-  fresh_quotes: number
-  avg_response_time: number
-  success_rate: number
-}
-
-// Mock data - replace with actual API calls
-const mockRates: Rate[] = [
-  {
-    id: "1",
-    rate_id: "RT-2025-001234",
-    carrier: { name: "Reliable Transport", id: "carrier-1" },
-    route: { from: "Toronto", to: "Montreal" },
-    vehicle: { year: 2024, make: "BMW", model: "X5" },
-    equipment: "Enclosed",
-    price: 1850,
-    valid_until: "2025-01-04T00:00:00Z",
-    source: "Customer RFQ",
-    status: "active",
-    created_at: "2025-01-02T10:00:00Z",
-    updated_at: "2025-01-02T10:00:00Z"
-  },
-  {
-    id: "2",
-    rate_id: "RT-2025-001235",
-    carrier: { name: "Express Logistics", id: "carrier-2" },
-    route: { from: "Calgary", to: "Vancouver" },
-    vehicle: { year: 2023, make: "Ford", model: "F-150" },
-    equipment: "Open",
-    price: 2400,
-    valid_until: "2025-01-03T00:00:00Z",
-    source: "Market Research",
-    status: "fresh",
-    created_at: "2025-01-02T14:00:00Z",
-    updated_at: "2025-01-02T14:00:00Z"
-  }
-]
-
-const mockStats: RateStats = {
-  active_rates: 142,
-  fresh_quotes: 28,
-  avg_response_time: 1.8,
-  success_rate: 94
-}
-
-const getStatusColor = (status: string) => {
+// Status badges color mapping for consistency
+const getStatusColorClass = (status: string) => {
   switch (status.toLowerCase()) {
     case "active":
       return "bg-green-100 text-green-800 border-green-200"
@@ -124,105 +54,122 @@ const getStatusColor = (status: string) => {
       return "bg-purple-100 text-purple-800 border-purple-200"
     case "expired":
       return "bg-red-100 text-red-800 border-red-200"
-    case "new":
-      return "bg-orange-100 text-orange-800 border-orange-200"
     default:
       return "bg-gray-100 text-gray-800 border-gray-200"
   }
 }
 
-const getValidUntilDisplay = (validUntil: string): { text: string; isUrgent: boolean } => {
-  const now = new Date()
-  const expiryDate = new Date(validUntil)
-  const diffTime = expiryDate.getTime() - now.getTime()
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+// Helper function to display valid until information
+const getValidUntilDisplay = (validUntil: string | null, daysLeft: number | null): { text: string; isUrgent: boolean } => {
+  if (!validUntil) {
+    return { text: "No expiry", isUrgent: false }
+  }
   
-  if (diffDays < 0) {
+  if (daysLeft === null) {
     return { text: "Expired", isUrgent: true }
-  } else if (diffDays === 0) {
+  }
+  
+  if (daysLeft < 0) {
+    return { text: "Expired", isUrgent: true }
+  } else if (daysLeft === 0) {
     return { text: "Today", isUrgent: true }
-  } else if (diffDays === 1) {
+  } else if (daysLeft === 1) {
     return { text: "1 day", isUrgent: true }
   } else {
-    return { text: `${diffDays} days`, isUrgent: diffDays <= 3 }
+    return { text: `${daysLeft} days`, isUrgent: daysLeft <= 3 }
   }
 }
+
 
 function AdminRatesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const isMobile = useIsMobile()
   
-  // Initialize state from URL parameters
-  const [currentPage, setCurrentPage] = useState(() => {
-    const page = searchParams.get('page')
-    return page ? parseInt(page, 10) : 1
-  })
-  const [pageSize, setPageSize] = useState(() => {
-    const limit = searchParams.get('limit')
-    return limit ? parseInt(limit, 10) : 10
-  })
+  // Initialize filters from URL parameters
+  const initialFilters = {
+    page: parseInt(searchParams.get('page') || '1', 10),
+    limit: parseInt(searchParams.get('limit') || '10', 10),
+    search: searchParams.get('search') || '',
+    status: searchParams.get('status') || 'all',
+    carrier_id: searchParams.get('carrier') || '',
+    route: searchParams.get('route') || '',
+    equipment_type: searchParams.get('equipment') || '',
+    valid_only: searchParams.get('valid_only') === 'true',
+    sort_by: searchParams.get('sort_by') || 'receivedAt',
+    sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc'
+  }
+
+  // API hooks
+  const {
+    rates,
+    pagination,
+    filters: apiFilters,
+    currentFilters,
+    loading,
+    error,
+    updateFilters,
+    goToPage,
+    clearFilters: apiClearFilters,
+    refresh
+  } = useAdminRates(initialFilters)
+
+  const { 
+    stats,
+    loading: statsLoading,
+    error: statsError,
+    refresh: refreshStats
+  } = useRateStats()
   
-  // Local state for UI
-  const [rates, setRates] = useState<Rate[]>(mockRates)
-  const [stats, setStats] = useState<RateStats>(mockStats)
-  const [loading, setLoading] = useState(false)
+  // Local UI state
   const [selectedRates, setSelectedRates] = useState<string[]>([])
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || "")
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || "all")
-  const [carrierFilter, setCarrierFilter] = useState(() => searchParams.get('carrier') || "all")
-  const [routeFilter, setRouteFilter] = useState(() => searchParams.get('route') || "all")
+  const [carrierFilter, setCarrierFilter] = useState(() => searchParams.get('carrier') || "")
+  const [routeFilter, setRouteFilter] = useState(() => searchParams.get('route') || "")
 
-  // Filter counts for tabs
+  // Filter counts for tabs (calculated from all rates, not filtered)
   const filterCounts = {
     all: rates.length,
-    new: rates.filter(r => r.status === 'new').length,
+    fresh: rates.filter(r => r.status === 'fresh').length,
     active: rates.filter(r => r.status === 'active').length,
     used: rates.filter(r => r.status === 'used').length,
     expired: rates.filter(r => r.status === 'expired').length,
   }
 
-  // Apply filters
-  const filteredRates = rates.filter(rate => {
-    const matchesSearch = searchTerm === "" || 
-      rate.rate_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      rate.carrier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      `${rate.route.from} ${rate.route.to}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}`.toLowerCase().includes(searchTerm.toLowerCase())
-    
-    const matchesStatus = statusFilter === "all" || rate.status === statusFilter
-    const matchesCarrier = carrierFilter === "all" || rate.carrier.name === carrierFilter
-    const matchesRoute = routeFilter === "all" || `${rate.route.from} → ${rate.route.to}` === routeFilter
-    
-    return matchesSearch && matchesStatus && matchesCarrier && matchesRoute
-  })
-
+  // Handle filter changes - sync with API
   const handleSearch = (term: string) => {
     setSearchTerm(term)
+    updateFilters({ search: term, page: 1 })
     updateUrlParams({ search: term, page: 1 })
   }
 
   const handleStatusFilter = (status: string) => {
     setStatusFilter(status)
+    const apiStatus = status === 'all' ? undefined : status
+    updateFilters({ status: apiStatus, page: 1 })
     updateUrlParams({ status: status, page: 1 })
   }
 
   const handleCarrierFilter = (carrier: string) => {
     setCarrierFilter(carrier)
+    updateFilters({ carrier_id: carrier || undefined, page: 1 })
     updateUrlParams({ carrier: carrier, page: 1 })
   }
 
   const handleRouteFilter = (route: string) => {
     setRouteFilter(route)
+    updateFilters({ route: route || undefined, page: 1 })
     updateUrlParams({ route: route, page: 1 })
   }
 
   const clearFilters = () => {
     setSearchTerm("")
     setStatusFilter("all")
-    setCarrierFilter("all")
-    setRouteFilter("all")
+    setCarrierFilter("")
+    setRouteFilter("")
+    apiClearFilters()
     updateUrlParams({ search: null, status: null, carrier: null, route: null, page: 1 })
   }
 
@@ -231,7 +178,7 @@ function AdminRatesContent() {
   }
 
   const toggleAllRates = () => {
-    setSelectedRates(selectedRates.length === filteredRates.length ? [] : filteredRates.map((r) => r.id))
+    setSelectedRates(selectedRates.length === rates.length ? [] : rates.map((r) => r.id))
   }
 
   // Auto-switch to tiles on mobile
@@ -260,26 +207,48 @@ function AdminRatesContent() {
 
   // Pagination handlers
   const handlePageChange = (page: number) => {
-    setCurrentPage(page)
+    goToPage(page)
     updateUrlParams({ page: page })
   }
 
   const handlePageSizeChange = (size: number) => {
-    setPageSize(size)
-    setCurrentPage(1)
+    updateFilters({ page: 1, limit: size })
     updateUrlParams({ page: 1, limit: size })
   }
 
-  // Calculate pagination info
-  const totalItems = filteredRates.length
-  const totalPages = Math.ceil(totalItems / pageSize)
-  const startIndex = ((currentPage - 1) * pageSize) + 1
-  const endIndex = Math.min(startIndex + pageSize - 1, totalItems)
-  const paginatedRates = filteredRates.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-
   // Get unique carriers and routes for filter dropdowns
-  const uniqueCarriers = Array.from(new Set(rates.map(r => r.carrier.name)))
+  const uniqueCarriers = Array.from(new Set(rates.map(r => r.carrier.name))).filter(Boolean)
   const uniqueRoutes = Array.from(new Set(rates.map(r => `${r.route.from} → ${r.route.to}`)))
+
+  // Show error state if there's an API error
+  if (error && !loading) {
+    return (
+      <DashboardLayout currentPage="rates">
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">Rates & Carrier Quotes</h1>
+              <p className="text-gray-600 mt-1">Manage carrier rates and pricing intelligence</p>
+            </div>
+          </div>
+          
+          <Card className="card">
+            <CardContent className="p-12 text-center">
+              <div className="text-red-400 mb-4">
+                <AlertTriangle className="h-12 w-12 mx-auto" />
+              </div>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Rates</h3>
+              <p className="text-gray-500 mb-4">{error}</p>
+              <Button onClick={refresh} className="bg-blue-600 hover:bg-blue-700 text-white">
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Try Again
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </DashboardLayout>
+    )
+  }
 
   return (
     <DashboardLayout currentPage="rates">
@@ -312,7 +281,13 @@ function AdminRatesContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Active Rates</p>
-                  <p className="text-2xl font-bold text-gray-900">{stats.active_rates}</p>
+                  {statsLoading ? (
+                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse"></div>
+                  ) : statsError ? (
+                    <p className="text-2xl font-bold text-red-500">--</p>
+                  ) : (
+                    <p className="text-2xl font-bold text-gray-900">{stats?.active_rates || 0}</p>
+                  )}
                   <p className="text-xs text-gray-500 mt-1">Available now</p>
                 </div>
                 <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
@@ -327,7 +302,13 @@ function AdminRatesContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Fresh Quotes</p>
-                  <p className="text-2xl font-bold text-gray-900">{stats.fresh_quotes}</p>
+                  {statsLoading ? (
+                    <div className="h-8 w-12 bg-gray-200 rounded animate-pulse"></div>
+                  ) : statsError ? (
+                    <p className="text-2xl font-bold text-red-500">--</p>
+                  ) : (
+                    <p className="text-2xl font-bold text-gray-900">{stats?.fresh_quotes || 0}</p>
+                  )}
                   <p className="text-xs text-gray-500 mt-1">Last 24 hours</p>
                 </div>
                 <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -342,7 +323,13 @@ function AdminRatesContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Avg Response Time</p>
-                  <p className="text-2xl font-bold text-gray-900">{stats.avg_response_time}hrs</p>
+                  {statsLoading ? (
+                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse"></div>
+                  ) : statsError ? (
+                    <p className="text-2xl font-bold text-red-500">--</p>
+                  ) : (
+                    <p className="text-2xl font-bold text-gray-900">{stats?.avg_response_time || 0}hrs</p>
+                  )}
                   <p className="text-xs text-gray-500 mt-1">Target: 2hrs</p>
                 </div>
                 <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -357,7 +344,13 @@ function AdminRatesContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Success Rate</p>
-                  <p className="text-2xl font-bold text-gray-900">{stats.success_rate}%</p>
+                  {statsLoading ? (
+                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse"></div>
+                  ) : statsError ? (
+                    <p className="text-2xl font-bold text-red-500">--</p>
+                  ) : (
+                    <p className="text-2xl font-bold text-gray-900">{stats?.success_rate || 0}%</p>
+                  )}
                   <p className="text-xs text-gray-500 mt-1">This month</p>
                 </div>
                 <div className="h-12 w-12 bg-orange-100 rounded-lg flex items-center justify-center">
@@ -375,7 +368,7 @@ function AdminRatesContent() {
             <div className="flex flex-wrap gap-2 mb-4">
               {[
                 { key: "all", label: "All", count: filterCounts.all, icon: FileText },
-                { key: "new", label: "New Requests", count: filterCounts.new, icon: AlertCircle },
+                { key: "fresh", label: "Fresh", count: filterCounts.fresh, icon: AlertCircle },
                 { key: "active", label: "Active", count: filterCounts.active, icon: CheckCircle },
                 { key: "used", label: "Used", count: filterCounts.used, icon: Package },
                 { key: "expired", label: "Expired", count: filterCounts.expired, icon: XCircle },
@@ -462,22 +455,22 @@ function AdminRatesContent() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || carrierFilter !== "all" || routeFilter !== "all") && (
+            {(searchTerm || statusFilter !== "all" || carrierFilter || routeFilter) && (
               <div className="mt-3 text-sm text-gray-600">
                 {loading ? (
                   <div className="flex items-center gap-2">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     <span>Filtering rates...</span>
                   </div>
-                ) : (
+                ) : pagination ? (
                   <>
-                    Showing {filteredRates.length} of {rates.length} rates
+                    Showing {pagination.total_items} rates
                     {searchTerm && ` matching "${searchTerm}"`}
                     {statusFilter !== "all" && ` with status "${statusFilter}"`}
-                    {carrierFilter !== "all" && ` from "${carrierFilter}"`}
-                    {routeFilter !== "all" && ` for route "${routeFilter}"`}
+                    {carrierFilter && ` from "${carrierFilter}"`}
+                    {routeFilter && ` for route "${routeFilter}"`}
                   </>
-                )}
+                ) : null}
               </div>
             )}
           </CardContent>
@@ -487,7 +480,7 @@ function AdminRatesContent() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Rates{!loading && ` (${filteredRates.length})`}</span>
+              <span>Rates{!loading && pagination && ` (${pagination.total_items})`}</span>
               <div className="flex items-center gap-2">
                 {/* View Toggle */}
                 <div className="flex items-center border border-gray-300 rounded-md">
@@ -522,22 +515,22 @@ function AdminRatesContent() {
                   <p className="text-sm text-gray-600">Loading rates...</p>
                 </div>
               </div>
-            ) : filteredRates.length === 0 ? (
+            ) : rates.length === 0 ? (
               <div className="text-center py-12">
                 <div className="text-gray-400 mb-4">
                   <Package className="h-12 w-12 mx-auto" />
                 </div>
                 <h3 className="text-lg font-medium text-gray-900 mb-2">
-                  {searchTerm || statusFilter !== "all" || carrierFilter !== "all" || routeFilter !== "all"
+                  {searchTerm || statusFilter !== "all" || carrierFilter || routeFilter
                     ? "No rates match your filters"
                     : "No rates found"}
                 </h3>
                 <p className="text-gray-500 mb-4">
-                  {searchTerm || statusFilter !== "all" || carrierFilter !== "all" || routeFilter !== "all"
+                  {searchTerm || statusFilter !== "all" || carrierFilter || routeFilter
                     ? "Try adjusting your search terms or filter criteria to find more rates."
                     : "Rates will appear here as they are sourced from carriers."}
                 </p>
-                {searchTerm || statusFilter !== "all" || carrierFilter !== "all" || routeFilter !== "all" ? (
+                {searchTerm || statusFilter !== "all" || carrierFilter || routeFilter ? (
                   <Button variant="outline" onClick={clearFilters}>
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -587,8 +580,8 @@ function AdminRatesContent() {
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {paginatedRates.map((rate) => {
-                      const validUntilInfo = getValidUntilDisplay(rate.valid_until)
+                    {rates.map((rate) => {
+                      const validUntilInfo = getValidUntilDisplay(rate.valid_until, rate.days_left)
                       return (
                         <tr
                           key={rate.id}
@@ -625,7 +618,7 @@ function AdminRatesContent() {
                           <td className="py-3 px-6">
                             <div className="space-y-0.5">
                               <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
-                                {rate.vehicle.year} {rate.vehicle.make} {rate.vehicle.model}
+                                {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}` : 'Multiple Vehicles'}
                               </p>
                             </div>
                           </td>
@@ -659,7 +652,7 @@ function AdminRatesContent() {
                           </td>
                           <td className="py-3 px-6">
                             <Badge
-                              className={`status-badge ${getStatusColor(rate.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                              className={`status-badge ${getStatusColorClass(rate.status)} text-xs px-2 py-1 whitespace-nowrap`}
                             >
                               {rate.status.charAt(0).toUpperCase() + rate.status.slice(1)}
                             </Badge>
@@ -685,8 +678,8 @@ function AdminRatesContent() {
             ) : (
               <div className="p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {paginatedRates.map((rate) => {
-                    const validUntilInfo = getValidUntilDisplay(rate.valid_until)
+                  {rates.map((rate) => {
+                    const validUntilInfo = getValidUntilDisplay(rate.valid_until, rate.days_left)
                     return (
                       <div
                         key={rate.id}
@@ -698,7 +691,7 @@ function AdminRatesContent() {
                             <div className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
                               {rate.rate_id}
                             </div>
-                            <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColor(rate.status)} text-xs px-2 py-1`}>
+                            <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 ${getStatusColorClass(rate.status)} text-xs px-2 py-1`}>
                               {rate.status.charAt(0).toUpperCase() + rate.status.slice(1)}
                             </div>
                           </div>
@@ -715,7 +708,7 @@ function AdminRatesContent() {
                             <Car className="h-4 w-4 text-blue-600 mr-2" />
                             <div>
                               <p className="text-xs text-gray-700">
-                                {rate.vehicle.year} {rate.vehicle.make} {rate.vehicle.model}
+                                {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}` : 'Multiple Vehicles'}
                               </p>
                               <p className="text-xs text-gray-500">{rate.equipment}</p>
                             </div>
@@ -774,17 +767,17 @@ function AdminRatesContent() {
         </Card>
 
         {/* Pagination */}
-        {totalItems > 0 && (
+        {pagination && pagination.total_items > 0 && (
           <Card className="bg-white border border-gray-200 rounded-xl shadow-sm">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <div className="text-sm text-gray-600">
-                    Showing {startIndex} to {endIndex} of {totalItems} rates
+                    Showing {((pagination.current_page - 1) * pagination.per_page) + 1} to {Math.min(pagination.current_page * pagination.per_page, pagination.total_items)} of {pagination.total_items} rates
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-600">Show:</span>
-                    <Select value={pageSize.toString()} onValueChange={(value) => handlePageSizeChange(parseInt(value))} disabled={loading}>
+                    <Select value={pagination.per_page.toString()} onValueChange={(value) => handlePageSizeChange(parseInt(value))} disabled={loading}>
                       <SelectTrigger className="w-20 h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
@@ -803,8 +796,8 @@ function AdminRatesContent() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1 || loading}
+                    onClick={() => handlePageChange(pagination.current_page - 1)}
+                    disabled={!pagination.has_prev_page || loading}
                     className="h-8 px-3"
                   >
                     <ChevronLeft className="h-3 w-3" />
@@ -813,22 +806,22 @@ function AdminRatesContent() {
                   
                   <div className="flex items-center gap-1 mx-2">
                     {/* Page numbers */}
-                    {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                    {Array.from({ length: Math.min(5, pagination.total_pages) }, (_, i) => {
                       let pageNum
-                      if (totalPages <= 5) {
+                      if (pagination.total_pages <= 5) {
                         pageNum = i + 1
-                      } else if (currentPage <= 3) {
+                      } else if (pagination.current_page <= 3) {
                         pageNum = i + 1
-                      } else if (currentPage >= totalPages - 2) {
-                        pageNum = totalPages - 4 + i
+                      } else if (pagination.current_page >= pagination.total_pages - 2) {
+                        pageNum = pagination.total_pages - 4 + i
                       } else {
-                        pageNum = currentPage - 2 + i
+                        pageNum = pagination.current_page - 2 + i
                       }
                       
                       return (
                         <Button
                           key={pageNum}
-                          variant={currentPage === pageNum ? "default" : "outline"}
+                          variant={pagination.current_page === pageNum ? "default" : "outline"}
                           size="sm"
                           onClick={() => handlePageChange(pageNum)}
                           disabled={loading}
@@ -839,17 +832,17 @@ function AdminRatesContent() {
                       )
                     })}
                     
-                    {totalPages > 5 && currentPage < totalPages - 2 && (
+                    {pagination.total_pages > 5 && pagination.current_page < pagination.total_pages - 2 && (
                       <>
                         <span className="text-xs text-gray-400 mx-1">...</span>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handlePageChange(totalPages)}
+                          onClick={() => handlePageChange(pagination.total_pages)}
                           disabled={loading}
                           className="h-8 w-8 p-0 text-xs"
                         >
-                          {totalPages}
+                          {pagination.total_pages}
                         </Button>
                       </>
                     )}
@@ -858,8 +851,8 @@ function AdminRatesContent() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages || loading}
+                    onClick={() => handlePageChange(pagination.current_page + 1)}
+                    disabled={!pagination.has_next_page || loading}
                     className="h-8 px-3"
                   >
                     Next
