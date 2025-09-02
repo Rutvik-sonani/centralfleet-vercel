@@ -2204,22 +2204,6 @@ export default function AdminOrderDetailsPage() {
                         </div>
                       )}
 
-                      {/* No Carrier Quotes Available */}
-                      {(!order.quote?.carrierQuotes || order.quote.carrierQuotes.length === 0) && (
-                        <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                          <p className="text-sm font-medium text-gray-700 mb-2">Carrier Status</p>
-                          <div className="space-y-2 text-sm">
-                            <div className="flex justify-between">
-                              <span className="text-gray-600">Status:</span>
-                              <span className="text-gray-800 font-medium">No quotes received</span>
-                            </div>
-                            <p className="text-gray-500 text-xs mt-2">
-                              Carrier quotes need to be requested and received before dispatching
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>
                           <p className="font-medium text-gray-500">
