@@ -49,6 +49,7 @@ interface CarrierQuote {
 interface QuoteSubmission {
   quoteAmount: string
   transitTime: string
+  estimatedPickupDate: string
   notes: string
 }
 
@@ -67,6 +68,7 @@ export default function CarrierQuotePage() {
   const [submission, setSubmission] = useState<QuoteSubmission>({
     quoteAmount: "",
     transitTime: "",
+    estimatedPickupDate: "",
     notes: ""
   })
 
@@ -127,6 +129,7 @@ export default function CarrierQuotePage() {
         body: JSON.stringify({
           carrierAmount: Number(submission.quoteAmount),
           transitTime: submission.transitTime,
+          estimatedPickupDate: submission.estimatedPickupDate || undefined,
           notes: submission.notes,
         }),
       })
@@ -398,6 +401,22 @@ export default function CarrierQuotePage() {
                     </p>
                   )}
                   <p className="text-xs text-gray-500">Enter estimated delivery time in business days</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="estimatedPickupDate" className="text-sm font-medium">
+                    Estimated Pickup Date
+                  </Label>
+                  <Input
+                    id="estimatedPickupDate"
+                    type="date"
+                    value={submission.estimatedPickupDate}
+                    onChange={(e) => setSubmission({ ...submission, estimatedPickupDate: e.target.value })}
+                    className="h-11"
+                  />
+                  <p className="text-xs text-gray-500">When you expect to pick up the vehicle(s)</p>
                 </div>
               </div>
 

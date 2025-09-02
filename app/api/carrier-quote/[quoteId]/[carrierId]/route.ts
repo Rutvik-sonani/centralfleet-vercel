@@ -112,7 +112,7 @@ export async function POST(
     const { quoteId, carrierId } = await params
     const data = await request.json()
     
-    const { carrierAmount, transitTime, notes } = data
+    const { carrierAmount, transitTime, estimatedPickupDate, notes } = data
 
     // Validate required fields
     if (!carrierAmount || !transitTime) {
@@ -236,6 +236,7 @@ export async function POST(
         customerAmount: customerAmountNum,
         margin: marginNum,
         marginPercentage: marginPercentageNum,
+        estimatedPickupDate: estimatedPickupDate ? new Date(estimatedPickupDate) : null,
         transitDays: transitTime ? transitTime.toString() : null,
         responseMessage: notes || null,
         status: 'RECEIVED',

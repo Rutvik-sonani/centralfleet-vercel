@@ -346,6 +346,7 @@ export default function AdminQuoteDetailsPage() {
     carrier: '',
     quoteAmount: '',
     transitTime: '',
+    estimatedPickupDate: '',
     notes: ''
   })
   const [sourcingMetrics, setSourcingMetrics] = useState<{
@@ -5060,6 +5061,11 @@ Central Fleet Team`,
                                   </div>
                                   <div className="flex items-center gap-8">
                                     <div>
+                                      <span className="text-gray-600 text-sm">Pickup Date:</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-8">
+                                    <div>
                                       <span className="text-gray-600 text-sm">Rating:</span>
                                     </div>
                                   </div>
@@ -5078,6 +5084,11 @@ Central Fleet Team`,
                                   <div>
                                     <span className="text-sm text-gray-900">
                                       {quote.transitDays ? `${quote.transitDays} days` : '4-5 days'}
+                                    </span>
+                                  </div>
+                                  <div>
+                                    <span className="text-sm text-gray-900">
+                                      {quote.estimatedPickupDate ? format(new Date(quote.estimatedPickupDate), 'MMM dd, yyyy') : 'Not specified'}
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-end gap-1">
@@ -5446,21 +5457,22 @@ Central Fleet Team`,
               carrier: '',
               quoteAmount: '',
               transitTime: '',
+              estimatedPickupDate: '',
               notes: ''
             })
           }
         }}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Add Manual Quote</DialogTitle>
-              <DialogDescription>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader className="pb-4">
+              <DialogTitle className="text-xl font-semibold">Add Manual Quote</DialogTitle>
+              <DialogDescription className="text-gray-600">
                 Create a manual quote from a carrier for this shipment
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-6 py-4">
+            <div className="space-y-6">
               {/* Carrier Selection */}
-              <div className="space-y-2">
-                <Label htmlFor="carrier-select" className="text-sm font-medium">
+              <div className="space-y-3">
+                <Label htmlFor="carrier-select" className="text-sm font-medium text-gray-700">
                   Carrier <span className="text-red-500">*</span>
                 </Label>
                 <div className="relative" data-carrier-dropdown>
@@ -5470,13 +5482,14 @@ Central Fleet Team`,
                     value={carrierSearchTerm}
                     onChange={(e) => setCarrierSearchTerm(e.target.value)}
                     onFocus={() => setShowCarrierDropdown(true)}
-                    className="h-11"
+                    className={`h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500`}
                     autoComplete="off"
                   />
                   {showCarrierDropdown && (
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
                       {modalCarrierLoading ? (
                         <div className="text-center text-gray-500 py-6">
+                          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500 mx-auto mb-2"></div>
                           <div className="text-sm">Searching carriers...</div>
                         </div>
                       ) : !carrierSearchTerm.trim() ? (
@@ -5490,7 +5503,7 @@ Central Fleet Team`,
                         filteredCarriers.map((carrier) => (
                           <div
                             key={carrier.id}
-                            className="px-3 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                            className="px-3 py-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors duration-150"
                             onClick={() => {
                               setManualQuoteForm(prev => ({...prev, carrier: carrier.id}))
                               setCarrierSearchTerm(carrier.name)
@@ -5516,91 +5529,128 @@ Central Fleet Team`,
                 </div>
               </div>
               
-              {/* Quote Amount */}
-              <div className="space-y-2">
-                <Label htmlFor="quote-amount" className="text-sm font-medium">
-                  Quote Amount <span className="text-red-500">*</span>
-                </Label>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</div>
-                  <Input 
-                    id="quote-amount" 
-                    type="number" 
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00" 
-                    value={manualQuoteForm.quoteAmount}
-                    onChange={(e) => setManualQuoteForm(prev => ({...prev, quoteAmount: e.target.value}))}
-                    className="pl-8 h-11"
-                  />
+              {/* Quote Amount and Transit Time - Side by Side */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Quote Amount */}
+                <div className="space-y-3">
+                  <Label htmlFor="quote-amount" className="text-sm font-medium text-gray-700">
+                    Quote Amount <span className="text-red-500">*</span>
+                  </Label>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</div>
+                    <Input 
+                      id="quote-amount" 
+                      type="number" 
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00" 
+                      value={manualQuoteForm.quoteAmount}
+                      onChange={(e) => setManualQuoteForm(prev => ({...prev, quoteAmount: e.target.value}))}
+                      className={`pl-8 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500`}
+                    />
+                  </div>
+                  {manualQuoteForm.quoteAmount && parseFloat(manualQuoteForm.quoteAmount) <= 0 && (
+                    <p className="text-red-500 text-sm">Amount must be greater than $0</p>
+                  )}
                 </div>
-                {manualQuoteForm.quoteAmount && parseFloat(manualQuoteForm.quoteAmount) <= 0 && (
-                  <p className="text-red-500 text-sm">Amount must be greater than $0</p>
-                )}
+                
+                {/* Transit Time */}
+                <div className="space-y-3">
+                  <Label htmlFor="transit-time" className="text-sm font-medium text-gray-700">
+                    Transit Time
+                  </Label>
+                  <div className="relative">
+                    <Input 
+                      id="transit-time" 
+                      placeholder="e.g., 3 or 2-3" 
+                      value={manualQuoteForm.transitTime}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (validateTransitTime(value)) {
+                          setManualQuoteForm(prev => ({...prev, transitTime: value}))
+                        }
+                      }}
+                      className="pr-12 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                    />
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                      <span className="text-gray-500 text-sm">days</span>
+                    </div>
+                  </div>
+                  {manualQuoteForm.transitTime && !validateTransitTime(manualQuoteForm.transitTime) && (
+                    <p className="text-red-500 text-sm">
+                      Please enter a valid format (e.g., 3 or 2-3)
+                    </p>
+                  )}
+                  <p className="text-xs text-gray-500">
+                    Enter estimated delivery time in business days
+                  </p>
+                </div>
               </div>
               
-              {/* Transit Time */}
-              <div className="space-y-2">
-                <Label htmlFor="transit-time" className="text-sm font-medium">
-                  Transit Time
+              {/* Estimated Pickup Date */}
+              <div className="space-y-3">
+                <Label htmlFor="pickup-date" className="text-sm font-medium text-gray-700">
+                  Estimated Pickup Date
                 </Label>
                 <div className="relative">
                   <Input 
-                    id="transit-time" 
-                    placeholder="e.g., 3 or 2-3" 
-                    value={manualQuoteForm.transitTime}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (validateTransitTime(value)) {
-                        setManualQuoteForm(prev => ({...prev, transitTime: value}))
-                      }
-                    }}
-                    className="pr-12 h-11"
+                    id="pickup-date" 
+                    type="date" 
+                    value={manualQuoteForm.estimatedPickupDate}
+                    onChange={(e) => setManualQuoteForm(prev => ({...prev, estimatedPickupDate: e.target.value}))}
+                    className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500 pr-10"
                   />
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                    <span className="text-gray-500 text-sm">days</span>
+                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2v16a2 2 0 002 2z" />
+                    </svg>
                   </div>
                 </div>
-                {manualQuoteForm.transitTime && !validateTransitTime(manualQuoteForm.transitTime) && (
-                  <p className="text-red-500 text-sm">
-                    Please enter a valid format (e.g., 3 or 2-3)
-                  </p>
-                )}
                 <p className="text-xs text-gray-500">
-                  Enter estimated delivery time in business days
+                  When the carrier expects to pick up the vehicle(s)
                 </p>
               </div>
               
               {/* Notes */}
-              <div className="space-y-2">
-                <Label htmlFor="notes" className="text-sm font-medium">
+              <div className="space-y-3">
+                <Label htmlFor="notes" className="text-sm font-medium text-gray-700">
                   Notes (Optional)
                 </Label>
-                <Textarea 
-                  id="notes" 
-                  placeholder="Add any additional notes about this manual quote..." 
-                  rows={3} 
-                  value={manualQuoteForm.notes}
-                  onChange={(e) => setManualQuoteForm(prev => ({...prev, notes: e.target.value}))}
-                  className="resize-none"
-                />
+                <div className="relative">
+                  <Textarea 
+                    id="notes" 
+                    placeholder="Add any additional notes about this manual quote..." 
+                    rows={3} 
+                    value={manualQuoteForm.notes}
+                    onChange={(e) => setManualQuoteForm(prev => ({...prev, notes: e.target.value}))}
+                    className="resize-none border-gray-300 focus:border-blue-500 focus:ring-blue-500 pr-10"
+                  />
+                  <div className="absolute top-3 right-3 pointer-events-none">
+                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Add any additional details or special instructions for this quote
+                </p>
               </div>
               
               {/* Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t">
+              <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
                 <Button 
                   type="button"
                   variant="outline" 
                   onClick={() => {
                     setShowManualQuoteModal(false)
                   }}
-                  className="px-6"
+                  className="px-6 py-2 h-10 border-gray-300 text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="button"
-                  className="bg-blue-600 hover:bg-blue-700 px-6"
+                  className="bg-blue-600 hover:bg-blue-700 px-6 py-2 h-10 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   disabled={!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount || parseFloat(manualQuoteForm.quoteAmount) <= 0 || manualQuotesHook.loading}
                   onClick={async () => {
                     // Validate required fields
@@ -5641,12 +5691,13 @@ Central Fleet Team`,
                         carrierId: manualQuoteForm.carrier,
                         carrierAmount: parseFloat(manualQuoteForm.quoteAmount),
                         customerAmount: parseFloat(manualQuoteForm.quoteAmount),
+                        estimatedPickupDate: manualQuoteForm.estimatedPickupDate || undefined,
                         transitDays: transitDays,
                         transportType: 'OPEN',
                         paymentTerms: 'Net 30',
                         responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
                         adminId: adminId,
-                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
+                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.estimatedPickupDate ? ` - Pickup: ${manualQuoteForm.estimatedPickupDate}` : ''}${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
                       });
                       
                       
