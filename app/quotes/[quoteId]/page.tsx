@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
+import { useQuotePolling } from "@/hooks/use-polling"
 import Link from "next/link"
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -312,6 +313,7 @@ export default function QuoteDetailsPage() {
     fetchUserProfile()
   }, [user])
 
+  // Initial fetch with fallback to sample data
   useEffect(() => {
     const fetchQuote = async () => {
       setIsLoading(true)
@@ -347,6 +349,21 @@ export default function QuoteDetailsPage() {
 
     fetchQuote()
   }, [quoteId])
+
+  // Real-time polling for updates (only for API quotes, not sample data)
+  const pollingState = useQuotePolling(
+    quoteId,
+    quote,
+    (updatedQuote) => {
+      console.log('Quote updated via polling:', updatedQuote.id)
+      setQuote(updatedQuote)
+    },
+    (error) => {
+      console.error('Quote polling error:', error)
+      // Silently handle polling errors for better UX
+      // Sample data quotes won't be polled, only API quotes
+    }
+  )
 
   const handleBack = () => {
     router.push("/quotes")
