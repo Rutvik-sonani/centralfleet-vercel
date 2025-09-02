@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
+import { useOrderPolling } from "@/hooks/use-polling"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -222,9 +223,25 @@ export default function OrderDetailsPage() {
     }
   }
 
+  // Initial fetch
   useEffect(() => {
     fetchOrder()
   }, [orderId])
+
+  // Real-time polling for updates
+  const pollingState = useOrderPolling(
+    orderId,
+    order,
+    (updatedOrder) => {
+      console.log('Order updated via polling:', updatedOrder.order_id)
+      setOrder(updatedOrder)
+    },
+    (error) => {
+      console.error('Polling error:', error)
+      // Silently handle polling errors - don't disrupt user experience
+      // The existing data remains available
+    }
+  )
 
 
 
