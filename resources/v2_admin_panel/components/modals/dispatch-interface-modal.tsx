@@ -484,8 +484,12 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
               </div>
             ) : availableCarriers.length === 0 ? (
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <p className="text-yellow-800">No carrier information available for this order.</p>
-                <p className="text-yellow-600 text-sm mt-1">The selected carrier quote could not be found.</p>
+                <p className="text-yellow-800">No carrier quotes available for this order.</p>
+                <p className="text-yellow-600 text-sm mt-1">
+                  {order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0 
+                    ? "Please check the carrier quote data format." 
+                    : "No carrier quotes have been received yet."}
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -542,16 +546,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
 
           {/* Schedule */}
           <div className="space-y-4">
-            {selectedDispatchCarrier && (
-              <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
-                <p className="text-sm text-gray-600">
-                  <span className="font-medium">Selected Carrier:</span> {availableCarriers.find(c => c.id === selectedDispatchCarrier)?.name}
-                  <span className="ml-4 text-gray-500">
-                    Transit Time: {availableCarriers.find(c => c.id === selectedDispatchCarrier)?.quote.transitDays}
-                  </span>
-                </p>
-              </div>
-            )}
+
             <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="pickupDate">Est. Pickup Date</Label>

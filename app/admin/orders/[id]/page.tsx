@@ -594,6 +594,49 @@ const getNoteTypeLabel = (type: string) => {
 
 export default function AdminOrderDetailsPage() {
   const params = useParams()
+
+  // Helper function to extract number of days from transit days string
+  const extractTransitDays = (transitDaysString: string): number => {
+    if (!transitDaysString) return 5;
+    
+    try {
+      // Handle ranges like "6-7 days" - take the maximum for realistic delivery expectations
+      const rangeMatch = transitDaysString.match(/(\d+)-(\d+)/);
+      if (rangeMatch) {
+        const maxDays = parseInt(rangeMatch[2]);
+        return isNaN(maxDays) ? 5 : maxDays;
+      }
+      
+      // Handle single numbers like "5 days"
+      const singleMatch = transitDaysString.match(/(\d+)/);
+      if (singleMatch) {
+        const days = parseInt(singleMatch[1]);
+        return isNaN(days) ? 5 : days;
+      }
+      
+      // Default to 5 days if can't parse
+      return 5;
+    } catch (error) {
+      console.error('Error parsing transit days:', error);
+      return 5; // Default fallback
+    }
+  };
+
+  // Helper function to add days to a date
+  const addDaysToDate = (dateString: string, days: number): string => {
+    if (!dateString || isNaN(days)) return '';
+    
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return '';
+      
+      date.setDate(date.getDate() + days);
+      return date.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+    } catch (error) {
+      console.error('Error adding days to date:', error);
+      return '';
+    }
+  };
   const router = useRouter()
   const orderId = params.id as string
   const { toast } = useToast()
@@ -1990,7 +2033,8 @@ export default function AdminOrderDetailsPage() {
                         )}
                       </div>
 
-                      {order.carrierCost && (
+                      {/* Carrier Cost and Margin - Show from selected quote if available, otherwise from order */}
+                      {(order.carrierCost || order.quote?.selectedCarrierQuoteId) && (
                         <div className="grid grid-cols-2 gap-4 text-sm">
                           <div>
                             <p className="font-medium text-gray-500">Carrier Cost</p>
@@ -2005,13 +2049,108 @@ export default function AdminOrderDetailsPage() {
                                 placeholder="Enter carrier cost"
                               />
                             ) : (
-                              <p className="text-gray-900 font-semibold">${order.carrierCost.toLocaleString()}</p>
+                              <p className="text-gray-900 font-semibold">
+                                ${(() => {
+                                  // If order has carrier cost, use it
+                                  if (order.carrierCost) {
+                                    return order.carrierCost.toLocaleString();
+                                  }
+                                  // Otherwise, get from selected carrier quote
+                                  if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+                                    const selectedQuote = order.quote.carrierQuotes.find(
+                                      (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                    );
+                                    if (selectedQuote?.carrierAmount) {
+                                      return selectedQuote.carrierAmount.toLocaleString();
+                                    }
+                                  }
+                                  return "0";
+                                })()}
+                              </p>
                             )}
                           </div>
                           <div>
                             <p className="font-medium text-gray-500">Margin</p>
                             <p className="text-green-600 font-semibold">
-                              ${order.margin?.toLocaleString()} ({order.marginPercent}%)
+                              {(() => {
+                                const customerPrice = order.customerPrice || 0;
+                                let carrierCost = 0;
+                                
+                                // Get carrier cost from order or selected quote
+                                if (order.carrierCost) {
+                                  carrierCost = order.carrierCost;
+                                } else if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+                                  const selectedQuote = order.quote.carrierQuotes.find(
+                                    (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                  );
+                                  if (selectedQuote?.carrierAmount) {
+                                    carrierCost = selectedQuote.carrierAmount;
+                                  }
+                                }
+                                
+                                if (customerPrice > 0 && carrierCost > 0) {
+                                  const margin = customerPrice - carrierCost;
+                                  const marginPercent = Math.round((margin / customerPrice) * 100);
+                                  return `$${margin.toLocaleString()} (${marginPercent}%)`;
+                                }
+                                return order.margin ? `$${order.margin.toLocaleString()} (${order.marginPercent}%)` : "--";
+                              })()}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+
+
+                      {/* No Carrier Selected - Show available quotes info */}
+                      {!order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0 && (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                          <p className="text-sm font-medium text-yellow-900 mb-2">Available Carriers</p>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-yellow-700">Total Quotes:</span>
+                              <span className="text-yellow-900 font-medium">{order.quote.carrierQuotes.length}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-yellow-700">Lowest Cost:</span>
+                              <span className="text-yellow-900 font-medium">
+                                ${Math.min(...order.quote.carrierQuotes.map((q: any) => q.carrierAmount || 0)).toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-yellow-700">Fastest Transit:</span>
+                              <span className="text-yellow-900 font-medium">
+                                {(() => {
+                                  const fastestQuote = order.quote.carrierQuotes.reduce((fastest: any, current: any) => {
+                                    if (!fastest || !fastest.transitDays) return current;
+                                    if (!current.transitDays) return fastest;
+                                    
+                                    const fastestDays = extractTransitDays(fastest.transitDays);
+                                    const currentDays = extractTransitDays(current.transitDays);
+                                    return currentDays < fastestDays ? current : fastest;
+                                  });
+                                  return fastestQuote?.transitDays || 'N/A';
+                                })()}
+                              </span>
+                            </div>
+                            <p className="text-yellow-600 text-xs mt-2">
+                              Select a carrier in the dispatch dialog to see detailed pricing
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* No Carrier Quotes Available */}
+                      {(!order.quote?.carrierQuotes || order.quote.carrierQuotes.length === 0) && (
+                        <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                          <p className="text-sm font-medium text-gray-700 mb-2">Carrier Status</p>
+                          <div className="space-y-2 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Status:</span>
+                              <span className="text-gray-800 font-medium">No quotes received</span>
+                            </div>
+                            <p className="text-gray-500 text-xs mt-2">
+                              Carrier quotes need to be requested and received before dispatching
                             </p>
                           </div>
                         </div>
@@ -2031,7 +2170,30 @@ export default function AdminOrderDetailsPage() {
                             />
                           ) : (
                             <p className="text-gray-900">
-                              {order.actualPickupDate || order.pickupDate}
+                              {(() => {
+                                // Show actual pickup date if available, otherwise estimated from order or selected quote
+                                if (order.actualPickupDate) {
+                                  return order.actualPickupDate;
+                                }
+                                if (order.pickupDate) {
+                                  return order.pickupDate;
+                                }
+                                // Get from selected carrier quote if available
+                                if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+                                  const selectedQuote = order.quote.carrierQuotes.find(
+                                    (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                  );
+                                  if (selectedQuote?.estimatedPickupDate) {
+                                    const date = new Date(selectedQuote.estimatedPickupDate);
+                                    return date.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    });
+                                  }
+                                }
+                                return "--";
+                              })()}
                               {order.actualPickupTime && ` at ${order.actualPickupTime}`}
                             </p>
                           )}
@@ -2049,7 +2211,44 @@ export default function AdminOrderDetailsPage() {
                             />
                           ) : (
                             <p className="text-gray-900">
-                              {order.actualDeliveryDate || order.deliveryDate}
+                              {(() => {
+                                // Show actual delivery date if available, otherwise estimated from order or selected quote
+                                if (order.actualDeliveryDate) {
+                                  return order.actualDeliveryDate;
+                                }
+                                if (order.deliveryDate) {
+                                  return order.deliveryDate;
+                                }
+                                // Get from selected carrier quote if available
+                                if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+                                  const selectedQuote = order.quote.carrierQuotes.find(
+                                    (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                  );
+                                  if (selectedQuote?.estimatedDeliveryDate) {
+                                    const date = new Date(selectedQuote.estimatedDeliveryDate);
+                                    return date.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    });
+                                  }
+                                  // If no estimated delivery date but we have pickup date and transit time, calculate it
+                                  if (selectedQuote?.estimatedPickupDate && selectedQuote?.transitDays) {
+                                    const pickupDate = new Date(selectedQuote.estimatedPickupDate);
+                                    const transitDays = extractTransitDays(selectedQuote.transitDays);
+                                    const calculatedDeliveryDate = addDaysToDate(pickupDate.toISOString().split('T')[0], transitDays);
+                                    if (calculatedDeliveryDate) {
+                                      const date = new Date(calculatedDeliveryDate);
+                                      return date.toLocaleDateString('en-US', {
+                                        year: 'numeric',
+                                        month: 'short',
+                                        day: 'numeric'
+                                      });
+                                    }
+                                  }
+                                }
+                                return "--";
+                              })()}
                               {order.actualDeliveryTime && ` at ${order.actualDeliveryTime}`}
                             </p>
                           )}
