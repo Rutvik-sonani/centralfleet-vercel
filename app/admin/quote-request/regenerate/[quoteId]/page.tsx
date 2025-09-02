@@ -40,7 +40,7 @@ import {
   BookOpen,
 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { createQuote } from "@/lib/api/quotes"
+import { createAdminQuote } from "@/lib/api/quotes"
 import { getQuote, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
@@ -674,7 +674,7 @@ export default function AdminRegenerateQuotePage() {
 
       // Transform form data to API format
       const quoteData = {
-        user_id: standardFormData.selectedUser?.id || 0,
+        selected_user_id: standardFormData.selectedUser?.id || 0,
         pickup_address: pickup.address,
         pickup_city: pickup.city,
         pickup_state: pickup.state,
@@ -708,13 +708,11 @@ export default function AdminRegenerateQuotePage() {
         expedited_service: standardFormData.expeditedService,
         insurance_required: standardFormData.insuranceRequired,
         
-        // Admin-specific fields
-        created_by_admin: true,
-        admin_user_id: parseInt(user.id, 10),
+        // Regeneration tracking
         regenerated_from: quoteId,
       }
 
-      const response = await createQuote(quoteData)
+      const response = await createAdminQuote(quoteData)
       
       if (response && 'id' in response) {
         setNewQuoteRequestId(response.id.toString())
