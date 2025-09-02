@@ -3224,21 +3224,7 @@ Central Fleet Team`,
                   </Link>
                 </div>
                 
-                {/* Regenerate Quote Button - Only show for expired quotes */}
-                {isClient && quote.pricing?.validUntil && (() => {
-                  const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
-                  return expirationStatus?.isExpired ? (
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => router.push(`/admin/quote-request/regenerate/${quoteId}`)}
-                      className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
-                    >
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                      Regenerate Quote
-                    </Button>
-                  ) : null
-                })()}
+
                 <div className="flex items-center gap-1">
                   <Users className="h-4 w-4" />
                   <span>VA: {quote.assignedVA}</span>
@@ -3294,6 +3280,16 @@ Central Fleet Team`,
               >
                 <RefreshCw className="h-4 w-4 mr-1" />
                 Refresh
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => router.push(`/admin/quote-request/regenerate/${quoteId}`)}
+                className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                title="Create a new quote based on this quote"
+              >
+                <RefreshCw className="h-4 w-4 mr-1" />
+                Regenerate Quote
               </Button>
               <Link
                 href="/admin/quotes"
