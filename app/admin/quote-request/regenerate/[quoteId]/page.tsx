@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,9 +36,11 @@ import {
   User,
   Users,
   Search,
+  ChevronDown,
+  BookOpen,
 } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { createQuote } from "@/lib/api/quotes"
+import { createAdminQuote } from "@/lib/api/quotes"
 import { getQuote, transformQuoteForUI } from "@/lib/api/quotes"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
@@ -78,6 +80,154 @@ const carMakes = [
 ]
 
 const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
+
+// Searchable Dropdown Component
+interface SearchableDropdownProps {
+  options: string[]
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  className?: string
+  error?: boolean
+  validationType?: 'year' | 'text' | 'none'
+  maxLength?: number
+}
+
+const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
+  options,
+  value,
+  onChange,
+  placeholder,
+  className = "",
+  error = false,
+  validationType = 'none',
+  maxLength
+}) => {
+  const [isOpen, setIsOpen] = useState(false)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [inputValue, setInputValue] = useState(value)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // Filter options based on search term
+  const filteredOptions = options.filter(option =>
+    option.toLowerCase().includes(searchTerm.toLowerCase())
+  )
+
+  // Handle input change
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newValue = e.target.value
+    setInputValue(newValue)
+    setSearchTerm(newValue)
+    
+    // For year validation
+    if (validationType === 'year') {
+      const yearRegex = /^\d{0,4}$/
+      if (yearRegex.test(newValue)) {
+        onChange(newValue)
+      }
+    } else if (validationType === 'text') {
+      if (!maxLength || newValue.length <= maxLength) {
+        onChange(newValue)
+      }
+    } else {
+      onChange(newValue)
+    }
+    
+    setIsOpen(true)
+  }
+
+  // Handle option selection
+  const handleOptionSelect = (option: string) => {
+    setInputValue(option)
+    onChange(option)
+    setSearchTerm("")
+    setIsOpen(false)
+    inputRef.current?.blur()
+  }
+
+  // Handle input focus
+  const handleInputFocus = () => {
+    setSearchTerm(inputValue)
+    setIsOpen(true)
+  }
+
+  // Handle input blur
+  const handleInputBlur = () => {
+    setTimeout(() => {
+      setIsOpen(false)
+      setSearchTerm("")
+    }, 200)
+  }
+
+  // Update input value when prop value changes
+  useEffect(() => {
+    setInputValue(value)
+  }, [value])
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false)
+        setSearchTerm("")
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
+  return (
+    <div className={`relative ${className}`} ref={dropdownRef}>
+      <div className="relative">
+        <input
+          ref={inputRef}
+          className={`flex w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm h-9 sm:h-10 pr-10 ${
+            error ? 'border-red-500 focus-visible:ring-red-500' : ''
+          }`}
+          placeholder={placeholder}
+          value={inputValue}
+          onChange={handleInputChange}
+          onFocus={handleInputFocus}
+          onBlur={handleInputBlur}
+          autoComplete="off"
+        />
+        <button
+          type="button"
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-100 rounded"
+          onClick={() => {
+            setIsOpen(!isOpen)
+            if (!isOpen) {
+              setSearchTerm(inputValue)
+              inputRef.current?.focus()
+            }
+          }}
+        >
+          <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      
+      {isOpen && filteredOptions.length > 0 && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-auto">
+          {filteredOptions.map((option, index) => (
+            <button
+              key={`${option}-${index}`}
+              type="button"
+              className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+              onClick={() => handleOptionSelect(option)}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 // Types
 interface User {
@@ -166,12 +316,11 @@ const initialStandardFormData: StandardFormData = {
 export default function AdminRegenerateQuotePage() {
   const router = useRouter()
   const params = useParams()
-  const quoteId = params.quoteId as string
+  const quoteId = params?.quoteId as string
   const { user, isLoading: isAuthLoading } = useAuth()
   const { toast } = useToast()
   
   // Main state
-  const [currentStep, setCurrentStep] = useState(1)
   const [standardFormData, setStandardFormData] = useState<StandardFormData>(initialStandardFormData)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -183,18 +332,17 @@ export default function AdminRegenerateQuotePage() {
   // VIN Lookup state
   const [vinLookupLoading, setVinLookupLoading] = useState<Record<string, boolean>>({})
 
-  const steps = [
-    { number: 1, title: "Customer Info", icon: User },
-    { number: 2, title: "Route Details", icon: MapPin },
-    { number: 3, title: "Vehicle Info", icon: Car },
-    { number: 4, title: "Additional Info", icon: Info },
-    { number: 5, title: "Review & Submit", icon: CheckCircle },
-  ]
+  // Address loading state
+  const [isLoadingAddressData, setIsLoadingAddressData] = useState(false)
 
   // Validation functions
   const validatePhoneNumber = (phone: string): boolean => {
     const cleanPhone = phone.replace(/\D/g, '')
     return cleanPhone.length >= 10 && cleanPhone.length <= 15
+  }
+
+  const validateVIN = (vin: string): boolean => {
+    return vin.length === 17 && /^[A-HJ-NPR-Z0-9]{17}$/.test(vin.toUpperCase())
   }
 
   const validateRequired = (value: string | undefined): boolean => {
@@ -205,12 +353,25 @@ export default function AdminRegenerateQuotePage() {
     return value ? value.trim().length >= minLength : false
   }
 
-  // Validation step function
-  const validateStep = (step: number): boolean => {
+  const formatPhoneNumber = (phone: string): string => {
+    const cleaned = phone.replace(/\D/g, '')
+    if (cleaned.length === 10) {
+      return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`
+    } else if (cleaned.length === 11 && cleaned.startsWith('1')) {
+      return `+1 (${cleaned.slice(1, 4)}) ${cleaned.slice(4, 7)}-${cleaned.slice(7)}`
+    }
+    return phone
+  }
+
+  // Form validation function
+  const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {}
 
-    switch (step) {
-      case 2: // Route Details validation
+    // Customer validation
+    if (!standardFormData.selectedUser) {
+      newErrors.selectedUser = "Please select a customer"
+    }
+
         // Pickup validation
         if (!validateRequired(standardFormData.pickupAddress)) {
           newErrors.pickupAddress = "Pickup address is required"
@@ -230,7 +391,7 @@ export default function AdminRegenerateQuotePage() {
           newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
         }
 
-        // Delivery validation - always validate delivery information
+    // Delivery validation
         if (!validateRequired(standardFormData.deliveryAddress)) {
           newErrors.deliveryAddress = "Delivery address is required"
         } else if (!validateMinLength(standardFormData.deliveryAddress, 10)) {
@@ -249,20 +410,55 @@ export default function AdminRegenerateQuotePage() {
           newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
         }
 
-        // Optional: Validate pickup instructions length if provided
-        if (standardFormData.pickupInstructions && standardFormData.pickupInstructions.trim().length > 500) {
-          newErrors.pickupInstructions = "Pickup instructions must be less than 500 characters"
-        }
+    // Vehicle validation
+    standardFormData.vehicles.forEach((vehicle, index) => {
+      if (!validateRequired(vehicle.vin)) {
+        newErrors[`vehicle_${index}_vin`] = "VIN is required"
+      } else if (!validateVIN(vehicle.vin!)) {
+        newErrors[`vehicle_${index}_vin`] = "Please enter a valid 17-character VIN"
+      }
+      
+      if (!validateRequired(vehicle.year)) {
+        newErrors[`vehicle_${index}_year`] = "Year is required"
+      }
+      
+      if (!validateRequired(vehicle.make)) {
+        newErrors[`vehicle_${index}_make`] = "Make is required"
+      }
+      
+      if (!validateRequired(vehicle.model)) {
+        newErrors[`vehicle_${index}_model`] = "Model is required"
+      }
+      
+      if (!vehicle.condition) {
+        newErrors[`vehicle_${index}_condition`] = "Vehicle condition is required"
+      }
+      
+      if (!vehicle.transportType) {
+        newErrors[`vehicle_${index}_transportType`] = "Transport type is required"
+      }
+    })
 
-        // Optional: Validate delivery instructions length if provided
-        if (standardFormData.deliveryInstructions && standardFormData.deliveryInstructions.trim().length > 500) {
-          newErrors.deliveryInstructions = "Delivery instructions must be less than 500 characters"
-        }
-        break
+    // Terms validation
+    if (!standardFormData.agreeToTerms) {
+      newErrors.agreeToTerms = "You must agree to the terms of service"
     }
 
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
+  }
+
+  // Helper functions
+  const updateStandardFormData = (field: string, value: any) => {
+    setStandardFormData(prev => ({
+      ...prev,
+      [field]: value
+    }))
+    
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: "" }))
+    }
   }
 
   // Load original quote data
@@ -340,6 +536,48 @@ export default function AdminRegenerateQuotePage() {
     loadOriginalQuote()
   }, [quoteId, toast])
 
+  // Vehicle management functions
+  const addVehicle = () => {
+    const newVehicle: Vehicle = {
+      id: (standardFormData.vehicles.length + 1).toString(),
+      vin: "",
+      year: "",
+      make: "",
+      model: "",
+      condition: "",
+      transportType: "",
+    }
+    setStandardFormData({
+      ...standardFormData,
+      vehicles: [...standardFormData.vehicles, newVehicle],
+    })
+  }
+
+  const removeVehicle = (index: number) => {
+    if (standardFormData.vehicles.length > 1) {
+      const updatedVehicles = standardFormData.vehicles.filter((_, i) => i !== index)
+      setStandardFormData({
+        ...standardFormData,
+        vehicles: updatedVehicles,
+      })
+    }
+  }
+
+  const updateVehicle = (index: number, field: keyof Vehicle, value: string) => {
+    const updatedVehicles = [...standardFormData.vehicles]
+    updatedVehicles[index] = { ...updatedVehicles[index], [field]: value }
+    setStandardFormData({
+      ...standardFormData,
+      vehicles: updatedVehicles,
+    })
+    
+    // Clear error when user updates vehicle field
+    const errorKey = `vehicle_${index}_${field}`
+    if (errors[errorKey]) {
+      setErrors(prev => ({ ...prev, [errorKey]: "" }))
+    }
+  }
+
   const handleVinLookup = async (index: number) => {
     const vehicle = standardFormData.vehicles[index]
     if (!vehicle.vin || vehicle.vin.length !== 17) return
@@ -409,6 +647,258 @@ export default function AdminRegenerateQuotePage() {
     }
   }
 
+  // Submit function
+  const handleStandardSubmit = async () => {
+    if (!validateForm()) return
+    if (!user?.id) {
+      setErrors({ submit: 'Admin user not logged in. Please log in to create a quote.' })
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      // Parse addresses
+      const parseAddress = (address: string) => {
+        const parts = address.split(',').map(part => part.trim())
+        return {
+          address: parts[0] || '',
+          city: parts[1] || 'To be confirmed',
+          state: parts[2] || 'To be confirmed', 
+          zip: parts[3] || '00000'
+        }
+      }
+
+      const pickup = parseAddress(standardFormData.pickupAddress)
+      const delivery = parseAddress(standardFormData.deliveryAddress)
+
+      // Transform form data to API format
+      const quoteData = {
+        selected_user_id: standardFormData.selectedUser?.id || 0,
+        pickup_address: pickup.address,
+        pickup_city: pickup.city,
+        pickup_state: pickup.state,
+        pickup_zip: pickup.zip,
+        pickup_contact_name: standardFormData.pickupContactName,
+        pickup_contact_phone: standardFormData.pickupContactPhone,
+        pickup_contact_email: standardFormData.pickupContactEmail,
+        pickup_instructions: standardFormData.pickupInstructions,
+        pickup_date: standardFormData.pickupDate,
+        
+        delivery_address: delivery.address,
+        delivery_city: delivery.city,
+        delivery_state: delivery.state,
+        delivery_zip: delivery.zip,
+        delivery_contact_name: standardFormData.deliveryContactName,
+        delivery_contact_phone: standardFormData.deliveryContactPhone,
+        delivery_contact_email: standardFormData.deliveryContactEmail,
+        delivery_instructions: standardFormData.deliveryInstructions,
+        delivery_date: standardFormData.deliveryDate,
+        
+        vehicles: standardFormData.vehicles.map(v => ({
+          vin: v.vin || '',
+          year: parseInt(v.year || '0', 10),
+          make: v.make || '',
+          model: v.model || '',
+          condition: v.condition as 'running' | 'non-running',
+          transport_type: v.transportType as 'open' | 'enclosed',
+        })),
+        
+        special_instructions: standardFormData.specialInstructions,
+        expedited_service: standardFormData.expeditedService,
+        insurance_required: standardFormData.insuranceRequired,
+        
+        // Regeneration tracking
+        regenerated_from: quoteId,
+      }
+
+      const response = await createAdminQuote(quoteData)
+      
+      if (response && 'id' in response) {
+        setNewQuoteRequestId(response.id.toString())
+        setIsSubmitted(true)
+        
+        toast({
+          title: "Quote Regenerated Successfully!",
+          description: `New quote created with ID: ${response.id}`,
+        })
+        
+        // Redirect after a short delay
+        setTimeout(() => {
+          router.push(`/admin/quotes/${response.id}`)
+        }, 2000)
+      } else {
+        throw new Error('Failed to create quote')
+      }
+    } catch (error) {
+      console.error('Quote creation error:', error)
+      setErrors({ 
+        submit: error instanceof Error ? error.message : 'An unexpected error occurred. Please try again.' 
+      })
+      toast({
+        title: "Error",
+        description: "Failed to regenerate quote. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Phone number input handler with formatting
+  const handlePhoneInput = (field: string, value: string) => {
+    // Remove all non-numeric characters
+    const cleanValue = value.replace(/\D/g, '')
+    
+    // Limit to 15 digits
+    if (cleanValue.length <= 15) {
+      updateStandardFormData(field, cleanValue)
+      
+      // Clear error when user starts typing
+      if (errors[field]) {
+        setErrors((prev) => ({ ...prev, [field]: "" }))
+      }
+    }
+  }
+
+  // Phone number blur handler with formatting
+  const handlePhoneBlur = (field: string) => {
+    const phone = standardFormData[field as keyof StandardFormData] as string
+    if (phone && validatePhoneNumber(phone)) {
+      const formattedPhone = formatPhoneNumber(phone)
+      updateStandardFormData(field, formattedPhone)
+    }
+  }
+
+  // Handle use registered address checkbox
+  const handleUseRegisteredAddress = async (checked: boolean) => {
+    updateStandardFormData("useRegisteredAddress", checked)
+
+    if (checked && standardFormData.selectedUser) {
+      setIsLoadingAddressData(true)
+      
+      try {
+        // For admin, fetch the specific customer's profile data
+        const response = await fetch(`/api/admin/customers/${standardFormData.selectedUser.id}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'Cache-Control': 'no-cache',
+            'Content-Type': 'application/json'
+          }
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          if (data.success && data.customer) {
+            const customer = data.customer
+            
+            // Use customer's personal information
+            // API returns customer.name directly, not firstName/lastName
+            const fullName = customer.name || ''
+            
+            let addressToUse = ''
+            let contactPerson = fullName || 'Customer' // Use customer.name or fallback to 'Customer'
+            let contactPhone = customer.phone || ''
+
+            // First priority: Use customer's personal profile address
+            if (customer.address && customer.address.trim()) {
+              addressToUse = customer.address.trim()
+            }
+
+            // Second priority: Check for personal saved addresses
+            if (customer.addresses && customer.addresses.length > 0) {
+              // Look for personal addresses (not business/company addresses)
+              const personalAddresses = customer.addresses.filter((addr: any) => addr.isPersonal === true)
+              
+              if (personalAddresses.length > 0) {
+                // Find main personal address, or use first personal address
+                const mainPersonalAddress = personalAddresses.find((addr: any) => addr.isMain === true)
+                const selectedPersonalAddress = mainPersonalAddress || personalAddresses[0]
+                
+                if (selectedPersonalAddress) {
+                  // Use personal address if profile address is empty
+                  if (!addressToUse) {
+                    addressToUse = selectedPersonalAddress.address || ''
+                  }
+                  // Use personal contact info if available
+                  if (selectedPersonalAddress.contactPerson) {
+                    contactPerson = selectedPersonalAddress.contactPerson
+                  }
+                  if (selectedPersonalAddress.contactPhone) {
+                    contactPhone = selectedPersonalAddress.contactPhone
+                  }
+                }
+              }
+            }
+
+            // Always use personal profile data for contact info
+            contactPerson = fullName || 'Customer' // Use customer.name or fallback to 'Customer'
+            contactPhone = customer.phone || contactPhone
+
+            // Populate the form fields with customer's personal information
+            updateStandardFormData("deliveryAddress", addressToUse)
+            updateStandardFormData("deliveryContactName", contactPerson)
+            updateStandardFormData("deliveryContactPhone", contactPhone)
+
+            if (addressToUse) {
+              toast({
+                title: "Address Loaded",
+                description: "Customer's registered address has been loaded successfully.",
+              })
+            } else {
+              toast({
+                title: "No Address Found",
+                description: "Customer doesn't have a registered address on file.",
+                variant: "default",
+              })
+            }
+          } else {
+            console.error('Failed to fetch customer profile:', data)
+            toast({
+              title: "Error",
+              description: "Failed to load customer's registered address.",
+              variant: "destructive",
+            })
+            // Fallback to empty values if API fails
+            updateStandardFormData("deliveryAddress", "")
+            updateStandardFormData("deliveryContactName", "")
+            updateStandardFormData("deliveryContactPhone", "")
+          }
+        } else {
+          console.error('Customer API request failed:', response.status, response.statusText)
+          toast({
+            title: "Error",
+            description: "Failed to load customer's registered address.",
+            variant: "destructive",
+          })
+          // Fallback to empty values if API fails
+          updateStandardFormData("deliveryAddress", "")
+          updateStandardFormData("deliveryContactName", "")
+          updateStandardFormData("deliveryContactPhone", "")
+        }
+      } catch (error) {
+        console.error('Error fetching customer profile:', error)
+        toast({
+          title: "Error",
+          description: "Failed to load customer's registered address.",
+          variant: "destructive",
+        })
+        // Fallback to empty values if request fails
+        updateStandardFormData("deliveryAddress", "")
+        updateStandardFormData("deliveryContactName", "")
+        updateStandardFormData("deliveryContactPhone", "")
+      } finally {
+        setIsLoadingAddressData(false)
+      }
+    } else {
+      // Clear the fields when unchecked
+      updateStandardFormData("deliveryAddress", "")
+      updateStandardFormData("deliveryContactName", "")
+      updateStandardFormData("deliveryContactPhone", "")
+    }
+  }
+
   if (isLoadingQuote) {
     return (
       <AdminLayout currentPage="quotes">
@@ -446,113 +936,44 @@ export default function AdminRegenerateQuotePage() {
 
   return (
     <AdminLayout currentPage="quotes">
-      <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
+      <main className="flex-1 overflow-y-auto bg-gray-50">
+        <div className="w-full space-y-8">
+          <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 lg:space-y-8">
         {/* Header */}
-        <div className="text-center px-4">
-          <div className="flex items-center justify-between gap-4 mb-4">
-            <Button
-              variant="outline"
-              size="sm"
+            <div className="">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <button 
               onClick={() => router.push(`/admin/quotes/${quoteId}`)}
-              className="bg-transparent"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Original Quote
-            </Button>
-            <Badge variant="outline" className="flex items-center gap-2">
-              <RefreshCw className="h-4 w-4" />
-              Admin Regenerating
-            </Badge>
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Admin: Regenerate Quote</h1>
-          <p className="text-sm md:text-base text-gray-600 mt-2">
-            Creating a new quote based on: <strong>{quoteId}</strong>
+                  className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-accent hover:text-accent-foreground h-8 w-8 sm:h-10 sm:w-10 p-2"
+                >
+                  <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900 truncate">
+                    Admin: Regenerate Transport Quote
+                  </h1>
+                  <p className="text-sm sm:text-base text-gray-600 mt-1">
+                    Creating a new quote based on original quote: <strong>{quoteId}</strong>
           </p>
         </div>
-
-        {/* Progress Indicator */}
-        <Card className="card">
-          <CardContent className="p-4 md:p-6">
-            <div className="flex items-center justify-between overflow-x-auto">
-              {steps.map((step, index) => {
-                const Icon = step.icon
-                const isActive = currentStep === step.number
-                const isCompleted = currentStep > step.number
-                const isClickable = currentStep > step.number
-
-                return (
-                  <div key={step.number} className="flex items-center flex-1 min-w-0">
-                    <div
-                      className={`flex items-center cursor-pointer ${isClickable ? "hover:opacity-80" : ""}`}
-                      onClick={() => isClickable && setCurrentStep(step.number)}
-                    >
-                      <div
-                        className={`w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center border-2 ${
-                          isCompleted
-                            ? "bg-green-600 border-green-600 text-white"
-                            : isActive
-                              ? "bg-blue-600 border-blue-600 text-white"
-                              : "bg-white border-gray-300 text-gray-400"
-                        }`}
-                      >
-                        {isCompleted ? <CheckCircle className="h-4 w-4 md:h-5 md:w-5" /> : <Icon className="h-4 w-4 md:h-5 md:w-5" />}
                       </div>
-                      <div className="ml-2 md:ml-3 hidden sm:block">
-                        <p
-                          className={`text-xs md:text-sm font-medium ${
-                            isActive ? "text-blue-600" : isCompleted ? "text-green-600" : "text-gray-400"
-                          }`}
-                        >
-                          Step {step.number}
-                        </p>
-                        <p
-                          className={`text-xs ${
-                            isActive ? "text-blue-600" : isCompleted ? "text-green-600" : "text-gray-400"
-                          }`}
-                        >
-                          {step.title}
-                        </p>
                       </div>
-                    </div>
-                    {index < steps.length - 1 && (
-                      <div
-                        className={`flex-1 h-0.5 mx-2 md:mx-4 ${currentStep > step.number ? "bg-green-600" : "bg-gray-300"}`}
-                      />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Form Content */}
-        <Card className="card">
-          <CardContent className="p-4 md:p-8">
-            <div className="text-center mb-6 md:mb-8">
-              <h2 className="text-xl md:text-2xl font-bold text-gray-900">Admin Quote Regeneration Form</h2>
-              <p className="text-sm md:text-base text-gray-600 mt-2">
-                This form has been pre-filled with data from quote {quoteId}. You can modify any fields as needed.
-              </p>
+            {/* Customer Selection Card */}
+            <div className="rounded-lg border bg-card text-card-foreground shadow-2xs">
+              <div className="flex flex-col space-y-1.5 p-4 sm:p-6 pb-3 sm:pb-4">
+                <h3 className="text-xl sm:text-2xl font-semibold leading-none tracking-tight flex items-center gap-2">
+                  <User className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600" />
+                  Customer Information
+                </h3>
             </div>
-            
-            {/* Step 1: Customer Selection */}
-            {currentStep === 1 && (
-              <div className="space-y-4 md:space-y-6">
-                <div className="text-center mb-6 md:mb-8">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">Customer Information</h2>
-                  <p className="text-sm md:text-base text-gray-600 mt-2">Customer from the original quote will be used for this regenerated quote</p>
-                </div>
-
-                <div className="max-w-2xl mx-auto">
-                  <div>
-                    <Label htmlFor="customer" className="text-xs md:text-sm font-medium text-gray-700">Customer (From Original Quote)</Label>
-                    <div className="mt-1 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                      <p className="text-xs md:text-sm text-gray-500 mb-2">
-                        Customer cannot be changed when regenerating a quote
+              <div className="px-4 pb-4 sm:px-6 sm:pb-6 pt-0">
+                <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                  <p className="text-xs sm:text-sm text-gray-500 mb-2">
+                    Customer from the original quote (cannot be changed)
                       </p>
                       {standardFormData.selectedUser ? (
-                        <div className="text-xs md:text-sm text-gray-700">
+                    <div className="text-xs sm:text-sm text-gray-700">
                           <p><strong>{standardFormData.selectedUser.name}</strong></p>
                           <p>{standardFormData.selectedUser.email}</p>
                           {standardFormData.selectedUser.company_name && (
@@ -560,708 +981,587 @@ export default function AdminRegenerateQuotePage() {
                           )}
                         </div>
                       ) : (
-                        <p className="text-xs md:text-sm text-gray-500">Loading customer information...</p>
+                    <p className="text-xs sm:text-sm text-gray-500">Loading customer information...</p>
                       )}
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
-            
-            {/* Step 2: Route Details */}
-            {currentStep === 2 && (
-              <div className="space-y-4 md:space-y-6">
-                <div className="text-center mb-6 md:mb-8">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">Route & Contact Details</h2>
-                  <p className="text-sm md:text-base text-gray-600 mt-2">Update pickup and delivery locations</p>
-                </div>
 
-                {/* Pickup Information */}
-                <div className="border border-gray-200 rounded-lg p-4 md:p-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
-                    <div className="w-5 h-5 md:w-6 md:h-6 bg-green-100 rounded-full flex items-center justify-center mr-2">
-                      <span className="text-green-600 text-xs md:text-sm font-bold">P</span>
+            {/* Route Information */}
+            <div className="rounded-lg border bg-card text-card-foreground shadow-2xs">
+              <div className="flex flex-col space-y-1.5 p-4 sm:p-6 pb-3 sm:pb-4">
+                <h3 className="text-xl sm:text-2xl font-semibold leading-none tracking-tight flex items-center gap-2">
+                  <MapPin className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600" />
+                  Route Information
+                </h3>
+                </div>
+              <div className="px-4 pb-4 sm:px-6 sm:pb-6 pt-0 space-y-4 sm:space-y-6">
+                {/* Pickup Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center">
+                      <span className="text-green-600 text-xs font-semibold">P</span>
                     </div>
-                    Pickup Information
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-                    <div className="md:col-span-2">
-                      <Label htmlFor="pickupAddress" className="text-xs md:text-sm font-medium text-gray-700">
-                        Pickup Address *
-                      </Label>
-                      <Input
+                    <h4 className="font-medium text-gray-900">Pickup</h4>
+                  </div>
+                  <div>
+                    <div className="relative">
+                      <div>
+                        <label className="peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm font-medium text-gray-700" htmlFor="pickupAddress">
+                          Address *
+                        </label>
+                        <div className="relative">
+                          <input
+                            className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm mt-1 pr-10 ${
+                              errors.pickupAddress ? 'border-red-500' : ''
+                            }`}
                         id="pickupAddress"
-                        value={standardFormData.pickupAddress}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            pickupAddress: e.target.value,
-                          })
-                        }
                         placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
-                        className={`mt-1 text-sm ${errors.pickupAddress ? "border-red-500" : ""}`}
+                            value={standardFormData.pickupAddress}
+                            onChange={(e) => updateStandardFormData('pickupAddress', e.target.value)}
                       />
+                        </div>
                       {errors.pickupAddress && (
                         <p className="text-red-500 text-xs mt-1">{errors.pickupAddress}</p>
                       )}
                     </div>
-
+                      <button
+                        className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground rounded-md absolute right-1 top-[calc(50%+0.75rem)] transform -translate-y-1/2 h-7 w-7 p-0 hover:bg-gray-100 z-10"
+                        type="button"
+                        title="Select from saved addresses"
+                      >
+                        <BookOpen className="h-4 w-4 text-gray-500" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div>
-                      <Label htmlFor="pickupContactName" className="text-xs md:text-sm font-medium text-gray-700">
-                        Contact Person *
-                      </Label>
-                      <Input
+                      <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="pickupContactName">
+                        Contact Name *
+                      </label>
+                      <input
+                        className={`focus-visible:outline-none md:text-sm flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          errors.pickupContactName ? 'border-red-500' : ''
+                        }`}
                         id="pickupContactName"
-                        placeholder="Contact name"
-                        value={standardFormData.pickupContactName}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            pickupContactName: e.target.value,
-                          })
-                        }
-                        className={`mt-1 text-sm ${errors.pickupContactName ? "border-red-500" : ""}`}
+                        placeholder="John Smith"
                         maxLength={50}
+                        value={standardFormData.pickupContactName}
+                        onChange={(e) => updateStandardFormData('pickupContactName', e.target.value)}
                       />
                       {errors.pickupContactName && (
                         <p className="text-red-500 text-xs mt-1">{errors.pickupContactName}</p>
                       )}
                     </div>
-
                     <div>
-                      <Label htmlFor="pickupContactPhone" className="text-xs md:text-sm font-medium text-gray-700">
-                        Contact Phone *
-                      </Label>
-                      <Input
+                      <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="pickupContactPhone">
+                        Phone *
+                      </label>
+                      <input
+                        className={`focus-visible:outline-none md:text-sm flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          errors.pickupContactPhone ? 'border-red-500' : ''
+                        }`}
                         id="pickupContactPhone"
-                        placeholder="(xxx) xxx-xxxx"
-                        value={standardFormData.pickupContactPhone}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            pickupContactPhone: e.target.value,
-                          })
-                        }
-                        className={`mt-1 text-sm ${errors.pickupContactPhone ? "border-red-500" : ""}`}
+                        placeholder="(555) 123-4567"
                         maxLength={20}
+                        value={standardFormData.pickupContactPhone}
+                        onChange={(e) => handlePhoneInput('pickupContactPhone', e.target.value)}
+                        onBlur={() => handlePhoneBlur('pickupContactPhone')}
                       />
                       {errors.pickupContactPhone && (
                         <p className="text-red-500 text-xs mt-1">{errors.pickupContactPhone}</p>
                       )}
                     </div>
-
-                    <div className="md:col-span-2">
-                      <Label htmlFor="pickupInstructions" className="text-xs md:text-sm font-medium text-gray-700">
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="pickupInstructions">
                         Pickup Instructions (Optional)
-                      </Label>
-                      <Textarea
+                    </label>
+                    <textarea
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
                         id="pickupInstructions"
                         placeholder="Any special instructions for pickup..."
-                        value={standardFormData.pickupInstructions}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            pickupInstructions: e.target.value,
-                          })
-                        }
-                        className="mt-1 text-sm"
                         rows={2}
+                      value={standardFormData.pickupInstructions}
+                      onChange={(e) => updateStandardFormData('pickupInstructions', e.target.value)}
                       />
-                    </div>
                   </div>
                 </div>
 
-                {/* Delivery Information */}
-                <div className="border border-gray-200 rounded-lg p-4 md:p-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3 md:mb-4 flex items-center">
-                    <div className="w-5 h-5 md:w-6 md:h-6 bg-blue-100 rounded-full flex items-center justify-center mr-2">
-                      <span className="text-blue-600 text-xs md:text-sm font-bold">D</span>
-                    </div>
-                    Delivery Information
-                  </h3>
+                <div className="border-t border-gray-100"></div>
 
-                  <div className="mb-3 md:mb-4">
-                    <div className="flex items-center space-x-2">
-                      <Checkbox
-                        id="useRegisteredAddress"
-                        checked={standardFormData.useRegisteredAddress}
-                        onCheckedChange={(checked) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            useRegisteredAddress: checked as boolean,
-                          })
-                        }
-                      />
-                      <Label htmlFor="useRegisteredAddress" className="text-xs md:text-sm text-gray-700">
-                        Use registered address
-                      </Label>
+                {/* Delivery Section */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center">
+                      <span className="text-blue-600 text-xs font-semibold">D</span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Auto-fill delivery details from customer profile
-                    </p>
+                    <h4 className="font-medium text-gray-900">Drop-off</h4>
                   </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-                    <div className="md:col-span-2">
-                      <Label htmlFor="deliveryAddress" className="text-xs md:text-sm font-medium text-gray-700">
-                        Delivery Address *
-                      </Label>
-                      <Input
+                  <div className="mb-3">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={standardFormData.useRegisteredAddress}
+                        disabled={isLoadingAddressData}
+                        className={`h-4 w-4 shrink-0 rounded-sm border ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center transition-all duration-200 ${
+                          standardFormData.useRegisteredAddress
+                            ? 'bg-blue-600 border-blue-600'
+                            : 'border-gray-300 bg-white hover:border-blue-300'
+                        } ${isLoadingAddressData ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        id="useRegisteredAddress"
+                        onClick={() => !isLoadingAddressData && handleUseRegisteredAddress(!standardFormData.useRegisteredAddress)}
+                      >
+                        {standardFormData.useRegisteredAddress && (
+                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                            <path d="M20 6 9 17l-5-5"></path>
+                          </svg>
+                        )}
+                      </button>
+                      <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm text-gray-700" htmlFor="useRegisteredAddress">
+                        Use customer's registered address
+                      </label>
+                      {isLoadingAddressData && (
+                        <div className="flex items-center space-x-1">
+                          <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                          <span className="text-xs text-blue-600">Loading address...</span>
+                    </div>
+                      )}
+                  </div>
+                  </div>
+                  <div>
+                    <div className="relative">
+                      <div>
+                        <label className="peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm font-medium text-gray-700" htmlFor="deliveryAddress">
+                          Address *
+                        </label>
+                        <div className="relative">
+                          <input
+                            className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm mt-1 pr-10 ${
+                              errors.deliveryAddress ? 'border-red-500' : ''
+                            }`}
                         id="deliveryAddress"
-                        value={standardFormData.deliveryAddress}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            deliveryAddress: e.target.value,
-                          })
-                        }
                         placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
-                        className={`mt-1 text-sm ${errors.deliveryAddress ? "border-red-500" : ""}`}
+                            value={standardFormData.deliveryAddress}
+                            onChange={(e) => updateStandardFormData('deliveryAddress', e.target.value)}
+                            disabled={isLoadingAddressData}
                       />
+                        </div>
                       {errors.deliveryAddress && (
                         <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress}</p>
                       )}
                     </div>
-
+                      <button
+                        className="inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground rounded-md absolute right-1 top-[calc(50%+0.75rem)] transform -translate-y-1/2 h-7 w-7 p-0 hover:bg-gray-100 z-10"
+                        type="button"
+                        title="Select from saved addresses"
+                      >
+                        <BookOpen className="h-4 w-4 text-gray-500" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div>
-                      <Label htmlFor="deliveryContactName" className="text-xs md:text-sm font-medium text-gray-700">
-                        Contact Person *
-                      </Label>
-                      <Input
+                      <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="deliveryContactName">
+                        Contact Name *
+                      </label>
+                      <input
+                        className={`focus-visible:outline-none md:text-sm flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          errors.deliveryContactName ? 'border-red-500' : ''
+                        }`}
                         id="deliveryContactName"
-                        placeholder="Contact name"
-                        value={standardFormData.deliveryContactName}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            deliveryContactName: e.target.value,
-                          })
-                        }
-                        className={`mt-1 text-sm ${errors.deliveryContactName ? "border-red-500" : ""}`}
+                        placeholder="Jane Doe"
                         maxLength={50}
+                        value={standardFormData.deliveryContactName}
+                        onChange={(e) => updateStandardFormData('deliveryContactName', e.target.value)}
+                        disabled={isLoadingAddressData}
                       />
                       {errors.deliveryContactName && (
                         <p className="text-red-500 text-xs mt-1">{errors.deliveryContactName}</p>
                       )}
                     </div>
-
                     <div>
-                      <Label htmlFor="deliveryContactPhone" className="text-xs md:text-sm font-medium text-gray-700">
-                        Contact Phone *
-                      </Label>
-                      <Input
+                      <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="deliveryContactPhone">
+                        Phone *
+                      </label>
+                      <input
+                        className={`focus-visible:outline-none md:text-sm flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                          errors.deliveryContactPhone ? 'border-red-500' : ''
+                        }`}
                         id="deliveryContactPhone"
-                        placeholder="(xxx) xxx-xxxx"
-                        value={standardFormData.deliveryContactPhone}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            deliveryContactPhone: e.target.value,
-                          })
-                        }
-                        className={`mt-1 text-sm ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
+                        placeholder="(555) 987-6543"
                         maxLength={20}
+                        value={standardFormData.deliveryContactPhone}
+                        onChange={(e) => handlePhoneInput('deliveryContactPhone', e.target.value)}
+                        onBlur={() => handlePhoneBlur('deliveryContactPhone')}
+                        disabled={isLoadingAddressData}
                       />
                       {errors.deliveryContactPhone && (
                         <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
                       )}
                     </div>
-
-                    <div className="md:col-span-2">
-                      <Label htmlFor="deliveryInstructions" className="text-xs md:text-sm font-medium text-gray-700">
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="deliveryInstructions">
                         Delivery Instructions (Optional)
-                      </Label>
-                      <Textarea
+                    </label>
+                    <textarea
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
                         id="deliveryInstructions"
                         placeholder="Any special instructions for delivery..."
-                        value={standardFormData.deliveryInstructions}
-                        onChange={(e) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            deliveryInstructions: e.target.value,
-                          })
-                        }
-                        className="mt-1 text-sm"
                         rows={2}
+                      value={standardFormData.deliveryInstructions}
+                      onChange={(e) => updateStandardFormData('deliveryInstructions', e.target.value)}
+                      disabled={isLoadingAddressData}
                       />
                     </div>
                   </div>
                 </div>
               </div>
-            )}
-            
-            {/* Step 3: Vehicle Information */}
-            {currentStep === 3 && (
-              <div className="space-y-4 md:space-y-6">
-                <div className="text-center mb-6 md:mb-8">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">Vehicle Information</h2>
-                  <p className="text-sm md:text-base text-gray-600 mt-2">Update vehicle details for accurate quotes</p>
+
+            {/* Vehicle Information */}
+            <div className="rounded-lg border bg-card text-card-foreground shadow-2xs">
+              <div className="flex flex-col space-y-1.5 p-4 sm:p-6 pb-3 sm:pb-4">
+                <h3 className="text-xl sm:text-2xl font-semibold leading-none tracking-tight flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Car className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600" />
+                    <span className="truncate">Vehicle Information</span>
                 </div>
-                
+                  <button
+                    onClick={addVehicle}
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap text-xs sm:text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border h-8 sm:h-9 rounded-md px-2 sm:px-3 flex-shrink-0"
+                    type="button"
+                  >
+                    <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                    <span className="hidden xs:inline">Add Vehicle</span>
+                    <span className="xs:hidden">Add</span>
+                  </button>
+                </h3>
+              </div>
+              <div className="px-4 pb-4 sm:px-6 sm:pb-6 pt-0 space-y-3 sm:space-y-4">
                 {standardFormData.vehicles.map((vehicle, index) => (
-                  <Card key={vehicle.id} className="border border-gray-200">
-                    <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-lg">Vehicle {index + 1}</CardTitle>
+                  <div key={vehicle.id} className="border border-gray-200 rounded-md p-3 sm:p-4 space-y-3 sm:space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium text-gray-900 text-sm">Vehicle {index + 1}</h4>
                       {standardFormData.vehicles.length > 1 && (
-                        <Button variant="ghost" size="sm" onClick={() => {
-                          const updatedVehicles = standardFormData.vehicles.filter((_, i) => i !== index)
-                          setStandardFormData({
-                            ...standardFormData,
-                            vehicles: updatedVehicles,
-                          })
-                        }}>
+                        <button
+                          onClick={() => removeVehicle(index)}
+                          className="text-red-500 hover:text-red-700 p-1"
+                        >
                           <Trash2 className="h-4 w-4" />
-                        </Button>
+                        </button>
                       )}
-                    </CardHeader>
-                    <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
+                    </div>
                       <div>
-                        <Label className="text-xs md:text-sm font-medium text-gray-700">VIN Number *</Label>
+                      <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                        VIN (mandatory) *
+                      </label>
                         <div className="flex gap-2 mt-1">
-                          <Input
+                        <input
+                          className={`focus-visible:outline-none md:text-sm flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 flex-1 ${
+                            errors[`vehicle_${index}_vin`] ? 'border-red-500' : ''
+                          }`}
                             placeholder="17-character VIN"
-                            value={vehicle.vin}
-                            onChange={(e) => {
-                              const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], vin: e.target.value }
-                              setStandardFormData({
-                                ...standardFormData,
-                                vehicles: updatedVehicles,
-                              })
-                            }}
-                            className="text-sm flex-1"
                             maxLength={17}
+                          value={vehicle.vin}
+                          onChange={(e) => updateVehicle(index, 'vin', e.target.value)}
                           />
-                          <Button
+                        <button
                             type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleVinLookup(index)}
                             disabled={!vehicle.vin || vehicle.vin.length !== 17 || vinLookupLoading[vehicle.id]}
-                            className="px-3 py-2 h-auto text-xs whitespace-nowrap"
+                          onClick={() => handleVinLookup(index)}
+                          className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border h-9 rounded-md px-3"
                           >
                             {vinLookupLoading[vehicle.id] ? (
-                              <>
-                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                                <span className="hidden sm:inline">Looking up...</span>
-                                <span className="sm:hidden">...</span>
-                              </>
-                            ) : (
-                              <>
-                                <Search className="h-3 w-3 mr-1" />
-                                <span className="hidden sm:inline">Lookup</span>
-                                <span className="sm:hidden">VIN</span>
-                              </>
-                            )}
-                          </Button>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            "Auto-Decode"
+                          )}
+                        </button>
                         </div>
-                        <p className="text-xs text-gray-500 mt-1">
-                          <Info className="h-3 w-3 inline mr-1" />
-                          <span className="hidden sm:inline">Enter 17-character VIN and click Lookup to auto-fill vehicle details</span>
-                          <span className="sm:hidden">Enter VIN and click Lookup</span>
+                      {errors[`vehicle_${index}_vin`] && (
+                        <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_vin`]}</p>
+                      )}
+                      <p className="text-xs text-gray-500 mt-1 flex items-center">
+                        <Info className="h-3 w-3 mr-1" />
+                        VIN will auto-decode year, make, and model
                         </p>
                       </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                         <div>
-                          <Label className="text-xs md:text-sm font-medium text-gray-700">Year *</Label>
-                          <Select
-                            value={vehicle.year}
-                            onValueChange={(value) => {
-                              const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], year: value }
-                              setStandardFormData({
-                                ...standardFormData,
-                                vehicles: updatedVehicles,
-                              })
-                            }}
-                          >
-                            <SelectTrigger className="mt-1 text-sm">
-                              <SelectValue placeholder="Select year" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {years.map((year) => (
-                                <SelectItem key={year} value={year}>
-                                  {year}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div>
-                          <Label className="text-xs md:text-sm font-medium text-gray-700">Make *</Label>
-                          <Select
-                            value={vehicle.make}
-                            onValueChange={(value) => {
-                              const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], make: value }
-                              setStandardFormData({
-                                ...standardFormData,
-                                vehicles: updatedVehicles,
-                              })
-                            }}
-                          >
-                            <SelectTrigger className="mt-1 text-sm">
-                              <SelectValue placeholder="Select make" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {carMakes.map((make) => (
-                                <SelectItem key={make} value={make}>
-                                  {make}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div>
-                          <Label className="text-xs md:text-sm font-medium text-gray-700">Model *</Label>
-                          <Input
-                            placeholder="e.g., Civic, Camry, X5"
-                            value={vehicle.model}
-                            onChange={(e) => {
-                              const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], model: e.target.value }
-                              setStandardFormData({
-                                ...standardFormData,
-                                vehicles: updatedVehicles,
-                              })
-                            }}
-                            className="mt-1 text-sm"
+                        <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                          Year
+                        </label>
+                        <div className="mt-1">
+                          <SearchableDropdown
+                            options={years}
+                            value={vehicle.year || ""}
+                            onChange={(value) => updateVehicle(index, 'year', value)}
+                            placeholder="Enter year"
+                            validationType="year"
+                            error={!!errors[`vehicle_${index}_year`]}
                           />
+                          {errors[`vehicle_${index}_year`] && (
+                            <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_year`]}</p>
+                          )}
+                        </div>
+                        </div>
+                        <div>
+                        <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                          Make
+                        </label>
+                        <div className="mt-1">
+                          <SearchableDropdown
+                            options={carMakes}
+                            value={vehicle.make || ""}
+                            onChange={(value) => updateVehicle(index, 'make', value)}
+                            placeholder="Enter make"
+                            validationType="text"
+                            error={!!errors[`vehicle_${index}_make`]}
+                          />
+                          {errors[`vehicle_${index}_make`] && (
+                            <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_make`]}</p>
+                          )}
                         </div>
                       </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                        <div>
-                          <Label className="text-xs md:text-sm font-medium text-gray-700 mb-2 md:mb-3 block">
-                            Vehicle Condition *
-                          </Label>
-                          <RadioGroup
-                            value={vehicle.condition}
-                            onValueChange={(value) => {
-                              const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], condition: value as "running" | "non-running" }
-                              setStandardFormData({
-                                ...standardFormData,
-                                vehicles: updatedVehicles,
-                              })
-                            }}
-                          >
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="running" id={`running-${index}`} />
-                              <Label htmlFor={`running-${index}`} className="text-xs md:text-sm">Running</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="non-running" id={`non-running-${index}`} />
-                              <Label htmlFor={`non-running-${index}`} className="text-xs md:text-sm">Non-Running</Label>
-                            </div>
-                          </RadioGroup>
-                        </div>
-
-                        <div>
-                          <Label className="text-xs md:text-sm font-medium text-gray-700 mb-2 md:mb-3 block">Transport Type *</Label>
-                          <RadioGroup
-                            value={vehicle.transportType}
-                            onValueChange={(value) => {
-                              const updatedVehicles = [...standardFormData.vehicles]
-                              updatedVehicles[index] = { ...updatedVehicles[index], transportType: value as "open" | "enclosed" }
-                              setStandardFormData({
-                                ...standardFormData,
-                                vehicles: updatedVehicles,
-                              })
-                            }}
-                          >
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="open" id={`open-${index}`} />
-                              <Label htmlFor={`open-${index}`} className="text-xs md:text-sm">
-                                <div className="flex items-center">
-                                  <Truck className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-                                  Open Transport
-                                </div>
-                              </Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <RadioGroupItem value="enclosed" id={`enclosed-${index}`} />
-                              <Label htmlFor={`enclosed-${index}`} className="text-xs md:text-sm">
-                                <div className="flex items-center">
-                                  <Shield className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-                                  Enclosed Transport
-                                </div>
-                              </Label>
-                            </div>
-                          </RadioGroup>
-                          <p className="text-xs text-gray-500 mt-1">
-                            <span className="hidden sm:inline">Open is more affordable, Enclosed for luxury/classic cars</span>
-                            <span className="sm:hidden">Open (affordable) vs Enclosed (luxury)</span>
-                          </p>
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                          Model
+                        </label>
+                        <input
+                          className={`focus-visible:outline-none md:text-sm flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1 ${
+                            errors[`vehicle_${index}_model`] ? 'border-red-500' : ''
+                          }`}
+                          placeholder="e.g., Civic, Camry"
+                            value={vehicle.model}
+                          onChange={(e) => updateVehicle(index, 'model', e.target.value)}
+                        />
+                        {errors[`vehicle_${index}_model`] && (
+                          <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_model`]}</p>
+                        )}
                         </div>
                       </div>
-                    </CardContent>
-                  </Card>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                        <div>
+                        <label className="peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm font-medium text-gray-700 mb-2 block">
+                          Condition *
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                            <div className="flex items-center space-x-2">
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={vehicle.condition === "running"}
+                              className="aspect-square h-4 w-4 rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              onClick={() => updateVehicle(index, 'condition', 'running')}
+                            >
+                              {vehicle.condition === "running" && (
+                                <span className="flex items-center justify-center">
+                                  <svg className="h-2.5 w-2.5 fill-current text-current" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" />
+                                  </svg>
+                                </span>
+                              )}
+                            </button>
+                            <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                              Running
+                            </label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={vehicle.condition === "non-running"}
+                              className="aspect-square h-4 w-4 rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              onClick={() => updateVehicle(index, 'condition', 'non-running')}
+                            >
+                              {vehicle.condition === "non-running" && (
+                                <span className="flex items-center justify-center">
+                                  <svg className="h-2.5 w-2.5 fill-current text-current" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" />
+                                  </svg>
+                                </span>
+                              )}
+                            </button>
+                            <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                              Non-Running
+                            </label>
+                            </div>
+                        </div>
+                        {errors[`vehicle_${index}_condition`] && (
+                          <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_condition`]}</p>
+                        )}
+                      </div>
+                        <div>
+                        <label className="peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm font-medium text-gray-700 mb-2 block">
+                          Transport Type *
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                            <div className="flex items-center space-x-2">
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={vehicle.transportType === "open"}
+                              className="aspect-square h-4 w-4 rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              onClick={() => updateVehicle(index, 'transportType', 'open')}
+                            >
+                              {vehicle.transportType === "open" && (
+                                <span className="flex items-center justify-center">
+                                  <svg className="h-2.5 w-2.5 fill-current text-current" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" />
+                                  </svg>
+                                </span>
+                              )}
+                            </button>
+                            <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center text-sm">
+                              <Truck className="h-3 w-3 mr-1" />
+                              Open
+                            </label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={vehicle.transportType === "enclosed"}
+                              className="aspect-square h-4 w-4 rounded-full border border-primary text-primary ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                              onClick={() => updateVehicle(index, 'transportType', 'enclosed')}
+                            >
+                              {vehicle.transportType === "enclosed" && (
+                                <span className="flex items-center justify-center">
+                                  <svg className="h-2.5 w-2.5 fill-current text-current" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" />
+                                  </svg>
+                                </span>
+                              )}
+                            </button>
+                            <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 flex items-center text-sm">
+                              <Shield className="h-3 w-3 mr-1" />
+                              Enclosed
+                            </label>
+                                </div>
+                            </div>
+                        {errors[`vehicle_${index}_transportType`] && (
+                          <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_transportType`]}</p>
+                        )}
+                        </div>
+                      </div>
+                  </div>
                 ))}
-
-                <Button 
-                  variant="outline" 
-                  onClick={() => {
-                    const newVehicle: Vehicle = {
-                      id: (standardFormData.vehicles.length + 1).toString(),
-                      vin: "",
-                      year: "",
-                      make: "",
-                      model: "",
-                      condition: "",
-                      transportType: "",
-                    }
-                    setStandardFormData({
-                      ...standardFormData,
-                      vehicles: [...standardFormData.vehicles, newVehicle],
-                    })
-                  }} 
-                  className="w-full bg-transparent text-xs md:text-sm"
-                >
-                  <Plus className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-                  Add Another Vehicle
-                </Button>
               </div>
-            )}
-            
-            {/* Step 4: Additional Information */}
-            {currentStep === 4 && (
-              <div className="space-y-4 md:space-y-6">
-                <div className="text-center mb-6 md:mb-8">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">Additional Information</h2>
-                  <p className="text-sm md:text-base text-gray-600 mt-2">Help us provide the best service for your needs</p>
                 </div>
 
-                <div className="space-y-4 md:space-y-6">
+            {/* Additional Information */}
+            <div className="rounded-lg border bg-card text-card-foreground shadow-2xs">
+              <div className="flex flex-col space-y-1.5 p-4 sm:p-6 pb-3 sm:pb-4">
+                <h3 className="text-xl sm:text-2xl font-semibold leading-none tracking-tight flex items-center gap-2">
+                  <Info className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600" />
+                  Additional Information
+                </h3>
+              </div>
+              <div className="px-4 pb-4 sm:px-6 sm:pb-6 pt-0 space-y-4 sm:space-y-6">
                   <div>
-                    <Label htmlFor="specialInstructions" className="text-xs md:text-sm font-medium text-gray-700">
+                  <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm" htmlFor="specialInstructions">
                       Special Instructions (Optional)
-                    </Label>
-                    <Textarea
+                  </label>
+                  <textarea
+                    className="focus-visible:outline-none flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 mt-1"
                       id="specialInstructions"
                       placeholder="Any special handling requirements, delivery preferences, or other important details..."
+                    rows={3}
                       value={standardFormData.specialInstructions}
-                      onChange={(e) =>
-                        setStandardFormData({
-                          ...standardFormData,
-                          specialInstructions: e.target.value,
-                        })
-                      }
-                      className="mt-1 text-sm"
-                      rows={4}
+                    onChange={(e) => updateStandardFormData('specialInstructions', e.target.value)}
                     />
                   </div>
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 md:p-4">
-                    <div className="flex items-start space-x-2 md:space-x-3">
-                      <Info className="h-4 w-4 md:h-5 md:w-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                      <div>
-                        <h4 className="text-xs md:text-sm font-medium text-blue-900">Quote Processing</h4>
-                        <p className="text-xs md:text-sm text-blue-700 mt-1">
-                          We'll review your request and send competitive quotes from our network of verified
-                          carriers within 2-4 hours. You'll receive quotes via email and can review them in your
-                          dashboard.
-                        </p>
                       </div>
                     </div>
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            {/* Step 5: Review & Submit */}
-            {currentStep === 5 && (
-              <div className="space-y-4 md:space-y-6">
-                <div className="text-center mb-6 md:mb-8">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">Review Your Quote Request</h2>
-                  <p className="text-sm md:text-base text-gray-600 mt-2">Please verify all information before submitting</p>
-                </div>
 
-                <div className="space-y-4 md:space-y-6">
-                  {/* Customer Summary */}
-                  <Card className="border border-gray-200">
-                    <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-lg flex items-center">
-                        <User className="h-4 w-4 md:h-5 md:w-5 mr-2" />
-                        Customer Information
-                      </CardTitle>
-                      <Button variant="ghost" size="sm" onClick={() => setCurrentStep(1)} className="text-xs md:text-sm">
-                        Edit
-                      </Button>
-                    </CardHeader>
-                    <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
-                      {standardFormData.selectedUser ? (
-                        <div className="space-y-2 text-xs md:text-sm">
-                          <p><strong>Name:</strong> {standardFormData.selectedUser.name}</p>
-                          <p><strong>Email:</strong> {standardFormData.selectedUser.email}</p>
-                          <p><strong>Company:</strong> {standardFormData.selectedUser.company_name}</p>
-                          <p><strong>Phone:</strong> {standardFormData.selectedUser.phone}</p>
-                        </div>
-                      ) : (
-                        <p className="text-red-500 text-xs md:text-sm">No customer selected</p>
+            {/* Terms and Submit */}
+            <div className="rounded-lg border bg-card text-card-foreground shadow-2xs">
+              <div className="p-4 sm:p-6 pt-3 sm:pt-4">
+                <div className="space-y-4 sm:space-y-6">
+                  <div className="flex items-start space-x-2 sm:space-x-3">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={standardFormData.agreeToTerms}
+                      className={`h-4 w-4 shrink-0 rounded-sm border ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center transition-all duration-200 mt-0.5 ${
+                        standardFormData.agreeToTerms
+                          ? 'bg-blue-600 border-blue-600'
+                          : 'border-gray-300 bg-white hover:border-blue-300'
+                      }`}
+                      id="agreeToTerms"
+                      onClick={() => updateStandardFormData('agreeToTerms', !standardFormData.agreeToTerms)}
+                    >
+                      {standardFormData.agreeToTerms && (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3">
+                          <path d="M20 6 9 17l-5-5"></path>
+                        </svg>
                       )}
-                    </CardContent>
-                  </Card>
-
-                  {/* Route Summary */}
-                  <Card className="border border-gray-200">
-                    <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-lg flex items-center">
-                        <MapPin className="h-4 w-4 md:h-5 md:w-5 mr-2" />
-                        Route Information
-                      </CardTitle>
-                      <Button variant="ghost" size="sm" onClick={() => setCurrentStep(2)} className="text-xs md:text-sm">
-                        Edit
-                      </Button>
-                    </CardHeader>
-                    <CardContent className="space-y-3 md:space-y-4 p-4 md:p-6">
-                      <div className="flex items-start text-gray-600">
-                        <MapPin className="h-3 w-3 md:h-4 md:w-4 mr-2 mt-1 flex-shrink-0" />
-                        <span className="text-xs md:text-sm break-words">
-                          {standardFormData.pickupAddress} → {standardFormData.deliveryAddress}
-                        </span>
+                    </button>
+                    <div className="flex-1 min-w-0">
+                      <label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm text-gray-700 leading-tight" htmlFor="agreeToTerms">
+                        I agree to Central Fleet's Terms of Service and Privacy Policy *
+                      </label>
+                      <p className="text-xs text-gray-500 mt-1">By submitting, admin will create a new quote for the customer</p>
+                      {errors.agreeToTerms && (
+                        <p className="text-red-500 text-xs mt-1">{errors.agreeToTerms}</p>
+                      )}
                       </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-xs md:text-sm">
-                        <div>
-                          <p className="font-medium text-gray-900 text-xs md:text-sm">Pickup Contact:</p>
-                          <p className="text-gray-600 break-words">{standardFormData.pickupContactName || "Not specified"}</p>
-                          <p className="text-gray-600 break-all">{standardFormData.pickupContactPhone || "Not specified"}</p>
                         </div>
-                        <div>
-                          <p className="font-medium text-gray-900 text-xs md:text-sm">Delivery Contact:</p>
-                          <p className="text-gray-600 break-words">{standardFormData.deliveryContactName || "Not specified"}</p>
-                          <p className="text-gray-600 break-all">
-                            {standardFormData.deliveryContactPhone || "Not specified"}
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
+                    <div className="flex items-start space-x-2 sm:space-x-3">
+                      <Info className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-sm font-medium text-blue-900">Admin Quote Processing</h4>
+                        <p className="text-xs sm:text-sm text-blue-700 mt-1">
+                          As an admin, you're creating a new quote request on behalf of the customer. The customer will receive notification and can review quotes in their dashboard.
                           </p>
                         </div>
                       </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Vehicle Summary */}
-                  <Card className="border border-gray-200">
-                    <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                      <CardTitle className="text-lg flex items-center">
-                        <Car className="h-4 w-4 md:h-5 md:w-5 mr-2" />
-                        Vehicle Information
-                      </CardTitle>
-                      <Button variant="ghost" size="sm" onClick={() => setCurrentStep(3)} className="text-xs md:text-sm">
-                        Edit
-                      </Button>
-                    </CardHeader>
-                    <CardContent className="space-y-2 md:space-y-3 p-4 md:p-6">
-                      {standardFormData.vehicles.map((vehicle, index) => (
-                        <div key={vehicle.id} className="border-l-4 border-blue-500 pl-3 md:pl-4">
-                          <p className="font-medium text-gray-900 text-sm md:text-base">
-                            Vehicle {index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
-                          </p>
-                          <p className="text-xs md:text-sm text-gray-600 break-all">
-                            VIN: {vehicle.vin} • Condition: {vehicle.condition} • Transport: {vehicle.transportType}
-                          </p>
                         </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-
-                  {/* Additional Information */}
-                  {standardFormData.specialInstructions && (
-                    <Card className="border border-gray-200">
-                      <CardHeader className="flex flex-row items-center justify-between p-4 md:p-6">
-                        <CardTitle className="text-lg">Additional Information</CardTitle>
-                        <Button variant="ghost" size="sm" onClick={() => setCurrentStep(4)} className="text-xs md:text-sm">
-                          Edit
-                        </Button>
-                      </CardHeader>
-                      <CardContent className="space-y-2 md:space-y-3 p-4 md:p-6">
-                        <div>
-                          <p className="font-medium text-gray-900 text-xs md:text-sm">Special Instructions:</p>
-                          <p className="text-xs md:text-sm text-gray-600">{standardFormData.specialInstructions}</p>
+                  {errors.submit && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 sm:p-4">
+                      <p className="text-red-700 text-sm">{errors.submit}</p>
                         </div>
-                      </CardContent>
-                    </Card>
                   )}
-
-                  {/* Terms Agreement */}
-                  <div className="space-y-4">
-                    <div className="flex items-center space-x-2">
-                      <Checkbox
-                        id="agreeToTerms"
-                        checked={standardFormData.agreeToTerms}
-                        onCheckedChange={(checked) =>
-                          setStandardFormData({
-                            ...standardFormData,
-                            agreeToTerms: checked as boolean,
-                          })
-                        }
-                      />
-                      <Label htmlFor="agreeToTerms" className="text-xs md:text-sm">
-                        I agree to the terms of service and understand that this will create a new quote
-                      </Label>
                     </div>
                   </div>
                 </div>
               </div>
-            )}
-            
-          </CardContent>
-        </Card>
 
-        {/* Navigation Buttons */}
-        <div className="flex justify-between gap-3">
-          <Button
-            variant="outline"
-            onClick={() => setCurrentStep(currentStep - 1)}
-            disabled={currentStep === 1}
-            className="flex items-center bg-transparent text-xs md:text-sm"
-          >
-            <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-            <span className="hidden sm:inline">Previous</span>
-            <span className="sm:hidden">Prev</span>
-          </Button>
-
-          {currentStep < 5 ? (
-            <Button 
-              onClick={() => {
-                if (validateStep(currentStep)) {
-                  setCurrentStep(currentStep + 1)
-                }
-              }} 
-              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center text-xs md:text-sm"
+          {/* Submit Buttons */}
+          <div className="flex flex-col sm:flex-row justify-end gap-3 sm:gap-4 pt-4 border-t px-4 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              onClick={() => router.push(`/admin/quotes/${quoteId}`)}
+              className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 order-2 sm:order-1"
             >
-              <span className="hidden sm:inline">Next</span>
-              <span className="sm:hidden">Next</span>
-              <ArrowRight className="h-3 w-3 md:h-4 md:w-4 ml-2" />
-            </Button>
-          ) : (
-            <Button
-              onClick={() => {
-                toast({
-                  title: "Coming Soon",
-                  description: "Full admin regeneration form will be implemented in the next iteration",
-                })
-              }}
+              Cancel
+            </button>
+            <button
+              type="submit"
+              onClick={handleStandardSubmit}
               disabled={isSubmitting}
-              className="bg-blue-600 hover:bg-blue-700 text-white flex items-center text-xs md:text-sm min-w-[120px] md:min-w-[200px]"
+              className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-primary-foreground h-10 px-4 py-2 bg-blue-600 hover:bg-blue-700 order-1 sm:order-2"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-3 w-3 md:h-4 md:w-4 mr-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   <span className="hidden sm:inline">Regenerating...</span>
-                  <span className="sm:hidden">Regenerate</span>
+                  <span className="sm:hidden">Regenerating</span>
                 </>
               ) : (
                 <>
-                  <RefreshCw className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                  <RefreshCw className="h-4 w-4" />
                   <span className="hidden sm:inline">Regenerate Quote</span>
                   <span className="sm:hidden">Regenerate</span>
                 </>
               )}
-            </Button>
-          )}
+            </button>
         </div>
       </div>
+      </main>
     </AdminLayout>
   )
 }

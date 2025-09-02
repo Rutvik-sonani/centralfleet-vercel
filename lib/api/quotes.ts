@@ -196,6 +196,34 @@ function formatFileSize(bytes: number): string {
 }
 
 // API functions
+export async function createAdminQuote(data: any): Promise<Quote | null> {
+  try {
+    console.log('Frontend API: Sending admin quote creation request:', data)
+    
+    const response = await fetch('/api/admin/quotes/create', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data)
+    })
+    
+    console.log('Frontend API: Response status:', response.status)
+    const result = await response.json()
+    console.log('Frontend API: Response data:', result)
+    
+    if (!response.ok) {
+      console.error('Failed to create admin quote:', result.error)
+      throw new Error(result.error || `HTTP ${response.status}`)
+    }
+    
+    return result.quote
+  } catch (error) {
+    console.error('Error creating admin quote:', error)
+    throw error // Re-throw to let the caller handle it
+  }
+}
+
 export async function createQuote(data: QuoteFormData): Promise<Quote | null> {
   try {
     console.log('Frontend API: Sending quote creation request:', data)
