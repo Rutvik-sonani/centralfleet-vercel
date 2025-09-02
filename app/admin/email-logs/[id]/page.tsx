@@ -180,8 +180,8 @@ export default function EmailLogDetailPage() {
       setRetryLoading(true)
       await retryEmailLog(emailId)
       toast({
-        title: "Email Retry Queued",
-        description: "The email has been marked for retry and will be processed shortly.",
+        title: "Email Resend Queued",
+        description: "The email has been marked for resend and will be processed shortly.",
       })
       setShowRetryDialog(false)
       // Reload the email log to get updated status
@@ -267,7 +267,7 @@ export default function EmailLogDetailPage() {
             {emailLog.status === 'FAILED' && (
               <Button variant="outline" size="sm" onClick={() => setShowRetryDialog(true)}>
                 <Repeat className="h-4 w-4 mr-2" />
-                Retry Email
+                Resend Email
               </Button>
             )}
             <Button variant="outline" size="sm">
@@ -651,14 +651,13 @@ export default function EmailLogDetailPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Retry Confirmation Dialog */}
+        {/* Resend Email Confirmation Dialog */}
         <Dialog open={showRetryDialog} onOpenChange={setShowRetryDialog}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Retry Failed Email</DialogTitle>
+              <DialogTitle>Resend Email</DialogTitle>
               <DialogDescription>
-                This will mark the email for retry and it will be processed by the email service. 
-                The email status will be reset to PENDING and the attempt count will be incremented.
+                This will attempt to resend the email that previously failed. The system will process it again and update the status accordingly.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -667,7 +666,7 @@ export default function EmailLogDetailPage() {
               </Button>
               <Button onClick={handleRetry} disabled={retryLoading}>
                 {retryLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Retry Email
+                Resend Email
               </Button>
             </DialogFooter>
           </DialogContent>

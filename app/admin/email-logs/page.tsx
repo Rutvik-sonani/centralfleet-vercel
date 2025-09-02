@@ -228,7 +228,7 @@ function AdminEmailLogsContent() {
       if (response.ok && data.success) {
         // Show success toast
         toast({
-          title: "Email Sent Successfully!",
+          title: "Email Resent Successfully!",
           description: "The email has been resent. Check the status in the email logs.",
           variant: "default",
         })
@@ -894,7 +894,7 @@ function AdminEmailLogsContent() {
                                   disabled={retryingEmailId === log.id}
                                 >
                                   <Repeat className="h-3 w-3 mr-1" />
-                                  {retryingEmailId === log.id ? 'Sending...' : 'Send Again'}
+                                  {retryingEmailId === log.id ? 'Sending...' : 'Resend Email'}
                                 </Button>
                               )}
                             </div>
@@ -1030,7 +1030,7 @@ function AdminEmailLogsContent() {
           </Card>
         )}
 
-        {/* Confirmation Dialog for Send Again */}
+        {/* Confirmation Dialog for Resend Email */}
         <AlertDialog 
           open={!!confirmRetryEmail} 
           onOpenChange={(open) => {
@@ -1049,16 +1049,16 @@ function AdminEmailLogsContent() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                {retryingEmailId === confirmRetryEmail?.id ? 'Sending Email...' : 'Confirm Send Again'}
+                {retryingEmailId === confirmRetryEmail?.id ? 'Sending Email...' : 'Resend Email'}
               </AlertDialogTitle>
               <AlertDialogDescription className="space-y-2">
                 {retryingEmailId === confirmRetryEmail?.id ? (
                   <div className="flex items-center space-x-2 text-blue-600">
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-                    <span>Processing email resend request...</span>
+                    <span>Processing your request to resend the email...</span>
                   </div>
                 ) : (
-                  <p>Are you sure you want to send this email again?</p>
+                  <p>This will attempt to resend the email that previously failed. Are you sure you want to continue?</p>
                 )}
                 
                 {confirmRetryEmail && (
@@ -1088,7 +1088,7 @@ function AdminEmailLogsContent() {
                 ) : (
                   <>
                     <Repeat className="h-4 w-4 mr-2" />
-                    Send Again
+                    Resend Email
                   </>
                 )}
               </Button>
