@@ -128,7 +128,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 px-4 space-y-2 overflow-y-auto">
+            <nav className="flex-1 px-4 space-y-2">
               {navigation.map((item) => {
                 const Icon = item.icon
                 const isActive = currentPage === item.id

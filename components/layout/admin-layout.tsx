@@ -179,7 +179,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 px-4 py-2 space-y-2 overflow-y-auto min-h-0 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+            <nav className="flex-1 px-4 py-2 space-y-2">
               {navigation.map((item) => {
                 const Icon = item.icon
                 const isActive = currentPage === item.id
