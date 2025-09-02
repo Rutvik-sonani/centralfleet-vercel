@@ -829,16 +829,80 @@ export default function AdminOrderDetailsPage() {
           })
           break
         case "summary":
+          // Get the best available dates for editing
+          let bestPickupDate = order.pickupDate || "";
+          let bestDeliveryDate = order.deliveryDate || "";
+          
+          // If we have a selected carrier quote, get dates from there
+          if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+            const selectedQuote = order.quote.carrierQuotes.find(
+              (q: any) => q.id === order.quote.selectedCarrierQuoteId
+            );
+            if (selectedQuote) {
+              // Get pickup date from quote if available
+              if (selectedQuote.estimatedPickupDate) {
+                bestPickupDate = new Date(selectedQuote.estimatedPickupDate).toISOString().split('T')[0];
+              }
+              // Get delivery date from quote if available, or calculate from transit time
+              if (selectedQuote.estimatedDeliveryDate) {
+                bestDeliveryDate = new Date(selectedQuote.estimatedDeliveryDate).toISOString().split('T')[0];
+              } else if (selectedQuote.estimatedPickupDate && selectedQuote.transitDays) {
+                const pickupDate = new Date(selectedQuote.estimatedPickupDate);
+                const transitDays = extractTransitDays(selectedQuote.transitDays);
+                const calculatedDeliveryDate = addDaysToDate(pickupDate.toISOString().split('T')[0], transitDays);
+                if (calculatedDeliveryDate) {
+                  bestDeliveryDate = calculatedDeliveryDate;
+                }
+              }
+            }
+          }
+          
           setEditValues({
             customerPrice: order.customerPrice || 0,
-            carrierCost: order.carrierCost || 0,
-            pickupDate: order.pickupDate || "",
-            deliveryDate: order.deliveryDate || "",
+            carrierCost: order.carrierCost || (() => {
+              // Get carrier cost from selected quote if order doesn't have it
+              if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+                const selectedQuote = order.quote.carrierQuotes.find(
+                  (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                );
+                return selectedQuote?.carrierAmount || 0;
+              }
+              return 0;
+            })(),
+            pickupDate: bestPickupDate,
+            deliveryDate: bestDeliveryDate,
           })
           break
       }
     }
   }
+
+  // Handle pickup date change during editing to auto-calculate delivery date
+  const handlePickupDateChange = (newPickupDate: string) => {
+    if (editingSection === "summary") {
+      setEditValues(prev => ({
+        ...prev,
+        pickupDate: newPickupDate
+      }));
+      
+      // Auto-calculate delivery date if we have transit time from selected carrier
+      if (order?.quote?.selectedCarrierQuoteId && order?.quote?.carrierQuotes) {
+        const selectedQuote = order.quote.carrierQuotes.find(
+          (q: any) => q.id === order.quote.selectedCarrierQuoteId
+        );
+        if (selectedQuote?.transitDays && newPickupDate) {
+          const transitDays = extractTransitDays(selectedQuote.transitDays);
+          const calculatedDeliveryDate = addDaysToDate(newPickupDate, transitDays);
+          if (calculatedDeliveryDate) {
+            setEditValues(prev => ({
+              ...prev,
+              deliveryDate: calculatedDeliveryDate
+            }));
+          }
+        }
+      }
+    }
+  };
 
   const saveEditing = async () => {
     if (!order || !editingSection || !adminOrder) return
@@ -2165,7 +2229,7 @@ export default function AdminOrderDetailsPage() {
                             <Input
                               type="date"
                               value={editValues.pickupDate || ""}
-                              onChange={(e) => setEditValues({ ...editValues, pickupDate: e.target.value })}
+                              onChange={(e) => handlePickupDateChange(e.target.value)}
                               onKeyDown={handleKeyDown}
                             />
                           ) : (
