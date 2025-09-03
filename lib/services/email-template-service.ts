@@ -1429,8 +1429,8 @@ export class EmailTemplateService {
         VEHICLE_DETAILS: data.vehicle,
         PICKUP_LOCATION: data.pickupLocation,
         DELIVERY_LOCATION: data.deliveryLocation,
-        ESTIMATED_PICKUP_DATE: data.estimatedPickupDate || 'To be confirmed',
-        ESTIMATED_DELIVERY_DATE: data.estimatedDeliveryDate || 'To be confirmed',
+        ESTIMATED_PICKUP_DATE: data.estimatedPickupDate || '',
+        ESTIMATED_DELIVERY_DATE: data.estimatedDeliveryDate || '',
         TRACKING_LINK: trackingLink,
       },
     });

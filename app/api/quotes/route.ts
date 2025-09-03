@@ -45,12 +45,12 @@ export async function POST(request: NextRequest) {
     
     // Fix delivery zip if it's "USA"
     if (normalizedData.delivery_zip === 'USA') {
-      normalizedData.delivery_zip = '00000' // Default zip for international or unknown
+      normalizedData.delivery_zip = '' // Clear invalid zip
     }
     
     // Fix pickup zip if it's "USA"
     if (normalizedData.pickup_zip === 'USA') {
-      normalizedData.pickup_zip = '00000' // Default zip for international or unknown
+      normalizedData.pickup_zip = '' // Clear invalid zip
     }
     
     // Validate required fields

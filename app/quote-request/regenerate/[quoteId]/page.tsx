@@ -811,24 +811,24 @@ export default function RegenerateQuotePage() {
       const zipMatch = lastPart.match(/[\w\d\s-]+$/)
       if (zipMatch) {
         const zip = zipMatch[0].trim()
-        const state = secondLastPart || 'Unknown'
-        const city = parts.length >= 3 ? parts[parts.length - 3] : (parts.length >= 2 ? parts[0] : 'Unknown')
+        const state = secondLastPart || ''
+        const city = parts.length >= 3 ? parts[parts.length - 3] : (parts.length >= 2 ? parts[0] : '')
         const address = parts.slice(0, -2).join(', ') || fullAddress
         
         return { 
           address: address || fullAddress, 
-          city: city || 'Unknown', 
-          state: state || 'Unknown', 
-          zip: zip || '00000' 
+          city: city || '', 
+          state: state || '', 
+          zip: zip || '' 
         }
       }
     }
     
     // If we have at least 2 parts, try simpler parsing
     if (parts.length >= 2) {
-      const city = parts[0] || 'Unknown'
-      const state = parts[1] || 'Unknown'
-      const zip = parts[2] || '00000'
+      const city = parts[0] || ''
+      const state = parts[1] || ''
+      const zip = parts[2] || ''
       
       return {
         address: fullAddress,
@@ -838,12 +838,12 @@ export default function RegenerateQuotePage() {
       }
     }
     
-    // Final fallback - use the address as-is with generic location info
+    // Final fallback - use the address as-is without generic location info
     return {
       address: fullAddress,
-      city: 'To be confirmed',
-      state: 'To be confirmed', 
-      zip: '00000'
+      city: '',
+      state: '', 
+      zip: ''
     }
   }
 

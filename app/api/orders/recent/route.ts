@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
       
       // Get route info from quote or use placeholder
       const route = order.quote 
-        ? `${order.quote.pickupCity || order.quote.pickup_city || 'Unknown'}, ${order.quote.pickupState || order.quote.pickup_state || ''} → ${order.quote.deliveryCity || order.quote.delivery_city || 'Unknown'}, ${order.quote.deliveryState || order.quote.delivery_state || ''}`
+        ? `${order.quote.pickupCity || order.quote.pickup_city || ''}, ${order.quote.pickupState || order.quote.pickup_state || ''} → ${order.quote.deliveryCity || order.quote.delivery_city || ''}, ${order.quote.deliveryState || order.quote.delivery_state || ''}`
         : 'Route info not available'
       
       // Get amount from quote or order

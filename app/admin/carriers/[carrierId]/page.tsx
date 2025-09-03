@@ -769,7 +769,7 @@ export default function CarrierDetailPage() {
             id: order.id.toString(),
             orderId: order.order_id || order.orderId || `ORD-${order.id}`,
             route: order.quote ? 
-              `${order.quote.pickupCity || 'Unknown'}, ${order.quote.pickupState || ''} → ${order.quote.deliveryCity || 'Unknown'}, ${order.quote.deliveryState || ''}` :
+              `${order.quote.pickupCity || ''}, ${order.quote.pickupState || ''} → ${order.quote.deliveryCity || ''}, ${order.quote.deliveryState || ''}` :
               `Pickup → Delivery`,
             vehicle: order.quote?.vehicles?.[0] ? 
               `${order.quote.vehicles[0].year || ''} ${order.quote.vehicles[0].make || ''} ${order.quote.vehicles[0].model || ''}`.trim() :
@@ -796,7 +796,7 @@ export default function CarrierDetailPage() {
               const transformedLoads = loadsResponse.loads.map((load: any) => ({
                 id: load.id.toString(),
                 orderId: load.order_id || load.orderId || `ORD-${load.id}`,
-                route: load.route || `${load.pickup_city || "Unknown"} → ${load.delivery_city || "Unknown"}`,
+                route: load.route || `${load.pickup_city || ""} → ${load.delivery_city || ""}`,
                 vehicle: load.vehicle || load.vehicle_info || "Vehicle Info N/A",
                 status: load.status === 'dispatched' ? 'pickup_scheduled' : 'in_transit',
                 pickupDate: load.pickup_date || load.pickupDate || new Date().toISOString().split('T')[0],

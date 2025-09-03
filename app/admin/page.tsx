@@ -186,45 +186,45 @@ export default function AdminDashboardPage() {
              
              // Check for route data in the main order object
              if (o.pickup_city || o.delivery_city) {
-               route = `${o.pickup_city || 'Unknown'} to ${o.delivery_city || 'Unknown'}`
+               route = `${o.pickup_city || ''} to ${o.delivery_city || ''}`
              } else if (o.pickupCity || o.deliveryCity) {
-               route = `${o.pickupCity || 'Unknown'} to ${o.deliveryCity || 'Unknown'}`
+               route = `${o.pickupCity || ''} to ${o.deliveryCity || ''}`
              } else if (o.from || o.to) {
-               route = `${o.from || 'Unknown'} to ${o.to || 'Unknown'}`
+               route = `${o.from || ''} to ${o.to || ''}`
              } else if (o.pickupAddress || o.deliveryAddress) {
                // Extract city from full address if available
-               const pickupCity = o.pickupAddress ? o.pickupAddress.split(',')[0] : 'Unknown'
-               const deliveryCity = o.deliveryAddress ? o.deliveryAddress.split(',')[0] : 'Unknown'
+               const pickupCity = o.pickupAddress ? o.pickupAddress.split(',')[0] : ''
+               const deliveryCity = o.deliveryAddress ? o.deliveryAddress.split(',')[0] : ''
                route = `${pickupCity} to ${deliveryCity}`
              } else if (o.pickup_address || o.delivery_address) {
                // Extract city from full address if available
-               const pickupCity = o.pickup_address ? o.pickup_address.split(',')[0] : 'Unknown'
-               const deliveryCity = o.delivery_address ? o.delivery_address.split(',')[0] : 'Unknown'
+               const pickupCity = o.pickup_address ? o.pickup_address.split(',')[0] : ''
+               const deliveryCity = o.delivery_address ? o.delivery_address.split(',')[0] : ''
                route = `${pickupCity} to ${deliveryCity}`
              } else if (o.pickupState || o.deliveryState) {
                // Use state/province if city not available
-               route = `${o.pickupState || 'Unknown'} to ${o.deliveryState || 'Unknown'}`
+               route = `${o.pickupState || ''} to ${o.deliveryState || ''}`
              } else if (o.pickup_state || o.delivery_state) {
                // Use state/province if city not available
-               route = `${o.pickup_state || 'Unknown'} to ${o.delivery_state || 'Unknown'}`
+               route = `${o.pickup_state || ''} to ${o.delivery_state || ''}`
              } else if (o.pickupZip || o.deliveryZip) {
                // Use zip codes if available
-               route = `${o.pickupZip || 'Unknown'} to ${o.deliveryZip || 'Unknown'}`
+               route = `${o.pickupZip || ''} to ${o.deliveryZip || ''}`
              } else if (o.pickup_zip || o.delivery_zip) {
                // Use zip codes if available
-               route = `${o.pickup_zip || 'Unknown'} to ${o.delivery_zip || 'Unknown'}`
+               route = `${o.pickup_zip || ''} to ${o.delivery_zip || ''}`
              }
              
              // Check for route data in the nested quote object
              if (route === 'Route not specified' && o.quote) {
                if (o.quote.pickupCity || o.quote.deliveryCity) {
-                 route = `${o.quote.pickupCity || 'Unknown'} to ${o.quote.deliveryCity || 'Unknown'}`
+                 route = `${o.quote.pickupCity || ''} to ${o.quote.deliveryCity || ''}`
                } else if (o.quote.pickupState || o.quote.deliveryState) {
-                 route = `${o.quote.pickupState || 'Unknown'} to ${o.quote.deliveryState || 'Unknown'}`
+                 route = `${o.quote.pickupState || ''} to ${o.quote.deliveryState || ''}`
                } else if (o.quote.pickupAddress || o.quote.deliveryAddress) {
                  // Extract city from full address if available
-                 const pickupCity = o.quote.pickupAddress ? o.quote.pickupAddress.split(',')[0] : 'Unknown'
-                 const deliveryCity = o.quote.deliveryAddress ? o.quote.deliveryAddress.split(',')[0] : 'Unknown'
+                 const pickupCity = o.quote.pickupAddress ? o.quote.pickupAddress.split(',')[0] : ''
+                 const deliveryCity = o.quote.deliveryAddress ? o.quote.deliveryAddress.split(',')[0] : ''
                  route = `${pickupCity} to ${deliveryCity}`
                }
              }

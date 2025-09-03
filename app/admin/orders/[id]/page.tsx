@@ -417,8 +417,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       transportType: adminOrder.vehicle?.transportType || adminOrder.quote?.vehicles?.[0]?.transportType || 'Open Transport',
     },
     route: {
-      from: `${adminOrder.quote?.pickupCity || 'Unknown'}, ${adminOrder.quote?.pickupState || ''}`,
-      to: `${adminOrder.quote?.deliveryCity || 'Unknown'}, ${adminOrder.quote?.deliveryState || ''}`,
+      from: `${adminOrder.quote?.pickupCity || ''}, ${adminOrder.quote?.pickupState || ''}`,
+      to: `${adminOrder.quote?.deliveryCity || ''}, ${adminOrder.quote?.deliveryState || ''}`,
       distance: 'Not calculated',
       pickup: {
         address: `${adminOrder.quote?.pickupAddress || ''}, ${adminOrder.quote?.pickupCity || ''}, ${adminOrder.quote?.pickupState || ''} ${adminOrder.quote?.pickupZip || ''}`.replace(/,\s*,/g, ',').trim(),

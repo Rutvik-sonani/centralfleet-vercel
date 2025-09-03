@@ -2545,17 +2545,17 @@ Central Fleet Team`,
         },
         assignedVA: apiQuote.assigned_va || 'Unassigned',
         route: {
-          from: `${apiQuote.pickup_city || 'Unknown'}, ${apiQuote.pickup_state || 'Unknown'}`,
-          to: `${apiQuote.delivery_city || 'Unknown'}, ${apiQuote.delivery_state || 'Unknown'}`,
-          distance: calculateDistance(apiQuote) || 'Unknown',
+          from: `${apiQuote.pickup_city || ''}, ${apiQuote.pickup_state || ''}`,
+          to: `${apiQuote.delivery_city || ''}, ${apiQuote.delivery_state || ''}`,
+          distance: calculateDistance(apiQuote) || '',
           pickup: {
             address: apiQuote.pickup_address || 'No address provided',
             date: formatDate(apiQuote.pickup_date) || 'TBD',
             contact: apiQuote.pickup_contact_name || 'No contact',
             phone: apiQuote.pickup_contact_phone || 'No phone',
             notes: apiQuote.pickup_instructions || 'No notes',
-            city: apiQuote.pickup_city || 'Unknown',
-            state: apiQuote.pickup_state || 'Unknown'
+            city: apiQuote.pickup_city || '',
+            state: apiQuote.pickup_state || ''
           },
           delivery: {
             address: apiQuote.delivery_address || 'No address provided',
@@ -2563,8 +2563,8 @@ Central Fleet Team`,
             contact: apiQuote.delivery_contact_name || 'No contact',
             phone: apiQuote.delivery_contact_phone || 'No phone',
             notes: apiQuote.delivery_instructions || 'No notes',
-            city: apiQuote.delivery_city || 'Unknown',
-            state: apiQuote.delivery_state || 'Unknown'
+            city: apiQuote.delivery_city || '',
+            state: apiQuote.delivery_state || ''
           }
         },
         vehicles: transformVehicles(apiQuote.vehicles) || [],

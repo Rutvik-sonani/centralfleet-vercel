@@ -663,9 +663,9 @@ export default function AdminRegenerateQuotePage() {
         const parts = address.split(',').map(part => part.trim())
         return {
           address: parts[0] || '',
-          city: parts[1] || 'To be confirmed',
-          state: parts[2] || 'To be confirmed', 
-          zip: parts[3] || '00000'
+          city: parts[1] || '',
+          state: parts[2] || '', 
+          zip: parts[3] || ''
         }
       }
 
