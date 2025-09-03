@@ -184,6 +184,9 @@ export class EmailQueueService {
         case 'admin_invite':
           emailResult = await emailTemplateService.sendAdminInvitation(templateData)
           break
+        case 'password_reset':
+          emailResult = await emailTemplateService.sendPasswordReset(templateData)
+          break
         case 'notification_quote':
           emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(templateData)
           break

@@ -801,6 +801,68 @@ If you have any questions or concerns, please don't hesitate to contact us.
 
 Thank you,
 Central Fleet Dispatch Team`
+  },
+
+  // 15. Password Reset Email
+  {
+    id: 'password_reset',
+    name: 'Password Reset Email',
+    subject: 'Central Fleet - Forgot Password',
+    category: 'customer',
+    trigger: 'Customer requests password reset from login page.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="background: #3B82F6; color: white; padding: 20px; border-radius: 8px;">
+            <h1 style="margin: 0; font-size: 28px;">🚛 Central Fleet</h1>
+          </div>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 8px; margin-bottom: 20px;">
+          <h2 style="color: #333; margin-top: 0;">Forgot Password Request</h2>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            Hi [CUSTOMER_NAME],
+          </p>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            We received a request to reset your password for your Central Fleet account. If you made this request, click the button below to reset your password.
+          </p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="[RESET_LINK]" 
+               style="background: #DC2626; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+              Reset Your Password
+            </a>
+          </div>
+          
+          <div style="background: #fef3c7; padding: 20px; border-radius: 6px; margin: 20px 0; border-left: 4px solid #F59E0B;">
+            <p style="margin: 0; color: #92400E; font-size: 14px;">
+              <strong>Security Note:</strong> This password reset link will expire in 24 hours. If you didn't request this reset, please ignore this email and your password will remain unchanged.
+            </p>
+          </div>
+        </div>
+        
+        <div style="text-align: center; color: #999; font-size: 12px;">
+          <p>Central Fleet - Trusted Transport Solutions</p>
+          <p>If you're having trouble clicking the button, copy and paste this link into your browser:</p>
+          <p style="word-break: break-all;">[RESET_LINK]</p>
+          <p>Questions? Contact our support team at (514) 556-3597</p>
+        </div>
+      </div>
+    `,
+    textBody: `Central Fleet - Forgot Password Request
+
+Hi [CUSTOMER_NAME],
+
+We received a request to reset your password for your Central Fleet account. If you made this request, click the link below to reset your password.
+
+Reset your password: [RESET_LINK]
+
+Security Note: This password reset link will expire in 24 hours. If you didn't request this reset, please ignore this email and your password will remain unchanged.
+
+Questions? Contact our support team at (514) 556-3597
+
+Best regards,
+Central Fleet Team`
   }
 ];
 
@@ -1499,6 +1561,24 @@ export class EmailTemplateService {
         DELIVERY_LOCATION: data.deliveryLocation,
         CUSTOM_MESSAGE: data.message,
         CARRIER_QUOTE_LINK: data.carrierQuoteLink,
+      },
+    });
+  }
+
+  /**
+   * Send password reset email to customer
+   */
+  async sendPasswordReset(data: {
+    customerEmail: string;
+    customerName: string;
+    resetLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'password_reset',
+      to: data.customerEmail,
+      variables: {
+        CUSTOMER_NAME: data.customerName,
+        RESET_LINK: data.resetLink,
       },
     });
   }

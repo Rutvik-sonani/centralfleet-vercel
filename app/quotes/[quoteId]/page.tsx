@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useQuotePolling } from "@/hooks/use-polling"
 import Link from "next/link"
@@ -269,6 +269,7 @@ export default function QuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const { user, refreshUser } = useAuth()
+  const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
   const quoteId = params.quoteId as string
   const [quote, setQuote] = useState<Quote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -284,8 +285,19 @@ export default function QuoteDetailsPage() {
   const [userProfile, setUserProfile] = useState<any>(null)
 
   // Prevent hydration mismatch by only calculating expiration on client
+  const intervalRef = useRef<NodeJS.Timeout | null>(null)
   useEffect(() => {
     setIsClient(true)
+    
+    intervalRef.current = setInterval(() => {
+      setEmptyApiCallCount(prev => prev + 1)
+    }, 5000)
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+    }
   }, [])
 
   // Fetch user profile data
@@ -316,7 +328,9 @@ export default function QuoteDetailsPage() {
   // Initial fetch with fallback to sample data
   useEffect(() => {
     const fetchQuote = async () => {
-      setIsLoading(true)
+      if(emptyApiCallCount == 0) {
+        setIsLoading(true)
+      }
       try {
         const backendQuote = await getQuote(quoteId)
         if (backendQuote) {
@@ -348,23 +362,9 @@ export default function QuoteDetailsPage() {
     }
 
     fetchQuote()
-  }, [quoteId])
+  }, [quoteId, emptyApiCallCount])
 
-  // Real-time polling for updates (only for API quotes, not sample data)
-  const pollingState = useQuotePolling(
-    quoteId,
-    quote,
-    (updatedQuote) => {
-      console.log('Quote updated via polling:', updatedQuote.id)
-      setQuote(updatedQuote)
-    },
-    (error) => {
-      console.error('Quote polling error:', error)
-      // Silently handle polling errors for better UX
-      // Sample data quotes won't be polled, only API quotes
-    }
-  )
-
+  
   const handleBack = () => {
     router.push("/quotes")
   }

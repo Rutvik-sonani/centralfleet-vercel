@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useOrderPolling } from "@/hooks/use-polling"
 import Link from "next/link"
@@ -205,13 +205,17 @@ const generateTimeline = (order: Order) => {
 export default function OrderDetailsPage() {
   const params = useParams()
   const router = useRouter()
+  const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
   const orderId = params.orderId as string
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [showMap, setShowMap] = useState(false)
+  const intervalRef = useRef<NodeJS.Timeout | null>(null)
 
   const fetchOrder = async () => {
-    setIsLoading(true)
+    if(emptyApiCallCount == 0) {
+      setIsLoading(true)
+    }
     try {
       const orderData = await getOrderById(orderId)
       setOrder(orderData)
@@ -225,27 +229,20 @@ export default function OrderDetailsPage() {
 
   // Initial fetch
   useEffect(() => {
-    fetchOrder()
-  }, [orderId])
+    intervalRef.current = setInterval(() => {
+      setEmptyApiCallCount(prev => prev + 1)
+    }, 5000)
 
-  // Real-time polling for updates
-  const pollingState = useOrderPolling(
-    orderId,
-    order,
-    (updatedOrder) => {
-      console.log('Order updated via polling:', updatedOrder.order_id)
-      setOrder(updatedOrder)
-    },
-    (error) => {
-      console.error('Polling error:', error)
-      // Silently handle polling errors - don't disrupt user experience
-      // The existing data remains available
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
     }
-  )
+  }, [])
 
-
-
-
+  useEffect(() => {
+    fetchOrder()
+  }, [orderId, emptyApiCallCount])
 
   if (isLoading) {
     return (
