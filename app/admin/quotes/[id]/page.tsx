@@ -472,17 +472,17 @@ export default function AdminQuoteDetailsPage() {
     quote_id: quoteId || undefined 
   })
 
-  // Sync selected quote state with assigned carriers
+  // Sync selected quote state with the quote's selectedCarrierQuoteId
   useEffect(() => {
-    // Only sync when not loading and we have assignment data
-    if (!carrierQuotesHook.loading && carrierQuotesHook.assignedCarriers) {
-      if (carrierQuotesHook.assignedCarriers.primary?.id) {
-        setSelectedReceivedQuote(carrierQuotesHook.assignedCarriers.primary.id)
-      } else {
-        setSelectedReceivedQuote(null)
-      }
+    // Only sync when quote is loaded and we have the selectedCarrierQuoteId
+    if (quote?.selectedCarrierQuoteId && !isLoading) {
+      console.log('🔍 SELECTEDRECEIVEDQUOTE: Setting selectedReceivedQuote from quote data:', quote.selectedCarrierQuoteId)
+      setSelectedReceivedQuote(quote.selectedCarrierQuoteId)
+    } else if (quote && !quote.selectedCarrierQuoteId && !isLoading) {
+      console.log('🔍 SELECTEDRECEIVEDQUOTE: No selectedCarrierQuoteId found, clearing selectedReceivedQuote')
+      setSelectedReceivedQuote(null)
     }
-  }, [carrierQuotesHook.assignedCarriers, carrierQuotesHook.loading])
+  }, [quote?.selectedCarrierQuoteId, isLoading, quote])
 
   // Pagination state for rate sourcing
   const [carrierCurrentPage, setCarrierCurrentPage] = useState(1)
