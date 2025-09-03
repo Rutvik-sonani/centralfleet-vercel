@@ -2432,6 +2432,29 @@ export default function AdminOrderDetailsPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2">
+                      {/* View Quote Quick Action */}
+                      {(adminOrder?.quote_id || order?.quote?.id) && (
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start bg-transparent"
+                          onClick={() => {
+                            const quoteId = adminOrder?.quote_id || order?.quote?.id
+                            if (quoteId) {
+                              router.push(`/admin/quotes/${quoteId}`)
+                            } else {
+                              toast({
+                                title: "No Quote Found",
+                                description: "No associated quote found for this order",
+                                variant: "destructive",
+                              })
+                            }
+                          }}
+                        >
+                          <FileText className="h-4 w-4 mr-2" />
+                          View Quote
+                        </Button>
+                      )}
+                      
                       <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
