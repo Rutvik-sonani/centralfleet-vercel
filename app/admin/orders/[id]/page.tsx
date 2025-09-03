@@ -2164,46 +2164,6 @@ export default function AdminOrderDetailsPage() {
                         </div>
                       )}
 
-
-
-                      {/* No Carrier Selected - Show available quotes info */}
-                      {!order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0 && (
-                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                          <p className="text-sm font-medium text-yellow-900 mb-2">Available Carriers</p>
-                          <div className="space-y-2 text-sm">
-                            <div className="flex justify-between">
-                              <span className="text-yellow-700">Total Quotes:</span>
-                              <span className="text-yellow-900 font-medium">{order.quote.carrierQuotes.length}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-yellow-700">Lowest Cost:</span>
-                              <span className="text-yellow-900 font-medium">
-                                ${Math.min(...order.quote.carrierQuotes.map((q: any) => q.carrierAmount || 0)).toLocaleString()}
-                              </span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-yellow-700">Fastest Transit:</span>
-                              <span className="text-yellow-900 font-medium">
-                                {(() => {
-                                  const fastestQuote = order.quote.carrierQuotes.reduce((fastest: any, current: any) => {
-                                    if (!fastest || !fastest.transitDays) return current;
-                                    if (!current.transitDays) return fastest;
-                                    
-                                    const fastestDays = extractTransitDays(fastest.transitDays);
-                                    const currentDays = extractTransitDays(current.transitDays);
-                                    return currentDays < fastestDays ? current : fastest;
-                                  });
-                                  return fastestQuote?.transitDays || 'N/A';
-                                })()}
-                              </span>
-                            </div>
-                            <p className="text-yellow-600 text-xs mt-2">
-                              Select a carrier in the dispatch dialog to see detailed pricing
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>
                           <p className="font-medium text-gray-500">
