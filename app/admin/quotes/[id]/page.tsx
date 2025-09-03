@@ -3032,11 +3032,6 @@ Central Fleet Team`,
               <div className="h-8 bg-gray-200 rounded w-64 mb-2"></div>
               <div className="h-4 bg-gray-100 rounded w-32"></div>
             </div>
-            {retryCount > 0 && (
-              <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-300">
-                Retry {retryCount}/2
-              </Badge>
-            )}
           </div>
 
           {/* API Status Indicator */}
