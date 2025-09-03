@@ -517,26 +517,31 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                           {carrier.status}
                         </Badge>
                       </div>
-                      <div className="grid grid-cols-2 gap-4 text-sm text-gray-600 ml-6">
-                        <div>DOT: {carrier.dotNumber}</div>
-                        <div>Rating: {carrier.rating}/5</div>
-                        <div>On-Time: {carrier.onTimeRate}%</div>
-                        <div>Active Loads: {carrier.activeLoads}</div>
-                      </div>
                     </div>
                     <div className="text-right">
                       <p className="text-lg font-bold text-gray-900">${carrier.quote.price.toLocaleString()}</p>
-                      <p className="text-sm text-gray-600">{carrier.quote.transitDays}</p>
-                      {order.customerPrice && (
-                        <div className="mt-1 text-xs">
-                          <span className="text-gray-500">Margin: </span>
-                          <span className="font-medium text-green-600">
-                            ${(order.customerPrice - carrier.quote.price).toLocaleString()} (
-                            {Math.round(((order.customerPrice - carrier.quote.price) / order.customerPrice) * 100)}%)
-                          </span>
-                        </div>
-                      )}
                     </div>
+                  </div>
+                  <div className="text-sm flex items-center space-x-6">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-gray-500 font-medium">Pickup Date:</span>
+                      <span className="font-semibold">{carrier.quote.pickupDate}</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-gray-500 font-medium">Transit Days:</span>
+                      <span className="font-semibold">{carrier.quote.transitDays}</span>
+                    </div>
+                    {order.customerPrice && (
+                      <div className="flex items-center space-x-2">
+                        <span className="text-gray-500 font-medium">Margin:</span>
+                        <span className="font-semibold text-green-600">
+                          ${(order.customerPrice - carrier.quote.price).toLocaleString()}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          ({Math.round(((order.customerPrice - carrier.quote.price) / order.customerPrice) * 100)}%)
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
