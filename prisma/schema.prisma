@@ -934,6 +934,21 @@ enum ActivityType {
   COMMUNICATION @map("communication")
 }
 
+model TaxRate {
+  id        Int      @id @default(autoincrement())
+  stateCode String   @map("state_code") @db.VarChar(10)
+  country   String   @db.VarChar(10)
+  gstRate   Decimal  @map("gst_rate") @db.Decimal(5, 2)
+  qstRate   Decimal  @map("qst_rate") @db.Decimal(5, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([stateCode, country], name: "unique_state_country")
+  @@index([stateCode])
+  @@index([country])
+  @@map("tax_rates")
+}
+
 enum EmailLogStatus {
   PENDING @map("pending")
   SENT    @map("sent")

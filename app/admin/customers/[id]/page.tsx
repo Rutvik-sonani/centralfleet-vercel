@@ -41,7 +41,7 @@ import {
   Clock,
   RefreshCw,
 } from "lucide-react"
-import DashboardLayout from "@/components/layout/dashboard-layout"
+import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import AddContactModal from "@/components/modals/add-contact-modal"
 import MessageContactModal from "@/components/modals/message-contact-modal"
