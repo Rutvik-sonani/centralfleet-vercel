@@ -39,11 +39,15 @@ export async function middleware(request: NextRequest) {
   // API admin routes
   const isAdminAPIRoute = pathname.startsWith('/api/admin');
   
-  // API protected routes (customer API routes)
-  const isProtectedAPIRoute = pathname.startsWith('/api/') && !pathname.startsWith('/api/auth') && !pathname.startsWith('/api/test') && !pathname.startsWith('/api/carrier-quote') && !isAdminAPIRoute;
+  // API protected routes (customer API routes) - exclude auth routes
+  const isProtectedAPIRoute = pathname.startsWith('/api/') && 
+    !pathname.startsWith('/api/auth') && 
+    !pathname.startsWith('/api/test') && 
+    !pathname.startsWith('/api/carrier-quote') && 
+    !isAdminAPIRoute;
   
-  // Skip authentication for public routes
-  if (isPublicRoute && !isAdminRoute) {
+  // Skip authentication for public routes and auth API routes
+  if (isPublicRoute || pathname.startsWith('/api/auth/')) {
     return response;
   }
   

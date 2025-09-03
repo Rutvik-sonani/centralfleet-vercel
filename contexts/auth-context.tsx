@@ -169,6 +169,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         setUser(data.user)
+        
+        // Add a small delay to ensure cookie is properly set before checking server session
+        await new Promise(resolve => setTimeout(resolve, 500))
+        
         return { success: true, user: data.user }
       } else {
         const errorMessage = data.error || "Login failed"

@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     // Set secure HTTP-only cookie with proper configuration
     const cookieOptions = {
       httpOnly: true,
-      secure: false, // Always secure in production (HTTPS required)
+      secure: IS_PRODUCTION, // Only secure in production (HTTPS required)
       sameSite: 'lax' as const,
       path: '/',
       maxAge: 7 * 24 * 60 * 60, // 7 days

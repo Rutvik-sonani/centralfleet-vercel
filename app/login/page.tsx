@@ -55,6 +55,17 @@ export default function LoginPage() {
         setError("")
         // Redirect will happen automatically via useEffect after auth state updates
         console.log('LoginPage: Login successful, waiting for auth state update')
+        
+        // Add a small delay to ensure the auth state is properly updated
+        setTimeout(() => {
+          if (result.user?.role === "ADMIN") {
+            console.log('LoginPage: Admin user detected, redirecting to /admin')
+            router.replace("/admin")
+          } else {
+            console.log('LoginPage: Regular user detected, redirecting to /dashboard')
+            router.replace("/dashboard")
+          }
+        }, 1000)
       } else {
         console.error('Login failed:', result.error)
         setError(result.error || "Login failed")
