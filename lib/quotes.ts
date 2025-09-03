@@ -618,18 +618,16 @@ export async function createInvoiceForDispatchedOrder(orderId: number) {
     
     // Prepare line items for the invoice with correct snake_case format
     const lineItems = []
-    if (order.quote?.vehicles && order.quote.vehicles.length > 0) {
-      // Create line items for each vehicle
-      order.quote.vehicles.forEach((vehicle, index) => {
-        lineItems.push({
-          description: `Vehicle Transport - ${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`,
-          quantity: 1,
-          unit_price: subtotal / order.quote.vehicles.length, // Split cost evenly across vehicles
-          total_price: subtotal / order.quote.vehicles.length
-        })
+    if (order.vehicle) {
+      // Single vehicle per order - create line item for this specific vehicle
+      lineItems.push({
+        description: `Vehicle Transport - ${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}${order.vehicle.vin ? ` (VIN: ${order.vehicle.vin})` : ''}`,
+        quantity: 1,
+        unit_price: subtotal,
+        total_price: subtotal
       })
     } else {
-      // Single line item if no vehicles specified
+      // Fallback if no vehicle is linked to the order
       lineItems.push({
         description: `Vehicle Transport Service - Order ${order.orderId}`,
         quantity: 1,
