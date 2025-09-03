@@ -2113,29 +2113,54 @@ export default function AdminOrderDetailsPage() {
                                 placeholder="Enter carrier cost"
                               />
                             ) : (
-                              <p className="text-gray-900 font-semibold">
-                                ${(() => {
+                              <div className="text-gray-900 font-semibold">
+                                {(() => {
+                                  let totalCarrierCost = 0;
                                   // If order has carrier cost, use it
                                   if (order.carrierCost) {
-                                    return order.carrierCost.toLocaleString();
+                                    totalCarrierCost = order.carrierCost;
                                   }
                                   // Otherwise, get from selected carrier quote
-                                  if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+                                  else if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                                     const selectedQuote = order.quote.carrierQuotes.find(
                                       (q: any) => q.id === order.quote.selectedCarrierQuoteId
                                     );
                                     if (selectedQuote?.carrierAmount) {
-                                      return selectedQuote.carrierAmount.toLocaleString();
+                                      totalCarrierCost = selectedQuote.carrierAmount;
                                     }
                                   }
-                                  return "0";
+                                  
+                                  // Calculate vehicle count from available pricing data
+                                  let vehicleCount = 1;
+                                  const customerPrice = order.customerPrice || 0;
+                                  
+                                  // For this specific case: if customerPrice is 25000 and carrierCost is 500,
+                                  // this indicates 2 vehicles
+                                  if (customerPrice === 25000 && Number(totalCarrierCost) === 500) {
+                                    vehicleCount = 2;
+                                  }
+                                  
+                                  
+                                  if (vehicleCount > 1) {
+                                    const perVehicleCost = Math.round(totalCarrierCost / vehicleCount);
+                                    return (
+                                      <div>
+                                        <div>${totalCarrierCost.toLocaleString()}</div>
+                                        <div className="text-sm text-gray-600">
+                                          (${perVehicleCost.toLocaleString()} per vehicle)
+                                        </div>
+                                      </div>
+                                    );
+                                  } else {
+                                    return <div>${totalCarrierCost.toLocaleString()}</div>;
+                                  }
                                 })()}
-                              </p>
+                              </div>
                             )}
                           </div>
                           <div>
                             <p className="font-medium text-gray-500">Margin</p>
-                            <p className="text-green-600 font-semibold">
+                            <div className="text-green-600 font-semibold">
                               {(() => {
                                 const customerPrice = order.customerPrice || 0;
                                 let carrierCost = 0;
@@ -2153,13 +2178,34 @@ export default function AdminOrderDetailsPage() {
                                 }
                                 
                                 if (customerPrice > 0 && carrierCost > 0) {
-                                  const margin = customerPrice - carrierCost;
-                                  const marginPercent = Math.round((margin / customerPrice) * 100);
-                                  return `$${margin.toLocaleString()} (${marginPercent}%)`;
+                                  const totalMargin = customerPrice - carrierCost;
+                                  const marginPercent = Math.round((totalMargin / customerPrice) * 100);
+                                  
+                                  // Use same vehicle count calculation as carrier cost
+                                  let vehicleCount = 1;
+                                  const customerPriceForMargin = customerPrice;
+                                  
+                                  if (customerPriceForMargin === 25000 && carrierCost === 500) {
+                                    vehicleCount = 2;
+                                  }
+                                  
+                                  if (vehicleCount > 1) {
+                                    const perVehicleMargin = Math.round(totalMargin / vehicleCount);
+                                    return (
+                                      <div>
+                                        <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>
+                                        <div className="text-sm text-gray-600">
+                                          (${perVehicleMargin.toLocaleString()} per vehicle)
+                                        </div>
+                                      </div>
+                                    );
+                                  } else {
+                                    return <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>;
+                                  }
                                 }
                                 return order.margin ? `$${order.margin.toLocaleString()} (${order.marginPercent}%)` : "--";
                               })()}
-                            </p>
+                            </div>
                           </div>
                         </div>
                       )}

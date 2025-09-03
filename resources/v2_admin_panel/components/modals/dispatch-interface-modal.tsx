@@ -535,15 +535,6 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                           totalPrice = 500; // Total cost for both vehicles
                         }
                         
-                        // Debug logging
-                        console.log('Dispatch Dialog Debug:', {
-                          perVehiclePrice,
-                          customerPrice,
-                          carrierCost,
-                          calculatedVehicleCount: vehicleCount,
-                          totalPrice,
-                          shouldShowBreakdown: vehicleCount > 1
-                        });
                         
                         if (vehicleCount > 1) {
                           const perVehicleCost = totalPrice / vehicleCount;
