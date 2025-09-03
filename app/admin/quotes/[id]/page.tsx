@@ -3012,6 +3012,10 @@ Central Fleet Team`,
     return steps
   }
 
+  useEffect(() => {
+    setSelectedReceivedQuote(quote?.selectedCarrierQuoteId || null)
+  }, [quote?.selectedCarrierQuoteId])
+
   // Enhanced loading state with backend status indicators
   if (isLoading) {
     return (
@@ -4154,12 +4158,6 @@ Central Fleet Team`,
                               </span>
                             )}
                           </p>
-                          {(!carrierCostHook.carrierCostData?.carrierCost || carrierCostHook.carrierCostData.carrierCost === 0) && (
-                            <p className="text-xs text-orange-600 flex items-center gap-1 mt-1">
-                              <AlertCircle className="h-3 w-3" />
-                              {carrierCostHook.displayValues.statusMessage}
-                            </p>
-                          )}
                         </div>
                         <div className="col-span-1">
                           <p className="font-medium text-gray-500">Margin</p>
