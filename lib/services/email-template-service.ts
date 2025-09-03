@@ -1029,7 +1029,10 @@ export class EmailTemplateService {
     carrierQuoteLink: string;
   }): Promise<EmailResult> {
     // Parse location strings to extract city and state for subject line
-    const parseLocation = (location: string) => {
+    const parseLocation = (location: string | undefined | null) => {
+      if (!location) {
+        return { city: 'Location TBD', state: '' };
+      }
       const parts = location.split(', ');
       return {
         city: parts[0] || location,

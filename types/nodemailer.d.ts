@@ -17,4 +17,5 @@ declare module 'nodemailer' {
   }
 
   export function createTransporter(options: any): Transporter;
+  export function createTransport(options: any): Transporter;
 }

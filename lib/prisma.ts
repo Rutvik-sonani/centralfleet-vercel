@@ -242,6 +242,8 @@ prisma.$use(async (params, next) => {
                 pickupAddress: requestData.quote.pickupAddress,
                 deliveryAddress: requestData.quote.deliveryAddress,
                 vehicleDetails: requestData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                pickupLocation: `${requestData.quote.pickupAddress}, ${requestData.quote.pickupCity}, ${requestData.quote.pickupState}`,
+                deliveryLocation: `${requestData.quote.deliveryAddress}, ${requestData.quote.deliveryCity}, ${requestData.quote.deliveryState}`,
                 carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${requestData.quote.quoteId}/${requestData.carrier.id}`,
               }
             })
