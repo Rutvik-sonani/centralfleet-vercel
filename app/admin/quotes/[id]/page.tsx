@@ -3012,10 +3012,6 @@ Central Fleet Team`,
     return steps
   }
 
-  useEffect(() => {
-    setSelectedReceivedQuote(quote?.selectedCarrierQuoteId || null)
-  }, [quote?.selectedCarrierQuoteId])
-
   // Enhanced loading state with backend status indicators
   if (isLoading) {
     return (
