@@ -375,7 +375,6 @@ export default function AdminQuoteDetailsPage() {
   const [editingVehicleIndex, setEditingVehicleIndex] = useState<number>(0)
   const [validationErrors, setValidationErrors] = useState<{
     customerPrice?: string;
-    validUntil?: string;
   }>({})
   const [editValues, setEditValues] = useState({
     customerPrice: 0,
@@ -1857,25 +1856,13 @@ Central Fleet Team`,
     try {
       if (editingSection === "pricing") {
         // Clear previous validation errors
-        const errors: { customerPrice?: string; validUntil?: string } = {}
+        const errors: { customerPrice?: string; } = {}
         
         // Validate required fields for pricing
         if (!editValues.customerPrice || editValues.customerPrice <= 0) {
           errors.customerPrice = "Customer price is required and must be greater than 0."
         }
 
-        // Validate date format only if validUntil is provided (now optional)
-        if (editValues.validUntil) {
-          const selectedDate = new Date(editValues.validUntil)
-          const today = new Date()
-          today.setHours(0, 0, 0, 0) // Set to start of day for fair comparison
-          
-          if (isNaN(selectedDate.getTime())) {
-            errors.validUntil = "Please enter a valid date."
-          } else if (selectedDate < today) {
-            errors.validUntil = "Valid until date must be today or in the future."
-          }
-        }
 
         // If there are validation errors, set them and return
         if (Object.keys(errors).length > 0) {
@@ -1887,9 +1874,13 @@ Central Fleet Team`,
         setValidationErrors({})
 
         // Convert date string to ISO format if provided, otherwise leave undefined/null
-        const validUntilISO = editValues.validUntil 
-          ? new Date(editValues.validUntil).toISOString()
-          : null
+        let validUntilISO = null
+        if (editValues.validUntil && editValues.validUntil.trim() !== '') {
+          const date = new Date(editValues.validUntil)
+          if (!isNaN(date.getTime())) {
+            validUntilISO = date.toISOString()
+          }
+        }
 
         // Prepare pricing data for API (matching the working pattern)
         // Treat customerPrice as total price, calculate per-vehicle price
@@ -4125,17 +4116,9 @@ Central Fleet Team`,
                               value={editValues.validUntil || ""}
                               onChange={(e) => {
                                 setEditValues({ ...editValues, validUntil: e.target.value })
-                                // Clear error when user starts typing
-                                if (validationErrors.validUntil) {
-                                  setValidationErrors({ ...validationErrors, validUntil: undefined })
-                                }
                               }}
                               onKeyDown={handleKeyDown}
-                              className={validationErrors.validUntil ? "border-red-500" : ""}
                             />
-                            {validationErrors.validUntil && (
-                              <p className="text-red-500 text-sm mt-1">{validationErrors.validUntil}</p>
-                            )}
                           </div>
                         ) : (
                           <p className="text-sm text-gray-900">{quote.pricing?.validUntil || "No expiry set"}</p>

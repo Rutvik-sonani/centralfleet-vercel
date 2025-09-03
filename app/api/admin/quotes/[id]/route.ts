@@ -262,7 +262,7 @@ export async function PATCH(
       updatedQuote = await updateQuoteStatus(numericId, status, admin_notes)
       message = 'Quote status updated successfully'
     } else if (action === 'update_pricing') {
-      if (!pricing || (!pricing.price_per_vehicle && !pricing.total_price && !pricing.valid_until)) {
+      if (!pricing || (!pricing.price_per_vehicle && !pricing.total_price)) {
         return NextResponse.json(
           { error: 'At least one pricing field is required' },
           { status: 400 }
