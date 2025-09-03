@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Truck, Phone, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react"
+import { Truck, Phone, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
@@ -24,6 +24,19 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [redirected, setRedirected] = useState(false)
+  const [successMessage, setSuccessMessage] = useState("")
+
+  // Check for success message from URL params
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search)
+    const message = urlParams.get('message')
+    
+    if (message === 'password-reset-success') {
+      setSuccessMessage('Password updated successfully! You can now log in with your new password.')
+      // Clear the URL parameter
+      router.replace('/login', undefined)
+    }
+  }, [router])
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -83,6 +96,8 @@ export default function LoginPage() {
     setPassword("password123")
   }
 
+
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
@@ -117,6 +132,13 @@ export default function LoginPage() {
         {/* Login Form */}
         <Card className="card">
           <CardContent className="p-8">
+
+            {successMessage && (
+              <Alert className="mb-6 border-green-200 bg-green-50">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <AlertDescription className="text-green-700">{successMessage}</AlertDescription>
+              </Alert>
+            )}
 
             {error && (
               <Alert className="mb-6 border-red-200 bg-red-50">
@@ -175,8 +197,8 @@ export default function LoginPage() {
                     Remember me
                   </Label>
                 </div>
-                <Link href="/register" className="text-sm text-blue-600 hover:text-blue-700">
-                  Sign up here
+                <Link href="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700">
+                  Forgot Password?
                 </Link>
               </div>
 
@@ -201,6 +223,8 @@ export default function LoginPage() {
             Need help? Call (514) 556-3597
           </div>
         </div>
+
+
       </div>
     </div>
   )
