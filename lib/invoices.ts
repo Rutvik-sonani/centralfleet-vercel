@@ -212,6 +212,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
         // Prepare invoice data for Zoho
         const zohoInvoiceData = {
           userId: data.user_id,
+          invoiceNumber: result.invoice.invoiceId,
           issueDate: result.invoice.issueDate,
           subtotal: data.subtotal,
           taxAmount: data.tax_amount,
@@ -231,7 +232,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           zohoInvoiceData,
           {
             zohoContactId: user.zohoContactId,
-            zohoBillingAddressId: user.zohoBillingAddressId
+            zohoBillingAddressId: user.zohoBillingAddressId || undefined
           }
         );
 

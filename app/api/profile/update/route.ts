@@ -88,10 +88,10 @@ export async function PUT(request: NextRequest) {
       
       // Canadian postal code validation
       if (billingAddress.country === 'Canada' && billingAddress.postalCode) {
-        const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
-        if (!canadianPostalRegex.test(billingAddress.postalCode)) {
-          validationErrors.push('Please enter a valid Canadian postal code (e.g., A1A 1A1)')
-        }
+        // const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
+        // if (!canadianPostalRegex.test(billingAddress.postalCode)) {
+        //   validationErrors.push('Please enter a valid Canadian postal code (e.g., A1A 1A1)')
+        // }
       }
       
       // US ZIP code validation

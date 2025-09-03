@@ -78,6 +78,7 @@ interface ZohoInvoiceLineItem {
 
 interface ZohoInvoiceRequest {
   customer_id: string;
+  invoice_number: string;
   date: string;
   is_discount_before_tax?: boolean;
   discount_type?: string;
@@ -395,6 +396,7 @@ export class ZohoBooksService {
    */
   private invoiceToZohoInvoice(invoice: {
     userId: number;
+    invoiceNumber: string;
     issueDate: Date;
     subtotal: number;
     taxAmount: number;
@@ -426,6 +428,7 @@ export class ZohoBooksService {
 
     const zohoInvoice: ZohoInvoiceRequest = {
       customer_id: user.zohoContactId,
+      invoice_number: invoice.invoiceNumber,
       date: invoice.issueDate.toISOString().split('T')[0], // YYYY-MM-DD format
       is_discount_before_tax: true,
       discount_type: "item_level",
@@ -448,6 +451,7 @@ export class ZohoBooksService {
    * Create a Zoho Books invoice from our invoice data
    */
   async createInvoiceFromInvoice(invoice: {
+    invoiceNumber: string;
     userId: number;
     issueDate: Date;
     subtotal: number;
