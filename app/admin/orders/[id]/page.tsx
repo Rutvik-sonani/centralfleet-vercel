@@ -1162,6 +1162,7 @@ export default function AdminOrderDetailsPage() {
             estimated_delivery_date: dispatchData.deliveryDate
           },
           dispatch_instructions: dispatchData.instructions,
+          carrierCost: dispatchData.carrierCost,
           author_id: adminOrder.assignedVA?.id,
           author_name: adminOrder.assignedVA?.name || 'Admin'
         })

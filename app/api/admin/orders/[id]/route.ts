@@ -70,7 +70,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, carrier_data, tracking_data, content, author_id, author_name, dispatch_instructions, orderData } = data
+    const { action, status, carrier_data, tracking_data, content, author_id, author_name, dispatch_instructions, orderData, carrierCost } = data
     
     let updatedOrder = null
     
@@ -159,6 +159,43 @@ export async function PATCH(
           { error: 'Failed to update carrier information' },
           { status: 500 }
         )
+      }
+      
+      // Update carrier cost data if provided - this will populate the database fields
+      if (carrierCost && carrierUpdate.quoteId) {
+        const { updateCarrierCost } = await import('@/lib/carrier-cost')
+        await updateCarrierCost(
+          carrierUpdate.quoteId.toString(),
+          carrierCost,
+          carrier_data.carrier_id,
+          true // updateStatus = true
+        )
+      }
+      
+      // Update order-level carrier cost fields directly
+      if (carrierCost) {
+        // Get current order to calculate margin
+        const currentOrder = await prisma.order.findUnique({
+          where: { id: orderId },
+          select: { customerPrice: true }
+        })
+        
+        if (currentOrder && currentOrder.customerPrice) {
+          const customerPrice = currentOrder.customerPrice
+          const margin = customerPrice - carrierCost
+          const marginPercentage = (margin / customerPrice) * 100
+          
+          // Update order fields directly
+          await prisma.order.update({
+            where: { id: orderId },
+            data: {
+              carrierCost: carrierCost,
+              carrierCostPerVehicle: carrierCost, // For individual orders, this is the same as carrierCost
+              margin: margin,
+              marginPercentage: marginPercentage
+            }
+          })
+        }
       }
       
       // Update status to confirmed with tracking data in parallel with async operations

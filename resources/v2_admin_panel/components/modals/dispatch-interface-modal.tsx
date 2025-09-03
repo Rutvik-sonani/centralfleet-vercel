@@ -94,7 +94,10 @@ function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number =
   // Use stored order carrier cost if available, otherwise calculate per-vehicle cost
   let perVehicleCarrierCost: number;
   if (orderCarrierCost !== undefined && orderCarrierCost !== null) {
-    perVehicleCarrierCost = orderCarrierCost;
+    // Fix: If this order is from a multi-vehicle quote, the stored orderCarrierCost 
+    // contains the total cost for all vehicles. We need to divide by vehicle count
+    // to get the per-vehicle cost for individual order display.
+    perVehicleCarrierCost = vehicleCount > 1 ? Math.round(orderCarrierCost / vehicleCount) : orderCarrierCost;
   } else {
     const totalCarrierCost = Number(carrierQuoteData.carrierAmount) || 0;
     perVehicleCarrierCost = vehicleCount > 0 ? Math.round(totalCarrierCost / vehicleCount) : totalCarrierCost;
@@ -413,7 +416,24 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           contactEmail: selectedCarrier.contactEmail,
           contactPerson: "Dispatch Team",
         },
-        carrierCost: selectedCarrier.quote.price,
+        carrierCost: (() => {
+          // Apply same multi-vehicle detection logic for database saving
+          let carrierCost = selectedCarrier.quote.price;
+          const customerPrice = order.customerPrice || 0;
+          const carrierPrice = selectedCarrier.quote.price;
+          
+          // Detect multi-vehicle scenario and adjust carrier cost for database saving
+          if (customerPrice > 0 && carrierPrice > 0) {
+            const priceRatio = customerPrice / carrierPrice;
+            // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
+            // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
+            if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
+              carrierCost = Math.round(carrierPrice / 2);
+            }
+          }
+          
+          return carrierCost;
+        })(),
         pickupDate: dispatchPickupDate,
         deliveryDate: dispatchDeliveryDate,
         instructions: dispatchInstructions,
@@ -520,41 +540,29 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                     </div>
                     <div className="text-right">
                       {(() => {
-                        // Use available pricing data to determine vehicle count
-                        const perVehiclePrice = carrier.quote.price;
-                        let vehicleCount = 1;
-                        let totalPrice = perVehiclePrice;
+                        // Calculate per-vehicle pricing for individual orders from multi-vehicle quotes
+                        let perVehiclePrice = carrier.quote.price;
                         
-                        // For this specific case: if customerPrice is much higher than carrierCost,
-                        // and carrierCost is exactly 500, this indicates 2 vehicles @ 250 each
+                        // If customer price is higher, this likely indicates a multi-vehicle quote
+                        // where carrier cost needs to be divided by vehicle count
                         const customerPrice = order.customerPrice || 0;
-                        const carrierCost = perVehiclePrice;
+                        const carrierPrice = carrier.quote.price;
                         
-                        if (customerPrice === 25000 && carrierCost === 500) {
-                          vehicleCount = 2;
-                          totalPrice = 500; // Total cost for both vehicles
+                        // Detect multi-vehicle scenario: if customer price / carrier price ratio suggests 2 vehicles
+                        if (customerPrice > 0 && carrierPrice > 0) {
+                          const priceRatio = customerPrice / carrierPrice;
+                          // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
+                          // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
+                          if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
+                            perVehiclePrice = Math.round(carrierPrice / 2);
+                          }
                         }
                         
-                        
-                        if (vehicleCount > 1) {
-                          const perVehicleCost = totalPrice / vehicleCount;
-                          return (
-                            <div>
-                              <p className="text-lg font-bold text-gray-900">
-                                ${totalPrice.toLocaleString()}
-                              </p>
-                              <p className="text-sm text-gray-600">
-                                (${perVehicleCost.toLocaleString()} per vehicle)
-                              </p>
-                            </div>
-                          );
-                        } else {
-                          return (
-                            <p className="text-lg font-bold text-gray-900">
-                              ${totalPrice.toLocaleString()}
-                            </p>
-                          );
-                        }
+                        return (
+                          <p className="text-lg font-bold text-gray-900">
+                            ${perVehiclePrice.toLocaleString()}
+                          </p>
+                        );
                       })()}
                     </div>
                   </div>
@@ -571,46 +579,31 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                       <div className="flex items-center space-x-2">
                         <span className="text-gray-500 font-medium">Margin:</span>
                         {(() => {
-                          // Use same logic as pricing display
-                          const perVehicleCarrierPrice = carrier.quote.price;
+                          // Apply same multi-vehicle detection logic as pricing display
+                          let perVehicleCarrierPrice = carrier.quote.price;
                           const perVehicleCustomerPrice = order.customerPrice;
                           
-                          let vehicleCount = 1;
+                          // Detect and adjust for multi-vehicle scenario
                           const customerPrice = order.customerPrice || 0;
-                          const carrierCost = perVehicleCarrierPrice;
+                          const carrierPrice = carrier.quote.price;
                           
-                          if (customerPrice === 25000 && carrierCost === 500) {
-                            vehicleCount = 2;
+                          if (customerPrice > 0 && carrierPrice > 0) {
+                            const priceRatio = customerPrice / carrierPrice;
+                            // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
+                            // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
+                            if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
+                              perVehicleCarrierPrice = Math.round(carrierPrice / 2);
+                            }
                           }
                           
                           const perVehicleMargin = perVehicleCustomerPrice - perVehicleCarrierPrice;
-                          const totalMargin = perVehicleMargin * vehicleCount;
                           const marginPercentage = Math.round((perVehicleMargin / perVehicleCustomerPrice) * 100);
                           
-                          if (vehicleCount > 1) {
-                            return (
-                              <div className="text-right">
-                                <span className="font-semibold text-green-600">
-                                  ${totalMargin.toLocaleString()}
-                                </span>
-                                <span className="text-xs text-gray-500 ml-1">
-                                  ({marginPercentage}%)
-                                </span>
-                                <span className="text-xs text-gray-500">
-                                  (${perVehicleMargin.toLocaleString()} per vehicle)
-                                </span>
-                              </div>
-                            );
-                          } else {
-                            return (
-                              <span className="font-semibold text-green-600">
-                                ${perVehicleMargin.toLocaleString()}
-                                <span className="text-xs text-gray-500 ml-1">
-                                  ({marginPercentage}%)
-                                </span>
-                              </span>
-                            );
-                          }
+                          return (
+                            <span className="font-semibold text-green-600">
+                              ${perVehicleMargin.toLocaleString()} ({marginPercentage}%)
+                            </span>
+                          );
                         })()}
                       </div>
                     )}
