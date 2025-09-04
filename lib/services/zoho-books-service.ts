@@ -413,7 +413,7 @@ export class ZohoBooksService {
   }, user: {
     zohoContactId?: string;
     zohoBillingAddressId?: string;
-  }): ZohoInvoiceRequest {
+  }, zohoTaxId?: string): ZohoInvoiceRequest {
     if (!user.zohoContactId) {
       throw new Error('User does not have a Zoho contact ID');
     }
@@ -423,7 +423,7 @@ export class ZohoBooksService {
       rate: Number(item.unitPrice),
       quantity: item.quantity,
       unit: " ",
-      tax_id: "30379000000251340" // Default tax ID - this should be configurable
+      tax_id: zohoTaxId || "30379000000251340" // Use dynamic tax ID or fallback to default
     }));
 
     const zohoInvoice: ZohoInvoiceRequest = {
@@ -469,8 +469,8 @@ export class ZohoBooksService {
   }, user: {
     zohoContactId?: string;
     zohoBillingAddressId?: string;
-  }): Promise<{ invoiceId: string }> {
-    const zohoInvoiceData = this.invoiceToZohoInvoice(invoice, user);
+  }, zohoTaxId?: string): Promise<{ invoiceId: string }> {
+    const zohoInvoiceData = this.invoiceToZohoInvoice(invoice, user, zohoTaxId);
     const response = await this.createInvoice(zohoInvoiceData);
     
     return {

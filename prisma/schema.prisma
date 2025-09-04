@@ -940,6 +940,7 @@ model TaxRate {
   country   String   @db.VarChar(10)
   gstRate   Decimal  @map("gst_rate") @db.Decimal(5, 2)
   qstRate   Decimal  @map("qst_rate") @db.Decimal(5, 2)
+  zohoTaxId String?  @map("zoho_tax_id") @db.VarChar(50)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

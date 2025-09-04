@@ -3,10 +3,10 @@ import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineI
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 
 // Tax rate lookup function based on user billing address
-export async function getTaxRates(billingAddress: any): Promise<{gstRate: number, qstRate: number}> {
+export async function getTaxRates(billingAddress: any): Promise<{gstRate: number, qstRate: number, zohoTaxId?: string}> {
   if (!billingAddress || !billingAddress.province || !billingAddress.country) {
     console.warn('Invalid billing address for tax lookup, using default rates')
-    return { gstRate: 5.0, qstRate: 3.0 } // Default Canadian rates
+    return { gstRate: 5.0, qstRate: 3.0, zohoTaxId: "30379000000251340" } // Default Canadian rates with fallback tax ID
   }
 
   console.log('Billing address:', billingAddress)
@@ -28,19 +28,21 @@ export async function getTaxRates(billingAddress: any): Promise<{gstRate: number
     console.log('Tax rate:', taxRate)
     console.log('Tax rate gstRate:', taxRate?.gstRate)
     console.log('Tax rate qstRate:', taxRate?.qstRate)
+    console.log('Tax rate zohoTaxId:', taxRate?.zohoTaxId)
     if (taxRate) {
       return {
         gstRate: Number(taxRate.gstRate),
-        qstRate: Number(taxRate.qstRate)
+        qstRate: Number(taxRate.qstRate),
+        zohoTaxId: taxRate.zohoTaxId || "30379000000251340" // Use stored Zoho tax ID or fallback
       }
     } else {
       console.warn(`No tax rates found for ${province}, ${country}, using defaults`)
-      // Default Canadian tax rates
-      return { gstRate: 5.0, qstRate: 3.0 }
+      // Default Canadian tax rates with fallback tax ID
+      return { gstRate: 5.0, qstRate: 3.0, zohoTaxId: "30379000000251340" }
     }
   } catch (error) {
     console.error('Error fetching tax rates:', error)
-    return { gstRate: 5.0, qstRate: 3.0 } // Default fallback
+    return { gstRate: 5.0, qstRate: 3.0, zohoTaxId: "30379000000251340" } // Default fallback
   }
 }
 
@@ -283,7 +285,8 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           {
             zohoContactId: user.zohoContactId,
             zohoBillingAddressId: user.zohoBillingAddressId || undefined
-          }
+          },
+          taxRates.zohoTaxId
         );
 
         // Update invoice with Zoho invoice ID

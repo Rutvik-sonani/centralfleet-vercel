@@ -243,10 +243,10 @@ export default function AdminInvoiceDetailsPage() {
           })
 
           // Initialize tax rates form from database values or defaults
-          const gstRate = (invoiceData as any).gst_rate || 5
-          const pstRate = (invoiceData as any).pst_rate || 3
-          const gstAmount = (invoiceData as any).gst_amount || (invoiceData.tax_amount * 0.625)
-          const pstAmount = (invoiceData as any).pst_amount || (invoiceData.tax_amount * 0.375)
+          const gstRate = (invoiceData as any).gst_rate || 0
+          const pstRate = (invoiceData as any).pst_rate || 0
+          const gstAmount = (invoiceData as any).gst_amount || 0
+          const pstAmount = (invoiceData as any).pst_amount || 0
           
           setTaxRatesForm({
             gst_rate: gstRate,
