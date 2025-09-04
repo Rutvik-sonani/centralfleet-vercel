@@ -71,6 +71,9 @@ interface Order {
   updated_at: string
   customerPrice?: number
   carrierCost?: number
+  margin?: number
+  marginPercentage?: number
+  carrierCostPerVehicle?: number
   customer?: {
     id: number
     first_name: string
@@ -137,9 +140,9 @@ const getMarginColor = (margin: number) => {
   return "text-red-600"
 }
 
-const calculateMargin = (customerPrice?: number, carrierCost?: number): number => {
-  if (!customerPrice || !carrierCost || customerPrice === 0) return 0
-  return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
+const calculateMargin = (customerPrice?: number, carrierCostPerVehicle?: number): number => {
+  if (!customerPrice || !carrierCostPerVehicle || customerPrice === 0) return 0
+  return Math.round(((customerPrice - carrierCostPerVehicle) / customerPrice) * 100)
 }
 
 const isOrderDispatched = (order: any): boolean => {
@@ -831,10 +834,10 @@ function AdminOrdersContent() {
                                     </span>
                                   )
                                 }
-                                const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                                // const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
                                 return (
-                                  <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
-                                    {margin}%
+                                  <span className={`text-sm font-medium ${getMarginColor((order as any).marginPercentage || 0)}`}>
+                                    {(order as any).marginPercentage}%
                                   </span>
                                 )
                               })()}
@@ -975,12 +978,12 @@ function AdminOrdersContent() {
                                    </div>
                                  )
                                }
-                               const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
-                               return margin > 0 ? (
+                              //  const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
+                               return (order as any).marginPercentage && (order as any).marginPercentage > 0 ? (
                                  <div className="text-right">
                                    <p className="text-xs text-gray-500">Margin</p>
-                                   <span className={`text-sm font-semibold ${getMarginColor(margin)}`}>
-                                     {margin}%
+                                   <span className={`text-sm font-semibold ${getMarginColor((order as any).marginPercentage || 0)}`}>
+                                     {(order as any).marginPercentage}%
                                    </span>
                                  </div>
                                ) : null
