@@ -488,7 +488,7 @@ export default function AdminRegenerateQuotePage() {
               quotes_count: 0,
               orders_count: 0,
             },
-            pickupAddress: transformedQuote.route.pickup.address || "",
+            pickupAddress: `${backendQuote.pickup_address}, ${backendQuote.pickup_city}, ${backendQuote.pickup_state}, ${backendQuote.pickup_zip}`,
             pickupContactName: transformedQuote.route.pickup.contact || "",
             pickupContactPhone: transformedQuote.route.pickup.phone || "",
             pickupContactEmail: "",
@@ -496,7 +496,7 @@ export default function AdminRegenerateQuotePage() {
             pickupDate: transformedQuote.route.pickup.date || "",
             
             useRegisteredAddress: false,
-            deliveryAddress: transformedQuote.route.delivery.address || "",
+            deliveryAddress: `${backendQuote.delivery_address}, ${backendQuote.delivery_city}, ${backendQuote.delivery_state}, ${backendQuote.delivery_zip}`,
             deliveryContactName: transformedQuote.route.delivery.contact || "",
             deliveryContactPhone: transformedQuote.route.delivery.phone || "",
             deliveryContactEmail: "",
