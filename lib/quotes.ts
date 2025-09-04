@@ -1,3 +1,4 @@
+import { getInvoiceById } from './invoices'
 import { prisma } from './prisma'
 import { Prisma, Quote as PrismaQuote, QuoteVehicle as PrismaQuoteVehicle, QuoteAttachment as PrismaQuoteAttachment } from '@prisma/client'
 
@@ -590,10 +591,16 @@ export async function createInvoiceForDispatchedOrder(orderId: number) {
       where: { orderId: order.id }
     })
 
+    // if exists then update that invoice to cancelled
     if (existingInvoice) {
       console.log(`Invoice already exists for order ${order.orderId}`)
-      return existingInvoice
+      await prisma.invoice.update({
+        where: { id: existingInvoice.id },
+        data: { status: 'CANCELLED' }
+      })
     }
+
+    
 
     // Use order's customerPrice, fallback to quote pricing if needed
     let subtotal = 0
@@ -607,9 +614,13 @@ export async function createInvoiceForDispatchedOrder(orderId: number) {
       subtotal = 1000 // Default fallback
     }
 
-    const taxRate = 8.7
-    const taxAmount = (subtotal * taxRate) / 100
-    const totalAmount = subtotal + taxAmount
+    // Get tax rates based on user billing address
+    const { getTaxRates } = await import('./invoices')
+    const taxRates = await getTaxRates(order.user?.billingAddress)
+    const gstAmount = (subtotal * taxRates.gstRate) / 100
+    const pstAmount = (subtotal * taxRates.qstRate) / 100
+    const totalTaxAmount = gstAmount + pstAmount
+    const totalAmount = subtotal + totalTaxAmount
 
     console.log(`Creating invoice with Zoho integration for dispatched order ${order.orderId} - $${subtotal}`)
 
@@ -643,8 +654,12 @@ export async function createInvoiceForDispatchedOrder(orderId: number) {
       issue_date: new Date().toISOString(),
       due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       subtotal,
-      tax_rate: taxRate,
-      tax_amount: taxAmount,
+      tax_rate: taxRates.gstRate + taxRates.qstRate, // Combined for legacy compatibility
+      tax_amount: totalTaxAmount,
+      gst_rate: taxRates.gstRate,
+      gst_amount: gstAmount,
+      pst_rate: taxRates.qstRate,
+      pst_amount: pstAmount,
       total_amount: totalAmount,
       terms: `Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.`,
       notes: `Invoice automatically generated for dispatched order ${order.orderId} - ${order.vehicle?.year || 'Vehicle'} ${order.vehicle?.make || ''} ${order.vehicle?.model || ''}`,

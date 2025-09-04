@@ -981,7 +981,7 @@ export default function AdminInvoiceDetailsPage() {
                               {fromAddressForm.email}
                             </div>
                           </div>
-                          <p className="text-xs text-gray-500 mt-2">Tax ID: {fromAddressForm.tax_id}</p>
+                          {/* <p className="text-xs text-gray-500 mt-2">Tax ID: {fromAddressForm.tax_id}</p> */}
                         </>
                       )}
                     </div>

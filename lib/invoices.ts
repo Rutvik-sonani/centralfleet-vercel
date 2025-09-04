@@ -2,6 +2,48 @@ import { prisma } from './prisma'
 import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem } from '@prisma/client'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 
+// Tax rate lookup function based on user billing address
+export async function getTaxRates(billingAddress: any): Promise<{gstRate: number, qstRate: number}> {
+  if (!billingAddress || !billingAddress.province || !billingAddress.country) {
+    console.warn('Invalid billing address for tax lookup, using default rates')
+    return { gstRate: 5.0, qstRate: 3.0 } // Default Canadian rates
+  }
+
+  console.log('Billing address:', billingAddress)
+  
+  const province = billingAddress.province.trim().toUpperCase()
+  const country = billingAddress.country.trim().toUpperCase()
+
+  console.log('Province:', province)
+  console.log('Country:', country)
+  
+  try {
+    const taxRate = await prisma.taxRate.findFirst({
+      where: {
+        stateCode: province,
+        country: country === 'CANADA' ? 'CA' : country
+      }
+    })
+
+    console.log('Tax rate:', taxRate)
+    console.log('Tax rate gstRate:', taxRate?.gstRate)
+    console.log('Tax rate qstRate:', taxRate?.qstRate)
+    if (taxRate) {
+      return {
+        gstRate: Number(taxRate.gstRate),
+        qstRate: Number(taxRate.qstRate)
+      }
+    } else {
+      console.warn(`No tax rates found for ${province}, ${country}, using defaults`)
+      // Default Canadian tax rates
+      return { gstRate: 5.0, qstRate: 3.0 }
+    }
+  } catch (error) {
+    console.error('Error fetching tax rates:', error)
+    return { gstRate: 5.0, qstRate: 3.0 } // Default fallback
+  }
+}
+
 export interface Invoice extends PrismaInvoice {
   lineItems?: InvoiceLineItem[]
   order?: {
@@ -66,6 +108,10 @@ export interface CreateInvoiceData {
   subtotal: number
   tax_rate: number
   tax_amount: number
+  gst_rate?: number
+  gst_amount?: number
+  pst_rate?: number
+  pst_amount?: number
   total_amount: number
   terms?: string
   notes?: string
@@ -145,6 +191,10 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           subtotal: data.subtotal,
           taxRate: data.tax_rate,
           taxAmount: data.tax_amount,
+          gstRate: data.gst_rate || 0,
+          gstAmount: data.gst_amount || 0,
+          pstRate: data.pst_rate || 0,
+          pstAmount: data.pst_amount || 0,
           totalAmount: data.total_amount,
           terms: data.terms,
           notes: data.notes,
@@ -630,9 +680,12 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       subtotal = 1000 // Default fallback price
     }
     
-    const taxRate = 8.7 // Default tax rate - can be configurable
-    const taxAmount = (subtotal * taxRate) / 100
-    const totalAmount = subtotal + taxAmount
+    // Get tax rates based on user billing address
+    const taxRates = await getTaxRates(order.user?.billingAddress)
+    const gstAmount = (subtotal * taxRates.gstRate) / 100
+    const pstAmount = (subtotal * taxRates.qstRate) / 100
+    const totalTaxAmount = gstAmount + pstAmount
+    const totalAmount = subtotal + totalTaxAmount
     
     // Create line items based on the specific vehicle for this order
     const lineItems = []
@@ -662,8 +715,12 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       order_id: orderId,
       user_id: order.userId,
       subtotal,
-      tax_rate: taxRate,
-      tax_amount: taxAmount,
+      tax_rate: taxRates.gstRate + taxRates.qstRate, // Combined for legacy compatibility
+      tax_amount: totalTaxAmount,
+      gst_rate: taxRates.gstRate,
+      gst_amount: gstAmount,
+      pst_rate: taxRates.qstRate,
+      pst_amount: pstAmount,
       total_amount: totalAmount,
       terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
       notes: `Invoice automatically generated for completed order ${order.orderId}${vehicleSpecific ? ` - ${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : ''}`,
