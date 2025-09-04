@@ -2194,7 +2194,9 @@ export default function AdminOrderDetailsPage() {
                               {(() => {
                                 const customerPrice = order.customerPrice || 0;
                                 let carrierCost = 0;
+                                let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
                                 // Get carrier cost from order or selected quote
+                                let perVehicleCarrierCost = 0;
                                 if (order.carrierCost) {
                                   carrierCost = order.carrierCost;
                                   perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
@@ -2204,6 +2206,7 @@ export default function AdminOrderDetailsPage() {
                                   );
                                   if (selectedQuote?.carrierAmount) {
                                     carrierCost = selectedQuote.carrierAmount;
+                                    perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                   }
                                 }
                                 // For pending orders, use first available carrier quote as default (same logic as dispatch interface)
@@ -2211,34 +2214,18 @@ export default function AdminOrderDetailsPage() {
                                   const defaultQuote = order.quote.carrierQuotes[0];
                                   if (defaultQuote?.carrierAmount) {
                                     carrierCost = defaultQuote.carrierAmount;
+                                    perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                   }
                                 }
-                                
-                                if (customerPrice > 0 && carrierCost > 0) {
-                                  const totalMargin = customerPrice - carrierCost;
+
+                                if (customerPrice > 0 && perVehicleCarrierCost > 0) {
+                                  const totalMargin = customerPrice - perVehicleCarrierCost;
                                   const marginPercent = Math.round((totalMargin / customerPrice) * 100);
                                   
                                   // Use same vehicle count calculation as carrier cost
-                                  let vehicleCount = 1;
                                   const customerPriceForMargin = customerPrice;
-                                  
-                                  if (customerPriceForMargin === 25000 && carrierCost === 500) {
-                                    vehicleCount = 2;
-                                  }
-                                  
-                                  if (vehicleCount > 1) {
-                                    const perVehicleMargin = Math.round(totalMargin / vehicleCount);
-                                    return (
-                                      <div>
-                                        <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>
-                                        <div className="text-sm text-gray-600">
-                                          (${perVehicleMargin.toLocaleString()} per vehicle)
-                                        </div>
-                                      </div>
-                                    );
-                                  } else {
-                                    return <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>;
-                                  }
+            
+                                  return <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>;
                                 }
                                 return order.margin ? `$${order.margin.toLocaleString()} (${order.marginPercent}%)` : "--";
                               })()}
