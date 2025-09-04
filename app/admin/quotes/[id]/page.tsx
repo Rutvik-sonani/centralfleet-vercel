@@ -1701,6 +1701,7 @@ Central Fleet Team`,
       // Refresh the assigned carriers list and quotes
       await carrierQuotesHook.fetchAssignedCarriers(quote.id)
       await carrierQuotesHook.refresh()
+      router.refresh()
       
     } catch (error) {
       console.error('Error handling quote selection:', error)
@@ -5696,7 +5697,7 @@ Central Fleet Team`,
                       });
                       setCarrierSearchTerm('');
                       setShowManualQuoteModal(false)
-                      
+                      router.refresh()
                       // Refresh received quotes to show the new manual quote
                       if (carrierQuotesHook?.refresh) {
                         await carrierQuotesHook.refresh()
