@@ -2626,6 +2626,7 @@ export default function AdminOrderDetailsPage() {
           onClose={() => setShowDispatchModal(false)}
           onDispatch={handleDispatch}
           order={order}
+          adminOrder={adminOrder}
         />
 
         {/* Success Modals */}
