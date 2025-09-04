@@ -260,13 +260,13 @@ export default function AdminInvoiceDetailsPage() {
             last_name: invoiceData.customer?.last_name || '',
             email: invoiceData.customer?.email || '',
             company: invoiceData.customer?.company || '',
-            phone: '(416) 555-0123', // Default phone from sample
+            phone: invoiceData.user?.phone || invoiceData.customer?.phone || 'Phone not available',
             billing_address: {
-              street: '123 Business Ave',
-              city: 'Toronto',
-              province: 'ON',
-              postal_code: 'M5V 3A8',
-              country: 'Canada'
+              street: invoiceData.user?.billingAddress?.address || 'Address not available',
+              city: invoiceData.user?.billingAddress?.city || 'City not available',
+              province: invoiceData.user?.billingAddress?.province || 'Province not available',
+              postal_code: invoiceData.user?.billingAddress?.postalCode || 'Postal code not available',
+              country: invoiceData.user?.billingAddress?.country || 'Country not available'
             }
           })
 
@@ -671,13 +671,13 @@ export default function AdminInvoiceDetailsPage() {
             last_name: invoice.customer?.last_name || '',
             email: invoice.customer?.email || '',
             company: invoice.customer?.company || '',
-            phone: '(416) 555-0123',
+            phone: invoice.user?.phone || invoice.customer?.phone || 'Phone not available',
             billing_address: {
-              street: '123 Business Ave',
-              city: 'Toronto',
-              province: 'ON',
-              postal_code: 'M5V 3A8',
-              country: 'Canada'
+              street: invoice.user?.billingAddress?.address || 'Address not available',
+              city: invoice.user?.billingAddress?.city || 'City not available',
+              province: invoice.user?.billingAddress?.province || 'Province not available',
+              postal_code: invoice.user?.billingAddress?.postalCode || 'Postal code not available',
+              country: invoice.user?.billingAddress?.country || 'Country not available'
             }
           })
           break
@@ -1070,14 +1070,14 @@ export default function AdminInvoiceDetailsPage() {
                           <p className="font-medium text-gray-900">{invoice.customer?.company || 'N/A'}</p>
                           <p className="text-gray-700">{invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}</p>
                           <div className="text-sm text-gray-600">
-                            <p>123 Business Ave</p>
-                            <p>Toronto, ON M5V 3A8</p>
-                            <p>Canada</p>
+                            <p>{invoice.user?.billingAddress?.address || 'Address not available'}</p>
+                            <p>{invoice.user?.billingAddress?.city || 'City not available'}, {invoice.user?.billingAddress?.province || 'Province not available'} {invoice.user?.billingAddress?.postalCode || 'Postal code not available'}</p>
+                            <p>{invoice.user?.billingAddress?.country || 'Country not available'}</p>
                           </div>
                           <div className="text-sm text-gray-600 mt-3">
                             <div className="flex items-center">
                               <Phone className="h-4 w-4 mr-2" />
-                              (416) 555-0123
+                              {invoice.user?.phone || invoice.customer?.phone || 'Phone not available'}
                             </div>
                             <div className="flex items-center mt-1">
                               <Mail className="h-4 w-4 mr-2" />
