@@ -1,5 +1,6 @@
 import { prisma } from './prisma'
 import { Prisma, Order as PrismaOrder } from '@prisma/client'
+import { getOrganizationUserIds } from './organization'
 
 export interface Order extends PrismaOrder {
   vehicle_id?: number
@@ -305,7 +306,13 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
   }
 }
 
-export async function getOrdersByUserId(
+/**
+ * Get orders for organization (organization-scoped)
+ * @param userId - Any user ID in the organization
+ * @param status - Optional status filter
+ * @param options - Pagination and search options
+ */
+export async function getOrdersByOrganization(
   userId: number, 
   status?: string,
   options?: {
@@ -316,8 +323,10 @@ export async function getOrdersByUserId(
   }
 ): Promise<{ orders: Order[]; total: number }> {
   try {
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     const whereClause: Prisma.OrderWhereInput = {
-      userId
+      userId: { in: organizationUserIds }
     }
     
     if (status && status !== 'all') {
@@ -843,14 +852,19 @@ export async function updateOrderRoute(
   }
 }
 
-export async function getOrderSummary(userId: number, filters?: {
+/**
+ * Get order summary for organization (organization-scoped)
+ */
+export async function getOrderSummaryByOrganization(userId: number, filters?: {
   quote_id?: string
   status?: string
   search?: string
 }) {
   try {
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     // Build where clause for filtering
-    const whereClause: Prisma.OrderWhereInput = { userId }
+    const whereClause: Prisma.OrderWhereInput = { userId: { in: organizationUserIds } }
     
     if (filters?.quote_id) {
       whereClause.quote = {
@@ -1241,3 +1255,7 @@ export async function getOrderWithEnhancedDetails(
     return null
   }
 }
+
+// Backward compatibility functions
+export const getOrdersByUserId = getOrdersByOrganization;
+export const getOrderSummary = getOrderSummaryByOrganization;
