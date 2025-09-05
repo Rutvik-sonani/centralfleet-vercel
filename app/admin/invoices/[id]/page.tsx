@@ -370,9 +370,19 @@ export default function AdminInvoiceDetailsPage() {
 
   const handleViewOrder = () => {
     if (invoice?.order?.orderId) {
-      router.push(`/admin/orders/${invoice.order.orderId}`)
+      router.push(`/admin/orders/${invoice.order.id}`)
     } else {
       alert('No associated order found')
+    }
+  }
+
+  const handleViewCustomer = () => {
+    if (invoice?.customer?.id) {
+      router.push(`/admin/customers/${invoice.customer.id}`)
+    } else if (invoice?.user?.id) {
+      router.push(`/admin/customers/${invoice.user.id}`)
+    } else {
+      alert('No customer information available')
     }
   }
 
@@ -694,12 +704,19 @@ export default function AdminInvoiceDetailsPage() {
     return (
       <AdminLayout currentPage="invoices">
         <div className="space-y-6">
-          <Card className="card">
-            <CardContent className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mr-3" />
-              <span className="text-gray-600">Loading invoice details...</span>
-            </CardContent>
-          </Card>
+          <div className="animate-pulse">
+            <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
+            <div className="h-32 bg-gray-200 rounded mb-6"></div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 space-y-4">
+                <div className="h-32 bg-gray-200 rounded"></div>
+              </div>
+              <div className="space-y-4">
+                <div className="h-32 bg-gray-200 rounded"></div>
+                <div className="h-24 bg-gray-200 rounded"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </AdminLayout>
     )
@@ -893,10 +910,9 @@ export default function AdminInvoiceDetailsPage() {
 
             {/* Invoice Details Section */}
             <Card>
-              <CardHeader>
+              <CardHeader className="text-lg">
                 <div className="section-header group cursor-pointer">
-                  <CardTitle className="flex items-center">
-                    <FileText className="h-5 w-5 mr-2" />
+                  <CardTitle className="flex items-center text-lg">
                     Invoice Details
                   </CardTitle>
                   {/* <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" /> */}
@@ -1116,99 +1132,11 @@ export default function AdminInvoiceDetailsPage() {
               </CardContent>
             </Card>
 
-            {/* Customer Information */}
-            <Card>
-              <CardHeader>
-                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('customer')}>
-                  <CardTitle className="flex items-center">
-                    <User className="h-5 w-5 mr-2" />
-                    Customer Information
-                  </CardTitle>
-                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-900 mb-3">Customer Details</h3>
-                    <div className="space-y-3">
-                      {editingSections.customer ? (
-                        <>
-                          <div>
-                            <Label className="text-sm font-medium text-gray-700">Customer Name</Label>
-                            <Input
-                              value={invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''}
-                              placeholder="Customer name"
-                              className="mt-1"
-                              readOnly
-                            />
-                          </div>
-                          <div>
-                            <Label className="text-sm font-medium text-gray-700">Company</Label>
-                            <Input
-                              value={invoice.customer?.company || ''}
-                              placeholder="Company name"
-                              className="mt-1"
-                              readOnly
-                            />
-                          </div>
-                          <div>
-                            <Label className="text-sm font-medium text-gray-700">Email</Label>
-                            <Input
-                              value={invoice.customer?.email || ''}
-                              placeholder="Email address"
-                              className="mt-1"
-                              readOnly
-                            />
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <p className="font-medium text-gray-900">
-                            {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
-                          </p>
-                          <p className="text-sm text-gray-600">{invoice.customer?.company || 'N/A'}</p>
-                          <div className="text-sm text-gray-600">
-                            <div className="flex items-center">
-                              <Mail className="h-4 w-4 mr-2" />
-                              {invoice.customer?.email || 'N/A'}
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-900 mb-3">Company Details</h3>
-                    <div className="space-y-2">
-                      <p className="font-medium text-gray-900">Central Fleet Transport</p>
-                      <div className="text-sm text-gray-600">
-                        <p>456 Transport Way</p>
-                        <p>Montreal, QC H3B 2Y7</p>
-                        <p>Canada</p>
-                      </div>
-                      <div className="text-sm text-gray-600 mt-3">
-                        <div className="flex items-center">
-                          <Phone className="h-4 w-4 mr-2" />
-                          (514) 556-3597
-                        </div>
-                        <div className="flex items-center mt-1">
-                          <Mail className="h-4 w-4 mr-2" />
-                          billing@centralfleet.ca
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
             {/* Related Order */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <FileText className="h-5 w-5 mr-2" />
+              <CardHeader className="text-lg" >
+                <CardTitle className="flex items-center text-lg">
+                  <FileText className="h-4 w-4 mr-2" />
                   Related Order
                 </CardTitle>
               </CardHeader>
@@ -1249,10 +1177,10 @@ export default function AdminInvoiceDetailsPage() {
 
             {/* Services Section */}
             <Card>
-              <CardHeader>
+              <CardHeader className="text-lg">
                 <div className="section-header group cursor-pointer" onClick={() => handleEditSection('services')}>
-                  <CardTitle className="flex items-center">
-                    <DollarSign className="h-5 w-5 mr-2" />
+                  <CardTitle className="flex items-center text-lg">
+                    <DollarSign className="h-4 w-4 mr-2" />
                     Services
                   </CardTitle>
                   <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -1592,10 +1520,10 @@ export default function AdminInvoiceDetailsPage() {
 
             {/* Terms and Conditions */}
             <Card>
-              <CardHeader>
+              <CardHeader className="text-lg">
                 <div className="section-header group cursor-pointer" onClick={() => handleEditSection('terms')}>
-                  <CardTitle className="flex items-center">
-                    <FileText className="h-5 w-5 mr-2" />
+                  <CardTitle className="flex items-center text-lg">
+                    <FileText className="h-4 w-4 mr-2" />
                     Terms & Conditions
                   </CardTitle>
                   <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -1673,10 +1601,10 @@ export default function AdminInvoiceDetailsPage() {
           <div className="space-y-6">
             {/* Invoice Summary */}
             <Card>
-              <CardHeader>
+              <CardHeader className="text-lg">
                 <div className="section-header group cursor-pointer" onClick={() => handleEditSection('invoiceSummary')}>
-                  <CardTitle className="flex items-center">
-                    <FileText className="h-5 w-5 mr-2" />
+                  <CardTitle className="flex items-center text-lg">
+                    <FileText className="h-4 w-4 mr-2" />
                     Invoice Summary
                   </CardTitle>
                   <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -1695,7 +1623,7 @@ export default function AdminInvoiceDetailsPage() {
                         type="date" 
                         value={invoiceDetailsForm.issue_date} 
                         onChange={(e) => setInvoiceDetailsForm(prev => ({ ...prev, issue_date: e.target.value }))}
-                        className="w-32 text-sm" 
+                        className="w-40 text-sm" 
                       />
                     ) : (
                       <span className="text-sm text-gray-900">{formatDate(invoice.issue_date)}</span>
@@ -1708,7 +1636,7 @@ export default function AdminInvoiceDetailsPage() {
                         type="date" 
                         value={invoiceDetailsForm.due_date} 
                         onChange={(e) => setInvoiceDetailsForm(prev => ({ ...prev, due_date: e.target.value }))}
-                        className="w-32 text-sm" 
+                        className="w-40 text-sm" 
                       />
                     ) : (
                       <span className="text-sm text-gray-900">{formatDate(invoice.due_date)}</span>
@@ -1721,7 +1649,7 @@ export default function AdminInvoiceDetailsPage() {
                         type="number" 
                         value={invoiceDetailsForm.total_amount} 
                         onChange={(e) => setInvoiceDetailsForm(prev => ({ ...prev, total_amount: parseFloat(e.target.value) || 0 }))}
-                        className="w-32 text-sm text-right" 
+                        className="w-40 text-sm text-right" 
                       />
                     ) : (
                       <span className="text-lg font-bold text-gray-900">{formatCurrency(invoice.total_amount)}</span>
@@ -1749,15 +1677,15 @@ export default function AdminInvoiceDetailsPage() {
 
             {/* Payment Status */}
             <Card className={`${invoice.status === "paid" ? "border-green-200" : invoice.status === "overdue" ? "border-red-200" : "border-orange-200"}`}>
-              <CardHeader>
+              <CardHeader className="text-lg">
                 <div className="section-header group cursor-pointer" onClick={() => handleEditSection('paymentStatus')}>
-                  <CardTitle className="flex items-center">
+                  <CardTitle className="flex items-center text-lg">
                     {invoice.status === "paid" ? (
-                      <CheckCircle className="h-5 w-5 mr-2 text-green-600" />
+                      <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
                     ) : invoice.status === "overdue" ? (
-                      <AlertTriangle className="h-5 w-5 mr-2 text-red-600" />
+                      <AlertTriangle className="h-4 w-4 mr-2 text-red-600" />
                     ) : (
-                      <Clock className="h-5 w-5 mr-2 text-orange-600" />
+                      <Clock className="h-4 w-4 mr-2 text-orange-600" />
                     )}
                     Payment Status
                   </CardTitle>
@@ -1896,8 +1824,8 @@ export default function AdminInvoiceDetailsPage() {
 
             {/* Enhanced Admin Actions */}
             <Card>
-              <CardHeader>
-                <CardTitle>Admin Actions</CardTitle>
+              <CardHeader className="text-lg" >
+                <CardTitle className="flex items-center text-lg">Admin Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 {/* Payment Actions */}
@@ -2108,9 +2036,10 @@ export default function AdminInvoiceDetailsPage() {
                   {isDownloading ? 'Generating PDF...' : 'Download PDF'}
                 </Button>
 
-                <Button onClick={handleEmailInvoice} variant="outline" className="w-full justify-start">
-                  <Mail className="h-4 w-4 mr-2" />
-                  Email to Customer
+                {/* View Customer */}
+                <Button onClick={handleViewCustomer} variant="outline" className="w-full justify-start">
+                  <User className="h-4 w-4 mr-2" />
+                  View Customer
                 </Button>
 
                 <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start">
