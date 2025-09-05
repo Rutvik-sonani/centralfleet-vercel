@@ -146,7 +146,7 @@ export default function QuoteAttachments({ quoteId, showUploadButton = false, on
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
+          <CardTitle className="flex items-center text-lg">
             <Paperclip className="h-5 w-5 mr-2" />
             Quote Attachments
           </CardTitle>
@@ -168,7 +168,7 @@ export default function QuoteAttachments({ quoteId, showUploadButton = false, on
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center">
+          <CardTitle className="flex items-center text-lg">
             <Paperclip className="h-5 w-5 mr-2" />
             Quote Attachments
           </CardTitle>
@@ -187,13 +187,13 @@ export default function QuoteAttachments({ quoteId, showUploadButton = false, on
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center">
-            <Paperclip className="h-5 w-5 mr-2" />
+          <CardTitle className="flex items-center text-lg">
+            <Paperclip className="h-4 w-4 mr-2 text-lg" />
             Quote Attachments ({attachments.length})
           </CardTitle>
           {showUploadButton && (
-            <Button variant="outline" size="sm" onClick={() => setShowUploadDialog(true)}>
-              <Paperclip className="h-4 w-4 mr-2" />
+            <Button variant="outline" size="default" onClick={() => setShowUploadDialog(true)}>
+              <Paperclip className="h-4 w-4 mr-2 text-sm" />
               Add Attachment
             </Button>
           )}
