@@ -341,12 +341,8 @@ export async function retryFailedEmail(id: string): Promise<boolean> {
       return false
     }
     
-    if (emailLog.status !== 'FAILED') {
-      console.error('Email is not in FAILED status:', emailLog.status)
-      return false
-    }
-    
-    console.log(`[RETRY EMAIL] Starting retry for: ${emailLog.emailKey}`)
+    // Allow resending emails regardless of their current status
+    console.log(`[RESEND EMAIL] Starting resend for: ${emailLog.emailKey} (current status: ${emailLog.status})`)
     
     // Reset the email log status to PENDING for retry
     await prisma.emailLog.update({
@@ -366,15 +362,15 @@ export async function retryFailedEmail(id: string): Promise<boolean> {
     const result = await emailQueueService.retrySingleEmail(id, emailLog.emailData)
     
     if (result.success) {
-      console.log(`[RETRY EMAIL] Successfully sent: ${emailLog.emailKey}`)
+      console.log(`[RESEND EMAIL] Successfully sent: ${emailLog.emailKey}`)
       return true
     } else {
-      console.error(`[RETRY EMAIL] Failed to send: ${emailLog.emailKey} - ${result.error}`)
+      console.error(`[RESEND EMAIL] Failed to send: ${emailLog.emailKey} - ${result.error}`)
       return false
     }
     
   } catch (error) {
-    console.error('Error retrying failed email:', error)
+    console.error('Error resending email:', error)
     return false
   }
 }

@@ -165,7 +165,7 @@ async function fetchEntityTypes() {
 
 function AdminEmailLogsContent() {
   const searchParams = useSearchParams()
-  const statusParam = searchParams.get("status")
+  const statusParam = searchParams?.get("status")
   const router = useRouter()
   const isMobile = useIsMobile()
   const { toast } = useToast()
@@ -182,13 +182,13 @@ function AdminEmailLogsContent() {
   const [sortBy, setSortBy] = useState("created_at")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc")
   const [currentPage, setCurrentPage] = useState(() => {
-    const page = searchParams.get('page')
+    const page = searchParams?.get('page')
     return page ? parseInt(page) : 1
   })
   const [totalEmailLogs, setTotalEmailLogs] = useState(0)
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
   const [pageSize, setPageSize] = useState(() => {
-    const limit = searchParams.get('limit')
+    const limit = searchParams?.get('limit')
     return limit ? parseInt(limit) : 20
   })
   const [retryingEmailId, setRetryingEmailId] = useState<string | null>(null)
@@ -319,7 +319,7 @@ function AdminEmailLogsContent() {
 
   // URL parameter management
   const updateUrlParams = useCallback((params: { page?: number; limit?: number; status?: string }) => {
-    const newSearchParams = new URLSearchParams(searchParams.toString())
+    const newSearchParams = new URLSearchParams(searchParams?.toString() || '')
     
     if (params.page !== undefined) {
       if (params.page === 1) {
@@ -787,15 +787,13 @@ function AdminEmailLogsContent() {
                                   <Eye className="h-4 w-4 mr-2" />
                                   View Details
                                 </DropdownMenuItem>
-                                {log.status === 'FAILED' && (
-                                  <DropdownMenuItem 
-                                    onClick={() => handleShowRetryConfirmation(log)}
-                                    disabled={retryingEmailId === log.id}
-                                  >
-                                    <Repeat className="h-4 w-4 mr-2" />
-                                    {retryingEmailId === log.id ? 'Sending...' : 'Send Again'}
-                                  </DropdownMenuItem>
-                                )}
+                                <DropdownMenuItem 
+                                  onClick={() => handleShowRetryConfirmation(log)}
+                                  disabled={retryingEmailId === log.id}
+                                >
+                                  <Repeat className="h-4 w-4 mr-2" />
+                                  {retryingEmailId === log.id ? 'Sending...' : 'Send Again'}
+                                </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem>
                                   <Download className="h-4 w-4 mr-2" />
@@ -885,18 +883,16 @@ function AdminEmailLogsContent() {
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
                               </Button>
-                              {log.status === 'FAILED' && (
-                                <Button 
-                                  variant="ghost" 
-                                  size="sm" 
-                                  className="h-7 px-2 text-xs"
-                                  onClick={() => handleShowRetryConfirmation(log)}
-                                  disabled={retryingEmailId === log.id}
-                                >
-                                  <Repeat className="h-3 w-3 mr-1" />
-                                  {retryingEmailId === log.id ? 'Sending...' : 'Resend Email'}
-                                </Button>
-                              )}
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="h-7 px-2 text-xs"
+                                onClick={() => handleShowRetryConfirmation(log)}
+                                disabled={retryingEmailId === log.id}
+                              >
+                                <Repeat className="h-3 w-3 mr-1" />
+                                {retryingEmailId === log.id ? 'Sending...' : 'Resend Email'}
+                              </Button>
                             </div>
                           </div>
                         </div>
@@ -1058,7 +1054,7 @@ function AdminEmailLogsContent() {
                     <span>Processing your request to resend the email...</span>
                   </div>
                 ) : (
-                  <p>This will attempt to resend the email that previously failed. Are you sure you want to continue?</p>
+                  <p>This will attempt to resend the email. Are you sure you want to continue?</p>
                 )}
                 
                 {confirmRetryEmail && (

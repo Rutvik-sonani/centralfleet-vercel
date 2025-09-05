@@ -153,7 +153,7 @@ export default function EmailLogDetailPage() {
   const [showRetryDialog, setShowRetryDialog] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const emailId = params.id as string
+  const emailId = params?.id as string
 
   const loadEmailLog = async () => {
     try {
@@ -264,12 +264,10 @@ export default function EmailLogDetailPage() {
               <RefreshCw className="h-4 w-4 mr-2" />
               Refresh
             </Button>
-            {emailLog.status === 'FAILED' && (
-              <Button variant="outline" size="sm" onClick={() => setShowRetryDialog(true)}>
-                <Repeat className="h-4 w-4 mr-2" />
-                Resend Email
-              </Button>
-            )}
+            <Button variant="outline" size="sm" onClick={() => setShowRetryDialog(true)}>
+              <Repeat className="h-4 w-4 mr-2" />
+              Resend Email
+            </Button>
             <Button variant="outline" size="sm">
               <Download className="h-4 w-4 mr-2" />
               Export
@@ -657,7 +655,7 @@ export default function EmailLogDetailPage() {
             <DialogHeader>
               <DialogTitle>Resend Email</DialogTitle>
               <DialogDescription>
-                This will attempt to resend the email that previously failed. The system will process it again and update the status accordingly.
+                This will attempt to resend the email. The system will process it again and update the status accordingly.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
