@@ -57,6 +57,8 @@ interface Order {
   order_id: string
   quote_id: number
   user_id: number
+  vehicleId?: number
+  vehicle_id?: number
   status: string
   carrier_name?: string
   carrier_contact?: string
@@ -80,6 +82,15 @@ interface Order {
     last_name: string
     email: string
     company: string
+  }
+  vehicle?: {
+    id: number
+    year: number
+    make: string
+    model: string
+    vin?: string
+    condition: string
+    transportType: string
   }
   quote?: {
     id: number
@@ -152,6 +163,26 @@ const isOrderDispatched = (order: any): boolean => {
          (order.carrierCost > 0 || order.carrierId)
 }
 
+// Helper function to get the correct vehicle for an order based on vehicleId
+const getOrderVehicle = (order: Order) => {
+  // If order has a direct vehicle property, use that
+  if (order.vehicle) {
+    return order.vehicle
+  }
+  
+  // If order has a vehicleId/vehicle_id, find the matching vehicle in quote.vehicles
+  const vehicleId = order.vehicleId || order.vehicle_id
+  if (vehicleId && order.quote?.vehicles) {
+    const matchingVehicle = order.quote.vehicles.find(vehicle => vehicle.id === vehicleId)
+    if (matchingVehicle) {
+      return matchingVehicle
+    }
+  }
+  
+  // Fallback to first vehicle if no match found (original behavior)
+  return order.quote?.vehicles?.[0] || null
+}
+
 const getStatusIcon = (status: string) => {
   switch (status.toLowerCase()) {
     case "delivered":
@@ -171,8 +202,8 @@ const getStatusIcon = (status: string) => {
 
 function AdminOrdersContent() {
   const searchParams = useSearchParams()
-  const statusParam = searchParams.get("status")
-  const quoteParam = searchParams.get("quote")
+  const statusParam = searchParams?.get("status")
+  const quoteParam = searchParams?.get("quote")
   const router = useRouter()
   const isMobile = useIsMobile()
 
@@ -187,13 +218,13 @@ function AdminOrdersContent() {
   const [sortBy, setSortBy] = useState("created_at")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc")
   const [currentPage, setCurrentPage] = useState(() => {
-    const page = searchParams.get('page')
+    const page = searchParams?.get('page')
     return page ? parseInt(page) : 1
   })
   const [totalOrders, setTotalOrders] = useState(0)
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
   const [pageSize, setPageSize] = useState(() => {
-    const limit = searchParams.get('limit')
+    const limit = searchParams?.get('limit')
     return limit ? parseInt(limit) : 20
   })
 
@@ -234,7 +265,7 @@ function AdminOrdersContent() {
 
   // URL parameter management
   const updateUrlParams = useCallback((params: { page?: number; limit?: number; status?: string }) => {
-    const newSearchParams = new URLSearchParams(searchParams.toString())
+    const newSearchParams = new URLSearchParams(searchParams?.toString() || '')
     
     if (params.page !== undefined) {
       if (params.page === 1) {
@@ -761,16 +792,23 @@ function AdminOrdersContent() {
                               className="block"
                             >
                               <div className="space-y-0.5">
-                                {order.quote?.vehicles?.[0] && (
-                                  <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
-                                    {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
-                                  </p>
-                                )}
-                                {order.quote?.vehicles?.[0]?.vin && (
-                                  <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
-                                    VIN: {order.quote.vehicles[0].vin}
-                                  </p>
-                                )}
+                                {(() => {
+                                  const vehicle = getOrderVehicle(order)
+                                  return vehicle ? (
+                                    <>
+                                      <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
+                                        {vehicle.year} {vehicle.make} {vehicle.model}
+                                      </p>
+                                      {vehicle.vin && (
+                                        <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
+                                          VIN: {vehicle.vin}
+                                        </p>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <p className="text-sm text-gray-500">No vehicle data</p>
+                                  )
+                                })()}
                               </div>
                             </Link>
                           </td>
@@ -916,21 +954,33 @@ function AdminOrdersContent() {
                            </div>
 
                            {/* Vehicle info */}
-                           {order.quote?.vehicles?.[0] && (
-                             <div className="flex items-start mb-2">
-                               <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                                 <Package className="h-3 w-3 text-blue-600" />
+                           {(() => {
+                             const vehicle = getOrderVehicle(order)
+                             return vehicle ? (
+                               <div className="flex items-start mb-2">
+                                 <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                                   <Package className="h-3 w-3 text-blue-600" />
+                                 </div>
+                                 <div>
+                                   <p className="text-xs text-gray-700">
+                                     {vehicle.year} {vehicle.make} {vehicle.model}
+                                   </p>
+                                   {vehicle.vin && (
+                                     <p className="text-xs text-gray-500">VIN: {vehicle.vin.slice(-6)}</p>
+                                   )}
+                                 </div>
                                </div>
-                               <div>
-                                 <p className="text-xs text-gray-700">
-                                   {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
-                                 </p>
-                                 {order.quote.vehicles[0].vin && (
-                                   <p className="text-xs text-gray-500">VIN: {order.quote.vehicles[0].vin.slice(-6)}</p>
-                                 )}
+                             ) : (
+                               <div className="flex items-start mb-2">
+                                 <div className="w-5 h-5 bg-gray-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                                   <Package className="h-3 w-3 text-gray-400" />
+                                 </div>
+                                 <div>
+                                   <p className="text-xs text-gray-500">No vehicle data</p>
+                                 </div>
                                </div>
-                             </div>
-                           )}
+                             )
+                           })()}
 
                            {/* Route info */}
                            <div className="flex items-start mb-2">

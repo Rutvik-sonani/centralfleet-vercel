@@ -140,10 +140,47 @@ const getPaymentStatusColor = (status: string) => {
   }
 }
 
+// Helper function to get the correct vehicle for an order based on vehicleId
+const getOrderVehicle = (order: Order) => {
+  // If order has a direct vehicle property, use that
+  if (order.vehicle) {
+    return order.vehicle
+  }
+  
+  // If order has a vehicleId/vehicle_id, find the matching vehicle in quote.vehicles
+  const vehicleId = order.vehicleId || order.vehicle_id
+  if (vehicleId && order.quote?.vehicles) {
+    const matchingVehicle = order.quote.vehicles.find(vehicle => vehicle.id === vehicleId)
+    if (matchingVehicle) {
+      return matchingVehicle
+    }
+  }
+  
+  // Fallback to first vehicle if no match found (original behavior)
+  return order.quote?.vehicles?.[0] || null
+}
+
+// Helper function to get the price per vehicle for an order
+const getOrderPricePerVehicle = (order: Order): number => {
+  // First check if the order has a direct pricePerVehicle
+  if (order.revenue) {
+    return order.revenue
+  }
+  
+  // Check if quote has pricePerVehicle in pricing
+  if (order.quote?.totalPrice && order.quote?.vehicles?.length) {
+    // Calculate price per vehicle from total price
+    return order.quote.totalPrice / order.quote.vehicles.length
+  }
+  
+  // Fallback to total price if no per-vehicle calculation possible
+  return order.quote?.totalPrice || 0
+}
+
 function OrdersContent() {
   const searchParams = useSearchParams()
-  const statusParam = searchParams.get("status")
-  const quoteParam = searchParams.get("quote")
+  const statusParam = searchParams?.get("status")
+  const quoteParam = searchParams?.get("quote")
   const router = useRouter()
   const { user, isLoading: isAuthLoading } = useAuth()
 
@@ -544,7 +581,7 @@ function OrdersContent() {
                               >
                                 <div className="space-y-1">
                                   {(() => {
-                                    const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+                                    const vehicle = getOrderVehicle(order)
                                     return vehicle ? (
                                       <>
                                         <p className="text-xs font-medium text-gray-900 truncate">
@@ -608,7 +645,7 @@ function OrdersContent() {
                               >
                                 <div className="text-xs text-gray-900">
                                   <p className="text-xs font-medium text-gray-900 whitespace-nowrap">
-                                    {formatCurrency(order.quote?.totalPrice || order.revenue || 0)}
+                                    {formatCurrency(getOrderPricePerVehicle(order))}
                                   </p>
                                 </div>
                               </Link>
@@ -655,7 +692,7 @@ function OrdersContent() {
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Vehicle</p>
                             {(() => {
-                              const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+                              const vehicle = getOrderVehicle(order)
                               return vehicle ? (
                                 <>
                                   <p className="text-sm font-medium text-gray-900">
@@ -690,7 +727,7 @@ function OrdersContent() {
                             <div>
                               <p className="text-xs text-gray-500">Amount</p>
                               <p className="text-sm font-medium text-gray-900">
-                                {formatCurrency(order.quote?.totalPrice || order.revenue || 0)}
+                                {formatCurrency(getOrderPricePerVehicle(order))}
                               </p>
                             </div>
                           </div>
@@ -807,7 +844,7 @@ function OrdersContent() {
                             >
                               <div className="space-y-0.5">
                                 {(() => {
-                                  const vehicle = order.vehicle || order.quote?.vehicles?.[0]
+                                  const vehicle = getOrderVehicle(order)
                                   return vehicle ? (
                                     <>
                                       <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
@@ -862,7 +899,7 @@ function OrdersContent() {
                               className="block"
                             >
                               <p className="text-sm font-medium text-gray-900 leading-tight">
-                                {formatCurrency(order.quote?.totalPrice || order.revenue || 0)}
+                                {formatCurrency(getOrderPricePerVehicle(order))}
                               </p>
                             </Link>
                           </td>
@@ -923,21 +960,33 @@ function OrdersContent() {
                           </div>
 
                           {/* Vehicle info */}
-                          {order.quote?.vehicles?.[0] && (
-                            <div className="flex items-start mb-2">
-                              <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
-                                <Package className="h-3 w-3 text-blue-600" />
+                          {(() => {
+                            const vehicle = getOrderVehicle(order)
+                            return vehicle ? (
+                              <div className="flex items-start mb-2">
+                                <div className="w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                                  <Package className="h-3 w-3 text-blue-600" />
+                                </div>
+                                <div>
+                                  <p className="text-xs text-gray-700">
+                                    {vehicle.year} {vehicle.make} {vehicle.model}
+                                  </p>
+                                  {vehicle.vin && (
+                                    <p className="text-xs text-gray-500">VIN: {vehicle.vin.slice(-6)}</p>
+                                  )}
+                                </div>
                               </div>
-                              <div>
-                                <p className="text-xs text-gray-700">
-                                  {order.quote.vehicles[0].year} {order.quote.vehicles[0].make} {order.quote.vehicles[0].model}
-                                </p>
-                                {order.quote.vehicles[0].vin && (
-                                  <p className="text-xs text-gray-500">VIN: {order.quote.vehicles[0].vin.slice(-6)}</p>
-                                )}
+                            ) : (
+                              <div className="flex items-start mb-2">
+                                <div className="w-5 h-5 bg-gray-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
+                                  <Package className="h-3 w-3 text-gray-400" />
+                                </div>
+                                <div>
+                                  <p className="text-xs text-gray-500">No vehicle data</p>
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            )
+                          })()}
 
                           {/* Route info */}
                           <div className="flex items-start mb-2">
@@ -963,7 +1012,7 @@ function OrdersContent() {
                               <p className="text-xs text-gray-700">
                                 {order.carrier_name ? `Carrier: ${order.carrier_name}` : "No carrier assigned"}
                               </p>
-                              <p className="text-xs text-gray-500">Amount: {formatCurrency(order.quote?.totalPrice) || "N/A"}</p>
+                              <p className="text-xs text-gray-500">Amount: {formatCurrency(getOrderPricePerVehicle(order)) || "N/A"}</p>
                             </div>
                           </div>
 
