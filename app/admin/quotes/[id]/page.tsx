@@ -1701,6 +1701,7 @@ Central Fleet Team`,
       // Refresh the assigned carriers list and quotes
       await carrierQuotesHook.fetchAssignedCarriers(quote.id)
       await carrierQuotesHook.refresh()
+      router.refresh()
       
     } catch (error) {
       console.error('Error handling quote selection:', error)
@@ -3913,7 +3914,13 @@ Central Fleet Team`,
                         </div>
                       ) : (
                         <>
-                          <p className="text-sm text-gray-600 mb-2">{quote?.route?.pickup?.address}</p>
+                          <p className="text-sm text-gray-600 mb-2">
+                            {[
+                              quote?.route?.pickup?.address,
+                              quote?.route?.pickup?.city,
+                              quote?.route?.pickup?.state
+                            ].filter(Boolean).join(', ')}
+                          </p>
                           <div className="space-y-1">
                             <div className="flex items-center text-sm text-gray-500">
                               <CalendarIcon className="h-4 w-4 mr-2" />
@@ -3971,7 +3978,13 @@ Central Fleet Team`,
                         </div>
                       ) : (
                         <>
-                          <p className="text-sm text-gray-600 mb-2">{quote?.route?.delivery?.address}</p>
+                          <p className="text-sm text-gray-600 mb-2">
+                            {[
+                              quote?.route?.delivery?.address,
+                              quote?.route?.delivery?.city,
+                              quote?.route?.delivery?.state
+                            ].filter(Boolean).join(', ')}
+                          </p>
                           <div className="space-y-1">
                             <div className="flex items-center text-sm text-gray-500">
                               <CalendarIcon className="h-4 w-4 mr-2" />
@@ -5684,7 +5697,7 @@ Central Fleet Team`,
                       });
                       setCarrierSearchTerm('');
                       setShowManualQuoteModal(false)
-                      
+                      router.refresh()
                       // Refresh received quotes to show the new manual quote
                       if (carrierQuotesHook?.refresh) {
                         await carrierQuotesHook.refresh()

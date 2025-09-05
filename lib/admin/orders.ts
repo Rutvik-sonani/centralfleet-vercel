@@ -695,6 +695,12 @@ function transformOrder(order: any): Order {
     actual_delivery_date: order.actualDeliveryDate?.toISOString(),
     created_at: order.createdAt.toISOString(),
     updated_at: order.updatedAt.toISOString(),
+    // Include margin and pricing fields
+    margin: order.margin,
+    marginPercentage: order.marginPercentage,
+    carrierCost: order.carrierCost,
+    carrierCostPerVehicle: order.carrierCostPerVehicle,
+    customerPrice: order.customerPrice,
     quote: order.quote ? {
       ...order.quote,
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)

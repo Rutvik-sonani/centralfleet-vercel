@@ -23,6 +23,12 @@ export interface Order {
   updated_at: string
   createdAt?: string
   updatedAt?: string
+  // Pricing and margin fields
+  margin?: number
+  marginPercentage?: number
+  carrierCost?: number
+  carrierCostPerVehicle?: number
+  customerPrice?: number
   quote?: {
     id: number
     quoteId: string

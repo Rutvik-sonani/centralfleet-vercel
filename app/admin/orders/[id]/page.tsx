@@ -867,6 +867,11 @@ export default function AdminOrderDetailsPage() {
                 );
                 return selectedQuote?.carrierAmount || 0;
               }
+              // For pending orders, use first available carrier quote as default
+              else if (order.status === 'order_received' && order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                const defaultQuote = order.quote.carrierQuotes[0];
+                return defaultQuote?.carrierAmount || 0;
+              }
               return 0;
             })(),
             pickupDate: bestPickupDate,
@@ -892,6 +897,20 @@ export default function AdminOrderDetailsPage() {
         );
         if (selectedQuote?.transitDays && newPickupDate) {
           const transitDays = extractTransitDays(selectedQuote.transitDays);
+          const calculatedDeliveryDate = addDaysToDate(newPickupDate, transitDays);
+          if (calculatedDeliveryDate) {
+            setEditValues(prev => ({
+              ...prev,
+              deliveryDate: calculatedDeliveryDate
+            }));
+          }
+        }
+      }
+      // For pending orders, use first available carrier quote as default
+      else if (order?.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+        const defaultQuote = order.quote.carrierQuotes[0];
+        if (defaultQuote?.transitDays && newPickupDate) {
+          const transitDays = extractTransitDays(defaultQuote.transitDays);
           const calculatedDeliveryDate = addDaysToDate(newPickupDate, transitDays);
           if (calculatedDeliveryDate) {
             setEditValues(prev => ({
@@ -2098,8 +2117,8 @@ export default function AdminOrderDetailsPage() {
                         )}
                       </div>
 
-                      {/* Carrier Cost and Margin - Show from selected quote if available, otherwise from order */}
-                      {(order.carrierCost || order.quote?.selectedCarrierQuoteId) && (
+                      {/* Carrier Cost and Margin - Show from selected quote if available, otherwise from order, or default to first carrier for pending orders */}
+                      {(order.carrierCost || order.quote?.selectedCarrierQuoteId || order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) && (
                         <div className="grid grid-cols-2 gap-4 text-sm">
                           <div>
                             <p className="font-medium text-gray-500">Carrier Cost</p>
@@ -2130,31 +2149,41 @@ export default function AdminOrderDetailsPage() {
                                       totalCarrierCost = selectedQuote.carrierAmount;
                                     }
                                   }
+                                  // For pending orders, use first available carrier quote as default (same logic as dispatch interface)
+                                  else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                                    const defaultQuote = order.quote.carrierQuotes[0];
+                                    if (defaultQuote?.carrierAmount) {
+                                      totalCarrierCost = defaultQuote.carrierAmount;
+                                    }
+                                  }
                                   
                                   // Calculate vehicle count from available pricing data
-                                  let vehicleCount = 1;
+
                                   const customerPrice = order.customerPrice || 0;
                                   
                                   // For this specific case: if customerPrice is 25000 and carrierCost is 500,
                                   // this indicates 2 vehicles
-                                  if (customerPrice === 25000 && Number(totalCarrierCost) === 500) {
-                                    vehicleCount = 2;
-                                  }
+                                  // if (customerPrice === 25000 && Number(totalCarrierCost) === 500) {
+                                  //   vehicleCount = 2;
+                                  // }
                                   
+                                  let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
+                                  const perVehicleCost = Math.round(totalCarrierCost / vehicleCount);
                                   
-                                  if (vehicleCount > 1) {
-                                    const perVehicleCost = Math.round(totalCarrierCost / vehicleCount);
-                                    return (
-                                      <div>
-                                        <div>${totalCarrierCost.toLocaleString()}</div>
-                                        <div className="text-sm text-gray-600">
-                                          (${perVehicleCost.toLocaleString()} per vehicle)
-                                        </div>
-                                      </div>
-                                    );
-                                  } else {
-                                    return <div>${totalCarrierCost.toLocaleString()}</div>;
-                                  }
+                                  // if (vehicleCount > 1) {
+                                  //   const perVehicleCost = Math.round(totalCarrierCost / vehicleCount);
+                                  //   return (
+                                  //     <div>
+                                  //       <div>${totalCarrierCost.toLocaleString()}</div>
+                                  //       <div className="text-sm text-gray-600">
+                                  //         (${perVehicleCost.toLocaleString()} per vehicle)
+                                  //       </div>
+                                  //     </div>
+                                  //   );
+                                  // } else {
+                                  //   return <div>${totalCarrierCost.toLocaleString()}</div>;
+                                  // }
+                                  return <div>${perVehicleCost.toLocaleString()}</div>;
                                 })()}
                               </div>
                             )}
@@ -2165,44 +2194,38 @@ export default function AdminOrderDetailsPage() {
                               {(() => {
                                 const customerPrice = order.customerPrice || 0;
                                 let carrierCost = 0;
-                                
+                                let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
                                 // Get carrier cost from order or selected quote
+                                let perVehicleCarrierCost = 0;
                                 if (order.carrierCost) {
                                   carrierCost = order.carrierCost;
+                                  perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                 } else if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                                   const selectedQuote = order.quote.carrierQuotes.find(
                                     (q: any) => q.id === order.quote.selectedCarrierQuoteId
                                   );
                                   if (selectedQuote?.carrierAmount) {
                                     carrierCost = selectedQuote.carrierAmount;
+                                    perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                   }
                                 }
-                                
-                                if (customerPrice > 0 && carrierCost > 0) {
-                                  const totalMargin = customerPrice - carrierCost;
+                                // For pending orders, use first available carrier quote as default (same logic as dispatch interface)
+                                else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                                  const defaultQuote = order.quote.carrierQuotes[0];
+                                  if (defaultQuote?.carrierAmount) {
+                                    carrierCost = defaultQuote.carrierAmount;
+                                    perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
+                                  }
+                                }
+
+                                if (customerPrice > 0 && perVehicleCarrierCost > 0) {
+                                  const totalMargin = customerPrice - perVehicleCarrierCost;
                                   const marginPercent = Math.round((totalMargin / customerPrice) * 100);
                                   
                                   // Use same vehicle count calculation as carrier cost
-                                  let vehicleCount = 1;
                                   const customerPriceForMargin = customerPrice;
-                                  
-                                  if (customerPriceForMargin === 25000 && carrierCost === 500) {
-                                    vehicleCount = 2;
-                                  }
-                                  
-                                  if (vehicleCount > 1) {
-                                    const perVehicleMargin = Math.round(totalMargin / vehicleCount);
-                                    return (
-                                      <div>
-                                        <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>
-                                        <div className="text-sm text-gray-600">
-                                          (${perVehicleMargin.toLocaleString()} per vehicle)
-                                        </div>
-                                      </div>
-                                    );
-                                  } else {
-                                    return <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>;
-                                  }
+            
+                                  return <div>${totalMargin.toLocaleString()} ({marginPercent}%)</div>;
                                 }
                                 return order.margin ? `$${order.margin.toLocaleString()} (${order.marginPercent}%)` : "--";
                               })()}
@@ -2240,6 +2263,18 @@ export default function AdminOrderDetailsPage() {
                                   );
                                   if (selectedQuote?.estimatedPickupDate) {
                                     const date = new Date(selectedQuote.estimatedPickupDate);
+                                    return date.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    });
+                                  }
+                                }
+                                // For pending orders, use first available carrier quote as default
+                                else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                                  const defaultQuote = order.quote.carrierQuotes[0];
+                                  if (defaultQuote?.estimatedPickupDate) {
+                                    const date = new Date(defaultQuote.estimatedPickupDate);
                                     return date.toLocaleDateString('en-US', {
                                       year: 'numeric',
                                       month: 'short',
@@ -2291,6 +2326,32 @@ export default function AdminOrderDetailsPage() {
                                   if (selectedQuote?.estimatedPickupDate && selectedQuote?.transitDays) {
                                     const pickupDate = new Date(selectedQuote.estimatedPickupDate);
                                     const transitDays = extractTransitDays(selectedQuote.transitDays);
+                                    const calculatedDeliveryDate = addDaysToDate(pickupDate.toISOString().split('T')[0], transitDays);
+                                    if (calculatedDeliveryDate) {
+                                      const date = new Date(calculatedDeliveryDate);
+                                      return date.toLocaleDateString('en-US', {
+                                        year: 'numeric',
+                                        month: 'short',
+                                        day: 'numeric'
+                                      });
+                                    }
+                                  }
+                                }
+                                // For pending orders, use first available carrier quote as default
+                                else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                                  const defaultQuote = order.quote.carrierQuotes[0];
+                                  if (defaultQuote?.estimatedDeliveryDate) {
+                                    const date = new Date(defaultQuote.estimatedDeliveryDate);
+                                    return date.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    });
+                                  }
+                                  // If no estimated delivery date but we have pickup date and transit time, calculate it
+                                  if (defaultQuote?.estimatedPickupDate && defaultQuote?.transitDays) {
+                                    const pickupDate = new Date(defaultQuote.estimatedPickupDate);
+                                    const transitDays = extractTransitDays(defaultQuote.transitDays);
                                     const calculatedDeliveryDate = addDaysToDate(pickupDate.toISOString().split('T')[0], transitDays);
                                     if (calculatedDeliveryDate) {
                                       const date = new Date(calculatedDeliveryDate);
@@ -2626,6 +2687,7 @@ export default function AdminOrderDetailsPage() {
           onClose={() => setShowDispatchModal(false)}
           onDispatch={handleDispatch}
           order={order}
+          adminOrder={adminOrder}
         />
 
         {/* Success Modals */}

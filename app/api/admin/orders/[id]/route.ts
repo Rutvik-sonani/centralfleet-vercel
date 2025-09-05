@@ -177,20 +177,28 @@ export async function PATCH(
         // Get current order to calculate margin
         const currentOrder = await prisma.order.findUnique({
           where: { id: orderId },
-          select: { customerPrice: true }
+          include: { 
+            quote: {
+              include: {
+                vehicles: true
+              }
+            }
+          }
         })
         
-        if (currentOrder && currentOrder.customerPrice) {
-          const customerPrice = currentOrder.customerPrice
-          const margin = customerPrice - carrierCost
+        if (currentOrder && currentOrder.customerPrice && currentOrder.quote?.vehicles) {
+          const customerPrice = Number(currentOrder.customerPrice)
+          const vehicleCount = currentOrder.quote.vehicles.length
+          const carrierCostPerVehicle = carrierCost / vehicleCount
+          const margin = customerPrice - carrierCostPerVehicle
           const marginPercentage = (margin / customerPrice) * 100
-          
+
           // Update order fields directly
           await prisma.order.update({
             where: { id: orderId },
             data: {
               carrierCost: carrierCost,
-              carrierCostPerVehicle: carrierCost, // For individual orders, this is the same as carrierCost
+              carrierCostPerVehicle: carrierCostPerVehicle, // For individual orders, this is the same as carrierCost
               margin: margin,
               marginPercentage: marginPercentage
             }
@@ -303,6 +311,13 @@ export async function PATCH(
         }
       })
 
+      if (!currentOrder) {
+        return NextResponse.json(
+          { error: 'Order not found' },
+          { status: 404 }
+        )
+      }
+
       // Update order with new data
       await prisma.order.update({
         where: { id: orderId },
@@ -322,19 +337,19 @@ export async function PATCH(
       // Create automatic internal note for order summary updates
       const changes = []
       
-      if (orderData.customerPrice && currentOrder.customerPrice !== parseFloat(orderData.customerPrice)) {
+      if (orderData.customerPrice && Number(currentOrder.customerPrice) !== parseFloat(orderData.customerPrice)) {
         changes.push(`Customer Price: $${currentOrder.customerPrice || 'N/A'} → $${orderData.customerPrice}`)
       }
       
-      if (orderData.carrierCost && currentOrder.carrierCost !== parseFloat(orderData.carrierCost)) {
+      if (orderData.carrierCost && Number(currentOrder.carrierCost) !== parseFloat(orderData.carrierCost)) {
         changes.push(`Carrier Cost: $${currentOrder.carrierCost || 'N/A'} → $${orderData.carrierCost}`)
       }
       
-      if (orderData.margin && currentOrder.margin !== parseFloat(orderData.margin)) {
+      if (orderData.margin && Number(currentOrder.margin) !== parseFloat(orderData.margin)) {
         changes.push(`Margin: $${currentOrder.margin || 'N/A'} → $${orderData.margin}`)
       }
       
-      if (orderData.marginPercent && currentOrder.marginPercentage !== parseFloat(orderData.marginPercent)) {
+      if (orderData.marginPercent && Number(currentOrder.marginPercentage) !== parseFloat(orderData.marginPercent)) {
         changes.push(`Margin %: ${currentOrder.marginPercentage || 'N/A'}% → ${orderData.marginPercent}%`)
       }
       
@@ -390,12 +405,14 @@ export async function PATCH(
     })
   } catch (error) {
     console.error('Admin update order error:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    const errorStack = error instanceof Error ? error.stack : undefined
     console.error('Error details:', {
-      message: error.message,
-      stack: error.stack
+      message: errorMessage,
+      stack: errorStack
     })
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: 'Internal server error', details: errorMessage },
       { status: 500 }
     )
   }

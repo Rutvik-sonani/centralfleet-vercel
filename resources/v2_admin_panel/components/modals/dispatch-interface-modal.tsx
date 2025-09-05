@@ -66,6 +66,7 @@ interface DispatchInterfaceModalProps {
   isOpen: boolean
   onClose: () => void
   order: any
+  adminOrder: any
   onDispatch: (dispatchData: any) => void
 }
 
@@ -228,7 +229,7 @@ function addDaysToDate(dateString: string, days: number): string {
   }
 }
 
-export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispatch }: DispatchInterfaceModalProps) {
+export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispatch, adminOrder }: DispatchInterfaceModalProps) {
   const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("") 
   const [dispatchInstructions, setDispatchInstructions] = useState("")
   const [dispatchPickupDate, setDispatchPickupDate] = useState("")
@@ -542,6 +543,11 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                       {(() => {
                         // Calculate per-vehicle pricing for individual orders from multi-vehicle quotes
                         let perVehiclePrice = carrier.quote.price;
+
+                        let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
+                        if (vehicleCount > 1) {
+                          perVehiclePrice = Math.round(carrier.quote.price / vehicleCount);
+                        }
                         
                         // If customer price is higher, this likely indicates a multi-vehicle quote
                         // where carrier cost needs to be divided by vehicle count
@@ -558,6 +564,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                           }
                         }
                         
+
                         return (
                           <p className="text-lg font-bold text-gray-900">
                             ${perVehiclePrice.toLocaleString()}
@@ -581,6 +588,10 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                         {(() => {
                           // Apply same multi-vehicle detection logic as pricing display
                           let perVehicleCarrierPrice = carrier.quote.price;
+                          let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
+                          if (vehicleCount > 1) {
+                            perVehicleCarrierPrice = Math.round(carrier.quote.price / vehicleCount);
+                          }
                           const perVehicleCustomerPrice = order.customerPrice;
                           
                           // Detect and adjust for multi-vehicle scenario
