@@ -4391,7 +4391,7 @@ Central Fleet Team`,
                 </Card>
 
                 {/* Quick Actions */}
-                <Card>
+                {/* <Card>
                   <CardHeader>
                     <CardTitle className="text-lg">Quick Actions</CardTitle>
                   </CardHeader>
@@ -4410,7 +4410,7 @@ Central Fleet Team`,
                       Share Quote
                     </Button>
                   </CardContent>
-                </Card>
+                </Card> */}
               </div>
             </div>
           </TabsContent>
