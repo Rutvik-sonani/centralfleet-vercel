@@ -461,16 +461,70 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
     assignedVA: 'Admin User',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    carrier: adminOrder.carrierId ? {
-      id: adminOrder.carrierId,
-      name: adminOrder.Carrier?.name,
-      rating: 'Coming Soon',
-      onTimeRate: adminOrder.Carrier?.onTimeRate || 'Coming Soon',
-      dotNumber: adminOrder.Carrier?.dotNumber || 'Not available',
-      contactPhone: adminOrder.Carrier?.contactPhone || 'Not available',
-      contactEmail: adminOrder.Carrier?.contactEmail || 'Not available',
-      contactPerson: adminOrder.Carrier?.contactName || 'Unknown',
-    } : undefined,
+    carrier: (() => {
+      // Enhanced carrier selection logic:
+      // 1. First priority: Use carrier from order if already assigned
+      if (adminOrder.carrierId && adminOrder.Carrier) {
+        return {
+          id: adminOrder.carrierId,
+          name: adminOrder.Carrier.name || 'Unknown Carrier',
+          rating: 'Coming Soon', // Default rating as number
+          onTimeRate: adminOrder.Carrier.onTimeRate || 95,
+          dotNumber: adminOrder.Carrier.dotNumber || 'Not available',
+          contactPhone: adminOrder.Carrier.contactPhone || 'Not available',
+          contactEmail: adminOrder.Carrier.contactEmail || 'Not available',
+          contactPerson: adminOrder.Carrier.contactName || 'Unknown',
+        };
+      }
+      
+      // 2. Second priority: Use selected carrier from quote
+      if (adminOrder.quote?.selectedCarrierQuoteId && adminOrder.quote?.carrierQuotes) {
+        const selectedCarrierQuote = adminOrder.quote.carrierQuotes.find(
+          (cq: any) => cq.carrierQuoteId === adminOrder.quote.selectedCarrierQuoteId || 
+                       cq.id === adminOrder.quote.selectedCarrierQuoteId
+        );
+        if (selectedCarrierQuote?.carrier) {
+          const primaryContact = selectedCarrierQuote.carrier.contacts?.find((c: any) => c.isPrimary) || 
+                                 selectedCarrierQuote.carrier.contacts?.[0] || {};
+          return {
+            id: selectedCarrierQuote.carrier.id || selectedCarrierQuote.carrierId,
+            name: selectedCarrierQuote.carrier.name || 'Unknown Carrier',
+            rating: selectedCarrierQuote.carrier.rating || 4.5,
+            onTimeRate: selectedCarrierQuote.carrier.onTimeRate || 95,
+            dotNumber: selectedCarrierQuote.carrier.dotNumber || 'Not available',
+            contactPhone: primaryContact.phone || 'Not available',
+            contactEmail: primaryContact.email || 'Not available',
+            contactPerson: primaryContact.name || 'Unknown',
+          };
+        }
+      }
+      
+      // 3. Third priority: Use cheapest available carrier from quote
+      if (adminOrder.quote?.carrierQuotes && adminOrder.quote.carrierQuotes.length > 0) {
+        const cheapestCarrierQuote = adminOrder.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+          const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+          const currentPrice = Number(current.carrierAmount) || 0;
+          return currentPrice < cheapestPrice ? current : cheapest;
+        });
+        
+        if (cheapestCarrierQuote?.carrier) {
+          const primaryContact = cheapestCarrierQuote.carrier.contacts?.find((c: any) => c.isPrimary) || 
+                                 cheapestCarrierQuote.carrier.contacts?.[0] || {};
+          return {
+            id: cheapestCarrierQuote.carrier.id || cheapestCarrierQuote.carrierId,
+            name: cheapestCarrierQuote.carrier.name || 'Unknown Carrier',
+            rating: cheapestCarrierQuote.carrier.rating || 4.5,
+            onTimeRate: cheapestCarrierQuote.carrier.onTimeRate || 95,
+            dotNumber: cheapestCarrierQuote.carrier.dotNumber || 'Not available',
+            contactPhone: primaryContact.phone || 'Not available',
+            contactEmail: primaryContact.email || 'Not available',
+            contactPerson: primaryContact.name || 'Unknown',
+          };
+        }
+      }
+      
+      return undefined;
+    })(),
     timeline: createTimeline(
       adminOrder.status, 
       adminOrder.pickup_date, 
@@ -638,8 +692,12 @@ export default function AdminOrderDetailsPage() {
     }
   };
   const router = useRouter()
-  const orderId = params.id as string
+  const orderId = params?.id as string
   const { toast } = useToast()
+  
+  if (!orderId) {
+    return <div>Loading...</div>
+  }
   
   const [adminOrder, setAdminOrder] = useState<AdminOrder | null>(null)
   const [order, setOrder] = useState<EnhancedOrder | null>(null)
@@ -833,10 +891,11 @@ export default function AdminOrderDetailsPage() {
           let bestPickupDate = order.pickupDate || "";
           let bestDeliveryDate = order.deliveryDate || "";
           
-          // If we have a selected carrier quote, get dates from there
+          // Enhanced carrier selection for dates
           if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
             const selectedQuote = order.quote.carrierQuotes.find(
-              (q: any) => q.id === order.quote.selectedCarrierQuoteId
+              (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                         q.id === order.quote.selectedCarrierQuoteId
             );
             if (selectedQuote) {
               // Get pickup date from quote if available
@@ -860,17 +919,23 @@ export default function AdminOrderDetailsPage() {
           setEditValues({
             customerPrice: order.customerPrice || 0,
             carrierCost: order.carrierCost || (() => {
-              // Get carrier cost from selected quote if order doesn't have it
+              // Enhanced carrier cost logic:
+              // 1. First priority: Get from selected carrier quote
               if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                 const selectedQuote = order.quote.carrierQuotes.find(
-                  (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                  (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                             q.id === order.quote.selectedCarrierQuoteId
                 );
                 return selectedQuote?.carrierAmount || 0;
               }
-              // For pending orders, use first available carrier quote as default
-              else if (order.status === 'order_received' && order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                const defaultQuote = order.quote.carrierQuotes[0];
-                return defaultQuote?.carrierAmount || 0;
+              // 2. Second priority: Use cheapest available carrier
+              else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                  const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                  const currentPrice = Number(current.carrierAmount) || 0;
+                  return currentPrice < cheapestPrice ? current : cheapest;
+                });
+                return cheapestQuote?.carrierAmount || 0;
               }
               return 0;
             })(),
@@ -893,7 +958,8 @@ export default function AdminOrderDetailsPage() {
       // Auto-calculate delivery date if we have transit time from selected carrier
       if (order?.quote?.selectedCarrierQuoteId && order?.quote?.carrierQuotes) {
         const selectedQuote = order.quote.carrierQuotes.find(
-          (q: any) => q.id === order.quote.selectedCarrierQuoteId
+          (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                     q.id === order.quote.selectedCarrierQuoteId
         );
         if (selectedQuote?.transitDays && newPickupDate) {
           const transitDays = extractTransitDays(selectedQuote.transitDays);
@@ -1614,8 +1680,8 @@ export default function AdminOrderDetailsPage() {
                                 {step.time && ` at ${step.time}`}
                               </p>
                             )}
-                            {step.step === "Dispatched" && adminOrder?.dispatchInstructions && (
-                              <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatchInstructions}</p>
+                            {step.step === "Dispatched" && adminOrder?.dispatch_instructions && (
+                              <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatch_instructions}</p>
                             )}
                             {step.notes && <p className="text-xs text-gray-600 mt-1">{step.notes}</p>}
                           </div>
@@ -2143,17 +2209,22 @@ export default function AdminOrderDetailsPage() {
                                   // Otherwise, get from selected carrier quote
                                   else if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                                     const selectedQuote = order.quote.carrierQuotes.find(
-                                      (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                      (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                                                 q.id === order.quote.selectedCarrierQuoteId
                                     );
                                     if (selectedQuote?.carrierAmount) {
                                       totalCarrierCost = selectedQuote.carrierAmount;
                                     }
                                   }
-                                  // For pending orders, use first available carrier quote as default (same logic as dispatch interface)
+                                  // Use cheapest carrier as fallback
                                   else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                                    const defaultQuote = order.quote.carrierQuotes[0];
-                                    if (defaultQuote?.carrierAmount) {
-                                      totalCarrierCost = defaultQuote.carrierAmount;
+                                    const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                                      const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                                      const currentPrice = Number(current.carrierAmount) || 0;
+                                      return currentPrice < cheapestPrice ? current : cheapest;
+                                    });
+                                    if (cheapestQuote?.carrierAmount) {
+                                      totalCarrierCost = cheapestQuote.carrierAmount;
                                     }
                                   }
                                   
@@ -2202,18 +2273,23 @@ export default function AdminOrderDetailsPage() {
                                   perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                 } else if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                                   const selectedQuote = order.quote.carrierQuotes.find(
-                                    (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                    (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                                               q.id === order.quote.selectedCarrierQuoteId
                                   );
                                   if (selectedQuote?.carrierAmount) {
                                     carrierCost = selectedQuote.carrierAmount;
                                     perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                   }
                                 }
-                                // For pending orders, use first available carrier quote as default (same logic as dispatch interface)
+                                // Use cheapest carrier as fallback
                                 else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                                  const defaultQuote = order.quote.carrierQuotes[0];
-                                  if (defaultQuote?.carrierAmount) {
-                                    carrierCost = defaultQuote.carrierAmount;
+                                  const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                                    const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                                    const currentPrice = Number(current.carrierAmount) || 0;
+                                    return currentPrice < cheapestPrice ? current : cheapest;
+                                  });
+                                  if (cheapestQuote?.carrierAmount) {
+                                    carrierCost = cheapestQuote.carrierAmount;
                                     perVehicleCarrierCost = Math.round(carrierCost / vehicleCount);
                                   }
                                 }
@@ -2259,7 +2335,8 @@ export default function AdminOrderDetailsPage() {
                                 // Get from selected carrier quote if available
                                 if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                                   const selectedQuote = order.quote.carrierQuotes.find(
-                                    (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                    (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                                               q.id === order.quote.selectedCarrierQuoteId
                                   );
                                   if (selectedQuote?.estimatedPickupDate) {
                                     const date = new Date(selectedQuote.estimatedPickupDate);
@@ -2270,11 +2347,15 @@ export default function AdminOrderDetailsPage() {
                                     });
                                   }
                                 }
-                                // For pending orders, use first available carrier quote as default
+                                // Use cheapest carrier as fallback
                                 else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                                  const defaultQuote = order.quote.carrierQuotes[0];
-                                  if (defaultQuote?.estimatedPickupDate) {
-                                    const date = new Date(defaultQuote.estimatedPickupDate);
+                                  const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                                    const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                                    const currentPrice = Number(current.carrierAmount) || 0;
+                                    return currentPrice < cheapestPrice ? current : cheapest;
+                                  });
+                                  if (cheapestQuote?.estimatedPickupDate) {
+                                    const date = new Date(cheapestQuote.estimatedPickupDate);
                                     return date.toLocaleDateString('en-US', {
                                       year: 'numeric',
                                       month: 'short',
@@ -2312,7 +2393,8 @@ export default function AdminOrderDetailsPage() {
                                 // Get from selected carrier quote if available
                                 if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
                                   const selectedQuote = order.quote.carrierQuotes.find(
-                                    (q: any) => q.id === order.quote.selectedCarrierQuoteId
+                                    (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                                               q.id === order.quote.selectedCarrierQuoteId
                                   );
                                   if (selectedQuote?.estimatedDeliveryDate) {
                                     const date = new Date(selectedQuote.estimatedDeliveryDate);
@@ -2337,11 +2419,15 @@ export default function AdminOrderDetailsPage() {
                                     }
                                   }
                                 }
-                                // For pending orders, use first available carrier quote as default
+                                // Use cheapest carrier as fallback
                                 else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                                  const defaultQuote = order.quote.carrierQuotes[0];
-                                  if (defaultQuote?.estimatedDeliveryDate) {
-                                    const date = new Date(defaultQuote.estimatedDeliveryDate);
+                                  const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                                    const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                                    const currentPrice = Number(current.carrierAmount) || 0;
+                                    return currentPrice < cheapestPrice ? current : cheapest;
+                                  });
+                                  if (cheapestQuote?.estimatedDeliveryDate) {
+                                    const date = new Date(cheapestQuote.estimatedDeliveryDate);
                                     return date.toLocaleDateString('en-US', {
                                       year: 'numeric',
                                       month: 'short',
@@ -2349,9 +2435,9 @@ export default function AdminOrderDetailsPage() {
                                     });
                                   }
                                   // If no estimated delivery date but we have pickup date and transit time, calculate it
-                                  if (defaultQuote?.estimatedPickupDate && defaultQuote?.transitDays) {
-                                    const pickupDate = new Date(defaultQuote.estimatedPickupDate);
-                                    const transitDays = extractTransitDays(defaultQuote.transitDays);
+                                  if (cheapestQuote?.estimatedPickupDate && cheapestQuote?.transitDays) {
+                                    const pickupDate = new Date(cheapestQuote.estimatedPickupDate);
+                                    const transitDays = extractTransitDays(cheapestQuote.transitDays);
                                     const calculatedDeliveryDate = addDaysToDate(pickupDate.toISOString().split('T')[0], transitDays);
                                     if (calculatedDeliveryDate) {
                                       const date = new Date(calculatedDeliveryDate);
@@ -2675,7 +2761,7 @@ export default function AdminOrderDetailsPage() {
               showUploadButton={true}
               onUpload={() => {
                 // Refresh order data if needed
-                fetchOrder()
+                loadOrder()
               }}
             />
           </TabsContent>

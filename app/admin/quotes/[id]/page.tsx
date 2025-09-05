@@ -3273,16 +3273,16 @@ Central Fleet Team`,
               {isClient && quote?.pricing?.validUntil && (() => {
                 const expirationStatus = getQuoteExpirationStatus(quote.pricing.validUntil, quote.status)
                 return expirationStatus?.isExpired ? (
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => router.push(`/admin/quote-request/regenerate/${quoteId}`)}
-                    className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => router.push(`/admin/quote-request/regenerate/${quoteId}`)}
+                className="bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
                     title="Create a new quote based on this expired quote"
-                  >
-                    <RefreshCw className="h-4 w-4 mr-1" />
-                    Regenerate Quote
-                  </Button>
+              >
+                <RefreshCw className="h-4 w-4 mr-1" />
+                Regenerate Quote
+              </Button>
                 ) : null
               })()}
               <Link

@@ -358,11 +358,25 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         if (transformedCarriers.length > 0) {
           setAvailableCarriers(transformedCarriers);
           
-          // Pre-select the carrier that matches selectedCarrierQuoteId if available
+          // Enhanced carrier selection logic:
+          // 1. First priority: Use selected carrier from quote if available
+          // 2. Second priority: Use cheapest available carrier
           const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId;
-          const selectedCarrier = selectedCarrierQuoteId 
+          let selectedCarrier = selectedCarrierQuoteId 
             ? transformedCarriers.find((carrier: CarrierQuote) => carrier.id === selectedCarrierQuoteId)
-            : transformedCarriers[0]; // Default to first carrier
+            : null;
+          
+          // If no selected carrier found, choose the cheapest one
+          if (!selectedCarrier && transformedCarriers.length > 0) {
+            selectedCarrier = transformedCarriers.reduce((cheapest: CarrierQuote, current: CarrierQuote) => {
+              return current.quote.price < cheapest.quote.price ? current : cheapest;
+            });
+          }
+          
+          // Fallback to first carrier if still no selection
+          if (!selectedCarrier) {
+            selectedCarrier = transformedCarriers[0];
+          }
           
           if (selectedCarrier) {
             setSelectedDispatchCarrier(selectedCarrier.id);
