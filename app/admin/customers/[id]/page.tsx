@@ -56,6 +56,7 @@ interface Contact {
   phone: string
   email: string
   isPrimary?: boolean
+  hasPortalAccess?: boolean
 }
 
 interface SavedAddress {
@@ -410,6 +411,85 @@ export default function CustomerDetailPage() {
     }
     setEditingContact(null)
     setContactForm({} as Contact)
+  }
+
+  // User management functions
+  const handleResetPassword = async (contact: Contact) => {
+    try {
+      const response = await fetch(`/api/admin/users/${contact.id}/reset-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        alert(`✅ ${data.message}`)
+      } else {
+        alert(`❌ Error: ${data.error}`)
+      }
+    } catch (error) {
+      console.error('Error resetting password:', error)
+      alert('Failed to reset password. Please try again.')
+    }
+  }
+
+  const handleRevokeAccess = async (contact: Contact) => {
+    if (!confirm(`Remove portal access for ${contact.name}? This cannot be undone.`)) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/users/${contact.id}/revoke-access`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        alert(`✅ ${data.message}`)
+        // Refresh the customer data to reflect the change
+        window.location.reload()
+      } else {
+        alert(`❌ Error: ${data.error}`)
+      }
+    } catch (error) {
+      console.error('Error revoking access:', error)
+      alert('Failed to revoke access. Please try again.')
+    }
+  }
+
+  const handleGiveAccess = async (contact: Contact) => {
+    if (!confirm(`Grant portal access to ${contact.name}?`)) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/users/${contact.id}/give-access`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        alert(`✅ ${data.message}`)
+        // Refresh the customer data to reflect the change
+        window.location.reload()
+      } else {
+        alert(`❌ Error: ${data.error}`)
+      }
+    } catch (error) {
+      console.error('Error giving access:', error)
+      alert('Failed to give access. Please try again.')
+    }
   }
 
   useEffect(() => {
@@ -835,14 +915,14 @@ export default function CustomerDetailPage() {
                                     {contact.role}
                                   </Badge>
                                   <Badge
-                                    variant={contact.id === "1" || contact.id === "2" ? "secondary" : "outline"}
+                                    variant={contact.hasPortalAccess ? "secondary" : "outline"}
                                     className={`text-xs px-2 py-0.5 ${
-                                      contact.id === "1" || contact.id === "2"
+                                      contact.hasPortalAccess
                                         ? "bg-green-100 text-green-800"
                                         : "bg-gray-100 text-gray-600"
                                     }`}
                                   >
-                                    {contact.id === "1" || contact.id === "2" ? (
+                                    {contact.hasPortalAccess ? (
                                       <>
                                         <CheckCircle className="h-3 w-3 mr-1" />
                                         Portal User
@@ -874,12 +954,12 @@ export default function CustomerDetailPage() {
                               <MessageSquare className="h-4 w-4 mr-1" />
                               Message
                             </Button>
-                            {contact.id === "1" || contact.id === "2" ? (
+                            {contact.hasPortalAccess ? (
                               <>
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => alert(`Password reset sent to ${contact.name}`)}
+                                  onClick={() => handleResetPassword(contact)}
                                 >
                                   <Key className="h-4 w-4 mr-1" />
                                   Reset Password
@@ -887,11 +967,7 @@ export default function CustomerDetailPage() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => {
-                                    if (confirm(`Remove portal access for ${contact.name}? This cannot be undone.`)) {
-                                      alert(`Portal access revoked for ${contact.name}`)
-                                    }
-                                  }}
+                                  onClick={() => handleRevokeAccess(contact)}
                                   className="text-red-600 hover:text-red-700"
                                 >
                                   <Ban className="h-4 w-4 mr-1" />
@@ -902,16 +978,11 @@ export default function CustomerDetailPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => {
-                                  if (
-                                    confirm(`Send portal access invitation to ${contact.name} at ${contact.email}?`)
-                                  ) {
-                                    alert(`Portal invitation sent to ${contact.name}`)
-                                  }
-                                }}
+                                onClick={() => handleGiveAccess(contact)}
+                                className="text-green-600 hover:text-green-700"
                               >
-                                <Mail className="h-4 w-4 mr-1" />
-                                Send Login
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                                Give Access
                               </Button>
                             )}
                           </div>

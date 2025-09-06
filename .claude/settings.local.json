@@ -44,7 +44,8 @@
       "Bash(psql:*)",
       "Bash(grep:*)",
       "Bash(curl:*)",
-      "Bash(npx playwright test:*)"
+      "Bash(npx playwright test:*)",
+      "mcp__playwright__browser_fill_form"
     ],
     "deny": []
   }

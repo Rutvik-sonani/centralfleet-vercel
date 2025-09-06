@@ -489,7 +489,7 @@ export async function getDetailedCustomer(customerId: number) {
         role: 'CUSTOMER'
       },
       include: {
-        customerContacts: true,
+        organizationUsers: true,
         customerActivities: {
           orderBy: { createdAt: 'desc' },
           take: 10
@@ -556,14 +556,14 @@ export async function getDetailedCustomer(customerId: number) {
           'Never',
         userCount: user.portalUserCount
       },
-      contacts: user.customerContacts.map(contact => ({
-        id: contact.id,
-        name: contact.name,
-        role: contact.role,
-        phone: contact.phone || '',
-        email: contact.email,
-        isPrimary: contact.isPrimary,
-        hasPortalAccess: contact.hasPortalAccess
+      contacts: user.organizationUsers.map(orgUser => ({
+        id: orgUser.id.toString(),
+        name: `${orgUser.firstName} ${orgUser.lastName}`,
+        role: orgUser.organizationRole,
+        phone: orgUser.phone || '',
+        email: orgUser.email,
+        isPrimary: false,
+        hasPortalAccess: orgUser.portalStatus === 'ACTIVE'
       })),
       savedAddresses: user.addresses.map(address => ({
         id: address.id,
@@ -694,34 +694,58 @@ export async function getCustomerContacts(customerId: number): Promise<CustomerC
   }
 }
 
-// Add customer contact
+// Add customer contact (creates organization user)
 export async function addCustomerContact(customerId: number, contactData: any): Promise<CustomerContact | null> {
   try {
-    // Create new contact in database
-    const newContact = await prisma.customerContact.create({
+    // Get the parent organization to copy company name
+    const parentOrg = await prisma.user.findUnique({
+      where: { id: customerId },
+      select: { company: true }
+    })
+
+    if (!parentOrg) {
+      throw new Error('Parent organization not found')
+    }
+
+    // Split name into firstName and lastName
+    const nameParts = contactData.name.trim().split(' ')
+    const firstName = nameParts[0] || ''
+    const lastName = nameParts.slice(1).join(' ') || ''
+
+    // Map role to organizationRole (admin or member only)
+    let organizationRole: 'ADMIN' | 'MEMBER' = 'MEMBER'
+    if (contactData.role && contactData.role.toLowerCase().includes('admin')) {
+      organizationRole = 'ADMIN'
+    }
+
+    // Create new organization user
+    const newUser = await prisma.user.create({
       data: {
-        userId: customerId,
-        name: contactData.name,
-        role: contactData.role || 'Contact',
-        phone: contactData.phone || '',
         email: contactData.email,
-        isPrimary: false, // New contacts are never primary by default
-        hasPortalAccess: false
+        firstName: firstName,
+        lastName: lastName,
+        company: parentOrg.company,
+        role: 'CUSTOMER',
+        parentUserId: customerId,
+        organizationRole: organizationRole,
+        phone: contactData.phone || '',
+        passwordHash: 'temp_password_hash', // In real app, generate proper hash
       }
     })
 
+    // Return in expected CustomerContact format
     return {
-      id: newContact.id,
-      name: newContact.name,
-      role: newContact.role,
-      phone: newContact.phone || '',
-      email: newContact.email,
-      isPrimary: newContact.isPrimary,
+      id: newUser.id.toString(),
+      name: `${newUser.firstName} ${newUser.lastName}`,
+      role: newUser.organizationRole,
+      phone: newUser.phone || '',
+      email: newUser.email,
+      isPrimary: false,
       customerId: customerId,
-      created_at: newContact.createdAt.toISOString()
+      created_at: newUser.createdAt.toISOString()
     }
   } catch (error) {
-    console.error('Error adding customer contact:', error)
+    console.error('Error adding organization user:', error)
     return null
   }
 }
