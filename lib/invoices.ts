@@ -1,6 +1,7 @@
 import { prisma } from './prisma'
 import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem } from '@prisma/client'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { getOrganizationUserIds } from './organization'
 
 // Tax rate lookup function based on user billing address
 export async function getTaxRates(billingAddress: any): Promise<{gstRate: number, qstRate: number, zohoTaxId?: string}> {
@@ -329,8 +330,11 @@ export async function getInvoicesByUserId(
   }
 ): Promise<{ invoices: Invoice[]; total: number }> {
   try {
+    // Get all user IDs in the organization
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     const whereClause: Prisma.InvoiceWhereInput = {
-      userId
+      userId: { in: organizationUserIds }
     }
     
     if (status && status !== 'all') {
@@ -563,6 +567,9 @@ export async function updateInvoiceStatus(
 
 export async function getInvoiceSummary(userId: number) {
   try {
+    // Get all user IDs in the organization
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     const [
       totalInvoices,
       unpaidInvoices,
@@ -573,29 +580,29 @@ export async function getInvoiceSummary(userId: number) {
       unpaidAmountResult
     ] = await Promise.all([
       prisma.invoice.count({
-        where: { userId }
+        where: { userId: { in: organizationUserIds } }
       }),
       prisma.invoice.count({
-        where: { userId, status: 'UNPAID' }
+        where: { userId: { in: organizationUserIds }, status: 'UNPAID' }
       }),
       prisma.invoice.count({
-        where: { userId, status: 'PAID' }
+        where: { userId: { in: organizationUserIds }, status: 'PAID' }
       }),
       prisma.invoice.count({
-        where: { userId, status: 'OVERDUE' }
+        where: { userId: { in: organizationUserIds }, status: 'OVERDUE' }
       }),
       prisma.invoice.count({
-        where: { userId, status: 'PROCESSING' }
+        where: { userId: { in: organizationUserIds }, status: 'PROCESSING' }
       }),
       prisma.invoice.aggregate({
-        where: { userId },
+        where: { userId: { in: organizationUserIds } },
         _sum: {
           totalAmount: true
         }
       }),
       prisma.invoice.aggregate({
         where: { 
-          userId,
+          userId: { in: organizationUserIds },
           status: {
             in: ['UNPAID', 'OVERDUE']
           }
@@ -1019,3 +1026,5 @@ function transformInvoiceLineItem(lineItem: any): InvoiceLineItem {
     created_at: lineItem.createdAt.toISOString()
   }
 }
+
+

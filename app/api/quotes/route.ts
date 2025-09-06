@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createQuote, getQuotesByUserId, getQuoteSummary } from '@/lib/quotes'
+import { createQuote, getQuotesByOrganization, getQuoteSummary } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
@@ -152,7 +152,7 @@ export async function GET(request: NextRequest) {
     const limitNum = limit ? parseInt(limit) : undefined
     const offsetNum = offset ? parseInt(offset) : undefined
     
-    const result = await getQuotesByUserId(userIdNum, status || undefined, {
+    const result = await getQuotesByOrganization(userIdNum, status || undefined, {
       limit: limitNum,
       offset: offsetNum,
       search: search || undefined

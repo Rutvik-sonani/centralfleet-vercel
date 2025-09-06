@@ -1,12 +1,33 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { getAuth } from '@/lib/auth'
+import { getOrganizationUserIds } from '@/lib/organization'
 
 export async function GET(req: NextRequest) {
   try {
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    const userIdNum = parseInt(user.id)
+    if (isNaN(userIdNum)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 401 }
+      )
+    }
+
     const { searchParams } = req.nextUrl
     const dateRange = searchParams.get("dateRange") || "1year"
-    const userId = searchParams.get("userId") // For testing, we'll use userId from query params
+
+    // Get organization user IDs for data access
+    const organizationUserIds = await getOrganizationUserIds(userIdNum)
 
     const now = new Date()
     let startDate: Date
@@ -31,7 +52,7 @@ export async function GET(req: NextRequest) {
     const quotes = await prisma.quote.findMany({
       where: {
         createdAt: { gte: startDate },
-        ...(userId && { userId: parseInt(userId) })
+        userId: { in: organizationUserIds }
       },
       include: {
         vehicles: true,
@@ -43,7 +64,7 @@ export async function GET(req: NextRequest) {
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: startDate },
-        ...(userId && { userId: parseInt(userId) })
+        userId: { in: organizationUserIds }
       },
       include: {
         quote: {
@@ -59,7 +80,7 @@ export async function GET(req: NextRequest) {
     const invoices = await prisma.invoice.findMany({
       where: {
         createdAt: { gte: startDate },
-        ...(userId && { userId: parseInt(userId) })
+        userId: { in: organizationUserIds }
       },
       include: {
         order: {

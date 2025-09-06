@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getQuoteSummary } from '@/lib/quotes'
+import { getQuoteSummaryByOrganization } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
       )
     }
     
-    const summaryData = await getQuoteSummary(userId)
+    const summaryData = await getQuoteSummaryByOrganization(userId)
     return NextResponse.json({
       success: true,
       summary: summaryData
