@@ -267,6 +267,24 @@ export class EmailQueueService {
           }
           emailResult = await emailTemplateService.sendQuoteConfirmationToCustomer(reminderData)
           break
+        case 'contact_added':
+          // Transform notification data for contact added
+          const contactData = {
+            templateId: 'contact_added',
+            to: emailLog.recipientEmail,
+            variables: {
+              ADMIN_NAME: templateData.adminName || 'Admin',
+              CUSTOMER_NAME: templateData.customerName || 'Customer',
+              CUSTOMER_ID: templateData.customerId || 'N/A',
+              CONTACT_NAME: templateData.contactName || 'New Contact',
+              CONTACT_EMAIL: templateData.contactEmail || '',
+              CONTACT_PHONE: templateData.contactPhone || '',
+              CONTACT_ROLE: templateData.contactRole || '',
+              CUSTOMER_LINK: `${process.env.NEXT_PUBLIC_BASE_URL}/admin/customers/${templateData.customerId || ''}`
+            }
+          }
+          emailResult = await emailTemplateService.sendEmail(contactData)
+          break
         default:
           throw new Error(`Unknown template type: ${emailLog.templateType}`)
       }

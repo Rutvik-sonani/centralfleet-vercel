@@ -556,15 +556,28 @@ export async function getDetailedCustomer(customerId: number) {
           'Never',
         userCount: user.portalUserCount
       },
-      contacts: user.organizationUsers.map(orgUser => ({
-        id: orgUser.id.toString(),
-        name: `${orgUser.firstName} ${orgUser.lastName}`,
-        role: orgUser.organizationRole,
-        phone: orgUser.phone || '',
-        email: orgUser.email,
-        isPrimary: false,
-        hasPortalAccess: orgUser.portalStatus === 'ACTIVE'
-      })),
+      contacts: [
+        // Customer as primary contact
+        {
+          id: `customer-${user.id}`,
+          name: `${user.firstName} ${user.lastName}`,
+          role: 'PRIMARY',
+          phone: user.phone || '',
+          email: user.email,
+          isPrimary: true,
+          hasPortalAccess: user.portalStatus === 'ACTIVE'
+        },
+        // Organization users as additional contacts
+        ...user.organizationUsers.map((orgUser) => ({
+          id: orgUser.id.toString(),
+          name: `${orgUser.firstName} ${orgUser.lastName}`,
+          role: orgUser.organizationRole,
+          phone: orgUser.phone || '',
+          email: orgUser.email,
+          isPrimary: false,
+          hasPortalAccess: orgUser.portalStatus === 'ACTIVE'
+        }))
+      ],
       savedAddresses: user.addresses.map(address => ({
         id: address.id,
         label: address.name,
@@ -746,6 +759,50 @@ export async function addCustomerContact(customerId: number, contactData: any): 
     }
   } catch (error) {
     console.error('Error adding organization user:', error)
+    return null
+  }
+}
+
+// Update customer contact
+export async function updateCustomerContact(contactId: number, contactData: any): Promise<CustomerContact | null> {
+  try {
+    // Split name into firstName and lastName
+    const nameParts = contactData.name.trim().split(' ')
+    const firstName = nameParts[0] || ''
+    const lastName = nameParts.slice(1).join(' ') || ''
+
+    // Map role to organizationRole (admin or member only)
+    let organizationRole: 'ADMIN' | 'MEMBER' = 'MEMBER'
+    if (contactData.role && contactData.role.toLowerCase().includes('admin')) {
+      organizationRole = 'ADMIN'
+    }
+
+    // Update the organization user
+    const updatedUser = await prisma.user.update({
+      where: { id: contactId },
+      data: {
+        email: contactData.email,
+        firstName: firstName,
+        lastName: lastName,
+        phone: contactData.phone || '',
+        organizationRole: organizationRole,
+        updatedAt: new Date()
+      }
+    })
+
+    // Return in expected CustomerContact format
+    return {
+      id: updatedUser.id.toString(),
+      name: `${updatedUser.firstName} ${updatedUser.lastName}`,
+      role: updatedUser.organizationRole,
+      phone: updatedUser.phone || '',
+      email: updatedUser.email,
+      isPrimary: false,
+      customerId: updatedUser.parentUserId || 0,
+      created_at: updatedUser.createdAt.toISOString()
+    }
+  } catch (error) {
+    console.error('Error updating organization user:', error)
     return null
   }
 }

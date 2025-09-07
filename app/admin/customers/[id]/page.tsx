@@ -404,11 +404,51 @@ export default function CustomerDetailPage() {
     setContactForm({} as Contact)
   }
 
-  const saveContact = () => {
-    if (customer) {
-      const updatedContacts = customer.contacts.map((c) => (c.id === contactForm.id ? contactForm : c))
-      setCustomer({ ...customer, contacts: updatedContacts })
+  const saveContact = async () => {
+    if (!customer || !contactForm.id) return
+
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}/contacts`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contactId: contactForm.id,
+          name: contactForm.name,
+          email: contactForm.email,
+          phone: contactForm.phone,
+          role: contactForm.role
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to update contact')
+      }
+
+      const result = await response.json()
+      
+      if (result.success && result.contact) {
+        // Update the local state with the response from the server
+        const updatedContacts = customer.contacts.map((c) => 
+          c.id === contactForm.id ? {
+            ...c,
+            name: result.contact.name,
+            email: result.contact.email,
+            phone: result.contact.phone,
+            role: result.contact.role
+          } : c
+        )
+        setCustomer({ ...customer, contacts: updatedContacts })
+      } else {
+        throw new Error(result.error || 'Failed to update contact')
+      }
+    } catch (error) {
+      console.error('Error updating contact:', error)
+      alert('Failed to save contact changes. Please try again.')
+      return
     }
+
     setEditingContact(null)
     setContactForm({} as Contact)
   }
@@ -830,7 +870,7 @@ export default function CustomerDetailPage() {
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <CardTitle>Contact Information</CardTitle>
+                    <CardTitle className="text-lg">Contact Information</CardTitle>
                     <Button variant="outline" size="sm" onClick={handleAddContact}>
                       <Plus className="h-4 w-4 mr-2" />
                       Add Contact
@@ -861,11 +901,8 @@ export default function CustomerDetailPage() {
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                      <SelectItem value="Primary Contact">Primary Contact</SelectItem>
-                                      <SelectItem value="Fleet Manager">Fleet Manager</SelectItem>
-                                      <SelectItem value="Accounting">Accounting</SelectItem>
-                                      <SelectItem value="Operations">Operations</SelectItem>
-                                      <SelectItem value="Sales">Sales</SelectItem>
+                                      <SelectItem value="ADMIN">ADMIN</SelectItem>
+                                      <SelectItem value="MEMBER">MEMBER</SelectItem>
                                     </SelectContent>
                                   </Select>
                                 </div>
@@ -902,7 +939,7 @@ export default function CustomerDetailPage() {
                       ) : (
                         // View mode with section-level hover edit
                         <>
-                          <div className="contact-card-header" onClick={() => startEditingContact(contact)}>
+                          <div className="contact-card-header flex items-center justify-between mb-3" onClick={() => startEditingContact(contact)}>
                             <div className="flex items-center space-x-3">
                               <User className="h-4 w-4 text-gray-500" />
                               <div>
@@ -937,7 +974,9 @@ export default function CustomerDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <Edit className="contact-edit-icon h-4 w-4" />
+                            <Button variant="ghost" size="sm" onClick={() => startEditingContact(contact)}>
+                              <Edit className="h-4 w-4" />
+                            </Button>
                           </div>
                           <div className="space-y-2 text-sm mb-3">
                             <div className="flex items-center space-x-2">
@@ -997,7 +1036,7 @@ export default function CustomerDetailPage() {
               <Card>
                 <CardHeader>
                   <div className="section-header" onClick={() => handleEditSection("info")}>
-                    <CardTitle>Company Details</CardTitle>
+                    <CardTitle className="text-lg">Company Details</CardTitle>
                     <Edit className="section-edit-icon h-4 w-4" />
                   </div>
                 </CardHeader>
@@ -1105,7 +1144,7 @@ export default function CustomerDetailPage() {
             <Card>
               <CardHeader>
                 <div className="section-header" onClick={() => handleEditSection("carriers")}>
-                  <CardTitle>Preferred Carriers</CardTitle>
+                  <CardTitle className="text-lg">Preferred Carriers</CardTitle>
                   <Edit className="section-edit-icon h-4 w-4" />
                 </div>
               </CardHeader>
@@ -1129,7 +1168,7 @@ export default function CustomerDetailPage() {
           <TabsContent value="current-activity" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Current Activity</CardTitle>
+                <CardTitle className="text-lg">Current Activity</CardTitle>
                 <CardDescription>Recent quotes, orders, and communications</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1165,7 +1204,7 @@ export default function CustomerDetailPage() {
           <TabsContent value="order-history" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Order History</CardTitle>
+                <CardTitle className="text-lg">Order History</CardTitle>
                 <CardDescription>Recent completed and active orders</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1208,7 +1247,7 @@ export default function CustomerDetailPage() {
           <TabsContent value="billing" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Billing & Payment Information</CardTitle>
+                <CardTitle className="text-lg">Billing & Payment Information</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1260,7 +1299,7 @@ export default function CustomerDetailPage() {
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle>Customer Invoices</CardTitle>
+                  <CardTitle className="text-lg">Customer Invoices</CardTitle>
                   <div className="flex space-x-2">
                     <Button variant="outline" size="sm" onClick={handlePullStatement}>
                       <FileText className="h-4 w-4 mr-2" />
@@ -1399,7 +1438,7 @@ export default function CustomerDetailPage() {
           <TabsContent value="analytics" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Customer Analytics</CardTitle>
+                <CardTitle className="text-lg">Customer Analytics</CardTitle>
                 <CardDescription>Performance metrics and trends</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1474,6 +1513,7 @@ export default function CustomerDetailPage() {
               if (!response.ok) {
                 throw new Error('Failed to add contact')
               }
+              
 
               const result = await response.json()
               
@@ -1484,6 +1524,33 @@ export default function CustomerDetailPage() {
                   contacts: [...prevCustomer!.contacts, result.contact]
                 }))
                 setAddContactModalOpen(false)
+
+                // SEND REGISTERED LINK TO NEW CONTACT
+
+                try {
+                  const response: any = await fetch(`/api/admin/customers/${result?.contact?.id}/regenerate-link`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                    },
+                  })
+            
+                  if (!response.ok) {
+                    throw new Error(`Failed to regenerate link: ${response.status}`)
+                  }
+            
+                  const result2: any = await response.json()
+                  console.log('result2', result2)
+            
+                  if (result2.success) {
+                    alert(`Password setup link has been sent to ${result.contact.email}`)
+                  } else {
+                    throw new Error(result.error || 'Failed to regenerate link')
+                  }
+                } catch (error) {
+                  console.error('Error regenerating link:', error)
+                  alert('Failed to regenerate password setup link. Please try again.')
+                }
               } else {
                 throw new Error(result.error || 'Failed to add contact')
               }

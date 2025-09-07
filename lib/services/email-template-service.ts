@@ -803,7 +803,76 @@ Thank you,
 Central Fleet Dispatch Team`
   },
 
-  // 15. Password Reset Email
+  // 15. Contact Added Notification 
+  {
+    id: 'contact_added',
+    name: 'Contact Added Notification',
+    subject: 'New Contact Added - [CUSTOMER_NAME]',
+    category: 'admin',
+    trigger: 'Admin adds new contact to customer account.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 30px;">
+          <div style="background: #3B82F6; color: white; padding: 20px; border-radius: 8px;">
+            <h1 style="margin: 0; font-size: 28px;">🚛 Central Fleet</h1>
+          </div>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 8px; margin-bottom: 20px;">
+          <h2 style="color: #333; margin-top: 0;">New Contact Added</h2>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            Hi [ADMIN_NAME],
+          </p>
+          <p style="color: #666; font-size: 16px; line-height: 1.5;">
+            A new contact has been added to customer <strong>[CUSTOMER_NAME]</strong>:
+          </p>
+          
+          <div style="background: #e0f2fe; padding: 20px; border-radius: 6px; margin: 20px 0; border-left: 4px solid #0EA5E9;">
+            <h3 style="margin-top: 0; color: #333;">Contact Details</h3>
+            <p style="margin: 5px 0;"><strong>Name:</strong> [CONTACT_NAME]</p>
+            <p style="margin: 5px 0;"><strong>Email:</strong> [CONTACT_EMAIL]</p>
+            <p style="margin: 5px 0;"><strong>Phone:</strong> [CONTACT_PHONE]</p>
+            <p style="margin: 5px 0;"><strong>Role:</strong> [CONTACT_ROLE]</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="[CUSTOMER_LINK]" 
+               style="background: #10B981; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block;">
+              View Customer Profile
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">
+            This notification is sent automatically when new contacts are added to customer accounts.
+          </p>
+        </div>
+        
+        <div style="text-align: center; color: #999; font-size: 12px;">
+          <p>Central Fleet - Admin Notifications</p>
+        </div>
+      </div>
+    `,
+    textBody: `New Contact Added - [CUSTOMER_NAME]
+
+Hi [ADMIN_NAME],
+
+A new contact has been added to customer [CUSTOMER_NAME]:
+
+Contact Details:
+- Name: [CONTACT_NAME]
+- Email: [CONTACT_EMAIL]
+- Phone: [CONTACT_PHONE]
+- Role: [CONTACT_ROLE]
+
+View customer profile: [CUSTOMER_LINK]
+
+This notification is sent automatically when new contacts are added to customer accounts.
+
+Best regards,
+Central Fleet Team`
+  },
+
+  // 16. Password Reset Email
   {
     id: 'password_reset',
     name: 'Password Reset Email',
