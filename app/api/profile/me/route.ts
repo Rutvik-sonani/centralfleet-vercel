@@ -53,6 +53,9 @@ export async function GET(request: NextRequest) {
         customerType: user.customerType,
         taxId: user.contactPerson, // Return taxId from contactPerson field
         role: user.role,
+        organizationRole: user.organizationRole, // Add organization role
+        organizationId: user.organizationId, // Add organization ID
+        organizationName: user.organizationName, // Add organization name
         billingAddress: user.billingAddress, // Include billing address
         notificationPreferences: user.notificationPreferences || defaultNotificationPreferences,
         created_at: user.created_at,

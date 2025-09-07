@@ -43,7 +43,9 @@
       "mcp__playwright__browser_install",
       "Bash(psql:*)",
       "Bash(grep:*)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(npx playwright test:*)",
+      "mcp__playwright__browser_fill_form"
     ],
     "deny": []
   }

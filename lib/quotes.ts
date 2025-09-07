@@ -1,6 +1,7 @@
 import { getInvoiceById } from './invoices'
 import { prisma } from './prisma'
 import { Prisma, Quote as PrismaQuote, QuoteVehicle as PrismaQuoteVehicle, QuoteAttachment as PrismaQuoteAttachment } from '@prisma/client'
+import { getOrganizationUserIds } from './organization'
 
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
@@ -179,7 +180,13 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
   }
 }
 
-export async function getQuotesByUserId(
+/**
+ * Get quotes for organization (organization-scoped)
+ * @param userId - Any user ID in the organization
+ * @param status - Optional status filter
+ * @param options - Pagination and search options
+ */
+export async function getQuotesByOrganization(
   userId: number, 
   status?: string,
   options?: {
@@ -189,8 +196,10 @@ export async function getQuotesByUserId(
   }
 ): Promise<{ quotes: Quote[]; total: number }> {
   try {
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     const whereClause: Prisma.QuoteWhereInput = {
-      userId
+      userId: { in: organizationUserIds }
     }
     
     if (status && status !== 'all') {
@@ -775,8 +784,13 @@ export async function addQuoteAttachment(data: {
   }
 }
 
-export async function getQuoteSummary(userId: number) {
+/**
+ * Get quote summary for organization (organization-scoped)
+ */
+export async function getQuoteSummaryByOrganization(userId: number) {
   try {
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     const [
       pendingQuotes,
       readyQuotes,
@@ -784,16 +798,16 @@ export async function getQuoteSummary(userId: number) {
       totalValueResult
     ] = await Promise.all([
       prisma.quote.count({
-        where: { userId, status: 'REQUESTED' }
+        where: { userId: { in: organizationUserIds }, status: 'REQUESTED' }
       }),
       prisma.quote.count({
-        where: { userId, status: 'SENT' }
+        where: { userId: { in: organizationUserIds }, status: 'SENT' }
       }),
       prisma.quote.count({
-        where: { userId }
+        where: { userId: { in: organizationUserIds } }
       }),
       prisma.quote.aggregate({
-        where: { userId },
+        where: { userId: { in: organizationUserIds } },
         _sum: {
           totalPrice: true
         }
@@ -816,6 +830,10 @@ export async function getQuoteSummary(userId: number) {
     }
   }
 }
+
+// Backward compatibility functions
+export const getQuotesByUserId = getQuotesByOrganization;
+export const getQuoteSummary = getQuoteSummaryByOrganization;
 
 // Helper function to generate unique order ID
 async function generateOrderId(): Promise<string> {

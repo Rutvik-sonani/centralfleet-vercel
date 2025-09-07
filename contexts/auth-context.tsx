@@ -10,6 +10,9 @@ interface User {
   lastName: string
   company: string
   role: "CUSTOMER" | "ADMIN"
+  organizationRole: "OWNER" | "ADMIN" | "MEMBER"
+  organizationId: string
+  organizationName: string
   avatar?: string
 }
 

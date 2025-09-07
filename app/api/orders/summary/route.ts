@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrderSummary } from '@/lib/orders'
+import { getOrderSummaryByOrganization } from '@/lib/orders'
 import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
       )
     }
     
-    const summaryData = await getOrderSummary(userId)
+    const summaryData = await getOrderSummaryByOrganization(userId)
     return NextResponse.json({
       success: true,
       summary: summaryData

@@ -1,30 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getInvoicesByUserId, getInvoiceSummary } from '@/lib/invoices'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   try {
+    // Get authenticated user
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    const userIdNum = parseInt(user.id)
+    if (isNaN(userIdNum)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 401 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
-    const userIdParam = searchParams.get('user_id')
     const status = searchParams.get('status')
     const summary = searchParams.get('summary')
     const limit = searchParams.get('limit')
     const offset = searchParams.get('offset')
     const search = searchParams.get('search')
-
-    if (!userIdParam) {
-      return NextResponse.json(
-        { error: 'user_id is required' },
-        { status: 400 }
-      )
-    }
-
-    const userIdNum = parseInt(userIdParam)
-    if (isNaN(userIdNum)) {
-      return NextResponse.json(
-        { error: 'Invalid user_id' },
-        { status: 400 }
-      )
-    }
 
     // Return summary if requested
     if (summary === 'true') {

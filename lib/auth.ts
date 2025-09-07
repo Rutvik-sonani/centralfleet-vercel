@@ -1,8 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import { zohoBooksService } from '@/lib/services/zoho-books-service';
+import { getOrganizationInfo } from '@/lib/organization';
+import { OrganizationRole } from '@prisma/client';
 
 // Environment validation - use the JWT_SECRET from .env
 const JWT_SECRET = process.env.JWT_SECRET || "q8Yh*2L$kPz!9xT@7rW#dM3^bJ6fH&uSgA";
@@ -20,6 +22,9 @@ export interface User {
   lastName: string;
   company: string;
   role: 'CUSTOMER' | 'ADMIN';
+  organizationRole: OrganizationRole;
+  organizationId: string;
+  organizationName: string;
   password_hash: string;
   created_at: Date;
   updated_at: Date;
@@ -45,6 +50,11 @@ export async function getAuth() {
     if (!isNaN(userId)) {
       user = await prisma.user.findUnique({
         where: { id: userId },
+        include: {
+          parentUser: {
+            select: { id: true, organizationName: true }
+          }
+        }
       });
     }
 
@@ -52,11 +62,18 @@ export async function getAuth() {
       return { user: null };
     }
 
+    // Get organization information
+    const organizationInfo = await getOrganizationInfo(user.id);
+    const organizationId = user.parentUserId || user.id;
+    const organizationName = user.organizationName || organizationInfo?.organizationName || `${user.firstName}'s Organization`;
+
     return {
       user: {
         ...user,
         id: user.id.toString(),
-        password_hash: user.passwordHash,
+        organizationId: organizationId.toString(),
+        organizationName,
+        password_hash: user.passwordHash || '',
         created_at: user.createdAt,
         updated_at: user.updatedAt,
       },
@@ -202,16 +219,28 @@ export async function getUserByEmail(email: string): Promise<User | null> {
   try {
     const user = await prisma.user.findUnique({
       where: { email },
+      include: {
+        parentUser: {
+          select: { id: true, organizationName: true }
+        }
+      }
     });
 
     if (!user) {
       return null;
     }
 
+    // Get organization information
+    const organizationInfo = await getOrganizationInfo(user.id);
+    const organizationId = user.parentUserId || user.id;
+    const organizationName = user.organizationName || organizationInfo?.organizationName || `${user.firstName}'s Organization`;
+
     return {
       ...user,
       id: user.id.toString(),
-      password_hash: user.passwordHash,
+      organizationId: organizationId.toString(),
+      organizationName,
+      password_hash: user.passwordHash || '',
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
@@ -219,4 +248,67 @@ export async function getUserByEmail(email: string): Promise<User | null> {
     console.error('Error getting user by email:', error);
     return null;
   }
+}
+
+/**
+ * Create a JWT token with organization information
+ */
+export async function createAuthToken(user: { 
+  id: number; 
+  email: string; 
+  role: string;
+  organizationRole: OrganizationRole;
+  organizationId?: number;
+  organizationName?: string;
+}): Promise<string> {
+  const secret = new TextEncoder().encode(JWT_SECRET);
+  
+  // Get organization info if not provided
+  let orgId = user.organizationId;
+  let orgName = user.organizationName;
+  
+  if (!orgId || !orgName) {
+    const orgInfo = await getOrganizationInfo(user.id);
+    orgId = orgInfo?.organizationId || user.id;
+    orgName = orgInfo?.organizationName || 'Organization';
+  }
+  
+  const payload = {
+    userId: user.id.toString(),
+    email: user.email,
+    role: user.role,
+    organizationRole: user.organizationRole,
+    organizationId: orgId.toString(),
+    organizationName: orgName
+  };
+
+  return await new SignJWT(payload)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('7d')
+    .sign(secret);
+}
+
+/**
+ * Set authentication cookie with organization-enhanced JWT
+ */
+export async function setAuthCookie(user: { 
+  id: number; 
+  email: string; 
+  role: string;
+  organizationRole: OrganizationRole;
+  organizationId?: number;
+  organizationName?: string;
+}) {
+  const token = await createAuthToken(user);
+  const cookieStore = await cookies();
+  
+  cookieStore.set('auth-token', token, {
+    httpOnly: true,
+    secure: IS_PRODUCTION,
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60, // 7 days
+    domain: COOKIE_DOMAIN,
+    path: '/'
+  });
 }

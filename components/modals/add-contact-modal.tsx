@@ -90,13 +90,8 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
                 <SelectValue placeholder="Select role" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Primary Contact">Primary Contact</SelectItem>
-                <SelectItem value="Fleet Manager">Fleet Manager</SelectItem>
-                <SelectItem value="Accounting">Accounting</SelectItem>
-                <SelectItem value="Operations">Operations</SelectItem>
-                <SelectItem value="Sales">Sales</SelectItem>
-                <SelectItem value="Manager">Manager</SelectItem>
-                <SelectItem value="Owner">Owner</SelectItem>
+                <SelectItem value="ADMIN">ADMIN</SelectItem>
+                <SelectItem value="MEMBER">MEMBER</SelectItem>
               </SelectContent>
             </Select>
           </div>

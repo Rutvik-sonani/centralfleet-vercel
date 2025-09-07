@@ -20,6 +20,7 @@ import {
   Search,
   Settings,
   HelpCircle,
+  Users,
 } from "lucide-react"
 import Link from "next/link"
 import { useAuth } from "@/contexts/auth-context"
@@ -284,7 +285,16 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                         <p className="text-sm font-medium text-gray-900">
                           {user?.firstName} {user?.lastName}
                         </p>
-                        <p className="text-xs text-gray-500">{user?.company}</p>
+                        <p className="text-xs text-gray-500">{user?.organizationName}</p>
+                        <div className="flex items-center space-x-1">
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
+                            user?.organizationRole === 'OWNER' ? 'bg-purple-100 text-purple-800' :
+                            user?.organizationRole === 'ADMIN' ? 'bg-blue-100 text-blue-800' :
+                            'bg-gray-100 text-gray-800'
+                          }`}>
+                            {user?.organizationRole}
+                          </span>
+                        </div>
                       </div>
                       <ChevronDown className="h-4 w-4 text-gray-400" />
                     </button>
@@ -297,7 +307,16 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                             {user?.firstName} {user?.lastName}
                           </p>
                           <p className="text-xs text-gray-500 mt-1">{user?.email}</p>
-                          <p className="text-xs text-blue-600 font-medium">{user?.company}</p>
+                          <div className="flex items-center justify-between mt-2">
+                            <p className="text-xs text-blue-600 font-medium">{user?.organizationName}</p>
+                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                              user?.organizationRole === 'OWNER' ? 'bg-purple-100 text-purple-800' :
+                              user?.organizationRole === 'ADMIN' ? 'bg-blue-100 text-blue-800' :
+                              'bg-gray-100 text-gray-800'
+                            }`}>
+                              {user?.organizationRole}
+                            </span>
+                          </div>
                         </div>
                         <Link
                           href="/profile"
@@ -307,6 +326,16 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                           <User className="h-4 w-4 mr-3 text-gray-400" />
                           Profile Settings
                         </Link>
+                        {(user?.organizationRole === 'OWNER' || user?.organizationRole === 'ADMIN') && (
+                          <Link
+                            href="/organization"
+                            className="flex items-center px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 font-medium"
+                            onClick={() => setIsUserMenuOpen(false)}
+                          >
+                            <Users className="h-4 w-4 mr-3 text-gray-400" />
+                            Organization Settings
+                          </Link>
+                        )}
                         <button
                           onClick={handleLogout}
                           className="flex items-center w-full text-left px-4 py-3 text-sm text-red-600 hover:bg-red-50 font-medium"
@@ -460,7 +489,14 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                         <p className="text-sm font-medium text-gray-900">
                           {user?.firstName} {user?.lastName}
                         </p>
-                        <p className="text-xs text-gray-500">{user?.company}</p>
+                        <p className="text-xs text-gray-500">{user?.organizationName}</p>
+                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium mt-1 ${
+                          user?.organizationRole === 'OWNER' ? 'bg-purple-100 text-purple-800' :
+                          user?.organizationRole === 'ADMIN' ? 'bg-blue-100 text-blue-800' :
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {user?.organizationRole}
+                        </span>
                       </div>
                     </div>
                     <button

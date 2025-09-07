@@ -4,6 +4,7 @@ import { NotificationPreferences, defaultNotificationPreferences } from '@/lib/t
 import emailService from '@/lib/services/email-service'
 import smsService from '@/lib/services/sms-service'
 import { emailQueueService } from './services/email-queue-service'
+import { getOrganizationUserIds } from './organization'
 
 export interface Notification {
   id: number
@@ -287,8 +288,11 @@ export async function getNotificationsByUserId(
   filters: NotificationFilters = {}
 ): Promise<{ notifications: Notification[], total: number }> {
   try {
+    // Get all user IDs in the organization
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     const whereClause: Prisma.NotificationWhereInput = {
-      userId
+      userId: { in: organizationUserIds }
     }
     
     // Apply filters
@@ -372,9 +376,12 @@ export async function markNotificationAsRead(
 
 export async function markAllNotificationsAsRead(userId: number): Promise<void> {
   try {
+    // Get all user IDs in the organization
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    
     await prisma.notification.updateMany({
       where: { 
-        userId,
+        userId: { in: organizationUserIds },
         isRead: false
       },
       data: { isRead: true }

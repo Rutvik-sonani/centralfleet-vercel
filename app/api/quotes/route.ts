@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createQuote, getQuotesByUserId, getQuoteSummary } from '@/lib/quotes'
+import { createQuote, getQuotesByOrganization, getQuoteSummary } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
 
 export async function POST(request: NextRequest) {
@@ -116,28 +116,29 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    // Get authenticated user instead of requiring user_id param
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+    
+    const userIdNum = parseInt(user.id)
+    if (isNaN(userIdNum)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 401 }
+      )
+    }
+    
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('user_id')
     const status = searchParams.get('status')
     const summary = searchParams.get('summary')
     const limit = searchParams.get('limit')
     const offset = searchParams.get('offset')
     const search = searchParams.get('search')
-    
-    if (!userId) {
-      return NextResponse.json(
-        { error: 'user_id is required' },
-        { status: 400 }
-      )
-    }
-    
-    const userIdNum = parseInt(userId)
-    if (isNaN(userIdNum)) {
-      return NextResponse.json(
-        { error: 'Invalid user_id' },
-        { status: 400 }
-      )
-    }
     
     if (summary === 'true') {
       const summaryData = await getQuoteSummary(userIdNum)
@@ -151,7 +152,7 @@ export async function GET(request: NextRequest) {
     const limitNum = limit ? parseInt(limit) : undefined
     const offsetNum = offset ? parseInt(offset) : undefined
     
-    const result = await getQuotesByUserId(userIdNum, status || undefined, {
+    const result = await getQuotesByOrganization(userIdNum, status || undefined, {
       limit: limitNum,
       offset: offsetNum,
       search: search || undefined
