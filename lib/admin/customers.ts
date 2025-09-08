@@ -556,7 +556,7 @@ export async function getDetailedCustomer(customerId: number) {
         lastLogin: user.lastLogin ? 
           Math.floor((Date.now() - new Date(user.lastLogin).getTime()) / (1000 * 60 * 60 * 24)) + ' days ago' : 
           'Never',
-        userCount: user.portalUserCount
+        userCount: 1 + (user.organizationUsers.filter(user => user.portalStatus === 'ACTIVE').length || 0) // Main user + organization users
       },
       contacts: [
         // Customer as primary contact
