@@ -436,14 +436,14 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           let carrierCost = selectedCarrier.quote.price;
           const customerPrice = order.customerPrice || 0;
           const carrierPrice = selectedCarrier.quote.price;
-          
+          const vehicleCount = adminOrder.quote?.vehicles?.length || 1;
           // Detect multi-vehicle scenario and adjust carrier cost for database saving
           if (customerPrice > 0 && carrierPrice > 0) {
             const priceRatio = customerPrice / carrierPrice;
             // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
             // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
             if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
-              carrierCost = Math.round(carrierPrice / 2);
+              carrierCost = Math.round(carrierPrice / vehicleCount);
             }
           }
           
