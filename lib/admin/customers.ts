@@ -509,7 +509,13 @@ export async function getDetailedCustomer(customerId: number) {
         customerStats: {
           orderBy: { year: 'desc' }
         },
-        addresses: true,
+        addresses: {
+          orderBy: [
+            { isMain: 'desc' },
+            { isPersonal: 'desc' },
+            { createdAt: 'asc' }
+          ]
+        },
         quotes: {
           include: {
             orders: {
@@ -630,10 +636,11 @@ export async function getDetailedCustomer(customerId: number) {
         }))
       ],
       savedAddresses: user.addresses.map(address => ({
-        id: address.id,
+        id: address.id.toString(),
         label: address.name,
         address: address.address,
-        isMain: address.isMain
+        isMain: address.isMain,
+        placeDetails: address.placeDetails
       })),
       // Transform activities
       currentActivity: user.customerActivities.map(activity => ({
