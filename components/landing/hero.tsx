@@ -2,12 +2,13 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CheckCircle, Shield, Clock, Users, Check, Plus, X } from "lucide-react"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 
 
 const validateVIN = (vin: string): boolean => {
@@ -44,11 +45,10 @@ export function Hero() {
   const [nextVehicleId, setNextVehicleId] = useState(2)
   const [activeVehicleTab, setActiveVehicleTab] = useState(1)
 
-  const [step1Data, setStep1Data] = useState({
-    pickupLocation: "",
-    deliveryLocation: "",
-    additionalInfo: "",
-  })
+  // Separate state for locations to prevent cross-component interference
+  const [pickupLocation, setPickupLocation] = useState("")
+  const [deliveryLocation, setDeliveryLocation] = useState("")
+  const [additionalInfo, setAdditionalInfo] = useState("")
 
   const [step2Data, setStep2Data] = useState({
     fullName: "",
@@ -159,8 +159,8 @@ export function Hero() {
         (v.year && v.make && v.model), // Manual entry with all required fields
     )
 
-    console.log("[v0] Step 1 submit - pickup:", step1Data.pickupLocation)
-    console.log("[v0] Step 1 submit - delivery:", step1Data.deliveryLocation)
+    console.log("[v0] Step 1 submit - pickup:", pickupLocation)
+    console.log("[v0] Step 1 submit - delivery:", deliveryLocation)
     console.log("[v0] Step 1 submit - vehicles valid:", allVehiclesValid)
     console.log(
       "[v0] Vehicle details:",
@@ -175,7 +175,7 @@ export function Hero() {
     )
     console.log("[v0] Current step before:", currentStep)
 
-    if (step1Data.pickupLocation && step1Data.deliveryLocation && allVehiclesValid) {
+    if (pickupLocation && deliveryLocation && allVehiclesValid) {
       setCurrentStep(2)
       console.log("[v0] Moving to step 2")
     } else {
@@ -186,7 +186,9 @@ export function Hero() {
   const handleFinalSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     console.log("Quote request:", {
-      ...step1Data,
+      pickupLocation,
+      deliveryLocation,
+      additionalInfo,
       ...step2Data,
       vehicles: vehicles.filter((v) => v.valid),
     })
@@ -447,23 +449,26 @@ export function Hero() {
                         Route Information
                       </h3>
                       <div className="grid grid-cols-1 gap-4">
-                        <div>
-                          <label className="form-label text-sm">Pickup Location *</label>
-                          <Input
-                            className="form-input h-12 text-base rounded-lg"
+                        <div className="mb-3">  
+                          <GoogleMapsAutocomplete
+                            id="pickupLocation"
+                            label="Pickup Location"
                             placeholder="Toronto, ON"
-                            value={step1Data.pickupLocation}
-                            onChange={(e) => setStep1Data({ ...step1Data, pickupLocation: e.target.value })}
+                            value={pickupLocation}
+                            onChange={setPickupLocation}
+                            className="form-input h-12 text-base rounded-lg"
                             required
                           />
                         </div>
-                        <div>
-                          <label className="form-label text-sm">Delivery Location *</label>
-                          <Input
-                            className="form-input h-12 text-base rounded-lg"
+                        <div className="mb-3">  
+
+                          <GoogleMapsAutocomplete
+                            id="deliveryLocation"
+                            label="Delivery Location"
                             placeholder="Vancouver, BC"
-                            value={step1Data.deliveryLocation}
-                            onChange={(e) => setStep1Data({ ...step1Data, deliveryLocation: e.target.value })}
+                            value={deliveryLocation}
+                            onChange={setDeliveryLocation}
+                            className="form-input h-12 text-base rounded-lg"
                             required
                           />
                         </div>
@@ -642,8 +647,8 @@ export function Hero() {
                       <Textarea
                         className="form-input rounded-2xl min-h-[80px] text-sm"
                         placeholder="Special requirements, enclosed transport, etc."
-                        value={step1Data.additionalInfo}
-                        onChange={(e) => setStep1Data({ ...step1Data, additionalInfo: e.target.value })}
+                        value={additionalInfo}
+                        onChange={(e) => setAdditionalInfo(e.target.value)}
                       />
                     </div>
                     <Button
@@ -662,7 +667,7 @@ export function Hero() {
                       <div className="flex justify-between items-start">
                         <div className="space-y-2">
                           <p className="font-bold text-gray-900 text-base">
-                            Route: {step1Data.pickupLocation} → {step1Data.deliveryLocation}
+                            Route: {pickupLocation} → {deliveryLocation}
                           </p>
                           <p className="text-gray-600 text-sm">
                             Vehicles: {vehicles.filter((v) => v.valid).length} vehicle
