@@ -56,39 +56,57 @@ const calculateMargin = (customerPrice?: number, carrierCost?: number): number =
   return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
 }
 
-const getExpirationDisplayInfo = (validUntil?: string, status?: string): { days: number | null, isExpired: boolean, displayText: string } => {
-  const expirationStatus = getQuoteExpirationStatus(validUntil, status)
-  
-  // Handle quotes without validUntil - they never expire
-  if (expirationStatus.timeLeft === 'No expiry set') {
-    return { days: null, isExpired: false, displayText: "—" } // Em dash for no expiration
+const getQuoteDurationInfo = (createdAt?: string, updatedAt?: string, status?: string): { duration: string, isActive: boolean } => {
+  if (!createdAt) {
+    return { duration: '—', isActive: false }
   }
-  
-  if (expirationStatus.timeLeft === 'Quote finalized') {
-    return { days: null, isExpired: false, displayText: "—" }
-  }
-  
-  // For expired quotes that shouldn't auto-transition (like accepted quotes)
-  if (expirationStatus.isExpired && !expirationStatus.shouldAutoTransition) {
-    return { days: null, isExpired: false, displayText: "—" }
-  }
-  
-  // Only calculate days if we have a valid validUntil date
-  if (!validUntil) {
-    return { days: null, isExpired: false, displayText: "—" }
-  }
-  
-  const expirationDate = new Date(validUntil)
-  const today = new Date()
-  const diffTime = expirationDate.getTime() - today.getTime()
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-  
-  if (diffDays < 0) {
-    return { days: Math.abs(diffDays), isExpired: true, displayText: `Expired ${Math.abs(diffDays)}d ago` }
-  } else if (diffDays === 0) {
-    return { days: 0, isExpired: false, displayText: "Expires today" }
-  } else {
-    return { days: diffDays, isExpired: false, displayText: `${diffDays}d left` }
+
+  try {
+    const createdDate = new Date(createdAt)
+    if (isNaN(createdDate.getTime())) {
+      return { duration: '—', isActive: false }
+    }
+
+    let endDate: Date
+    let isActive = true
+
+    // Check if quote is accepted or rejected - use updated_at as end date
+    if ((status?.toLowerCase() === 'accepted' || status?.toLowerCase() === 'rejected') && updatedAt) {
+      endDate = new Date(updatedAt)
+      isActive = false
+    } else {
+      // Quote is still active, use current time
+      endDate = new Date()
+      isActive = true
+    }
+
+    if (isNaN(endDate.getTime())) {
+      endDate = new Date()
+      isActive = true
+    }
+
+    // Calculate duration
+    const diffInMs = endDate.getTime() - createdDate.getTime()
+    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
+
+    let duration: string
+
+    if (diffInDays > 0) {
+      duration = `${diffInDays}d ${diffInHours % 24}h`
+    } else if (diffInHours > 0) {
+      duration = `${diffInHours}h ${diffInMinutes % 60}m`
+    } else if (diffInMinutes > 0) {
+      duration = `${diffInMinutes}m`
+    } else {
+      duration = 'Just now'
+    }
+
+    return { duration, isActive }
+  } catch (error) {
+    console.warn('Quote duration calculation error:', error)
+    return { duration: '—', isActive: false }
   }
 }
 
@@ -871,42 +889,24 @@ function AdminQuotesContent() {
                           >
                             <div className="text-sm text-gray-900 leading-tight">
                               {(() => {
-                                const validUntil = quote.valid_until || quote.validUntil
-                                const expirationInfo = getExpirationDisplayInfo(validUntil, quote.status)
+                                const durationInfo = getQuoteDurationInfo(
+                                  quote.created_at,
+                                  quote.updated_at,
+                                  quote.status
+                                )
                                 
-                                if (expirationInfo.days === null) {
-                                  // No expiration date - infinite
+                                if (durationInfo.isActive) {
+                                  // Quote is still active - show duration in blue
                                   return (
-                                    <span className="text-gray-400 italic">
-                                      {expirationInfo.displayText}
-                                    </span>
-                                  )
-                                } else if (expirationInfo.isExpired) {
-                                  // Expired
-                                  return (
-                                    <span className="text-sm font-medium text-red-600">
-                                      {expirationInfo.displayText}
-                                    </span>
-                                  )
-                                } else if (expirationInfo.days <= 1) {
-                                  // Expires today or tomorrow - urgent
-                                  return (
-                                    <span className="text-sm font-medium text-orange-600">
-                                      {expirationInfo.displayText}
-                                    </span>
-                                  )
-                                } else if (expirationInfo.days <= 7) {
-                                  // Expires within a week - warning
-                                  return (
-                                    <span className="text-sm font-medium text-yellow-600">
-                                      {expirationInfo.displayText}
+                                    <span className="text-sm font-medium text-blue-600">
+                                      {durationInfo.duration}
                                     </span>
                                   )
                                 } else {
-                                  // Normal expiration
+                                  // Quote is completed (accepted/rejected) - show final duration in gray
                                   return (
                                     <span className="text-sm font-medium text-gray-700">
-                                      {expirationInfo.displayText}
+                                      {durationInfo.duration}
                                     </span>
                                   )
                                 }
@@ -1052,10 +1052,13 @@ function AdminQuotesContent() {
                                  VA: {quote.assigned_va || "Not assigned"}
                                </p>
                                <p className="text-xs text-gray-500">
-                                 Active: {(() => {
-                                   const validUntil = quote.valid_until || quote.validUntil
-                                   const expirationInfo = getExpirationDisplayInfo(validUntil, quote.status)
-                                   return expirationInfo.displayText
+                                 Duration: {(() => {
+                                   const durationInfo = getQuoteDurationInfo(
+                                     quote.created_at,
+                                     quote.updated_at,
+                                     quote.status
+                                   )
+                                   return durationInfo.duration
                                  })()}
                                </p>
                              </div>
