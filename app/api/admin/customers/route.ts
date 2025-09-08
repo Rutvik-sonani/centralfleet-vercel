@@ -107,6 +107,26 @@ export async function POST(request: NextRequest) {
       )
     }
     
+    // Check if company name is already in use
+    const existingCompany = await prisma.user.findFirst({
+      where: {
+        company: {
+          equals: company.trim(),
+          mode: 'insensitive'
+        }
+      }
+    })
+    
+    if (existingCompany) {
+      return NextResponse.json(
+        { 
+          success: false,
+          error: 'Company name is already registered. Please choose a different company name.' 
+        },
+        { status: 400 }
+      )
+    }
+    
     // Validate customer type is required
     if (!customer_type || customer_type.trim() === '') {
       return NextResponse.json(

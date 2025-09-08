@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
 
 export async function POST(request: NextRequest) {
   try {
@@ -74,6 +75,36 @@ export async function POST(request: NextRequest) {
       where: { token },
       data: { isUsed: true }
     })
+
+    // Create contact in Zoho Books
+    let zohoContactId: string | null = null
+    try {
+      console.log('Creating Zoho Books contact for user:', updatedUser.email)
+      const zohoResult = await zohoBooksService.createContactFromUser({
+        firstName: updatedUser.firstName,
+        lastName: updatedUser.lastName,
+        email: updatedUser.email,
+        company: updatedUser.company,
+        phone: updatedUser.phone
+      })
+      
+      zohoContactId = zohoResult.contactId
+      console.log('Successfully created Zoho Books contact:', zohoContactId)
+
+      // Update user with Zoho contact ID
+      await prisma.user.update({
+        where: { id: updatedUser.id },
+        data: {
+          zohoContactId: zohoContactId,
+          zohoBillingAddressId: zohoResult.billingAddressId
+        }
+      })
+      
+    } catch (error) {
+      // Log the error but don't fail the registration process
+      console.error('Failed to create Zoho Books contact for user:', updatedUser.email, error)
+      console.log('Registration will continue without Zoho integration')
+    }
 
     const userResponse = {
       id: updatedUser.id.toString(),

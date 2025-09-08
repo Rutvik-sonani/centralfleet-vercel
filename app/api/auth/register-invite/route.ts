@@ -38,6 +38,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    console.log('Checking if company name is already in use...')
+    // Check if company name is already in use
+    const existingCompany = await prisma.user.findFirst({
+      where: {
+        company: {
+          equals: company.trim(),
+          mode: 'insensitive'
+        }
+      }
+    })
+    console.log('Company name check result:', existingCompany ? 'Company exists' : 'Company available')
+    
+    if (existingCompany) {
+      return NextResponse.json(
+        { error: 'Company name is already registered. Please choose a different company name.' },
+        { status: 400 }
+      )
+    }
+
     console.log('Creating new user without password...')
     // Create new user without password
     const newUser = await createUserWithoutPassword({

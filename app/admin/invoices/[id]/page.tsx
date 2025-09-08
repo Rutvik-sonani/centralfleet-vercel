@@ -1645,6 +1645,13 @@ export default function AdminInvoiceDetailsPage() {
                     <span className="text-sm text-gray-500">Invoice:</span>
                     <span className="text-sm font-medium">{invoice.invoice_id}</span>
                   </div>
+
+                  {invoice.zohoInvoiceId && (
+                    <div className="flex justify-between">
+                      <span className="text-sm text-gray-500">Zoho Invoice Id:</span>
+                      <span className="text-sm font-medium">{invoice.zohoInvoiceId}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Issue Date:</span>
                     {editingSections.invoiceSummary ? (

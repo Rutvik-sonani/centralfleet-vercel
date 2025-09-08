@@ -8,24 +8,20 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
-import { Truck, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-react"
+import { Truck, Loader2, AlertCircle, CheckCircle, Mail } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 
-export default function RegisterPage() {
+export default function RegisterInvitePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
   const router = useRouter()
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
     email: "",
-    company: "",
-    password: "",
-    confirmPassword: ""
+    company: ""
   })
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
@@ -34,7 +30,7 @@ export default function RegisterPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated && !authLoading && !redirected) {
-      console.log('RegisterPage: User is authenticated, redirecting to dashboard')
+      console.log('RegisterInvitePage: User is authenticated, redirecting to dashboard')
       setRedirected(true)
       router.replace("/dashboard")
     }
@@ -46,20 +42,10 @@ export default function RegisterPage() {
   }
 
   const validateForm = () => {
-    const { firstName, lastName, email, company, password, confirmPassword } = formData
+    const { firstName, lastName, email, company } = formData
     
-    if (!firstName.trim() || !lastName.trim() || !email.trim() || !company.trim() || !password || !confirmPassword) {
+    if (!firstName.trim() || !lastName.trim() || !email.trim() || !company.trim()) {
       setError("All fields are required")
-      return false
-    }
-
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long")
-      return false
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match")
       return false
     }
 
@@ -81,7 +67,7 @@ export default function RegisterPage() {
     setError("")
 
     try {
-      const response = await fetch('/api/auth/register', {
+      const response = await fetch('/api/auth/register-invite', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -90,8 +76,7 @@ export default function RegisterPage() {
           firstName: formData.firstName.trim(),
           lastName: formData.lastName.trim(),
           email: formData.email.trim().toLowerCase(),
-          company: formData.company.trim(),
-          password: formData.password
+          company: formData.company.trim()
         }),
       })
 
@@ -99,9 +84,6 @@ export default function RegisterPage() {
 
       if (response.ok && data.success) {
         setSuccess(true)
-        setTimeout(() => {
-          window.location.href = "/login"
-        }, 2000)
       } else {
         setError(data.error || "Registration failed")
       }
@@ -131,16 +113,63 @@ export default function RegisterPage() {
   if (success) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-8 text-center">
-            <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-              <CheckCircle className="h-8 w-8 text-green-600" />
+        <div className="max-w-md w-full">
+          <div className="text-center mb-8">
+            <div className="flex items-center justify-center mb-4">
+              <div className="bg-blue-600 p-3 rounded-xl">
+                <Truck className="h-8 w-8 text-white" />
+              </div>
             </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Registration Successful!</h2>
-            <p className="text-gray-600 mb-4">Your account has been created successfully.</p>
-            <p className="text-sm text-blue-600">Redirecting to login page...</p>
-          </CardContent>
-        </Card>
+            <h1 className="text-3xl font-bold text-gray-900">Central Fleet</h1>
+          </div>
+
+          <Card className="card">
+            <CardContent className="p-8 text-center">
+              <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                <CheckCircle className="h-8 w-8 text-green-600" />
+              </div>
+              <h2 className="text-xl font-semibold text-gray-900 mb-2">Registration Successful!</h2>
+              <p className="text-gray-600 mb-4">
+                We've sent a verification email to <strong>{formData.email}</strong>
+              </p>
+              <div className="bg-blue-50 p-4 rounded-lg mb-4">
+                <div className="flex items-center justify-center mb-2">
+                  <Mail className="h-5 w-5 text-blue-600 mr-2" />
+                  <span className="text-sm font-medium text-blue-900">Check Your Email</span>
+                </div>
+                <p className="text-sm text-blue-700">
+                  Click the verification link in your email to set your password and complete your account setup.
+                </p>
+              </div>
+              <p className="text-xs text-gray-500 mb-6">
+                Didn't receive the email? Check your spam folder or contact support.
+              </p>
+              
+              <div className="space-y-3">
+                <Link href="/login" className="block">
+                  <Button className="w-full">
+                    Go to Login
+                  </Button>
+                </Link>
+                <Button 
+                  variant="outline" 
+                  className="w-full" 
+                  onClick={() => {
+                    setSuccess(false)
+                    setFormData({
+                      firstName: "",
+                      lastName: "",
+                      email: "",
+                      company: ""
+                    })
+                  }}
+                >
+                  Register Another Account
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     )
   }
@@ -163,6 +192,13 @@ export default function RegisterPage() {
         {/* Registration Form */}
         <Card className="card">
           <CardContent className="p-8">
+            <div className="mb-6 bg-blue-50 p-4 rounded-lg border border-blue-200">
+              <h3 className="text-sm font-medium text-blue-900 mb-1">Quick Registration</h3>
+              <p className="text-xs text-blue-700">
+                Just provide your details below. We'll send you an email to set your password and verify your account.
+              </p>
+            </div>
+
             {error && (
               <Alert className="mb-6 border-red-200 bg-red-50">
                 <AlertCircle className="h-4 w-4 text-red-600" />
@@ -234,60 +270,6 @@ export default function RegisterPage() {
                   required
                   disabled={isLoading}
                 />
-              </div>
-
-
-
-              <div>
-                <Label htmlFor="password" className="text-sm font-medium text-gray-700">
-                  Password
-                </Label>
-                <div className="mt-1 relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={formData.password}
-                    onChange={(e) => handleInputChange("password", e.target.value)}
-                    placeholder="Enter your password"
-                    required
-                    disabled={isLoading}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    disabled={isLoading}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <Label htmlFor="confirmPassword" className="text-sm font-medium text-gray-700">
-                  Confirm Password
-                </Label>
-                <div className="mt-1 relative">
-                  <Input
-                    id="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
-                    value={formData.confirmPassword}
-                    onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
-                    placeholder="Confirm your password"
-                    required
-                    disabled={isLoading}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    disabled={isLoading}
-                  >
-                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
               </div>
 
               <Button type="submit" className="w-full btn-primary" disabled={isLoading}>
