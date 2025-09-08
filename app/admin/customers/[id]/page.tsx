@@ -779,10 +779,10 @@ export default function CustomerDetailPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Customers
               </Button>
-              <Button onClick={handleRegenerateLink} variant="outline" className="text-orange-600 hover:text-orange-700 hover:bg-orange-50">
+              {/* <Button onClick={handleRegenerateLink} variant="outline" className="text-orange-600 hover:text-orange-700 hover:bg-orange-50">
                 <RefreshCw className="h-4 w-4 mr-2" />
                 Regenerate Link
-              </Button>
+              </Button> */}
               <Button onClick={handleCreateQuote} className="bg-blue-600 hover:bg-blue-700 text-white">
                 <Plus className="h-4 w-4 mr-2" />
                 Create Quote
