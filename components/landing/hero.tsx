@@ -15,15 +15,32 @@ const validateVIN = (vin: string): boolean => {
   return /^[A-HJ-NPR-Z0-9]{17}$/i.test(vin)
 }
 
-const decodeVIN = (vin: string) => {
-  // Mock data - in real implementation, this would call a VIN decode API
-  const mockData = {
-    "1HGBH41JXMN109186": { year: "2021", make: "Honda", model: "Accord" },
-    "1FTFW1ET5DFC10312": { year: "2013", make: "Ford", model: "F-150" },
-    "5UXCR6C53L9B12345": { year: "2020", make: "BMW", model: "X5" },
-    JM1BK32F261220932: { year: "2006", make: "Mazda", model: "Mazda3" },
+const decodeVIN = async (vin: string) => {
+  try {
+    const response = await fetch('/api/vin-lookup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ vin }),
+    })
+    
+    const data = await response.json()
+    
+    if (response.ok && data.success) {
+      return {
+        year: data.vehicle.year,
+        make: data.vehicle.make,
+        model: data.vehicle.model,
+      }
+    } else {
+      console.error('VIN lookup failed:', data.error)
+      return null
+    }
+  } catch (error) {
+    console.error('VIN lookup error:', error)
+    return null
   }
-  return mockData[vin as keyof typeof mockData] || null
 }
 
 interface Vehicle {
@@ -91,9 +108,10 @@ export function Hero() {
     }
   }
 
-  const handleVinChange = (id: number, value: string) => {
+  const handleVinChange = async (id: number, value: string) => {
     const upperVin = value.toUpperCase()
 
+    // First update with the new VIN value
     setVehicles(
       vehicles.map((vehicle) => {
         if (vehicle.id === id) {
@@ -114,25 +132,14 @@ export function Hero() {
 
           if (upperVin.length === 17) {
             if (validateVIN(upperVin)) {
-              const decoded = decodeVIN(upperVin)
-              if (decoded) {
-                return {
-                  ...updatedVehicle,
-                  year: decoded.year,
-                  make: decoded.make,
-                  model: decoded.model,
-                  valid: true,
-                  error: "",
-                }
-              } else {
-                return {
-                  ...updatedVehicle,
-                  year: "",
-                  make: "",
-                  model: "",
-                  valid: false,
-                  error: "VIN not found in database",
-                }
+              // Set loading state while API call is in progress
+              return {
+                ...updatedVehicle,
+                year: "",
+                make: "",
+                model: "",
+                valid: false,
+                error: "Loading...",
               }
             } else {
               return {
@@ -158,6 +165,61 @@ export function Hero() {
         return vehicle
       }),
     )
+
+    // If VIN is 17 characters and valid, make API call
+    if (upperVin.length === 17 && validateVIN(upperVin)) {
+      const isDuplicate = vehicles.some((v) => v.id !== id && v.vin === upperVin)
+      
+      if (!isDuplicate) {
+        try {
+          const decoded = await decodeVIN(upperVin)
+          
+          setVehicles((currentVehicles) =>
+            currentVehicles.map((vehicle) => {
+              if (vehicle.id === id && vehicle.vin === upperVin) {
+                if (decoded) {
+                  return {
+                    ...vehicle,
+                    year: decoded.year,
+                    make: decoded.make,
+                    model: decoded.model,
+                    valid: true,
+                    error: "",
+                  }
+                } else {
+                  return {
+                    ...vehicle,
+                    year: "",
+                    make: "",
+                    model: "",
+                    valid: false,
+                    error: "VIN not found in database",
+                  }
+                }
+              }
+              return vehicle
+            }),
+          )
+        } catch (error) {
+          console.error('VIN decode error:', error)
+          setVehicles((currentVehicles) =>
+            currentVehicles.map((vehicle) => {
+              if (vehicle.id === id && vehicle.vin === upperVin) {
+                return {
+                  ...vehicle,
+                  year: "",
+                  make: "",
+                  model: "",
+                  valid: false,
+                  error: "Failed to decode VIN",
+                }
+              }
+              return vehicle
+            }),
+          )
+        }
+      }
+    }
   }
 
   const handleStep1Submit = (e: React.FormEvent) => {
