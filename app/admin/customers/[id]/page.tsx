@@ -981,7 +981,7 @@ export default function CustomerDetailPage() {
                           <div className="space-y-2 text-sm mb-3">
                             <div className="flex items-center space-x-2">
                               <Phone className="h-3 w-3 text-gray-400" />
-                              <span className="text-gray-700">{contact.phone}</span>
+                              <span className="text-gray-700">{contact.phone ? contact.phone : '-'}</span>
                             </div>
                             <div className="flex items-center space-x-2">
                               <Mail className="h-3 w-3 text-gray-400" />
@@ -989,10 +989,10 @@ export default function CustomerDetailPage() {
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            <Button variant="outline" size="sm" onClick={() => handleMessageContact(contact)}>
+                            {/* <Button variant="outline" size="sm" onClick={() => handleMessageContact(contact)}>
                               <MessageSquare className="h-4 w-4 mr-1" />
                               Message
-                            </Button>
+                            </Button> */}
                             {contact.hasPortalAccess ? (
                               <>
                                 <Button
