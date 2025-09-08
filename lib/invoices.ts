@@ -3,17 +3,31 @@ import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineI
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 import { getOrganizationUserIds } from './organization'
 
-// Tax rate lookup function based on user billing address
-export async function getTaxRates(billingAddress: any): Promise<{gstRate: number, qstRate: number, zohoTaxId?: string}> {
-  if (!billingAddress || !billingAddress.province || !billingAddress.country) {
-    console.warn('Invalid billing address for tax lookup, using default rates')
-    return { gstRate: 5.0, qstRate: 3.0, zohoTaxId: "30379000000251340" } // Default Canadian rates with fallback tax ID
+// Tax rate lookup function based on delivery address
+export async function getTaxRates(deliveryAddress: any): Promise<{
+  gstRate: number, 
+  qstRate: number, 
+  hstRate: number, 
+  pstRate: number, 
+  zohoTaxId?: string
+}> {
+
+  if (!deliveryAddress || !deliveryAddress.province || !deliveryAddress.country) {
+    console.warn('Invalid delivery address for tax lookup, using default rates')
+    return { 
+      gstRate: 5.0, 
+      qstRate: 0.0, 
+      hstRate: 0.0, 
+      pstRate: 0.0, 
+      zohoTaxId: "30379000000251340" 
+    } // Default Canadian rates with fallback tax ID
   }
 
-  console.log('Billing address:', billingAddress)
+  console.log('Delivery address:', deliveryAddress)
   
-  const province = billingAddress.province.trim().toUpperCase()
-  const country = billingAddress.country.trim().toUpperCase()
+  // get intial of 2 characters of the province
+  const province = deliveryAddress.province.trim().toUpperCase().slice(0, 2)
+  const country = deliveryAddress.country.trim().toUpperCase()
 
   console.log('Province:', province)
   console.log('Country:', country)
@@ -29,21 +43,37 @@ export async function getTaxRates(billingAddress: any): Promise<{gstRate: number
     console.log('Tax rate:', taxRate)
     console.log('Tax rate gstRate:', taxRate?.gstRate)
     console.log('Tax rate qstRate:', taxRate?.qstRate)
+    console.log('Tax rate hstRate:', taxRate?.hstRate)
+    console.log('Tax rate pstRate:', taxRate?.pstRate)
     console.log('Tax rate zohoTaxId:', taxRate?.zohoTaxId)
     if (taxRate) {
       return {
-        gstRate: Number(taxRate.gstRate),
-        qstRate: Number(taxRate.qstRate),
+        gstRate: Number(taxRate.gstRate || 0),
+        qstRate: Number(taxRate.qstRate || 0),
+        hstRate: Number(taxRate.hstRate || 0),
+        pstRate: Number(taxRate.pstRate || 0),
         zohoTaxId: taxRate.zohoTaxId || "30379000000251340" // Use stored Zoho tax ID or fallback
       }
     } else {
       console.warn(`No tax rates found for ${province}, ${country}, using defaults`)
       // Default Canadian tax rates with fallback tax ID
-      return { gstRate: 5.0, qstRate: 3.0, zohoTaxId: "30379000000251340" }
+      return { 
+        gstRate: 5.0, 
+        qstRate: 0.0, 
+        hstRate: 0.0, 
+        pstRate: 0.0, 
+        zohoTaxId: "30379000000251340" 
+      }
     }
   } catch (error) {
     console.error('Error fetching tax rates:', error)
-    return { gstRate: 5.0, qstRate: 3.0, zohoTaxId: "30379000000251340" } // Default fallback
+    return { 
+      gstRate: 5.0, 
+      qstRate: 0.0, 
+      hstRate: 0.0, 
+      pstRate: 0.0, 
+      zohoTaxId: "30379000000251340" 
+    } // Default fallback
   }
 }
 
@@ -113,6 +143,10 @@ export interface CreateInvoiceData {
   tax_amount: number
   gst_rate?: number
   gst_amount?: number
+  qst_rate?: number
+  qst_amount?: number
+  hst_rate?: number
+  hst_amount?: number
   pst_rate?: number
   pst_amount?: number
   total_amount: number
@@ -127,6 +161,7 @@ export interface CreateInvoiceData {
   from_phone?: string
   from_email?: string
   from_tax_id?: string
+  zoho_tax_id?: string
   line_items: {
     description: string
     details?: string
@@ -196,6 +231,10 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           taxAmount: data.tax_amount,
           gstRate: data.gst_rate || 0,
           gstAmount: data.gst_amount || 0,
+          qstRate: data.qst_rate || 0,
+          qstAmount: data.qst_amount || 0,
+          hstRate: data.hst_rate || 0,
+          hstAmount: data.hst_amount || 0,
           pstRate: data.pst_rate || 0,
           pstAmount: data.pst_amount || 0,
           totalAmount: data.total_amount,
@@ -287,7 +326,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             zohoContactId: user.zohoContactId,
             zohoBillingAddressId: user.zohoBillingAddressId || undefined
           },
-          taxRates.zohoTaxId
+          data.zoho_tax_id || "30379000000251340"
         );
 
         // Update invoice with Zoho invoice ID
@@ -690,11 +729,25 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       subtotal = 1000 // Default fallback price
     }
     
-    // Get tax rates based on user billing address
-    const taxRates = await getTaxRates(order.user?.billingAddress)
+    // Get tax rates based on delivery address
+    const deliveryAddress = {
+      province: order.quote.deliveryState,
+      country: 'Canada' // Default to Canada, could be enhanced to parse from deliveryAddress
+    }
+
+    console.log('Delivery address:', deliveryAddress);
+
+    const taxRates = await getTaxRates(deliveryAddress)
+    console.log('Tax rates:', taxRates);
     const gstAmount = (subtotal * taxRates.gstRate) / 100
-    const pstAmount = (subtotal * taxRates.qstRate) / 100
-    const totalTaxAmount = gstAmount + pstAmount
+    const qstAmount = (subtotal * taxRates.qstRate) / 100
+    const hstAmount = (subtotal * taxRates.hstRate) / 100
+    const pstAmount = (subtotal * taxRates.pstRate) / 100
+    console.log('GST amount:', gstAmount);
+    console.log('QST amount:', qstAmount);
+    console.log('HST amount:', hstAmount);
+    console.log('PST amount:', pstAmount);
+    const totalTaxAmount = gstAmount + qstAmount + hstAmount + pstAmount
     const totalAmount = subtotal + totalTaxAmount
     
     // Create line items based on the specific vehicle for this order
@@ -725,11 +778,15 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       order_id: orderId,
       user_id: order.userId,
       subtotal,
-      tax_rate: taxRates.gstRate + taxRates.qstRate, // Combined for legacy compatibility
+      tax_rate: taxRates.gstRate + taxRates.qstRate + taxRates.hstRate + taxRates.pstRate, // Combined for legacy compatibility
       tax_amount: totalTaxAmount,
       gst_rate: taxRates.gstRate,
       gst_amount: gstAmount,
-      pst_rate: taxRates.qstRate,
+      qst_rate: taxRates.qstRate,
+      qst_amount: qstAmount,
+      hst_rate: taxRates.hstRate,
+      hst_amount: hstAmount,
+      pst_rate: taxRates.pstRate,
       pst_amount: pstAmount,
       total_amount: totalAmount,
       terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
@@ -744,8 +801,11 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       from_phone: '(514) 556-3597',
       from_email: 'billing@centralfleet.ca',
       from_tax_id: '123456789 RT0001',
+      zoho_tax_id: taxRates.zohoTaxId,
       line_items: lineItems
     }
+
+    console.log('Invoice data:', invoiceData);
     
     return await createInvoice(invoiceData)
   } catch (error) {
@@ -770,6 +830,10 @@ function transformInvoice(invoice: any): Invoice {
     tax_amount: invoice.taxAmount.toNumber(),
     gst_rate: invoice.gstRate?.toNumber(),
     gst_amount: invoice.gstAmount?.toNumber(),
+    qst_rate: invoice.qstRate?.toNumber(),
+    qst_amount: invoice.qstAmount?.toNumber(),
+    hst_rate: invoice.hstRate?.toNumber(),
+    hst_amount: invoice.hstAmount?.toNumber(),
     pst_rate: invoice.pstRate?.toNumber(),
     pst_amount: invoice.pstAmount?.toNumber(),
     total_amount: invoice.totalAmount.toNumber(),
@@ -808,6 +872,10 @@ export async function updateInvoiceDetails(
     tax_amount?: number
     gst_rate?: number
     gst_amount?: number
+    qst_rate?: number
+    qst_amount?: number
+    hst_rate?: number
+    hst_amount?: number
     pst_rate?: number
     pst_amount?: number
     total_amount?: number
@@ -847,6 +915,18 @@ export async function updateInvoiceDetails(
     }
     if (updateData.gst_amount !== undefined) {
       data.gstAmount = updateData.gst_amount
+    }
+    if (updateData.qst_rate !== undefined) {
+      data.qstRate = updateData.qst_rate
+    }
+    if (updateData.qst_amount !== undefined) {
+      data.qstAmount = updateData.qst_amount
+    }
+    if (updateData.hst_rate !== undefined) {
+      data.hstRate = updateData.hst_rate
+    }
+    if (updateData.hst_amount !== undefined) {
+      data.hstAmount = updateData.hst_amount
     }
     if (updateData.pst_rate !== undefined) {
       data.pstRate = updateData.pst_rate

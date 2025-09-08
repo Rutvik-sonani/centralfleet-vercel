@@ -43,6 +43,14 @@ interface DisplayInvoice {
   subtotal: number
   tax: number
   taxRate: number
+  gstRate?: number
+  gstAmount?: number
+  qstRate?: number
+  qstAmount?: number
+  hstRate?: number
+  hstAmount?: number
+  pstRate?: number
+  pstAmount?: number
   order: {
     id: string
     status: string
@@ -118,7 +126,15 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
     amount: apiInvoice.total_amount,
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
-    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0),
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.qst_rate || 0) + (apiInvoice.hst_rate || 0) + (apiInvoice.pst_rate || 0),
+    gstRate: apiInvoice.gst_rate,
+    gstAmount: apiInvoice.gst_amount,
+    qstRate: apiInvoice.qst_rate,
+    qstAmount: apiInvoice.qst_amount,
+    hstRate: apiInvoice.hst_rate,
+    hstAmount: apiInvoice.hst_amount,
+    pstRate: apiInvoice.pst_rate,
+    pstAmount: apiInvoice.pst_amount,
     order: {
       id: apiInvoice.order?.orderId || 'N/A',
       status: apiInvoice.order?.status || 'N/A',
@@ -712,10 +728,37 @@ export default function InvoiceDetailsPage() {
                       <span className="text-gray-600">Subtotal:</span>
                       <span className="text-gray-900">${invoice.subtotal.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Tax ({invoice.taxRate}%):</span>
-                      <span className="text-gray-900">${invoice.tax.toLocaleString()}</span>
-                    </div>
+                    {invoice.gstRate && invoice.gstAmount && invoice.gstRate > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">GST ({invoice.gstRate}%):</span>
+                        <span className="text-gray-900">${invoice.gstAmount.toLocaleString()}</span>
+                      </div>
+                    )}
+                    {invoice.qstRate && invoice.qstAmount && invoice.qstRate > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">QST ({invoice.qstRate}%):</span>
+                        <span className="text-gray-900">${invoice.qstAmount.toLocaleString()}</span>
+                      </div>
+                    )}
+                    {invoice.hstRate && invoice.hstAmount && invoice.hstRate > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">HST ({invoice.hstRate}%):</span>
+                        <span className="text-gray-900">${invoice.hstAmount.toLocaleString()}</span>
+                      </div>
+                    )}
+                    {invoice.pstRate && invoice.pstAmount && invoice.pstRate > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">PST ({invoice.pstRate}%):</span>
+                        <span className="text-gray-900">${invoice.pstAmount.toLocaleString()}</span>
+                      </div>
+                    )}
+                    {(!invoice.gstRate && !invoice.qstRate && !invoice.hstRate && !invoice.pstRate) || 
+                     (invoice.tax > 0 && !(invoice.gstAmount || invoice.qstAmount || invoice.hstAmount || invoice.pstAmount)) ? (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Tax ({invoice.taxRate}%):</span>
+                        <span className="text-gray-900">${invoice.tax.toLocaleString()}</span>
+                      </div>
+                    ) : null}
                     <Separator />
                     <div className="flex justify-between text-lg font-semibold">
                       <span className="text-gray-900">Total:</span>

@@ -156,7 +156,11 @@ export default function AdminInvoiceDetailsPage() {
     gst_rate: 5, // Default GST rate
     pst_rate: 3, // Default PST rate
     gst_amount: 0,
-    pst_amount: 0
+    pst_amount: 0,
+    qst_rate: 0,
+    qst_amount: 0,
+    hst_rate: 0,
+    hst_amount: 0
   })
 
   const [customerInfoForm, setCustomerInfoForm] = useState({
@@ -247,12 +251,21 @@ export default function AdminInvoiceDetailsPage() {
           const pstRate = (invoiceData as any).pst_rate || 0
           const gstAmount = (invoiceData as any).gst_amount || 0
           const pstAmount = (invoiceData as any).pst_amount || 0
+
+          const qstRate = (invoiceData as any).qst_rate || 0
+          const qstAmount = (invoiceData as any).qst_amount || 0
+          const hstRate = (invoiceData as any).hst_rate || 0
+          const hstAmount = (invoiceData as any).hst_amount || 0
           
           setTaxRatesForm({
             gst_rate: gstRate,
             pst_rate: pstRate,
             gst_amount: gstAmount,
-            pst_amount: pstAmount
+            pst_amount: pstAmount,
+            qst_rate: qstRate,
+            qst_amount: qstAmount,
+            hst_rate: hstRate,
+            hst_amount: hstAmount
           })
 
           setCustomerInfoForm({
@@ -1467,14 +1480,30 @@ export default function AdminInvoiceDetailsPage() {
                       </>
                     ) : (
                       <>
+                        {taxRatesForm.gst_rate !== 0 && (
                         <div className="flex justify-between text-sm">
                           <span className="text-gray-600">GST ({taxRatesForm.gst_rate}%):</span>
                           <span className="text-gray-900">{formatCurrency(taxRatesForm.gst_amount)}</span>
                         </div>
+                        )}
+                        {taxRatesForm.pst_rate !== 0 && (
                         <div className="flex justify-between text-sm">
                           <span className="text-gray-600">PST ({taxRatesForm.pst_rate}%):</span>
                           <span className="text-gray-900">{formatCurrency(taxRatesForm.pst_amount)}</span>
                         </div>
+                        )}
+                        {taxRatesForm.qst_rate !== 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">QST ({taxRatesForm.qst_rate}%):</span>
+                          <span className="text-gray-900">{formatCurrency(taxRatesForm.qst_amount)}</span>
+                        </div>
+                        )}
+                        {taxRatesForm.hst_rate !== 0 && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">HST ({taxRatesForm.hst_rate}%):</span>
+                          <span className="text-gray-900">{formatCurrency(taxRatesForm.hst_amount)}</span>
+                        </div>
+                        )}
                       </>
                     )}
                     

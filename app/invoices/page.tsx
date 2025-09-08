@@ -158,7 +158,7 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: 
     amount: apiInvoice.total_amount,
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
-    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0),
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.qst_rate || 0) + (apiInvoice.hst_rate || 0) + (apiInvoice.pst_rate || 0),
     lineItems: apiInvoice.lineItems?.map(item => ({
       description: item.description,
       details: `Quantity: ${item.quantity}`,
