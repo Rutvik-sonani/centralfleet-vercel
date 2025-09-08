@@ -58,9 +58,8 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
   total: number
 }> {
   try {
-    // Build where clause - only get users with CUSTOMER role and parentUserId is null (main customers only)
+    // Build where clause - only get users where parentUserId is null (main accounts only, not organization sub-users)
     const whereClause: Prisma.UserWhereInput = {
-      // role: 'CUSTOMER',
       parentUserId: null
     }
     
@@ -170,10 +169,9 @@ export async function getCustomerStats(): Promise<CustomerStats> {
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
     
-    // Get all customers with their related data
+    // Get all users with their related data - only main accounts (parentUserId is null)
     const customers = await prisma.user.findMany({
       where: { 
-        // role: 'CUSTOMER',
         parentUserId: null
       },
       include: {
