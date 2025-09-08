@@ -491,7 +491,17 @@ export async function getDetailedCustomer(customerId: number) {
         role: 'CUSTOMER'
       },
       include: {
-        organizationUsers: true,
+        organizationUsers: {
+          include: {
+            quotes: true,
+            orders: {
+              include: {
+                invoices: true
+              }
+            },
+            invoices: true
+          }
+        },
         customerActivities: {
           orderBy: { createdAt: 'desc' },
           take: 10
@@ -523,6 +533,30 @@ export async function getDetailedCustomer(customerId: number) {
     if (!user) {
       return null
     }
+
+    // Initialize with main user's data
+    let totalQuotes = user.quotes?.length || 0
+    let totalOrders = user.orders?.length || 0
+    let totalSpent = user.invoices?.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
+    
+    // Calculate active quotes and orders for main user
+    const activeQuoteStatuses = ['REQUESTED', 'SENT', 'SOURCING_RATES', 'READY_FOR_REVIEW', 'CARRIER_ASSIGNED']
+    const activeOrderStatuses = ['PENDING', 'CONFIRMED', 'IN_TRANSIT' , 'DELIVERED']
+    
+    let activeQuotes = user.quotes?.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
+    let activeOrders = user.orders?.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
+
+    // Add sub-users data
+    user.organizationUsers?.forEach((subUser: any) => {
+      console.log('subUser', subUser)
+      totalQuotes += subUser.quotes?.length || 0
+      totalOrders += subUser.orders?.length || 0
+      totalSpent += subUser.invoices?.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
+      
+      // Add active quotes and orders from sub-users
+      activeQuotes += subUser.quotes?.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
+      activeOrders += subUser.orders?.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
+    })
     
     // Transform the user data to match frontend interface
     const customer = {
@@ -531,8 +565,8 @@ export async function getDetailedCustomer(customerId: number) {
       type: user.customerType?.toLowerCase() || 'individual',
       status: user.status?.toLowerCase() || 'active',
       rating: user.rating ? parseFloat(user.rating.toString()) : 0,
-      totalOrders: user.totalOrders,
-      totalSpent: parseFloat(user.totalSpent.toString()),
+      totalOrders: totalOrders,
+      totalSpent: totalSpent,
       averageOrderValue: parseFloat(user.averageOrderValue.toString()),
       contactPerson: user.contactPerson || `${user.firstName} ${user.lastName}`,
       phone: user.phone || '',
@@ -545,8 +579,8 @@ export async function getDetailedCustomer(customerId: number) {
       lastOrderDate: user.lastOrderDate?.toISOString() || '',
       joinedDate: user.createdAt.toISOString().split('T')[0],
       accountManager: user.accountManager || '',
-      activeQuotes: user.activeQuotes,
-      activeOrders: user.activeOrders,
+      activeQuotes: activeQuotes,
+      activeOrders: activeOrders,
       overdueInvoices: user.overdueInvoices,
       paymentVelocity: user.paymentVelocity,
       creditStatus: user.creditStatus,
