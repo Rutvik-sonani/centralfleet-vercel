@@ -760,10 +760,6 @@ export default function CustomerDetailPage() {
                 <Badge className={getStatusColor(customer.status)}>
                   {customer.status.charAt(0).toUpperCase() + customer.status.slice(1)}
                 </Badge>
-                <div className="flex items-center space-x-1">
-                  <Star className={`h-4 w-4 ${getRatingColor(customer.rating)}`} fill="currentColor" />
-                  <span className={`font-medium ${getRatingColor(customer.rating)}`}>{customer.rating}</span>
-                </div>
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 Customer ID: {customer.id} | {customer.totalOrders.toLocaleString()} orders • $
