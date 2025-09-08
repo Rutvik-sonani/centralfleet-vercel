@@ -574,7 +574,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                           // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
                           // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
                           if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
-                            perVehiclePrice = Math.round(carrierPrice / 2);
+                            perVehiclePrice = Math.round(carrierPrice / vehicleCount);
                           }
                         }
                         
@@ -617,7 +617,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                             // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
                             // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
                             if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
-                              perVehicleCarrierPrice = Math.round(carrierPrice / 2);
+                              perVehicleCarrierPrice = Math.round(carrierPrice / vehicleCount);
                             }
                           }
                           
