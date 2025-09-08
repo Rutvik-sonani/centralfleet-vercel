@@ -286,7 +286,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                           {user?.firstName} {user?.lastName}
                         </p>
                         <p className="text-xs text-gray-500">{user?.organizationName}</p>
-                        <div className="flex items-center space-x-1">
+                        {/* <div className="flex items-center space-x-1">
                           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
                             user?.organizationRole === 'OWNER' ? 'bg-purple-100 text-purple-800' :
                             user?.organizationRole === 'ADMIN' ? 'bg-blue-100 text-blue-800' :
@@ -294,7 +294,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                           }`}>
                             {user?.organizationRole}
                           </span>
-                        </div>
+                        </div> */}
                       </div>
                       <ChevronDown className="h-4 w-4 text-gray-400" />
                     </button>

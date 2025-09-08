@@ -453,7 +453,7 @@ export default function OrganizationPage() {
                           </SelectContent>
                         </Select>
 
-                        <AlertDialog>
+                        {/* <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700">
                               <Trash2 className="h-4 w-4" />
@@ -477,7 +477,7 @@ export default function OrganizationPage() {
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
-                        </AlertDialog>
+                        </AlertDialog> */}
                       </div>
                     )}
                   </div>
