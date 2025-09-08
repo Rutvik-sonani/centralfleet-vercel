@@ -546,6 +546,10 @@ export async function getDetailedCustomer(customerId: number) {
     let activeQuotes = user.quotes?.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
     let activeOrders = user.orders?.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
 
+    // Collect all orders from main user and sub-users to find the actual last order date
+    let allOrders = [...(user.orders || [])]
+    let lastOrderDate: Date | null = null
+
     // Add sub-users data
     user.organizationUsers?.forEach((subUser: any) => {
       console.log('subUser', subUser)
@@ -556,7 +560,18 @@ export async function getDetailedCustomer(customerId: number) {
       // Add active quotes and orders from sub-users
       activeQuotes += subUser.quotes?.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
       activeOrders += subUser.orders?.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
+      
+      // Add sub-user orders to the collection
+      allOrders = [...allOrders, ...(subUser.orders || [])]
     })
+
+    // Find the most recent order date from all users in the company
+    if (allOrders.length > 0) {
+      const sortedOrders = allOrders.sort((a: any, b: any) => 
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+      lastOrderDate = new Date(sortedOrders[0].createdAt)
+    }
     
     // Transform the user data to match frontend interface
     const customer = {
@@ -576,7 +591,7 @@ export async function getDetailedCustomer(customerId: number) {
       creditLimit: user.creditLimit ? parseFloat(user.creditLimit.toString()) : 0,
       currentBalance: parseFloat(user.currentBalance.toString()),
       preferredCarriers: user.preferredCarriers,
-      lastOrderDate: user.lastOrderDate?.toISOString() || '',
+      lastOrderDate: lastOrderDate ? lastOrderDate.toISOString().split('T')[0] : '',
       joinedDate: user.createdAt.toISOString().split('T')[0],
       accountManager: user.accountManager || '',
       activeQuotes: activeQuotes,

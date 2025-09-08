@@ -1063,7 +1063,9 @@ export default function CustomerDetailPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Last Order:</span>
-                    <span className="text-sm font-medium">{new Date(customer.lastOrderDate).toLocaleDateString()}</span>
+                    <span className="text-sm font-medium">
+                      {customer.lastOrderDate || '—'}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Preferred Service:</span>
