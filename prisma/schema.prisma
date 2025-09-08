@@ -70,6 +70,7 @@ model User {
   quote_documents         quote_documents[]
   quotes                  Quote[]
   emailVerificationTokens EmailVerificationToken[]
+  contactMessageReplies   ContactMessage[]
   // Organization relationships
   parentUser              User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
   organizationUsers       User[]                   @relation("OrganizationUsers")
@@ -974,4 +975,34 @@ enum EmailLogStatus {
   PENDING @map("pending")
   SENT    @map("sent")
   FAILED  @map("failed")
+}
+
+model ContactMessage {
+  id        Int                  @id @default(autoincrement())
+  name      String               @db.VarChar(255)
+  email     String               @db.VarChar(255)
+  phone     String?              @db.VarChar(50)
+  subject   String               @db.VarChar(255)
+  message   String               @db.Text
+  status    ContactMessageStatus @default(NEW)
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+  
+  // Admin fields for managing contact messages
+  adminNotes  String?   @map("admin_notes") @db.Text
+  repliedAt   DateTime? @map("replied_at")
+  repliedBy   Int?      @map("replied_by")
+  repliedUser User?     @relation(fields: [repliedBy], references: [id])
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([email])
+  @@map("contact_messages")
+}
+
+enum ContactMessageStatus {
+  NEW     @map("new")
+  READ    @map("read")
+  REPLIED @map("replied")
+  CLOSED  @map("closed")
 }
