@@ -2952,6 +2952,11 @@ Central Fleet Team`,
     router.push("/admin/quotes")
   }
 
+  // Helper function to check if quote should be readonly
+  const isQuoteReadonly = (status: string) => {
+    return status === 'quote_accepted' || status === 'quote_rejected'
+  }
+
   const getProgressSteps = (status: string) => {
     const steps = [
       {
@@ -3492,14 +3497,16 @@ Central Fleet Team`,
                         <Package className="h-5 w-5 mr-2" />
                         Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
                       </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => startEditing("vehicle")}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
-                      >
-                        <Edit className="h-4 w-4 text-gray-400" />
-                      </Button>
+                      {!isQuoteReadonly(quote.status) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditing("vehicle")}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                        >
+                          <Edit className="h-4 w-4 text-gray-400" />
+                        </Button>
+                      )}
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -3854,14 +3861,16 @@ Central Fleet Team`,
                         {/* <Badge variant="outline" className="text-xs">
                           {quote?.route?.distance}
                         </Badge> */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => startEditing("route")}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
-                        >
-                          <Edit className="h-4 w-4 text-gray-400" />
-                        </Button>
+                        {!isQuoteReadonly(quote.status) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startEditing("route")}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                          >
+                            <Edit className="h-4 w-4 text-gray-400" />
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
@@ -3936,13 +3945,19 @@ Central Fleet Team`,
                             </div>
                             <div className="flex items-center text-sm text-gray-500">
                               <FileText className="h-4 w-4 mr-2" />
-                              <EditableField
-                                value={quote?.route?.pickup?.notes}
-                                onSave={handleSavePickupInstructions}
-                                placeholder="Add pickup notes..."
-                                displayPrefix=""
-                                multiline={true}
-                              />
+                              {isQuoteReadonly(quote?.status || '') ? (
+                                <span className="text-gray-700">
+                                  {quote?.route?.pickup?.notes || 'No pickup notes'}
+                                </span>
+                              ) : (
+                                <EditableField
+                                  value={quote?.route?.pickup?.notes}
+                                  onSave={handleSavePickupInstructions}
+                                  placeholder="Add pickup notes..."
+                                  displayPrefix=""
+                                  multiline={true}
+                                />
+                              )}
                             </div>
                           </div>
                         </>
@@ -4000,13 +4015,19 @@ Central Fleet Team`,
                             </div>
                             <div className="flex items-center text-sm text-gray-500">
                               <FileText className="h-4 w-4 mr-2" />
-                              <EditableField
-                                value={quote?.route?.delivery?.notes}
-                                onSave={handleSaveDeliveryInstructions}
-                                placeholder="Add delivery notes..."
-                                displayPrefix=""
-                                multiline={true}
-                              />
+                              {isQuoteReadonly(quote?.status || '') ? (
+                                <span className="text-gray-700">
+                                  {quote?.route?.delivery?.notes || 'No delivery notes'}
+                                </span>
+                              ) : (
+                                <EditableField
+                                  value={quote?.route?.delivery?.notes}
+                                  onSave={handleSaveDeliveryInstructions}
+                                  placeholder="Add delivery notes..."
+                                  displayPrefix=""
+                                  multiline={true}
+                                />
+                              )}
                             </div>
                           </div>
                         </>
@@ -4077,14 +4098,16 @@ Central Fleet Team`,
                         <DollarSign className="h-4 w-4 mr-2 text-lg" />
                         Quote Information
                       </CardTitle>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => startEditing("pricing")}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
-                      >
-                        <Edit className="h-4 w-4 text-gray-400" />
-                      </Button>
+                      {!isQuoteReadonly(quote.status) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditing("pricing")}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                        >
+                          <Edit className="h-4 w-4 text-gray-400" />
+                        </Button>
+                      )}
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -5020,8 +5043,8 @@ Central Fleet Team`,
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {carrierQuotesHook.quotes.map((quote, index) => {
-                          const receivedTime = new Date(quote.receivedAt);
+                        {carrierQuotesHook.quotes.map((receivedQuote, index) => {
+                          const receivedTime = new Date(receivedQuote.receivedAt);
                           const now = new Date();
                           const diffInHours = Math.floor((now.getTime() - receivedTime.getTime()) / (1000 * 60 * 60));
                           const timeAgo = diffInHours < 1 ? 'just now' : `${diffInHours}hr ago`;
@@ -5029,18 +5052,18 @@ Central Fleet Team`,
                           // Determine badge type based on price ranking
                           const allPrices = carrierQuotesHook.quotes.map(q => parseFloat(q.carrierAmount));
                           const minPrice = Math.min(...allPrices);
-                          const currentPrice = parseFloat(quote.carrierAmount);
+                          const currentPrice = parseFloat(receivedQuote.carrierAmount);
                           const isCheapest = currentPrice === minPrice;
-                          const currentTransitDays = parseTransitDays(quote.transitDays);
+                          const currentTransitDays = parseTransitDays(receivedQuote.transitDays);
                           const isFastest = currentTransitDays && minTransitDays && currentTransitDays === minTransitDays;
-                          const isSelected = selectedReceivedQuote === quote.id;
+                          const isSelected = selectedReceivedQuote === receivedQuote.id;
 
                           return (
-                            <div key={quote.id} className={`${isSelected ? 'border-2 border-gray-300 bg-gray-50' : 'border border-gray-200 bg-white'} rounded-lg p-4`}>
+                            <div key={receivedQuote.id} className={`${isSelected ? 'border-2 border-gray-300 bg-gray-50' : 'border border-gray-200 bg-white'} rounded-lg p-4`}>
                               {/* Header with company name and badge */}
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center gap-2">
-                                  <h3 className="font-semibold text-gray-900">{quote.carrier.name}</h3>
+                                  <h3 className="font-semibold text-gray-900">{receivedQuote.carrier.name}</h3>
                                   {isSelected && (
                                     <Badge className="inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-gray-600 text-white text-xs px-2 py-0">
                                       SELECTED
@@ -5094,22 +5117,22 @@ Central Fleet Team`,
                                 <div className="text-right space-y-2">
                                   <div>
                                     <span className="text-2xl font-bold text-gray-900">
-                                      ${parseFloat(quote.carrierAmount).toLocaleString()}
+                                      ${parseFloat(receivedQuote.carrierAmount).toLocaleString()}
                                     </span>
                                   </div>
                                   <div>
                                     <span className="text-sm text-gray-900">
-                                      {quote.transitDays ? `${quote.transitDays} days` : '4-5 days'}
+                                      {receivedQuote.transitDays ? `${receivedQuote.transitDays} days` : '4-5 days'}
                                     </span>
                                   </div>
                                   <div>
                                     <span className="text-sm text-gray-900">
-                                      {quote.estimatedPickupDate ? format(new Date(quote.estimatedPickupDate), 'MMM dd, yyyy') : 'Not specified'}
+                                      {receivedQuote.estimatedPickupDate ? format(new Date(receivedQuote.estimatedPickupDate), 'MMM dd, yyyy') : 'Not specified'}
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-end gap-1">
                                     <span className="text-sm font-medium text-gray-900">
-                                      {quote.carrier.rating || '4.8'}
+                                      {receivedQuote.carrier.rating || '4.8'}
                                     </span>
                                     <div className="flex text-yellow-400">
                                       {[...Array(5)].map((_, i) => (
@@ -5119,40 +5142,42 @@ Central Fleet Team`,
                                   </div>
                                   <div>
                                     <span className="text-sm text-gray-900">
-                                      {quote.carrier.onTimeRate || '96'}%
+                                      {receivedQuote.carrier.onTimeRate || '96'}%
                                     </span>
                                   </div>
                                 </div>
                               </div>
 
                               {/* Notes section */}
-                              {quote.responseMessage && quote.responseMessage !== 'Manual entry by admin' && (
+                              {receivedQuote.responseMessage && receivedQuote.responseMessage !== 'Manual entry by admin' && (
                                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
                                   <p className="text-blue-800 text-sm">
-                                    <span className="font-medium">Notes:</span> {quote.responseMessage}
+                                    <span className="font-medium">Notes:</span> {receivedQuote.responseMessage}
                                   </p>
                                 </div>
                               )}
 
                               {/* Action buttons */}
                               <div className="flex gap-3">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="flex-1 h-10 border-gray-300"
-                                  onClick={() => handleEditReceivedQuote(quote)}
-                                >
-                                  <Edit className="w-4 h-4 mr-2" />
-                                  Edit
-                                </Button>
+                                {quote && !isQuoteReadonly(quote.status) && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-10 border-gray-300"
+                                    onClick={() => handleEditReceivedQuote(receivedQuote)}
+                                  >
+                                    <Edit className="w-4 h-4 mr-2" />
+                                    Edit
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   className={`flex-1 h-10 ${isSelected
                                     ? 'hover:bg-white-700 border-gray-300'
                                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                                     }`}
-                                  disabled={processingReceivedQuoteId === quote.id}
-                                  onClick={() => handleSelectReceivedQuote(quote.id)}
+                                  disabled={processingReceivedQuoteId === receivedQuote.id}
+                                  onClick={() => handleSelectReceivedQuote(receivedQuote.id)}
                                 >
                                   {processingReceivedQuoteId === quote.id ? (
                                     <>
