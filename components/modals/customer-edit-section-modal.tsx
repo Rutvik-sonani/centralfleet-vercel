@@ -24,29 +24,27 @@ export default function CustomerEditSectionModal({ isOpen, onClose, section, cus
       switch (section) {
         case 'info':
           setForm({
-            first_name: customerData.first_name || '',
-            last_name: customerData.last_name || '',
+            company: customerData.company || customerData.name || '',
             email: customerData.email || '',
             phone: customerData.phone || '',
-            company: customerData.company || '',
-            customer_type: customerData.customer_type || 'individual'
+            customer_type: customerData.customerType || customerData.customer_type || customerData.type || 'individual'
           })
           break
         case 'billing':
           setForm({
-            billing_email: customerData.billing_email || '',
-            credit_limit: customerData.credit_limit || '',
-            payment_method: customerData.payment_method || '',
-            billing_address: customerData.billing_address || '',
-            billing_city: customerData.billing_city || '',
-            billing_state: customerData.billing_state || '',
-            billing_zip: customerData.billing_zip || ''
+            billing_email: customerData.billingEmail || customerData.billing_email || '',
+            credit_limit: customerData.creditLimit || customerData.credit_limit || '',
+            payment_method: customerData.paymentMethod || customerData.payment_method || '',
+            billing_address: customerData.billingAddress || customerData.billing_address || '',
+            billing_city: customerData.billingCity || customerData.billing_city || '',
+            billing_state: customerData.billingState || customerData.billing_state || '',
+            billing_zip: customerData.billingZip || customerData.billing_zip || ''
           })
           break
         case 'notes':
           setForm({
             notes: customerData.notes || '',
-            internal_notes: customerData.internal_notes || ''
+            internal_notes: customerData.internalNotes || customerData.internal_notes || ''
           })
           break
         case 'carriers':
@@ -75,11 +73,11 @@ export default function CustomerEditSectionModal({ isOpen, onClose, section, cus
 
   const getSectionTitle = () => {
     switch (section) {
-      case 'info': return 'Edit Customer Information'
+      case 'info': return 'Edit Company Information'
       case 'billing': return 'Edit Billing Information'
       case 'notes': return 'Edit Notes'
       case 'carriers': return 'Edit Preferred Carriers'
-      default: return 'Edit Customer'
+      default: return 'Edit Company'
     }
   }
 
@@ -88,25 +86,14 @@ export default function CustomerEditSectionModal({ isOpen, onClose, section, cus
       case 'info':
         return (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="first_name">First Name *</Label>
-                <Input
-                  id="first_name"
-                  value={form.first_name || ''}
-                  onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-                  placeholder="Enter first name"
-                />
-              </div>
-              <div>
-                <Label htmlFor="last_name">Last Name *</Label>
-                <Input
-                  id="last_name"
-                  value={form.last_name || ''}
-                  onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-                  placeholder="Enter last name"
-                />
-              </div>
+            <div>
+              <Label htmlFor="company">Company Name *</Label>
+              <Input
+                id="company"
+                value={form.company || ''}
+                onChange={(e) => setForm({ ...form, company: e.target.value })}
+                placeholder="Enter company name"
+              />
             </div>
 
             <div>
@@ -120,25 +107,14 @@ export default function CustomerEditSectionModal({ isOpen, onClose, section, cus
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="phone">Phone Number</Label>
-                <Input
-                  id="phone"
-                  value={form.phone || ''}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="(555) 123-4567"
-                />
-              </div>
-              <div>
-                <Label htmlFor="company">Company</Label>
-                <Input
-                  id="company"
-                  value={form.company || ''}
-                  onChange={(e) => setForm({ ...form, company: e.target.value })}
-                  placeholder="Company name"
-                />
-              </div>
+            <div>
+              <Label htmlFor="phone">Phone Number</Label>
+              <Input
+                id="phone"
+                value={form.phone || ''}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="(555) 123-4567"
+              />
             </div>
 
             <div>
@@ -152,7 +128,8 @@ export default function CustomerEditSectionModal({ isOpen, onClose, section, cus
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="individual">Individual</SelectItem>
-                  <SelectItem value="business">Business</SelectItem>
+                  <SelectItem value="dealership">Dealership</SelectItem>
+                  <SelectItem value="fleet">Fleet</SelectItem>
                 </SelectContent>
               </Select>
             </div>

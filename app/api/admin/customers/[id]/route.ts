@@ -4,14 +4,15 @@ import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
   
   try {
-    const customerId = parseInt(params.id)
+    const { id } = await params
+    const customerId = parseInt(id)
     
     if (isNaN(customerId)) {
       return NextResponse.json(
@@ -45,10 +46,11 @@ export async function GET(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const customerId = parseInt(params.id)
+    const { id } = await params
+    const customerId = parseInt(id)
     
     if (isNaN(customerId)) {
       return NextResponse.json(
@@ -60,16 +62,9 @@ export async function PUT(
     const updateData = await request.json()
     
     // Validate required fields based on what's being updated
-    if (updateData.first_name !== undefined && !updateData.first_name.trim()) {
+    if (updateData.company !== undefined && !updateData.company.trim()) {
       return NextResponse.json(
-        { success: false, error: 'First name is required' },
-        { status: 400 }
-      )
-    }
-
-    if (updateData.last_name !== undefined && !updateData.last_name.trim()) {
-      return NextResponse.json(
-        { success: false, error: 'Last name is required' },
+        { success: false, error: 'Company name is required' },
         { status: 400 }
       )
     }

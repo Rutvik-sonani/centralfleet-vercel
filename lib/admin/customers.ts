@@ -726,10 +726,12 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
     
     // Customer type
     if (updateData.customer_type) {
-      if (updateData.customer_type === 'business') {
-        updateFields.customerType = 'BUSINESS'
-      } else if (updateData.customer_type === 'individual') {
+      if (updateData.customer_type === 'individual') {
         updateFields.customerType = 'INDIVIDUAL'
+      } else if (updateData.customer_type === 'dealership') {
+        updateFields.customerType = 'DEALERSHIP'
+      } else if (updateData.customer_type === 'fleet') {
+        updateFields.customerType = 'FLEET'
       }
     }
     
