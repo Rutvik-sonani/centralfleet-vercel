@@ -499,7 +499,14 @@ export async function getDetailedCustomer(customerId: number) {
                 invoices: true
               }
             },
-            invoices: true
+            invoices: true,
+            addresses: {
+              orderBy: [
+                { isMain: 'desc' },
+                { isPersonal: 'desc' },
+                { createdAt: 'asc' }
+              ]
+            }
           }
         },
         customerActivities: {
@@ -635,13 +642,30 @@ export async function getDetailedCustomer(customerId: number) {
           hasPortalAccess: orgUser.portalStatus === 'ACTIVE'
         }))
       ],
-      savedAddresses: user.addresses.map(address => ({
-        id: address.id.toString(),
-        label: address.name,
-        address: address.address,
-        isMain: address.isMain,
-        placeDetails: address.placeDetails
-      })),
+      savedAddresses: [
+        // Main user addresses
+        ...user.addresses.map(address => ({
+          id: address.id.toString(),
+          label: address.name,
+          address: address.address,
+          isMain: address.isMain,
+          placeDetails: address.placeDetails,
+          userId: user.id.toString(),
+          userName: `${user.firstName} ${user.lastName}`
+        })),
+        // Organization users addresses
+        ...user.organizationUsers.flatMap(orgUser => 
+          orgUser.addresses.map(address => ({
+            id: address.id.toString(),
+            label: address.name,
+            address: address.address,
+            isMain: address.isMain,
+            placeDetails: address.placeDetails,
+            userId: orgUser.id.toString(),
+            userName: `${orgUser.firstName} ${orgUser.lastName}`
+          }))
+        )
+      ],
       // Transform activities
       currentActivity: user.customerActivities.map(activity => ({
         id: activity.id,

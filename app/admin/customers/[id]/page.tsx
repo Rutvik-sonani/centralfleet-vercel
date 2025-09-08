@@ -65,6 +65,8 @@ interface SavedAddress {
   address: string
   isMain?: boolean
   placeDetails?: any
+  userId?: string
+  userName?: string
 }
 
 interface Customer {
@@ -1164,15 +1166,19 @@ export default function CustomerDetailPage() {
                           Add Address
                         </Button>
                       </div>
-                      <div className="space-y-2">
-                        {customer.savedAddresses.map((address) => (
-                          <AddressItem
-                            key={address.id}
-                            address={address}
-                            onEdit={handleEditAddress}
-                            onDelete={handleDeleteAddress}
-                          />
-                        ))}
+                      <div className="space-y-3">
+                        {customer.savedAddresses.length === 0 ? (
+                          <p className="text-sm text-gray-500 text-center py-4">No saved addresses</p>
+                        ) : (
+                          customer.savedAddresses.map((address) => (
+                            <AddressItem
+                              key={address.id}
+                              address={address}
+                              onEdit={handleEditAddress}
+                              onDelete={handleDeleteAddress}
+                            />
+                          ))
+                        )}
                       </div>
                     </div>
 

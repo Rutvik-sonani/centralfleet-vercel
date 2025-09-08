@@ -13,6 +13,8 @@ interface SavedAddress {
   address: string
   isMain?: boolean
   placeDetails?: any
+  userId?: string
+  userName?: string
 }
 
 interface AddAddressModalProps {
