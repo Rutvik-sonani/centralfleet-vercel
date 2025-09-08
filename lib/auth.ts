@@ -305,7 +305,7 @@ export async function setAuthCookie(user: {
   
   cookieStore.set('auth-token', token, {
     httpOnly: true,
-    secure: IS_PRODUCTION,
+    secure: false,
     sameSite: 'lax',
     maxAge: 7 * 24 * 60 * 60, // 7 days
     domain: COOKIE_DOMAIN,

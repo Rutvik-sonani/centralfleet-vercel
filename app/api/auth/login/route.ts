@@ -7,9 +7,6 @@ if (!JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is required for authentication');
 }
 
-const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || undefined;
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
-
 export async function POST(request: NextRequest) {
   try {
     const { email, password } = await request.json()
