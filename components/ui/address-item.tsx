@@ -9,6 +9,8 @@ interface SavedAddress {
   isMain?: boolean
   contactPerson?: string | null
   contactPhone?: string | null
+  userId?: string
+  userName?: string
 }
 
 interface AddressItemProps {
@@ -28,6 +30,11 @@ export function AddressItem({ address, onEdit, onDelete }: AddressItemProps) {
             {address.isMain && (
               <Badge variant="secondary" className="text-xs">
                 Primary
+              </Badge>
+            )}
+            {address.userName && (
+              <Badge variant="outline" className="text-xs text-gray-600">
+                {address.userName}
               </Badge>
             )}
           </div>

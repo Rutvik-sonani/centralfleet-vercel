@@ -2,16 +2,19 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { MapPin, Loader2 } from "lucide-react"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 
 interface SavedAddress {
   id: string
   label: string
   address: string
   isMain?: boolean
+  placeDetails?: any
+  userId?: string
+  userName?: string
 }
 
 interface AddAddressModalProps {
@@ -33,6 +36,7 @@ export default function AddAddressModal({
     label: "",
     address: "",
     isMain: false,
+    placeDetails: null as any,
   })
   const [isSaving, setIsSaving] = useState(false)
 
@@ -42,12 +46,14 @@ export default function AddAddressModal({
         label: editingAddress.label,
         address: editingAddress.address,
         isMain: editingAddress.isMain || false,
+        placeDetails: editingAddress.placeDetails || null,
       })
     } else {
       setForm({
         label: "",
         address: "",
         isMain: false,
+        placeDetails: null,
       })
     }
   }, [editingAddress])
@@ -66,6 +72,7 @@ export default function AddAddressModal({
         label: form.label,
         address: form.address,
         isMain: form.isMain,
+        placeDetails: form.placeDetails,
       }
 
       await onSave(newAddress)
@@ -78,7 +85,7 @@ export default function AddAddressModal({
   }
 
   const handleCancel = () => {
-    setForm({ label: "", address: "", isMain: false })
+    setForm({ label: "", address: "", isMain: false, placeDetails: null })
     onClose()
   }
 
@@ -103,13 +110,13 @@ export default function AddAddressModal({
           </div>
 
           <div>
-            <Label htmlFor="addressText">Full Address *</Label>
-            <Textarea
+            <GoogleMapsAutocomplete
               id="addressText"
+              label="Full Address"
+              placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
               value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-              placeholder="Enter complete address..."
-              rows={3}
+              onChange={(value, placeDetails) => setForm({ ...form, address: value, placeDetails })}
+              required={true}
             />
           </div>
 

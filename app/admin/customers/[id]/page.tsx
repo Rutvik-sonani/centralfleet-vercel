@@ -64,6 +64,9 @@ interface SavedAddress {
   label: string
   address: string
   isMain?: boolean
+  placeDetails?: any
+  userId?: string
+  userName?: string
 }
 
 interface Customer {
@@ -260,37 +263,102 @@ export default function CustomerDetailPage() {
     setAddAddressModalOpen(true)
   }
 
-  const handleDeleteAddress = (address: SavedAddress) => {
-    if (customer) {
-      const updatedAddresses = customer.savedAddresses.filter((addr) => addr.id !== address.id)
-      setCustomer({ ...customer, savedAddresses: updatedAddresses })
+  const handleDeleteAddress = async (address: SavedAddress) => {
+    if (!customer) return
+
+    if (!confirm(`Are you sure you want to delete the address "${address.label}"?`)) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}/addresses?addressId=${address.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to delete address')
+      }
+
+      const result = await response.json()
+      
+      if (result.success) {
+        // Update local state
+        const updatedAddresses = customer.savedAddresses.filter((addr) => addr.id !== address.id)
+        setCustomer({ ...customer, savedAddresses: updatedAddresses })
+      } else {
+        throw new Error(result.error || 'Failed to delete address')
+      }
+    } catch (error) {
+      console.error('Error deleting address:', error)
+      alert('Failed to delete address. Please try again.')
     }
   }
 
-  const handleSaveAddress = (address: SavedAddress) => {
-    if (customer) {
-      let updatedAddresses = [...customer.savedAddresses]
+  const handleSaveAddress = async (address: SavedAddress) => {
+    if (!customer) return
 
-      if (editingAddress) {
-        // Update existing address
-        updatedAddresses = updatedAddresses.map((addr) => (addr.id === editingAddress.id ? address : addr))
+    try {
+      const isEditing = !!editingAddress
+      const url = `/api/admin/customers/${customerId}/addresses`
+      const method = isEditing ? 'PUT' : 'POST'
+      
+      const requestBody = {
+        ...(isEditing && { addressId: address.id }),
+        label: address.label,
+        address: address.address,
+        isMain: address.isMain,
+        placeDetails: address.placeDetails
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to ${isEditing ? 'update' : 'add'} address`)
+      }
+
+      const result = await response.json()
+      
+      if (result.success && result.address) {
+        // Update local state
+        let updatedAddresses = [...customer.savedAddresses]
+
+        if (isEditing) {
+          // Update existing address
+          updatedAddresses = updatedAddresses.map((addr) => 
+            addr.id === address.id ? result.address : addr
+          )
+        } else {
+          // Add new address
+          updatedAddresses.push(result.address)
+        }
+
+        // Handle main location logic
+        if (address.isMain) {
+          updatedAddresses = updatedAddresses.map((addr) => ({
+            ...addr,
+            isMain: addr.id === result.address.id,
+          }))
+        }
+
+        setCustomer({ ...customer, savedAddresses: updatedAddresses })
+        setAddAddressModalOpen(false)
+        setEditingAddress(null)
       } else {
-        // Add new address
-        updatedAddresses.push(address)
+        throw new Error(result.error || `Failed to ${isEditing ? 'update' : 'add'} address`)
       }
-
-      // Handle main location logic
-      if (address.isMain) {
-        updatedAddresses = updatedAddresses.map((addr) => ({
-          ...addr,
-          isMain: addr.id === address.id,
-        }))
-      }
-
-      setCustomer({ ...customer, savedAddresses: updatedAddresses })
+    } catch (error) {
+      console.error(`Error ${editingAddress ? 'updating' : 'adding'} address:`, error)
+      alert(`Failed to ${editingAddress ? 'update' : 'add'} address. Please try again.`)
     }
-    setAddAddressModalOpen(false)
-    setEditingAddress(null)
   }
 
   const handleEditSection = (section: string) => {
@@ -1063,7 +1131,9 @@ export default function CustomerDetailPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Last Order:</span>
-                    <span className="text-sm font-medium">{new Date(customer.lastOrderDate).toLocaleDateString()}</span>
+                    <span className="text-sm font-medium">
+                      {customer.lastOrderDate || '—'}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Preferred Service:</span>
@@ -1096,15 +1166,19 @@ export default function CustomerDetailPage() {
                           Add Address
                         </Button>
                       </div>
-                      <div className="space-y-2">
-                        {customer.savedAddresses.map((address) => (
-                          <AddressItem
-                            key={address.id}
-                            address={address}
-                            onEdit={handleEditAddress}
-                            onDelete={handleDeleteAddress}
-                          />
-                        ))}
+                      <div className="space-y-3">
+                        {customer.savedAddresses.length === 0 ? (
+                          <p className="text-sm text-gray-500 text-center py-4">No saved addresses</p>
+                        ) : (
+                          customer.savedAddresses.map((address) => (
+                            <AddressItem
+                              key={address.id}
+                              address={address}
+                              onEdit={handleEditAddress}
+                              onDelete={handleDeleteAddress}
+                            />
+                          ))
+                        )}
                       </div>
                     </div>
 

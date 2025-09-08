@@ -5021,15 +5021,17 @@ Central Fleet Team`,
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-medium text-gray-900 flex items-center justify-between">
                       <span>Received Quotes ({carrierQuotesHook.quotes.length})</span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={() => setShowManualQuoteModal(true)}
-                      >
-                        <Plus className="h-3 w-3 mr-1" />
-                        Add Manual
-                      </Button>
+                      {quote && !isQuoteReadonly(quote.status) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs"
+                          onClick={() => setShowManualQuoteModal(true)}
+                        >
+                          <Plus className="h-3 w-3 mr-1" />
+                          Add Manual
+                        </Button>
+                      )}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0">
@@ -5176,7 +5178,7 @@ Central Fleet Team`,
                                     ? 'hover:bg-white-700 border-gray-300'
                                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                                     }`}
-                                  disabled={processingReceivedQuoteId === receivedQuote.id}
+                                  disabled={processingReceivedQuoteId === receivedQuote.id || (quote && isQuoteReadonly(quote.status))}
                                   onClick={() => handleSelectReceivedQuote(receivedQuote.id)}
                                 >
                                   {processingReceivedQuoteId === quote.id ? (

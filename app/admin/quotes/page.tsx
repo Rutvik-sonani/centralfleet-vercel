@@ -45,15 +45,18 @@ import {
 
 // Margin calculation functions (similar to orders page)
 const getMarginColor = (margin: number) => {
-  if (margin >= 25) return "text-green-600"
-  if (margin >= 20) return "text-blue-600"
-  if (margin >= 15) return "text-orange-600"
-  return "text-red-600"
+  if (margin > 0) return "text-green-600"  // Green for profit
+  if (margin < 0) return "text-red-600"    // Red for loss
+  return "text-gray-400"                   // Gray for zero margin
 }
 
-const calculateMargin = (customerPrice?: number, carrierCost?: number): number => {
-  if (!customerPrice || !carrierCost || customerPrice === 0) return 0
-  return Math.round(((customerPrice - carrierCost) / customerPrice) * 100)
+const calculateMarginPercentage = (customerPrice: number, carrierCost: number): number => {
+  if (!customerPrice || customerPrice <= 0 || !carrierCost || carrierCost <= 0) {
+    return 0;
+  }
+  const profit = customerPrice - carrierCost;
+  const marginPercentage = (profit / customerPrice) * 100;
+  return Math.round(marginPercentage * 100) / 100; // Round to 2 decimal places
 }
 
 const getQuoteDurationInfo = (createdAt?: string, updatedAt?: string, status?: string): { duration: string, isActive: boolean } => {
@@ -268,12 +271,6 @@ function AdminQuotesContent() {
 
 
 
-  const getMarginColor = (margin: number) => {
-    if (margin >= 25) return "text-green-600"
-    if (margin >= 20) return "text-blue-600"
-    if (margin >= 15) return "text-orange-600"
-    return "text-red-600"
-  }
 
   const toggleQuoteSelection = (quoteId: string) => {
     setSelectedQuotes((prev) => (prev.includes(quoteId) ? prev.filter((id) => id !== quoteId) : [...prev, quoteId]))
@@ -857,7 +854,7 @@ function AdminQuotesContent() {
                                   const margin = Number(marginPercentage)
                                   return (
                                     <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
-                                      {margin.toFixed(0)}%
+                                      {margin.toFixed(2)}%
                                     </span>
                                   )
                                 }
@@ -867,10 +864,10 @@ function AdminQuotesContent() {
                                 const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
                                 
                                 if (customerPrice > 0 && carrierCost > 0) {
-                                  const margin = calculateMargin(customerPrice, carrierCost)
+                                  const margin = calculateMarginPercentage(customerPrice, carrierCost)
                                   return (
                                     <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
-                                      {margin}%
+                                      {margin.toFixed(2)}%
                                     </span>
                                   )
                                 } else {
@@ -1084,7 +1081,7 @@ function AdminQuotesContent() {
                                      const margin = Number(marginPercentage)
                                      return (
                                        <span className={getMarginColor(margin)}>
-                                         {margin.toFixed(0)}%
+                                         {margin.toFixed(2)}%
                                        </span>
                                      )
                                    }
@@ -1094,10 +1091,10 @@ function AdminQuotesContent() {
                                    const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
                                    
                                    if (customerPrice > 0 && carrierCost > 0) {
-                                     const margin = calculateMargin(customerPrice, carrierCost)
+                                     const margin = calculateMarginPercentage(customerPrice, carrierCost)
                                      return (
                                        <span className={getMarginColor(margin)}>
-                                         {margin}%
+                                         {margin.toFixed(2)}%
                                        </span>
                                      )
                                    } else {
