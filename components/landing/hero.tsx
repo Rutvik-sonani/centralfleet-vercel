@@ -534,15 +534,6 @@ export function Hero() {
                 </div>
               ))}
             </div>
-
-            <div className="pt-4">
-              <Button
-                onClick={scrollToQuoteForm}
-                className="btn-primary text-lg px-8 py-4 shadow-lg hover:shadow-xl transition-all duration-300"
-              >
-                Get Instant Quote
-              </Button>
-            </div>
           </div>
 
           <div id="quote-form" className="lg:col-span-6">

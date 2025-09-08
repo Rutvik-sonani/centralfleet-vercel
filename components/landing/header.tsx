@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Menu, X } from "lucide-react"
+import { AuthButton } from "@/components/auth/auth-button"
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -68,9 +69,7 @@ export function Header() {
             <Button variant="outline" className="btn-secondary bg-transparent" onClick={scrollToQuoteForm}>
               Get Quote
             </Button>
-            <Link href="/login">
-              <Button className="btn-primary">Login</Button>
-            </Link>
+            <AuthButton className="btn-primary" />
           </div>
 
           {/* Mobile menu button */}
@@ -107,9 +106,7 @@ export function Header() {
                 <Button variant="outline" className="btn-secondary bg-transparent" onClick={scrollToQuoteForm}>
                   Get Quote
                 </Button>
-                <Link href="/login">
-                  <Button className="btn-primary w-full">Customer Login</Button>
-                </Link>
+                <AuthButton className="btn-primary w-full" />
               </div>
             </nav>
           </div>
