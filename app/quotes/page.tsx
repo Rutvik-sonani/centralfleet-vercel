@@ -36,6 +36,61 @@ import { Pagination, usePagination } from "@/components/ui/pagination"
 
 // Note: Using comprehensive quote expiration logic from lib/utils/quote-expiration.ts
 
+// Duration calculation utility
+const getQuoteDurationInfo = (createdAt?: string, updatedAt?: string, status?: string): { duration: string, isActive: boolean } => {
+  if (!createdAt) {
+    return { duration: '—', isActive: false }
+  }
+
+  try {
+    const createdDate = new Date(createdAt)
+    if (isNaN(createdDate.getTime())) {
+      return { duration: '—', isActive: false }
+    }
+
+    let endDate: Date
+    let isActive = true
+
+    // Check if quote is accepted or rejected - use updated_at as end date
+    if ((status?.toLowerCase() === 'accepted' || status?.toLowerCase() === 'rejected') && updatedAt) {
+      endDate = new Date(updatedAt)
+      isActive = false
+    } else {
+      // Quote is still active, use current time
+      endDate = new Date()
+      isActive = true
+    }
+
+    if (isNaN(endDate.getTime())) {
+      endDate = new Date()
+      isActive = true
+    }
+
+    // Calculate duration
+    const diffInMs = endDate.getTime() - createdDate.getTime()
+    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
+
+    let duration: string
+
+    if (diffInDays > 0) {
+      duration = `${diffInDays}d ${diffInHours % 24}h`
+    } else if (diffInHours > 0) {
+      duration = `${diffInHours}h ${diffInMinutes % 60}m`
+    } else if (diffInMinutes > 0) {
+      duration = `${diffInMinutes}m`
+    } else {
+      duration = 'Just now'
+    }
+
+    return { duration, isActive }
+  } catch (error) {
+    console.warn('Quote duration calculation error:', error)
+    return { duration: '—', isActive: false }
+  }
+}
+
 interface Quote {
   id: string
   route: {
@@ -883,21 +938,16 @@ export default function QuotesPage() {
                                         ${quote.pricing.totalPrice.toLocaleString()}
                                       </p>
                                       {(() => {
-                                        // Don't show expiration for final statuses (accepted, rejected, etc.)
-                                        const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
-                                        const isFinalStatus = finalStatuses.includes(quote.status);
-                                        
-                                        if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
-                                          return (
-                                            <p className={`text-xs whitespace-nowrap ${
-                                              quote.isExpired ? 'text-red-600' : 
-                                              quote.isUrgent ? 'text-orange-600' : 'text-gray-500'
-                                            }`}>
-                                              {quote.isExpired ? 'Expired' : `${quote.expiresIn}`}
-                                            </p>
-                                          )
-                                        }
-                                        return null;
+                                        const durationInfo = getQuoteDurationInfo(
+                                          quote.requestDate,
+                                          quote.responseDate || quote.acceptedDate || quote.rejectedDate,
+                                          quote.status
+                                        )
+                                        return (
+                                          <p className="text-xs whitespace-nowrap text-gray-500">
+                                            {durationInfo.duration}
+                                          </p>
+                                        )
                                       })()}
                                     </>
                                   ) : (
@@ -980,35 +1030,15 @@ export default function QuotesPage() {
                               </p>
                             </div>
                             <div className="text-right">
-                              <p className="text-xs text-gray-500">Days Active</p>
+                              <p className="text-xs text-gray-500">Duration</p>
                               <p className="text-sm font-medium">
                                 {(() => {
-                                  // Don't show expiration for final statuses (accepted, rejected, etc.)
-                                  const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
-                                  const isFinalStatus = finalStatuses.includes(quote.status);
-                                  
-                                  if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
-                                    if (quote.isExpired) {
-                                      return (
-                                        <span className="text-red-600">
-                                          Expired
-                                        </span>
-                                      )
-                                    } else if (quote.isUrgent) {
-                                      return (
-                                        <span className="text-orange-600">
-                                          {quote.expiresIn}
-                                        </span>
-                                      )
-                                    } else {
-                                      return (
-                                        <span className="text-gray-700">
-                                          {quote.expiresIn}
-                                        </span>
-                                      )
-                                    }
-                                  }
-                                  return "—"
+                                  const durationInfo = getQuoteDurationInfo(
+                                    quote.requestDate,
+                                    quote.responseDate || quote.acceptedDate || quote.rejectedDate,
+                                    quote.status
+                                  )
+                                  return durationInfo.duration
                                 })()}
                               </p>
                             </div>
@@ -1266,34 +1296,27 @@ export default function QuotesPage() {
                         >
                           <div className="text-sm text-gray-900 leading-tight">
                             {(() => {
-                              // Don't show expiration for final statuses (accepted, rejected, etc.)
-                              const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
-                              const isFinalStatus = finalStatuses.includes(quote.status);
-                              
-                              if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
-                                if (quote.isExpired) {
-                                  return (
-                                    <span className="text-sm font-medium text-red-600">
-                                      Expired
-                                    </span>
-                                  )
-                                } else if (quote.isUrgent) {
-                                  return (
-                                    <span className="text-sm font-medium text-orange-600">
-                                      {quote.expiresIn}
-                                    </span>
-                                  )
-                                } else {
-                                  return (
-                                    <span className="text-sm font-medium text-gray-700">
-                                      {quote.expiresIn}
-                                    </span>
-                                  )
-                                }
-                              }
-                              return (
-                                <span className="text-gray-400 italic">—</span>
+                              const durationInfo = getQuoteDurationInfo(
+                                quote.requestDate,
+                                quote.responseDate || quote.acceptedDate || quote.rejectedDate,
+                                quote.status
                               )
+                              
+                              if (durationInfo.isActive) {
+                                // Quote is still active - show duration in blue
+                                return (
+                                  <span className="text-sm font-medium text-blue-600">
+                                    {durationInfo.duration}
+                                  </span>
+                                )
+                              } else {
+                                // Quote is completed (accepted/rejected) - show final duration in gray
+                                return (
+                                  <span className="text-sm font-medium text-gray-700">
+                                    {durationInfo.duration}
+                                  </span>
+                                )
+                              }
                             })()}
                           </div>
                         </Link>
@@ -1403,35 +1426,15 @@ export default function QuotesPage() {
                               </p>
                             </div>
                             <div>
-                              <p className="text-xs text-gray-500">Days Active</p>
+                              <p className="text-xs text-gray-500">Duration</p>
                               <p className="text-sm font-medium">
                                 {(() => {
-                                  // Don't show expiration for final statuses (accepted, rejected, etc.)
-                                  const finalStatuses = ['quote_accepted', 'quote_rejected', 'cancelled', 'completed'];
-                                  const isFinalStatus = finalStatuses.includes(quote.status);
-                                  
-                                  if (quote.expiresIn && quote.pricing?.validUntil && !isFinalStatus && quote.expiresIn !== 'Quote finalized') {
-                                    if (quote.isExpired) {
-                                      return (
-                                        <span className="text-red-600">
-                                          Expired
-                                        </span>
-                                      )
-                                    } else if (quote.isUrgent) {
-                                      return (
-                                        <span className="text-orange-600">
-                                          {quote.expiresIn}
-                                        </span>
-                                      )
-                                    } else {
-                                      return (
-                                        <span className="text-gray-700">
-                                          {quote.expiresIn}
-                                        </span>
-                                      )
-                                    }
-                                  }
-                                  return "—"
+                                  const durationInfo = getQuoteDurationInfo(
+                                    quote.requestDate,
+                                    quote.responseDate || quote.acceptedDate || quote.rejectedDate,
+                                    quote.status
+                                  )
+                                  return durationInfo.duration
                                 })()}
                               </p>
                             </div>
