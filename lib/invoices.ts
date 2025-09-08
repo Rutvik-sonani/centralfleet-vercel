@@ -706,8 +706,14 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
     })
     
     if (existingInvoice) {
+      // cancel the existing invoice
+      await prisma.invoice.update({
+        where: { id: existingInvoice.id },
+        data: { status: 'CANCELLED' }
+      })
       console.log('Invoice already exists for order:', orderId)
-      return await getInvoiceById(existingInvoice.id)
+      console.log('Cancelling existing invoice:', existingInvoice.id)
+      // return await getInvoiceById(existingInvoice.id)
     }
     
     // Calculate amounts - prioritize order.customerPrice over quote prices

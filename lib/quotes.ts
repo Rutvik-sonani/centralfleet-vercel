@@ -463,27 +463,22 @@ async function handleQuoteAcceptance(quoteId: number, updatedQuote: any) {
 
 // Helper function to create invoices for existing orders
 async function createInvoicesForExistingOrders(quoteId: number, orders: any[]) {
-  const quote = await prisma.quote.findUnique({
-    where: { id: quoteId },
-    include: { vehicles: true }
-  })
+  // Import the correct invoice creation function
+  const { createInvoiceForOrder } = await import('./invoices')
   
-  for (let i = 0; i < orders.length; i++) {
-    const order = orders[i]
-    let vehicle = order.vehicle
-    
-    // If order doesn't have a vehicle (legacy), use the quote's first vehicle as fallback
-    if (!vehicle && quote?.vehicles && quote.vehicles.length > 0) {
-      vehicle = quote.vehicles[i] || quote.vehicles[0]
-      console.log(`Using quote vehicle ${vehicle.id} for legacy order ${order.orderId}`)
-    }
-    
-    if (!vehicle) {
-      console.log(`Skipping order ${order.orderId} - no vehicle found in order or quote`)
+  for (const order of orders) {
+    if (!order.id) {
+      console.log(`Skipping order without ID`)
       continue
     }
     
-    await createInvoiceForOrder(order, vehicle, quote)
+    try {
+      await createInvoiceForOrder(order.id)
+      console.log(`Invoice created for order ${order.orderId}`)
+    } catch (error) {
+      console.error(`Error creating invoice for order ${order.orderId}:`, error)
+      // Don't fail the entire process if one invoice creation fails
+    }
   }
 }
 
@@ -573,189 +568,8 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   return orders
 }
 
-// Export function to create invoice for an order (used during dispatch)
-// Export function to create invoice based on order during dispatch
-export async function createInvoiceForDispatchedOrder(orderId: number) {
-  try {
-    // Get order with related data
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        user: true,
-        vehicle: true,
-        quote: {
-          include: {
-            vehicles: true
-          }
-        }
-      }
-    })
-
-    if (!order) {
-      throw new Error('Order not found')
-    }
-
-    // Check if invoice already exists
-    const existingInvoice = await prisma.invoice.findFirst({
-      where: { orderId: order.id }
-    })
-
-    // if exists then update that invoice to cancelled
-    if (existingInvoice) {
-      console.log(`Invoice already exists for order ${order.orderId}`)
-      await prisma.invoice.update({
-        where: { id: existingInvoice.id },
-        data: { status: 'CANCELLED' }
-      })
-    }
-
-    
-
-    // Use order's customerPrice, fallback to quote pricing if needed
-    let subtotal = 0
-    if (order.customerPrice) {
-      subtotal = Number(order.customerPrice)
-    } else if (order.pricePerVehicle) {
-      subtotal = Number(order.pricePerVehicle)
-    } else if (order.quote?.pricePerVehicle) {
-      subtotal = Number(order.quote.pricePerVehicle)
-    } else {
-      subtotal = 1000 // Default fallback
-    }
-
-    // Get tax rates based on user billing address
-    const { getTaxRates } = await import('./invoices')
-    const taxRates = await getTaxRates(order.user?.billingAddress)
-    const gstAmount = (subtotal * taxRates.gstRate) / 100
-    const pstAmount = (subtotal * taxRates.qstRate) / 100
-    const totalTaxAmount = gstAmount + pstAmount
-    const totalAmount = subtotal + totalTaxAmount
-
-    console.log(`Creating invoice with Zoho integration for dispatched order ${order.orderId} - $${subtotal}`)
-
-    // Use the Zoho-integrated createInvoice function from lib/invoices.ts
-    const { createInvoice } = await import('./invoices')
-    
-    // Prepare line items for the invoice with correct snake_case format
-    const lineItems = []
-    if (order.vehicle) {
-      // Single vehicle per order - create line item for this specific vehicle
-      lineItems.push({
-        description: `Vehicle Transport - ${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}${order.vehicle.vin ? ` (VIN: ${order.vehicle.vin})` : ''}`,
-        quantity: 1,
-        unit_price: subtotal,
-        total_price: subtotal
-      })
-    } else {
-      // Fallback if no vehicle is linked to the order
-      lineItems.push({
-        description: `Vehicle Transport Service - Order ${order.orderId}`,
-        quantity: 1,
-        unit_price: subtotal,
-        total_price: subtotal
-      })
-    }
-
-    // Create invoice using the Zoho-integrated function with correct snake_case field names
-    const invoice = await createInvoice({
-      order_id: order.id,
-      user_id: order.userId,
-      issue_date: new Date().toISOString(),
-      due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      subtotal,
-      tax_rate: taxRates.gstRate + taxRates.qstRate, // Combined for legacy compatibility
-      tax_amount: totalTaxAmount,
-      gst_rate: taxRates.gstRate,
-      gst_amount: gstAmount,
-      pst_rate: taxRates.qstRate,
-      pst_amount: pstAmount,
-      total_amount: totalAmount,
-      terms: `Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.`,
-      notes: `Invoice automatically generated for dispatched order ${order.orderId} - ${order.vehicle?.year || 'Vehicle'} ${order.vehicle?.make || ''} ${order.vehicle?.model || ''}`,
-      line_items: lineItems
-    })
-
-    console.log(`Invoice created successfully with Zoho integration: ${invoice.invoiceId} for order ${order.orderId}${invoice.zohoInvoiceId ? ` (Zoho ID: ${invoice.zohoInvoiceId})` : ' (Zoho integration failed but local invoice created)'}`)
-    return invoice
-
-  } catch (error) {
-    console.error('Error creating invoice for dispatched order:', error)
-    throw error
-  }
-}
-
-// Helper function to create a single invoice for an order (legacy function for existing flows)
-export async function createInvoiceForOrder(order: any, vehicle: any, quote: any) {
-  // Generate unique invoice ID
-  const invoiceToday = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  const lastInvoice = await prisma.invoice.findFirst({
-    where: {
-      invoiceId: {
-        startsWith: `INV-${invoiceToday}-`
-      }
-    },
-    orderBy: {
-      invoiceId: 'desc'
-    }
-  })
-  
-  let invoiceCounter = 1
-  if (lastInvoice) {
-    const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
-    invoiceCounter = lastNumber + 1
-  }
-  
-  const invoiceId = `INV-${invoiceToday}-${invoiceCounter.toString().padStart(4, '0')}`
-  
-  // Calculate per-vehicle pricing
-  let subtotal = 0
-  if (quote.totalPrice && quote.vehicles.length > 0) {
-    subtotal = Number(quote.totalPrice) / quote.vehicles.length
-  } else if (quote.pricePerVehicle) {
-    subtotal = Number(quote.pricePerVehicle)
-  } else {
-    subtotal = 1000 // Default fallback
-  }
-  
-  const taxRate = 8.7
-  const taxAmount = (subtotal * taxRate) / 100
-  const totalAmount = subtotal + taxAmount
-  
-  console.log(`Creating invoice ${invoiceId} for order ${order.orderId} - $${subtotal}`)
-  
-  // Create invoice in a separate transaction
-  await prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.create({
-      data: {
-        invoiceId,
-        orderId: order.id,
-        userId: order.userId,
-        issueDate: new Date(),
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        subtotal,
-        taxRate,
-        taxAmount,
-        totalAmount,
-        terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
-        notes: `Invoice automatically generated for accepted quote ${quote.quoteId} - ${vehicle.year} ${vehicle.make} ${vehicle.model}`
-      }
-    })
-    
-    // Create invoice line item
-    await tx.invoiceLineItem.create({
-      data: {
-        invoiceId: invoice.id,
-        description: 'Vehicle Transport Service',
-        details: `${vehicle.year} ${vehicle.make} ${vehicle.model} - ${vehicle.transportType} Transport${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`,
-        quantity: 1,
-        unitPrice: subtotal,
-        totalPrice: subtotal
-      }
-    })
-    
-    console.log(`✅ Invoice created successfully: ${invoice.invoiceId} for $${totalAmount.toFixed(2)}`)
-  })
-}
+// Note: Invoice creation is now handled by createInvoiceForOrder() in lib/invoices.ts
+// which uses delivery address for tax calculation and includes all tax types (GST, QST, HST, PST)
 
 export async function addQuoteAttachment(data: {
   quote_id: number
