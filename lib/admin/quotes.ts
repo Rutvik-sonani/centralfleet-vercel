@@ -130,8 +130,8 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       skip: filters.offset
     })
     
-    // Transform quotes to admin format
-    const transformedQuotes = quotes.map(quote => {
+    // Transform quotes to admin format with enhanced carrier cost calculation
+    const transformedQuotes = await Promise.all(quotes.map(async quote => {
       const transformed = transformQuote(quote)
       
       // Add admin-specific fields
@@ -152,24 +152,90 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       transformed.days_active = calculateDaysActive(quote.createdAt)
       transformed.status_label = getStatusLabel(quote.status)
       
+      // Enhanced carrier cost calculation (same logic as detailed page)
+      if (!quote.carrierCost || quote.carrierCost === 0) {
+        // First try to get assigned primary carrier, then selected carrier, then fallback to cheapest received quote
+        let selectedCarrierQuote = await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            assignedToQuote: true,
+            assignmentPriority: 1
+          }
+        })
+        
+        // If no assigned primary, try selected carrier quote
+        if (!selectedCarrierQuote) {
+          selectedCarrierQuote = await prisma.carrierQuote.findFirst({
+            where: {
+              quoteId: quote.id,
+              selectedForCustomer: true
+            }
+          })
+        }
+        
+        // If no selected quote, get the cheapest received quote
+        if (!selectedCarrierQuote) {
+          selectedCarrierQuote = await prisma.carrierQuote.findFirst({
+            where: {
+              quoteId: quote.id,
+              OR: [
+                { status: 'RECEIVED' },
+                { status: 'SELECTED' }
+              ]
+            },
+            orderBy: {
+              carrierAmount: 'asc'
+            }
+          })
+        }
+        
+        if (selectedCarrierQuote) {
+          // Calculate carrier cost data - ensure numeric conversion
+          const carrierCost = parseFloat(selectedCarrierQuote.carrierAmount.toString())
+          const carrierCostPerVehicle = quote.vehicles?.length > 1 
+            ? Math.round(carrierCost / quote.vehicles.length)
+            : carrierCost
+          
+          let margin = null
+          let marginPercentage = null
+          let profit = null
+          
+          if (quote.totalPrice) {
+            profit = parseFloat(quote.totalPrice.toString()) - parseFloat(carrierCost.toString())
+            margin = profit
+            marginPercentage = (profit / parseFloat(quote.totalPrice.toString())) * 100
+          }
+          
+          // Update the transformed quote with calculated values
+          transformed.carrierCost = carrierCost
+          transformed.carrier_cost = carrierCost
+          transformed.carrierCostPerVehicle = carrierCostPerVehicle
+          transformed.selectedCarrierQuoteId = selectedCarrierQuote.id
+          transformed.margin = margin
+          transformed.marginPercentage = marginPercentage
+          transformed.margin_percentage = marginPercentage
+          transformed.profit = profit
+        }
+      } else {
+        // Use existing carrier cost data from database
+        if (quote.marginPercentage) {
+          transformed.marginPercentage = Number(quote.marginPercentage)
+          transformed.margin_percentage = Number(quote.marginPercentage)
+        }
+        
+        if (quote.carrierCost) {
+          transformed.carrierCost = Number(quote.carrierCost)
+          transformed.carrier_cost = Number(quote.carrierCost)
+        }
+      }
+      
       // Include actual margin and carrier cost data from database
       if (quote.pricePerVehicle && quote.totalPrice) {
         transformed.pricing = {
           ...transformed.pricing,
-          margin: quote.margin ? Number(quote.margin) : undefined,
-          carrier_cost: quote.carrierCost ? Number(quote.carrierCost) : undefined
+          margin: transformed.margin,
+          carrier_cost: transformed.carrier_cost
         }
-      }
-      
-      // Add margin percentage and carrier cost at root level for easier access
-      if (quote.marginPercentage) {
-        transformed.marginPercentage = Number(quote.marginPercentage)
-        transformed.margin_percentage = Number(quote.marginPercentage)
-      }
-      
-      if (quote.carrierCost) {
-        transformed.carrierCost = Number(quote.carrierCost)
-        transformed.carrier_cost = Number(quote.carrierCost)
       }
       
       // Add additional fields for compatibility
@@ -180,7 +246,7 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       transformed.delivery_city = quote.deliveryCity
       
       return transformed
-    })
+    }))
     
     return { quotes: transformedQuotes, total }
   } catch (error) {
