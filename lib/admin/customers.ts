@@ -613,6 +613,7 @@ export async function getDetailedCustomer(customerId: number) {
       paymentVelocity: user.paymentVelocity,
       creditStatus: user.creditStatus,
       preferredService: user.preferredService || '',
+      billingAddress: user.billingAddress, // Include billing address from database
       portalAccess: {
         status: user.portalStatus?.toLowerCase() || 'active',
         lastLogin: user.lastLogin ? 
@@ -739,6 +740,7 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
     if (updateData.billing_email !== undefined) updateFields.billingEmail = updateData.billing_email
     if (updateData.credit_limit !== undefined) updateFields.creditLimit = parseFloat(updateData.credit_limit) || 0
     if (updateData.payment_method !== undefined) updateFields.paymentMethod = updateData.payment_method
+    if (updateData.billingAddress !== undefined) updateFields.billingAddress = updateData.billingAddress
     if (updateData.billing_address !== undefined) updateFields.billingAddress = updateData.billing_address
     if (updateData.billing_city !== undefined) updateFields.billingCity = updateData.billing_city
     if (updateData.billing_state !== undefined) updateFields.billingState = updateData.billing_state

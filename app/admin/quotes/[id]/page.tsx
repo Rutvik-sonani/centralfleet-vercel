@@ -25,6 +25,7 @@ import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteAttachments from "@/components/quotes/quote-attachments"
 import QuoteDocuments from "@/components/quotes/quote-documents"
 import EditableField from "@/components/admin/editable-field"
+import BillingAddressModal from "@/components/modals/billing-address-modal"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -447,6 +448,8 @@ export default function AdminQuoteDetailsPage() {
     notifyEmail: true,
     offerReQuote: false
   })
+  const [showBillingAddressModal, setShowBillingAddressModal] = useState(false)
+  const [userProfile, setUserProfile] = useState<any>(null)
 
   // Send Request form states
   const [requestDeadline, setRequestDeadline] = useState('')
@@ -2122,8 +2125,86 @@ Central Fleet Team`,
     }
   }
 
-  // Accept Quote Handler
-  const handleConfirmAcceptQuote = async () => {
+  // Billing address validation
+  const isValidBillingAddress = (billingAddress: any): boolean => {
+    if (!billingAddress) return false
+    
+    // Handle case where billingAddress might be a JSON string
+    let addressData = billingAddress
+    if (typeof billingAddress === 'string') {
+      try {
+        addressData = JSON.parse(billingAddress)
+      } catch (e) {
+        return false
+      }
+    }
+    
+    // Simple validation - just check if we have basic address info
+    return !!(
+      addressData.fullName?.trim() &&
+      addressData.address?.trim()
+    )
+  }
+
+  // Fetch user profile for billing address
+  const fetchUserProfile = async (customerId?: string) => {
+    const customerIdToUse = customerId || quote?.customer?.id
+    if (!customerIdToUse) return
+    
+    try {
+      const response = await fetch(`/api/admin/customers/${customerIdToUse}`)
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.customer) {
+          setUserProfile(data.customer)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching user profile:', error)
+    }
+  }
+
+  // Handle billing address save
+  const handleSaveBillingAddress = async (address: any) => {
+    if (!quote?.customer?.id) return
+    
+    try {
+      const response = await fetch(`/api/admin/customers/${quote.customer.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          billingAddress: address
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          setUserProfile(prev => ({
+            ...prev,
+            billingAddress: address
+          }))
+          toast({
+            title: "Billing address saved",
+            description: "Billing address has been successfully saved.",
+          })
+        } else {
+          throw new Error(data.error || 'Failed to save billing address')
+        }
+      } else {
+        throw new Error('Failed to save billing address')
+      }
+    } catch (error) {
+      console.error('Error saving billing address:', error)
+      // Don't show toast here - let the modal handle error display
+      throw error
+    }
+  }
+
+  // Proceed with quote acceptance after billing address is validated
+  const proceedWithQuoteAcceptance = async () => {
     if (!quote) return
 
     try {
@@ -2170,6 +2251,7 @@ Central Fleet Team`,
 
       // Close modal and reset form
       setShowAcceptQuoteModal(false)
+      setShowBillingAddressModal(false)
       setAcceptQuoteData({
         notifyEmail: true,
         notifySMS: false,
@@ -2188,6 +2270,18 @@ Central Fleet Team`,
     } finally {
       setIsAcceptingQuote(false)
     }
+  }
+
+  // Accept Quote Handler with billing address validation
+  const handleConfirmAcceptQuote = async () => {
+    // Check if user has billing address
+    if (!userProfile?.billingAddress || !isValidBillingAddress(userProfile.billingAddress)) {
+      setShowBillingAddressModal(true)
+      return
+    }
+
+    // Proceed with quote acceptance
+    await proceedWithQuoteAcceptance()
   }
 
   // Decline Quote Handler
@@ -2314,6 +2408,9 @@ Central Fleet Team`,
         } else {
           setCarrierCost(0); // No carrier assigned, show no cost
         }
+
+        // Fetch user profile for billing address validation
+        await fetchUserProfile(transformedQuote.customer.id);
 
       } catch (error) {
         console.error('Backend: Quote fetch failed:', {
@@ -4336,7 +4433,7 @@ Central Fleet Team`,
 
                       {quote.status === "sent_to_customer" && (
                         <div className="pt-4 border-t">
-                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
                             <div className="flex items-center gap-2 mb-2">
                               <Clock className="h-4 w-4 text-yellow-600" />
                               <span className="text-sm font-medium text-yellow-900">Awaiting Customer Response</span>
@@ -4344,6 +4441,23 @@ Central Fleet Team`,
                             <p className="text-sm text-yellow-700">
                               Quote sent to customer. Waiting for acceptance or decline.
                             </p>
+                          </div>
+                          <div className="space-y-2">
+                            <Button
+                              className="w-full bg-green-600 hover:bg-green-700"
+                              onClick={() => setShowAcceptQuoteModal(true)}
+                            >
+                              <CheckCircle className="h-4 w-4 mr-2" />
+                              Accept (Admin Override)
+                            </Button>
+                            <Button
+                              variant="outline"
+                              className="w-full border-red-300 text-red-700 hover:bg-red-50 bg-transparent"
+                              onClick={() => setShowDeclineQuoteModal(true)}
+                            >
+                              <AlertCircle className="h-4 w-4 mr-2" />
+                              Decline (Admin Override)
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -6939,6 +7053,22 @@ Central Fleet Team`,
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Billing Address Modal */}
+        <BillingAddressModal
+          isOpen={showBillingAddressModal}
+          onClose={() => setShowBillingAddressModal(false)}
+          onSave={handleSaveBillingAddress}
+          onSuccess={proceedWithQuoteAcceptance}
+          initialAddress={{
+            fullName: userProfile?.billingAddress?.fullName || (userProfile ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim() : ""),
+            address: userProfile?.billingAddress?.address || userProfile?.address || "",
+            city: userProfile?.billingAddress?.city || "",
+            province: userProfile?.billingAddress?.province || "",
+            postalCode: userProfile?.billingAddress?.postalCode || "",
+            country: userProfile?.billingAddress?.country || "Canada"
+          }}
+        />
       </div>
     </DashboardLayout>
   )
