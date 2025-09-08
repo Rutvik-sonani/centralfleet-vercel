@@ -45,7 +45,9 @@
       "Bash(grep:*)",
       "Bash(curl:*)",
       "Bash(npx playwright test:*)",
-      "mcp__playwright__browser_fill_form"
+      "mcp__playwright__browser_fill_form",
+      "Bash(PGPASSWORD=$DATABASE_PASSWORD psql -h $DATABASE_HOST -p $DATABASE_PORT -U $DATABASE_USER -d $DATABASE_NAME -c \"UPDATE \"\"User\"\" SET \"\"isEmailVerified\"\" = true WHERE email = ''jane.smith.verified@example.com'';\")",
+      "mcp__playwright__browser_select_option"
     ],
     "deny": []
   }

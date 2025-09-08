@@ -32,6 +32,8 @@ interface Vehicle {
   year: string
   make: string
   model: string
+  condition: 'running' | 'non-running'
+  transport_type: 'open' | 'enclosed'
   valid: boolean
   error: string
 }
@@ -40,7 +42,7 @@ export function Hero() {
   const [currentStep, setCurrentStep] = useState(1)
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([
-    { id: 1, vin: "", year: "", make: "", model: "", valid: false, error: "" },
+    { id: 1, vin: "", year: "", make: "", model: "", condition: "running", transport_type: "open", valid: false, error: "" },
   ])
   const [nextVehicleId, setNextVehicleId] = useState(2)
   const [activeVehicleTab, setActiveVehicleTab] = useState(1)
@@ -57,6 +59,11 @@ export function Hero() {
     companyName: "",
   })
 
+  // Form submission states
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submissionStatus, setSubmissionStatus] = useState<'idle' | 'success' | 'error'>('idle')
+  const [submissionMessage, setSubmissionMessage] = useState('')
+
   const addVehicle = () => {
     const newVehicle: Vehicle = {
       id: nextVehicleId,
@@ -64,6 +71,8 @@ export function Hero() {
       year: "",
       make: "",
       model: "",
+      condition: "running",
+      transport_type: "open",
       valid: false,
       error: "",
     }
@@ -183,16 +192,154 @@ export function Hero() {
     }
   }
 
-  const handleFinalSubmit = (e: React.FormEvent) => {
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    console.log("Quote request:", {
-      pickupLocation,
-      deliveryLocation,
-      additionalInfo,
-      ...step2Data,
-      vehicles: vehicles.filter((v) => v.valid),
-    })
-    // Handle final submission
+    
+    if (isSubmitting) return
+    
+    setIsSubmitting(true)
+    setSubmissionStatus('idle')
+    setSubmissionMessage('')
+
+    try {
+      // Split full name into first and last name
+      const nameParts = step2Data.fullName.trim().split(' ')
+      const firstName = nameParts[0] || ''
+      const lastName = nameParts.slice(1).join(' ') || ''
+
+      // Parse locations with improved zip/postal code extraction
+      const parseLocation = (location: string) => {
+        const parts = location.split(',').map(p => p.trim())
+        
+        // Try to extract zip/postal code from the parts
+        let zip = ''
+        let state = ''
+        let city = ''
+        
+        // Look for postal/zip code patterns in each part
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const part = parts[i]
+          
+          // Canadian postal code pattern (e.g., "ON M8Z 1S1", "BC V6C", etc.)
+          const canadianPostalMatch = part.match(/([A-Z]{2})\s+([A-Z]\d[A-Z](?:\s+\d[A-Z]\d)?)/)
+          if (canadianPostalMatch && !state && !zip) {
+            state = canadianPostalMatch[1]
+            zip = canadianPostalMatch[2]
+            continue
+          }
+          
+          // US zip code pattern (e.g., "CA 90210", "TX 75001", etc.)
+          const usZipMatch = part.match(/([A-Z]{2})\s+(\d{5}(?:-\d{4})?)/)
+          if (usZipMatch && !state && !zip) {
+            state = usZipMatch[1]
+            zip = usZipMatch[2]
+            continue
+          }
+          
+          // Standalone postal/zip code
+          const standalonePostalMatch = part.match(/^([A-Z]\d[A-Z](?:\s+\d[A-Z]\d)?|\d{5}(?:-\d{4})?)$/)
+          if (standalonePostalMatch && !zip) {
+            zip = standalonePostalMatch[1]
+            continue
+          }
+          
+          // Province/State code
+          const stateMatch = part.match(/^[A-Z]{2}$/)
+          if (stateMatch && !state) {
+            state = stateMatch[0]
+            continue
+          }
+          
+          // If we haven't assigned city yet and this isn't address, it's likely city
+          if (!city && i > 0) {
+            city = part
+          }
+        }
+        
+        return {
+          address: parts[0] || location,
+          city: city || parts[1] || '',
+          state: state || '',
+          zip: zip || ''
+        }
+      }
+
+      const pickup = parseLocation(pickupLocation)
+      const delivery = parseLocation(deliveryLocation)
+
+      console.log('Pickup location:', pickupLocation)
+      console.log('Parsed pickup:', pickup)
+      console.log('Delivery location:', deliveryLocation)
+      console.log('Parsed delivery:', delivery)
+
+      // Prepare API payload
+      const payload = {
+        // Contact information
+        firstName,
+        lastName,
+        email: step2Data.email,
+        phone: step2Data.phone,
+        company: step2Data.companyName || 'Individual',
+        
+        // Quote data
+        pickup_address: pickup.address,
+        pickup_city: pickup.city,
+        pickup_state: pickup.state,
+        pickup_zip: pickup.zip,
+        delivery_address: delivery.address,
+        delivery_city: delivery.city,
+        delivery_state: delivery.state,
+        delivery_zip: delivery.zip,
+        special_instructions: additionalInfo,
+        
+        // Vehicles
+        vehicles: vehicles
+          .filter(v => v.valid || (v.year && v.make && v.model))
+          .map(v => ({
+            vin: v.vin || undefined,
+            year: parseInt(v.year),
+            make: v.make,
+            model: v.model,
+            condition: v.condition,
+            transport_type: v.transport_type
+          }))
+      }
+
+      console.log('Submitting quote request:', payload)
+
+      const response = await fetch('/api/quotes/anonymous', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        setSubmissionStatus('success')
+        setSubmissionMessage(
+          `Quote submitted successfully! Your quote ID is ${data.quote.quoteId}. ${
+            data.verification.emailSent 
+              ? 'Please check your email for verification instructions and quote confirmation.' 
+              : 'A quote confirmation has been sent to your email.'
+          }`
+        )
+      } else {
+        throw new Error(data.error || 'Failed to submit quote')
+      }
+    } catch (error) {
+      console.error('Quote submission error:', error)
+      setSubmissionStatus('error')
+      setSubmissionMessage(
+        error instanceof Error 
+          ? `Error: ${error.message}` 
+          : 'An unexpected error occurred. Please try again.'
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const keyFeatures = [
@@ -534,7 +681,7 @@ export function Hero() {
                             )}
 
                             <div>
-                              <label className="form-label text-sm">VIN (optional)</label>
+                              <label className="form-label text-sm">VIN *</label>
                               <div className="relative">
                                 <Input
                                   className={`form-input h-10 pr-10 text-sm rounded-lg ${
@@ -634,6 +781,44 @@ export function Hero() {
                                       }}
                                       required={!vehicle.valid}
                                     />
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="form-label text-xs">Condition *</label>
+                                    <select
+                                      className="form-input h-10 text-sm rounded-lg w-full"
+                                      value={vehicle.condition}
+                                      onChange={(e) => {
+                                        setVehicles(
+                                          vehicles.map((v) =>
+                                            v.id === vehicle.id ? { ...v, condition: e.target.value as 'running' | 'non-running' } : v,
+                                          ),
+                                        )
+                                      }}
+                                      required
+                                    >
+                                      <option value="running">Running</option>
+                                      <option value="non-running">Non-Running</option>
+                                    </select>
+                                  </div>
+                                  <div>
+                                    <label className="form-label text-xs">Transport Type *</label>
+                                    <select
+                                      className="form-input h-10 text-sm rounded-lg w-full"
+                                      value={vehicle.transport_type}
+                                      onChange={(e) => {
+                                        setVehicles(
+                                          vehicles.map((v) =>
+                                            v.id === vehicle.id ? { ...v, transport_type: e.target.value as 'open' | 'enclosed' } : v,
+                                          ),
+                                        )
+                                      }}
+                                      required
+                                    >
+                                      <option value="open">Open Transport</option>
+                                      <option value="enclosed">Enclosed Transport</option>
+                                    </select>
                                   </div>
                                 </div>
                               </div>
@@ -745,13 +930,47 @@ export function Hero() {
                           />
                         </div>
                       </div>
+                      {/* Success/Error Messages */}
+                      {submissionStatus === 'success' && (
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                          <div className="flex items-center space-x-2">
+                            <CheckCircle className="h-5 w-5 text-green-600" />
+                            <span className="text-sm font-bold text-green-800">Quote Submitted Successfully!</span>
+                          </div>
+                          <p className="text-green-700 text-sm mt-1">{submissionMessage}</p>
+                        </div>
+                      )}
+
+                      {submissionStatus === 'error' && (
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                          <div className="flex items-center space-x-2">
+                            <X className="h-5 w-5 text-red-600" />
+                            <span className="text-sm font-bold text-red-800">Submission Failed</span>
+                          </div>
+                          <p className="text-red-700 text-sm mt-1">{submissionMessage}</p>
+                        </div>
+                      )}
+
                       {/* Updated submit button styling */}
                       <div className="pt-2">
                         <Button
                           type="submit"
-                          className="w-full h-12 text-lg font-bold text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 border-0"
+                          disabled={isSubmitting || submissionStatus === 'success'}
+                          className="w-full h-12 text-lg font-bold text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 disabled:from-gray-400 disabled:to-gray-500 disabled:cursor-not-allowed rounded-lg shadow-lg hover:shadow-xl transition-all duration-300 border-0"
                         >
-                          Submit Quote Request
+                          {isSubmitting ? (
+                            <div className="flex items-center space-x-2">
+                              <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
+                              <span>Submitting...</span>
+                            </div>
+                          ) : submissionStatus === 'success' ? (
+                            <div className="flex items-center space-x-2">
+                              <CheckCircle className="h-4 w-4" />
+                              <span>Submitted Successfully!</span>
+                            </div>
+                          ) : (
+                            'Submit Quote Request'
+                          )}
                         </Button>
                       </div>
                     </form>
