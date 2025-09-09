@@ -765,7 +765,7 @@ export default function QuoteDetailsPage() {
         />
 
         {/* Page Header */}
-        <div className="bg-white rounded-lg border p-6">
+        <div className="bg-white rounded-lg border p-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
@@ -908,7 +908,7 @@ export default function QuoteDetailsPage() {
             {/* Vehicle Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
+                <CardTitle className="flex items-center text-lg">
                   <Package className="h-5 w-5 mr-2" />
                   Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
                 </CardTitle>
@@ -1086,7 +1086,7 @@ export default function QuoteDetailsPage() {
             {/* Quote Information */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
+                <CardTitle className="flex items-center text-lg">
                   <DollarSign className="h-5 w-5 mr-2" />
                   Quote Information
                 </CardTitle>
@@ -1183,7 +1183,7 @@ export default function QuoteDetailsPage() {
             {/* Quick Actions */}
             <Card>
               <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
+                <CardTitle className="text-lg">Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 <Button 

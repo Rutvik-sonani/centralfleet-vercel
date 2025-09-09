@@ -30,6 +30,7 @@ import StripePayment from "@/components/payments/stripe-payment"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { generateInvoicePDF } from "@/lib/pdf-generator"
 import { generateInvoicePDFReact } from "@/lib/pdf-react"
+import Link from "next/link"
 
 interface DisplayInvoice {
   id: string
@@ -461,10 +462,13 @@ export default function InvoiceDetailsPage() {
                   <Button onClick={() => window.location.reload()} variant="outline" className="text-xs md:text-sm">
                     Retry
                   </Button>
-                  <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
-                    <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
-                    Back to Invoices
-                  </Button>
+                  <Link
+                href="/invoices"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to Invoices
+              </Link>
                 </div>
               </div>
             </CardContent>
@@ -489,10 +493,13 @@ export default function InvoiceDetailsPage() {
               <FileText className="h-8 w-8 md:h-12 md:w-12 text-gray-400 mx-auto mb-4" />
               <h1 className="text-2xl font-bold text-gray-900 mb-4">Invoice Not Found</h1>
               <p className="text-sm md:text-base text-gray-600 mb-4 md:mb-6 px-4">The invoice you're looking for doesn't exist or has been removed.</p>
-              <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
-                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+              <Link
+                href="/invoices"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Invoices
-              </Button>
+              </Link>
             </CardContent>
           </Card>
         </div>
@@ -512,8 +519,8 @@ export default function InvoiceDetailsPage() {
         />
 
         {/* Page Header */}
-        <div className="bg-white rounded-lg border p-4 md:p-6">
-          <div className="flex flex-col gap-4">
+        <div className="bg-white rounded-lg border p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{invoice.number}</h1>
@@ -531,10 +538,13 @@ export default function InvoiceDetailsPage() {
               </div>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-              <Button onClick={handleBack} variant="outline" className="text-xs md:text-sm">
-                <ArrowLeft className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+              <Link
+                href="/invoices"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Invoices
-              </Button>
+              </Link>
               <Button onClick={handleDownloadPDF} variant="outline" className="text-xs md:text-sm">
                 <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Download PDF
@@ -549,10 +559,10 @@ export default function InvoiceDetailsPage() {
           <div className="lg:col-span-2 space-y-4 md:space-y-6">
             {/* Invoice Header */}
             <Card>
-              <CardHeader className="p-4 md:p-6">
+              <CardHeader className="p-4">
                 <CardTitle className="text-lg">Invoice Details</CardTitle>
               </CardHeader>
-              <CardContent className="p-4 md:p-6">
+              <CardContent className="p-4 pt-0">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
                   {/* Company Info */}
                   <div>
@@ -642,13 +652,13 @@ export default function InvoiceDetailsPage() {
 
             {/* Related Order */}
             <Card>
-              <CardHeader className="p-4 md:p-6">
+              <CardHeader className="p-4">
                 <CardTitle className="flex items-center text-lg">
                   <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Related Order
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-4 md:p-6">
+              <CardContent className="p-4 pt-0">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -685,10 +695,10 @@ export default function InvoiceDetailsPage() {
 
             {/* Line Items */}
             <Card>
-              <CardHeader className="p-4 md:p-6">
+              <CardHeader className="p-4">
                 <CardTitle className="text-lg">Services</CardTitle>
               </CardHeader>
-              <CardContent className="p-4 md:p-6">
+              <CardContent className="p-4 pt-0">
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead className="bg-gray-50 border-b">
@@ -771,10 +781,10 @@ export default function InvoiceDetailsPage() {
 
             {/* Terms and Conditions */}
             <Card>
-              <CardHeader className="p-4 md:p-6">
+              <CardHeader className="p-4">
                 <CardTitle className="text-lg">Terms & Conditions</CardTitle>
               </CardHeader>
-              <CardContent className="p-4 md:p-6">
+              <CardContent className="p-4 pt-0">
                 <ul className="space-y-2 text-xs md:text-sm text-gray-600">
                   {invoice.terms.map((term, index) => (
                     <li key={index} className="flex items-start">
@@ -791,13 +801,13 @@ export default function InvoiceDetailsPage() {
           <div className="space-y-4 md:space-y-6">
             {/* Invoice Summary */}
             <Card>
-              <CardHeader className="p-4 md:p-6">
+              <CardHeader className="p-4">
                 <CardTitle className="flex items-center text-lg">
                   <FileText className="h-4 w-4 md:h-5 md:w-5 mr-2" />
                   Invoice Summary
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-4 md:p-6">
+              <CardContent className="p-4 pt-0">
                 <div className="space-y-2 md:space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-xs md:text-sm text-gray-500">Invoice:</span>
@@ -821,7 +831,7 @@ export default function InvoiceDetailsPage() {
 
             {/* Payment Status */}
             <Card className={`${invoice.status === "paid" ? "border-green-200" : "border-orange-200"}`}>
-              <CardHeader className="p-4 md:p-6">
+              <CardHeader className="p-4">
                 <CardTitle className="flex items-center text-lg">
                   {invoice.status === "paid" ? (
                     <CheckCircle className="h-4 w-4 md:h-5 md:w-5 mr-2 text-green-600" />
@@ -831,8 +841,8 @@ export default function InvoiceDetailsPage() {
                   Payment Status
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-4 md:p-6">
-                <Badge className={`${getStatusColor(invoice.status)} text-xs md:text-sm px-2 md:px-3 py-1 mb-3`}>
+              <CardContent className="p-4 pt-0">
+                <Badge className={`${getStatusColor(invoice.status)} text-xs md:text-sm px-2 md:px-3 py-1`}>
                   {invoice.statusLabel}
                 </Badge>
 
@@ -870,10 +880,10 @@ export default function InvoiceDetailsPage() {
             {invoice.status !== "cancelled" && (
               
             <Card>
-            <CardHeader className="p-4 md:p-6">
+            <CardHeader className="p-4">
               <CardTitle className="text-lg">Quick Actions</CardTitle>
             </CardHeader>
-            <CardContent className="p-4 md:p-6 space-y-2">
+            <CardContent className="p-4 pt-0 space-y-2">
               <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 hover:border-blue-200 text-xs md:text-sm">
                 <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                 Download PDF

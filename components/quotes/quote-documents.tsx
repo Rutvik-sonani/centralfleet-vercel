@@ -329,7 +329,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center">
+            <CardTitle className="flex items-center text-lg">
               <Paperclip className="h-5 w-5 mr-2" />
               Quote Documents ({documents.length})
             </CardTitle>

@@ -132,14 +132,14 @@ export default function AnalyticsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Monthly Shipment Volumes */}
           <Card className="card">
-            <CardHeader className="p-4 sm:p-6">
+            <CardHeader className="p-4">
               <CardTitle className="flex items-center text-lg">
                 <Truck className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Monthly Shipment Volumes
               </CardTitle>
               <p className="text-xs sm:text-sm text-gray-600">Track your shipping activity over time</p>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6">
+            <CardContent className="p-4 pt-0">
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={analyticsData.monthlyShipments}>
@@ -170,14 +170,14 @@ export default function AnalyticsPage() {
 
           {/* Average Delivery Times */}
           <Card className="card">
-            <CardHeader className="p-4 sm:p-6">
+            <CardHeader className="p-4">
               <CardTitle className="flex items-center text-lg">
                 <Clock className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Average Delivery Times
               </CardTitle>
               <p className="text-xs sm:text-sm text-gray-600">Monitor delivery performance trends</p>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6">
+            <CardContent className="p-4 pt-0">
               {/* Key Metrics - Responsive */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
                 <div className="bg-blue-50 p-3 rounded-lg text-center sm:text-left">
@@ -220,14 +220,14 @@ export default function AnalyticsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Cost Trends Over Time */}
           <Card className="card">
-            <CardHeader className="p-4 sm:p-6">
+            <CardHeader className="p-4">
               <CardTitle className="flex items-center text-lg">
                 <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 Cost Trends Over Time
               </CardTitle>
               <p className="text-xs sm:text-sm text-gray-600">Quarterly cost analysis and savings</p>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6">
+            <CardContent className="p-4 pt-0">
               {/* Savings Highlight - Responsive */}
               <div className="bg-green-50 p-3 sm:p-4 rounded-lg mb-4 text-center sm:text-left">
                 <p className="text-xs sm:text-sm text-gray-600">Total Savings vs. Retail</p>
@@ -265,14 +265,14 @@ export default function AnalyticsPage() {
 
           {/* On-Time Delivery Percentage */}
           <Card className="card">
-            <CardHeader className="p-4 sm:p-6">
+            <CardHeader className="p-4">
               <CardTitle className="flex items-center text-lg">
                 <Target className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
                 On-Time Delivery Performance
               </CardTitle>
               <p className="text-xs sm:text-sm text-gray-600">Current performance vs. targets</p>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6">
+            <CardContent className="p-4 pt-0">
               <div className="flex items-center justify-center h-48">
                 <div className="relative">
                   <ResponsiveContainer width={200} height={200}>
@@ -304,14 +304,14 @@ export default function AnalyticsPage() {
 
         {/* Full Width - Top Locations - Responsive */}
         <Card className="card">
-          <CardHeader className="p-4 sm:p-6">
+          <CardHeader className="p-4">
             <CardTitle className="flex items-center text-lg">
               <MapPin className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-blue-600" />
               Top Locations Insights
             </CardTitle>
             <p className="text-xs sm:text-sm text-gray-600">Most popular pickup and delivery locations</p>
           </CardHeader>
-          <CardContent className="p-4 sm:p-6">
+          <CardContent className="p-4 pt-0">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
               {/* Pickup Locations */}
               <div>
