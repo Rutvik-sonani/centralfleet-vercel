@@ -537,7 +537,7 @@ export default function ProfilePage() {
 
   return (
     <DashboardLayout currentPage="profile">
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-6 px-4 sm:px-0">
         {/* Alerts */}
         {error && (
           <Alert className="border-red-200 bg-red-50">
@@ -551,18 +551,18 @@ export default function ProfilePage() {
         )}
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col space-y-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Profile Settings</h1>
-            <p className="text-gray-600 mt-1">Manage your account information and preferences</p>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Profile Settings</h1>
+            <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your account information and preferences</p>
           </div>
-          <div className="mt-4 sm:mt-0 flex space-x-3">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-end">
             {isEditing ? (
               <>
-                <Button variant="outline" onClick={() => setIsEditing(false)}>
+                <Button variant="outline" onClick={() => setIsEditing(false)} className="w-full sm:w-auto">
                   Cancel
                 </Button>
-                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isLoading}>
+                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto" disabled={isLoading}>
                   {isLoading ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -577,7 +577,7 @@ export default function ProfilePage() {
                 </Button>
               </>
             ) : (
-              <Button onClick={() => setIsEditing(true)} className="bg-blue-600 hover:bg-blue-700 text-white">
+              <Button onClick={() => setIsEditing(true)} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto">
                 <Edit className="h-4 w-4 mr-2" />
                 Edit Profile
               </Button>
@@ -585,9 +585,33 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Sidebar Navigation */}
-          <div className="lg:col-span-1">
+        {/* Mobile Navigation */}
+        <div className="lg:hidden mb-6">
+          <div className="bg-white rounded-lg border border-gray-200 p-1">
+            <div className="flex">
+              {sections.map((section) => {
+                const Icon = section.icon
+                return (
+                  <button
+                    key={section.id}
+                    onClick={() => setActiveSection(section.id)}
+                    className={`flex-1 flex items-center justify-center py-3 px-2 rounded-md transition-all duration-200 ${
+                      activeSection === section.id
+                        ? "bg-blue-600 text-white"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-6">
+          {/* Desktop Sidebar Navigation */}
+          <div className="hidden lg:block lg:col-span-1">
             <Card className="card">
               <CardContent className="p-0">
                 <nav className="space-y-1">
@@ -618,15 +642,15 @@ export default function ProfilePage() {
             {/* Personal Information */}
             {activeSection === "personal" && (
               <Card className="card">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center text-lg sm:text-xl">
                     <User className="h-5 w-5 mr-2" />
                     Personal Information
                   </CardTitle>
-                  <CardDescription>Update your personal details and contact information</CardDescription>
+                  <CardDescription className="text-sm">Update your personal details and contact information</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <CardContent className="space-y-4 sm:space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                     <div className="space-y-2">
                       <Label htmlFor="firstName">First Name</Label>
                       <Input
@@ -634,6 +658,7 @@ export default function ProfilePage() {
                         value={formData.firstName}
                         onChange={(e) => handleInputChange("firstName", e.target.value)}
                         disabled={!isEditing}
+                        className="w-full"
                       />
                     </div>
                     <div className="space-y-2">
@@ -643,6 +668,7 @@ export default function ProfilePage() {
                         value={formData.lastName}
                         onChange={(e) => handleInputChange("lastName", e.target.value)}
                         disabled={!isEditing}
+                        className="w-full"
                       />
                     </div>
                   </div>
@@ -655,6 +681,7 @@ export default function ProfilePage() {
                       value={formData.email}
                       onChange={(e) => handleInputChange("email", e.target.value)}
                       disabled={!isEditing}
+                      className="w-full"
                     />
                   </div>
 
@@ -665,6 +692,7 @@ export default function ProfilePage() {
                       value={formData.phone}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
                       disabled={!isEditing}
+                      className="w-full"
                     />
                   </div>
 
@@ -679,8 +707,6 @@ export default function ProfilePage() {
                       required={false}
                     />
                   </div>
-
-
                 </CardContent>
               </Card>
             )}
@@ -688,14 +714,14 @@ export default function ProfilePage() {
             {/* Company Information */}
             {activeSection === "company" && (
               <Card className="card">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center text-lg sm:text-xl">
                     <Building className="h-5 w-5 mr-2" />
                     Company Information
                   </CardTitle>
-                  <CardDescription>Manage your business details and billing information</CardDescription>
+                  <CardDescription className="text-sm">Manage your business details and billing information</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-4 sm:space-y-6">
                   <div className="space-y-2">
                     <Label htmlFor="company">Company Name</Label>
                     <Input
@@ -703,6 +729,7 @@ export default function ProfilePage() {
                       value={formData.company}
                       onChange={(e) => handleInputChange("company", e.target.value)}
                       disabled={!isEditing}
+                      className="w-full"
                     />
                   </div>
 
@@ -713,7 +740,7 @@ export default function ProfilePage() {
                       onValueChange={(value) => handleInputChange("businessType", value)}
                       disabled={!isEditing}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -728,8 +755,8 @@ export default function ProfilePage() {
 
                   {/* Address Management Section */}
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex-1">
                         <Label className="text-base font-medium flex items-center gap-2">
                           <MapPin className="h-4 w-4" />
                           Manage Addresses
@@ -743,7 +770,7 @@ export default function ProfilePage() {
                           variant="outline"
                           size="sm"
                           onClick={handleAddAddress}
-                          className="flex items-center gap-2"
+                          className="flex items-center gap-2 w-full sm:w-auto"
                         >
                           <Plus className="h-4 w-4" />
                           Add Address
@@ -785,6 +812,7 @@ export default function ProfilePage() {
                       value={formData.taxId}
                       onChange={(e) => handleInputChange("taxId", e.target.value)}
                       disabled={!isEditing}
+                      className="w-full"
                     />
                   </div>
                 </CardContent>
@@ -794,19 +822,20 @@ export default function ProfilePage() {
             {/* Notification Preferences */}
             {activeSection === "notifications" && (
               <Card className="card">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center text-lg sm:text-xl">
                     <Bell className="h-5 w-5 mr-2" />
                     Notification Preferences
                   </CardTitle>
+                  <CardDescription className="text-sm">Manage your email and SMS notification settings</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-4 sm:space-y-6">
                   {/* Email Notifications */}
                   <div>
-                    <h3 className="text-base font-medium text-gray-900 mb-6">Email Notifications</h3>
+                    <h3 className="text-base font-medium text-gray-900 mb-4 sm:mb-6">Email Notifications</h3>
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Quote Updates</p>
                           <p className="text-xs text-gray-500">Receive emails when quotes are sent or updated</p>
                         </div>
@@ -814,11 +843,12 @@ export default function ProfilePage() {
                           checked={formData.emailQuoteUpdates}
                           onCheckedChange={(checked) => handleInputChange("emailQuoteUpdates", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Order Status Updates</p>
                           <p className="text-xs text-gray-500">Pickup, transit, and delivery updates</p>
                         </div>
@@ -826,11 +856,12 @@ export default function ProfilePage() {
                           checked={formData.emailOrderUpdates}
                           onCheckedChange={(checked) => handleInputChange("emailOrderUpdates", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Invoice & Payment Notices</p>
                           <p className="text-xs text-gray-500">Due dates, overdue, payment confirmations</p>
                         </div>
@@ -838,11 +869,12 @@ export default function ProfilePage() {
                           checked={formData.emailInvoiceNotices}
                           onCheckedChange={(checked) => handleInputChange("emailInvoiceNotices", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Quote Expiration Reminders</p>
                           <p className="text-xs text-gray-500">24-hour warning before expiration</p>
                         </div>
@@ -850,6 +882,7 @@ export default function ProfilePage() {
                           checked={formData.emailQuoteExpiration}
                           onCheckedChange={(checked) => handleInputChange("emailQuoteExpiration", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
                     </div>
@@ -857,10 +890,10 @@ export default function ProfilePage() {
 
                   {/* SMS Notifications */}
                   <div>
-                    <h3 className="text-base font-medium text-gray-900 mb-6">SMS Notifications</h3>
+                    <h3 className="text-base font-medium text-gray-900 mb-4 sm:mb-6">SMS Notifications</h3>
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Critical Order Updates</p>
                           <p className="text-xs text-gray-500">Delays, issues, urgent status changes</p>
                         </div>
@@ -868,11 +901,12 @@ export default function ProfilePage() {
                           checked={formData.smsCriticalUpdates}
                           onCheckedChange={(checked) => handleInputChange("smsCriticalUpdates", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Quote Expiration Alerts</p>
                           <p className="text-xs text-gray-500">Text reminder when quotes expire soon</p>
                         </div>
@@ -880,11 +914,12 @@ export default function ProfilePage() {
                           checked={formData.smsQuoteExpiration}
                           onCheckedChange={(checked) => handleInputChange("smsQuoteExpiration", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Payment Overdue Alerts</p>
                           <p className="text-xs text-gray-500">SMS for overdue invoices</p>
                         </div>
@@ -892,11 +927,12 @@ export default function ProfilePage() {
                           checked={formData.smsPaymentOverdue}
                           onCheckedChange={(checked) => handleInputChange("smsPaymentOverdue", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
 
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start sm:items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900">Emergency Communications</p>
                           <p className="text-xs text-gray-500">Urgent matters needing immediate attention</p>
                         </div>
@@ -904,6 +940,7 @@ export default function ProfilePage() {
                           checked={formData.smsEmergency}
                           onCheckedChange={(checked) => handleInputChange("smsEmergency", checked)}
                           disabled={!isEditing}
+                          className="flex-shrink-0"
                         />
                       </div>
                     </div>
@@ -915,14 +952,14 @@ export default function ProfilePage() {
             {/* Security Settings */}
             {activeSection === "security" && (
               <Card className="card">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center text-lg sm:text-xl">
                     <Shield className="h-5 w-5 mr-2" />
                     Security Settings
                   </CardTitle>
-                  <CardDescription>Manage your account security and password</CardDescription>
+                  <CardDescription className="text-sm">Manage your account security and password</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="space-y-4 sm:space-y-6">
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="currentPassword">Current Password</Label>
@@ -931,7 +968,8 @@ export default function ProfilePage() {
                         type="password" 
                         value={passwordData.currentPassword}
                         onChange={(e) => setPasswordData(prev => ({...prev, currentPassword: e.target.value}))}
-                        disabled={!isEditing} 
+                        disabled={!isEditing}
+                        className="w-full"
                       />
                     </div>
                     <div className="space-y-2">
@@ -941,7 +979,8 @@ export default function ProfilePage() {
                         type="password" 
                         value={passwordData.newPassword}
                         onChange={(e) => setPasswordData(prev => ({...prev, newPassword: e.target.value}))}
-                        disabled={!isEditing} 
+                        disabled={!isEditing}
+                        className="w-full"
                       />
                     </div>
                     <div className="space-y-2">
@@ -951,14 +990,15 @@ export default function ProfilePage() {
                         type="password" 
                         value={passwordData.confirmPassword}
                         onChange={(e) => setPasswordData(prev => ({...prev, confirmPassword: e.target.value}))}
-                        disabled={!isEditing} 
+                        disabled={!isEditing}
+                        className="w-full"
                       />
                     </div>
                     {isEditing && (
                       <div className="pt-4">
                         <Button 
                           onClick={handlePasswordChange}
-                          className="bg-red-600 hover:bg-red-700 text-white"
+                          className="bg-red-600 hover:bg-red-700 text-white w-full sm:w-auto"
                           disabled={passwordLoading}
                         >
                           {passwordLoading ? (
@@ -974,12 +1014,12 @@ export default function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between mt-4">
-                    <div>
+                  <div className="flex items-start sm:items-center justify-between gap-3 mt-4">
+                    <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900">Two-Factor Authentication</p>
                       <p className="text-xs text-gray-500">Add an extra layer of security to your account</p>
                     </div>
-                    <Switch disabled={!isEditing} />
+                    <Switch disabled={!isEditing} className="flex-shrink-0" />
                   </div>
 
 
@@ -990,25 +1030,23 @@ export default function ProfilePage() {
             {/* Billing Information */}
             {activeSection === "billing" && (
               <Card className="card">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center text-lg sm:text-xl">
                     <CreditCard className="h-5 w-5 mr-2" />
                     Billing Information
                   </CardTitle>
-                  <CardDescription>Manage your payment methods and billing preferences</CardDescription>
+                  <CardDescription className="text-sm">Manage your payment methods and billing preferences</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
-
-
-                  <div className="mt-6 space-y-4">
-                    <div className="flex items-center justify-between">
+                <CardContent className="space-y-4 sm:space-y-6">
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <h3 className="text-base font-medium text-gray-900">Billing Address</h3>
                       {!isBillingEditing && (
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => setIsBillingEditing(true)}
-                          className="flex items-center gap-2"
+                          className="flex items-center gap-2 w-full sm:w-auto"
                         >
                           <Edit className="h-4 w-4" />
                           Edit
@@ -1088,16 +1126,17 @@ export default function ProfilePage() {
                           </div>
                         )}
 
-                        <div className="flex justify-end space-x-3 pt-4">
+                        <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4">
                           <Button
                             variant="outline"
                             onClick={() => setIsBillingEditing(false)}
+                            className="w-full sm:w-auto"
                           >
                             Cancel
                           </Button>
                           <Button
                             onClick={handleSaveBillingAddress}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                            className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto"
                             disabled={isLoading}
                           >
                             {isLoading ? (

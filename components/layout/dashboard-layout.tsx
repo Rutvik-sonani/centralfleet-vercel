@@ -200,7 +200,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
         <div className="flex-1 flex flex-col lg:ml-72 transition-all duration-300 ease-out overflow-x-hidden">
           {/* Top Header - Pixel Perfect */}
           <header className="bg-white border-b border-gray-200 shadow-sm">
-            <div className="px-6 py-4 lg:px-8">
+            <div className="px-0 sm:px-6 py-4 lg:px-8">
               <div className="flex justify-between items-center">
                 {/* Mobile menu button */}
                 <div className="flex items-center lg:hidden">
@@ -352,7 +352,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
           </header>
 
           {/* Main Content */}
-          <main className="flex-1 px-4 py-6 lg:px-8 overflow-y-auto bg-gray-50">
+          <main className="flex-1 px-0 sm:px-4 py-6 lg:px-8 overflow-y-auto bg-gray-50">
             <div className="w-full space-y-8">
               {children}
             </div>
