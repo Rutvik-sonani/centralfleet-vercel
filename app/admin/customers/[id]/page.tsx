@@ -110,7 +110,10 @@ interface CustomerOrder {
   route: string
   vehicle: string
   status: string
-  amount: number
+  amount?: number
+  total?: number
+  customerId?: number
+  customerName?: string
 }
 
 interface CustomerStats {
@@ -1274,41 +1277,73 @@ export default function CustomerDetailPage() {
           <TabsContent value="order-history" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Order History</CardTitle>
-                <CardDescription>Recent completed and active orders</CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg">Order History</CardTitle>
+                    <CardDescription>Orders placed by this customer and all organization users</CardDescription>
+                  </div>
+                  <Button variant="outline" onClick={handleViewAllOrders} className="text-blue-600 hover:text-blue-700">
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    View All Orders
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
+                
                 <div className="space-y-4">
-                  {recentOrders.map((order) => (
-                    <div key={order.id} className="border rounded-lg p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center space-x-3">
-                          <h4 className="font-medium text-blue-600 cursor-pointer hover:text-blue-800">{order.id}</h4>
-                          <Badge className={getOrderStatusColor(order.status)}>
-                            {order.status.replace("-", " ").charAt(0).toUpperCase() +
-                              order.status.replace("-", " ").slice(1)}
-                          </Badge>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-bold text-lg">${order.amount.toLocaleString()}</p>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                        <div>
-                          <p className="text-gray-600">Route</p>
-                          <p className="font-medium">{order.route}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-600">Vehicle</p>
-                          <p className="font-medium">{order.vehicle}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-600">Date</p>
-                          <p className="font-medium">{order.date}</p>
-                        </div>
-                      </div>
+                  {recentOrders.length === 0 ? (
+                    <div className="text-center py-8">
+                      <p className="text-gray-500">No orders found for this customer organization</p>
                     </div>
-                  ))}
+                  ) : (
+                    recentOrders.map((order) => (
+                      <div key={order.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center space-x-3">
+                            <h4 
+                              className="font-medium text-blue-600 cursor-pointer hover:text-blue-800"
+                              onClick={() => router.push(`/admin/orders/${order.id}`)}
+                            >
+                              {order.id}
+                            </h4>
+                            <Badge className={getOrderStatusColor(order.status)}>
+                              {order.status.replace("-", " ").charAt(0).toUpperCase() +
+                                order.status.replace("-", " ").slice(1)}
+                            </Badge>
+                            {order.customerName && order.customerId !== parseInt(customerId) && (
+                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                                <User className="h-3 w-3 mr-1" />
+                                {order.customerName}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold text-lg">${order.amount ? order.amount.toLocaleString() : order.total?.toLocaleString() || '0'}</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                          <div>
+                            <p className="text-gray-600">Route</p>
+                            <p className="font-medium">{order.route}</p>
+                          </div>
+                          <div>
+                            <p className="text-gray-600">Order Details</p>
+                            <p className="font-medium">{order.vehicle}</p>
+                            {order.customerName && order.customerId !== parseInt(customerId) && (
+                              <p className="text-xs text-blue-600 flex items-center mt-1">
+                                <User className="h-3 w-3 mr-1" />
+                                Ordered by: {order.customerName}
+                              </p>
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-gray-600">Date</p>
+                            <p className="font-medium">{order.date}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -455,10 +455,13 @@ export interface CustomerOrder {
   id: number
   orderNumber: string
   date: string
+  route: string
+  vehicle: string
   total: number
   status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
   items: number
   customerId: number
+  customerName?: string
 }
 
 export interface CustomerInvoice {
@@ -684,16 +687,8 @@ export async function getDetailedCustomer(customerId: number) {
         revenue: parseFloat(stat.revenue.toString()),
         satisfaction: parseFloat(stat.satisfaction.toString())
       })),
-      // Recent orders for order history tab
-      recentOrders: user.orders.slice(0, 5).map(order => ({
-        id: order.orderId,
-        date: order.createdAt.toISOString().split('T')[0],
-        route: `${order.quote?.pickupCity}, ${order.quote?.pickupState} → ${order.quote?.deliveryCity}, ${order.quote?.deliveryState}` || '',
-        vehicle: `Order ${order.orderId}`,
-        status: order.status.toLowerCase().replace('_', '-'),
-        amount: order.invoices.length > 0 ? 
-          parseFloat(order.invoices[0].totalAmount.toString()) : 0
-      })),
+      // Recent orders for order history tab - now includes company-wide orders
+      recentOrders: await getCustomerOrders(user.id, { limit: 10 }),
       // Customer invoices for billing tab
       customerInvoices: user.invoices.map(invoice => ({
         id: invoice.invoiceId,
@@ -949,14 +944,35 @@ export async function addCustomerAddress(customerId: number, addressData: any): 
   }
 }
 
-// Get customer orders
+// Get customer orders (includes orders from all users in the organization/customer)
 export async function getCustomerOrders(customerId: number, options: {
   limit?: number
   offset?: number
   status?: string
 } = {}): Promise<CustomerOrder[]> {
   try {
-    const whereClause: any = { customerId: customerId }
+    // Get the customer and all their organization users
+    const customer = await prisma.user.findUnique({
+      where: { id: customerId },
+      include: {
+        organizationUsers: {
+          select: { id: true }
+        }
+      }
+    })
+
+    if (!customer) {
+      return []
+    }
+
+    // Get all user IDs (main customer + organization users)
+    const userIds = [customerId, ...(customer.organizationUsers?.map(user => user.id) || [])]
+
+    // Get orders from all users in this customer/organization
+    const whereClause: any = { 
+      userId: { in: userIds }
+    }
+    
     if (options.status) {
       // Map status to order status enum values
       const statusMap: any = {
@@ -976,7 +992,15 @@ export async function getCustomerOrders(customerId: number, options: {
       skip: options.offset || 0,
       include: {
         quote: true,
-        invoices: true
+        invoices: true,
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
       }
     })
     
@@ -990,18 +1014,51 @@ export async function getCustomerOrders(customerId: number, options: {
         'CANCELLED': 'cancelled'
       }
       
-      const totalAmount = order.invoices.reduce((sum, invoice) => 
-        sum + parseFloat(invoice.totalAmount.toString()), 0
-      )
+      // Calculate order amount with proper hierarchy of sources
+      let totalAmount = 0
+      
+      if (order.customerPrice && parseFloat(order.customerPrice.toString()) > 0) {
+        // Primary: Use customerPrice from Order
+        totalAmount = parseFloat(order.customerPrice.toString())
+      } else if (order.pricePerVehicle && parseFloat(order.pricePerVehicle.toString()) > 0) {
+        // Secondary: Use pricePerVehicle from Order (for single vehicle orders)
+        totalAmount = parseFloat(order.pricePerVehicle.toString())
+      } else if (order.quote?.totalPrice && parseFloat(order.quote.totalPrice.toString()) > 0) {
+        // Tertiary: Use totalPrice from associated Quote
+        totalAmount = parseFloat(order.quote.totalPrice.toString())
+      } else if (order.quote?.pricePerVehicle && parseFloat(order.quote.pricePerVehicle.toString()) > 0) {
+        // Quaternary: Use pricePerVehicle from associated Quote
+        totalAmount = parseFloat(order.quote.pricePerVehicle.toString())
+      } else if (order.invoices && order.invoices.length > 0) {
+        // Final fallback: Calculate from invoices (may not reflect actual order value)
+        totalAmount = order.invoices.reduce((sum, invoice) => 
+          sum + parseFloat(invoice.totalAmount.toString()), 0
+        )
+      }
+      
+      // Build route information
+      let route = 'N/A'
+      if (order.quote?.pickupCity && order.quote?.deliveryCity) {
+        route = `${order.quote.pickupCity}, ${order.quote.pickupState} → ${order.quote.deliveryCity}, ${order.quote.deliveryState}`
+      }
+      
+      // Build vehicle/order description with customer info
+      let vehicleDescription = `Order ${order.orderId}`
+      if (order.user && order.user.id !== customerId) {
+        vehicleDescription += ` (${order.user.firstName} ${order.user.lastName})`
+      }
       
       return {
         id: order.id,
         orderNumber: `ORD-${order.id.toString().padStart(6, '0')}`,
-        date: order.createdAt.toISOString(),
+        date: order.createdAt.toISOString().split('T')[0],
+        route: route,
+        vehicle: vehicleDescription,
         total: Math.round(totalAmount),
         status: statusMap[order.status] || 'pending',
         items: 1, // Mock item count
-        customerId: customerId
+        customerId: order.userId,
+        customerName: `${order.user?.firstName} ${order.user?.lastName}`
       }
     })
   } catch (error) {
