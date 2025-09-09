@@ -804,7 +804,7 @@ export default function ProfilePage() {
                       )}
                     </div>
                   </div>
-
+{/* 
                   <div className="space-y-2">
                     <Label htmlFor="taxId">Tax ID / Business Number</Label>
                     <Input
@@ -814,7 +814,7 @@ export default function ProfilePage() {
                       disabled={!isEditing}
                       className="w-full"
                     />
-                  </div>
+                  </div> */}
                 </CardContent>
               </Card>
             )}
@@ -1014,13 +1014,13 @@ export default function ProfilePage() {
                     )}
                   </div>
 
-                  <div className="flex items-start sm:items-center justify-between gap-3 mt-4">
+                  {/* <div className="flex items-start sm:items-center justify-between gap-3 mt-4">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900">Two-Factor Authentication</p>
                       <p className="text-xs text-gray-500">Add an extra layer of security to your account</p>
                     </div>
                     <Switch disabled={!isEditing} className="flex-shrink-0" />
-                  </div>
+                  </div> */}
 
 
                 </CardContent>
