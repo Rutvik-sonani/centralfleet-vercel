@@ -98,9 +98,11 @@ interface Order {
     pickupAddress: string
     pickupCity: string
     pickupState: string
+    pickupZip: string
     deliveryAddress: string
     deliveryCity: string
     deliveryState: string
+    deliveryZip: string
     totalPrice?: number
     vehicles?: Array<{
       id: number
@@ -820,8 +822,21 @@ function AdminOrdersContent() {
                               <div className="space-y-0.5">
                                 <div className="flex items-center text-sm text-gray-600 leading-tight">
                                   <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                  <span className="truncate max-w-[160px]">
-                                    {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
+                                  <span 
+                                    className="truncate max-w-[160px] cursor-help" 
+                                    title={`${order.quote?.pickupAddress && order.quote?.pickupCity ? (
+                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''}`
+                                    ) : `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'}`} → ${
+                                      order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
+                                        `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
+                                      ) : `${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
+                                    }`}
+                                  >
+                                    {order.quote?.pickupAddress && order.quote?.pickupCity ? (
+                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''} → ${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
+                                    ) : (
+                                      `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'} → ${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
+                                    )}
                                   </span>
                                 </div>
                                 {order.estimated_pickup_date && (
@@ -987,13 +1002,25 @@ function AdminOrdersContent() {
                              <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
                                  <MapPin className="h-3 w-3 text-green-600" />
                                </div>
-                               <div>
-                                 <p className="text-xs text-gray-700 truncate">
-                                   {order.quote?.pickupCity}, {order.quote?.pickupState} → {order.quote?.deliveryCity}, {order.quote?.deliveryState}
-                                 </p>
-                                 {order.estimated_pickup_date && (
-                                   <p className="text-xs text-gray-500">Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}</p>
-                                 )}
+                               <div className="flex-1 min-w-0">
+                                 <div className="text-xs text-gray-700 leading-tight">
+                                   <div className="truncate">
+                                     {order.quote?.pickupAddress && order.quote?.pickupCity ? (
+                                       `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''}`
+                                     ) : `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'}`}
+                                   </div>
+                                   <div className="flex items-center mt-1">
+                                     <span className="text-gray-400 mr-1">→</span>
+                                     <div className="truncate">
+                                       {order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
+                                         `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
+                                       ) : `${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`}
+                                     </div>
+                                   </div>
+                                   {order.estimated_pickup_date && (
+                                     <p className="text-xs text-gray-500 mt-1">Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}</p>
+                                   )}
+                                 </div>
                                </div>
                            </div>
 
