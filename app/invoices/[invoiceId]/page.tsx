@@ -107,7 +107,7 @@ const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any
     : 'Vehicle Info N/A'
   
   const route = apiInvoice.order?.quote 
-    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    ? `${apiInvoice.order.quote.pickupAddress}, ${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} ${(apiInvoice.order.quote as any).pickupZip || ''} → ${apiInvoice.order.quote.deliveryAddress}, ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState} ${(apiInvoice.order.quote as any).deliveryZip || ''}`
     : 'Route N/A'
   
   return {
@@ -228,7 +228,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
   const vehicleVin = specificVehicle?.vin || ''
   
   const route = apiInvoice.order?.quote 
-    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    ? `${apiInvoice.order.quote.pickupAddress}, ${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} ${(apiInvoice.order.quote as any).pickupZip || ''} → ${apiInvoice.order.quote.deliveryAddress}, ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState} ${(apiInvoice.order.quote as any).deliveryZip || ''}`
     : 'Route N/A'
   
   return {
