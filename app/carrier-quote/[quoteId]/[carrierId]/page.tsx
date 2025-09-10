@@ -35,6 +35,12 @@ interface CarrierQuote {
     to: string
     pickupCity: string
     deliveryCity: string
+    pickupAddress: string
+    pickupState: string
+    pickupZip: string
+    deliveryAddress: string
+    deliveryState: string
+    deliveryZip: string
     distance?: string
   }
   requestDate: string
@@ -56,8 +62,8 @@ interface QuoteSubmission {
 export default function CarrierQuotePage() {
   const params = useParams()
   const router = useRouter()
-  const quoteId = params.quoteId as string
-  const carrierId = params.carrierId as string
+  const quoteId = params?.quoteId as string
+  const carrierId = params?.carrierId as string
   
   const [quote, setQuote] = useState<CarrierQuote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -281,19 +287,37 @@ export default function CarrierQuotePage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="border-l-4 border-green-500 pl-4">
-                <p className="text-sm font-medium text-gray-900">Pickup</p>
-                <p className="text-sm text-gray-600">{quote.route.pickupCity}</p>
+                <p className="text-sm font-medium text-gray-900">Pickup Location</p>
+                <div className="text-sm text-gray-600 space-y-1">
+                  {quote.route.pickupAddress && (
+                    <p className="font-medium">{quote.route.pickupAddress}</p>
+                  )}
+                  <p>{quote.route.pickupCity}</p>
+                  {(quote.route.pickupState || quote.route.pickupZip) && (
+                    <p>
+                      {quote.route.pickupState}
+                      {quote.route.pickupState && quote.route.pickupZip && ', '}
+                      {quote.route.pickupZip}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="border-l-4 border-blue-500 pl-4">
-                <p className="text-sm font-medium text-gray-900">Delivery</p>
-                <p className="text-sm text-gray-600">{quote.route.deliveryCity}</p>
-              </div>
-              {quote.route.distance && (
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Approximate Distance</p>
-                  <p className="text-sm text-gray-900">{quote.route.distance}</p>
+                <p className="text-sm font-medium text-gray-900">Delivery Location</p>
+                <div className="text-sm text-gray-600 space-y-1">
+                  {quote.route.deliveryAddress && (
+                    <p className="font-medium">{quote.route.deliveryAddress}</p>
+                  )}
+                  <p>{quote.route.deliveryCity}</p>
+                  {(quote.route.deliveryState || quote.route.deliveryZip) && (
+                    <p>
+                      {quote.route.deliveryState}
+                      {quote.route.deliveryState && quote.route.deliveryZip && ', '}
+                      {quote.route.deliveryZip}
+                    </p>
+                  )}
                 </div>
-              )}
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -459,7 +483,7 @@ export default function CarrierQuotePage() {
         {/* Footer */}
         <div className="text-center mt-8 text-sm text-gray-500">
           <p>Central Fleet Transportation Services</p>
-          <p>Questions? Contact us at support@centralfleet.com</p>
+          <p>Questions? Contact us at orders@centralfleet.ca</p>
         </div>
       </div>
     </div>

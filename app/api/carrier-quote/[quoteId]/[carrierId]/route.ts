@@ -62,7 +62,7 @@ export async function GET(
       }
     })
 
-    // Transform quote data for carrier view (hide personal information)
+    // Transform quote data for carrier view (include full address details)
     const carrierQuoteData = {
       id: quote.quoteId || quote.id.toString(),
       vehicles: quote.vehicles.map(vehicle => ({
@@ -76,9 +76,14 @@ export async function GET(
       route: {
         from: `${quote.pickupCity}, ${quote.pickupState}`,
         to: `${quote.deliveryCity}, ${quote.deliveryState}`,
-        pickupCity: `${quote.pickupCity}, ${quote.pickupState}`,
-        deliveryCity: `${quote.deliveryCity}, ${quote.deliveryState}`,
-        // Hide specific addresses for privacy
+        pickupCity: quote.pickupCity,
+        deliveryCity: quote.deliveryCity,
+        pickupAddress: quote.pickupAddress || '',
+        pickupState: quote.pickupState || '',
+        pickupZip: quote.pickupZip || '',
+        deliveryAddress: quote.deliveryAddress || '',
+        deliveryState: quote.deliveryState || '',
+        deliveryZip: quote.deliveryZip || '',
         distance: "Distance calculation available upon quote acceptance"
       },
       requestDate: quote.createdAt.toLocaleDateString(),
@@ -86,7 +91,7 @@ export async function GET(
       carrier: {
         id: carrier.id.toString(),
         name: carrier.name,
-        email: carrier.email
+        email: carrier.contactEmail || undefined
       }
     }
 
