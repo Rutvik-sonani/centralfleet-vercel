@@ -288,33 +288,21 @@ export default function CarrierQuotePage() {
             <CardContent className="space-y-4">
               <div className="border-l-4 border-green-500 pl-4">
                 <p className="text-sm font-medium text-gray-900">Pickup Location</p>
-                <div className="text-sm text-gray-600 space-y-1">
-                  {quote.route.pickupAddress && (
-                    <p className="font-medium">{quote.route.pickupAddress}</p>
-                  )}
-                  <p>{quote.route.pickupCity}</p>
-                  {(quote.route.pickupState || quote.route.pickupZip) && (
-                    <p>
-                      {quote.route.pickupState}
-                      {quote.route.pickupState && quote.route.pickupZip && ', '}
-                      {quote.route.pickupZip}
-                    </p>
+                <div className="text-sm text-gray-600">
+                  {quote.route.pickupAddress && quote.route.pickupCity ? (
+                    <p>{quote.route.pickupAddress}, {quote.route.pickupCity}, {quote.route.pickupState} {quote.route.pickupZip}</p>
+                  ) : (
+                    <p>{quote.route.pickupCity}</p>
                   )}
                 </div>
               </div>
               <div className="border-l-4 border-blue-500 pl-4">
                 <p className="text-sm font-medium text-gray-900">Delivery Location</p>
-                <div className="text-sm text-gray-600 space-y-1">
-                  {quote.route.deliveryAddress && (
-                    <p className="font-medium">{quote.route.deliveryAddress}</p>
-                  )}
-                  <p>{quote.route.deliveryCity}</p>
-                  {(quote.route.deliveryState || quote.route.deliveryZip) && (
-                    <p>
-                      {quote.route.deliveryState}
-                      {quote.route.deliveryState && quote.route.deliveryZip && ', '}
-                      {quote.route.deliveryZip}
-                    </p>
+                <div className="text-sm text-gray-600">
+                  {quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                    <p>{quote.route.deliveryAddress}, {quote.route.deliveryCity}, {quote.route.deliveryState} {quote.route.deliveryZip}</p>
+                  ) : (
+                    <p>{quote.route.deliveryCity}</p>
                   )}
                 </div>
               </div>

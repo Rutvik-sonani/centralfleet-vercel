@@ -57,6 +57,14 @@ interface Quote {
       phone: string
       notes: string
     }
+    pickupAddress: string
+    pickupCity: string
+    pickupState: string
+    pickupZip: string
+    deliveryAddress: string
+    deliveryCity: string
+    deliveryState: string
+    deliveryZip: string
   }
   vehicles: Array<{
     id: string
@@ -107,6 +115,14 @@ const sampleQuoteData: Record<string, Quote> = {
         phone: "(604) 555-0456",
         notes: "Leave with doorman"
       },
+      pickupAddress: "123 Main St",
+      pickupCity: "Toronto",
+      pickupState: "ON",
+      pickupZip: "M5V 3A8",
+      deliveryAddress: "456 Oak Ave",
+      deliveryCity: "Vancouver",
+      deliveryState: "BC",
+      deliveryZip: "V6B 1A1",
     },
     vehicles: [
       {
@@ -152,6 +168,14 @@ const sampleQuoteData: Record<string, Quote> = {
         phone: "(403) 555-0321",
         notes: "Contact before delivery"
       },
+      pickupAddress: "789 Rue Saint-Denis",
+      pickupCity: "Montreal",
+      pickupState: "QC",
+      pickupZip: "H2X 3L4",
+      deliveryAddress: "321 17th Ave SW",
+      deliveryCity: "Calgary",
+      deliveryState: "AB",
+      deliveryZip: "T2S 0A1",
     },
     vehicles: [
       {
@@ -194,6 +218,14 @@ const sampleQuoteData: Record<string, Quote> = {
         phone: "(212) 555-0456",
         notes: "Office hours delivery"
       },
+      pickupAddress: "123 William St",
+      pickupCity: "New York",
+      pickupState: "NY",
+      pickupZip: "10038",
+      deliveryAddress: "233 Broadway",
+      deliveryCity: "New York",
+      deliveryState: "NY",
+      deliveryZip: "10007",
     },
     vehicles: [
       {
@@ -270,7 +302,7 @@ export default function QuoteDetailsPage() {
   const router = useRouter()
   const { user, refreshUser } = useAuth()
   const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
-  const quoteId = params.quoteId as string
+  const quoteId = params?.quoteId as string
   const [quote, setQuote] = useState<Quote | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
@@ -1007,7 +1039,13 @@ export default function QuoteDetailsPage() {
 
                 <div className="border-l-4 border-green-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                  <p className="text-sm text-gray-600 mb-2">{quote.route.pickup.address}</p>
+                  <div className="text-sm text-gray-600 mb-2">
+                    {quote.route.pickupAddress && quote.route.pickupCity ? (
+                      <p>{quote.route.pickupAddress}, {quote.route.pickupCity}, {quote.route.pickupState} {quote.route.pickupZip}</p>
+                    ) : (
+                      <p>{quote.route.pickup.address}</p>
+                    )}
+                  </div>
                   <div className="space-y-1">
                     {quote.route.pickup.date && (
                       <div className="flex items-center text-sm text-gray-500">
@@ -1028,7 +1066,13 @@ export default function QuoteDetailsPage() {
 
                 <div className="border-l-4 border-blue-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                  <p className="text-sm text-gray-600 mb-2">{quote.route.delivery.address}</p>
+                  <div className="text-sm text-gray-600 mb-2">
+                    {quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                      <p>{quote.route.deliveryAddress}, {quote.route.deliveryCity}, {quote.route.deliveryState} {quote.route.deliveryZip}</p>
+                    ) : (
+                      <p>{quote.route.delivery.address}</p>
+                    )}
+                  </div>
                   <div className="space-y-1">
                     {quote.route.delivery.date && (
                       <div className="flex items-center text-sm text-gray-500">
