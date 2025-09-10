@@ -62,9 +62,11 @@ interface Order {
     pickupAddress: string
     pickupCity: string
     pickupState: string
+    pickupZip: string
     deliveryAddress: string
     deliveryCity: string
     deliveryState: string
+    deliveryZip: string
     totalPrice?: number
     pickupContactName?: string
     pickupContactPhone?: string
@@ -206,7 +208,7 @@ export default function OrderDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
-  const orderId = params.orderId as string
+  const orderId = params?.orderId as string
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [showMap, setShowMap] = useState(false)
@@ -475,8 +477,8 @@ export default function OrderDetailsPage() {
                 {showMap && order.quote?.pickupAddress && order.quote?.deliveryAddress && (
                   <div className="mb-6">
                     <GoogleMapsRoute
-                      pickupAddress={`${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState}`}
-                      deliveryAddress={`${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState}`}
+                      pickupAddress={`${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip}`}
+                      deliveryAddress={`${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip}`}
                       height="400px"
                     />
                   </div>
@@ -484,10 +486,13 @@ export default function OrderDetailsPage() {
 
                 <div className="border-l-4 border-green-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
-                  <p className="text-sm text-gray-600 mb-2">
-                    {order.quote?.pickupAddress}<br/>
-                    {order.quote?.pickupCity}, {order.quote?.pickupState}
-                  </p>
+                  <div className="text-sm text-gray-600 mb-2">
+                    {order.quote?.pickupAddress && order.quote?.pickupCity ? (
+                      <p>{order.quote.pickupAddress}, {order.quote.pickupCity}, {order.quote.pickupState} {order.quote.pickupZip}</p>
+                    ) : (
+                      <p>{order.quote?.pickupAddress || 'Address not available'}</p>
+                    )}
+                  </div>
                   <div className="space-y-1">
                     <div className="flex items-center text-sm text-gray-500">
                       <Calendar className="h-4 w-4 mr-2" />
@@ -516,10 +521,13 @@ export default function OrderDetailsPage() {
 
                 <div className="border-l-4 border-blue-500 pl-4">
                   <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
-                  <p className="text-sm text-gray-600 mb-2">
-                    {order.quote?.deliveryAddress}<br/>
-                    {order.quote?.deliveryCity}, {order.quote?.deliveryState}
-                  </p>
+                  <div className="text-sm text-gray-600 mb-2">
+                    {order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
+                      <p>{order.quote.deliveryAddress}, {order.quote.deliveryCity}, {order.quote.deliveryState} {order.quote.deliveryZip}</p>
+                    ) : (
+                      <p>{order.quote?.deliveryAddress || 'Address not available'}</p>
+                    )}
+                  </div>
                   <div className="space-y-1">
                     <div className="flex items-center text-sm text-gray-500">
                       <Calendar className="h-4 w-4 mr-2" />
