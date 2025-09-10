@@ -35,9 +35,11 @@ export interface Order {
     pickupAddress: string
     pickupCity: string
     pickupState: string
+    pickupZip: string
     deliveryAddress: string
     deliveryCity: string
     deliveryState: string
+    deliveryZip: string
     totalPrice?: number
     pickupContactName?: string
     pickupContactPhone?: string
