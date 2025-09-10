@@ -108,6 +108,14 @@ interface Quote {
       contact: string
       phone: string
     }
+    pickupAddress: string
+    pickupCity: string
+    pickupState: string
+    pickupZip: string
+    deliveryAddress: string
+    deliveryCity: string
+    deliveryState: string
+    deliveryZip: string
   }
   vehicles: Array<{
     id: string
@@ -169,6 +177,14 @@ const sampleQuotes: Quote[] = [
         contact: "Jane Doe",
         phone: "(604) 555-0456",
       },
+      pickupAddress: "123 Main St",
+      pickupCity: "Toronto",
+      pickupState: "ON",
+      pickupZip: "M5V 3A8",
+      deliveryAddress: "456 Oak Ave",
+      deliveryCity: "Vancouver",
+      deliveryState: "BC",
+      deliveryZip: "V6B 1A1",
     },
     vehicles: [
       {
@@ -211,6 +227,14 @@ const sampleQuotes: Quote[] = [
         contact: "Sarah Wilson",
         phone: "(403) 555-0321",
       },
+      pickupAddress: "789 Rue Saint-Denis",
+      pickupCity: "Montreal",
+      pickupState: "QC",
+      pickupZip: "H2X 3L4",
+      deliveryAddress: "321 17th Ave SW",
+      deliveryCity: "Calgary",
+      deliveryState: "AB",
+      deliveryZip: "T2S 0A1",
     },
     vehicles: [
       {
@@ -250,6 +274,14 @@ const sampleQuotes: Quote[] = [
         contact: "Lisa Chen",
         phone: "(204) 555-0888",
       },
+      pickupAddress: "555 Spring Garden Rd",
+      pickupCity: "Halifax",
+      pickupState: "NS",
+      pickupZip: "B3J 3R4",
+      deliveryAddress: "888 Portage Ave",
+      deliveryCity: "Winnipeg",
+      deliveryState: "MB",
+      deliveryZip: "R3G 0P1",
     },
     vehicles: [
       {
@@ -291,6 +323,14 @@ const sampleQuotes: Quote[] = [
         contact: "Emma Taylor",
         phone: "(780) 555-0200",
       },
+      pickupAddress: "100 Rideau St",
+      pickupCity: "Ottawa",
+      pickupState: "ON",
+      pickupZip: "K1N 9J7",
+      deliveryAddress: "200 Jasper Ave",
+      deliveryCity: "Edmonton",
+      deliveryState: "AB",
+      deliveryZip: "T5J 3N4",
     },
     vehicles: [
       {
@@ -894,13 +934,22 @@ export default function QuotesPage() {
                                 <div className="space-y-1">
                                   <div className="flex items-center text-xs text-gray-600">
                                     <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                    <span className="truncate">
-                                      {quote.route.pickup.address.length > 15 
-                                        ? quote.route.pickup.address.substring(0, 15) + "..." 
-                                        : quote.route.pickup.address} → {
-                                        quote.route.delivery.address.length > 15 
-                                        ? quote.route.delivery.address.substring(0, 15) + "..."
-                                        : quote.route.delivery.address
+                                    <span 
+                                      className="truncate cursor-help" 
+                                      title={`${quote.route.pickupAddress && quote.route.pickupCity ? (
+                                        `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
+                                      ) : quote.route.pickup.address} → ${
+                                        quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                                          `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
+                                        ) : quote.route.delivery.address
+                                      }`}
+                                    >
+                                      {quote.route.pickupAddress && quote.route.pickupCity ? (
+                                        `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
+                                      ) : quote.route.pickup.address} → {
+                                        quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                                          `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
+                                        ) : quote.route.delivery.address
                                       }
                                     </span>
                                   </div>
@@ -1008,11 +1057,27 @@ export default function QuotesPage() {
                           {/* Route Info */}
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Route</p>
-                            <div className="flex items-center text-sm text-gray-900">
-                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span className="truncate">
-                                {quote.route.pickup.address} → {quote.route.delivery.address}
-                              </span>
+                            <div className="text-sm text-gray-900">
+                              <div className="flex items-start">
+                                <MapPin className="h-3 w-3 mr-1 flex-shrink-0 mt-0.5" />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-xs leading-tight">
+                                    <div className="truncate">
+                                      {quote.route.pickupAddress && quote.route.pickupCity ? (
+                                        `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
+                                      ) : quote.route.pickup.address}
+                                    </div>
+                                    <div className="flex items-center mt-1">
+                                      <span className="text-gray-400 mr-1">→</span>
+                                      <div className="truncate">
+                                        {quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                                          `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
+                                        ) : quote.route.delivery.address}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
                             </div>
                             {quote.status !== "quote_requested" && quote.route.pickup.date && (
                               <p className="text-xs text-gray-600 mt-1">
@@ -1231,8 +1296,23 @@ export default function QuotesPage() {
                           <div className="space-y-0.5">
                             <div className="flex items-center text-sm text-gray-600 leading-tight">
                               <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span className="truncate max-w-[180px]">
-                                {quote.route.pickup.address} → {quote.route.delivery.address}
+                              <span 
+                                className="truncate max-w-[180px] cursor-help" 
+                                title={`${quote.route.pickupAddress && quote.route.pickupCity ? (
+                                  `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
+                                ) : quote.route.pickup.address} → ${
+                                  quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                                    `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
+                                  ) : quote.route.delivery.address
+                                }`}
+                              >
+                                {quote.route.pickupAddress && quote.route.pickupCity ? (
+                                  `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
+                                ) : quote.route.pickup.address} → {
+                                  quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                                    `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
+                                  ) : quote.route.delivery.address
+                                }
                               </span>
                             </div>
                             {quote.status !== "quote_requested" && quote.route.pickup.date && (
@@ -1407,12 +1487,24 @@ export default function QuotesPage() {
                             <div className="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center mt-0.5 mr-2 flex-shrink-0">
                               <MapPin className="h-3 w-3 text-green-600" />
                             </div>
-                            <div>
-                              <p className="text-xs text-gray-700 truncate">
-                                {quote.route.pickup.address} → {quote.route.delivery.address}
-                              </p>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-xs text-gray-700 leading-tight">
+                                <div className="truncate">
+                                  {quote.route.pickupAddress && quote.route.pickupCity ? (
+                                    `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
+                                  ) : quote.route.pickup.address}
+                                </div>
+                                <div className="flex items-center mt-1">
+                                  <span className="text-gray-400 mr-1">→</span>
+                                  <div className="truncate">
+                                    {quote.route.deliveryAddress && quote.route.deliveryCity ? (
+                                      `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
+                                    ) : quote.route.delivery.address}
+                                  </div>
+                                </div>
+                              </div>
                               {quote.status !== "quote_requested" && quote.route.pickup.date && (
-                                <p className="text-xs text-gray-500">Pickup: {quote.route.pickup.date}</p>
+                                <p className="text-xs text-gray-500 mt-1">Pickup: {quote.route.pickup.date}</p>
                               )}
                             </div>
                           </div>

@@ -135,7 +135,15 @@ export function transformQuoteForUI(backendQuote: Quote) {
         contact: backendQuote.delivery_contact_name || '',
         phone: backendQuote.delivery_contact_phone || '',
         notes: backendQuote.delivery_instructions || 'No notes'
-      }
+      },
+      pickupAddress: backendQuote.pickup_address || '',
+      pickupCity: backendQuote.pickup_city || '',
+      pickupState: backendQuote.pickup_state || '',
+      pickupZip: backendQuote.pickup_zip || '',
+      deliveryAddress: backendQuote.delivery_address || '',
+      deliveryCity: backendQuote.delivery_city || '',
+      deliveryState: backendQuote.delivery_state || '',
+      deliveryZip: backendQuote.delivery_zip || ''
     },
     vehicles: (backendQuote.vehicles || []).map(v => ({
       id: v.id.toString(),
