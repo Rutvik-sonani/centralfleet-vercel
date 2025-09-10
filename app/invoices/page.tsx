@@ -634,12 +634,75 @@ export default function InvoicesPage() {
       <div className="space-y-6">
         {/* Loading State */}
         {isLoading && (
-          <Card className="card">
-            <CardContent className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600 mr-3" />
-              <span className="text-gray-600">Loading invoices...</span>
-            </CardContent>
-          </Card>
+          <>
+            {/* Header Skeleton */}
+            <div className="animate-pulse">
+              <div className="h-8 bg-gray-200 rounded w-64 mb-4"></div>
+              <div className="h-4 bg-gray-200 rounded w-96"></div>
+            </div>
+
+            {/* Summary Cards Skeleton */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <Card key={`summary-${index}`} className="card">
+                  <CardContent className="p-4 sm:p-6">
+                    <div className="animate-pulse">
+                      <div className="h-4 bg-gray-200 rounded w-32 mb-2"></div>
+                      <div className="h-8 bg-gray-200 rounded w-24 mb-2"></div>
+                      <div className="h-3 bg-gray-200 rounded w-20"></div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Filters Skeleton */}
+            <Card className="card">
+              <CardContent className="p-4 sm:p-6">
+                <div className="animate-pulse">
+                  <div className="h-6 bg-gray-200 rounded w-32 mb-4"></div>
+                  <div className="h-10 bg-gray-200 rounded w-full"></div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Table Skeleton */}
+            <Card className="card">
+              <CardHeader className="p-4 sm:p-6">
+                <div className="animate-pulse">
+                  <div className="h-6 bg-gray-200 rounded w-32"></div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        {Array.from({ length: 7 }).map((_, index) => (
+                          <th key={`header-${index}`} className="text-left py-3 px-6">
+                            <div className="h-4 bg-gray-200 rounded w-20"></div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {Array.from({ length: 5 }).map((_, index) => (
+                        <tr key={`loading-${index}`} className="h-16">
+                          {Array.from({ length: 7 }).map((_, cellIndex) => (
+                            <td key={`cell-${index}-${cellIndex}`} className="py-3 px-6">
+                              <div className="animate-pulse">
+                                <div className="h-4 bg-gray-200 rounded w-16"></div>
+                              </div>
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </>
         )}
         
         {/* Error State */}
@@ -998,8 +1061,51 @@ export default function InvoicesPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {displayedInvoices.map((invoice) => (
+                  <tbody className="divide-y divide-gray-200">
+                    {isLoading ? (
+                      // Loading skeleton rows
+                      Array.from({ length: 5 }).map((_, index) => (
+                        <tr key={`loading-${index}`} className="h-16">
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-4 bg-gray-200 rounded w-24 mb-2"></div>
+                              <div className="h-3 bg-gray-200 rounded w-20"></div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-4 bg-gray-200 rounded w-20"></div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-4 bg-gray-200 rounded w-32"></div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-4 bg-gray-200 rounded w-20"></div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-4 bg-gray-200 rounded w-20"></div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-6 bg-gray-200 rounded w-16"></div>
+                            </div>
+                          </td>
+                          <td className="py-4 px-6">
+                            <div className="animate-pulse">
+                              <div className="h-8 bg-gray-200 rounded w-16"></div>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      displayedInvoices.map((invoice) => (
                     <tr key={invoice.id} className="hover:bg-gray-50">
                       <td className="py-4 px-6">
                         <div>
@@ -1085,7 +1191,8 @@ export default function InvoicesPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                    )}
                 </tbody>
               </table>
             </div>
