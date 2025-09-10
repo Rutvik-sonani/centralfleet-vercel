@@ -250,7 +250,7 @@ export default function CarrierQuotePage() {
           {/* Quote Details */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center">
+              <CardTitle className="flex items-center text-lg">
                 <FileText className="h-5 w-5 mr-2" />
                 Quote Details
               </CardTitle>
@@ -280,7 +280,7 @@ export default function CarrierQuotePage() {
           {/* Route Information */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center">
+              <CardTitle className="flex items-center text-lg">
                 <MapPin className="h-5 w-5 mr-2" />
                 Route Information
               </CardTitle>
@@ -325,7 +325,7 @@ export default function CarrierQuotePage() {
         {/* Vehicle Information */}
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="flex items-center">
+            <CardTitle className="flex items-center text-lg">
               <Package className="h-5 w-5 mr-2" />
               Vehicle Information ({quote.vehicles.length} vehicle{quote.vehicles.length !== 1 ? "s" : ""})
             </CardTitle>
@@ -361,7 +361,7 @@ export default function CarrierQuotePage() {
         {/* Quote Submission Form */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center">
+            <CardTitle className="flex items-center text-lg">
               <DollarSign className="h-5 w-5 mr-2" />
               Submit Your Quote
             </CardTitle>
