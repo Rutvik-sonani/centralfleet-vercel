@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useMobileOptimizations } from "@/hooks/use-mobile"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -57,6 +56,7 @@ interface DisplayInvoice {
     status: string
     vehicle: string
     route: string
+    vin: string
   }
   lineItems: Array<{
     description: string
@@ -100,11 +100,132 @@ interface DisplayInvoice {
   terms: string[]
 }
 
-// Helper function to transform API data to display format
-const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?: any): DisplayInvoice => {
+// Helper function to transform API data to PDF format
+const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any) => {
   const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
     ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
     : 'Vehicle Info N/A'
+  
+  const route = apiInvoice.order?.quote 
+    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    : 'Route N/A'
+  
+  return {
+    id: apiInvoice.invoice_id,
+    number: apiInvoice.invoice_id,
+    issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    dueDate: new Date(apiInvoice.due_date).toLocaleDateString('en-US', { 
+      month: 'long', day: 'numeric', year: 'numeric' 
+    }),
+    amount: apiInvoice.total_amount,
+    subtotal: apiInvoice.subtotal,
+    tax: apiInvoice.tax_amount,
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + ((apiInvoice as any).qst_rate || 0) + ((apiInvoice as any).hst_rate || 0) + ((apiInvoice as any).pst_rate || 0),
+    gstRate: apiInvoice.gst_rate,
+    gstAmount: apiInvoice.gst_amount,
+    qstRate: (apiInvoice as any).qst_rate,
+    qstAmount: (apiInvoice as any).qst_amount,
+    hstRate: (apiInvoice as any).hst_rate,
+    hstAmount: (apiInvoice as any).hst_amount,
+    pstRate: (apiInvoice as any).pst_rate,
+    pstAmount: (apiInvoice as any).pst_amount,
+    customer: {
+      name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 'N/A',
+      email: apiInvoice.user?.email || apiInvoice.customer?.email || 'N/A',
+      phone: apiInvoice.user?.phone || apiInvoice.customer?.phone || 'N/A',
+      company: apiInvoice.customer?.company || 'N/A',
+      billingAddress: userBillingAddress ? {
+        street: userBillingAddress.address || 'N/A',
+        city: userBillingAddress.city || 'N/A',
+        province: userBillingAddress.province || 'N/A',
+        postalCode: userBillingAddress.postalCode || 'N/A',
+        country: userBillingAddress.country || 'Canada',
+      } : {
+        street: apiInvoice.customer?.billing_address?.street || 'N/A',
+        city: apiInvoice.customer?.billing_address?.city || 'N/A',
+        province: apiInvoice.customer?.billing_address?.province || 'N/A',
+        postalCode: apiInvoice.customer?.billing_address?.postal_code || 'N/A',
+        country: apiInvoice.customer?.billing_address?.country || 'Canada',
+      },
+    },
+    company: {
+      name: apiInvoice.fromCompanyName || 'Central Fleet Transport',
+      address: {
+        street: apiInvoice.fromStreetAddress || '456 Transport Way',
+        city: apiInvoice.fromCity || 'Montreal',
+        province: apiInvoice.fromProvince || 'QC',
+        postalCode: apiInvoice.fromPostalCode || 'H3B 2Y7',
+        country: apiInvoice.fromCountry || 'Canada',
+      },
+      phone: apiInvoice.fromPhone || '(514) 556-3597',
+      email: apiInvoice.fromEmail || 'billing@centralfleet.ca',
+      taxId: apiInvoice.fromTaxId || '123456789 RT0001',
+    },
+    lineItems: apiInvoice.lineItems?.map(item => ({
+      description: item.description,
+      details: `Quantity: ${item.quantity}`,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      total: item.total_price,
+    })) || [
+      {
+        description: 'Vehicle Transport Service',
+        details: vehicleInfo,
+        quantity: 1,
+        unitPrice: apiInvoice.subtotal,
+        total: apiInvoice.subtotal,
+      }
+    ],
+    order: {
+      id: apiInvoice.order?.orderId || 'N/A',
+      status: apiInvoice.order?.status || 'N/A',
+      vehicle: vehicleInfo,
+      route: route,
+      vehicleId: apiInvoice.order?.vehicleId,
+    },
+    pickupLocation: apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.pickupAddress || 'Address not available',
+      city: apiInvoice.order.quote.pickupCity || '',
+      state: apiInvoice.order.quote.pickupState || '',
+      zip: (apiInvoice.order.quote as any).pickupZip || ''
+    } : null,
+    deliveryLocation: apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.deliveryAddress || 'Address not available',
+      city: apiInvoice.order.quote.deliveryCity || '',
+      state: apiInvoice.order.quote.deliveryState || '',
+      zip: (apiInvoice.order.quote as any).deliveryZip || ''
+    } : null,
+    vehicles: apiInvoice.order?.quote?.vehicles ? 
+      apiInvoice.order.quote.vehicles.map(v => ({
+        id: v.id || 0,
+        year: v.year?.toString() || '',
+        make: v.make || '',
+        model: v.model || '',
+        vin: v.vin || '',
+      })) : null,
+    terms: apiInvoice.terms ? apiInvoice.terms.split('. ').filter(term => term.trim()) : [
+      'Payment is due within 30 days of invoice date',
+      'Late payments may incur additional fees',
+      'All services are subject to our Terms of Service',
+      'Insurance coverage: $100,000 per vehicle',
+    ],
+  }
+}
+
+// Helper function to transform API data to display format
+const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?: any): DisplayInvoice => {
+  // Find the specific vehicle based on vehicleId
+  const specificVehicle = apiInvoice.order?.vehicleId && apiInvoice.order?.quote?.vehicles
+    ? apiInvoice.order.quote.vehicles.find(v => v.id === apiInvoice.order?.vehicleId)
+    : apiInvoice.order?.quote?.vehicles?.[0]
+  
+  const vehicleInfo = specificVehicle
+    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}`
+    : 'Vehicle Info N/A'
+  
+  const vehicleVin = specificVehicle?.vin || ''
   
   const route = apiInvoice.order?.quote 
     ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
@@ -127,20 +248,21 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
     amount: apiInvoice.total_amount,
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
-    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.qst_rate || 0) + (apiInvoice.hst_rate || 0) + (apiInvoice.pst_rate || 0),
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + ((apiInvoice as any).qst_rate || 0) + ((apiInvoice as any).hst_rate || 0) + ((apiInvoice as any).pst_rate || 0),
     gstRate: apiInvoice.gst_rate,
     gstAmount: apiInvoice.gst_amount,
-    qstRate: apiInvoice.qst_rate,
-    qstAmount: apiInvoice.qst_amount,
-    hstRate: apiInvoice.hst_rate,
-    hstAmount: apiInvoice.hst_amount,
-    pstRate: apiInvoice.pst_rate,
-    pstAmount: apiInvoice.pst_amount,
+    qstRate: (apiInvoice as any).qst_rate,
+    qstAmount: (apiInvoice as any).qst_amount,
+    hstRate: (apiInvoice as any).hst_rate,
+    hstAmount: (apiInvoice as any).hst_amount,
+    pstRate: (apiInvoice as any).pst_rate,
+    pstAmount: (apiInvoice as any).pst_amount,
     order: {
       id: apiInvoice.order?.orderId || 'N/A',
       status: apiInvoice.order?.status || 'N/A',
       vehicle: vehicleInfo,
       route: route,
+      vin: vehicleVin,
     },
     lineItems: apiInvoice.lineItems?.map(item => ({
       description: item.description,
@@ -237,7 +359,11 @@ const getStatusColor = (status: string) => {
 export default function InvoiceDetailsPage() {
   const params = useParams()
   const router = useRouter()
-  const invoiceId = params.invoiceId as string
+  const invoiceId = params?.invoiceId as string
+  
+  if (!invoiceId) {
+    return <div>Invoice ID not found</div>
+  }
   const [invoice, setInvoice] = useState<DisplayInvoice | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -324,53 +450,23 @@ export default function InvoiceDetailsPage() {
 
   const handleDownloadPDF = async () => {
     if (invoice) {
-      // Create a new invoice object with updated billing address if user has one
-      const pdfInvoice = userBillingAddress ? {
-        ...invoice,
-        customer: {
-          ...invoice.customer,
-          billingAddress: {
-            street: userBillingAddress.address || 'N/A',
-            city: userBillingAddress.city || 'N/A',
-            province: userBillingAddress.province || 'N/A',
-            postalCode: userBillingAddress.postalCode || 'N/A',
-            country: userBillingAddress.country || 'Canada',
-          },
-          // Use user's phone and email from the invoice data
-          phone: invoice.customer.phone,
-          email: invoice.customer.email
+      try {
+        // Fetch the full invoice data from API
+        const apiInvoice = await getInvoiceById(invoice.id)
+        if (!apiInvoice) {
+          alert('❌ Could not load invoice data')
+          return
         }
-      } : invoice
-      await generateInvoicePDFReact({
-        number: pdfInvoice.number,
-        issueDate: pdfInvoice.issueDate,
-        subtotal: pdfInvoice.subtotal,
-        tax: pdfInvoice.tax,
-        taxRate: pdfInvoice.taxRate,
-        amount: pdfInvoice.amount,
-        customer: {
-          name: pdfInvoice.customer.name,
-          company: pdfInvoice.customer.company,
-          billingAddress: {
-            street: pdfInvoice.customer.billingAddress.street,
-            city: pdfInvoice.customer.billingAddress.city,
-            province: pdfInvoice.customer.billingAddress.province,
-            postalCode: pdfInvoice.customer.billingAddress.postalCode,
-          },
-        },
-        company: {
-          name: pdfInvoice.company.name,
-          address: {
-            street: pdfInvoice.company.address.street,
-            city: pdfInvoice.company.address.city,
-            province: pdfInvoice.company.address.province,
-            postalCode: pdfInvoice.company.address.postalCode,
-          },
-          phone: pdfInvoice.company.phone,
-          email: pdfInvoice.company.email,
-        },
-        lineItems: pdfInvoice.lineItems,
-      })
+        
+        // Transform to PDF format
+        const pdfInvoice = transformInvoiceForPDF(apiInvoice, userBillingAddress)
+        
+        // Generate and download the PDF
+        await generateInvoicePDFReact(pdfInvoice)
+      } catch (error) {
+        console.error('Error generating PDF:', error)
+        alert('❌ Failed to generate PDF')
+      }
     }
   }
 
@@ -674,17 +770,20 @@ export default function InvoiceDetailsPage() {
                       {invoice.order.status.charAt(0).toUpperCase() + invoice.order.status.slice(1).replace('_', ' ')}
                     </Badge>
                   </div>
-                  <div>
-                    <p className="text-xs md:text-sm font-medium text-gray-500">Vehicle</p>
-                    <p className="text-xs md:text-sm text-gray-900">{invoice.order.vehicle}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs md:text-sm font-medium text-gray-500">Route</p>
-                    <div className="flex items-center text-xs md:text-sm text-gray-900">
-                      <MapPin className="h-3 w-3 md:h-4 md:w-4 mr-1" />
-                      {invoice.order.route}
-                    </div>
-                  </div>
+                   <div>
+                     <p className="text-xs md:text-sm font-medium text-gray-500">Vehicle</p>
+                     <p className="text-xs md:text-sm text-gray-900">{invoice.order.vehicle}</p>
+                     {invoice.order.vin && (
+                       <p className="text-xs text-gray-500 mt-1">VIN: {invoice.order.vin}</p>
+                     )}
+                   </div>
+                   <div>
+                     <p className="text-xs md:text-sm font-medium text-gray-500">Route</p>
+                     <div className="flex items-center text-xs md:text-sm text-gray-900">
+                       <MapPin className="h-3 w-3 md:h-4 md:w-4 mr-1" />
+                       {invoice.order.route}
+                     </div>
+                   </div>
                   <Button variant="outline" size="sm" onClick={handleViewOrder} className="text-xs md:text-sm">
                     <Eye className="h-3 w-3 md:h-4 md:w-4 mr-2" />
                     View Order Details

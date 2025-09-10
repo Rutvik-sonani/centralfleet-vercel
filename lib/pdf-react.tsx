@@ -6,6 +6,7 @@
 export type ReactPDFInvoice = {
   number: string
   issueDate: string
+  dueDate: string
   subtotal: number
   tax: number
   taxRate: number
@@ -13,6 +14,8 @@ export type ReactPDFInvoice = {
   customer: {
     name: string
     company: string
+    phone: string
+    email: string
     billingAddress: {
       street: string
       city: string
@@ -30,9 +33,13 @@ export type ReactPDFInvoice = {
     }
     phone: string
     email: string
+    taxId: string
   }
   lineItems: Array<{
     description: string
+    details: string
+    quantity: number
+    unitPrice: number
     total: number
   }>
   // Enhanced fields for better data display
@@ -49,11 +56,29 @@ export type ReactPDFInvoice = {
     zip: string
   } | null
   vehicles?: Array<{
+    id: number
     year: string
     make: string
     model: string
     vin: string
   }> | null
+  order?: {
+    id: string
+    status: string
+    vehicle: string
+    route: string
+    vehicleId?: number
+  }
+  // Tax breakdown
+  gstRate?: number
+  gstAmount?: number
+  qstRate?: number
+  qstAmount?: number
+  hstRate?: number
+  hstAmount?: number
+  pstRate?: number
+  pstAmount?: number
+  terms?: string[]
 }    
 
 export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<void> {
@@ -118,6 +143,10 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
                 <Text style={styles.infoLabel}>Invoice Date</Text>
                 <Text style={styles.infoValue}>{data.issueDate}</Text>
               </View>
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Due Date</Text>
+                <Text style={styles.infoValue}>{data.dueDate}</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -126,10 +155,12 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Bill To</Text>
           <View style={styles.cardAccent} />
+          <Text>{data.customer.company}</Text>
           <Text>{data.customer.name}</Text>
-          {data.customer.company !== 'Individual' && <Text>{data.customer.company}</Text>}
           <Text>{data.customer.billingAddress.street}</Text>
           <Text>{`${data.customer.billingAddress.city}, ${data.customer.billingAddress.province} ${data.customer.billingAddress.postalCode}`}</Text>
+          {data.customer.phone && <Text>Phone: {data.customer.phone}</Text>}
+          {data.customer.email && <Text>Email: {data.customer.email}</Text>}
         </View>
 
         <View style={[styles.row2, { marginTop: 8 }]}>
@@ -139,7 +170,7 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
             {data.pickupLocation ? (
               <View>
                 <Text>{data.pickupLocation.address}</Text>
-                <Text>{data.pickupLocation.city}, {data.pickupLocation.state} {data.pickupLocation.zip}</Text>
+                <Text>{data.pickupLocation.city}, {data.pickupLocation.state}{data.pickupLocation.zip ? ` ${data.pickupLocation.zip}` : ''}</Text>
               </View>
             ) : (
               <Text>Pickup location not available</Text>
@@ -151,13 +182,14 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
             {data.deliveryLocation ? (
               <View>
                 <Text>{data.deliveryLocation.address}</Text>
-                <Text>{data.deliveryLocation.city}, {data.deliveryLocation.state} {data.deliveryLocation.zip}</Text>
+                <Text>{data.deliveryLocation.city}, {data.deliveryLocation.state}{data.deliveryLocation.zip ? ` ${data.deliveryLocation.zip}` : ''}</Text>
               </View>
             ) : (
               <Text>Delivery location not available</Text>
             )}
           </View>
         </View>
+
 
         <View style={styles.table}>
           <View style={styles.thRow}>
@@ -169,22 +201,24 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
             <Text style={[styles.th, { width: 70, textAlign: 'right', borderRightWidth: 0 }]}>Amount</Text>
           </View>
           {data.vehicles && data.vehicles.length > 0 ? (
-            data.vehicles.map((vehicle, idx) => (
-              <View key={`vehicle-${idx}`} style={styles.tdRow}>
-                <Text style={[styles.td, { width: 45, fontSize: 9 }]}>{vehicle.year || '—'}</Text>
-                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.make || '—'}</Text>
-                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.model || '—'}</Text>
-                <Text style={[styles.td, { width: 85, fontSize: 8 }]}>
-                  {vehicle.vin ? `...${vehicle.vin.slice(-6)}` : '—'}
-                </Text>
-                <Text style={[styles.td, { width: 180, fontSize: 9 }]}>
-                  Vehicle Transport Service
-                </Text>
-                <Text style={[styles.td, { width: 70, textAlign: 'right', fontWeight: 700, fontSize: 9 }]}>
-                  {currency(data.subtotal / (data.vehicles?.length || 1))}
-                </Text>
-              </View>
-            ))
+            data.vehicles
+              .filter(vehicle => !data.order?.vehicleId || vehicle.id === data.order.vehicleId)
+              .map((vehicle, idx) => (
+                <View key={`vehicle-${idx}`} style={styles.tdRow}>
+                  <Text style={[styles.td, { width: 45, fontSize: 9 }]}>{vehicle.year || '—'}</Text>
+                  <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.make || '—'}</Text>
+                  <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.model || '—'}</Text>
+                  <Text style={[styles.td, { width: 85, fontSize: 8 }]}>
+                    {vehicle.vin ? `...${vehicle.vin.slice(-6)}` : '—'}
+                  </Text>
+                  <Text style={[styles.td, { width: 180, fontSize: 9 }]}>
+                    Vehicle Transport Service
+                  </Text>
+                  <Text style={[styles.td, { width: 70, textAlign: 'right', fontWeight: 700, fontSize: 9 }]}>
+                    {currency(data.subtotal)}
+                  </Text>
+                </View>
+              ))
           ) : (
             (data.lineItems && data.lineItems.length > 0 ? data.lineItems : [{ description: firstItem?.description || 'Vehicle Transport Service', total: firstItem?.total ?? data.subtotal }]).map((it, idx) => (
               <View key={`li-${idx}`} style={styles.tdRow}>
@@ -215,16 +249,56 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
               <Text style={styles.totalsLabel}>SUBTOTAL</Text>
               <Text style={styles.totalsAmount}>{currency(data.subtotal)}</Text>
             </View>
-            <View style={styles.totalsRow}>
-              <Text style={styles.totalsLabel}>{`HST (${(data.taxRate || 0).toFixed(2)}%)`}</Text>
-              <Text style={styles.totalsAmount}>{currency(data.tax)}</Text>
-            </View>
+            
+            {/* GST Row */}
+            {data.gstRate && data.gstAmount && data.gstRate > 0 && (
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>{`GST (${data.gstRate.toFixed(2)}%)`}</Text>
+                <Text style={styles.totalsAmount}>{currency(data.gstAmount)}</Text>
+              </View>
+            )}
+            
+            {/* QST Row */}
+            {data.qstRate && data.qstAmount && data.qstRate > 0 && (
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>{`QST (${data.qstRate.toFixed(2)}%)`}</Text>
+                <Text style={styles.totalsAmount}>{currency(data.qstAmount)}</Text>
+              </View>
+            )}
+            
+            {/* HST Row */}
+            {data.hstRate && data.hstAmount && data.hstRate > 0 && (
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>{`HST (${data.hstRate.toFixed(2)}%)`}</Text>
+                <Text style={styles.totalsAmount}>{currency(data.hstAmount)}</Text>
+              </View>
+            )}
+            
+            {/* PST Row */}
+            {data.pstRate && data.pstAmount && data.pstRate > 0 && (
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>{`PST (${data.pstRate.toFixed(2)}%)`}</Text>
+                <Text style={styles.totalsAmount}>{currency(data.pstAmount)}</Text>
+              </View>
+            )}
+            
+            {/* Fallback Tax Row */}
+            {(!data.gstRate && !data.qstRate && !data.hstRate && !data.pstRate) || 
+             (data.tax > 0 && !(data.gstAmount || data.qstAmount || data.hstAmount || data.pstAmount)) ? (
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>{`Tax (${(data.taxRate || 0).toFixed(2)}%)`}</Text>
+                <Text style={styles.totalsAmount}>{currency(data.tax)}</Text>
+              </View>
+            ) : null}
+            
+            {/* TOTAL Row with blue background */}
             <View style={styles.totalBarRow}>
               <Text style={styles.totalBarLabel}>TOTAL</Text>
               <Text style={styles.totalBarAmount}>{currency(data.amount)}</Text>
             </View>
           </View>
         </View>
+
 
         <Text style={styles.footer}>
           If you have any questions concerning this invoice, please contact. Accounting at {data.company.phone} or email us at {data.company.email}

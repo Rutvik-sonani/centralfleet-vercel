@@ -100,6 +100,10 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
     ? `${vehicle.year} ${vehicle.make} ${vehicle.model}`
     : 'Vehicle Info N/A'
   
+  const route = apiInvoice.order?.quote 
+    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+    : 'Route N/A'
+  
   // Extract pickup and delivery addresses with proper structure
   const pickupLocation = apiInvoice.order?.quote ? {
     address: apiInvoice.order.quote.pickupAddress || 'Address not available',
@@ -133,22 +137,42 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
     taxRate: (apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0)) * 100,
+    gstRate: apiInvoice.gst_rate || 0,
+    gstAmount: apiInvoice.gst_amount || 0,
+    qstRate: (apiInvoice as any).qst_rate || 0,
+    qstAmount: (apiInvoice as any).qst_amount || 0,
+    hstRate: (apiInvoice as any).hst_rate || 0,
+    hstAmount: (apiInvoice as any).hst_amount || 0,
+    pstRate: (apiInvoice as any).pst_rate || 0,
+    pstAmount: (apiInvoice as any).pst_amount || 0,
     lineItems: apiInvoice.order?.quote?.vehicles && apiInvoice.order.quote.vehicles.length > 1 ? 
       apiInvoice.order.quote.vehicles.map((v, index) => ({
         description: `Vehicle Transport Service (${v.year} ${v.make} ${v.model})`,
+        details: `Quantity: 1`,
+        quantity: 1,
+        unitPrice: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
         total: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
       })) :
       (vehicle ? [
         {
           description: `Vehicle Transport Service`,
+          details: `Quantity: 1`,
+          quantity: 1,
+          unitPrice: apiInvoice.subtotal,
           total: apiInvoice.subtotal,
         }
       ] : apiInvoice.lineItems?.map(item => ({
         description: item.description.length > 30 ? item.description.substring(0, 30) + '...' : item.description,
+        details: `Quantity: ${item.quantity}`,
+        quantity: item.quantity,
+        unitPrice: item.unit_price,
         total: item.total_price,
       })) || [
         {
           description: 'Vehicle Transport Service',
+          details: `Quantity: 1`,
+          quantity: 1,
+          unitPrice: apiInvoice.subtotal,
           total: apiInvoice.subtotal,
         }
       ]),
@@ -156,6 +180,8 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
       name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 
              apiInvoice.user ? `${apiInvoice.user.firstName} ${apiInvoice.user.lastName}` : 'Customer Name',
       company: apiInvoice.customer?.company || apiInvoice.user?.company || 'Individual',
+      phone: apiInvoice.customer?.phone || apiInvoice.user?.phone || 'N/A',
+      email: apiInvoice.customer?.email || apiInvoice.user?.email || 'N/A',
       billingAddress: {
         street: apiInvoice.customer?.billing_address?.street || 
                 apiInvoice.user?.billingAddress?.address || 'Address not provided',
@@ -177,23 +203,43 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
       },
       phone: apiInvoice.fromPhone || '(514) 556-3597',
       email: apiInvoice.fromEmail || 'info@centralfleet.ca',
+      taxId: apiInvoice.fromTaxId || '123456789 RT0001',
     },
     // Additional data for enhanced PDF
-    pickupLocation,
-    deliveryLocation,
+    pickupLocation: apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.pickupAddress || 'Address not available',
+      city: apiInvoice.order.quote.pickupCity || '',
+      state: apiInvoice.order.quote.pickupState || '',
+      zip: (apiInvoice.order.quote as any).pickupZip || ''
+    } : null,
+    deliveryLocation: apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.deliveryAddress || 'Address not available',
+      city: apiInvoice.order.quote.deliveryCity || '',
+      state: apiInvoice.order.quote.deliveryState || '',
+      zip: (apiInvoice.order.quote as any).deliveryZip || ''
+    } : null,
     vehicles: apiInvoice.order?.quote?.vehicles ? 
       apiInvoice.order.quote.vehicles.map(v => ({
+        id: v.id || 0,
         year: v.year?.toString() || '',
         make: v.make || '',
         model: v.model || '',
         vin: v.vin || '',
       })) : 
       (vehicle ? [{
+        id: vehicle.id || 0,
         year: vehicle.year?.toString() || '',
         make: vehicle.make || '',
         model: vehicle.model || '',
         vin: vehicle.vin || '',
       }] : null),
+    order: {
+      id: apiInvoice.order?.orderId || 'N/A',
+      status: apiInvoice.order?.status || 'N/A',
+      vehicle: vehicleInfo,
+      route: route,
+      vehicleId: apiInvoice.order?.vehicleId || 0,
+    },
   }
 }
 
@@ -522,13 +568,24 @@ export default function AdminInvoicesPage() {
       await generateInvoicePDFReact({
         number: pdfInvoice.number,
         issueDate: pdfInvoice.issueDate,
+        dueDate: pdfInvoice.dueDate,
         subtotal: pdfInvoice.subtotal,
         tax: pdfInvoice.tax,
         taxRate: pdfInvoice.taxRate,
+        gstRate: pdfInvoice.gstRate,
+        gstAmount: pdfInvoice.gstAmount,
+        qstRate: pdfInvoice.qstRate,
+        qstAmount: pdfInvoice.qstAmount,
+        hstRate: pdfInvoice.hstRate,
+        hstAmount: pdfInvoice.hstAmount,
+        pstRate: pdfInvoice.pstRate,
+        pstAmount: pdfInvoice.pstAmount,
         amount: pdfInvoice.amount,
         customer: {
           name: pdfInvoice.customer.name,
           company: pdfInvoice.customer.company,
+          phone: pdfInvoice.customer.phone || 'N/A',
+          email: pdfInvoice.customer.email || 'N/A',
           billingAddress: {
             street: pdfInvoice.customer.billingAddress.street,
             city: pdfInvoice.customer.billingAddress.city,
@@ -546,11 +603,13 @@ export default function AdminInvoicesPage() {
           },
           phone: pdfInvoice.company.phone,
           email: pdfInvoice.company.email,
+          taxId: pdfInvoice.company.taxId || '123456789 RT0001',
         },
         lineItems: pdfInvoice.lineItems,
         pickupLocation: pdfInvoice.pickupLocation,
         deliveryLocation: pdfInvoice.deliveryLocation,
         vehicles: pdfInvoice.vehicles,
+        order: pdfInvoice.order,
       })
       
     } catch (error) {

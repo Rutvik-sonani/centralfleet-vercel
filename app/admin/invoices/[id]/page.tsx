@@ -86,7 +86,11 @@ const formatDate = (dateString: string) => {
 export default function AdminInvoiceDetailsPage() {
   const params = useParams()
   const router = useRouter()
-  const invoiceId = params.id as string
+  const invoiceId = params?.id as string
+  
+  if (!invoiceId) {
+    return <div>Invoice ID not found</div>
+  }
   
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -411,13 +415,24 @@ export default function AdminInvoiceDetailsPage() {
       await generateInvoicePDFReact({
         number: pdfInvoice.number,
         issueDate: pdfInvoice.issueDate,
+        dueDate: pdfInvoice.dueDate,
         subtotal: pdfInvoice.subtotal,
         tax: pdfInvoice.tax,
         taxRate: pdfInvoice.taxRate,
+        gstRate: pdfInvoice.gstRate,
+        gstAmount: pdfInvoice.gstAmount,
+        qstRate: pdfInvoice.qstRate,
+        qstAmount: pdfInvoice.qstAmount,
+        hstRate: pdfInvoice.hstRate,
+        hstAmount: pdfInvoice.hstAmount,
+        pstRate: pdfInvoice.pstRate,
+        pstAmount: pdfInvoice.pstAmount,
         amount: pdfInvoice.amount,
         customer: {
           name: pdfInvoice.customer.name,
           company: pdfInvoice.customer.company,
+          phone: (pdfInvoice.customer as any).phone || 'N/A',
+          email: (pdfInvoice.customer as any).email || 'N/A',
           billingAddress: {
             street: pdfInvoice.customer.billingAddress.street,
             city: pdfInvoice.customer.billingAddress.city,
@@ -435,11 +450,13 @@ export default function AdminInvoiceDetailsPage() {
           },
           phone: pdfInvoice.company.phone,
           email: pdfInvoice.company.email,
+          taxId: (pdfInvoice.company as any).taxId || 'N/A',
         },
         lineItems: pdfInvoice.lineItems,
         pickupLocation: pdfInvoice.pickupLocation,
         deliveryLocation: pdfInvoice.deliveryLocation,
         vehicles: pdfInvoice.vehicles,
+        order: pdfInvoice.order,
       })
       
     } catch (error) {
@@ -560,15 +577,7 @@ export default function AdminInvoiceDetailsPage() {
           
         case 'fromAddress':
           updatedInvoice = await updateInvoiceDetails(invoiceId, {
-            from_company_name: fromAddressForm.company_name,
-            from_street_address: fromAddressForm.street_address,
-            from_city: fromAddressForm.city,
-            from_province: fromAddressForm.province,
-            from_postal_code: fromAddressForm.postal_code,
-            from_country: fromAddressForm.country,
-            from_phone: fromAddressForm.phone,
-            from_email: fromAddressForm.email,
-            from_tax_id: fromAddressForm.tax_id
+            notes: `From Address Updated: ${fromAddressForm.company_name}, ${fromAddressForm.street_address}, ${fromAddressForm.city}, ${fromAddressForm.province} ${fromAddressForm.postal_code}`
           })
           break
           
@@ -775,8 +784,10 @@ export default function AdminInvoiceDetailsPage() {
 
   // PDF generation functions
   const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
-    // Extract vehicle information - try multiple sources
-    const vehicle = apiInvoice.order?.vehicle || apiInvoice.order?.quote?.vehicles?.[0]
+    // Find the specific vehicle based on vehicleId
+    const specificVehicle = apiInvoice.order?.vehicleId && apiInvoice.order?.quote?.vehicles
+      ? apiInvoice.order.quote.vehicles.find(v => v.id === apiInvoice.order?.vehicleId)
+      : apiInvoice.order?.quote?.vehicles?.[0] || apiInvoice.order?.vehicle
     
     // Extract pickup and delivery addresses with proper structure
     const pickupLocation = apiInvoice.order?.quote ? {
@@ -798,14 +809,27 @@ export default function AdminInvoiceDetailsPage() {
       issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
         month: 'long', day: 'numeric', year: 'numeric' 
       }),
+      dueDate: new Date(apiInvoice.due_date).toLocaleDateString('en-US', { 
+        month: 'long', day: 'numeric', year: 'numeric' 
+      }),
       subtotal: apiInvoice.subtotal,
       tax: apiInvoice.tax_amount,
       taxRate: (apiInvoice.tax_rate || ((apiInvoice as any).gst_rate || 0) + ((apiInvoice as any).pst_rate || 0)) * 100,
+      gstRate: (apiInvoice as any).gst_rate || 0,
+      gstAmount: (apiInvoice as any).gst_amount || 0,
+      qstRate: (apiInvoice as any).qst_rate || 0,
+      qstAmount: (apiInvoice as any).qst_amount || 0,
+      hstRate: (apiInvoice as any).hst_rate || 0,
+      hstAmount: (apiInvoice as any).hst_amount || 0,
+      pstRate: (apiInvoice as any).pst_rate || 0,
+      pstAmount: (apiInvoice as any).pst_amount || 0,
       amount: apiInvoice.total_amount,
       customer: {
         name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 
                apiInvoice.user ? `${apiInvoice.user.firstName} ${apiInvoice.user.lastName}` : 'Customer Name',
         company: apiInvoice.customer?.company || apiInvoice.user?.company || 'Individual',
+        phone: apiInvoice.customer?.phone || apiInvoice.user?.phone || 'N/A',
+        email: apiInvoice.customer?.email || apiInvoice.user?.email || 'N/A',
         billingAddress: {
           street: apiInvoice.customer?.billing_address?.street || 
                   apiInvoice.user?.billingAddress?.address || 'Address not provided',
@@ -827,49 +851,64 @@ export default function AdminInvoiceDetailsPage() {
         },
         phone: (apiInvoice as any).fromPhone || '(514) 556-3597',
         email: (apiInvoice as any).fromEmail || 'info@centralfleet.ca',
+        taxId: (apiInvoice as any).fromTaxId || '123456789 RT0001',
       },
-      lineItems: apiInvoice.order?.quote?.vehicles && apiInvoice.order.quote.vehicles.length > 1 ? 
-        apiInvoice.order.quote.vehicles.map((v, index) => ({
-          description: `Vehicle Transport Service (${v.year} ${v.make} ${v.model})`,
-          total: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
-        })) :
-        (vehicle ? [
-          {
-            description: `Vehicle Transport Service`,
-            total: apiInvoice.subtotal,
-          }
-        ] : apiInvoice.lineItems?.map(item => ({
-          description: item.description.length > 30 ? item.description.substring(0, 30) + '...' : item.description,
-          total: item.total_price,
-        })) || [
-          {
-            description: 'Vehicle Transport Service',
-            total: apiInvoice.subtotal,
-          }
-        ]),
+      lineItems: specificVehicle ? [
+        {
+          description: `Vehicle Transport Service`,
+          details: `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}`,
+          quantity: 1,
+          unitPrice: apiInvoice.subtotal,
+          total: apiInvoice.subtotal,
+        }
+      ] : apiInvoice.lineItems?.map(item => ({
+        description: item.description.length > 30 ? item.description.substring(0, 30) + '...' : item.description,
+        details: (item as any).details || item.description,
+        quantity: item.quantity || 1,
+        unitPrice: item.unit_price || item.total_price,
+        total: item.total_price,
+      })) || [
+        {
+          description: 'Vehicle Transport Service',
+          details: 'Vehicle Transport Service',
+          quantity: 1,
+          unitPrice: apiInvoice.subtotal,
+          total: apiInvoice.subtotal,
+        }
+      ],
       pickupLocation,
       deliveryLocation,
-      vehicles: apiInvoice.order?.quote?.vehicles ? 
-        apiInvoice.order.quote.vehicles.map(v => ({
-          year: v.year?.toString() || '',
-          make: v.make || '',
-          model: v.model || '',
-          vin: v.vin || '',
-        })) : 
-        (vehicle ? [{
-          year: vehicle.year?.toString() || '',
-          make: vehicle.make || '',
-          model: vehicle.model || '',
-          vin: vehicle.vin || '',
-        }] : null),
+      vehicles: specificVehicle ? [{
+        id: specificVehicle.id || 0,
+        year: specificVehicle.year?.toString() || '',
+        make: specificVehicle.make || '',
+        model: specificVehicle.model || '',
+        vin: specificVehicle.vin || '',
+      }] : null,
+      order: {
+        id: apiInvoice.order?.orderId || 'N/A',
+        status: apiInvoice.order?.status || 'N/A',
+        vehicle: specificVehicle ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}` : 'N/A',
+        route: apiInvoice.order?.quote 
+          ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
+          : 'N/A',
+        vehicleId: apiInvoice.order?.vehicleId || 0,
+      },
     }
   }
 
 
 
-  const vehicleInfo = invoice.order?.quote?.vehicles?.[0] 
-    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
+  // Find the specific vehicle based on vehicleId
+  const specificVehicle = invoice?.order?.vehicleId && invoice?.order?.quote?.vehicles
+    ? invoice?.order?.quote?.vehicles.find(v => v.id === invoice?.order?.vehicleId)
+    : invoice?.order?.quote?.vehicles?.[0]
+
+  const vehicleInfo = specificVehicle 
+    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}`
     : 'Vehicle Info N/A'
+
+  const vehicleVin = specificVehicle?.vin || 'VIN not available'
 
   const route = invoice.order?.quote 
     ? `${invoice.order.quote.pickupCity}, ${invoice.order.quote.pickupState} → ${invoice.order.quote.deliveryCity}, ${invoice.order.quote.deliveryState}`
@@ -897,7 +936,7 @@ export default function AdminInvoiceDetailsPage() {
                   {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
                 </Badge>
               </div>
-              <p className="text-lg text-gray-700 mb-1">Order: {invoice.order?.order_id || 'N/A'}</p>
+              <p className="text-lg text-gray-700 mb-1">Order: {invoice.order?.orderId || 'N/A'}</p>
               <p className="text-sm text-gray-500">
                 Issue Date: {formatDate(invoice.issue_date)} • Due Date: {formatDate(invoice.due_date)}
                 {invoice.paid_date && ` • Paid: ${formatDate(invoice.paid_date)}`}
@@ -1018,12 +1057,12 @@ export default function AdminInvoiceDetailsPage() {
 
                   {/* Customer Info */}
                   <div>
-                    <div className="section-header group cursor-pointer" onClick={() => handleEditSection('billTo')}>
+                    <div className="section-header group cursor-pointer" onClick={() => handleEditSection('customer')}>
                       <h3 className="text-sm font-medium text-gray-900 mb-3">Bill To</h3>
                       <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
                     </div>
                     <div className="space-y-2">
-                      {editingSections.billTo ? (
+                      {editingSections.customer ? (
                         <div className="space-y-3">
                           <Input 
                             value={customerInfoForm.company} 
@@ -1119,18 +1158,18 @@ export default function AdminInvoiceDetailsPage() {
                   </div>
                 </div>
 
-                {(editingSections.invoiceDetails || editingSections.billTo || editingSections.fromAddress) && (
+                {(editingSections.invoiceDetails || editingSections.customer || editingSections.fromAddress) && (
                   <div className="flex justify-end space-x-3 mt-6 pt-4 border-t">
                     <Button variant="outline" onClick={() => {
                       handleCancelEdit('invoiceDetails')
-                      handleCancelEdit('billTo')
+                      handleCancelEdit('customer')
                       handleCancelEdit('fromAddress')
                     }}>
                       Cancel
                     </Button>
                     <Button onClick={() => {
                       if (editingSections.invoiceDetails) handleSaveSection('invoiceDetails')
-                      if (editingSections.billTo) handleSaveSection('billTo')
+                      if (editingSections.customer) handleSaveSection('customer')
                       if (editingSections.fromAddress) handleSaveSection('fromAddress')
                     }} className="bg-blue-600 hover:bg-blue-700 text-white" disabled={isSaving}>
                       {isSaving ? (
@@ -1162,16 +1201,19 @@ export default function AdminInvoiceDetailsPage() {
                         className="text-lg font-medium text-blue-600 cursor-pointer hover:text-blue-800"
                         onClick={handleViewOrder}
                       >
-                        {invoice.order?.order_id || 'N/A'}
+                        {invoice.order?.orderId || 'N/A'}
                       </p>
                     </div>
                     <Badge className="bg-green-100 text-green-800">
-                      {invoice.order?.status?.charAt(0).toUpperCase() + invoice.order?.status?.slice(1) || 'N/A'}
+                      {invoice.order?.status ? invoice.order.status.charAt(0).toUpperCase() + invoice.order.status.slice(1) : 'N/A'}
                     </Badge>
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Vehicle</p>
                     <p className="text-sm text-gray-900">{vehicleInfo}</p>
+                    {vehicleVin && vehicleVin !== 'VIN not available' && (
+                      <p className="text-xs text-gray-500 mt-1">VIN: {vehicleVin}</p>
+                    )}
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Route</p>
@@ -1228,7 +1270,7 @@ export default function AdminInvoiceDetailsPage() {
                                     className="text-sm" 
                                   />
                                   <Input 
-                                    value={item.details || ''} 
+                                    value={(item as any).details || ''} 
                                     onChange={(e) => {
                                       const updatedItems = [...lineItemsForm]
                                       updatedItems[index] = { ...updatedItems[index], details: e.target.value }
@@ -1241,7 +1283,7 @@ export default function AdminInvoiceDetailsPage() {
                               ) : (
                                 <div>
                                   <p className="text-sm font-medium text-gray-900">{item.description}</p>
-                                  <p className="text-xs text-gray-500">{item.description}</p>
+                                  <p className="text-xs text-gray-500">{(item as any).details || item.description}</p>
                                 </div>
                               )}
                             </td>
@@ -1646,10 +1688,10 @@ export default function AdminInvoiceDetailsPage() {
                     <span className="text-sm font-medium">{invoice.invoice_id}</span>
                   </div>
 
-                  {invoice.zohoInvoiceId && (
+                  {(invoice as any).zohoInvoiceId && (
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">Zoho Invoice Id:</span>
-                      <span className="text-sm font-medium">{invoice.zohoInvoiceId}</span>
+                      <span className="text-sm font-medium">{(invoice as any).zohoInvoiceId}</span>
                     </div>
                   )}
                   <div className="flex justify-between">

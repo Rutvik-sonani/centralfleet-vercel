@@ -158,7 +158,15 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: 
     amount: apiInvoice.total_amount,
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
-    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.qst_rate || 0) + (apiInvoice.hst_rate || 0) + (apiInvoice.pst_rate || 0),
+    taxRate: apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + ((apiInvoice as any).qst_rate || 0) + ((apiInvoice as any).hst_rate || 0) + ((apiInvoice as any).pst_rate || 0),
+    gstRate: apiInvoice.gst_rate || 0,
+    gstAmount: apiInvoice.gst_amount || 0,
+    qstRate: (apiInvoice as any).qst_rate || 0,
+    qstAmount: (apiInvoice as any).qst_amount || 0,
+    hstRate: (apiInvoice as any).hst_rate || 0,
+    hstAmount: (apiInvoice as any).hst_amount || 0,
+    pstRate: (apiInvoice as any).pst_rate || 0,
+    pstAmount: (apiInvoice as any).pst_amount || 0,
     lineItems: apiInvoice.lineItems?.map(item => ({
       description: item.description,
       details: `Quantity: ${item.quantity}`,
@@ -220,6 +228,35 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: 
       'All services are subject to our Terms of Service',
       'Insurance coverage: $100,000 per vehicle',
     ],
+    // Pickup and Delivery locations
+    pickupLocation: apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.pickupAddress || 'Address not available',
+      city: apiInvoice.order.quote.pickupCity || '',
+      state: apiInvoice.order.quote.pickupState || '',
+      zip: (apiInvoice.order.quote as any).pickupZip || ''
+    } : null,
+    deliveryLocation: apiInvoice.order?.quote ? {
+      address: apiInvoice.order.quote.deliveryAddress || 'Address not available',
+      city: apiInvoice.order.quote.deliveryCity || '',
+      state: apiInvoice.order.quote.deliveryState || '',
+      zip: (apiInvoice.order.quote as any).deliveryZip || ''
+    } : null,
+    // Vehicle details for the table
+    vehicles: apiInvoice.order?.quote?.vehicles ?
+      apiInvoice.order.quote.vehicles.map(v => ({
+        id: v.id || 0,
+        year: v.year?.toString() || '',
+        make: v.make || '',
+        model: v.model || '',
+        vin: v.vin || '',
+      })) : null,
+    order: {
+      id: apiInvoice.order?.orderId || 'N/A',
+      status: apiInvoice.order?.status || 'N/A',
+      vehicle: vehicleInfo,
+      route: route,
+      vehicleId: apiInvoice.order?.vehicleId || 0,
+    },
   }
 }
 
@@ -472,13 +509,24 @@ export default function InvoicesPage() {
       await generateInvoicePDFReact({
         number: pdfInvoice.number,
         issueDate: pdfInvoice.issueDate,
+        dueDate: pdfInvoice.dueDate,
         subtotal: pdfInvoice.subtotal,
         tax: pdfInvoice.tax,
         taxRate: pdfInvoice.taxRate,
+        gstRate: pdfInvoice.gstRate,
+        gstAmount: pdfInvoice.gstAmount,
+        qstRate: pdfInvoice.qstRate,
+        qstAmount: pdfInvoice.qstAmount,
+        hstRate: pdfInvoice.hstRate,
+        hstAmount: pdfInvoice.hstAmount,
+        pstRate: pdfInvoice.pstRate,
+        pstAmount: pdfInvoice.pstAmount,
         amount: pdfInvoice.amount,
         customer: {
           name: pdfInvoice.customer.name,
           company: pdfInvoice.customer.company,
+          phone: pdfInvoice.customer.phone || 'N/A',
+          email: pdfInvoice.customer.email || 'N/A',
           billingAddress: {
             street: pdfInvoice.customer.billingAddress.street,
             city: pdfInvoice.customer.billingAddress.city,
@@ -496,8 +544,13 @@ export default function InvoicesPage() {
           },
           phone: pdfInvoice.company.phone,
           email: pdfInvoice.company.email,
+          taxId: pdfInvoice.company.taxId || '123456789 RT0001',
         },
         lineItems: pdfInvoice.lineItems,
+        pickupLocation: pdfInvoice.pickupLocation,
+        deliveryLocation: pdfInvoice.deliveryLocation,
+        vehicles: pdfInvoice.vehicles,
+        order: pdfInvoice.order,
       })
       
     } catch (error) {
