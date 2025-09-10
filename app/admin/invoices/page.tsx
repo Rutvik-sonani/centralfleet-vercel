@@ -42,21 +42,35 @@ import { generateInvoicePDFReact } from "@/lib/pdf-react"
 import { useRouter } from "next/navigation"
 
 const getStatusColor = (status: string) => {
-  switch (status) {
+  switch (status.toLowerCase()) {
+    case "delivered":
     case "paid":
       return "bg-green-100 text-green-800"
-    case "unpaid":
-      return "bg-orange-100 text-orange-800"
-    case "overdue":
-      return "bg-red-100 text-red-800"
+    case "in_transit":
+      return "bg-purple-100 text-purple-800"
+    case "confirmed":
+    case "awaiting_pickup":
     case "processing":
       return "bg-blue-100 text-blue-800"
+    case "pending":
+    case "order_received":
+    case "unpaid":
+      return "bg-orange-100 text-orange-800"
     case "cancelled":
+    case "overdue":
     case "refunded":
-      return "bg-gray-100 text-gray-800"
+      return "bg-red-100 text-red-800"
     default:
       return "bg-gray-100 text-gray-800"
   }
+}
+
+const formatStatus = (status: string) => {
+  return status
+    .replace(/_/g, ' ') // Replace underscores with spaces
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ')
 }
 
 const getStatusIcon = (status: string) => {
@@ -123,7 +137,7 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
     id: apiInvoice.invoice_id,
     number: apiInvoice.invoice_id,
     status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled") || "unpaid",
-    statusLabel: apiInvoice.status.charAt(0).toUpperCase() + apiInvoice.status.slice(1),
+    statusLabel: formatStatus(apiInvoice.status),
     issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
       month: 'long', day: 'numeric', year: 'numeric' 
     }),
@@ -1035,7 +1049,7 @@ export default function AdminInvoicesPage() {
                               >
                                 {getStatusIcon(invoice.status)}
                                 <span>
-                                  {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                                  {formatStatus(invoice.status)}
                                 </span>
                               </Badge>
                               {invoice.paid_date && (

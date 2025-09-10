@@ -52,17 +52,23 @@ import {
 import { generateInvoicePDFReact } from "@/lib/pdf-react"
 
 const getStatusColor = (status: string) => {
-  switch (status) {
+  switch (status.toLowerCase()) {
+    case "delivered":
     case "paid":
       return "bg-green-100 text-green-800"
-    case "unpaid":
-      return "bg-orange-100 text-orange-800"
-    case "overdue":
-      return "bg-red-100 text-red-800"
+    case "in_transit":
+      return "bg-purple-100 text-purple-800"
+    case "confirmed":
+    case "awaiting_pickup":
     case "processing":
       return "bg-blue-100 text-blue-800"
+    case "pending":
+    case "order_received":
+    case "unpaid":
+      return "bg-orange-100 text-orange-800"
     case "cancelled":
-      return "bg-gray-100 text-gray-800"
+    case "overdue":
+      return "bg-red-100 text-red-800"
     default:
       return "bg-gray-100 text-gray-800"
   }
@@ -81,6 +87,14 @@ const formatDate = (dateString: string) => {
     day: "numeric",
     year: "numeric",
   })
+}
+
+const formatStatus = (status: string) => {
+  return status
+    .replace(/_/g, ' ') // Replace underscores with spaces
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ')
 }
 
 export default function AdminInvoiceDetailsPage() {
@@ -933,7 +947,7 @@ export default function AdminInvoiceDetailsPage() {
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{invoice.invoice_id}</h1>
                 <Badge className={`${getStatusColor(invoice.status)} text-sm px-3 py-1`}>
-                  {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                  {formatStatus(invoice.status)}
                 </Badge>
               </div>
               <p className="text-lg text-gray-700 mb-1">Order: {invoice.order?.orderId || 'N/A'}</p>
@@ -1204,8 +1218,8 @@ export default function AdminInvoiceDetailsPage() {
                         {invoice.order?.orderId || 'N/A'}
                       </p>
                     </div>
-                    <Badge className="bg-green-100 text-green-800">
-                      {invoice.order?.status ? invoice.order.status.charAt(0).toUpperCase() + invoice.order.status.slice(1) : 'N/A'}
+                    <Badge className={`${getStatusColor(invoice.order?.status || '')} text-sm px-3 py-1`}>
+                      {invoice.order?.status ? formatStatus(invoice.order.status) : 'N/A'}
                     </Badge>
                   </div>
                   <div>
@@ -1819,7 +1833,7 @@ export default function AdminInvoiceDetailsPage() {
                 ) : (
                   <>
                     <Badge className={`${getStatusColor(invoice.status)} text-sm px-3 py-1 mb-3`}>
-                      {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                      {formatStatus(invoice.status)}
                     </Badge>
 
                     {invoice.status === "paid" && invoice.payment_method && (
