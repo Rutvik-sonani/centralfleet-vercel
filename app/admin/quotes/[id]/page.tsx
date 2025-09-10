@@ -132,6 +132,7 @@ interface Quote {
       notes: string
       city: string
       state: string
+      zip?: string
     }
     delivery: {
       address: string
@@ -141,6 +142,7 @@ interface Quote {
       notes: string
       city: string
       state: string
+      zip?: string
     }
   }
   vehicles: Array<{
@@ -1170,7 +1172,7 @@ export default function AdminQuoteDetailsPage() {
 I hope this message finds you well. I wanted to follow up on the quote request we sent earlier for:
 
 Quote ID: ${quote?.id}
-Route: ${quote?.route.from} → ${quote?.route.to}
+Route: ${quote?.route.pickup.address}, ${quote?.route.pickup.city}, ${quote?.route.pickup.state} ${quote?.route.pickup.zip} → ${quote?.route.delivery.address}, ${quote?.route.delivery.city}, ${quote?.route.delivery.state} ${quote?.route.delivery.zip}
 Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}
 Pickup Date: ${quote?.route.pickup.date}
 
@@ -1187,7 +1189,7 @@ Central Fleet Team`,
 URGENT FOLLOW-UP - Quote Request ${quote?.id}
 
 We need your quote for this time-sensitive shipment:
-• Route: ${quote?.route.from} → ${quote?.route.to}
+• Route: ${quote?.route.pickup.address}, ${quote?.route.pickup.city}, ${quote?.route.pickup.state} ${quote?.route.pickup.zip} → ${quote?.route.delivery.address}, ${quote?.route.delivery.city}, ${quote?.route.delivery.state} ${quote?.route.delivery.zip}
 • Pickup: ${quote?.route.pickup.date}
 • Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}
 
@@ -1199,7 +1201,7 @@ Central Fleet Team`,
 
 Just checking in on the quote request we sent for ${quote?.id}. 
 
-No rush, but when you get a chance, we'd love to get your rates for the ${quote?.route.from} to ${quote?.route.to} shipment.
+No rush, but when you get a chance, we'd love to get your rates for the ${quote?.route.pickup.address}, ${quote?.route.pickup.city}, ${quote?.route.pickup.state} ${quote?.route.pickup.zip} to ${quote?.route.delivery.address}, ${quote?.route.delivery.city}, ${quote?.route.delivery.state} ${quote?.route.delivery.zip} shipment.
 
 Thanks and have a great day!
 
@@ -2644,7 +2646,8 @@ Central Fleet Team`,
             phone: apiQuote.pickup_contact_phone || 'No phone',
             notes: apiQuote.pickup_instructions || 'No notes',
             city: apiQuote.pickup_city || '',
-            state: apiQuote.pickup_state || ''
+            state: apiQuote.pickup_state || '',
+            zip: apiQuote.pickup_zip || ''
           },
           delivery: {
             address: apiQuote.delivery_address || 'No address provided',
@@ -2653,7 +2656,8 @@ Central Fleet Team`,
             phone: apiQuote.delivery_contact_phone || 'No phone',
             notes: apiQuote.delivery_instructions || 'No notes',
             city: apiQuote.delivery_city || '',
-            state: apiQuote.delivery_state || ''
+            state: apiQuote.delivery_state || '',
+            zip: apiQuote.delivery_zip || ''
           }
         },
         vehicles: transformVehicles(apiQuote.vehicles) || [],
@@ -3984,8 +3988,8 @@ Central Fleet Team`,
                     {showMap && (
                       <div className="mb-6">
                         <GoogleMapsRoute
-                          pickupAddress={`${quote?.route?.pickup.address || ''}, ${quote?.route?.from || ''}`}
-                          deliveryAddress={`${quote?.route?.delivery.address || ''}, ${quote?.route?.to || ''}`}
+                          pickupAddress={`${quote?.route?.pickup.address || ''}, ${quote?.route?.pickup.city || ''}, ${quote?.route?.pickup.state || ''} ${quote?.route?.pickup.zip || ''}`}
+                          deliveryAddress={`${quote?.route?.delivery.address || ''}, ${quote?.route?.delivery.city || ''}, ${quote?.route?.delivery.state || ''} ${quote?.route?.delivery.zip || ''}`}
                           height="400px"
                         />
                       </div>
@@ -4028,7 +4032,8 @@ Central Fleet Team`,
                             {[
                               quote?.route?.pickup?.address,
                               quote?.route?.pickup?.city,
-                              quote?.route?.pickup?.state
+                              quote?.route?.pickup?.state,
+                              quote?.route?.pickup?.zip
                             ].filter(Boolean).join(', ')}
                           </p>
                           <div className="space-y-1">
@@ -4098,7 +4103,8 @@ Central Fleet Team`,
                             {[
                               quote?.route?.delivery?.address,
                               quote?.route?.delivery?.city,
-                              quote?.route?.delivery?.state
+                              quote?.route?.delivery?.state,
+                              quote?.route?.delivery?.zip
                             ].filter(Boolean).join(', ')}
                           </p>
                           <div className="space-y-1">

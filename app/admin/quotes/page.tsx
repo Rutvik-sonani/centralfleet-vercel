@@ -815,8 +815,19 @@ function AdminQuotesContent() {
                             <div className="space-y-0.5">
                               <div className="flex items-center text-sm text-gray-600 leading-tight">
                                 <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                <span className="truncate max-w-[140px]">
-                                  {quote.route ? 
+                                <span 
+                                  className="truncate max-w-[140px] cursor-help" 
+                                  title={`${quote.pickup_address && quote.pickup_city ? (
+                                    `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''}`
+                                  ) : quote.route?.pickup?.address || quote.pickup_city || 'N/A'} → ${
+                                    quote.delivery_address && quote.delivery_city ? (
+                                      `${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
+                                    ) : quote.route?.delivery?.address || quote.delivery_city || 'N/A'
+                                  }`}
+                                >
+                                  {quote.pickup_address && quote.pickup_city ? (
+                                    `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''} → ${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
+                                  ) : quote.route ? 
                                     `${quote.route.from} → ${quote.route.to}` : 
                                     `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
                                   }
@@ -1025,16 +1036,25 @@ function AdminQuotesContent() {
                            {/* Route info */}
                            <div className="flex items-center mb-2">
                              <MapPin className="h-4 w-4 text-green-600 mr-2" />
-                             <div>
-                               <p className="text-xs text-gray-700 truncate">
-                                 {quote.route ? 
-                                   `${quote.route.from} → ${quote.route.to}` : 
-                                   `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
-                                 }
-                               </p>
-                               {quote.route?.pickup?.date && (
-                                 <p className="text-xs text-gray-500">Pickup: {quote.route.pickup.date}</p>
-                               )}
+                             <div className="flex-1 min-w-0">
+                               <div className="text-xs text-gray-700 leading-tight">
+                                 <div className="truncate">
+                                   {quote.pickup_address && quote.pickup_city ? (
+                                     `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''}`
+                                   ) : quote.route?.pickup?.address || quote.pickup_city || 'N/A'}
+                                 </div>
+                                 <div className="flex items-center mt-1">
+                                   <span className="text-gray-400 mr-1">→</span>
+                                   <div className="truncate">
+                                     {quote.delivery_address && quote.delivery_city ? (
+                                       `${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
+                                     ) : quote.route?.delivery?.address || quote.delivery_city || 'N/A'}
+                                   </div>
+                                 </div>
+                                 {quote.route?.pickup?.date && (
+                                   <p className="text-xs text-gray-500 mt-1">Pickup: {quote.route.pickup.date}</p>
+                                 )}
+                               </div>
                              </div>
                            </div>
 

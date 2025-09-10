@@ -52,6 +52,14 @@ export interface AdminQuote {
       phone: string
     }
   }
+  pickup_address?: string
+  pickup_city?: string
+  pickup_state?: string
+  pickup_zip?: string
+  delivery_address?: string
+  delivery_city?: string
+  delivery_state?: string
+  delivery_zip?: string
   vehicles: Array<{
     id: string
     year: string
@@ -85,8 +93,6 @@ export interface AdminQuote {
   total_price?: number
   valid_until?: string
   validUntil?: string
-  pickup_city?: string
-  delivery_city?: string
 }
 
 // Filter Types
