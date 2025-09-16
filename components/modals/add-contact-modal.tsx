@@ -1,9 +1,10 @@
-import { useState } from "react"
+import { useState, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import { UserPlus, Loader2 } from "lucide-react"
 
 interface Contact {
@@ -13,6 +14,15 @@ interface Contact {
   phone: string
   email: string
   isPrimary: boolean
+  billingAddress?: {
+    address: string
+    city: string
+    province: string
+    postalCode: string
+    country: string
+    placeDetails?: any
+  }
+  billingAddressValue?: string
 }
 
 interface AddContactModalProps {
@@ -28,11 +38,78 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
     phone: "",
     email: "",
   })
+  const [billingAddress, setBillingAddress] = useState({
+    address: "",
+    city: "",
+    province: "",
+    postalCode: "",
+    country: "",
+    placeDetails: null as any
+  })
+  const [billingAddressValue, setBillingAddressValue] = useState("")
   const [isSaving, setIsSaving] = useState(false)
+
+  // Extract billing address components from Google Places data
+  const extractBillingAddressComponents = (placeDetails: any) => {
+    const components = placeDetails.address_components || []
+    const result = {
+      address: placeDetails.formatted_address || "",
+      city: "",
+      province: "",
+      postalCode: "",
+      country: ""
+    }
+
+    components.forEach((component: any) => {
+      const types = component.types
+      
+      if (types.includes("locality") || types.includes("sublocality") || types.includes("sublocality_level_1") || types.includes("administrative_area_level_2")) {
+        result.city = component.long_name
+      } else if (types.includes("administrative_area_level_1")) {
+        result.province = component.long_name
+      } else if (types.includes("postal_code")) {
+        result.postalCode = component.long_name
+      } else if (types.includes("country")) {
+        result.country = component.long_name
+      }
+    })
+
+    // Fallback for city if not found in components
+    if (!result.city && placeDetails.formatted_address) {
+      const addressParts = placeDetails.formatted_address.split(',')
+      if (addressParts.length >= 2) {
+        result.city = addressParts[1].trim()
+      }
+    }
+
+    return result
+  }
+
+  const handleBillingAddressAutocomplete = useCallback((address: string, placeDetails?: any) => {
+    setBillingAddressValue(address)
+    
+    if (placeDetails) {
+      const addressComponents = extractBillingAddressComponents(placeDetails)
+      setBillingAddress({
+        address: addressComponents.address,
+        city: addressComponents.city,
+        province: addressComponents.province,
+        postalCode: addressComponents.postalCode,
+        country: addressComponents.country,
+        placeDetails: placeDetails
+      })
+    }
+  }, [])
 
   const handleSave = async () => {
     if (!form.name || !form.email) {
       alert("Please fill in all required fields")
+      return
+    }
+
+    // Validate billing address if provided
+    if (billingAddressValue && (!billingAddress.address || !billingAddress.city || !billingAddress.postalCode)) {
+      alert("Please select a complete billing address using the address search")
       return
     }
 
@@ -46,10 +123,21 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
         phone: form.phone,
         email: form.email,
         isPrimary: false,
+        billingAddress: billingAddress.address ? billingAddress : undefined,
+        billingAddressValue: billingAddressValue || undefined
       }
 
       await onSave(newContact)
       setForm({ name: "", role: "", phone: "", email: "" })
+      setBillingAddress({
+        address: "",
+        city: "",
+        province: "",
+        postalCode: "",
+        country: "",
+        placeDetails: null
+      })
+      setBillingAddressValue("")
       onClose()
     } catch (error) {
       console.error('Error saving contact:', error)
@@ -60,6 +148,15 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
 
   const handleCancel = () => {
     setForm({ name: "", role: "", phone: "", email: "" })
+    setBillingAddress({
+      address: "",
+      city: "",
+      province: "",
+      postalCode: "",
+      country: "",
+      placeDetails: null
+    })
+    setBillingAddressValue("")
     onClose()
   }
 
@@ -114,6 +211,17 @@ export default function AddContactModal({ isOpen, onClose, onSave }: AddContactM
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               placeholder="contact@company.com"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="billingAddress">Billing Address</Label>
+            <GoogleMapsAutocomplete
+              id="billingAddress"
+              label=""
+              placeholder="Start typing the billing address..."
+              value={billingAddressValue}
+              onChange={handleBillingAddressAutocomplete}
             />
           </div>
 

@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
   
   try {
     const data = await request.json()
-    const { first_name, last_name, email, phone, company, customer_type, additional_data } = data
+    const { first_name, last_name, email, phone, company, customer_type, billingAddress, additional_data } = data
     
     // Validate required fields
     if (!first_name || !last_name || !email) {
@@ -161,6 +161,35 @@ export async function POST(request: NextRequest) {
     }
 
     console.log('User created successfully without password:', newUser.id)
+
+    // Store billing address if provided
+    if (billingAddress && billingAddress.address) {
+      try {
+        // Sanitize and format billing address data
+        const sanitizedBillingAddress = {
+          fullName: billingAddress.fullName?.trim() || `${first_name.trim()} ${last_name.trim()}`,
+          address: billingAddress.address.trim(),
+          city: billingAddress.city?.trim() || '',
+          province: billingAddress.province?.trim() || '',
+          postalCode: billingAddress.postalCode?.trim() || '',
+          country: billingAddress.country?.trim() || 'US',
+          placeDetails: billingAddress.placeDetails || null
+        }
+
+        // Update user with billing address
+        await prisma.user.update({
+          where: { id: parseInt(newUser.id) },
+          data: {
+            billingAddress: sanitizedBillingAddress
+          }
+        })
+
+        console.log('Billing address stored successfully for user:', newUser.id)
+      } catch (billingError) {
+        console.error('Failed to store billing address:', billingError)
+        // Don't fail the entire operation if billing address storage fails
+      }
+    }
 
     // Generate secure verification token
     const verificationToken = crypto.randomBytes(32).toString('hex')
