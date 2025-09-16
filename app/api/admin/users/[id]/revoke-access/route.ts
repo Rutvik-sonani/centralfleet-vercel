@@ -65,9 +65,12 @@ export async function POST(
       }
     })
 
+    // Log the access revocation for audit purposes
+    console.log(`Portal access revoked for user ${user.email} (ID: ${userId}) at ${new Date().toISOString()}`)
+
     return NextResponse.json({
       success: true,
-      message: `Access revoked successfully for ${user.firstName} ${user.lastName}`
+      message: `Access revoked successfully for ${user.firstName} ${user.lastName}. They will be logged out on their next request.`
     })
 
   } catch (error) {

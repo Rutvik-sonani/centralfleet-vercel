@@ -40,6 +40,7 @@ import {
   FileText,
   Clock,
   RefreshCw,
+  Loader2,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
@@ -186,6 +187,11 @@ export default function CustomerDetailPage() {
 
   // Form states
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
+  
+  // Loading states
+  const [resettingPassword, setResettingPassword] = useState<string | null>(null)
+  const [revokingAccess, setRevokingAccess] = useState<string | null>(null)
+  const [givingAccess, setGivingAccess] = useState<string | null>(null)
 
   const handleBack = () => {
     router.push("/admin/customers")
@@ -526,6 +532,7 @@ export default function CustomerDetailPage() {
 
   // User management functions
   const handleResetPassword = async (contact: Contact) => {
+    setResettingPassword(contact.id)
     try {
       const response = await fetch(`/api/admin/users/${contact.id}/reset-password`, {
         method: 'POST',
@@ -544,6 +551,8 @@ export default function CustomerDetailPage() {
     } catch (error) {
       console.error('Error resetting password:', error)
       alert('Failed to reset password. Please try again.')
+    } finally {
+      setResettingPassword(null)
     }
   }
 
@@ -552,6 +561,7 @@ export default function CustomerDetailPage() {
       return
     }
 
+    setRevokingAccess(contact.id)
     try {
       const response = await fetch(`/api/admin/users/${contact.id}/revoke-access`, {
         method: 'POST',
@@ -572,6 +582,8 @@ export default function CustomerDetailPage() {
     } catch (error) {
       console.error('Error revoking access:', error)
       alert('Failed to revoke access. Please try again.')
+    } finally {
+      setRevokingAccess(null)
     }
   }
 
@@ -580,6 +592,7 @@ export default function CustomerDetailPage() {
       return
     }
 
+    setGivingAccess(contact.id)
     try {
       const response = await fetch(`/api/admin/users/${contact.id}/give-access`, {
         method: 'POST',
@@ -600,6 +613,8 @@ export default function CustomerDetailPage() {
     } catch (error) {
       console.error('Error giving access:', error)
       alert('Failed to give access. Please try again.')
+    } finally {
+      setGivingAccess(null)
     }
   }
 
@@ -1066,18 +1081,38 @@ export default function CustomerDetailPage() {
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleResetPassword(contact)}
+                                  disabled={resettingPassword === contact.id}
                                 >
-                                  <Key className="h-4 w-4 mr-1" />
-                                  Reset Password
+                                  {resettingPassword === contact.id ? (
+                                    <>
+                                      <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                      Resetting...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Key className="h-4 w-4 mr-1" />
+                                      Reset Password
+                                    </>
+                                  )}
                                 </Button>
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleRevokeAccess(contact)}
                                   className="text-red-600 hover:text-red-700"
+                                  disabled={revokingAccess === contact.id}
                                 >
-                                  <Ban className="h-4 w-4 mr-1" />
-                                  Revoke Access
+                                  {revokingAccess === contact.id ? (
+                                    <>
+                                      <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                      Revoking...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Ban className="h-4 w-4 mr-1" />
+                                      Revoke Access
+                                    </>
+                                  )}
                                 </Button>
                               </>
                             ) : (
@@ -1086,9 +1121,19 @@ export default function CustomerDetailPage() {
                                 size="sm"
                                 onClick={() => handleGiveAccess(contact)}
                                 className="text-green-600 hover:text-green-700"
+                                disabled={givingAccess === contact.id}
                               >
-                                <CheckCircle className="h-4 w-4 mr-1" />
-                                Give Access
+                                {givingAccess === contact.id ? (
+                                  <>
+                                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                    Giving Access...
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle className="h-4 w-4 mr-1" />
+                                    Give Access
+                                  </>
+                                )}
                               </Button>
                             )}
                           </div>

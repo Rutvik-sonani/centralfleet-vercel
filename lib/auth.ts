@@ -62,6 +62,18 @@ export async function getAuth() {
       return { user: null };
     }
 
+    // Check if user's portal access has been revoked during their session
+    if (user.portalStatus === 'INACTIVE') {
+      console.log(`Session invalidated for ${user.email}: Portal access has been revoked`);
+      return { user: null };
+    }
+
+    // Check if user's account has been suspended during their session
+    if (user.status === 'SUSPENDED') {
+      console.log(`Session invalidated for ${user.email}: Account has been suspended`);
+      return { user: null };
+    }
+
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
     const organizationId = user.parentUserId || user.id;
@@ -140,7 +152,9 @@ export async function createUser(userData: {
     return {
       ...user,
       id: user.id.toString(),
-      password_hash: user.passwordHash,
+      password_hash: user.passwordHash || '',
+      organizationId: user.id.toString(),
+      organizationName: company,
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
@@ -177,6 +191,8 @@ export async function createUserWithoutPassword(userData: {
       ...user,
       id: user.id.toString(),
       password_hash: user.passwordHash || '',
+      organizationId: user.id.toString(),
+      organizationName: company,
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
@@ -196,16 +212,30 @@ export async function authenticateUser(email: string, password: string): Promise
       return null;
     }
 
-    const isValid = await bcrypt.compare(password, user.passwordHash);
+    const isValid = await bcrypt.compare(password, user.passwordHash || '');
 
     if (!isValid) {
+      return null;
+    }
+
+    // Check if user's portal access has been revoked
+    if (user.portalStatus === 'INACTIVE') {
+      console.log(`Login blocked for ${email}: Portal access has been revoked`);
+      return null;
+    }
+
+    // Check if user's account is suspended
+    if (user.status === 'SUSPENDED') {
+      console.log(`Login blocked for ${email}: Account has been suspended`);
       return null;
     }
 
     return {
       ...user,
       id: user.id.toString(),
-      password_hash: user.passwordHash,
+      password_hash: user.passwordHash || '',
+      organizationId: user.id.toString(),
+      organizationName: user.company,
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
