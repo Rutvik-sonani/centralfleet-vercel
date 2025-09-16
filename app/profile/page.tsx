@@ -215,17 +215,34 @@ export default function ProfilePage() {
     placeDetails.address_components.forEach((component: any) => {
       const types = component.types
 
+      // City extraction - try multiple types
       if (types.includes("locality")) {
         city = component.long_name
-      } else if (types.includes("administrative_area_level_1")) {
+      } else if (types.includes("sublocality") && !city) {
+        city = component.long_name
+      } else if (types.includes("sublocality_level_1") && !city) {
+        city = component.long_name
+      } else if (types.includes("administrative_area_level_2") && !city) {
+        city = component.long_name
+      }
+
+      // Province/State extraction
+      if (types.includes("administrative_area_level_1")) {
         province = component.short_name
-      } else if (types.includes("postal_code")) {
+      }
+
+      // Postal code extraction
+      if (types.includes("postal_code")) {
         postalCode = component.long_name
-      } else if (types.includes("country")) {
+      }
+
+      // Country extraction
+      if (types.includes("country")) {
         country = component.long_name
       }
     })
 
+    console.log("Extracted address components:", { city, province, postalCode, country })
     return { city, province, postalCode, country }
   }
 

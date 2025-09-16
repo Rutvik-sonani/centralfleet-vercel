@@ -1,0 +1,7 @@
+{
+    "env": {
+        "ANTHROPIC_MODEL": "glm-4.5",
+        "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+        "ANTHROPIC_API_KEY": "afa46e736e4c4f08a9e42233e56ae467.NmgaKiTqWdqyIIWv"
+    }
+}

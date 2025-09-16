@@ -12,6 +12,7 @@ import { Truck, Loader2, AlertCircle, CheckCircle, Mail } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 
 export default function RegisterInvitePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
@@ -22,6 +23,18 @@ export default function RegisterInvitePage() {
     email: "",
     company: ""
   })
+
+  // Billing address state (separate from formData like in profile page)
+  const [billingAddress, setBillingAddress] = useState({
+    fullName: "",
+    address: "",
+    city: "",
+    province: "",
+    postalCode: "",
+    country: "US",
+    placeDetails: null
+  })
+  const [billingAddressValue, setBillingAddressValue] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
@@ -41,17 +54,125 @@ export default function RegisterInvitePage() {
     if (error) setError("")
   }
 
+  // Extract address components from Google Places data
+  const extractBillingAddressComponents = (placeDetails: any) => {
+    if (!placeDetails || !placeDetails.address_components) {
+      return {}
+    }
+
+    let city = ""
+    let province = ""
+    let postalCode = ""
+    let country = ""
+
+    placeDetails.address_components.forEach((component: any) => {
+      const types = component.types
+
+      // City extraction - try multiple types in order of preference
+      if (types.includes("locality")) {
+        city = component.long_name
+      } else if (types.includes("sublocality") && !city) {
+        city = component.long_name
+      } else if (types.includes("sublocality_level_1") && !city) {
+        city = component.long_name
+      } else if (types.includes("administrative_area_level_2") && !city) {
+        city = component.long_name
+      } else if (types.includes("neighborhood") && !city) {
+        city = component.long_name
+      } else if (types.includes("political") && !city) {
+        city = component.long_name
+      }
+
+      // Province/State extraction
+      if (types.includes("administrative_area_level_1")) {
+        province = component.short_name
+      }
+
+      // Postal code extraction
+      if (types.includes("postal_code")) {
+        postalCode = component.long_name
+      }
+
+      // Country extraction
+      if (types.includes("country")) {
+        country = component.long_name
+      }
+    })
+
+    // Fallback: try to extract city from formatted address if not found in components
+    if (!city && placeDetails.formatted_address) {
+      const addressParts = placeDetails.formatted_address.split(',')
+      if (addressParts.length >= 2) {
+        // Usually city is the second part (after street address)
+        city = addressParts[1].trim()
+      }
+    }
+
+    // Fallback: try to extract postal code from formatted address if not found in components
+    if (!postalCode && placeDetails.formatted_address) {
+      const postalMatch = placeDetails.formatted_address.match(/\b\d{5}(-\d{4})?\b/)
+      if (postalMatch) {
+        postalCode = postalMatch[0]
+      }
+    }
+
+    console.log("Extracted address components:", { city, province, postalCode, country })
+    console.log("Formatted address:", placeDetails.formatted_address)
+    return { city, province, postalCode, country }
+  }
+
+  // Handle Google Places address selection for billing
+  const handleBillingAddressAutocomplete = (address: string, placeDetails?: any) => {
+    setBillingAddressValue(address)
+    
+    if (placeDetails) {
+      const addressComponents = extractBillingAddressComponents(placeDetails)
+      
+      setBillingAddress(prev => ({
+        ...prev,
+        address,
+        city: addressComponents.city || prev.city,
+        province: addressComponents.province || prev.province,
+        postalCode: addressComponents.postalCode || prev.postalCode,
+        country: addressComponents.country || prev.country,
+        placeDetails
+      }))
+    } else {
+      setBillingAddress(prev => ({
+        ...prev,
+        address
+      }))
+    }
+  }
+
+
   const validateForm = () => {
     const { firstName, lastName, email, company } = formData
     
     if (!firstName.trim() || !lastName.trim() || !email.trim() || !company.trim()) {
-      setError("All fields are required")
+      setError("All personal information fields are required")
       return false
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       setError("Please enter a valid email address")
+      return false
+    }
+
+    // Validate billing address
+    if (!billingAddress.address.trim()) {
+      setError("Please enter your billing address")
+      return false
+    }
+    
+    if (!billingAddress.city.trim()) {
+      setError("City information is missing from the selected address. Please try selecting a different address or enter the city manually.")
+      return false
+    }
+    
+    if (!billingAddress.postalCode.trim()) {
+      setError("Postal code information is missing from the selected address. Please try selecting a different address or enter the postal code manually.")
       return false
     }
 
@@ -76,7 +197,16 @@ export default function RegisterInvitePage() {
           firstName: formData.firstName.trim(),
           lastName: formData.lastName.trim(),
           email: formData.email.trim().toLowerCase(),
-          company: formData.company.trim()
+          company: formData.company.trim(),
+          billingAddress: {
+            fullName: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
+            address: billingAddress.address.trim(),
+            city: billingAddress.city.trim(),
+            province: billingAddress.province.trim(),
+            postalCode: billingAddress.postalCode.trim(),
+            country: billingAddress.country,
+            placeDetails: billingAddress.placeDetails
+          }
         }),
       })
 
@@ -162,6 +292,16 @@ export default function RegisterInvitePage() {
                       email: "",
                       company: ""
                     })
+                    setBillingAddress({
+                      fullName: "",
+                      address: "",
+                      city: "",
+                      province: "",
+                      postalCode: "",
+                      country: "US",
+                      placeDetails: null
+                    })
+                    setBillingAddressValue("")
                   }}
                 >
                   Register Another Account
@@ -267,6 +407,19 @@ export default function RegisterInvitePage() {
                   onChange={(e) => handleInputChange("company", e.target.value)}
                   className="mt-1"
                   placeholder="Your Company LLC"
+                  required
+                  disabled={isLoading}
+                />
+              </div>
+
+              {/* Billing Address Section */}
+              <div className="space-y-4">
+                <GoogleMapsAutocomplete
+                  id="billing-address"
+                  label="Address"
+                  placeholder="Start typing your address..."
+                  value={billingAddressValue}
+                  onChange={handleBillingAddressAutocomplete}
                   required
                   disabled={isLoading}
                 />

@@ -103,17 +103,34 @@ export default function BillingAddressModal({
     placeDetails.address_components.forEach((component: any) => {
       const types = component.types
 
+      // City extraction - try multiple types
       if (types.includes("locality")) {
         city = component.long_name
-      } else if (types.includes("administrative_area_level_1")) {
+      } else if (types.includes("sublocality") && !city) {
+        city = component.long_name
+      } else if (types.includes("sublocality_level_1") && !city) {
+        city = component.long_name
+      } else if (types.includes("administrative_area_level_2") && !city) {
+        city = component.long_name
+      }
+
+      // Province/State extraction
+      if (types.includes("administrative_area_level_1")) {
         province = component.short_name
-      } else if (types.includes("postal_code")) {
+      }
+
+      // Postal code extraction
+      if (types.includes("postal_code")) {
         postalCode = component.long_name
-      } else if (types.includes("country")) {
+      }
+
+      // Country extraction
+      if (types.includes("country")) {
         country = component.long_name
       }
     })
 
+    console.log("Extracted address components:", { city, province, postalCode, country })
     return { city, province, postalCode, country }
   }
 
@@ -158,6 +175,15 @@ export default function BillingAddressModal({
     }
     if (!formData.address.trim()) {
       newErrors.address = "Address is required"
+    }
+
+    // Only validate city and postal code if they're not populated by Google Places
+    // This allows for manual entry if Google Places doesn't provide these components
+    if (!formData.city.trim() && !formData.placeDetails) {
+      newErrors.city = "City is required"
+    }
+    if (!formData.postalCode.trim() && !formData.placeDetails) {
+      newErrors.postalCode = "Postal code is required"
     }
 
     setErrors(newErrors)
@@ -261,27 +287,45 @@ export default function BillingAddressModal({
             )}
           </div>
 
+          {/* Manual input fields for city and postal code */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="city">City *</Label>
+              <Input
+                id="city"
+                value={formData.city}
+                onChange={(e) => handleInputChange('city', e.target.value)}
+                className={errors.city ? "border-red-500" : ""}
+                placeholder="Enter city"
+              />
+              {errors.city && (
+                <p className="text-sm text-red-600 mt-1">{errors.city}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="postalCode">Postal/ZIP Code *</Label>
+              <Input
+                id="postalCode"
+                value={formData.postalCode}
+                onChange={(e) => handleInputChange('postalCode', e.target.value)}
+                className={errors.postalCode ? "border-red-500" : ""}
+                placeholder="Enter postal code"
+              />
+              {errors.postalCode && (
+                <p className="text-sm text-red-600 mt-1">{errors.postalCode}</p>
+              )}
+            </div>
+          </div>
+
           {/* Display extracted address components (read-only) */}
-          {(formData.city || formData.province || formData.postalCode || formData.country) && (
+          {(formData.province || formData.country) && (
             <div className="bg-gray-50 rounded-lg p-4 border">
               <h4 className="text-sm font-medium text-gray-700 mb-3">Address Details</h4>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                {formData.city && (
-                  <div>
-                    <span className="text-gray-500">City:</span>
-                    <span className="ml-2 text-gray-900">{formData.city}</span>
-                  </div>
-                )}
                 {formData.province && (
                   <div>
                     <span className="text-gray-500">Province/State:</span>
                     <span className="ml-2 text-gray-900">{formData.province}</span>
-                  </div>
-                )}
-                {formData.postalCode && (
-                  <div>
-                    <span className="text-gray-500">Postal/ZIP Code:</span>
-                    <span className="ml-2 text-gray-900">{formData.postalCode}</span>
                   </div>
                 )}
                 {formData.country && (

@@ -7,14 +7,24 @@ import crypto from 'crypto'
 export async function POST(request: NextRequest) {
   try {
     console.log('Starting registration process...')
-    const { email, firstName, lastName, company } = await request.json()
-    console.log('Received data:', { email, firstName, lastName, company })
+    const { email, firstName, lastName, company, billingAddress } = await request.json()
+    console.log('Received data:', { email, firstName, lastName, company, billingAddress })
 
     if (!email || !firstName || !lastName || !company) {
       return NextResponse.json(
         { error: 'All fields are required' },
         { status: 400 }
       )
+    }
+
+    // Validate billing address if provided
+    if (billingAddress) {
+      if (!billingAddress.address || !billingAddress.city || !billingAddress.postalCode) {
+        return NextResponse.json(
+          { error: 'Complete billing address is required (address, city, and postal code)' },
+          { status: 400 }
+        )
+      }
     }
 
     // Validate email format
@@ -73,6 +83,36 @@ export async function POST(request: NextRequest) {
         { error: 'Failed to create user' },
         { status: 500 }
       )
+    }
+
+    // Store billing address in user record (same as profile page)
+    if (billingAddress) {
+      try {
+        console.log('Storing billing address in user record...')
+        
+        // Sanitize and format billing address data (same as profile page)
+        const sanitizedBillingAddress = {
+          fullName: billingAddress.fullName.trim(),
+          address: billingAddress.address.trim(),
+          city: billingAddress.city.trim(),
+          province: billingAddress.province.trim().toUpperCase(),
+          postalCode: billingAddress.postalCode.trim().toUpperCase(),
+          country: billingAddress.country.trim()
+        }
+        
+        // Update user with billing address
+        await prisma.user.update({
+          where: { id: parseInt(newUser.id) },
+          data: {
+            billingAddress: sanitizedBillingAddress
+          }
+        })
+        
+        console.log('Billing address stored successfully in user record')
+      } catch (addressError) {
+        console.error('Failed to store billing address:', addressError)
+        // Don't fail the registration if billing address storage fails
+      }
     }
 
     // Generate secure verification token
