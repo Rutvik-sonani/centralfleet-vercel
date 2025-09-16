@@ -789,6 +789,7 @@ export default function AdminOrderDetailsPage() {
   const [deliveryNotes, setDeliveryNotes] = useState("")
   const [isConfirmingDelivery, setIsConfirmingDelivery] = useState(false)
   const [isConfirmingPickup, setIsConfirmingPickup] = useState(false)
+  const [isCancellingOrder, setIsCancellingOrder] = useState(false)
 
   // Communication modal states
   const [showSendUpdateModal, setShowSendUpdateModal] = useState(false)
@@ -1382,6 +1383,32 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
+  const handleCancelOrder = async () => {
+    if (!order) return
+
+    setIsCancellingOrder(true)
+    
+    try {
+      await handleStatusUpdate('cancelled', {
+        admin_notes: 'Order cancelled by admin'
+      })
+      
+      toast({
+        title: "Success",
+        description: "Order has been cancelled successfully!",
+      })
+    } catch (error) {
+      console.error('Failed to cancel order:', error)
+      toast({
+        title: "Error",
+        description: "Failed to cancel order. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsCancellingOrder(false)
+    }
+  }
+
   const handleSendUpdate = async () => {
     if (!order) return
 
@@ -1682,14 +1709,30 @@ export default function AdminOrderDetailsPage() {
                     {/* Action Buttons Based on Status */}
                     <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t">
                       {order.status === "order_received" && (
-                        <Button
-                          onClick={() => setShowDispatchModal(true)}
-                          size="sm"
-                          className="bg-blue-600 hover:bg-blue-700"
-                        >
-                          <Truck className="h-4 w-4 mr-2" />
-                          Dispatch Order
-                        </Button>
+                        <>
+                          <Button
+                            onClick={() => setShowDispatchModal(true)}
+                            size="sm"
+                            className="bg-blue-600 hover:bg-blue-700"
+                          >
+                            <Truck className="h-4 w-4 mr-2" />
+                            Dispatch Order
+                          </Button>
+                          <Button
+                            onClick={handleCancelOrder}
+                            size="sm"
+                            variant="outline"
+                            disabled={isCancellingOrder}
+                            className="border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {isCancellingOrder ? (
+                              <Loader className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <X className="h-4 w-4 mr-2" />
+                            )}
+                            {isCancellingOrder ? "Cancelling..." : "Cancel Order"}
+                          </Button>
+                        </>
                       )}
                       {order.status === "dispatched" && (
                         <Button

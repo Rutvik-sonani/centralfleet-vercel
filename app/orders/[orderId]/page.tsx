@@ -29,6 +29,8 @@ import {
   CreditCard,
   Loader2,
   Map,
+  X,
+  Loader,
 } from "lucide-react"
 
 interface Order {
@@ -168,6 +170,26 @@ const getDateLabel = (status: string, isPickup: boolean) => {
 }
 
 const generateTimeline = (order: Order) => {
+  // If order is cancelled, show only "Order Received" as completed
+  if (order.status === 'cancelled') {
+    return [
+      {
+        step: "Order Received",
+        completed: true,
+        date: formatTimelineDate(order.created_at),
+        time: formatTimelineTime(order.created_at),
+        current: false
+      },
+      {
+        step: "Order Cancelled",
+        completed: true,
+        date: formatTimelineDate(order.updated_at),
+        time: formatTimelineTime(order.updated_at),
+        current: true
+      }
+    ]
+  }
+
   const timeline = [
     {
       step: "Order Received",
@@ -212,6 +234,7 @@ export default function OrderDetailsPage() {
   const [order, setOrder] = useState<Order | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [showMap, setShowMap] = useState(false)
+  const [isCancellingOrder, setIsCancellingOrder] = useState(false)
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
 
   const fetchOrder = async () => {
@@ -245,6 +268,38 @@ export default function OrderDetailsPage() {
   useEffect(() => {
     fetchOrder()
   }, [orderId, emptyApiCallCount])
+
+  const handleCancelOrder = async () => {
+    if (!order) return
+
+    setIsCancellingOrder(true)
+    
+    try {
+      const response = await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'cancelled',
+          admin_notes: 'Order cancelled by customer'
+        })
+      })
+
+      const result = await response.json()
+      
+      if (result.success && result.order) {
+        setOrder(result.order)
+        // Show success message
+        alert('Order has been cancelled successfully!')
+      } else {
+        throw new Error(result.error || 'Failed to cancel order')
+      }
+    } catch (error) {
+      console.error('Failed to cancel order:', error)
+      alert('Failed to cancel order. Please try again.')
+    } finally {
+      setIsCancellingOrder(false)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -361,12 +416,18 @@ export default function OrderDetailsPage() {
                           className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
                             step.completed
                               ? step.current
-                                ? "bg-purple-600 border-purple-600 text-white"
+                                ? step.step === "Order Cancelled"
+                                  ? "bg-red-600 border-red-600 text-white"
+                                  : "bg-purple-600 border-purple-600 text-white"
                                 : "bg-green-600 border-green-600 text-white"
                               : "bg-white border-gray-300 text-gray-400"
                           }`}
                         >
-                          {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                          {step.completed ? (
+                            step.step === "Order Cancelled" ? <X className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />
+                          ) : (
+                            <Clock className="h-4 w-4" />
+                          )}
                         </div>
                         {index < steps.length - 1 && (
                           <div
@@ -377,7 +438,14 @@ export default function OrderDetailsPage() {
                       <div className="flex-1 min-w-0 pt-1">
                         <p
                           className={`text-sm font-medium ${
-                            step.completed ? (step.current ? "text-purple-600" : "text-gray-900") : "text-gray-400"
+                            step.completed 
+                              ? (step.current 
+                                  ? step.step === "Order Cancelled"
+                                    ? "text-red-600"
+                                    : "text-purple-600"
+                                  : "text-gray-900"
+                                ) 
+                              : "text-gray-400"
                           }`}
                         >
                           {step.step}
@@ -391,6 +459,26 @@ export default function OrderDetailsPage() {
                     </div>
                   ))}
                 </div>
+                {/* Action Buttons */}
+                {order.status === 'pending' && (
+                  <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t">
+                    <Button
+                      onClick={handleCancelOrder}
+                      size="sm"
+                      variant="outline"
+                      disabled={isCancellingOrder}
+                      className="border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isCancellingOrder ? (
+                        <Loader className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <X className="h-4 w-4 mr-2" />
+                      )}
+                      {isCancellingOrder ? "Cancelling..." : "Cancel Order"}
+                    </Button>
+                  </div>
+                )}
+
                 {/* Tracking Number */}
                 {order.tracking_number && (
                   <div className="mt-6 p-4 bg-blue-50 rounded-lg border">
