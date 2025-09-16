@@ -349,7 +349,6 @@ export default function AdminQuoteDetailsPage() {
     carrier: '',
     quoteAmount: '',
     transitTime: '',
-    estimatedPickupDate: '',
     notes: ''
   })
   const [sourcingMetrics, setSourcingMetrics] = useState<{
@@ -738,7 +737,6 @@ export default function AdminQuoteDetailsPage() {
   const [quoteResponseData, setQuoteResponseData] = useState({
     carrierAmount: '',
     customerAmount: '',
-    estimatedPickupDate: '',
     estimatedDeliveryDate: '',
     transitDays: '',
     paymentTerms: '',
@@ -1526,7 +1524,6 @@ Central Fleet Team`,
     setQuoteResponseData({
       carrierAmount: '',
       customerAmount: '',
-      estimatedPickupDate: '',
       estimatedDeliveryDate: '',
       transitDays: '',
       paymentTerms: '',
@@ -1553,7 +1550,6 @@ Central Fleet Team`,
         customerAmount: customerAmt,
         margin,
         marginPercentage,
-        estimatedPickupDate: quoteResponseData.estimatedPickupDate || undefined,
         estimatedDeliveryDate: quoteResponseData.estimatedDeliveryDate || undefined,
         transitDays: quoteResponseData.transitDays || null,
         paymentTerms: quoteResponseData.paymentTerms || null,
@@ -5222,11 +5218,6 @@ Central Fleet Team`,
                                   </div>
                                   <div className="flex items-center gap-8">
                                     <div>
-                                      <span className="text-gray-600 text-sm">Pickup Date:</span>
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-8">
-                                    <div>
                                       <span className="text-gray-600 text-sm">Rating:</span>
                                     </div>
                                   </div>
@@ -5245,11 +5236,6 @@ Central Fleet Team`,
                                   <div>
                                     <span className="text-sm text-gray-900">
                                       {receivedQuote.transitDays ? `${receivedQuote.transitDays} days` : '4-5 days'}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <span className="text-sm text-gray-900">
-                                      {receivedQuote.estimatedPickupDate ? format(new Date(receivedQuote.estimatedPickupDate), 'MMM dd, yyyy') : 'Not specified'}
                                     </span>
                                   </div>
                                   <div className="flex items-center justify-end gap-1">
@@ -5618,7 +5604,6 @@ Central Fleet Team`,
               carrier: '',
               quoteAmount: '',
               transitTime: '',
-              estimatedPickupDate: '',
               notes: ''
             })
           }
@@ -5748,29 +5733,6 @@ Central Fleet Team`,
                 </div>
               </div>
 
-              {/* Estimated Pickup Date */}
-              <div className="space-y-3">
-                <Label htmlFor="pickup-date" className="text-sm font-medium text-gray-700">
-                  Estimated Pickup Date
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="pickup-date"
-                    type="date"
-                    value={manualQuoteForm.estimatedPickupDate}
-                    onChange={(e) => setManualQuoteForm(prev => ({ ...prev, estimatedPickupDate: e.target.value }))}
-                    className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500 pr-10"
-                  />
-                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2v16a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                </div>
-                <p className="text-xs text-gray-500">
-                  When the carrier expects to pick up the vehicle(s)
-                </p>
-              </div>
 
               {/* Notes */}
               <div className="space-y-3">
@@ -5852,13 +5814,12 @@ Central Fleet Team`,
                         carrierId: manualQuoteForm.carrier,
                         carrierAmount: parseFloat(manualQuoteForm.quoteAmount),
                         customerAmount: parseFloat(manualQuoteForm.quoteAmount),
-                        estimatedPickupDate: manualQuoteForm.estimatedPickupDate || undefined,
                         transitDays: transitDays,
                         transportType: 'OPEN',
                         paymentTerms: 'Net 30',
                         responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
                         adminId: adminId,
-                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.estimatedPickupDate ? ` - Pickup: ${manualQuoteForm.estimatedPickupDate}` : ''}${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
+                        adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
                       });
 
 
@@ -6542,16 +6503,7 @@ Central Fleet Team`,
               {/* Delivery Information */}
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-3">Delivery Information</h4>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <Label htmlFor="estimatedPickupDate">Pickup Date</Label>
-                    <Input
-                      id="estimatedPickupDate"
-                      type="date"
-                      value={quoteResponseData.estimatedPickupDate}
-                      onChange={(e) => setQuoteResponseData(prev => ({ ...prev, estimatedPickupDate: e.target.value }))}
-                    />
-                  </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="estimatedDeliveryDate">Delivery Date</Label>
                     <Input
