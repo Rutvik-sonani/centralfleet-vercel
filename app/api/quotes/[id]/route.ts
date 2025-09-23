@@ -31,6 +31,7 @@ export async function GET(
       )
     }
     
+    
     return NextResponse.json({
       success: true,
       quote
@@ -84,7 +85,7 @@ export async function PATCH(
       )
     }
     
-    const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+    const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'cancelled']
     if (!validStatuses.includes(status)) {
       return NextResponse.json(
         { error: 'Invalid status' },
@@ -92,7 +93,14 @@ export async function PATCH(
       )
     }
     
+    console.log('🔍 [API /quotes/[id]] Calling updateQuoteStatus with:', { numericId, status, pricing })
     const updatedQuote = await updateQuoteStatus(numericId, status, pricing)
+    console.log('🔍 [API /quotes/[id]] updateQuoteStatus returned:', { 
+      success: !!updatedQuote, 
+      id: updatedQuote?.id, 
+      quoteId: updatedQuote?.quoteId, 
+      status: updatedQuote?.status 
+    })
     
     if (!updatedQuote) {
       return NextResponse.json(
@@ -100,6 +108,14 @@ export async function PATCH(
         { status: 404 }
       )
     }
+    
+    
+    console.log('🔍 [API /quotes/[id]] Returning final response:', { 
+      success: true, 
+      id: updatedQuote.id, 
+      quoteId: updatedQuote.quoteId, 
+      status: updatedQuote.status 
+    })
     
     return NextResponse.json({
       success: true,

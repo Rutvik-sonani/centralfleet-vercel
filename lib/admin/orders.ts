@@ -514,7 +514,7 @@ export async function updateOrderStatus(
       try {
         const { createInvoiceForOrder } = await import('../invoices')
         const invoice = await createInvoiceForOrder(orderId)
-        console.log(`Invoice created during dispatch for order ${updatedOrder.orderId}: ${invoice.invoiceId}`)
+        console.log(`Invoice created during dispatch for order ${updatedOrder.orderId}: ${invoice?.invoiceId}`)
       } catch (invoiceError) {
         console.error(`Error creating invoice during dispatch for order ${updatedOrder.orderId}:`, invoiceError)
         // Don't fail the status update if invoice creation fails
@@ -533,9 +533,23 @@ export async function updateOrderStatus(
       }
       
       const isImportant = ['delivered', 'cancelled'].includes(status.toLowerCase())
-      const title = status.toLowerCase() === 'delivered' ? 'Order Delivered' : 'Order Update'
+      const title = status.toLowerCase() === 'delivered' ? 'Order Delivered' : 
+                   status.toLowerCase() === 'cancelled' ? 'Order Cancelled' : 'Order Update'
       const message = statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
                      `Your order ${updatedOrder.orderId} status has been updated to ${status}`
+      
+      // Get order details for email
+      const orderDetails = {
+        vehicle: updatedOrder.quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}`).join(', ') || 'Vehicle',
+        pickupLocation: updatedOrder.quote?.pickupAddress ? 
+          `${updatedOrder.quote.pickupCity}, ${updatedOrder.quote.pickupState}` : 'TBD',
+        deliveryLocation: updatedOrder.quote?.deliveryAddress ? 
+          `${updatedOrder.quote.deliveryCity}, ${updatedOrder.quote.deliveryState}` : 'TBD',
+        estimatedPickupDate: updatedOrder.estimatedPickupDate ? 
+          new Date(updatedOrder.estimatedPickupDate).toLocaleDateString() : 'TBD',
+        estimatedDeliveryDate: updatedOrder.estimatedDeliveryDate ? 
+          new Date(updatedOrder.estimatedDeliveryDate).toLocaleDateString() : 'TBD'
+      }
       
       if (status.toLowerCase() === 'delivered') {
         await createDeliveryNotification(
@@ -543,7 +557,8 @@ export async function updateOrderStatus(
           updatedOrder.orderId,
           title,
           message,
-          isImportant
+          isImportant,
+          { status: 'Delivered', skipDelivery: false }
         )
       } else {
         await createOrderUpdateNotification(
@@ -551,7 +566,12 @@ export async function updateOrderStatus(
           updatedOrder.orderId,
           title,
           message,
-          isImportant
+          isImportant,
+          { 
+            status: status.charAt(0).toUpperCase() + status.slice(1),
+            skipDelivery: false,
+            ...orderDetails
+          }
         )
       }
       
@@ -568,6 +588,7 @@ export async function updateOrderStatus(
         
         // If status is being set to confirmed (dispatched), log dispatch with instructions
         if (status.toLowerCase() === 'confirmed' && dispatchInstructions) {
+          const { logDispatch } = await import('./order-notes')
           await logDispatch(orderId, updatedOrder.carrierName || 'Unknown Carrier', authorId, authorName, dispatchInstructions)
           console.log(`✅ Dispatch logged for order ${updatedOrder.orderId} with instructions`)
         }

@@ -126,7 +126,7 @@ export async function createNotificationWithDelivery(
     return { notification }
   }
 
-  const preferences = (user.notificationPreferences as NotificationPreferences) || defaultNotificationPreferences
+  const preferences = (user.notificationPreferences as unknown as NotificationPreferences) || defaultNotificationPreferences
   const deliveryErrors: string[] = []
   let emailDelivered = false
   let smsDelivered = false
@@ -140,24 +140,23 @@ export async function createNotificationWithDelivery(
       // Use new email queue service for deduplication
       const emailResult = await emailQueueService.queueEmail({
         recipientEmail: user.email,
-        templateType: `notification_${data.type}`,
+        templateType: data.type === 'order_update' ? 'order_status_update' : `notification_${data.type}`,
         relatedEntityType: 'notification',
         relatedEntityId: notification.notificationId,
         templateData: {
-          recipient: {
-            email: user.email,
-            firstName: user.firstName,
-            lastName: user.lastName
-          },
-          template: emailService.getTemplate(deliveryMethods.emailPreference as keyof NotificationPreferences, {
-            recipient: { firstName: user.firstName },
-            orderId: data.relatedOrderId,
-            invoiceId: data.relatedInvoiceId,
-            ...deliveryData?.emailData
-          }),
-          notificationType: deliveryMethods.emailPreference as keyof NotificationPreferences,
-          orderId: data.relatedOrderId,
-          invoiceId: data.relatedInvoiceId
+          customerEmail: user.email,
+          customerName: `${user.firstName} ${user.lastName}`,
+          orderId: data.relatedOrderId || 'N/A',
+          orderNumber: data.relatedOrderId || 'N/A',
+          subject: data.title,
+          message: data.message,
+          status: deliveryData?.emailData?.status || (data.message.includes('cancelled') ? 'Cancelled' : 'Updated'),
+          pickupLocation: deliveryData?.emailData?.pickupLocation || 'TBD',
+          deliveryLocation: deliveryData?.emailData?.deliveryLocation || 'TBD',
+          estimatedPickupDate: deliveryData?.emailData?.estimatedPickupDate || 'TBD',
+          estimatedDeliveryDate: deliveryData?.emailData?.estimatedDeliveryDate || 'TBD',
+          vehicle: deliveryData?.emailData?.vehicle || 'Vehicle',
+          trackingLink: data.relatedOrderId ? `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${data.relatedOrderId}` : undefined
         }
       })
 
@@ -430,7 +429,15 @@ export async function createOrderUpdateNotification(
   title: string,
   message: string,
   isImportant: boolean = false,
-  deliveryData?: { status?: string; skipDelivery?: boolean }
+  deliveryData?: { 
+    status?: string; 
+    skipDelivery?: boolean;
+    vehicle?: string;
+    pickupLocation?: string;
+    deliveryLocation?: string;
+    estimatedPickupDate?: string;
+    estimatedDeliveryDate?: string;
+  }
 ): Promise<{
   notification: Notification
   emailDelivered?: boolean
@@ -446,7 +453,15 @@ export async function createOrderUpdateNotification(
     relatedOrderId: orderId,
     actionUrl: `/orders/${orderId}`
   }, {
-    emailData: { status: deliveryData?.status, message },
+    emailData: { 
+      status: deliveryData?.status, 
+      message,
+      vehicle: deliveryData?.vehicle,
+      pickupLocation: deliveryData?.pickupLocation,
+      deliveryLocation: deliveryData?.deliveryLocation,
+      estimatedPickupDate: deliveryData?.estimatedPickupDate,
+      estimatedDeliveryDate: deliveryData?.estimatedDeliveryDate
+    },
     smsData: { message },
     skipDelivery: deliveryData?.skipDelivery
   })

@@ -76,7 +76,7 @@ export interface AdminQuote {
     valid_until: string
     carrier_cost?: number
   }
-  status: 'requested' | 'sourcing_rates' | 'ready_for_review' | 'carrier_assigned' | 'sent' | 'accepted' | 'rejected' | 'expired'
+  status: 'requested' | 'sourcing_rates' | 'ready_for_review' | 'carrier_assigned' | 'sent' | 'accepted' | 'rejected' | 'cancelled' | 'expired'
   status_label: string
   request_date: string
   response_date?: string

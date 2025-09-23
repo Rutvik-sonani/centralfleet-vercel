@@ -31,6 +31,8 @@ import {
   FileText,
   AlertTriangle,
   RefreshCw,
+  X,
+  Loader,
 } from "lucide-react"
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
@@ -80,7 +82,7 @@ interface Quote {
     totalPrice: number
     validUntil: string
   }
-  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_expired"
+  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_cancelled" | "quote_expired"
   statusLabel: string
   requestDate: string
   responseDate?: string
@@ -271,6 +273,8 @@ const getStatusColor = (status: string, isExpired?: boolean, isUrgent?: boolean)
       return "bg-green-100 text-green-800"
     case "quote_rejected":
       return "bg-red-100 text-red-800"
+      case "quote_cancelled":
+        return "bg-red-100 text-red-800 border border-red-200"
     default:
       return "bg-gray-100 text-gray-800"
   }
@@ -292,6 +296,8 @@ const getCustomStatusLabel = (status: string, hasQuote: boolean, isExpired?: boo
       return "Accepted"
     case "quote_rejected":
       return "Rejected"
+    case "quote_cancelled":
+      return "Cancelled"
     default:
       return "Requested"
   }
@@ -307,6 +313,7 @@ export default function QuoteDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
+  const [isCancellingQuote, setIsCancellingQuote] = useState(false)
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
   const [showPDFPreview, setShowPDFPreview] = useState(false)
   const [pdfProgress, setPdfProgress] = useState(0)
@@ -496,6 +503,40 @@ export default function QuoteDetailsPage() {
       alert("Failed to decline quote. Please try again.")
     } finally {
       setIsDecliningQuote(false)
+    }
+  }
+
+  const handleCancelQuote = async () => {
+    console.log('🔍 [Customer UI] Starting quote cancellation for quoteId:', quoteId)
+    setIsCancellingQuote(true)
+    try {
+      console.log('🔍 [Customer UI] Sending PATCH request to /api/quotes/' + quoteId)
+      const response = await fetch(`/api/quotes/${quoteId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'cancelled'
+        })
+      })
+
+      console.log('🔍 [Customer UI] Response status:', response.status)
+      const result = await response.json()
+      console.log('🔍 [Customer UI] Response data:', result)
+      
+      if (result.success && result.quote) {
+        console.log('🔍 [Customer UI] Success! Quote status:', result.quote.status)
+        setQuote(result.quote)
+        alert('Quote has been cancelled successfully!')
+        router.push("/quotes")
+      } else {
+        console.log('🔍 [Customer UI] Error in response:', result.error)
+        throw new Error(result.error || 'Failed to cancel quote')
+      }
+    } catch (error) {
+      console.error('🔍 [Customer UI] Failed to cancel quote:', error)
+      alert('Failed to cancel quote. Please try again.')
+    } finally {
+      setIsCancellingQuote(false)
     }
   }
 
@@ -901,30 +942,51 @@ export default function QuoteDetailsPage() {
                       date: quote.acceptedDate || quote.rejectedDate,
                       current: quote.status === "quote_accepted" || quote.status === "quote_rejected",
                     },
+                    // Only show cancelled step if quote is actually cancelled
+                    ...(quote.status === "quote_cancelled" ? [{
+                      id: "quote_cancelled",
+                      label: "Quote Cancelled",
+                      completed: true,
+                      date: quote.updatedAt,
+                      current: true,
+                      cancelled: true,
+                    }] : []),
                   ].map((step, index, steps) => (
                     <div key={step.id} className="flex items-start">
                       <div className="flex flex-col items-center mr-4">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-                            step.completed
-                              ? step.current
-                                ? "bg-blue-600 border-blue-600 text-white"
-                                : "bg-green-600 border-green-600 text-white"
-                              : "bg-white border-gray-300 text-gray-400"
+                            step.cancelled
+                              ? "bg-red-600 border-red-600 text-white"
+                              : step.completed
+                                ? step.current
+                                  ? "bg-blue-600 border-blue-600 text-white"
+                                  : "bg-green-600 border-green-600 text-white"
+                                : "bg-white border-gray-300 text-gray-400"
                           }`}
                         >
-                          {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                          {step.cancelled ? <X className="h-4 w-4" /> : step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
                         </div>
                         {index < steps.length - 1 && (
                           <div
-                            className={`w-0.5 h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
+                            className={`w-0.5 h-8 mt-2 ${
+                              steps[index + 1].cancelled 
+                                ? "bg-red-600" 
+                                : steps[index + 1].completed 
+                                  ? "bg-green-600" 
+                                  : "bg-gray-300"
+                            }`}
                           />
                         )}
                       </div>
                       <div className="flex-1 min-w-0 pt-1">
                         <p
                           className={`text-sm font-medium ${
-                            step.completed ? (step.current ? "text-blue-600" : "text-gray-900") : "text-gray-400"
+                            step.cancelled
+                              ? "text-red-700"
+                              : step.completed
+                                ? (step.current ? "text-blue-600" : "text-gray-900")
+                                : "text-gray-400"
                           }`}
                         >
                           {step.label}
@@ -1189,7 +1251,7 @@ export default function QuoteDetailsPage() {
             </Card>
 
             {/* Action Buttons */}
-            {quote.status === "quote_sent" && (
+            {["quote_sent", "quote_requested"].includes(quote.status) && (
               <Card>
                 <CardHeader>
                   <CardTitle>Quote Actions</CardTitle>
@@ -1219,6 +1281,24 @@ export default function QuoteDetailsPage() {
                     className="w-full bg-transparent"
                   >
                     {isDecliningQuote ? "Declining..." : "Decline Quote"}
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={handleCancelQuote}
+                    disabled={isCancellingQuote}
+                    className="w-full bg-red-600 hover:bg-red-700 text-white border-red-600 hover:border-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isCancellingQuote ? (
+                      <>
+                        <Loader className="h-4 w-4 mr-2 animate-spin" />
+                        Cancelling...
+                      </>
+                    ) : (
+                      <>
+                        <X className="h-4 w-4 mr-2" />
+                        Cancel Quote
+                      </>
+                    )}
                   </Button>
                 </CardContent>
               </Card>

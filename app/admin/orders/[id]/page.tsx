@@ -382,6 +382,26 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
 
   // Create timeline based on current status
   const createTimeline = (status: string, pickupDate?: string, deliveryDate?: string, createdAt?: string, actualPickupDate?: string, actualPickupTime?: string, actualDeliveryDate?: string, actualDeliveryTime?: string) => {
+    // If order is cancelled, show only "Order Received" as completed and "Cancelled" as current
+    if (status === 'cancelled') {
+      return [
+        { 
+          step: "Order Received", 
+          completed: true, 
+          date: createdAt ? formatTimelineDate(createdAt) : null,
+          time: createdAt ? formatTimelineTime(createdAt) : null,
+          current: false
+        },
+        { 
+          step: "Order Cancelled", 
+          completed: true, 
+          date: formatTimelineDate(adminOrder.updated_at),
+          time: formatTimelineTime(adminOrder.updated_at),
+          current: true
+        }
+      ]
+    }
+
     const timeline = [
       { 
         step: "Order Received", 
@@ -1664,21 +1684,29 @@ export default function AdminOrderDetailsPage() {
                       {order.timeline?.map((step, index, steps) => (
                         <div key={step.step} className="flex items-start">
                           <div className="flex flex-col items-center mr-4">
-                            <div
-                              className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-                                step.current
-                                  ? "bg-blue-600 border-blue-600 text-white"
-                                  : step.completed
-                                    ? "bg-green-600 border-green-600 text-white"
-                                    : "bg-white border-gray-300 text-gray-400"
-                              }`}
-                            >
-                              {step.current ? <Clock className="h-4 w-4" /> : step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
-                            </div>
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
+                            step.current
+                              ? step.step === "Order Cancelled"
+                                ? "bg-red-600 border-red-600 text-white"
+                                : "bg-blue-600 border-blue-600 text-white"
+                              : step.completed
+                                ? "bg-green-600 border-green-600 text-white"
+                                : "bg-white border-gray-300 text-gray-400"
+                          }`}
+                        >
+                          {step.completed ? (
+                            step.step === "Order Cancelled" ? <X className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />
+                          ) : (
+                            <Clock className="h-4 w-4" />
+                          )}
+                        </div>
                             {index < steps.length - 1 && (
                               <div
                                 className={`w-0.5 h-8 mt-2 ${
-                                  steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"
+                                  steps[index + 1].completed 
+                                    ? "bg-green-600"
+                                    : "bg-gray-300"
                                 }`}
                               />
                             )}
@@ -1686,7 +1714,14 @@ export default function AdminOrderDetailsPage() {
                           <div className="flex-1 min-w-0 pt-1">
                             <p
                               className={`text-sm font-medium ${
-                                step.current ? "text-blue-600" : step.completed ? "text-gray-900" : "text-gray-400"
+                                step.completed 
+                                  ? (step.current 
+                                      ? step.step === "Order Cancelled"
+                                        ? "text-red-600"
+                                        : "text-blue-600"
+                                      : "text-gray-900"
+                                    ) 
+                                  : "text-gray-400"
                               }`}
                             >
                               {step.step}
@@ -1707,7 +1742,7 @@ export default function AdminOrderDetailsPage() {
                     </div>
 
                     {/* Action Buttons Based on Status */}
-                    <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t">
+                    <div className={`flex flex-wrap gap-2 mt-6 pt-4 border-t ${order.status === "cancelled" ? "hidden" : ""}`}>
                       {order.status === "order_received" && (
                         <>
                           <Button
