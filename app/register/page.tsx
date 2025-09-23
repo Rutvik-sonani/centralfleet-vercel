@@ -171,10 +171,6 @@ export default function RegisterInvitePage() {
       return false
     }
     
-    if (!billingAddress.postalCode.trim()) {
-      setError("Postal code information is missing from the selected address. Please try selecting a different address or enter the postal code manually.")
-      return false
-    }
 
     return true
   }

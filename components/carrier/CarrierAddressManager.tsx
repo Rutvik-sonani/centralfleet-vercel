@@ -61,17 +61,6 @@ export default function CarrierAddressManager({
     if (!editingAddress.province.trim()) {
       newErrors.province = "Province is required"
     }
-    if (!editingAddress.postalCode.trim()) {
-      newErrors.postalCode = "Postal code is required"
-    }
-
-    // Postal code format validation (Canadian)
-    if (editingAddress.country === "Canada" && editingAddress.postalCode) {
-      const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/
-      if (!canadianPostalRegex.test(editingAddress.postalCode)) {
-        newErrors.postalCode = "Invalid Canadian postal code format (e.g., K1A 0A6)"
-      }
-    }
 
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0

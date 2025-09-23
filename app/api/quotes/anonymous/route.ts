@@ -98,8 +98,8 @@ export async function POST(request: NextRequest) {
 
     // Validate quote data (same validation as existing quote API)
     const requiredQuoteFields = [
-      'pickup_address', 'pickup_city', 'pickup_state', 'pickup_zip',
-      'delivery_address', 'delivery_city', 'delivery_state', 'delivery_zip', 'vehicles'
+      'pickup_address', 'pickup_city', 'pickup_state',
+      'delivery_address', 'delivery_city', 'delivery_state', 'vehicles'
     ]
     
     for (const field of requiredQuoteFields) {

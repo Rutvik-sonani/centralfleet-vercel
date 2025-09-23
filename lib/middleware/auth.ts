@@ -80,20 +80,6 @@ export function validatePhone(phone: string): boolean {
   return phoneRegex.test(phone.replace(/\s/g, ''))
 }
 
-export function validatePostalCode(postalCode: string, country: string = 'Canada'): boolean {
-  if (country === 'Canada') {
-    // Canadian postal code format: A1A 1A1
-    const canadianRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
-    return canadianRegex.test(postalCode)
-  } else if (country === 'United States') {
-    // US ZIP code format: 12345 or 12345-6789
-    const usRegex = /^\d{5}(-\d{4})?$/
-    return usRegex.test(postalCode)
-  }
-  
-  // Generic validation for other countries
-  return postalCode.length >= 3 && postalCode.length <= 10
-}
 
 export function validateDOTNumber(dotNumber: string): boolean {
   // DOT number should be 6-8 digits, optionally with "DOT" prefix
@@ -124,7 +110,6 @@ export function validateCarrierData(data: any): {
   if (!data.street_address?.trim()) errors.push('Street address is required')
   if (!data.city?.trim()) errors.push('City is required')
   if (!data.province?.trim()) errors.push('Province is required')
-  if (!data.postal_code?.trim()) errors.push('Postal code is required')
   if (!data.insurance_expiry?.trim()) errors.push('Insurance expiry date is required')
   if (!data.payment_terms?.trim()) errors.push('Payment terms are required')
   
@@ -141,9 +126,6 @@ export function validateCarrierData(data: any): {
     errors.push('Invalid mobile phone format')
   }
   
-  if (data.postal_code && data.country && !validatePostalCode(data.postal_code, data.country)) {
-    errors.push('Invalid postal code format')
-  }
   
   if (data.dot_number && !validateDOTNumber(data.dot_number)) {
     errors.push('Invalid DOT number format')

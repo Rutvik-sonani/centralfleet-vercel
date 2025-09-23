@@ -65,9 +65,6 @@ export async function PUT(request: NextRequest) {
         validationErrors.push('Province is required')
       }
       
-      if (!billingAddress.postalCode || billingAddress.postalCode.trim().length === 0) {
-        validationErrors.push('Postal code is required')
-      }
       
       if (!billingAddress.country || billingAddress.country.trim().length === 0) {
         validationErrors.push('Country is required')
@@ -86,21 +83,6 @@ export async function PUT(request: NextRequest) {
         validationErrors.push('City must be less than 50 characters')
       }
       
-      // Canadian postal code validation
-      if (billingAddress.country === 'Canada' && billingAddress.postalCode) {
-        // const canadianPostalRegex = /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/
-        // if (!canadianPostalRegex.test(billingAddress.postalCode)) {
-        //   validationErrors.push('Please enter a valid Canadian postal code (e.g., A1A 1A1)')
-        // }
-      }
-      
-      // US ZIP code validation
-      if (billingAddress.country === 'United States' && billingAddress.postalCode) {
-        const usZipRegex = /^\d{5}(-\d{4})?$/
-        if (!usZipRegex.test(billingAddress.postalCode)) {
-          validationErrors.push('Please enter a valid US ZIP code (e.g., 12345 or 12345-6789)')
-        }
-      }
       
       // Province validation for Canada
       if (billingAddress.country === 'Canada' && billingAddress.province) {

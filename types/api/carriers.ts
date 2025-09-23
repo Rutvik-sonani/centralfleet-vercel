@@ -274,8 +274,6 @@ export const VALIDATION_RULES = {
   MC_NUMBER: /^(MC-?)?[\d]{6,7}$/i,
   EMAIL: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
   PHONE: /^[\+]?[(]?[\d\s\(\)\-\.]{10,}$/,
-  CANADIAN_POSTAL: /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/,
-  US_ZIP: /^\d{5}(-\d{4})?$/
 } as const
 
 // Default Values

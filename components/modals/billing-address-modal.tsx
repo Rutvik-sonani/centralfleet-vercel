@@ -182,9 +182,6 @@ export default function BillingAddressModal({
     if (!formData.city.trim() && !formData.placeDetails) {
       newErrors.city = "City is required"
     }
-    if (!formData.postalCode.trim() && !formData.placeDetails) {
-      newErrors.postalCode = "Postal code is required"
-    }
 
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
