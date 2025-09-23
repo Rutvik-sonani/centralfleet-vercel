@@ -296,6 +296,8 @@ const getCustomStatusLabel = (status: string, hasQuote: boolean, isExpired?: boo
       return "Accepted"
     case "quote_rejected":
       return "Rejected"
+    case "quote_cancelled":
+      return "Cancelled"
     default:
       return "Requested"
   }
@@ -940,14 +942,15 @@ export default function QuoteDetailsPage() {
                       date: quote.acceptedDate || quote.rejectedDate,
                       current: quote.status === "quote_accepted" || quote.status === "quote_rejected",
                     },
-                    {
+                    // Only show cancelled step if quote is actually cancelled
+                    ...(quote.status === "quote_cancelled" ? [{
                       id: "quote_cancelled",
                       label: "Quote Cancelled",
-                      completed: quote.status === "quote_cancelled",
+                      completed: true,
                       date: quote.updatedAt,
-                      current: quote.status === "quote_cancelled",
+                      current: true,
                       cancelled: true,
-                    },
+                    }] : []),
                   ].map((step, index, steps) => (
                     <div key={step.id} className="flex items-start">
                       <div className="flex flex-col items-center mr-4">
@@ -966,7 +969,13 @@ export default function QuoteDetailsPage() {
                         </div>
                         {index < steps.length - 1 && (
                           <div
-                            className={`w-0.5 h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
+                            className={`w-0.5 h-8 mt-2 ${
+                              steps[index + 1].cancelled 
+                                ? "bg-red-600" 
+                                : steps[index + 1].completed 
+                                  ? "bg-green-600" 
+                                  : "bg-gray-300"
+                            }`}
                           />
                         )}
                       </div>

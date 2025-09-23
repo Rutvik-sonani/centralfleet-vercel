@@ -38,7 +38,7 @@ export interface Quote {
   id: number
   quote_id: string
   user_id: number
-  status: 'requested' | 'sent' | 'accepted' | 'rejected'
+  status: 'requested' | 'sent' | 'accepted' | 'rejected' | 'cancelled' | 'CANCELLED'
   
   pickup_address: string
   pickup_city: string
@@ -117,6 +117,11 @@ export interface QuoteSummary {
 
 // Transform backend quote to frontend format
 export function transformQuoteForUI(backendQuote: Quote) {
+  console.log('🔍 [transformQuoteForUI] Input backend quote status:', backendQuote.status)
+  const uiStatus = mapBackendStatusToUI(backendQuote.status)
+  const statusLabel = getStatusLabel(backendQuote.status)
+  console.log('🔍 [transformQuoteForUI] Mapped UI status:', uiStatus, 'Label:', statusLabel)
+  
   return {
     id: backendQuote.quote_id,
     route: {
@@ -159,12 +164,12 @@ export function transformQuoteForUI(backendQuote: Quote) {
       totalPrice: backendQuote.total_price || 0,
       validUntil: backendQuote.valid_until || ''
     } : undefined,
-    status: mapBackendStatusToUI(backendQuote.status),
-    statusLabel: getStatusLabel(backendQuote.status),
+    status: uiStatus,
+    statusLabel: statusLabel,
     requestDate: backendQuote.requested_at,
     responseDate: backendQuote.sent_at,
     acceptedDate: backendQuote.status === 'accepted' ? backendQuote.responded_at : undefined,
-    rejectedDate: backendQuote.status === 'rejected' ? backendQuote.responded_at : undefined,
+    rejectedDate: (backendQuote.status === 'rejected' || backendQuote.status === 'cancelled' || backendQuote.status === 'CANCELLED') ? backendQuote.responded_at : undefined,
     attachments: (backendQuote.attachments || []).map(a => ({
       name: a.file_name,
       type: a.file_type || 'unknown',
@@ -181,7 +186,8 @@ function mapBackendStatusToUI(status: string): "quote_requested" | "quote_sent" 
     'sent': 'quote_sent', 
     'accepted': 'quote_accepted',
     'rejected': 'quote_rejected',
-    'cancelled': 'quote_cancelled'
+    'cancelled': 'quote_cancelled',
+    'CANCELLED': 'quote_cancelled' // Handle uppercase from database
   }
   return mapping[status] || 'quote_requested'
 }
@@ -192,7 +198,8 @@ function getStatusLabel(status: string) {
     'sent': 'Sent',
     'accepted': 'Accepted', 
     'rejected': 'Rejected',
-    'cancelled': 'Cancelled'
+    'cancelled': 'Cancelled',
+    'CANCELLED': 'Cancelled' // Handle uppercase from database
   }
   return labels[status] || status
 }
@@ -327,7 +334,7 @@ export async function getQuote(id: string): Promise<Quote | null> {
 
 export async function updateQuoteStatus(
   id: number, 
-  status: 'requested' | 'sent' | 'accepted' | 'rejected',
+  status: 'requested' | 'sent' | 'accepted' | 'rejected' | 'cancelled' | 'CANCELLED',
   pricing?: { price_per_vehicle?: number; total_price?: number; valid_until?: string }
 ): Promise<Quote | null> {
   try {
