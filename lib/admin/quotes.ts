@@ -897,7 +897,7 @@ function transformQuote(quote: any): Quote {
     ...quote,
     quote_id: quote.quoteId,
     user_id: quote.userId,
-    status: quote.status.toLowerCase(),
+    status: quote.status === 'CANCELLED' ? 'CANCELLED' : quote.status.toLowerCase(),
     pickup_address: quote.pickupAddress,
     pickup_city: quote.pickupCity,
     pickup_state: quote.pickupState,

@@ -2368,9 +2368,11 @@ Central Fleet Team`,
   const handleCancelQuote = async () => {
     if (!quote) return
 
+    console.log('🔍 [Admin UI] Starting quote cancellation for quoteId:', quoteId)
     try {
       setIsCancellingQuote(true)
-      const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+      console.log('🔍 [Admin UI] Sending PATCH request to /api/admin/quotes/' + quoteId)
+      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -2381,16 +2383,20 @@ Central Fleet Team`,
         }),
       })
 
+      console.log('🔍 [Admin UI] Response status:', response.status)
       if (!response.ok) {
         throw new Error('Failed to cancel quote')
       }
 
       const result = await response.json()
+      console.log('🔍 [Admin UI] Response data:', result)
 
       // Update local state
       if (result.quote) {
+        console.log('🔍 [Admin UI] Success! Quote status:', result.quote.status)
         setQuote(result.quote)
       } else {
+        console.log('🔍 [Admin UI] No quote in response, using fallback status')
         setQuote({
           ...quote,
           status: "quote_cancelled",
@@ -2752,6 +2758,12 @@ Central Fleet Team`,
             action: "source_rates",
             variant: "primary" as const,
             icon: Search,
+          },
+          {
+            label: "Cancel Quote",
+            action: "cancel_quote",
+            variant: "cancel" as const,
+            icon: X,
           }
         ]
       case "sourcing_rates":
@@ -2767,6 +2779,12 @@ Central Fleet Team`,
             action: "prepare_quote",
             variant: "primary" as const,
             icon: DollarSign,
+          },
+          {
+            label: "Cancel Quote",
+            action: "cancel_quote",
+            variant: "cancel" as const,
+            icon: X,
           }
         ]
       case "ready_for_review":
@@ -2791,6 +2809,14 @@ Central Fleet Team`,
             icon: Edit3,
           })
         }
+
+        // Add Cancel Quote button
+        actions.push({
+          label: "Cancel Quote",
+          action: "cancel_quote",
+          variant: "cancel" as const,
+          icon: X,
+        })
 
         return actions
       case "sent_to_customer":
@@ -3095,7 +3121,7 @@ Central Fleet Team`,
       case "quote_rejected":
         return "bg-red-100 text-red-800"
       case "quote_cancelled":
-        return "bg-gray-100 text-gray-800"
+        return "bg-red-100 text-red-800 border border-red-200"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -3188,6 +3214,7 @@ Central Fleet Team`,
         completed: true,
         date: quote.updatedAt || quote.requestDate,
         current: true,
+        cancelled: true,
       })
     }
 
@@ -3517,7 +3544,9 @@ Central Fleet Team`,
                                 aria-label={`${step.label} - ${step.completed ? 'completed' : step.current ? 'current' : 'pending'}`}
                                 tabIndex={0}
                               >
-                                {step.warning ? (
+                                {step.cancelled ? (
+                                  <X className="h-5 w-5" />
+                                ) : step.warning ? (
                                   <AlertCircle className="h-5 w-5" />
                                 ) : step.completed ? (
                                   <CheckCircle className="h-5 w-5" />
@@ -3621,31 +3650,37 @@ Central Fleet Team`,
                     {getNextStepActions(quote.status) && (
                       <div className="space-y-4 mt-4">
 
-                        <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t">
-                          {getNextStepActions(quote.status).map((action, index) => {
-                            const isLoading = action.action === "send_to_customer" && isSendingQuote;
-                            return (
+                        <div className={`flex flex-wrap gap-2 mt-6 pt-4 border-t ${quote.status === "quote_cancelled" ? "hidden" : ""}`}>
+                            {getNextStepActions(quote.status).map((action, index) => {
+                              const isLoading = action.action === "send_to_customer" && isSendingQuote;
+                              const isCancelling = action.action === "cancel_quote" && isCancellingQuote;
+                              return (
                               <Button
                                 key={index}
                                 onClick={() => handleNextStepAction(action.action)}
                                 size="default"
                                 variant={action.variant === "primary" ? "default" : "outline"}
-                                disabled={isLoading}
+                                disabled={isLoading || isCancelling}
                                 className={`ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-primary-foreground h-9 rounded-md px-3 ${action.variant === "primary"
                                   ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-blue-200"
                                   : action.variant === "accept"
                                     ? "bg-green-600 hover:bg-green-700 text-white border-green-600 shadow-md hover:shadow-green-200"
                                     : action.variant === "decline"
                                       ? "bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-md hover:shadow-red-200"
-                                      : action.variant === "cancel"
-                                        ? "bg-gray-600 hover:bg-gray-700 text-white border-gray-600 shadow-md hover:shadow-gray-200"
-                                        : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
+                                        : action.variant === "cancel"
+                                          ? "bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-md hover:shadow-red-200"
+                                      : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
                                   }`}
                               >
                                 {isLoading ? (
                                   <>
                                     <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0 animate-spin" />
                                     <span className="text-xs sm:text-sm leading-tight break-words">Sending...</span>
+                                  </>
+                                ) : isCancelling ? (
+                                  <>
+                                    <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0 animate-spin" />
+                                    <span className="text-xs sm:text-sm leading-tight break-words">Cancelling...</span>
                                   </>
                                 ) : (
                                   <>
@@ -4543,7 +4578,7 @@ Central Fleet Team`,
                             </Button>
                             <Button
                               variant="outline"
-                              className="w-full border-gray-300 text-gray-700 hover:bg-gray-50 bg-transparent"
+                              className="w-full border-red-300 text-red-700 hover:bg-red-50 bg-transparent"
                               onClick={handleCancelQuote}
                               disabled={isCancellingQuote}
                             >

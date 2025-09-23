@@ -31,6 +31,8 @@ import {
   FileText,
   AlertTriangle,
   RefreshCw,
+  X,
+  Loader,
 } from "lucide-react"
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
@@ -271,8 +273,8 @@ const getStatusColor = (status: string, isExpired?: boolean, isUrgent?: boolean)
       return "bg-green-100 text-green-800"
     case "quote_rejected":
       return "bg-red-100 text-red-800"
-    case "quote_cancelled":
-      return "bg-gray-100 text-gray-800"
+      case "quote_cancelled":
+        return "bg-red-100 text-red-800 border border-red-200"
     default:
       return "bg-gray-100 text-gray-800"
   }
@@ -503,8 +505,10 @@ export default function QuoteDetailsPage() {
   }
 
   const handleCancelQuote = async () => {
+    console.log('🔍 [Customer UI] Starting quote cancellation for quoteId:', quoteId)
     setIsCancellingQuote(true)
     try {
+      console.log('🔍 [Customer UI] Sending PATCH request to /api/quotes/' + quoteId)
       const response = await fetch(`/api/quotes/${quoteId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -513,17 +517,21 @@ export default function QuoteDetailsPage() {
         })
       })
 
+      console.log('🔍 [Customer UI] Response status:', response.status)
       const result = await response.json()
+      console.log('🔍 [Customer UI] Response data:', result)
       
       if (result.success && result.quote) {
+        console.log('🔍 [Customer UI] Success! Quote status:', result.quote.status)
         setQuote(result.quote)
         alert('Quote has been cancelled successfully!')
         router.push("/quotes")
       } else {
+        console.log('🔍 [Customer UI] Error in response:', result.error)
         throw new Error(result.error || 'Failed to cancel quote')
       }
     } catch (error) {
-      console.error('Failed to cancel quote:', error)
+      console.error('🔍 [Customer UI] Failed to cancel quote:', error)
       alert('Failed to cancel quote. Please try again.')
     } finally {
       setIsCancellingQuote(false)
@@ -932,19 +940,29 @@ export default function QuoteDetailsPage() {
                       date: quote.acceptedDate || quote.rejectedDate,
                       current: quote.status === "quote_accepted" || quote.status === "quote_rejected",
                     },
+                    {
+                      id: "quote_cancelled",
+                      label: "Quote Cancelled",
+                      completed: quote.status === "quote_cancelled",
+                      date: quote.updatedAt,
+                      current: quote.status === "quote_cancelled",
+                      cancelled: true,
+                    },
                   ].map((step, index, steps) => (
                     <div key={step.id} className="flex items-start">
                       <div className="flex flex-col items-center mr-4">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-                            step.completed
-                              ? step.current
-                                ? "bg-blue-600 border-blue-600 text-white"
-                                : "bg-green-600 border-green-600 text-white"
-                              : "bg-white border-gray-300 text-gray-400"
+                            step.cancelled
+                              ? "bg-red-600 border-red-600 text-white"
+                              : step.completed
+                                ? step.current
+                                  ? "bg-blue-600 border-blue-600 text-white"
+                                  : "bg-green-600 border-green-600 text-white"
+                                : "bg-white border-gray-300 text-gray-400"
                           }`}
                         >
-                          {step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                          {step.cancelled ? <X className="h-4 w-4" /> : step.completed ? <CheckCircle className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
                         </div>
                         {index < steps.length - 1 && (
                           <div
@@ -955,7 +973,11 @@ export default function QuoteDetailsPage() {
                       <div className="flex-1 min-w-0 pt-1">
                         <p
                           className={`text-sm font-medium ${
-                            step.completed ? (step.current ? "text-blue-600" : "text-gray-900") : "text-gray-400"
+                            step.cancelled
+                              ? "text-red-700"
+                              : step.completed
+                                ? (step.current ? "text-blue-600" : "text-gray-900")
+                                : "text-gray-400"
                           }`}
                         >
                           {step.label}
@@ -1252,19 +1274,19 @@ export default function QuoteDetailsPage() {
                     {isDecliningQuote ? "Declining..." : "Decline Quote"}
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     onClick={handleCancelQuote}
                     disabled={isCancellingQuote}
-                    className="w-full bg-transparent border-gray-300 text-gray-700 hover:bg-gray-50"
+                    className="w-full bg-red-600 hover:bg-red-700 text-white border-red-600 hover:border-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isCancellingQuote ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
+                        <Loader className="h-4 w-4 mr-2 animate-spin" />
                         Cancelling...
                       </>
                     ) : (
                       <>
-                        <RefreshCw className="h-4 w-4 mr-2" />
+                        <X className="h-4 w-4 mr-2" />
                         Cancel Quote
                       </>
                     )}

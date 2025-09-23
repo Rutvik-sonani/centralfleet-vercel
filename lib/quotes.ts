@@ -250,6 +250,7 @@ export async function getQuotesByOrganization(
 
 export async function getQuoteById(id: number): Promise<Quote | null> {
   try {
+    console.log('🔍 [getQuoteById] Fetching quote with id:', id)
     const quote = await prisma.quote.findUnique({
       where: { id },
       include: {
@@ -259,9 +260,21 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
       }
     })
     
+    console.log('🔍 [getQuoteById] Raw quote from DB:', { 
+      id: quote?.id, 
+      quoteId: quote?.quoteId, 
+      status: quote?.status,
+      internalNotes: quote?.internalNotes
+    })
+    
     if (!quote) return null
     
     const transformedQuote = transformQuote(quote)
+    console.log('🔍 [getQuoteById] Transformed quote:', { 
+      id: transformedQuote?.id, 
+      quoteId: transformedQuote?.quoteId, 
+      status: transformedQuote?.status 
+    })
     
     // Add customer information for backward compatibility
     transformedQuote.customer = {
@@ -349,42 +362,45 @@ export async function updateQuoteStatus(
   pricing?: { price_per_vehicle?: number; total_price?: number; valid_until?: string }
 ): Promise<Quote | null> {
   try {
-    // First, update the quote status in a simple transaction with retry
-    const result = await retryOperation(async () => {
-      return await prisma.$transaction(async (tx) => {
-      // Prepare update data
-      const updateData: Prisma.QuoteUpdateInput = {
-        status: status.toUpperCase() as any
+    console.log('🔍 [updateQuoteStatus] Starting with:', { id, status, pricing })
+    
+    // Prepare update data
+    const updateData: Prisma.QuoteUpdateInput = {
+      status: status.toUpperCase() as any
+    }
+    
+    // Add timestamp for status change
+    if (status === 'sent') {
+      updateData.sentAt = new Date()
+    } else if (status === 'accepted' || status === 'rejected' || status === 'cancelled') {
+      updateData.respondedAt = new Date()
+    }
+    
+    
+    // Add pricing if provided
+    if (pricing) {
+      if (pricing.price_per_vehicle !== undefined) {
+        updateData.pricePerVehicle = pricing.price_per_vehicle
       }
-      
-      // Add timestamp for status change
-      if (status === 'sent') {
-        updateData.sentAt = new Date()
-      } else if (status === 'accepted' || status === 'rejected') {
-        updateData.respondedAt = new Date()
+      if (pricing.total_price !== undefined) {
+        updateData.totalPrice = pricing.total_price
       }
-      
-      // Add pricing if provided
-      if (pricing) {
-        if (pricing.price_per_vehicle !== undefined) {
-          updateData.pricePerVehicle = pricing.price_per_vehicle
-        }
-        if (pricing.total_price !== undefined) {
-          updateData.totalPrice = pricing.total_price
-        }
-        if (pricing.valid_until !== undefined) {
-          updateData.validUntil = new Date(pricing.valid_until)
-        }
+      if (pricing.valid_until !== undefined) {
+        updateData.validUntil = new Date(pricing.valid_until)
       }
-      
-      // Update the quote
-      const updatedQuote = await tx.quote.update({
-        where: { id },
-        data: updateData
-      })
-      
-        return updatedQuote
-      })
+    }
+    
+    // Update the quote directly (no transaction to avoid timeout)
+    console.log('🔍 [updateQuoteStatus] Updating quote directly...')
+    const result = await prisma.quote.update({
+      where: { id },
+      data: updateData
+    })
+    
+    console.log('🔍 [updateQuoteStatus] Database update result:', { 
+      id: result.id, 
+      quoteId: result.quoteId, 
+      status: result.status 
     })
 
     // Handle order and invoice creation separately for accepted quotes
@@ -426,6 +442,14 @@ export async function updateQuoteStatus(
           `Your quote ${quote.quoteId} is ready for review`,
           true
         )
+      } else if (status === 'cancelled') {
+        await createQuoteNotification(
+          quote.userId,
+          quote.quoteId,
+          'Quote Cancelled',
+          `Your quote ${quote.quoteId} has been cancelled`,
+          false
+        )
       }
       
       console.log(`✅ Notification created for quote ${quote.quoteId} status: ${status}`)
@@ -433,7 +457,14 @@ export async function updateQuoteStatus(
       console.error('Error creating quote status notification:', notifError)
     }
     
-    return await getQuoteById(id)
+    console.log('🔍 [updateQuoteStatus] Fetching updated quote from DB...')
+    const finalQuote = await getQuoteById(id)
+    console.log('🔍 [updateQuoteStatus] Final quote result:', { 
+      id: finalQuote?.id, 
+      quoteId: finalQuote?.quoteId, 
+      status: finalQuote?.status 
+    })
+    return finalQuote
   } catch (error) {
     console.error('Error updating quote status:', error)
     return null
@@ -676,11 +707,15 @@ async function generateOrderId(): Promise<string> {
 
 // Helper function to transform Prisma quote to legacy format
 export function transformQuote(quote: any): Quote {
+  console.log('🔍 [transformQuote] Input quote status:', quote.status)
+  const transformedStatus = quote.status === 'CANCELLED' ? 'CANCELLED' : quote.status.toLowerCase()
+  console.log('🔍 [transformQuote] Transformed status:', transformedStatus)
+  
   return {
     ...quote,
     quote_id: quote.quoteId,
     user_id: quote.userId,
-    status: quote.status.toLowerCase(),
+    status: transformedStatus,
     pickup_address: quote.pickupAddress,
     pickup_city: quote.pickupCity,
     pickup_state: quote.pickupState,

@@ -8,6 +8,7 @@ export interface Step {
   current: boolean;
   date?: string;
   warning?: boolean;
+  cancelled?: boolean;
   metrics?: {
     contacted: number;
     responded: number;
@@ -34,6 +35,10 @@ export interface Quote {
  */
 export const getStepStyles = (step: Step): string => {
   const baseClasses = "w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2";
+  
+  if (step.cancelled) {
+    return cn(baseClasses, "bg-red-600 border-red-600 text-white shadow-lg hover:bg-red-700 focus:ring-red-500");
+  }
   
   if (step.warning) {
     return cn(baseClasses, "bg-orange-50 border-orange-300 text-orange-600 hover:bg-orange-100 focus:ring-orange-500");
@@ -66,6 +71,10 @@ export const getConnectorStyles = (currentStep: Step, nextStep: Step): string =>
  * Get the appropriate text styles for step labels
  */
 export const getStepTextStyles = (step: Step): string => {
+  if (step.cancelled) {
+    return "text-red-700 font-semibold";
+  }
+  
   if (step.warning) {
     return "text-orange-700 font-medium";
   }
