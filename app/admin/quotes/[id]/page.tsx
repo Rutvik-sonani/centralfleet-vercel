@@ -168,6 +168,7 @@ interface Quote {
   | "sent_to_customer"
   | "quote_accepted"
   | "quote_rejected"
+  | "quote_cancelled"
   statusLabel: string
   requestDate: string
   responseDate?: string
@@ -365,6 +366,7 @@ export default function AdminQuoteDetailsPage() {
   const [showSendQuoteConfirmation, setShowSendQuoteConfirmation] = useState(false)
   const [isSendingQuote, setIsSendingQuote] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
+  const [isCancellingQuote, setIsCancellingQuote] = useState(false)
   const [carrierCost, setCarrierCost] = useState<number>(0)
   const [editQuoteData, setEditQuoteData] = useState<EditQuoteData>({
     customerPrice: 0,
@@ -2362,6 +2364,59 @@ Central Fleet Team`,
     }
   }
 
+  // Cancel Quote Handler
+  const handleCancelQuote = async () => {
+    if (!quote) return
+
+    try {
+      setIsCancellingQuote(true)
+      const response = await fetch(`/api/admin/quotes/${quote.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status: 'cancelled',
+          admin_notes: 'Quote cancelled by admin'
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to cancel quote')
+      }
+
+      const result = await response.json()
+
+      // Update local state
+      if (result.quote) {
+        setQuote(result.quote)
+      } else {
+        setQuote({
+          ...quote,
+          status: "quote_cancelled",
+          statusLabel: "Quote Cancelled"
+        })
+      }
+
+      toast({
+        title: "Quote cancelled",
+        description: "The quote has been successfully cancelled.",
+      })
+
+      setRetryCount(prev => prev + 1);
+
+    } catch (error) {
+      console.error('Error cancelling quote:', error)
+      toast({
+        title: "Error",
+        description: "Failed to cancel quote. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsCancellingQuote(false)
+    }
+  }
+
   // Enhanced API integration with proper data transformation and error handling
   useEffect(() => {
     const fetchQuote = async () => {
@@ -2752,6 +2807,12 @@ Central Fleet Team`,
             variant: "decline" as const,
             icon: AlertCircle,
           },
+          {
+            label: "Cancel Quote",
+            action: "cancel_quote",
+            variant: "cancel" as const,
+            icon: X,
+          },
           // {
           //   label: "Follow Up",
           //   action: "follow_up",
@@ -2798,6 +2859,10 @@ Central Fleet Team`,
       case "decline_quote":
         // Open decline quote modal
         setShowDeclineQuoteModal(true)
+        break
+      case "cancel_quote":
+        // Cancel quote directly
+        handleCancelQuote()
         break
       case "follow_up":
         // Show alert for follow up functionality
@@ -2932,7 +2997,9 @@ Central Fleet Team`,
       'accepted': 'quote_accepted',
       'quote_accepted': 'quote_accepted',
       'rejected': 'quote_rejected',
-      'quote_rejected': 'quote_rejected'
+      'quote_rejected': 'quote_rejected',
+      'cancelled': 'quote_cancelled',
+      'quote_cancelled': 'quote_cancelled'
     };
     return statusMap[apiStatus?.toLowerCase()] || 'new_request';
   };
@@ -2952,7 +3019,9 @@ Central Fleet Team`,
       'accepted': 'Quote Accepted',
       'quote_accepted': 'Quote Accepted',
       'rejected': 'Quote Rejected',
-      'quote_rejected': 'Quote Rejected'
+      'quote_rejected': 'Quote Rejected',
+      'cancelled': 'Quote Cancelled',
+      'quote_cancelled': 'Quote Cancelled'
     };
     return labelMap[apiStatus?.toLowerCase()] || 'New Request';
   };
@@ -3025,6 +3094,8 @@ Central Fleet Team`,
         return "bg-green-100 text-green-800"
       case "quote_rejected":
         return "bg-red-100 text-red-800"
+      case "quote_cancelled":
+        return "bg-gray-100 text-gray-800"
       default:
         return "bg-gray-100 text-gray-800"
     }
@@ -3051,7 +3122,7 @@ Central Fleet Team`,
 
   // Helper function to check if quote should be readonly
   const isQuoteReadonly = (status: string) => {
-    return status === 'quote_accepted' || status === 'quote_rejected'
+    return status === 'quote_accepted' || status === 'quote_rejected' || status === 'quote_cancelled'
   }
 
   const getProgressSteps = (status: string) => {
@@ -3079,8 +3150,8 @@ Central Fleet Team`,
       {
         id: "ready_for_review",
         label: "Ready for Review",
-        completed: ["ready_for_review", "sent_to_customer", "quote_accepted", "quote_rejected"].includes(status),
-        date: ["ready_for_review", "sent_to_customer", "quote_accepted", "quote_rejected"].includes(status)
+        completed: ["ready_for_review", "sent_to_customer", "quote_accepted", "quote_rejected", "quote_cancelled"].includes(status),
+        date: ["ready_for_review", "sent_to_customer", "quote_accepted", "quote_rejected", "quote_cancelled"].includes(status)
           ? quote.responseDate
           : null,
         current: status === "ready_for_review",
@@ -3088,8 +3159,8 @@ Central Fleet Team`,
       {
         id: "sent_to_customer",
         label: "Sent to Customer",
-        completed: ["sent_to_customer", "quote_accepted", "quote_rejected"].includes(status),
-        date: ["sent_to_customer", "quote_accepted", "quote_rejected"].includes(status) ? quote.responseDate : null,
+        completed: ["sent_to_customer", "quote_accepted", "quote_rejected", "quote_cancelled"].includes(status),
+        date: ["sent_to_customer", "quote_accepted", "quote_rejected", "quote_cancelled"].includes(status) ? quote.responseDate : null,
         current: status === "sent_to_customer",
       },
     ]
@@ -3108,6 +3179,14 @@ Central Fleet Team`,
         label: "Quote Declined",
         completed: true,
         date: quote.rejectedDate,
+        current: true,
+      })
+    } else if (status === "quote_cancelled") {
+      steps.push({
+        id: "quote_cancelled",
+        label: "Quote Cancelled",
+        completed: true,
+        date: quote.updatedAt || quote.requestDate,
         current: true,
       })
     }
@@ -3558,7 +3637,9 @@ Central Fleet Team`,
                                     ? "bg-green-600 hover:bg-green-700 text-white border-green-600 shadow-md hover:shadow-green-200"
                                     : action.variant === "decline"
                                       ? "bg-red-600 hover:bg-red-700 text-white border-red-600 shadow-md hover:shadow-red-200"
-                                      : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
+                                      : action.variant === "cancel"
+                                        ? "bg-gray-600 hover:bg-gray-700 text-white border-gray-600 shadow-md hover:shadow-gray-200"
+                                        : "bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-blue-400 shadow-sm hover:shadow-md"
                                   }`}
                               >
                                 {isLoading ? (
@@ -4433,7 +4514,7 @@ Central Fleet Team`,
                         </div>
                       )}
 
-                      {quote.status === "sent_to_customer" && (
+                      {quote.status === "sent_to_customer" && !isQuoteReadonly(quote.status) && (
                         <div className="pt-4 border-t">
                           <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
                             <div className="flex items-center gap-2 mb-2">
@@ -4459,6 +4540,24 @@ Central Fleet Team`,
                             >
                               <AlertCircle className="h-4 w-4 mr-2" />
                               Decline (Admin Override)
+                            </Button>
+                            <Button
+                              variant="outline"
+                              className="w-full border-gray-300 text-gray-700 hover:bg-gray-50 bg-transparent"
+                              onClick={handleCancelQuote}
+                              disabled={isCancellingQuote}
+                            >
+                              {isCancellingQuote ? (
+                                <>
+                                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                                  Cancelling...
+                                </>
+                              ) : (
+                                <>
+                                  <X className="h-4 w-4 mr-2" />
+                                  Cancel Quote
+                                </>
+                              )}
                             </Button>
                           </div>
                         </div>

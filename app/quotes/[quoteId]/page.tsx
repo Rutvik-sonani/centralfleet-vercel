@@ -80,7 +80,7 @@ interface Quote {
     totalPrice: number
     validUntil: string
   }
-  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_expired"
+  status: "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_cancelled" | "quote_expired"
   statusLabel: string
   requestDate: string
   responseDate?: string
@@ -271,6 +271,8 @@ const getStatusColor = (status: string, isExpired?: boolean, isUrgent?: boolean)
       return "bg-green-100 text-green-800"
     case "quote_rejected":
       return "bg-red-100 text-red-800"
+    case "quote_cancelled":
+      return "bg-gray-100 text-gray-800"
     default:
       return "bg-gray-100 text-gray-800"
   }
@@ -307,6 +309,7 @@ export default function QuoteDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
+  const [isCancellingQuote, setIsCancellingQuote] = useState(false)
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
   const [showPDFPreview, setShowPDFPreview] = useState(false)
   const [pdfProgress, setPdfProgress] = useState(0)
@@ -496,6 +499,34 @@ export default function QuoteDetailsPage() {
       alert("Failed to decline quote. Please try again.")
     } finally {
       setIsDecliningQuote(false)
+    }
+  }
+
+  const handleCancelQuote = async () => {
+    setIsCancellingQuote(true)
+    try {
+      const response = await fetch(`/api/quotes/${quoteId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'cancelled'
+        })
+      })
+
+      const result = await response.json()
+      
+      if (result.success && result.quote) {
+        setQuote(result.quote)
+        alert('Quote has been cancelled successfully!')
+        router.push("/quotes")
+      } else {
+        throw new Error(result.error || 'Failed to cancel quote')
+      }
+    } catch (error) {
+      console.error('Failed to cancel quote:', error)
+      alert('Failed to cancel quote. Please try again.')
+    } finally {
+      setIsCancellingQuote(false)
     }
   }
 
@@ -1189,7 +1220,7 @@ export default function QuoteDetailsPage() {
             </Card>
 
             {/* Action Buttons */}
-            {quote.status === "quote_sent" && (
+            {["quote_sent", "quote_requested"].includes(quote.status) && (
               <Card>
                 <CardHeader>
                   <CardTitle>Quote Actions</CardTitle>
@@ -1219,6 +1250,24 @@ export default function QuoteDetailsPage() {
                     className="w-full bg-transparent"
                   >
                     {isDecliningQuote ? "Declining..." : "Decline Quote"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleCancelQuote}
+                    disabled={isCancellingQuote}
+                    className="w-full bg-transparent border-gray-300 text-gray-700 hover:bg-gray-50"
+                  >
+                    {isCancellingQuote ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600 mr-2"></div>
+                        Cancelling...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        Cancel Quote
+                      </>
+                    )}
                   </Button>
                 </CardContent>
               </Card>

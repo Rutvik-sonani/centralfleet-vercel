@@ -366,7 +366,7 @@ export async function updateQuotePricing(
 
 export async function updateQuoteStatus(
   quoteId: number,
-  status: 'requested' | 'sent' | 'accepted' | 'rejected',
+  status: 'requested' | 'sent' | 'accepted' | 'rejected' | 'cancelled',
   adminNotes?: string
 ): Promise<Quote | null> {
   try {
@@ -973,6 +973,7 @@ function getStatusLabel(status: string): string {
     'SENT': 'Awaiting Response',
     'ACCEPTED': 'Accepted',
     'REJECTED': 'Declined',
+    'CANCELLED': 'Cancelled',
     'EXPIRED': 'Expired'
   }
   return statusLabels[status.toUpperCase()] || status

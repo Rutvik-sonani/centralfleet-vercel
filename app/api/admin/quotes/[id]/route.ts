@@ -184,7 +184,7 @@ export async function PATCH(
     if (!action && status) {
       console.log('Admin route: Processing quote acceptance:', { id, numericId, status })
       
-      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'quote_accepted', 'quote_rejected']
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'cancelled', 'quote_accepted', 'quote_rejected']
       if (!validStatuses.includes(status)) {
         return NextResponse.json(
           { error: 'Invalid status' },
@@ -251,7 +251,7 @@ export async function PATCH(
         )
       }
       
-      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'quote_accepted', 'quote_rejected']
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'cancelled', 'quote_accepted', 'quote_rejected']
       if (!validStatuses.includes(status)) {
         return NextResponse.json(
           { error: 'Invalid status' },
@@ -271,7 +271,7 @@ export async function PATCH(
       
       // If status is also provided, update both pricing and status
       if (status) {
-        const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'sourcing_rates', 'ready_for_review', 'carrier_assigned']
+        const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'cancelled', 'sourcing_rates', 'ready_for_review', 'carrier_assigned']
         if (!validStatuses.includes(status)) {
           return NextResponse.json(
             { error: 'Invalid status' },
@@ -479,7 +479,7 @@ export async function PATCH(
         }
       }
       
-      const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+      const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'cancelled']
       if (!validStatuses.includes(quote.status)) {
         return NextResponse.json(
           { error: 'Invalid status' },

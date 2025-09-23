@@ -771,6 +771,7 @@ enum QuoteStatus {
   SENT             @map("sent")
   ACCEPTED         @map("accepted")
   REJECTED         @map("rejected")
+  CANCELLED        @map("cancelled")
   SOURCING_RATES   @map("sourcing_rates")
   READY_FOR_REVIEW @map("ready_for_review")
   CARRIER_ASSIGNED @map("carrier_assigned")

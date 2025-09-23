@@ -175,12 +175,13 @@ export function transformQuoteForUI(backendQuote: Quote) {
   }
 }
 
-function mapBackendStatusToUI(status: string): "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" {
-  const mapping: Record<string, "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected"> = {
+function mapBackendStatusToUI(status: string): "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_cancelled" {
+  const mapping: Record<string, "quote_requested" | "quote_sent" | "quote_accepted" | "quote_rejected" | "quote_cancelled"> = {
     'requested': 'quote_requested',
     'sent': 'quote_sent', 
     'accepted': 'quote_accepted',
-    'rejected': 'quote_rejected'
+    'rejected': 'quote_rejected',
+    'cancelled': 'quote_cancelled'
   }
   return mapping[status] || 'quote_requested'
 }
@@ -190,7 +191,8 @@ function getStatusLabel(status: string) {
     'requested': 'Requested',
     'sent': 'Sent',
     'accepted': 'Accepted', 
-    'rejected': 'Rejected'
+    'rejected': 'Rejected',
+    'cancelled': 'Cancelled'
   }
   return labels[status] || status
 }

@@ -84,7 +84,7 @@ export async function PATCH(
       )
     }
     
-    const validStatuses = ['requested', 'sent', 'accepted', 'rejected']
+    const validStatuses = ['requested', 'sent', 'accepted', 'rejected', 'cancelled']
     if (!validStatuses.includes(status)) {
       return NextResponse.json(
         { error: 'Invalid status' },

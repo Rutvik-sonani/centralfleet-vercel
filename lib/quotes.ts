@@ -345,7 +345,7 @@ async function retryOperation<T>(
 
 export async function updateQuoteStatus(
   id: number, 
-  status: 'requested' | 'sent' | 'accepted' | 'rejected',
+  status: 'requested' | 'sent' | 'accepted' | 'rejected' | 'cancelled',
   pricing?: { price_per_vehicle?: number; total_price?: number; valid_until?: string }
 ): Promise<Quote | null> {
   try {
