@@ -81,9 +81,21 @@ export default function GoogleMapsAutocomplete({
 
           // Create the traditional Google Places Autocomplete
           const autocomplete = new google.maps.places.Autocomplete(input, {
-            types: ['address'],
+            types: ['establishment'],
             componentRestrictions: { country: ['ca', 'us'] },
-            fields: ['address_components', 'formatted_address', 'geometry', 'place_id']
+            // fields: ['address_components', 'formatted_address', 'geometry', 'place_id']
+            fields: [
+              'place_id',
+              'name',
+              'types',
+              'formatted_address',     // ✅ full address
+              'address_components',    // ✅ structured address
+              'geometry',
+              'rating',
+              'opening_hours',
+              'website',
+              'formatted_phone_number'
+            ]
           })
 
           // Ensure the dropdown container is properly configured for modal usage
