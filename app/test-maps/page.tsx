@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 
 export default function TestMapsPage() {

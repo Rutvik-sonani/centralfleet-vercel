@@ -37,8 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createQuote } from "@/lib/api/quotes"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
-import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
-import GoogleMapsAutocompleteWithSaved from "@/components/ui/google-maps-autocomplete-with-saved"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 
 // Types
 interface Vehicle {
@@ -1348,20 +1347,12 @@ export default function QuoteRequestPage() {
                         </div>
                         
                         <div>
-                          <GoogleMapsAutocompleteWithSaved
+                          <GoogleMapsAutocomplete
                             id="pickupAddress"
                             label="Address"
                             placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
                             value={standardFormData.pickupAddress}
                             onChange={(value) => updateStandardFormData("pickupAddress", value)}
-                            onContactInfoChange={(contactInfo) => {
-                              if (contactInfo.contactPerson) {
-                                updateStandardFormData("pickupContactName", contactInfo.contactPerson)
-                              }
-                              if (contactInfo.contactPhone) {
-                                updateStandardFormData("pickupContactPhone", contactInfo.contactPhone)
-                              }
-                            }}
                             error={errors.pickupAddress}
                             required={true}
                           />
@@ -1450,20 +1441,12 @@ export default function QuoteRequestPage() {
                         </div>
                         
                         <div>
-                          <GoogleMapsAutocompleteWithSaved
+                          <GoogleMapsAutocomplete
                             id="deliveryAddress"
                             label="Address"
                             placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
                             value={standardFormData.deliveryAddress}
                             onChange={(value) => updateStandardFormData("deliveryAddress", value)}
-                            onContactInfoChange={(contactInfo) => {
-                              if (contactInfo.contactPerson) {
-                                updateStandardFormData("deliveryContactName", contactInfo.contactPerson)
-                              }
-                              if (contactInfo.contactPhone) {
-                                updateStandardFormData("deliveryContactPhone", contactInfo.contactPhone)
-                              }
-                            }}
                             error={errors.deliveryAddress}
                             required={true}
                           />
