@@ -15,7 +15,6 @@ model User {
   lastName                String                   @map("last_name") @db.VarChar(100)
   company                 String                   @db.VarChar(255)
   role                    Role                     @default(CUSTOMER)
-  isEmailVerified         Boolean                  @default(false) @map("is_email_verified")
   createdAt               DateTime                 @default(now()) @map("created_at")
   updatedAt               DateTime                 @updatedAt @map("updated_at")
   accountManager          String?                  @map("account_manager") @db.VarChar(255)
@@ -43,23 +42,24 @@ model User {
   totalOrders             Int                      @default(0) @map("total_orders")
   totalSpent              Decimal                  @default(0) @map("total_spent") @db.Decimal(12, 2)
   billingAddress          Json?                    @map("billing_address")
+  isEmailVerified         Boolean                  @default(false) @map("is_email_verified")
   notificationPreferences Json?                    @map("notification_preferences")
+  organizationName        String?                  @map("organization_name") @db.VarChar(255)
+  organizationRole        OrganizationRole         @default(OWNER) @map("organization_role")
+  parentUserId            Int?                     @map("parent_user_id")
   zohoBillingAddressId    String?                  @map("zoho_billing_address_id") @db.VarChar(50)
   zohoContactId           String?                  @map("zoho_contact_id") @db.VarChar(50)
-  // Organization support: main account users have parentUserId = null, organization users point to main account
-  parentUserId            Int?                     @map("parent_user_id")
-  // Enhanced organization fields
-  organizationRole        OrganizationRole         @default(OWNER) @map("organization_role")
-  organizationName        String?                  @map("organization_name") @db.VarChar(255)
   addresses               Address[]
   actionedCarrierRequests CarrierQuoteRequest[]    @relation("RequestLastActionBy")
   sentCarrierRequests     CarrierQuoteRequest[]    @relation("RequestSentBy")
   assignedCarrierQuotes   CarrierQuote[]           @relation("QuoteAssignedBy")
   reviewedCarrierQuotes   CarrierQuote[]           @relation("QuoteReviewedBy")
   sentFollowUps           CarrierRequestFollowUp[]
+  contactMessageReplies   ContactMessage[]
   customerActivities      CustomerActivity[]
   customerContacts        CustomerContact[]
   customerStats           CustomerStats[]
+  emailVerificationTokens EmailVerificationToken[]
   invoices                Invoice[]
   notifications           Notification[]
   order_attachments       order_attachments[]
@@ -69,9 +69,6 @@ model User {
   attachments             QuoteAttachment[]
   quote_documents         quote_documents[]
   quotes                  Quote[]
-  emailVerificationTokens EmailVerificationToken[]
-  contactMessageReplies   ContactMessage[]
-  // Organization relationships
   parentUser              User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
   organizationUsers       User[]                   @relation("OrganizationUsers")
 
@@ -84,17 +81,17 @@ model Quote {
   userId                 Int                   @map("user_id")
   status                 QuoteStatus           @default(REQUESTED)
   pickupAddress          String                @map("pickup_address")
-  pickupCity             String?                @map("pickup_city") @db.VarChar(100)
-  pickupState            String?                @map("pickup_state") @db.VarChar(50)
-  pickupZip              String?                @map("pickup_zip") @db.VarChar(20)
+  pickupCity             String?               @map("pickup_city") @db.VarChar(100)
+  pickupState            String?               @map("pickup_state") @db.VarChar(50)
+  pickupZip              String?               @map("pickup_zip") @db.VarChar(20)
   pickupDate             DateTime?             @map("pickup_date") @db.Date
   pickupContactName      String?               @map("pickup_contact_name") @db.VarChar(100)
   pickupContactPhone     String?               @map("pickup_contact_phone") @db.VarChar(20)
   pickupContactEmail     String?               @map("pickup_contact_email") @db.VarChar(255)
   deliveryAddress        String                @map("delivery_address")
-  deliveryCity           String?                @map("delivery_city") @db.VarChar(100)
-  deliveryState          String?                @map("delivery_state") @db.VarChar(50)
-  deliveryZip            String?                @map("delivery_zip") @db.VarChar(20)
+  deliveryCity           String?               @map("delivery_city") @db.VarChar(100)
+  deliveryState          String?               @map("delivery_state") @db.VarChar(50)
+  deliveryZip            String?               @map("delivery_zip") @db.VarChar(20)
   deliveryDate           DateTime?             @map("delivery_date") @db.Date
   deliveryContactName    String?               @map("delivery_contact_name") @db.VarChar(100)
   deliveryContactPhone   String?               @map("delivery_contact_phone") @db.VarChar(20)
@@ -232,10 +229,6 @@ model Invoice {
   updatedAt         DateTime          @updatedAt @map("updated_at")
   gstAmount         Decimal?          @map("gst_amount") @db.Decimal(10, 2)
   gstRate           Decimal?          @map("gst_rate") @db.Decimal(5, 2)
-  qstAmount         Decimal?          @map("qst_amount") @db.Decimal(10, 2)
-  qstRate           Decimal?          @map("qst_rate") @db.Decimal(5, 2)
-  hstAmount         Decimal?          @map("hst_amount") @db.Decimal(10, 2)
-  hstRate           Decimal?          @map("hst_rate") @db.Decimal(5, 2)
   pstAmount         Decimal?          @map("pst_amount") @db.Decimal(10, 2)
   pstRate           Decimal?          @map("pst_rate") @db.Decimal(5, 2)
   fromCity          String?           @map("from_city") @db.VarChar(100)
@@ -248,6 +241,10 @@ model Invoice {
   fromStreetAddress String?           @map("from_street_address") @db.VarChar(255)
   fromTaxId         String?           @map("from_tax_id") @db.VarChar(100)
   zohoInvoiceId     String?           @map("zoho_invoice_id") @db.VarChar(50)
+  qstAmount         Decimal?          @map("qst_amount") @db.Decimal(10, 2)
+  qstRate           Decimal?          @map("qst_rate") @db.Decimal(5, 2)
+  hstAmount         Decimal?          @map("hst_amount") @db.Decimal(10, 2)
+  hstRate           Decimal?          @map("hst_rate") @db.Decimal(5, 2)
   lineItems         InvoiceLineItem[]
   order             Order             @relation(fields: [orderId], references: [id])
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -312,9 +309,9 @@ model Carrier {
   contactPhone      String                @map("contact_phone") @db.VarChar(50)
   contactMobile     String?               @map("contact_mobile") @db.VarChar(50)
   streetAddress     String                @map("street_address") @db.VarChar(500)
-  city              String?                @db.VarChar(100)
-  province          String?                @db.VarChar(100)
-  postalCode        String?                @map("postal_code") @db.VarChar(20)
+  city              String?               @db.VarChar(100)
+  province          String?               @db.VarChar(100)
+  postalCode        String?               @map("postal_code") @db.VarChar(20)
   country           String                @default("Canada") @db.VarChar(100)
   equipmentTypes    String[]              @map("equipment_types")
   coverageAreas     String[]              @map("coverage_areas")
@@ -342,10 +339,10 @@ model Carrier {
   verified          Boolean               @default(false)
   joinedDate        DateTime              @map("joined_date") @db.Date
   lastLoadDate      DateTime?             @map("last_load_date") @db.Date
-  carrierExternalId String?               @map("carrier_external_id") @db.VarChar(20)
   notes             String?
   createdAt         DateTime              @default(now()) @map("created_at")
   updatedAt         DateTime              @updatedAt @map("updated_at")
+  carrierExternalId String?               @map("carrier_external_id") @db.VarChar(20)
   contacts          CarrierContact[]
   documents         CarrierDocument[]
   carrierRequests   CarrierQuoteRequest[]
@@ -755,15 +752,54 @@ model EmailVerificationToken {
   @@map("email_verification_tokens")
 }
 
+model TaxRate {
+  id        Int      @id @default(autoincrement())
+  stateCode String   @map("state_code") @db.VarChar(10)
+  country   String   @db.VarChar(10)
+  gstRate   Decimal  @map("gst_rate") @db.Decimal(5, 2)
+  qstRate   Decimal  @map("qst_rate") @db.Decimal(5, 2)
+  zohoTaxId String?  @map("zoho_tax_id") @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  hstRate   Decimal? @map("hst_rate") @db.Decimal(5, 2)
+  pstRate   Decimal? @map("pst_rate") @db.Decimal(5, 2)
+
+  @@unique([stateCode, country], name: "unique_state_country")
+  @@index([stateCode])
+  @@index([country])
+  @@map("tax_rates")
+}
+
+model ContactMessage {
+  id          Int                  @id @default(autoincrement())
+  name        String               @db.VarChar(255)
+  email       String               @db.VarChar(255)
+  phone       String?              @db.VarChar(50)
+  subject     String               @db.VarChar(255)
+  message     String
+  status      ContactMessageStatus @default(NEW)
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+  adminNotes  String?              @map("admin_notes")
+  repliedAt   DateTime?            @map("replied_at")
+  repliedBy   Int?                 @map("replied_by")
+  repliedUser User?                @relation(fields: [repliedBy], references: [id])
+
+  @@index([createdAt])
+  @@index([status])
+  @@index([email])
+  @@map("contact_messages")
+}
+
 enum Role {
   CUSTOMER @map("customer")
   ADMIN    @map("admin")
 }
 
 enum OrganizationRole {
-  OWNER    @map("owner")
-  ADMIN    @map("admin")
-  MEMBER   @map("member")
+  OWNER  @map("owner")
+  ADMIN  @map("admin")
+  MEMBER @map("member")
 }
 
 enum QuoteStatus {
@@ -771,7 +807,6 @@ enum QuoteStatus {
   SENT             @map("sent")
   ACCEPTED         @map("accepted")
   REJECTED         @map("rejected")
-  CANCELLED        @map("cancelled")
   SOURCING_RATES   @map("sourcing_rates")
   READY_FOR_REVIEW @map("ready_for_review")
   CARRIER_ASSIGNED @map("carrier_assigned")
@@ -954,51 +989,10 @@ enum ActivityType {
   COMMUNICATION @map("communication")
 }
 
-model TaxRate {
-  id        Int      @id @default(autoincrement())
-  stateCode String   @map("state_code") @db.VarChar(10)
-  country   String   @db.VarChar(10)
-  gstRate   Decimal  @map("gst_rate") @db.Decimal(5, 2)
-  qstRate   Decimal  @map("qst_rate") @db.Decimal(5, 2)
-  hstRate   Decimal? @map("hst_rate") @db.Decimal(5, 2)
-  pstRate   Decimal? @map("pst_rate") @db.Decimal(5, 2)
-  zohoTaxId String?  @map("zoho_tax_id") @db.VarChar(50)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  @@unique([stateCode, country], name: "unique_state_country")
-  @@index([stateCode])
-  @@index([country])
-  @@map("tax_rates")
-}
-
 enum EmailLogStatus {
   PENDING @map("pending")
   SENT    @map("sent")
   FAILED  @map("failed")
-}
-
-model ContactMessage {
-  id        Int                  @id @default(autoincrement())
-  name      String               @db.VarChar(255)
-  email     String               @db.VarChar(255)
-  phone     String?              @db.VarChar(50)
-  subject   String               @db.VarChar(255)
-  message   String               @db.Text
-  status    ContactMessageStatus @default(NEW)
-  createdAt DateTime             @default(now()) @map("created_at")
-  updatedAt DateTime             @updatedAt @map("updated_at")
-  
-  // Admin fields for managing contact messages
-  adminNotes  String?   @map("admin_notes") @db.Text
-  repliedAt   DateTime? @map("replied_at")
-  repliedBy   Int?      @map("replied_by")
-  repliedUser User?     @relation(fields: [repliedBy], references: [id])
-
-  @@index([createdAt])
-  @@index([status])
-  @@index([email])
-  @@map("contact_messages")
 }
 
 enum ContactMessageStatus {
