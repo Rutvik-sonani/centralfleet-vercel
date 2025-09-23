@@ -3,6 +3,21 @@
 import { useEffect, useRef, useState } from "react"
 import { Loader } from "@googlemaps/js-api-loader"
 import { Label } from "@/components/ui/label"
+import { MapPin } from "lucide-react"
+
+// Popular destinations data
+const POPULAR_DESTINATIONS = [
+  { name: "Toronto", fullAddress: "Toronto, ON, Canada", country: "CA" },
+  { name: "Calgary", fullAddress: "Calgary, AB, Canada", country: "CA" },
+  { name: "Vancouver", fullAddress: "Vancouver, BC, Canada", country: "CA" },
+  { name: "Miami", fullAddress: "Miami, FL, USA", country: "US" },
+  { name: "New York", fullAddress: "New York, NY, USA", country: "US" },
+  { name: "Los Angeles", fullAddress: "Los Angeles, CA, USA", country: "US" },
+  { name: "Chicago", fullAddress: "Chicago, IL, USA", country: "US" },
+  { name: "Montreal", fullAddress: "Montreal, QC, Canada", country: "CA" },
+  { name: "Houston", fullAddress: "Houston, TX, USA", country: "US" },
+  { name: "Phoenix", fullAddress: "Phoenix, AZ, USA", country: "US" }
+]
 
 interface GoogleMapsAutocompleteProps {
   id: string
@@ -32,6 +47,9 @@ export default function GoogleMapsAutocomplete({
   const observerRef = useRef<MutationObserver | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [showPopularDestinations, setShowPopularDestinations] = useState(false)
+  
+  
   const isInitializedRef = useRef(false)
 
   useEffect(() => {
@@ -192,6 +210,56 @@ export default function GoogleMapsAutocomplete({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value
     onChange(newValue)
+    // Show popular destinations when input is cleared, hide when typing
+    if (newValue.length === 0) {
+      // Small delay to ensure smooth transition
+      setTimeout(() => {
+        setShowPopularDestinations(true)
+      }, 50)
+    } else {
+      setShowPopularDestinations(false)
+    }
+  }
+
+  // Handle input focus
+  const handleInputFocus = () => {
+    if (inputRef.current && inputRef.current.value.length === 0) {
+      setShowPopularDestinations(true)
+    }
+  }
+
+  // Handle input blur
+  const handleInputBlur = () => {
+    // Delay hiding to allow clicks on popular destinations
+    setTimeout(() => {
+      setShowPopularDestinations(false)
+    }, 200)
+  }
+
+  // Hide popular destinations when Google autocomplete is active
+  // Temporarily disabled to test popular destinations
+  // useEffect(() => {
+  //   const checkForGoogleSuggestions = () => {
+  //     const pacContainers = document.querySelectorAll('.pac-container')
+  //     if (pacContainers.length > 0) {
+  //       setShowPopularDestinations(false)
+  //     }
+  //   }
+
+  //   // Only start checking after Google Maps is loaded
+  //   if (isLoaded) {
+  //     const interval = setInterval(checkForGoogleSuggestions, 100)
+  //     return () => clearInterval(interval)
+  //   }
+  // }, [isLoaded])
+
+  // Handle popular destination selection
+  const handlePopularDestinationClick = (destination: typeof POPULAR_DESTINATIONS[0]) => {
+    onChange(destination.fullAddress)
+    setShowPopularDestinations(false)
+    if (inputRef.current) {
+      inputRef.current.value = destination.fullAddress
+    }
   }
 
   // Update input value when prop changes
@@ -223,11 +291,47 @@ export default function GoogleMapsAutocomplete({
           placeholder={placeholder}
           value={value}
           onChange={handleInputChange}
+          onFocus={handleInputFocus}
+          onBlur={handleInputBlur}
           disabled={disabled || isLoading}
           className={`mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm ${
             error ? 'border-red-300 focus:ring-red-500 focus:border-red-500' : ''
           } ${isLoading ? 'hidden' : ''}`}
         />
+        
+        {/* Popular Destinations Dropdown */}
+        {showPopularDestinations && (
+          <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg" style={{zIndex: 9999}}>
+            <div className="max-h-60 overflow-y-auto">
+              {POPULAR_DESTINATIONS.map((destination, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => handlePopularDestinationClick(destination)}
+                  className="w-full px-3 py-2 text-left hover:bg-gray-100 focus:bg-gray-100 focus:outline-none border-b border-gray-200 last:border-b-0"
+                  style={{
+                    fontSize: '14px',
+                    lineHeight: '1.4',
+                    padding: '8px 12px',
+                    borderBottom: index < POPULAR_DESTINATIONS.length - 1 ? '1px solid #e5e7eb' : 'none'
+                  }}
+                >
+                  <div className="flex items-center space-x-2">
+                    <MapPin className="h-4 w-4 text-gray-500 flex-shrink-0" />
+                    <div>
+                      <div className="text-sm font-medium text-gray-900" style={{fontWeight: '500'}}>
+                        {destination.name}
+                      </div>
+                      <div className="text-xs text-gray-600" style={{fontSize: '12px', color: '#6b7280'}}>
+                        {destination.fullAddress}
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
       {!isLoaded && !isLoading && (
