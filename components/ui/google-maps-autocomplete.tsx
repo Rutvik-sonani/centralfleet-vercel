@@ -80,9 +80,19 @@ export default function GoogleMapsAutocomplete({
               )
 
               if (isValidCountry) {
-                // Use the formatted address as the display value
-                // The name field is already included in Google's suggestions
-                const displayValue = place.formatted_address
+                // Create a smart display value that avoids duplicate names
+                let displayValue = place.formatted_address
+                
+                // Check if the business name is already included in the formatted address
+                if (place.name && place.name !== place.formatted_address) {
+                  // Check if the name is already part of the formatted address
+                  const nameInAddress = place.formatted_address.includes(place.name)
+                  
+                  if (!nameInAddress) {
+                    // Only add the name if it's not already in the address
+                    displayValue = `${place.name}, ${place.formatted_address}`
+                  }
+                }
                 
                 // Update the input field
                 if (inputRef.current) {
