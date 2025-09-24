@@ -53,9 +53,18 @@ export default function GoogleMapsAutocomplete({
                 "address_components",
                 "formatted_address",
                 "geometry",
-                "place_id"
+                "place_id",
+                "name",                    // ✅ business/company name
+                "types",
+                "business_status",        // ✅ business status
+                "rating",                 // ✅ business rating
+                "user_ratings_total",     // ✅ number of reviews
+                "price_level",            // ✅ price level
+                "website",                // ✅ website URL
+                "formatted_phone_number", // ✅ phone number
+                "vicinity"               // ✅ area/neighborhood
               ],
-              types: ["address"]
+              types: ["establishment", "geocode"] // Include both businesses and addresses
             }
           )
 
@@ -71,9 +80,17 @@ export default function GoogleMapsAutocomplete({
               )
 
               if (isValidCountry) {
-                onChange(place.formatted_address, place)
+                // Use the formatted address as the display value
+                // The name field is already included in Google's suggestions
+                const displayValue = place.formatted_address
+                
+                // Update the input field
+                if (inputRef.current) {
+                  inputRef.current.value = displayValue
+                }
+                onChange(displayValue, place)
               } else {
-                // Clear the input if not in allowed countries
+                // Clear the input if not in Canada
                 onChange("", undefined)
                 if (inputRef.current) {
                   inputRef.current.value = ""

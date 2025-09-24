@@ -5,18 +5,23 @@ import { Loader } from "@googlemaps/js-api-loader"
 import { Label } from "@/components/ui/label"
 import { MapPin } from "lucide-react"
 
-// Popular destinations data
+// Popular destinations data - Canada only
 const POPULAR_DESTINATIONS = [
   { name: "Toronto", fullAddress: "Toronto, ON, Canada", country: "CA" },
-  { name: "Calgary", fullAddress: "Calgary, AB, Canada", country: "CA" },
   { name: "Vancouver", fullAddress: "Vancouver, BC, Canada", country: "CA" },
-  { name: "Miami", fullAddress: "Miami, FL, USA", country: "US" },
-  { name: "New York", fullAddress: "New York, NY, USA", country: "US" },
-  { name: "Los Angeles", fullAddress: "Los Angeles, CA, USA", country: "US" },
-  { name: "Chicago", fullAddress: "Chicago, IL, USA", country: "US" },
   { name: "Montreal", fullAddress: "Montreal, QC, Canada", country: "CA" },
-  { name: "Houston", fullAddress: "Houston, TX, USA", country: "US" },
-  { name: "Phoenix", fullAddress: "Phoenix, AZ, USA", country: "US" }
+  { name: "Calgary", fullAddress: "Calgary, AB, Canada", country: "CA" },
+  { name: "Ottawa", fullAddress: "Ottawa, ON, Canada", country: "CA" },
+  { name: "Edmonton", fullAddress: "Edmonton, AB, Canada", country: "CA" },
+  { name: "Winnipeg", fullAddress: "Winnipeg, MB, Canada", country: "CA" },
+  { name: "Quebec City", fullAddress: "Quebec City, QC, Canada", country: "CA" },
+  { name: "Hamilton", fullAddress: "Hamilton, ON, Canada", country: "CA" },
+  { name: "Kitchener", fullAddress: "Kitchener, ON, Canada", country: "CA" },
+  { name: "London", fullAddress: "London, ON, Canada", country: "CA" },
+  { name: "Victoria", fullAddress: "Victoria, BC, Canada", country: "CA" },
+  { name: "Halifax", fullAddress: "Halifax, NS, Canada", country: "CA" },
+  { name: "Saskatoon", fullAddress: "Saskatoon, SK, Canada", country: "CA" },
+  { name: "Regina", fullAddress: "Regina, SK, Canada", country: "CA" }
 ]
 
 interface GoogleMapsAutocompleteProps {
@@ -99,20 +104,23 @@ export default function GoogleMapsAutocomplete({
 
           // Create the traditional Google Places Autocomplete
           const autocomplete = new google.maps.places.Autocomplete(input, {
-            types: ['establishment'],
-            componentRestrictions: { country: ['ca', 'us'] },
-            // fields: ['address_components', 'formatted_address', 'geometry', 'place_id']
+            types: ['establishment', 'geocode'], // Include both businesses and addresses
+            componentRestrictions: { country: ['ca','us'] }, // Canada only
             fields: [
               'place_id',
-              'name',
+              'name',                    // ✅ business/company name
               'types',
-              'formatted_address',     // ✅ full address
-              'address_components',    // ✅ structured address
+              'formatted_address',       // ✅ full address
+              'address_components',      // ✅ structured address
               'geometry',
               'rating',
               'opening_hours',
               'website',
-              'formatted_phone_number'
+              'formatted_phone_number',
+              'business_status',        // ✅ business status
+              'user_ratings_total',      // ✅ number of reviews
+              'price_level',             // ✅ price level
+              'vicinity'                // ✅ area/neighborhood
             ]
           })
 
@@ -167,7 +175,13 @@ export default function GoogleMapsAutocomplete({
               )
 
               if (isValidCountry) {
-                onChange(place.formatted_address, place)
+                // Use the formatted address as the display value
+                // The name field is already included in Google's suggestions
+                const displayValue = place.formatted_address
+                
+                // Update the input field
+                input.value = displayValue
+                onChange(displayValue, place)
               } else {
                 // Clear the input if not in allowed countries
                 onChange("", undefined)
@@ -233,7 +247,7 @@ export default function GoogleMapsAutocomplete({
     // Delay hiding to allow clicks on popular destinations
     setTimeout(() => {
       setShowPopularDestinations(false)
-    }, 200)
+    }, 300)
   }
 
   // Hide popular destinations when Google autocomplete is active
@@ -255,11 +269,19 @@ export default function GoogleMapsAutocomplete({
 
   // Handle popular destination selection
   const handlePopularDestinationClick = (destination: typeof POPULAR_DESTINATIONS[0]) => {
-    onChange(destination.fullAddress)
+    // Prevent the blur event from interfering
     setShowPopularDestinations(false)
+    
+    // Update the input field first
     if (inputRef.current) {
       inputRef.current.value = destination.fullAddress
+      // Trigger input event to ensure the field is properly updated
+      inputRef.current.dispatchEvent(new Event('input', { bubbles: true }))
+      // Also trigger change event
+      inputRef.current.dispatchEvent(new Event('change', { bubbles: true }))
     }
+    // Then call onChange to update the parent component
+    onChange(destination.fullAddress)
   }
 
   // Update input value when prop changes
