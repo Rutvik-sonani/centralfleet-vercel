@@ -286,9 +286,9 @@ export default function GoogleMapsAutocomplete({
     if (inputRef.current) {
       inputRef.current.value = destination.fullAddress
       // Trigger input event to ensure the field is properly updated
-      inputRef.current.dispatchEvent(new Event('input', { bubbles: true }))
+      // inputRef.current.dispatchEvent(new Event('input', { bubbles: true }))
       // Also trigger change event
-      inputRef.current.dispatchEvent(new Event('change', { bubbles: true }))
+      // inputRef.current.dispatchEvent(new Event('change', { bubbles: true }))
     }
     // Then call onChange to update the parent component
     onChange(destination.fullAddress)
