@@ -572,13 +572,22 @@ export default function CarriersPage() {
               </div>
             )}
           </div>
-          <Button 
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-            onClick={() => router.push("/admin/carriers/add")}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Carrier
-          </Button>
+          <div className="flex items-center space-x-2">
+            <Button 
+              variant="outline"
+              onClick={() => router.push("/admin/quote-request")}
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              New Quote
+            </Button>
+            <Button 
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+              onClick={() => router.push("/admin/carriers/add")}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add Carrier
+            </Button>
+          </div>
         </div>
 
         {/* Summary Cards */}
