@@ -1663,14 +1663,14 @@ export default function AdminOrderDetailsPage() {
         </div>
 
         {/* Main Content */}
-        <Tabs defaultValue="overview" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
+        {/* <Tabs defaultValue="overview" className="space-y-4"> */}
+          {/* <TabsList> */}
+            {/* <TabsTrigger value="overview">Overview</TabsTrigger> */}
             {/* <TabsTrigger value="communication">Communication</TabsTrigger> */}
-            <TabsTrigger value="documents">Documents</TabsTrigger>
-          </TabsList>
+            {/* <TabsTrigger value="documents">Documents</TabsTrigger> */}
+          {/* </TabsList> */}
 
-          <TabsContent value="overview" className="space-y-4">
+          {/* <TabsContent value="overview" className="space-y-4"> */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Left Column - Main Content */}
               <div className="lg:col-span-2 space-y-6">
@@ -2212,6 +2212,15 @@ export default function AdminOrderDetailsPage() {
                     </div>
                   </CardContent>
                 </Card>
+
+                <OrderDocuments
+                  orderId={orderId}
+                  showUploadButton={true}
+                  onUpload={() => {
+                    // Refresh order data if needed
+                      loadOrder()
+                    }}
+                />
               </div>
 
               {/* Right Column - Sidebar */}
@@ -2754,10 +2763,10 @@ export default function AdminOrderDetailsPage() {
                 </Card>
               </div>
             </div>
-          </TabsContent>
+          {/* </TabsContent> */}
 
-          <TabsContent value="communication" className="space-y-4">
-            <Card>
+          {/* <TabsContent value="communication" className="space-y-4"> */}
+            {/* <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Communication History</CardTitle>
               </CardHeader>
@@ -2776,20 +2785,20 @@ export default function AdminOrderDetailsPage() {
                   </Button>
                 </div>
               </CardContent>
-            </Card>
-          </TabsContent>
+            </Card> */}
+          {/* </TabsContent> */}
 
-          <TabsContent value="documents" className="space-y-4">
-            <OrderDocuments
+          {/* <TabsContent value="documents" className="space-y-4"> */}
+            {/* <OrderDocuments
               orderId={orderId}
               showUploadButton={true}
               onUpload={() => {
                 // Refresh order data if needed
                 loadOrder()
               }}
-            />
-          </TabsContent>
-        </Tabs>
+            /> */}
+          {/* </TabsContent> */}
+        {/* </Tabs> */}
 
         {/* Dispatch Modal */}
         <DispatchInterfaceModal
