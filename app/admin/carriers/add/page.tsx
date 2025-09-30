@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
-import DashboardLayout from "@/components/layout/dashboard-layout"
+import DashboardLayout from "@/components/layout/admin-layout"
 import { ArrowLeft, Plus, X, Building2, User, MapPin, Truck, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
 
