@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
   
   try {
     const data = await request.json()
-    const { first_name, last_name, email, phone, company, customer_type, billingAddress, addresses, additional_data } = data
+    const { first_name, last_name, email, phone, company, customer_type, billingAddress, addresses, contacts, additional_data } = data
     
     // Validate required fields
     if (!first_name || !last_name || !email) {
@@ -217,6 +217,94 @@ export async function POST(request: NextRequest) {
       } catch (addressError) {
         console.error('Failed to store company addresses:', addressError)
         // Don't fail the entire operation if address storage fails
+      }
+    }
+
+    // Store contacts as additional users if provided
+    if (contacts && Array.isArray(contacts) && contacts.length > 0) {
+      try {
+        console.log('Storing contact users for customer:', newUser.id)
+        console.log('Contacts data:', JSON.stringify(contacts, null, 2))
+        
+        // Create contact users in the database
+        const contactPromises = contacts.map(async (contact, index) => {
+          console.log(`Processing contact ${index + 1}:`, {
+            name: contact.name,
+            email: contact.email,
+            isPrimary: contact.isPrimary
+          })
+          
+          // Create contact user
+          const contactUser = await createUserWithoutPassword({
+            email: contact.email.toLowerCase(),
+            firstName: contact.name.split(' ')[0] || contact.name,
+            lastName: contact.name.split(' ').slice(1).join(' ') || '',
+            company: company.trim(), // Same company as main customer
+            role: 'CUSTOMER'
+          })
+
+          if (contactUser) {
+            // Store contact's billing address if provided
+            if (contact.billingAddress && contact.billingAddress.address) {
+              const sanitizedBillingAddress = {
+                fullName: contact.name,
+                address: contact.billingAddress.address.trim(),
+                city: contact.billingAddress.city?.trim() || '',
+                province: contact.billingAddress.province?.trim() || '',
+                postalCode: contact.billingAddress.postalCode?.trim() || '',
+                country: contact.billingAddress.country?.trim() || 'US',
+                placeDetails: contact.billingAddress.placeDetails || null
+              }
+
+              await prisma.user.update({
+                where: { id: parseInt(contactUser.id) },
+                data: {
+                  billingAddress: sanitizedBillingAddress,
+                  // Link to main customer
+                  parentUserId: parseInt(newUser.id),
+                  // Store contact info in additional data
+                  notificationPreferences: {
+                    isContactUser: true,
+                    isPrimaryContact: contact.isPrimary || false,
+                    contactTitle: contact.title || 'Contact'
+                  }
+                }
+              })
+            } else {
+              // Update user with contact info even without billing address
+              await prisma.user.update({
+                where: { id: parseInt(contactUser.id) },
+                data: {
+                  parentUserId: parseInt(newUser.id),
+                  // Store contact info in additional data
+                  notificationPreferences: {
+                    isContactUser: true,
+                    isPrimaryContact: contact.isPrimary || false,
+                    contactTitle: contact.title || 'Contact'
+                  }
+                }
+              })
+            }
+
+            return {
+              id: contactUser.id,
+              name: contact.name,
+              email: contact.email,
+              isPrimary: contact.isPrimary
+            }
+          }
+          
+          return null
+        })
+
+        const results = await Promise.all(contactPromises)
+        const validResults = results.filter(r => r !== null)
+        console.log('Contact users stored successfully for customer:', newUser.id)
+        console.log('Stored contact users:', validResults)
+      } catch (contactError) {
+        console.error('Failed to store contact users:', contactError)
+        console.error('Contact error details:', contactError instanceof Error ? contactError.message : String(contactError))
+        // Don't fail the entire operation if contact storage fails
       }
     }
 

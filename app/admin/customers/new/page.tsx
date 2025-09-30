@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import AdminLayout from "@/components/layout/admin-layout"
 import { ArrowLeft, Plus, X, Building2, User, MapPin, CreditCard, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
-import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 
 interface Contact {
   id: string
@@ -415,25 +415,16 @@ export default function NewCustomerPage() {
         phone: primaryContact.phone,
         company: companyName,
         customer_type: customerType === 'individual' ? 'individual' : 'business',
-        // Use primary address as billing address if available, otherwise use contact billing address
-        billingAddress: primaryAddress.formattedAddress ? {
-          fullName: `${primaryContact.name}`,
-          address: primaryAddress.formattedAddress.trim(),
-          city: primaryAddress.city.trim(),
-          province: primaryAddress.province.trim(),
-          postalCode: primaryAddress.postalCode.trim(),
-          country: "US", // Default to US, can be updated based on placeDetails
-          placeDetails: primaryAddress.placeDetails
-        } : (primaryContact.billingAddress.address ? {
-          fullName: `${primaryContact.name}`,
-          address: primaryContact.billingAddress.address.trim(),
-          city: primaryContact.billingAddress.city.trim(),
-          province: primaryContact.billingAddress.province.trim(),
-          postalCode: primaryContact.billingAddress.postalCode.trim(),
-          country: primaryContact.billingAddress.country,
-          placeDetails: primaryContact.billingAddress.placeDetails
-        } : null),
-        // Include all addresses for storage
+        // Use primary contact's billing address as main billing address
+        billingAddress: contacts.find(c => c.isPrimary)?.billingAddress?.address ? {
+          fullName: `${contacts.find(c => c.isPrimary)?.name}`,
+          address: contacts.find(c => c.isPrimary)?.billingAddress?.address.trim(),
+          city: contacts.find(c => c.isPrimary)?.billingAddress?.city.trim(),
+          province: contacts.find(c => c.isPrimary)?.billingAddress?.province.trim(),
+          postalCode: contacts.find(c => c.isPrimary)?.billingAddress?.postalCode.trim(),
+          country: contacts.find(c => c.isPrimary)?.billingAddress?.country,
+          placeDetails: contacts.find(c => c.isPrimary)?.billingAddress?.placeDetails
+        } : null,
         addresses: addresses.filter(addr => addr.formattedAddress).map(addr => ({
           label: addr.label,
           address: addr.formattedAddress.trim(),
@@ -444,11 +435,25 @@ export default function NewCustomerPage() {
           isPrimary: addr.isPrimary,
           placeDetails: addr.placeDetails
         })),
+        // Include all contacts for storage
+        contacts: contacts.map(contact => ({
+          name: contact.name.trim(),
+          title: contact.title.trim(),
+          email: contact.email.trim(),
+          phone: contact.phone.trim(),
+          isPrimary: contact.isPrimary,
+          billingAddress: contact.billingAddress.address ? {
+            address: contact.billingAddress.address.trim(),
+            city: contact.billingAddress.city.trim(),
+            province: contact.billingAddress.province.trim(),
+            postalCode: contact.billingAddress.postalCode.trim(),
+            country: contact.billingAddress.country,
+            placeDetails: contact.billingAddress.placeDetails
+          } : null
+        })),
         // Store additional data in a structured way
         additional_data: {
           customer_type_detail: customerType,
-          contacts: contacts,
-          addresses: addresses,
           account_settings: {
             credit_limit: creditLimit,
             payment_terms: paymentTerms,
@@ -461,6 +466,8 @@ export default function NewCustomerPage() {
         }
       }
 
+      console.log('Submitting customer data:', JSON.stringify(customerData, null, 2))
+      
       const response = await fetch('/api/admin/customers', {
         method: 'POST',
         headers: {
@@ -521,7 +528,7 @@ export default function NewCustomerPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="companyName">Company Name *</Label>
+                  <Label htmlFor="companyName">Company Name <span className="text-red-500">*</span></Label>
                   <Input
                     id="companyName"
                     value={companyName}
@@ -531,7 +538,7 @@ export default function NewCustomerPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="customerType">Customer Type *</Label>
+                  <Label htmlFor="customerType">Customer Type <span className="text-red-500">*</span></Label>
                   <Select value={customerType} onValueChange={setCustomerType} required>
                     <SelectTrigger>
                       <SelectValue placeholder="Select customer type" />
@@ -598,7 +605,7 @@ export default function NewCustomerPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor={`name-${contact.id}`}>Full Name *</Label>
+                      <Label htmlFor={`name-${contact.id}`}>Full Name <span className="text-red-500">*</span></Label>
                       <Input
                         id={`name-${contact.id}`}
                         value={contact.name}
@@ -626,7 +633,7 @@ export default function NewCustomerPage() {
                       </Select>
                     </div>
                     <div>
-                      <Label htmlFor={`email-${contact.id}`}>Email Address *</Label>
+                      <Label htmlFor={`email-${contact.id}`}>Email Address <span className="text-red-500">*</span></Label>
                       <Input
                         id={`email-${contact.id}`}
                         type="email"
@@ -637,7 +644,7 @@ export default function NewCustomerPage() {
                       />
                     </div>
                     <div>
-                      <Label htmlFor={`phone-${contact.id}`}>Phone Number *</Label>
+                      <Label htmlFor={`phone-${contact.id}`}>Phone Number <span className="text-red-500">*</span></Label>
                       <Input
                         id={`phone-${contact.id}`}
                         value={contact.phone}
@@ -646,6 +653,17 @@ export default function NewCustomerPage() {
                         required={contact.isPrimary}
                       />
                     </div>
+                  </div>
+                  {/* Billing Address for Contact */}
+                  <div className="space-y-4">
+                    <GoogleMapsAutocomplete
+                      id={`billing-address-${contact.id}`}
+                      label="Billing Address"
+                      required
+                      placeholder="Start typing a billing address..."
+                      value={contact.billingAddressValue}
+                      onChange={(value, placeDetails) => handleContactBillingAddressAutocomplete(contact.id, value, placeDetails)}
+                    />
                   </div>
                 </div>
               ))}
