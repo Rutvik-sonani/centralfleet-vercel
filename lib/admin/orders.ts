@@ -580,6 +580,70 @@ export async function updateOrderStatus(
       console.error('Error creating order status notification:', notifError)
     }
 
+    // Send dispatch notification to carrier if order is being confirmed (dispatched)
+    if (status.toLowerCase() === 'confirmed' && updatedOrder.carrierName && updatedOrder.carrierEmail) {
+      try {
+        console.log(`📧 Sending dispatch notification to carrier: ${updatedOrder.carrierName} (${updatedOrder.carrierEmail})`)
+        
+        // Get order details for carrier notification
+        const orderDetails = await prisma.order.findUnique({
+          where: { id: orderId },
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            }
+          }
+        })
+
+        if (orderDetails && orderDetails.quote) {
+          // Prepare vehicle details
+          const vehicleDetails = orderDetails.quote.vehicles.map(vehicle => 
+            `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+          ).join(', ')
+
+          // Prepare contact information
+          const pickupContact = `${orderDetails.quote.pickupContactName || 'TBD'} ${orderDetails.quote.pickupContactPhone ? `(${orderDetails.quote.pickupContactPhone})` : ''}`.trim()
+          const deliveryContact = `${orderDetails.quote.deliveryContactName || 'TBD'} ${orderDetails.quote.deliveryContactPhone ? `(${orderDetails.quote.deliveryContactPhone})` : ''}`.trim()
+
+          // Send dispatch notification to carrier using email queue service
+          const { emailQueueService } = await import('../services/email-queue-service')
+          const emailResult = await emailQueueService.queueEmail({
+            recipientEmail: updatedOrder.carrierEmail,
+            templateType: 'carrier_dispatch',
+            relatedEntityType: 'order',
+            relatedEntityId: orderId.toString(),
+            templateData: {
+              carrierEmail: updatedOrder.carrierEmail,
+              carrierName: updatedOrder.carrierName,
+              orderId: updatedOrder.orderId,
+              vehicleDetails: vehicleDetails,
+              pickupCity: orderDetails.quote.pickupCity || 'TBD',
+              pickupState: orderDetails.quote.pickupState || 'TBD',
+              deliveryCity: orderDetails.quote.deliveryCity || 'TBD',
+              deliveryState: orderDetails.quote.deliveryState || 'TBD',
+              pickupAddress: orderDetails.quote.pickupAddress || 'TBD',
+              deliveryAddress: orderDetails.quote.deliveryAddress || 'TBD',
+              pickupContact: pickupContact,
+              deliveryContact: deliveryContact,
+              carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${orderId}`
+            }
+          })
+
+          if (emailResult.success && !emailResult.skipped) {
+            console.log(`✅ Dispatch notification sent to carrier ${updatedOrder.carrierName}:`, emailResult.messageId)
+          } else if (emailResult.skipped) {
+            console.log(`⚠️ Dispatch notification skipped due to deduplication for carrier ${updatedOrder.carrierName}`)
+          } else {
+            console.error(`❌ Failed to send dispatch notification to carrier ${updatedOrder.carrierName}:`, emailResult.error)
+          }
+        }
+      } catch (carrierNotifError) {
+        console.error('Error sending dispatch notification to carrier:', carrierNotifError)
+      }
+    }
+
     // Log the status change activity
     if (oldStatus !== status) {
       try {
