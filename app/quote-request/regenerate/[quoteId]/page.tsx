@@ -476,15 +476,12 @@ export default function RegenerateQuotePage() {
       newErrors.pickupAddress = "Pickup address must be at least 10 characters"
     }
     
-    if (!validateRequired(standardFormData.pickupContactName)) {
-      newErrors.pickupContactName = "Pickup contact name is required"
-    } else if (!validateMinLength(standardFormData.pickupContactName, 2)) {
+    // Contact name and phone are now optional
+    if (standardFormData.pickupContactName && !validateMinLength(standardFormData.pickupContactName, 2)) {
       newErrors.pickupContactName = "Pickup contact name must be at least 2 characters"
     }
     
-    if (!validateRequired(standardFormData.pickupContactPhone)) {
-      newErrors.pickupContactPhone = "Pickup contact phone is required"
-    } else if (!validatePhoneNumber(standardFormData.pickupContactPhone)) {
+    if (standardFormData.pickupContactPhone && !validatePhoneNumber(standardFormData.pickupContactPhone)) {
       newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
     }
 
@@ -495,15 +492,12 @@ export default function RegenerateQuotePage() {
       newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
     }
     
-    if (!validateRequired(standardFormData.deliveryContactName)) {
-      newErrors.deliveryContactName = "Delivery contact name is required"
-    } else if (!validateMinLength(standardFormData.deliveryContactName, 2)) {
+    // Contact name and phone are now optional
+    if (standardFormData.deliveryContactName && !validateMinLength(standardFormData.deliveryContactName, 2)) {
       newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
     }
     
-    if (!validateRequired(standardFormData.deliveryContactPhone)) {
-      newErrors.deliveryContactPhone = "Delivery contact phone is required"
-    } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
+    if (standardFormData.deliveryContactPhone && !validatePhoneNumber(standardFormData.deliveryContactPhone)) {
       newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
     }
 
@@ -1111,7 +1105,7 @@ export default function RegenerateQuotePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div>
                         <Label htmlFor="pickupContactName" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                          Contact Name *
+                          Contact Name
                         </Label>
                         <Input
                           id="pickupContactName"
@@ -1127,7 +1121,7 @@ export default function RegenerateQuotePage() {
                       </div>
                       <div>
                         <Label htmlFor="pickupContactPhone" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                          Phone *
+                          Phone
                         </Label>
                         <Input
                           id="pickupContactPhone"
@@ -1205,7 +1199,7 @@ export default function RegenerateQuotePage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div>
                         <Label htmlFor="deliveryContactName" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                          Contact Name *
+                          Contact Name
                         </Label>
                         <Input
                           id="deliveryContactName"
@@ -1222,7 +1216,7 @@ export default function RegenerateQuotePage() {
                       </div>
                       <div>
                         <Label htmlFor="deliveryContactPhone" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                          Phone *
+                          Phone
                         </Label>
                         <Input
                           id="deliveryContactPhone"

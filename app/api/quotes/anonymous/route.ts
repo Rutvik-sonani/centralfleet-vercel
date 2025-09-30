@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     const data: AnonymousQuoteData = await request.json()
     console.log('API: Request data:', JSON.stringify(data, null, 2))
 
-    // Validate required contact fields
+    // Validate required contact fields (contact name and phone are now optional)
     const requiredContactFields = ['firstName', 'lastName', 'email', 'company']
     for (const field of requiredContactFields) {
       if (!data[field]) {
