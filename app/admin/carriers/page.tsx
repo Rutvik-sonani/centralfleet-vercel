@@ -837,7 +837,17 @@ export default function CarriersPage() {
           </div>
 
           <div className="p-0">
-            {viewMode === "grid" ? (
+            {isLoading ? (
+              /* Loading State */
+              <div className="p-6">
+                <div className="flex items-center justify-center py-12">
+                  <div className="flex flex-col items-center space-y-4">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                    <p className="text-sm text-gray-500">Loading carriers...</p>
+                  </div>
+                </div>
+              </div>
+            ) : viewMode === "grid" ? (
               /* Grid View - Modern Card Layout */
               <div className="p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
