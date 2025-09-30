@@ -307,7 +307,7 @@ export default function GoogleMapsAutocomplete({
   return (
     <div className={className}>
       <Label htmlFor={id} className="text-sm font-medium text-gray-700">
-        {label} {required && "*"}
+        {label} {required && <span className="text-red-500">*</span>}
       </Label>
       <div className="relative">
         {isLoading && (

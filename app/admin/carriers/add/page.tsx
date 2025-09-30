@@ -3,6 +3,36 @@
 import type React from "react"
 
 import { useState } from "react"
+
+// Google Maps types
+declare global {
+  namespace google {
+    namespace maps {
+      interface GeocoderAddressComponent {
+        long_name: string
+        short_name: string
+        types: string[]
+      }
+      interface LatLng {
+        lat(): number
+        lng(): number
+      }
+      namespace places {
+        interface PlaceResult {
+          address_components?: GeocoderAddressComponent[]
+          formatted_address?: string
+          name?: string
+          place_id?: string
+          types?: string[]
+          geometry?: PlaceGeometry
+        }
+        interface PlaceGeometry {
+          location?: LatLng
+        }
+      }
+    }
+  }
+}
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -11,6 +41,7 @@ import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import DashboardLayout from "@/components/layout/admin-layout"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 import { ArrowLeft, Plus, X, Building2, User, MapPin, Truck, Settings } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -31,12 +62,8 @@ export default function NewCarrierPage() {
   const [companyName, setCompanyName] = useState("")
   const [dotNumber, setDotNumber] = useState("")
   const [mcNumber, setMcNumber] = useState("")
-  const [companyAddress, setCompanyAddress] = useState({
-    street: "",
-    city: "",
-    province: "",
-    postalCode: "",
-  })
+  const [companyAddress, setCompanyAddress] = useState("")
+  const [selectedPlace, setSelectedPlace] = useState<google.maps.places.PlaceResult | undefined>(undefined)
 
   // Contacts state
   const [contacts, setContacts] = useState<Contact[]>([
@@ -182,12 +209,14 @@ export default function NewCarrierPage() {
         contactEmail: primaryContact?.email || "",
         contactPhone: primaryContact?.phone || "",
         
-        // Address Information
-        streetAddress: companyAddress.street,
-        city: companyAddress.city,
-        province: companyAddress.province,
-        postalCode: companyAddress.postalCode,
-        country: "Canada",
+        // Address Information - extract from Google Maps place data
+        streetAddress: selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('street_number'))?.long_name + ' ' + 
+                     selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('route'))?.long_name || companyAddress,
+        city: selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('locality'))?.long_name || 
+              selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('administrative_area_level_2'))?.long_name || "",
+        province: selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('administrative_area_level_1'))?.short_name || "",
+        postalCode: selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('postal_code'))?.long_name || "",
+        country: selectedPlace?.address_components?.find((comp: google.maps.GeocoderAddressComponent) => comp.types.includes('country'))?.short_name || "CA",
         
         // Equipment and Coverage
         equipmentTypes: selectedEquipmentTypes,
@@ -283,7 +312,7 @@ export default function NewCarrierPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="companyName">Company Name *</Label>
+                  <Label htmlFor="companyName">Company Name <span className="text-red-500">*</span></Label>
                   <Input
                     id="companyName"
                     value={companyName}
@@ -293,7 +322,7 @@ export default function NewCarrierPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="dotNumber">DOT Number *</Label>
+                  <Label htmlFor="dotNumber">DOT Number <span className="text-red-500">*</span></Label>
                   <Input
                     id="dotNumber"
                     value={dotNumber}
@@ -306,7 +335,7 @@ export default function NewCarrierPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="mcNumber">MC Number</Label>
+                  <Label htmlFor="mcNumber">MC Number <span className="text-red-500">*</span></Label>
                   <Input
                     id="mcNumber"
                     value={mcNumber}
@@ -318,48 +347,18 @@ export default function NewCarrierPage() {
 
               {/* Company Address */}
               <div className="space-y-4">
-                <h4 className="font-medium text-gray-900 flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-gray-600" />
-                  Company Address
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <Label htmlFor="street">Street Address</Label>
-                    <Input
-                      id="street"
-                      value={companyAddress.street}
-                      onChange={(e) => setCompanyAddress({ ...companyAddress, street: e.target.value })}
-                      placeholder="123 Main Street"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="city">City</Label>
-                    <Input
-                      id="city"
-                      value={companyAddress.city}
-                      onChange={(e) => setCompanyAddress({ ...companyAddress, city: e.target.value })}
-                      placeholder="Toronto"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="province">Province/State</Label>
-                    <Input
-                      id="province"
-                      value={companyAddress.province}
-                      onChange={(e) => setCompanyAddress({ ...companyAddress, province: e.target.value })}
-                      placeholder="ON"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="postalCode">Postal/Zip Code</Label>
-                    <Input
-                      id="postalCode"
-                      value={companyAddress.postalCode}
-                      onChange={(e) => setCompanyAddress({ ...companyAddress, postalCode: e.target.value })}
-                      placeholder="M5V 3A8"
-                    />
-                  </div>
-                </div>
+
+                <GoogleMapsAutocomplete
+                  id="companyAddress"
+                  label="Company Address"
+                  placeholder="Enter company address"
+                  value={companyAddress}
+                  onChange={(value, place) => {
+                    setCompanyAddress(value)
+                    setSelectedPlace(place)
+                  }}
+                  required
+                />
               </div>
             </CardContent>
           </Card>
@@ -413,7 +412,7 @@ export default function NewCarrierPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <Label htmlFor={`name-${contact.id}`}>Full Name *</Label>
+                      <Label htmlFor={`name-${contact.id}`}>Full Name <span className="text-red-500">*</span></Label>
                       <Input
                         id={`name-${contact.id}`}
                         value={contact.name}
@@ -432,7 +431,7 @@ export default function NewCarrierPage() {
                       />
                     </div>
                     <div>
-                      <Label htmlFor={`email-${contact.id}`}>Email Address *</Label>
+                      <Label htmlFor={`email-${contact.id}`}>Email Address <span className="text-red-500">*</span></Label>
                       <Input
                         id={`email-${contact.id}`}
                         type="email"
@@ -443,7 +442,7 @@ export default function NewCarrierPage() {
                       />
                     </div>
                     <div>
-                      <Label htmlFor={`phone-${contact.id}`}>Phone Number *</Label>
+                      <Label htmlFor={`phone-${contact.id}`}>Phone Number <span className="text-red-500">*</span></Label>
                       <Input
                         id={`phone-${contact.id}`}
                         value={contact.phone}
