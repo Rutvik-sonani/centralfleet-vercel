@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
   
   try {
     const data = await request.json()
-    const { first_name, last_name, email, phone, company, customer_type, billingAddress, additional_data } = data
+    const { first_name, last_name, email, phone, company, customer_type, billingAddress, addresses, additional_data } = data
     
     // Validate required fields
     if (!first_name || !last_name || !email) {
@@ -188,6 +188,35 @@ export async function POST(request: NextRequest) {
       } catch (billingError) {
         console.error('Failed to store billing address:', billingError)
         // Don't fail the entire operation if billing address storage fails
+      }
+    }
+
+    // Store company addresses if provided
+    if (addresses && Array.isArray(addresses) && addresses.length > 0) {
+      try {
+        console.log('Storing company addresses for user:', newUser.id)
+        
+        // Create addresses in the database
+        const addressPromises = addresses.map((addr, index) => 
+          prisma.address.create({
+            data: {
+              userId: parseInt(newUser.id),
+              name: addr.label || `Address ${index + 1}`,
+              address: addr.address,
+              isMain: addr.isPrimary || false,
+              isPersonal: false, // Company addresses are not personal
+              contactPerson: null,
+              contactPhone: null,
+              placeDetails: addr.placeDetails || null
+            }
+          })
+        )
+
+        await Promise.all(addressPromises)
+        console.log('Company addresses stored successfully for user:', newUser.id)
+      } catch (addressError) {
+        console.error('Failed to store company addresses:', addressError)
+        // Don't fail the entire operation if address storage fails
       }
     }
 

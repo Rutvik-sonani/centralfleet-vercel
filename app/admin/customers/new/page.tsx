@@ -41,6 +41,8 @@ interface Address {
   province: string
   postalCode: string
   isPrimary: boolean
+  formattedAddress: string
+  placeDetails: any
 }
 
 export default function NewCustomerPage() {
@@ -83,6 +85,8 @@ export default function NewCustomerPage() {
       province: "",
       postalCode: "",
       isPrimary: true,
+      formattedAddress: "",
+      placeDetails: null,
     },
   ])
 
@@ -97,6 +101,81 @@ export default function NewCustomerPage() {
 
 
   // Extract address components from Google Places data
+  const extractAddressComponents = (placeDetails: any) => {
+    if (!placeDetails || !placeDetails.address_components) {
+      return {}
+    }
+
+    let street = ""
+    let city = ""
+    let province = ""
+    let postalCode = ""
+    let country = ""
+
+    placeDetails.address_components.forEach((component: any) => {
+      const types = component.types
+
+      // Street address extraction
+      if (types.includes("street_number")) {
+        street = component.long_name + " "
+      } else if (types.includes("route")) {
+        street += component.long_name
+      }
+
+      // City extraction - try multiple types in order of preference
+      if (types.includes("locality")) {
+        city = component.long_name
+      } else if (types.includes("sublocality") && !city) {
+        city = component.long_name
+      } else if (types.includes("sublocality_level_1") && !city) {
+        city = component.long_name
+      } else if (types.includes("administrative_area_level_2") && !city) {
+        city = component.long_name
+      } else if (types.includes("neighborhood") && !city) {
+        city = component.long_name
+      } else if (types.includes("political") && !city) {
+        city = component.long_name
+      }
+
+      // Province/State extraction
+      if (types.includes("administrative_area_level_1")) {
+        province = component.short_name
+      }
+
+      // Postal code extraction
+      if (types.includes("postal_code")) {
+        postalCode = component.long_name
+      }
+
+      // Country extraction
+      if (types.includes("country")) {
+        country = component.long_name
+      }
+    })
+
+    // Fallback: try to extract city from formatted address if not found in components
+    if (!city && placeDetails.formatted_address) {
+      const addressParts = placeDetails.formatted_address.split(',')
+      if (addressParts.length >= 2) {
+        // Usually city is the second part (after street address)
+        city = addressParts[1].trim()
+      }
+    }
+
+    // Fallback: try to extract postal code from formatted address if not found in components
+    if (!postalCode && placeDetails.formatted_address) {
+      const postalMatch = placeDetails.formatted_address.match(/\b\d{5}(-\d{4})?\b/)
+      if (postalMatch) {
+        postalCode = postalMatch[0]
+      }
+    }
+
+    console.log("Extracted address components:", { street, city, province, postalCode, country })
+    console.log("Formatted address:", placeDetails.formatted_address)
+    return { street, city, province, postalCode, country }
+  }
+
+  // Extract address components from Google Places data (for billing addresses)
   const extractBillingAddressComponents = (placeDetails: any) => {
     if (!placeDetails || !placeDetails.address_components) {
       return {}
@@ -271,6 +350,8 @@ export default function NewCustomerPage() {
       province: "",
       postalCode: "",
       isPrimary: false,
+      formattedAddress: "",
+      placeDetails: null,
     }
     setAddresses([...addresses, newAddress])
   }
@@ -283,6 +364,26 @@ export default function NewCustomerPage() {
 
   const handleAddressChange = (addressId: string, field: keyof Address, value: string | boolean) => {
     setAddresses(addresses.map((address) => (address.id === addressId ? { ...address, [field]: value } : address)))
+  }
+
+  const handleAddressAutocomplete = (addressId: string, address: string, placeDetails?: any) => {
+    const addressComponents = placeDetails ? extractAddressComponents(placeDetails) : {}
+    
+    setAddresses(prevAddresses => 
+      prevAddresses.map((addr) => 
+        addr.id === addressId 
+          ? { 
+              ...addr, 
+              formattedAddress: address,
+              street: addressComponents.street || addr.street,
+              city: addressComponents.city || addr.city,
+              province: addressComponents.province || addr.province,
+              postalCode: addressComponents.postalCode || addr.postalCode,
+              placeDetails: placeDetails || addr.placeDetails
+            } 
+          : addr
+      )
+    )
   }
 
   const handleSetPrimaryAddress = (addressId: string) => {
@@ -314,8 +415,16 @@ export default function NewCustomerPage() {
         phone: primaryContact.phone,
         company: companyName,
         customer_type: customerType === 'individual' ? 'individual' : 'business',
-        // Include billing address from primary contact if provided
-        billingAddress: primaryContact.billingAddress.address ? {
+        // Use primary address as billing address if available, otherwise use contact billing address
+        billingAddress: primaryAddress.formattedAddress ? {
+          fullName: `${primaryContact.name}`,
+          address: primaryAddress.formattedAddress.trim(),
+          city: primaryAddress.city.trim(),
+          province: primaryAddress.province.trim(),
+          postalCode: primaryAddress.postalCode.trim(),
+          country: "US", // Default to US, can be updated based on placeDetails
+          placeDetails: primaryAddress.placeDetails
+        } : (primaryContact.billingAddress.address ? {
           fullName: `${primaryContact.name}`,
           address: primaryContact.billingAddress.address.trim(),
           city: primaryContact.billingAddress.city.trim(),
@@ -323,7 +432,18 @@ export default function NewCustomerPage() {
           postalCode: primaryContact.billingAddress.postalCode.trim(),
           country: primaryContact.billingAddress.country,
           placeDetails: primaryContact.billingAddress.placeDetails
-        } : null,
+        } : null),
+        // Include all addresses for storage
+        addresses: addresses.filter(addr => addr.formattedAddress).map(addr => ({
+          label: addr.label,
+          address: addr.formattedAddress.trim(),
+          street: addr.street.trim(),
+          city: addr.city.trim(),
+          province: addr.province.trim(),
+          postalCode: addr.postalCode.trim(),
+          isPrimary: addr.isPrimary,
+          placeDetails: addr.placeDetails
+        })),
         // Store additional data in a structured way
         additional_data: {
           customer_type_detail: customerType,
@@ -526,18 +646,6 @@ export default function NewCustomerPage() {
                         required={contact.isPrimary}
                       />
                     </div>
-                    <div>
-                      <Label htmlFor={`billing-address-${contact.id}`}>Billing Address *</Label>
-                      <GoogleMapsAutocomplete
-                        key={`billing-address-${contact.id}`}
-                        id={`billing-address-${contact.id}`}
-                        label=""
-                        placeholder="Start typing the billing address..."
-                        value={contact.billingAddressValue}
-                        onChange={(address, placeDetails) => handleContactBillingAddressAutocomplete(contact.id, address, placeDetails)}
-                        disabled={isSubmitting}
-                      />
-                    </div>
                   </div>
                 </div>
               ))}
@@ -591,7 +699,7 @@ export default function NewCustomerPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-4">
                     <div>
                       <Label htmlFor={`label-${address.id}`}>Address Label</Label>
                       <Input
@@ -601,44 +709,13 @@ export default function NewCustomerPage() {
                         placeholder="Main Office, Warehouse, etc."
                       />
                     </div>
-                    <div></div>
-                    <div className="md:col-span-2">
-                      <Label htmlFor={`street-${address.id}`}>Street Address *</Label>
-                      <Input
-                        id={`street-${address.id}`}
-                        value={address.street}
-                        onChange={(e) => handleAddressChange(address.id, "street", e.target.value)}
-                        placeholder="123 Main Street"
-                        required={address.isPrimary}
-                      />
-                    </div>
                     <div>
-                      <Label htmlFor={`city-${address.id}`}>City *</Label>
-                      <Input
-                        id={`city-${address.id}`}
-                        value={address.city}
-                        onChange={(e) => handleAddressChange(address.id, "city", e.target.value)}
-                        placeholder="Toronto"
-                        required={address.isPrimary}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`province-${address.id}`}>Province/State *</Label>
-                      <Input
-                        id={`province-${address.id}`}
-                        value={address.province}
-                        onChange={(e) => handleAddressChange(address.id, "province", e.target.value)}
-                        placeholder="ON"
-                        required={address.isPrimary}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`postalCode-${address.id}`}>Postal/Zip Code *</Label>
-                      <Input
-                        id={`postalCode-${address.id}`}
-                        value={address.postalCode}
-                        onChange={(e) => handleAddressChange(address.id, "postalCode", e.target.value)}
-                        placeholder="M5V 3A8"
+                      <GoogleMapsAutocomplete
+                        id={`address-${address.id}`}
+                        label="Address"
+                        placeholder="Start typing an address..."
+                        value={address.formattedAddress}
+                        onChange={(value, placeDetails) => handleAddressAutocomplete(address.id, value, placeDetails)}
                         required={address.isPrimary}
                       />
                     </div>
