@@ -248,7 +248,7 @@ export default function NewCarrierPage() {
         avgResponseTime: 0,
         
         // Status and Flags
-        status: "PENDING",
+        status: "ACTIVE",
         preferred: isPreferred,
         verified: false,
         
@@ -338,6 +338,7 @@ export default function NewCarrierPage() {
                   <Label htmlFor="mcNumber">MC Number <span className="text-red-500">*</span></Label>
                   <Input
                     id="mcNumber"
+                    required
                     value={mcNumber}
                     onChange={(e) => setMcNumber(e.target.value)}
                     placeholder="MC-123456"
