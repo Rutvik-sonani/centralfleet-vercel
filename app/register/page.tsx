@@ -12,7 +12,7 @@ import { Truck, Loader2, AlertCircle, CheckCircle, Mail } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
-import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 
 export default function RegisterInvitePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
@@ -99,7 +99,7 @@ export default function RegisterInvitePage() {
       }
     })
 
-    // Fallback: try to extract city from formatted address if not found in components
+    // Enhanced fallback: try to extract city from formatted address if not found in components
     if (!city && placeDetails.formatted_address) {
       const addressParts = placeDetails.formatted_address.split(',')
       if (addressParts.length >= 2) {
@@ -108,7 +108,7 @@ export default function RegisterInvitePage() {
       }
     }
 
-    // Fallback: try to extract postal code from formatted address if not found in components
+    // Enhanced fallback: try to extract postal code from formatted address if not found in components
     if (!postalCode && placeDetails.formatted_address) {
       const postalMatch = placeDetails.formatted_address.match(/\b\d{5}(-\d{4})?\b/)
       if (postalMatch) {
@@ -165,12 +165,6 @@ export default function RegisterInvitePage() {
       setError("Please enter your billing address")
       return false
     }
-    
-    if (!billingAddress.city.trim()) {
-      setError("City information is missing from the selected address. Please try selecting a different address or enter the city manually.")
-      return false
-    }
-    
 
     return true
   }

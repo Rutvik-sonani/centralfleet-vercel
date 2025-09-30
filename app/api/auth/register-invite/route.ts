@@ -109,9 +109,23 @@ export async function POST(request: NextRequest) {
         })
         
         console.log('Billing address stored successfully in user record')
+        
+        // Create address record in addresses table as company primary address
+        console.log('Creating company primary address record...')
+        const addressRecord = await prisma.address.create({
+          data: {
+            userId: parseInt(newUser.id),
+            name: 'Company Address',
+            address: billingAddress.address.trim(),
+            isMain: true, // This is the main/primary address f
+            placeDetails: billingAddress.placeDetails || null
+          }
+        })
+        
+        console.log('Company primary address created successfully:', addressRecord.id)
       } catch (addressError) {
-        console.error('Failed to store billing address:', addressError)
-        // Don't fail the registration if billing address storage fails
+        console.error('Failed to store address:', addressError)
+        // Don't fail the registration if address storage fails
       }
     }
 
