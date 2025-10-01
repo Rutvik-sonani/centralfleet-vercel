@@ -386,13 +386,21 @@ prisma.$use(async (params, next) => {
                 if (orderData.carrierEmail || orderData.carrierName) {
                   setImmediate(async () => {
                     try {
+                      // Validate carrier email - use fallback if not provided or invalid
+                      const carrierEmail = (orderData.carrierEmail && 
+                                           orderData.carrierEmail !== 'Not available' && 
+                                           orderData.carrierEmail !== 'N/A' && 
+                                           orderData.carrierEmail.includes('@')) 
+                                           ? orderData.carrierEmail 
+                                           : 'dispatch@centralfleet.com'
+                      
                       const carrierEmailResult = await emailQueueService.queueEmail({
-                        recipientEmail: orderData.carrierEmail || 'dispatch@centralfleet.com', // Fallback if no carrier email
+                        recipientEmail: carrierEmail, // Use validated email
                         templateType: 'carrier_dispatch',
                         relatedEntityType: 'order',
                         relatedEntityId: orderData.orderId || orderId.toString(),
                         templateData: {
-                          carrierEmail: orderData.carrierEmail || 'dispatch@centralfleet.com',
+                          carrierEmail: carrierEmail,
                           carrierName: orderData.carrierName || 'Carrier',
                           orderId: orderData.orderId || orderId.toString(),
                           pickupCity: orderData.quote.pickupCity,

@@ -587,9 +587,24 @@ export async function updateOrderStatus(
     }
 
     // Send dispatch notification to carrier if order is being confirmed (dispatched)
-    if (status.toLowerCase() === 'confirmed' && updatedOrder.carrierName && updatedOrder.carrierEmail) {
+    if (status.toLowerCase() === 'confirmed' && updatedOrder.carrierName) {
       try {
-        console.log(`📧 Sending dispatch notification to carrier: ${updatedOrder.carrierName} (${updatedOrder.carrierEmail})`)
+        // Validate carrier email - use fallback if not provided or invalid
+        const carrierEmail = (updatedOrder.carrierEmail && 
+                             updatedOrder.carrierEmail !== 'Not available' && 
+                             updatedOrder.carrierEmail !== 'N/A' && 
+                             updatedOrder.carrierEmail.includes('@')) 
+                             ? updatedOrder.carrierEmail 
+                             : 'dispatch@centralfleet.com'
+        
+        if (!updatedOrder.carrierEmail || 
+            updatedOrder.carrierEmail === 'Not available' || 
+            updatedOrder.carrierEmail === 'N/A' || 
+            !updatedOrder.carrierEmail.includes('@')) {
+          console.warn(`⚠️ Invalid carrier email for ${updatedOrder.carrierName} (${updatedOrder.carrierEmail}), using fallback: ${carrierEmail}`)
+        }
+        
+        console.log(`📧 Sending dispatch notification to carrier: ${updatedOrder.carrierName} (${carrierEmail})`)
         
         // Get order details for carrier notification
         const orderDetails = await prisma.order.findUnique({
@@ -616,12 +631,12 @@ export async function updateOrderStatus(
           // Send dispatch notification to carrier using email queue service
           const { emailQueueService } = await import('../services/email-queue-service')
           const emailResult = await emailQueueService.queueEmail({
-            recipientEmail: updatedOrder.carrierEmail,
+            recipientEmail: carrierEmail,
             templateType: 'carrier_dispatch',
             relatedEntityType: 'order',
             relatedEntityId: orderId.toString(),
             templateData: {
-              carrierEmail: updatedOrder.carrierEmail,
+              carrierEmail: carrierEmail,
               carrierName: updatedOrder.carrierName,
               orderId: updatedOrder.orderId,
               vehicleDetails: vehicleDetails,

@@ -110,8 +110,8 @@ function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number =
     rating: carrierQuoteData.carrier.rating || 4.5,
     onTimeRate: carrierQuoteData.carrier.onTimeRate || 95,
     dotNumber: carrierQuoteData.carrier.dotNumber,
-    contactPhone: primaryContact.phone || 'Not available',
-    contactEmail: primaryContact.email || 'Not available',
+    contactPhone: primaryContact.phone || carrierQuoteData.carrier.contactPhone || 'Not available',
+    contactEmail: primaryContact.email || carrierQuoteData.carrier.contactEmail || 'Not available',
     status: carrierQuoteData.status === 'approved' ? 'available' : 'busy',
     activeLoads: 0, // We don't have this data in the carrier quote
     quote: {
