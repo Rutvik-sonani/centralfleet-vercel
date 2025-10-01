@@ -595,6 +595,18 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   
   console.log(`Created ${orders.length} individual orders for ${quote.vehicles.length} vehicles`)
   
+  // Create draft invoices for each order
+  for (const order of orders) {
+    try {
+      const { createDraftInvoiceForOrder } = await import('./invoices')
+      await createDraftInvoiceForOrder(order.id)
+      console.log(`Draft invoice created for order ${order.orderId}`)
+    } catch (draftError: any) {
+      console.error(`Error creating draft invoice for order ${order.orderId}:`, draftError)
+      // Don't fail the order creation if draft invoice creation fails
+    }
+  }
+  
   // Note: Invoices will be created later during order dispatch
   return orders
 }

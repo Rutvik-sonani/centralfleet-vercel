@@ -244,8 +244,22 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
       result.map(order => getOrderById(order.id))
     )
     
+    // Create draft invoices for each order
+    for (const order of completeOrders) {
+      if (order) {
+        try {
+          const { createDraftInvoiceForOrder } = await import('./invoices')
+          await createDraftInvoiceForOrder(order.id)
+          console.log(`Draft invoice created for order ${order.orderId}`)
+        } catch (draftError: any) {
+          console.error(`Error creating draft invoice for order ${order.orderId}:`, draftError)
+          // Don't fail the order creation if draft invoice creation fails
+        }
+      }
+    }
+    
     return completeOrders.filter(order => order !== null) as Order[]
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating orders for quote:', error)
     console.error('Error details:', error.message)
     if (error.stack) {
@@ -296,7 +310,7 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
     // Fetch the complete order with relations
     const completeOrder = await getOrderById(result.id)
     return completeOrder
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating order:', error)
     console.error('Error details:', error.message)
     if (error.stack) {

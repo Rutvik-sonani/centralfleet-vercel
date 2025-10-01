@@ -512,6 +512,12 @@ export async function updateOrderStatus(
     // Create invoice when order is dispatched (status changed to 'confirmed')
     if (status === 'confirmed') {
       try {
+        // First delete any existing draft invoices for this order
+        const { deleteDraftInvoiceForOrder } = await import('../invoices')
+        await deleteDraftInvoiceForOrder(orderId)
+        console.log(`Draft invoice deleted for order ${updatedOrder.orderId}`)
+        
+        // Then create the actual invoice
         const { createInvoiceForOrder } = await import('../invoices')
         const invoice = await createInvoiceForOrder(orderId)
         console.log(`Invoice created during dispatch for order ${updatedOrder.orderId}: ${invoice?.invoiceId}`)

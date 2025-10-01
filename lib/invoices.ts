@@ -1,5 +1,5 @@
 import { prisma } from './prisma'
-import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem } from '@prisma/client'
+import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem, DraftInvoice as PrismaDraftInvoice, DraftInvoiceLineItem as PrismaDraftInvoiceLineItem } from '@prisma/client'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 import { getOrganizationUserIds } from './organization'
 
@@ -132,6 +132,54 @@ export interface Invoice extends PrismaInvoice {
 }
 
 export interface InvoiceLineItem extends PrismaInvoiceLineItem {}
+
+export interface DraftInvoice {
+  id: number
+  draft_invoice_id: string
+  order_id: number
+  user_id: number
+  status: string
+  issue_date: string
+  due_date: string
+  subtotal: number
+  tax_rate: number
+  tax_amount: number
+  total_amount: number
+  terms?: string
+  notes?: string
+  created_at: string
+  updated_at: string
+  gst_amount?: number
+  gst_rate?: number
+  pst_amount?: number
+  pst_rate?: number
+  from_city?: string
+  from_company_name?: string
+  from_country?: string
+  from_email?: string
+  from_phone?: string
+  from_postal_code?: string
+  from_province?: string
+  from_street_address?: string
+  from_tax_id?: string
+  qst_amount?: number
+  qst_rate?: number
+  hst_amount?: number
+  hst_rate?: number
+  line_items: DraftInvoiceLineItem[]
+  order?: any
+}
+
+export interface DraftInvoiceLineItem {
+  id: number
+  draft_invoice_id: number
+  description: string
+  details?: string
+  quantity: number
+  unit_price: number
+  total_price: number
+  created_at: string
+}
 
 export interface CreateInvoiceData {
   order_id: number
@@ -1107,6 +1155,524 @@ function transformInvoiceLineItem(lineItem: any): InvoiceLineItem {
   return {
     ...lineItem,
     invoice_id: lineItem.invoiceId,
+    unit_price: lineItem.unitPrice.toNumber(),
+    total_price: lineItem.totalPrice.toNumber(),
+    created_at: lineItem.createdAt.toISOString()
+  }
+}
+
+// ==================== DRAFT INVOICE FUNCTIONS ====================
+
+// Generate unique draft invoice ID
+async function generateDraftInvoiceId(): Promise<string> {
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  
+  // Get the highest counter for today (check both regular invoices and draft invoices)
+  const [lastInvoice, lastDraftInvoice] = await Promise.all([
+    prisma.invoice.findFirst({
+      where: {
+        invoiceId: {
+          startsWith: `INV-${today}`
+        }
+      },
+      orderBy: {
+        invoiceId: 'desc'
+      }
+    }),
+    prisma.draftInvoice.findFirst({
+      where: {
+        draftInvoiceId: {
+          startsWith: `INV-${today}`
+        }
+      },
+      orderBy: {
+        draftInvoiceId: 'desc'
+      }
+    })
+  ])
+  
+  let counter = 1
+  
+  // Check both regular and draft invoices to get the highest number
+  const lastInvoiceNumber = lastInvoice ? parseInt(lastInvoice.invoiceId.split('-')[2]) : 0
+  const lastDraftInvoiceNumber = lastDraftInvoice ? parseInt(lastDraftInvoice.draftInvoiceId.split('-')[2]) : 0
+  
+  const maxNumber = Math.max(lastInvoiceNumber, lastDraftInvoiceNumber)
+  if (maxNumber > 0) {
+    counter = maxNumber + 1
+  }
+  
+  return `INV-${today}-${counter.toString().padStart(4, '0')}`
+}
+
+// Create draft invoice data interface
+export interface CreateDraftInvoiceData {
+  order_id: number
+  user_id: number
+  subtotal: number
+  tax_rate: number
+  tax_amount: number
+  gst_rate: number
+  gst_amount: number
+  qst_rate: number
+  qst_amount: number
+  hst_rate: number
+  hst_amount: number
+  pst_rate: number
+  pst_amount: number
+  total_amount: number
+  terms?: string
+  notes?: string
+  from_company_name?: string
+  from_street_address?: string
+  from_city?: string
+  from_province?: string
+  from_postal_code?: string
+  from_country?: string
+  from_phone?: string
+  from_email?: string
+  from_tax_id?: string
+  line_items: Array<{
+    description: string
+    details?: string
+    quantity: number
+    unit_price: number
+    total_price: number
+  }>
+}
+
+// Create draft invoice
+export async function createDraftInvoice(data: CreateDraftInvoiceData): Promise<DraftInvoice | null> {
+  try {
+    console.log('DB: Starting draft invoice creation transaction')
+    
+    const result = await prisma.$transaction(async (tx) => {
+      // Generate unique draft invoice ID
+      console.log('DB: Generating draft invoice ID')
+      const draftInvoiceId = await generateDraftInvoiceId()
+      console.log('DB: Generated draft invoice ID:', draftInvoiceId)
+      
+      // Set dates
+      const issueDate = new Date()
+      const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days from now
+      
+      // Create draft invoice
+      console.log('DB: Creating draft invoice with data:', {
+        draftInvoiceId,
+        orderId: data.order_id,
+        userId: data.user_id,
+        subtotal: data.subtotal,
+        totalAmount: data.total_amount
+      })
+      
+      const draftInvoice = await tx.draftInvoice.create({
+        data: {
+          draftInvoiceId,
+          orderId: data.order_id,
+          userId: data.user_id,
+          issueDate,
+          dueDate,
+          subtotal: data.subtotal,
+          taxRate: data.tax_rate,
+          taxAmount: data.tax_amount,
+          totalAmount: data.total_amount,
+          terms: data.terms,
+          notes: data.notes,
+          gstAmount: data.gst_amount,
+          gstRate: data.gst_rate,
+          qstAmount: data.qst_amount,
+          qstRate: data.qst_rate,
+          hstAmount: data.hst_amount,
+          hstRate: data.hst_rate,
+          pstAmount: data.pst_amount,
+          pstRate: data.pst_rate,
+          fromCompanyName: data.from_company_name,
+          fromStreetAddress: data.from_street_address,
+          fromCity: data.from_city,
+          fromProvince: data.from_province,
+          fromPostalCode: data.from_postal_code,
+          fromCountry: data.from_country,
+          fromPhone: data.from_phone,
+          fromEmail: data.from_email,
+          fromTaxId: data.from_tax_id
+        }
+      })
+      
+      console.log('DB: Draft invoice created with ID:', draftInvoice.id)
+      
+      // Create line items
+      if (data.line_items && data.line_items.length > 0) {
+        console.log('DB: Creating draft invoice line items:', data.line_items.length)
+        
+        const lineItems = await Promise.all(
+          data.line_items.map(item => 
+            tx.draftInvoiceLineItem.create({
+              data: {
+                draftInvoiceId: draftInvoice.id,
+                description: item.description,
+                details: item.details,
+                quantity: item.quantity,
+                unitPrice: item.unit_price,
+                totalPrice: item.total_price
+              }
+            })
+          )
+        )
+        
+        console.log('DB: Created draft invoice line items:', lineItems.length)
+      }
+      
+      return draftInvoice
+    })
+    
+    console.log('DB: Draft invoice creation transaction completed successfully')
+    return await getDraftInvoiceById(result.id)
+  } catch (error: any) {
+    console.error('Error creating draft invoice:', error)
+    return null
+  }
+}
+
+// Get draft invoice by ID
+export async function getDraftInvoiceById(id: number): Promise<DraftInvoice | null> {
+  try {
+    const draftInvoice = await prisma.draftInvoice.findUnique({
+      where: { id },
+      include: {
+        lineItems: true,
+        order: {
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            },
+            vehicle: true,
+            user: true
+          }
+        },
+        user: true
+      }
+    })
+    
+    if (!draftInvoice) {
+      return null
+    }
+    
+    return transformDraftInvoice(draftInvoice)
+  } catch (error: any) {
+    console.error('Error getting draft invoice by ID:', error)
+    return null
+  }
+}
+
+// Get draft invoice by order ID
+export async function getDraftInvoiceByOrderId(orderId: number): Promise<DraftInvoice | null> {
+  try {
+    const draftInvoice = await prisma.draftInvoice.findFirst({
+      where: { 
+        orderId,
+        status: 'draft'
+      },
+      include: {
+        lineItems: true,
+        order: {
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            },
+            vehicle: true,
+            user: true
+          }
+        },
+        user: true
+      }
+    })
+    
+    if (!draftInvoice) {
+      return null
+    }
+    
+    return transformDraftInvoice(draftInvoice)
+  } catch (error: any) {
+    console.error('Error getting draft invoice by order ID:', error)
+    return null
+  }
+}
+
+// Helper function to automatically create draft invoice when order is created
+export async function createDraftInvoiceForOrder(orderId: number): Promise<DraftInvoice | null> {
+  try {
+    // Get the order with quote and vehicle information
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        quote: {
+          include: {
+            vehicles: true
+          }
+        },
+        vehicle: true,
+        user: true
+      }
+    })
+    
+    if (!order || !order.quote) {
+      console.error('Order or quote not found for draft invoice creation')
+      return null
+    }
+    
+    // Check if draft invoice already exists for this order
+    const existingDraftInvoice = await prisma.draftInvoice.findFirst({
+      where: { 
+        orderId,
+        status: 'draft'
+      }
+    })
+    
+    if (existingDraftInvoice) {
+      console.log('Draft invoice already exists for order:', orderId)
+      return await getDraftInvoiceById(existingDraftInvoice.id)
+    }
+    
+    // Calculate amounts - prioritize order.customerPrice over quote prices
+    let subtotal = 0
+    const vehicleSpecific = order.vehicle || order.quote.vehicles?.[0]
+    
+    if (order.customerPrice) {
+      // Use the latest customer price from the order (highest priority)
+      subtotal = Number(order.customerPrice)
+    } else if (order.quote.totalPrice && order.quote.vehicles.length > 0) {
+      // Use quote total price divided by number of vehicles
+      subtotal = Number(order.quote.totalPrice) / order.quote.vehicles.length
+    } else if (order.quote.pricePerVehicle) {
+      // Use quote price per vehicle
+      subtotal = Number(order.quote.pricePerVehicle)
+    } else {
+      console.error('No pricing information available for draft invoice creation')
+      return null
+    }
+    
+    // Get tax rates based on delivery address
+    const deliveryAddress = {
+      province: order.quote.deliveryState || 'QC',
+      country: 'Canada'
+    }
+    
+    const taxRates = await getTaxRates(deliveryAddress)
+    
+    // Calculate tax amounts
+    const gstAmount = (subtotal * taxRates.gstRate) / 100
+    const qstAmount = (subtotal * taxRates.qstRate) / 100
+    const hstAmount = (subtotal * taxRates.hstRate) / 100
+    const pstAmount = (subtotal * taxRates.pstRate) / 100
+    const totalTaxAmount = gstAmount + qstAmount + hstAmount + pstAmount
+    const totalAmount = subtotal + totalTaxAmount
+    
+    // Create line items
+    const lineItems = [{
+      description: `Vehicle Transport - ${vehicleSpecific ? `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : 'Vehicle'}`,
+      details: `Transport from ${order.quote.pickupCity || 'Pickup Location'} to ${order.quote.deliveryCity || 'Delivery Location'}`,
+      quantity: 1,
+      unit_price: subtotal,
+      total_price: subtotal
+    }]
+    
+    console.log(`Creating draft invoice for order ${order.orderId} with vehicle-specific pricing: $${subtotal}`)
+    
+    // Create the draft invoice
+    const draftInvoiceData: CreateDraftInvoiceData = {
+      order_id: orderId,
+      user_id: order.userId,
+      subtotal,
+      tax_rate: taxRates.gstRate + taxRates.qstRate + taxRates.hstRate + taxRates.pstRate,
+      tax_amount: totalTaxAmount,
+      gst_rate: taxRates.gstRate,
+      gst_amount: gstAmount,
+      qst_rate: taxRates.qstRate,
+      qst_amount: qstAmount,
+      hst_rate: taxRates.hstRate,
+      hst_amount: hstAmount,
+      pst_rate: taxRates.pstRate,
+      pst_amount: pstAmount,
+      total_amount: totalAmount,
+      terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
+      notes: `Draft invoice for order ${order.orderId}${vehicleSpecific ? ` - ${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : ''}`,
+      from_company_name: 'Central Fleet Transport',
+      from_street_address: '456 Transport Way',
+      from_city: 'Montreal',
+      from_province: 'QC',
+      from_postal_code: 'H3B 2Y7',
+      from_country: 'Canada',
+      from_phone: '(514) 556-3597',
+      from_email: 'billing@centralfleet.ca',
+      from_tax_id: '123456789 RT0001',
+      line_items: lineItems
+    }
+
+    console.log('Draft invoice data:', draftInvoiceData);
+    
+    return await createDraftInvoice(draftInvoiceData)
+  } catch (error: any) {
+    console.error('Error creating draft invoice for order:', error)
+    return null
+  }
+}
+
+// Delete draft invoice when order is dispatched
+export async function deleteDraftInvoiceForOrder(orderId: number): Promise<boolean> {
+  try {
+    const result = await prisma.draftInvoice.deleteMany({
+      where: { 
+        orderId,
+        status: 'draft'
+      }
+    })
+    
+    console.log(`Deleted ${result.count} draft invoice(s) for order ${orderId}`)
+    return true
+  } catch (error: any) {
+    console.error('Error deleting draft invoice for order:', error)
+    return false
+  }
+}
+
+// Helper function to transform Prisma draft invoice to legacy format
+function transformDraftInvoice(draftInvoice: any): DraftInvoice {
+  return {
+    id: draftInvoice.id,
+    draft_invoice_id: draftInvoice.draftInvoiceId,
+    order_id: draftInvoice.orderId,
+    user_id: draftInvoice.userId,
+    status: draftInvoice.status,
+    issue_date: draftInvoice.issueDate.toISOString().split('T')[0],
+    due_date: draftInvoice.dueDate.toISOString().split('T')[0],
+    subtotal: draftInvoice.subtotal.toNumber(),
+    tax_rate: draftInvoice.taxRate.toNumber(),
+    tax_amount: draftInvoice.taxAmount.toNumber(),
+    total_amount: draftInvoice.totalAmount.toNumber(),
+    terms: draftInvoice.terms,
+    notes: draftInvoice.notes,
+    created_at: draftInvoice.createdAt.toISOString(),
+    updated_at: draftInvoice.updatedAt.toISOString(),
+    gst_amount: draftInvoice.gstAmount?.toNumber(),
+    gst_rate: draftInvoice.gstRate?.toNumber(),
+    pst_amount: draftInvoice.pstAmount?.toNumber(),
+    pst_rate: draftInvoice.pstRate?.toNumber(),
+    from_city: draftInvoice.fromCity,
+    from_company_name: draftInvoice.fromCompanyName,
+    from_country: draftInvoice.fromCountry,
+    from_email: draftInvoice.fromEmail,
+    from_phone: draftInvoice.fromPhone,
+    from_postal_code: draftInvoice.fromPostalCode,
+    from_province: draftInvoice.fromProvince,
+    from_street_address: draftInvoice.fromStreetAddress,
+    from_tax_id: draftInvoice.fromTaxId,
+    qst_amount: draftInvoice.qstAmount?.toNumber(),
+    qst_rate: draftInvoice.qstRate?.toNumber(),
+    hst_amount: draftInvoice.hstAmount?.toNumber(),
+    hst_rate: draftInvoice.hstRate?.toNumber(),
+    line_items: draftInvoice.lineItems?.map(transformDraftInvoiceLineItem) || [],
+    order: draftInvoice.order ? {
+      id: draftInvoice.order.id,
+      order_id: draftInvoice.order.orderId,
+      user_id: draftInvoice.order.userId,
+      quote_id: draftInvoice.order.quoteId,
+      status: draftInvoice.order.status.toLowerCase(),
+      carrier_name: draftInvoice.order.carrierName,
+      carrier_contact: draftInvoice.order.carrierContact,
+      carrier_phone: draftInvoice.order.carrierPhone,
+      carrier_email: draftInvoice.order.carrierEmail,
+      tracking_number: draftInvoice.order.trackingNumber,
+      estimated_pickup_date: draftInvoice.order.estimatedPickupDate?.toISOString().split('T')[0],
+      actual_pickup_date: draftInvoice.order.actualPickupDate?.toISOString().split('T')[0],
+      estimated_delivery_date: draftInvoice.order.estimatedDeliveryDate?.toISOString().split('T')[0],
+      actual_delivery_date: draftInvoice.order.actualDeliveryDate?.toISOString().split('T')[0],
+      created_at: draftInvoice.order.createdAt.toISOString(),
+      updated_at: draftInvoice.order.updatedAt.toISOString(),
+      customer_price: draftInvoice.order.customerPrice?.toNumber(),
+      price_per_vehicle: draftInvoice.order.pricePerVehicle?.toNumber(),
+      carrier_cost: draftInvoice.order.carrierCost?.toNumber(),
+      carrier_cost_per_vehicle: draftInvoice.order.carrierCostPerVehicle?.toNumber(),
+      margin: draftInvoice.order.margin?.toNumber(),
+      margin_percentage: draftInvoice.order.marginPercentage?.toNumber(),
+      carrier_id: draftInvoice.order.carrierId,
+      assigned_carrier_quote_id: draftInvoice.order.assignedCarrierQuoteId,
+      carrier_selection_method: draftInvoice.order.carrierSelectionMethod,
+      dispatch_instructions: draftInvoice.order.dispatchInstructions,
+      quote: draftInvoice.order.quote ? {
+        id: draftInvoice.order.quote.id,
+        quote_id: draftInvoice.order.quote.quoteId,
+        user_id: draftInvoice.order.quote.userId,
+        status: draftInvoice.order.quote.status.toLowerCase(),
+        pickup_address: draftInvoice.order.quote.pickupAddress,
+        pickup_city: draftInvoice.order.quote.pickupCity,
+        pickup_state: draftInvoice.order.quote.pickupState,
+        pickup_zip: draftInvoice.order.quote.pickupZip,
+        pickup_date: draftInvoice.order.quote.pickupDate?.toISOString().split('T')[0],
+        pickup_contact_name: draftInvoice.order.quote.pickupContactName,
+        pickup_contact_phone: draftInvoice.order.quote.pickupContactPhone,
+        pickup_contact_email: draftInvoice.order.quote.pickupContactEmail,
+        delivery_address: draftInvoice.order.quote.deliveryAddress,
+        delivery_city: draftInvoice.order.quote.deliveryCity,
+        delivery_state: draftInvoice.order.quote.deliveryState,
+        delivery_zip: draftInvoice.order.quote.deliveryZip,
+        delivery_date: draftInvoice.order.quote.deliveryDate?.toISOString().split('T')[0],
+        delivery_contact_name: draftInvoice.order.quote.deliveryContactName,
+        delivery_contact_phone: draftInvoice.order.quote.deliveryContactPhone,
+        delivery_contact_email: draftInvoice.order.quote.deliveryContactEmail,
+        price_per_vehicle: draftInvoice.order.quote.pricePerVehicle?.toNumber(),
+        total_price: draftInvoice.order.quote.totalPrice?.toNumber(),
+        valid_until: draftInvoice.order.quote.validUntil?.toISOString().split('T')[0],
+        special_instructions: draftInvoice.order.quote.specialInstructions,
+        internal_notes: draftInvoice.order.quote.internalNotes,
+        requested_at: draftInvoice.order.quote.requestedAt.toISOString(),
+        sent_at: draftInvoice.order.quote.sentAt?.toISOString(),
+        responded_at: draftInvoice.order.quote.respondedAt?.toISOString(),
+        created_at: draftInvoice.order.quote.createdAt.toISOString(),
+        updated_at: draftInvoice.order.quote.updatedAt.toISOString(),
+        carrier_cost: draftInvoice.order.quote.carrierCost?.toNumber(),
+        carrier_cost_per_vehicle: draftInvoice.order.quote.carrierCostPerVehicle?.toNumber(),
+        margin: draftInvoice.order.quote.margin?.toNumber(),
+        margin_percentage: draftInvoice.order.quote.marginPercentage?.toNumber(),
+        profit: draftInvoice.order.quote.profit?.toNumber(),
+        selected_carrier_quote_id: draftInvoice.order.quote.selectedCarrierQuoteId,
+        delivery_instructions: draftInvoice.order.quote.deliveryInstructions,
+        pickup_instructions: draftInvoice.order.quote.pickupInstructions,
+        vehicles: draftInvoice.order.quote.vehicles?.map((v: any) => ({
+          id: v.id,
+          quote_id: v.quoteId,
+          vin: v.vin,
+          year: v.year,
+          make: v.make,
+          model: v.model,
+          condition: v.condition.toLowerCase(),
+          transport_type: v.transportType.toLowerCase(),
+          created_at: v.createdAt.toISOString()
+        })) || []
+      } : undefined,
+      vehicle: draftInvoice.order.vehicle ? {
+        id: draftInvoice.order.vehicle.id,
+        quote_id: draftInvoice.order.vehicle.quoteId,
+        vin: draftInvoice.order.vehicle.vin,
+        year: draftInvoice.order.vehicle.year,
+        make: draftInvoice.order.vehicle.make,
+        model: draftInvoice.order.vehicle.model,
+        condition: draftInvoice.order.vehicle.condition.toLowerCase(),
+        transport_type: draftInvoice.order.vehicle.transportType.toLowerCase(),
+        created_at: draftInvoice.order.vehicle.createdAt.toISOString()
+      } : undefined
+    } : undefined
+  }
+}
+
+// Helper function to transform Prisma draft invoice line item to legacy format
+function transformDraftInvoiceLineItem(lineItem: any): DraftInvoiceLineItem {
+  return {
+    ...lineItem,
+    draft_invoice_id: lineItem.draftInvoiceId,
     unit_price: lineItem.unitPrice.toNumber(),
     total_price: lineItem.totalPrice.toNumber(),
     created_at: lineItem.createdAt.toISOString()

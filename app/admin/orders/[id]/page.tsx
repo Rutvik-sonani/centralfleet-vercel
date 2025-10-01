@@ -131,6 +131,50 @@ interface AdminOrder {
     createdAt: string
     updatedAt: string
   }>
+  draftInvoice?: {
+    id: number
+    draft_invoice_id: string
+    order_id: number
+    user_id: number
+    status: string
+    issue_date: string
+    due_date: string
+    subtotal: number
+    tax_rate: number
+    tax_amount: number
+    total_amount: number
+    terms?: string
+    notes?: string
+    created_at: string
+    updated_at: string
+    gst_amount?: number
+    gst_rate?: number
+    pst_amount?: number
+    pst_rate?: number
+    from_city?: string
+    from_company_name?: string
+    from_country?: string
+    from_email?: string
+    from_phone?: string
+    from_postal_code?: string
+    from_province?: string
+    from_street_address?: string
+    from_tax_id?: string
+    qst_amount?: number
+    qst_rate?: number
+    hst_amount?: number
+    hst_rate?: number
+    line_items: Array<{
+      id: number
+      draft_invoice_id: number
+      description: string
+      details?: string
+      quantity: number
+      unit_price: number
+      total_price: number
+      created_at: string
+    }>
+  }
 }
 
 // Enhanced Order interface for new UI features
@@ -640,6 +684,18 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       sentDate: adminOrder.invoices[adminOrder.invoices.length - 1].issueDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].issueDate).toISOString().split('T')[0] : undefined,
       paidDate: adminOrder.invoices[adminOrder.invoices.length - 1].paidDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].paidDate).toISOString().split('T')[0] : undefined,
       paymentMethod: adminOrder.invoices[adminOrder.invoices.length - 1].paymentMethod || undefined,
+      paymentNotes: undefined
+    } : adminOrder.draftInvoice ? {
+      id: adminOrder.draftInvoice.id.toString(),
+      number: adminOrder.draftInvoice.draft_invoice_id,
+      paymentStatus: "draft" as "unpaid" | "paid" | "processing" | "overdue",
+      invoiceStatus: "draft" as "unsent" | "sent" | "completed" | "overdue",
+      amountDue: adminOrder.draftInvoice.total_amount || 0,
+      amountPaid: undefined,
+      dueDate: adminOrder.draftInvoice.due_date ? new Date(adminOrder.draftInvoice.due_date).toISOString().split('T')[0] : '',
+      sentDate: undefined,
+      paidDate: undefined,
+      paymentMethod: undefined,
       paymentNotes: undefined
     } : undefined,
     invoices: adminOrder.invoices || [],
@@ -2584,22 +2640,24 @@ export default function AdminOrderDetailsPage() {
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
                           <span
-                            className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
-                            onClick={() => router.push(`/admin/invoices/${order.invoice?.id}`)}
+                            className={`text-sm ${order.invoice.paymentStatus === "draft" ? "text-orange-600" : "text-blue-600 hover:text-blue-800 cursor-pointer"}`}
+                            onClick={() => order.invoice.paymentStatus !== "draft" && router.push(`/admin/invoices/${order.invoice?.id}`)}
                           >
                             {order.invoice.number}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-gray-500">Payment Status:</span>
-                          <Badge className={`${getPaymentStatusColor(order.invoice.paymentStatus)} text-xs px-2 py-1`}>
-                            {order.invoice.paymentStatus === "paid"
-                              ? "Paid"
-                              : order.invoice.paymentStatus === "unpaid"
-                                ? "Unpaid"
-                                : order.invoice.paymentStatus === "processing"
-                                  ? "Processing"
-                                  : "Overdue"}
+                          <span className="text-sm font-medium text-gray-500">Status:</span>
+                          <Badge className={`${order.invoice.paymentStatus === "draft" ? "bg-orange-100 text-orange-800" : getPaymentStatusColor(order.invoice.paymentStatus)} text-xs px-2 py-1`}>
+                            {order.invoice.paymentStatus === "draft"
+                              ? "Draft"
+                              : order.invoice.paymentStatus === "paid"
+                                ? "Paid"
+                                : order.invoice.paymentStatus === "unpaid"
+                                  ? "Unpaid"
+                                  : order.invoice.paymentStatus === "processing"
+                                    ? "Processing"
+                                    : "Overdue"}
                           </Badge>
                         </div>
                         <div className="flex items-center justify-between">
