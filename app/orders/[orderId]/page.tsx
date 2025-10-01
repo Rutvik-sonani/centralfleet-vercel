@@ -829,23 +829,23 @@ export default function OrderDetailsPage() {
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
                       <span
-                        className={`text-sm ${order.invoice.paymentStatus === "draft" ? "text-orange-600" : "text-blue-600 hover:text-blue-800 cursor-pointer"}`}
-                        onClick={() => order.invoice.paymentStatus !== "draft" && router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                        className={`text-sm ${order.invoice?.paymentStatus === "draft" ? "text-orange-600" : "text-blue-600 hover:text-blue-800 cursor-pointer"}`}
+                        onClick={() => order.invoice?.paymentStatus !== "draft" && router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
                       >
-                        {order.invoice.number || order.invoice.invoiceNumber}
-                        {order.invoice.paymentStatus === "draft" && " (Draft)"}
+                        {order.invoice?.number || order.invoice?.invoiceNumber}
+                        {order.invoice?.paymentStatus === "draft" && " (Draft)"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-500">Status:</span>
-                      <Badge className={`${order.invoice.paymentStatus === "draft" ? "bg-orange-100 text-orange-800" : getPaymentStatusColor(order.invoice.paymentStatus || order.invoice.status)} text-xs px-2 py-1`}>
-                        {order.invoice.paymentStatus === "draft"
+                      <Badge className={`${order.invoice?.paymentStatus === "draft" ? "bg-orange-100 text-orange-800" : getPaymentStatusColor(order.invoice?.paymentStatus || order.invoice?.status)} text-xs px-2 py-1`}>
+                        {order.invoice?.paymentStatus === "draft"
                           ? "Draft"
-                          : order.invoice.paymentStatus === "paid"
+                          : order.invoice?.paymentStatus === "paid"
                             ? "Paid"
-                            : order.invoice.paymentStatus === "unpaid"
+                            : order.invoice?.paymentStatus === "unpaid"
                               ? "Unpaid"
-                              : order.invoice.paymentStatus === "processing"
+                              : order.invoice?.paymentStatus === "processing"
                                 ? "Processing"
                                 : "Overdue"}
                       </Badge>
@@ -853,20 +853,20 @@ export default function OrderDetailsPage() {
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-500">Amount Due:</span>
                       <span className="text-sm font-semibold text-gray-900">
-                        ${(order.invoice.amountDue || 0).toLocaleString()}
+                        ${(order.invoice?.amountDue || 0).toLocaleString()}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-500">Due Date:</span>
-                      <span className="text-sm text-gray-900">{order.invoice.dueDate || 'Not set'}</span>
+                      <span className="text-sm text-gray-900">{order.invoice?.dueDate || 'Not set'}</span>
                     </div>
-                    {order.invoice.sentDate && (
+                    {order.invoice?.sentDate && (
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium text-gray-500">Sent Date:</span>
                         <span className="text-sm text-gray-900">{order.invoice.sentDate}</span>
                       </div>
                     )}
-                    {order.invoice.paidDate && (
+                    {order.invoice?.paidDate && (
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium text-gray-500">Paid Date:</span>
                         <span className="text-sm text-gray-900">{order.invoice.paidDate}</span>
@@ -874,7 +874,7 @@ export default function OrderDetailsPage() {
                     )}
 
                     {/* Invoice Actions */}
-                    {order.invoice.paymentStatus !== "draft" && (
+                    {order.invoice?.paymentStatus !== "draft" && (
                       <div className="flex gap-2 pt-3 border-t">
                         <Button
                           size="sm"

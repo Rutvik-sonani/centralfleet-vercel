@@ -309,6 +309,19 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
     
     // Fetch the complete order with relations
     const completeOrder = await getOrderById(result.id)
+    
+    // Create draft invoice for the order
+    if (completeOrder) {
+      try {
+        const { createDraftInvoiceForOrder } = await import('./invoices')
+        await createDraftInvoiceForOrder(completeOrder.id)
+        console.log(`Draft invoice created for order ${completeOrder.orderId}`)
+      } catch (draftError: any) {
+        console.error(`Error creating draft invoice for order ${completeOrder.orderId}:`, draftError)
+        // Don't fail the order creation if draft invoice creation fails
+      }
+    }
+    
     return completeOrder
   } catch (error: any) {
     console.error('Error creating order:', error)

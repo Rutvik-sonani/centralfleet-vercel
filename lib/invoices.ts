@@ -1402,6 +1402,42 @@ export async function getDraftInvoiceByOrderId(orderId: number): Promise<DraftIn
   }
 }
 
+// Get draft invoice by draft invoice ID
+export async function getDraftInvoiceByDraftInvoiceId(draftInvoiceId: string): Promise<DraftInvoice | null> {
+  try {
+    const draftInvoice = await prisma.draftInvoice.findFirst({
+      where: { 
+        draftInvoiceId,
+        status: 'draft'
+      },
+      include: {
+        lineItems: true,
+        order: {
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            },
+            vehicle: true,
+            user: true
+          }
+        },
+        user: true
+      }
+    })
+    
+    if (!draftInvoice) {
+      return null
+    }
+    
+    return transformDraftInvoice(draftInvoice)
+  } catch (error: any) {
+    console.error('Error getting draft invoice by draft invoice ID:', error)
+    return null
+  }
+}
+
 // Helper function to automatically create draft invoice when order is created
 export async function createDraftInvoiceForOrder(orderId: number): Promise<DraftInvoice | null> {
   try {

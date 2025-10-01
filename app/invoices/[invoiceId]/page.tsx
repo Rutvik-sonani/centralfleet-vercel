@@ -34,7 +34,7 @@ import Link from "next/link"
 interface DisplayInvoice {
   id: string
   number: string
-  status: "paid" | "unpaid" | "overdue" | "processing" | "cancelled"
+  status: "paid" | "unpaid" | "overdue" | "processing" | "cancelled" | "draft"
   statusLabel: string
   issueDate: string
   dueDate: string
@@ -234,7 +234,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
   return {
     id: apiInvoice.invoice_id,
     number: apiInvoice.invoice_id,
-    status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled") || "unpaid",
+    status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled" | "draft") || "unpaid",
     statusLabel: apiInvoice.status.charAt(0).toUpperCase() + apiInvoice.status.slice(1),
     issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
       month: 'long', day: 'numeric', year: 'numeric' 
@@ -340,6 +340,8 @@ const getStatusColor = (status: string) => {
       return "bg-red-100 text-red-800"
     case "processing":
       return "bg-blue-100 text-blue-800"
+    case "draft":
+      return "bg-orange-100 text-orange-800"
     // Order statuses
     case "pending":
       return "bg-gray-100 text-gray-800"
@@ -975,8 +977,59 @@ export default function InvoiceDetailsPage() {
               </CardContent>
             </Card>
 
+            {/* Draft Invoice Notice */}
+            {invoice.status === "draft" && (
+              <Card className="border-orange-200">
+                <CardHeader className="p-4">
+                  <CardTitle className="flex items-center text-lg text-orange-800">
+                    <Clock className="h-4 w-4 md:h-5 md:w-5 mr-2" />
+                    Draft Invoice
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                    <div className="flex items-start">
+                      <AlertTriangle className="h-5 w-5 text-orange-600 mr-3 mt-0.5" />
+                      <div>
+                        <h4 className="text-sm font-medium text-orange-800 mb-1">This is a draft invoice</h4>
+                        <p className="text-sm text-orange-700">
+                          This invoice is still being prepared and is not yet ready for payment. 
+                          You will be notified when the final invoice is available.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Draft Invoice Actions */}
+            {invoice.status === "draft" && (
+              <Card>
+                <CardHeader className="p-4">
+                  <CardTitle className="text-lg">Draft Invoice Actions</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0 space-y-2">
+                  <Button onClick={handleDownloadPDF} variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 text-xs md:text-sm">
+                    <Download className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                    Download Draft PDF
+                  </Button>
+                  
+                  <Button variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 text-xs md:text-sm">
+                    <MessageCircle className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                    Contact Support
+                  </Button>
+
+                  <Button onClick={handleViewOrder} variant="outline" className="w-full justify-start bg-transparent hover:bg-gray-50 text-xs md:text-sm">
+                    <Eye className="h-3 w-3 md:h-4 md:w-4 mr-2" />
+                    View Related Order
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Quick Actions */}
-            {invoice.status !== "cancelled" && (
+            {invoice.status !== "cancelled" && invoice.status !== "draft" && (
               
             <Card>
             <CardHeader className="p-4">
