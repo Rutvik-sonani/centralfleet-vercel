@@ -984,30 +984,41 @@ export default function QuoteRequestPage() {
       const result = data.quote
       
       if (result) {
-        // Upload release form files if any
+        // Upload release form files as vehicle-specific documents
         const vehiclesWithFiles = standardFormData.vehicles.filter(v => v.releaseForm)
         if (vehiclesWithFiles.length > 0) {
-          console.log('Uploading release form files...')
+          console.log('Uploading release form files as vehicle-specific documents...')
           
-          for (const vehicle of vehiclesWithFiles) {
-            if (vehicle.releaseForm) {
-              try {
-                const formData = new FormData()
-                formData.append('file', vehicle.releaseForm)
-                formData.append('description', `Release form for ${vehicle.year} ${vehicle.make} ${vehicle.model}`)
-                
-                const uploadResponse = await fetch(`/api/quotes/${result.id}/attachments`, {
-                  method: 'POST',
-                  body: formData
-                })
-                
-                if (!uploadResponse.ok) {
-                  console.error('Failed to upload release form:', vehicle.releaseForm.name)
-                } else {
-                  console.log('Successfully uploaded release form:', vehicle.releaseForm.name)
+          // Get the created vehicles to get their IDs
+          const quoteResponse = await fetch(`/api/quotes/${result.id}`)
+          const quoteData = await quoteResponse.json()
+          const createdQuote = quoteData.success ? quoteData.quote : null
+          if (createdQuote && createdQuote.vehicles) {
+            for (let i = 0; i < vehiclesWithFiles.length; i++) {
+              const vehicle = vehiclesWithFiles[i]
+              const createdVehicle = createdQuote.vehicles[i]
+              
+              if (vehicle.releaseForm && createdVehicle) {
+                try {
+                  const formData = new FormData()
+                  formData.append('file', vehicle.releaseForm)
+                  formData.append('name', `Release form for ${vehicle.year} ${vehicle.make} ${vehicle.model}`)
+                  formData.append('type', 'OTHER')
+                  formData.append('vehicle_id', createdVehicle.id.toString())
+                  
+                  const uploadResponse = await fetch(`/api/quotes/${result.id}/documents`, {
+                    method: 'POST',
+                    body: formData
+                  })
+                  
+                  if (!uploadResponse.ok) {
+                    console.error('Failed to upload release form:', vehicle.releaseForm.name)
+                  } else {
+                    console.log('Successfully uploaded release form as document:', vehicle.releaseForm.name)
+                  }
+                } catch (uploadError) {
+                  console.error('Error uploading release form:', uploadError)
                 }
-              } catch (uploadError) {
-                console.error('Error uploading release form:', uploadError)
               }
             }
           }

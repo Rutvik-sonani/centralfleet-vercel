@@ -114,12 +114,25 @@ export async function POST(
     const file = formData.get('file') as File
     const name = formData.get('name') as string
     const type = formData.get('type') as string
+    const vehicleId = formData.get('vehicle_id') as string
 
     if (!file || !name || !type) {
       return NextResponse.json(
         { error: 'Missing required fields: file, name, type' },
         { status: 400 }
       )
+    }
+
+    // Validate vehicle_id if provided
+    let numericVehicleId: number | null = null
+    if (vehicleId && vehicleId !== '') {
+      numericVehicleId = parseInt(vehicleId)
+      if (isNaN(numericVehicleId)) {
+        return NextResponse.json(
+          { error: 'Invalid vehicle_id' },
+          { status: 400 }
+        )
+      }
     }
 
     // Validate file type
@@ -227,6 +240,7 @@ export async function POST(
       data: {
         id: uuidv4(),
         quote_id: numericQuoteId,
+        vehicle_id: numericVehicleId,
         name,
         type: documentType,
         url: `/${filePath}`,

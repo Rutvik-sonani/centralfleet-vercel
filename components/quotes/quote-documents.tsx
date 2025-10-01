@@ -101,11 +101,14 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [documentName, setDocumentName] = useState("")
   const [documentType, setDocumentType] = useState("")
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>("")
+  const [vehicles, setVehicles] = useState<any[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const { toast } = useToast()
 
   useEffect(() => {
     fetchDocuments()
+    fetchVehicles()
   }, [quoteId])
 
   const fetchDocuments = async () => {
@@ -126,6 +129,19 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       setError('Failed to load documents')
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const fetchVehicles = async () => {
+    try {
+      const response = await fetch(`/api/quotes/${quoteId}`)
+      const data = await response.json()
+      
+      if (data.success && data.quote.vehicles) {
+        setVehicles(data.quote.vehicles)
+      }
+    } catch (error) {
+      console.error('Error fetching vehicles:', error)
     }
   }
 
@@ -176,6 +192,15 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       return
     }
 
+    if (!selectedVehicleId) {
+      toast({
+        variant: "destructive",
+        title: "Vehicle selection required",
+        description: "Please select a vehicle for this document."
+      })
+      return
+    }
+
     setIsUploading(true)
 
     try {
@@ -183,6 +208,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       formData.append('file', selectedFile)
       formData.append('name', documentName)
       formData.append('type', documentType)
+      formData.append('vehicle_id', selectedVehicleId)
 
       const response = await fetch(`/api/quotes/${quoteId}/documents`, {
         method: 'POST',
@@ -201,6 +227,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
         setSelectedFile(null)
         setDocumentName("")
         setDocumentType("")
+        setSelectedVehicleId("")
         setShowUploadDialog(false)
         
         // Refresh documents
@@ -281,6 +308,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
     setSelectedFile(null)
     setDocumentName("")
     setDocumentType("")
+    setSelectedVehicleId("")
   }
 
   if (isLoading) {
@@ -503,6 +531,25 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
                   {documentTypes.map((type) => (
                     <SelectItem key={type.value} value={type.value}>
                       {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Vehicle Selection */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Vehicle <span className="text-red-500">*</span>
+              </label>
+              <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select vehicle for this document" />
+                </SelectTrigger>
+                <SelectContent>
+                  {vehicles.map((vehicle) => (
+                    <SelectItem key={vehicle.id} value={vehicle.id.toString()}>
+                      {vehicle.year} {vehicle.make} {vehicle.model}
                     </SelectItem>
                   ))}
                 </SelectContent>

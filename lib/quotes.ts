@@ -595,6 +595,19 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   
   console.log(`Created ${orders.length} individual orders for ${quote.vehicles.length} vehicles`)
   
+  // Copy vehicle-specific documents to each order
+  for (const order of orders) {
+    if (order && order.vehicleId) {
+      try {
+        await copyVehicleDocumentsToOrder(order.id, order.vehicleId, quoteId)
+        console.log(`Vehicle-specific documents copied for order ${order.orderId}`)
+      } catch (docError: any) {
+        console.error(`Error copying documents for order ${order.orderId}:`, docError)
+        // Don't fail the order creation if document copying fails
+      }
+    }
+  }
+  
   // Create draft invoices for each order
   for (const order of orders) {
     try {
@@ -609,6 +622,51 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   
   // Note: Invoices will be created later during order dispatch
   return orders
+}
+
+/**
+ * Copy vehicle-specific documents from quote to order
+ */
+async function copyVehicleDocumentsToOrder(orderId: number, vehicleId: number, quoteId: number): Promise<void> {
+  try {
+    // Get all quote documents for this specific vehicle
+    const quoteDocuments = await prisma.quote_documents.findMany({
+      where: {
+        quote_id: quoteId,
+        vehicle_id: vehicleId
+      }
+    })
+
+    console.log(`Found ${quoteDocuments.length} vehicle-specific documents for vehicle ${vehicleId}`)
+
+    // Copy each document to the order
+    for (const doc of quoteDocuments) {
+      const { v4: uuidv4 } = await import('uuid')
+      await prisma.order_documents.create({
+        data: {
+          id: uuidv4(), // Generate new UUID for order document
+          order_id: orderId,
+          name: doc.name,
+          type: doc.type,
+          url: doc.url,
+          uploaded_at: doc.uploaded_at,
+          expiry_date: doc.expiry_date,
+          status: doc.status,
+          verified_by: doc.verified_by,
+          verified_at: doc.verified_at,
+          file_size: doc.file_size,
+          mime_type: doc.mime_type,
+          description: doc.description,
+          uploaded_by: doc.uploaded_by
+        }
+      })
+    }
+
+    console.log(`Successfully copied ${quoteDocuments.length} documents to order ${orderId}`)
+  } catch (error) {
+    console.error('Error copying vehicle documents to order:', error)
+    throw error
+  }
 }
 
 // Note: Invoice creation is now handled by createInvoiceForOrder() in lib/invoices.ts
