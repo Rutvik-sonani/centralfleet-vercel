@@ -61,6 +61,7 @@ model User {
   customerStats           CustomerStats[]
   emailVerificationTokens EmailVerificationToken[]
   invoices                Invoice[]
+  draftInvoices           DraftInvoice[]
   notifications           Notification[]
   order_attachments       order_attachments[]
   order_documents         order_documents[]
@@ -190,6 +191,7 @@ model Order {
   carrierSelectionMethod String?             @default("system") @map("carrier_selection_method") @db.VarChar(20)
   dispatchInstructions   String?             @map("dispatch_instructions")
   invoices               Invoice[]
+  draftInvoices          DraftInvoice[]
   order_attachments      order_attachments[]
   order_documents        order_documents[]
   notes                  OrderNote[]
@@ -270,6 +272,66 @@ model InvoiceLineItem {
 
   @@index([invoiceId])
   @@map("invoice_line_items")
+}
+
+model DraftInvoice {
+  id                Int               @id @default(autoincrement())
+  draftInvoiceId    String            @unique @map("draft_invoice_id") @db.VarChar(20)
+  orderId           Int               @map("order_id")
+  userId            Int               @map("user_id")
+  status            String            @default("draft") @db.VarChar(20)
+  issueDate         DateTime          @map("issue_date") @db.Date
+  dueDate           DateTime          @map("due_date") @db.Date
+  subtotal          Decimal           @db.Decimal(10, 2)
+  taxRate           Decimal           @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount         Decimal           @map("tax_amount") @db.Decimal(10, 2)
+  totalAmount       Decimal           @map("total_amount") @db.Decimal(10, 2)
+  terms             String?
+  notes             String?
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  gstAmount         Decimal?          @map("gst_amount") @db.Decimal(10, 2)
+  gstRate           Decimal?          @map("gst_rate") @db.Decimal(5, 2)
+  pstAmount         Decimal?          @map("pst_amount") @db.Decimal(10, 2)
+  pstRate           Decimal?          @map("pst_rate") @db.Decimal(5, 2)
+  fromCity          String?           @map("from_city") @db.VarChar(100)
+  fromCompanyName   String?           @map("from_company_name") @db.VarChar(255)
+  fromCountry       String?           @map("from_country") @db.VarChar(100)
+  fromEmail         String?           @map("from_email") @db.VarChar(255)
+  fromPhone         String?           @map("from_phone") @db.VarChar(50)
+  fromPostalCode    String?           @map("from_postal_code") @db.VarChar(20)
+  fromProvince      String?           @map("from_province") @db.VarChar(50)
+  fromStreetAddress String?           @map("from_street_address") @db.VarChar(255)
+  fromTaxId         String?           @map("from_tax_id") @db.VarChar(100)
+  qstAmount         Decimal?          @map("qst_amount") @db.Decimal(10, 2)
+  qstRate           Decimal?          @map("qst_rate") @db.Decimal(5, 2)
+  hstAmount         Decimal?          @map("hst_amount") @db.Decimal(10, 2)
+  hstRate           Decimal?          @map("hst_rate") @db.Decimal(5, 2)
+  lineItems         DraftInvoiceLineItem[]
+  order             Order             @relation(fields: [orderId], references: [id])
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status])
+  @@index([issueDate])
+  @@index([dueDate])
+  @@map("draft_invoices")
+}
+
+model DraftInvoiceLineItem {
+  id          Int          @id @default(autoincrement())
+  draftInvoiceId Int       @map("draft_invoice_id")
+  description String       @db.VarChar(255)
+  details     String?
+  quantity    Int          @default(1)
+  unitPrice   Decimal      @map("unit_price") @db.Decimal(10, 2)
+  totalPrice  Decimal      @map("total_price") @db.Decimal(10, 2)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  draftInvoice DraftInvoice @relation(fields: [draftInvoiceId], references: [id], onDelete: Cascade)
+
+  @@index([draftInvoiceId])
+  @@map("draft_invoice_line_items")
 }
 
 model Notification {
