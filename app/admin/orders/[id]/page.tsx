@@ -1029,6 +1029,36 @@ export default function AdminOrderDetailsPage() {
           })
           break
         case "summary":
+          // Calculate pickup and delivery dates based on transit days if stored dates are not available
+          let pickupDateToUse = order.pickupDate || "";
+          let deliveryDateToUse = order.deliveryDate || "";
+          
+          if (!pickupDateToUse || !deliveryDateToUse) {
+            // Get transit days from selected carrier or cheapest carrier
+            let transitDaysString = '';
+            
+            if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+              const selectedQuote = order.quote.carrierQuotes.find(
+                (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                           q.id === order.quote.selectedCarrierQuoteId
+              );
+              transitDaysString = selectedQuote?.transitDays || '';
+            } else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+              const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                const currentPrice = Number(current.carrierAmount) || 0;
+                return currentPrice < cheapestPrice ? current : cheapest;
+              });
+              transitDaysString = cheapestQuote?.transitDays || '';
+            }
+            
+            if (transitDaysString) {
+              const estimatedDates = calculateEstimatedDates(transitDaysString);
+              pickupDateToUse = pickupDateToUse || estimatedDates.pickupDate;
+              deliveryDateToUse = deliveryDateToUse || estimatedDates.deliveryDate;
+            }
+          }
+          
           setEditValues({
             customerPrice: order.customerPrice || 0,
             carrierCost: order.carrierCost || (() => {
@@ -1052,8 +1082,8 @@ export default function AdminOrderDetailsPage() {
               }
               return 0;
             })(),
-            pickupDate: order.pickupDate || "",
-            deliveryDate: order.deliveryDate || "",
+            pickupDate: pickupDateToUse,
+            deliveryDate: deliveryDateToUse,
           })
           break
       }
