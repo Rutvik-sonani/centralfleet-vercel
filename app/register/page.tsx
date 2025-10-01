@@ -160,9 +160,9 @@ export default function RegisterInvitePage() {
       return false
     }
 
-    // Validate billing address
+    // Validate billing address is provided
     if (!billingAddress.address.trim()) {
-      setError("Please enter your billing address")
+      setError("Please enter your address")
       return false
     }
 

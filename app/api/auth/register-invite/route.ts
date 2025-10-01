@@ -10,22 +10,13 @@ export async function POST(request: NextRequest) {
     const { email, firstName, lastName, company, billingAddress } = await request.json()
     console.log('Received data:', { email, firstName, lastName, company, billingAddress })
 
-    if (!email || !firstName || !lastName || !company) {
+    if (!email || !firstName || !lastName || !company || !billingAddress) {
       return NextResponse.json(
         { error: 'All fields are required' },
         { status: 400 }
       )
     }
 
-    // Validate billing address if provided
-    if (billingAddress) {
-      if (!billingAddress.address || !billingAddress.city || !billingAddress.postalCode) {
-        return NextResponse.json(
-          { error: 'Complete billing address is required (address, city, and postal code)' },
-          { status: 400 }
-        )
-      }
-    }
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
