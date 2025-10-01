@@ -1052,7 +1052,8 @@ export default function AdminOrderDetailsPage() {
               }
               return 0;
             })(),
-            // Note: pickupDate and deliveryDate are now calculated automatically and not editable
+            pickupDate: order.pickupDate || "",
+            deliveryDate: order.deliveryDate || "",
           })
           break
       }
@@ -1084,7 +1085,8 @@ export default function AdminOrderDetailsPage() {
               carrierCost: carrierCost,
               margin: margin,
               marginPercent: marginPercent,
-              // Note: pickupDate and deliveryDate are now calculated automatically and not editable
+              pickupDate: editValues.pickupDate || null,
+              deliveryDate: editValues.deliveryDate || null,
             },
             author_id: 1, // TODO: Get from auth context
             author_name: 'Admin User' // TODO: Get from auth context
@@ -2457,101 +2459,121 @@ export default function AdminOrderDetailsPage() {
                           <p className="font-medium text-gray-500">
                             {getPickupLabel(order.status, !!order.actualPickupDate)}
                           </p>
-                          <p className="text-gray-900">
-                            {(() => {
-                              // Show actual pickup date if available (after dispatch)
-                              if (order.actualPickupDate) {
-                                return order.actualPickupDate;
-                              }
-                              // Show dispatched pickup date if available
-                              if (order.pickupDate) {
-                                return order.pickupDate;
-                              }
-                              // Show estimated pickup date based on transit days (before dispatch)
-                              if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                                // Get transit days from selected carrier or cheapest carrier
-                                let transitDaysString = '';
-                                
-                                if (order.quote?.selectedCarrierQuoteId) {
-                                  const selectedQuote = order.quote.carrierQuotes.find(
-                                    (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
-                                               q.id === order.quote.selectedCarrierQuoteId
-                                  );
-                                  transitDaysString = selectedQuote?.transitDays || '';
-                                } else {
-                                  // Use cheapest carrier
-                                  const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
-                                    const cheapestPrice = Number(cheapest.carrierAmount) || 0;
-                                    const currentPrice = Number(current.carrierAmount) || 0;
-                                    return currentPrice < cheapestPrice ? current : cheapest;
-                                  });
-                                  transitDaysString = cheapestQuote?.transitDays || '';
+                          {editingSection === "summary" ? (
+                            <Input
+                              type="date"
+                              value={editValues.pickupDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              className="w-full"
+                            />
+                          ) : (
+                            <p className="text-gray-900">
+                              {(() => {
+                                // Show actual pickup date if available (after dispatch)
+                                if (order.actualPickupDate) {
+                                  return order.actualPickupDate;
                                 }
-                                
-                                if (transitDaysString) {
-                                  const estimatedDates = calculateEstimatedDates(transitDaysString);
-                                  const date = new Date(estimatedDates.pickupDate);
-                                  return date.toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'short',
-                                    day: 'numeric'
-                                  });
+                                // Show dispatched pickup date if available
+                                if (order.pickupDate) {
+                                  return order.pickupDate;
                                 }
-                              }
-                              return "--";
-                            })()}
-                            {order.actualPickupTime && ` at ${order.actualPickupTime}`}
-                          </p>
+                                // Show estimated pickup date based on transit days (before dispatch)
+                                if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                                  // Get transit days from selected carrier or cheapest carrier
+                                  let transitDaysString = '';
+                                  
+                                  if (order.quote?.selectedCarrierQuoteId) {
+                                    const selectedQuote = order.quote.carrierQuotes.find(
+                                      (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                                                 q.id === order.quote.selectedCarrierQuoteId
+                                    );
+                                    transitDaysString = selectedQuote?.transitDays || '';
+                                  } else {
+                                    // Use cheapest carrier
+                                    const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                                      const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                                      const currentPrice = Number(current.carrierAmount) || 0;
+                                      return currentPrice < cheapestPrice ? current : cheapest;
+                                    });
+                                    transitDaysString = cheapestQuote?.transitDays || '';
+                                  }
+                                  
+                                  if (transitDaysString) {
+                                    const estimatedDates = calculateEstimatedDates(transitDaysString);
+                                    const date = new Date(estimatedDates.pickupDate);
+                                    return date.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    });
+                                  }
+                                }
+                                return "--";
+                              })()}
+                              {order.actualPickupTime && ` at ${order.actualPickupTime}`}
+                            </p>
+                          )}
                         </div>
                         <div>
                           <p className="font-medium text-gray-500">
                             {getDeliveryLabel(order.status, order.status === 'delivered' || !!order.actualDeliveryDate)}
                           </p>
-                          <p className="text-gray-900">
-                            {(() => {
-                              // Show actual delivery date if available (after delivery)
-                              if (order.actualDeliveryDate) {
-                                return order.actualDeliveryDate;
-                              }
-                              // Show dispatched delivery date if available
-                              if (order.deliveryDate) {
-                                return order.deliveryDate;
-                              }
-                              // Show estimated delivery date based on transit days (before dispatch)
-                              if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
-                                // Get transit days from selected carrier or cheapest carrier
-                                let transitDaysString = '';
-                                
-                                if (order.quote?.selectedCarrierQuoteId) {
-                                  const selectedQuote = order.quote.carrierQuotes.find(
-                                    (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
-                                               q.id === order.quote.selectedCarrierQuoteId
-                                  );
-                                  transitDaysString = selectedQuote?.transitDays || '';
-                                } else {
-                                  // Use cheapest carrier
-                                  const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
-                                    const cheapestPrice = Number(cheapest.carrierAmount) || 0;
-                                    const currentPrice = Number(current.carrierAmount) || 0;
-                                    return currentPrice < cheapestPrice ? current : cheapest;
-                                  });
-                                  transitDaysString = cheapestQuote?.transitDays || '';
+                          {editingSection === "summary" ? (
+                            <Input
+                              type="date"
+                              value={editValues.deliveryDate || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryDate: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              className="w-full"
+                            />
+                          ) : (
+                            <p className="text-gray-900">
+                              {(() => {
+                                // Show actual delivery date if available (after delivery)
+                                if (order.actualDeliveryDate) {
+                                  return order.actualDeliveryDate;
                                 }
-                                
-                                if (transitDaysString) {
-                                  const estimatedDates = calculateEstimatedDates(transitDaysString);
-                                  const date = new Date(estimatedDates.deliveryDate);
-                                  return date.toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'short',
-                                    day: 'numeric'
-                                  });
+                                // Show dispatched delivery date if available
+                                if (order.deliveryDate) {
+                                  return order.deliveryDate;
                                 }
-                              }
-                              return "--";
-                            })()}
-                            {order.actualDeliveryTime && ` at ${order.actualDeliveryTime}`}
-                          </p>
+                                // Show estimated delivery date based on transit days (before dispatch)
+                                if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+                                  // Get transit days from selected carrier or cheapest carrier
+                                  let transitDaysString = '';
+                                  
+                                  if (order.quote?.selectedCarrierQuoteId) {
+                                    const selectedQuote = order.quote.carrierQuotes.find(
+                                      (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || 
+                                                 q.id === order.quote.selectedCarrierQuoteId
+                                    );
+                                    transitDaysString = selectedQuote?.transitDays || '';
+                                  } else {
+                                    // Use cheapest carrier
+                                    const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+                                      const cheapestPrice = Number(cheapest.carrierAmount) || 0;
+                                      const currentPrice = Number(current.carrierAmount) || 0;
+                                      return currentPrice < cheapestPrice ? current : cheapest;
+                                    });
+                                    transitDaysString = cheapestQuote?.transitDays || '';
+                                  }
+                                  
+                                  if (transitDaysString) {
+                                    const estimatedDates = calculateEstimatedDates(transitDaysString);
+                                    const date = new Date(estimatedDates.deliveryDate);
+                                    return date.toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    });
+                                  }
+                                }
+                                return "--";
+                              })()}
+                              {order.actualDeliveryTime && ` at ${order.actualDeliveryTime}`}
+                            </p>
+                          )}
                         </div>
                       </div>
 

@@ -309,12 +309,38 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     // Find the selected carrier quote data
     const selectedQuote = order.quote.carrierQuotes.find((q: any) => q.id === carrierId);
     if (selectedQuote) {
-      // Calculate pickup and delivery dates based on transit time (business days only)
       const selectedCarrier = availableCarriers.find(carrier => carrier.id === carrierId);
       if (selectedCarrier) {
-        const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
-        setDispatchPickupDate(calculatedDates.pickupDate);
-        setDispatchDeliveryDate(calculatedDates.deliveryDate);
+        // First check if dates exist in the database (from order or adminOrder)
+        let initialPickupDate = "";
+        let initialDeliveryDate = "";
+        
+        // Check for existing dates in order data
+        if (order.pickupDate) {
+          initialPickupDate = order.pickupDate;
+        } else if (adminOrder?.pickup_date) {
+          initialPickupDate = adminOrder.pickup_date;
+        }
+        
+        if (order.deliveryDate) {
+          initialDeliveryDate = order.deliveryDate;
+        } else if (adminOrder?.delivery_date) {
+          initialDeliveryDate = adminOrder.delivery_date;
+        }
+        
+        // If no dates found in database, calculate from transit days
+        if (!initialPickupDate || !initialDeliveryDate) {
+          const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+          if (!initialPickupDate) {
+            initialPickupDate = calculatedDates.pickupDate;
+          }
+          if (!initialDeliveryDate) {
+            initialDeliveryDate = calculatedDates.deliveryDate;
+          }
+        }
+        
+        setDispatchPickupDate(initialPickupDate);
+        setDispatchDeliveryDate(initialDeliveryDate);
       }
     }
   };
@@ -380,10 +406,36 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           if (selectedCarrier) {
             setSelectedDispatchCarrier(selectedCarrier.id);
             
-            // Calculate pickup and delivery dates based on transit time (business days only)
-            const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
-            setDispatchPickupDate(calculatedDates.pickupDate);
-            setDispatchDeliveryDate(calculatedDates.deliveryDate);
+            // First check if dates exist in the database (from order or adminOrder)
+            let initialPickupDate = "";
+            let initialDeliveryDate = "";
+            
+            // Check for existing dates in order data
+            if (order.pickupDate) {
+              initialPickupDate = order.pickupDate;
+            } else if (adminOrder?.pickup_date) {
+              initialPickupDate = adminOrder.pickup_date;
+            }
+            
+            if (order.deliveryDate) {
+              initialDeliveryDate = order.deliveryDate;
+            } else if (adminOrder?.delivery_date) {
+              initialDeliveryDate = adminOrder.delivery_date;
+            }
+            
+            // If no dates found in database, calculate from transit days
+            if (!initialPickupDate || !initialDeliveryDate) {
+              const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+              if (!initialPickupDate) {
+                initialPickupDate = calculatedDates.pickupDate;
+              }
+              if (!initialDeliveryDate) {
+                initialDeliveryDate = calculatedDates.deliveryDate;
+              }
+            }
+            
+            setDispatchPickupDate(initialPickupDate);
+            setDispatchDeliveryDate(initialDeliveryDate);
           }
         } else {
           setError('No carrier quotes available for this order');
@@ -632,41 +684,23 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label className="text-sm font-medium text-gray-700 mb-2 block">Est. Pickup Date</Label>
-                <div className="relative">
-                  <div className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 cursor-not-allowed">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm">
-                        {dispatchPickupDate ? new Date(dispatchPickupDate).toLocaleDateString('en-GB', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric'
-                        }) : 'Select a carrier'}
-                      </span>
-                      <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
+                <Input
+                  type="date"
+                  value={dispatchPickupDate}
+                  onChange={(e) => setDispatchPickupDate(e.target.value)}
+                  className="w-full"
+                  disabled={!selectedDispatchCarrier}
+                />
               </div>
               <div>
                 <Label className="text-sm font-medium text-gray-700 mb-2 block">Est. Delivery Date</Label>
-                <div className="relative">
-                  <div className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-gray-900 cursor-not-allowed">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm">
-                        {dispatchDeliveryDate ? new Date(dispatchDeliveryDate).toLocaleDateString('en-GB', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric'
-                        }) : 'Select a carrier'}
-                      </span>
-                      <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
+                <Input
+                  type="date"
+                  value={dispatchDeliveryDate}
+                  onChange={(e) => setDispatchDeliveryDate(e.target.value)}
+                  className="w-full"
+                  disabled={!selectedDispatchCarrier}
+                />
               </div>
             </div>
           </div>
