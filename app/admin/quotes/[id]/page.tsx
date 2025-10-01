@@ -735,6 +735,17 @@ export default function AdminQuoteDetailsPage() {
   const [compareMode, setCompareMode] = useState(false)
   const [quotesToCompare, setQuotesToCompare] = useState<string[]>([])
 
+  // Sync selected quote state with carrier quotes data changes
+  useEffect(() => {
+    if (carrierQuotesHook.quotes && carrierQuotesHook.quotes.length > 0) {
+      // Check if the currently selected quote still exists in the quotes list
+      if (selectedReceivedQuote && !carrierQuotesHook.quotes.find(q => q.id === selectedReceivedQuote)) {
+        console.log('🔍 SELECTEDRECEIVEDQUOTE: Selected quote no longer exists, clearing selection')
+        setSelectedReceivedQuote(null)
+      }
+    }
+  }, [carrierQuotesHook.quotes, selectedReceivedQuote])
+
   // Quote response form states
   const [quoteResponseData, setQuoteResponseData] = useState({
     carrierAmount: '',
@@ -1575,6 +1586,9 @@ Central Fleet Team`,
       // Update request status to "responded"
       await carrierRequestsHook.updateRequestStatus(selectedRequestForQuote, 'responded', adminId)
 
+      // Refresh carrier cost hook to update margin and profit calculations
+      await carrierCostHook.refreshData()
+
       setShowCreateQuoteResponseModal(false)
       setSelectedRequestForQuote(null)
 
@@ -1645,7 +1659,11 @@ Central Fleet Team`,
       await carrierQuotesHook.fetchAssignedCarriers(quote.id)
     } catch (error) {
       console.error('Error assigning carrier:', error)
-      toast.error(`Failed to assign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      toast({
+        title: "Error",
+        description: `Failed to assign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        variant: "destructive"
+      })
     }
   }
 
@@ -1666,7 +1684,11 @@ Central Fleet Team`,
       await carrierQuotesHook.fetchAssignedCarriers(quote.id)
     } catch (error) {
       console.error('Error unassigning carrier:', error)
-      toast.error(`Failed to unassign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      toast({
+        title: "Error",
+        description: `Failed to unassign carrier: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        variant: "destructive"
+      })
     }
   }
 
@@ -1704,13 +1726,18 @@ Central Fleet Team`,
       // Refresh the assigned carriers list and quotes
       await carrierQuotesHook.fetchAssignedCarriers(quote.id)
       await carrierQuotesHook.refresh()
+      
+      // Refresh carrier cost hook to update margin and profit calculations
+      await carrierCostHook.refreshData()
+      
       router.refresh()
 
     } catch (error) {
       console.error('Error handling quote selection:', error)
+      const action = selectedReceivedQuote === carrierQuoteId ? 'deselect' : 'select'
       toast({
         title: "Error",
-        description: `Failed to ${selectedReceivedQuote === carrierQuoteId ? 'deselect' : 'select'} quote: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        description: `Failed to ${action} quote: ${error instanceof Error ? error.message : 'Unknown error'}`,
         variant: "destructive"
       })
     } finally {
@@ -1784,6 +1811,9 @@ Central Fleet Team`,
       if (carrierQuotesHook) {
         carrierQuotesHook.refresh()
       }
+      
+      // Refresh carrier cost hook to update margin and profit calculations
+      await carrierCostHook.refreshData()
 
     } catch (error) {
       console.error('Error saving edited quote:', error)
@@ -2113,6 +2143,9 @@ Central Fleet Team`,
 
       // Refresh quotes to show updated data
       await carrierQuotesHook.refresh()
+      
+      // Refresh carrier cost hook to update margin and profit calculations
+      await carrierCostHook.refreshData()
 
       toast({ title: 'Success', description: 'Quote updated successfully' })
     } catch (error) {
@@ -5973,10 +6006,14 @@ Central Fleet Team`,
                       setCarrierSearchTerm('');
                       setShowManualQuoteModal(false)
                       router.refresh()
+                      
                       // Refresh received quotes to show the new manual quote
                       if (carrierQuotesHook?.refresh) {
                         await carrierQuotesHook.refresh()
                       }
+                      
+                      // Refresh carrier cost hook to update margin and profit calculations
+                      await carrierCostHook.refreshData()
 
                       setRetryCount(prev => prev + 1);
                     } catch (error) {
