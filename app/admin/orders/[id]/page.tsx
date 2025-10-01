@@ -966,6 +966,9 @@ export default function AdminOrderDetailsPage() {
         const enhancedOrder = convertToEnhancedOrder(result)
         setOrder(enhancedOrder)
         
+        // Reload order data to get updated invoice information
+        await loadOrder()
+        
         toast({
           title: "Success",
           description: "Order status updated successfully!",
@@ -1327,6 +1330,9 @@ export default function AdminOrderDetailsPage() {
         setOrder(enhancedOrder)
         setShowDispatchModal(false)
         
+        // Reload order data to get updated invoice information
+        await loadOrder()
+        
         toast({
           title: "Success",
           description: "Order dispatched successfully!",
@@ -1371,6 +1377,9 @@ export default function AdminOrderDetailsPage() {
         setAdminOrder(result.order)
         const enhancedOrder = convertToEnhancedOrder(result)
         setOrder(enhancedOrder)
+        
+        // Reload order data to get updated invoice information
+        await loadOrder()
         
         toast({
           title: "Success",
