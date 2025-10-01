@@ -40,10 +40,25 @@ export async function GET(
         { status: 404 }
       )
     }
+
+    // Get draft invoice if no regular invoices exist
+    let draftInvoice = null
+    if (!order.invoices || order.invoices.length === 0) {
+      try {
+        const { getDraftInvoiceByOrderId } = await import('@/lib/invoices')
+        draftInvoice = await getDraftInvoiceByOrderId(order.id)
+      } catch (error) {
+        console.error('Error fetching draft invoice:', error)
+        // Don't fail the request if draft invoice fetch fails
+      }
+    }
     
     return NextResponse.json({
       success: true,
-      order
+      order: {
+        ...order,
+        draftInvoice
+      }
     })
   } catch (error) {
     console.error('Get order error:', error)
