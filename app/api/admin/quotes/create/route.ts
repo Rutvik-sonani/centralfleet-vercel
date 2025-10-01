@@ -74,8 +74,8 @@ export async function POST(request: NextRequest) {
     
     // Validate required fields
     const requiredFields = [
-      'pickup_address', 'pickup_city', 'pickup_state', 'pickup_zip',
-      'delivery_address', 'delivery_city', 'delivery_state', 'delivery_zip', 'vehicles'
+      'pickup_address', 'pickup_city',
+      'delivery_address', 'delivery_city', 'vehicles'
     ]
     
     for (const field of requiredFields) {
