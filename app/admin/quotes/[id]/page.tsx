@@ -4150,20 +4150,12 @@ Central Fleet Team`,
                             onKeyDown={handleKeyDown}
                             placeholder="Pickup address"
                           />
-                          <div className="grid grid-cols-2 gap-2">
-                            <Input
-                              value={editValues.pickupDate || ""}
-                              onChange={(e) => setEditValues({ ...editValues, pickupDate: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              type="date"
-                            />
-                            <Input
-                              value={editValues.pickupPhone || ""}
-                              onChange={(e) => setEditValues({ ...editValues, pickupPhone: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Phone"
-                            />
-                          </div>
+                          <Input
+                            value={editValues.pickupPhone || ""}
+                            onChange={(e) => setEditValues({ ...editValues, pickupPhone: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Phone"
+                          />
                           <Input
                             value={editValues.pickupContact || ""}
                             onChange={(e) => setEditValues({ ...editValues, pickupContact: e.target.value })}
@@ -4182,10 +4174,6 @@ Central Fleet Team`,
                             ].filter(Boolean).join(', ')}
                           </p>
                           <div className="space-y-1">
-                            <div className="flex items-center text-sm text-gray-500">
-                              <CalendarIcon className="h-4 w-4 mr-2" />
-                              Pickup Date: {quote?.route?.pickup?.date}
-                            </div>
                             <div className="flex items-center text-sm text-gray-500">
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.pickup?.contact} - {quote?.route?.pickup?.phone}
@@ -4221,20 +4209,12 @@ Central Fleet Team`,
                             onKeyDown={handleKeyDown}
                             placeholder="Delivery address"
                           />
-                          <div className="grid grid-cols-2 gap-2">
-                            <Input
-                              value={editValues.deliveryDate || ""}
-                              onChange={(e) => setEditValues({ ...editValues, deliveryDate: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              type="date"
-                            />
-                            <Input
-                              value={editValues.deliveryPhone || ""}
-                              onChange={(e) => setEditValues({ ...editValues, deliveryPhone: e.target.value })}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Phone"
-                            />
-                          </div>
+                          <Input
+                            value={editValues.deliveryPhone || ""}
+                            onChange={(e) => setEditValues({ ...editValues, deliveryPhone: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="Phone"
+                          />
                           <Input
                             value={editValues.deliveryContact || ""}
                             onChange={(e) => setEditValues({ ...editValues, deliveryContact: e.target.value })}
@@ -4253,10 +4233,6 @@ Central Fleet Team`,
                             ].filter(Boolean).join(', ')}
                           </p>
                           <div className="space-y-1">
-                            <div className="flex items-center text-sm text-gray-500">
-                              <CalendarIcon className="h-4 w-4 mr-2" />
-                              Delivery Date: {quote?.route?.delivery.date}
-                            </div>
                             <div className="flex items-center text-sm text-gray-500">
                               <Phone className="h-4 w-4 mr-2" />
                               Contact: {quote?.route?.delivery.contact} - {quote?.route?.delivery.phone}

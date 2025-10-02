@@ -1257,7 +1257,8 @@ export default function QuoteDetailsPage() {
                   <CardTitle>Quote Actions</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <Button
+                  {quote.status === "quote_sent" && (
+                    <Button
                     onClick={handleAcceptQuote}
                     disabled={isAcceptingQuote}
                     className="w-full bg-green-600 hover:bg-green-700"
@@ -1274,6 +1275,8 @@ export default function QuoteDetailsPage() {
                       </>
                     )}
                   </Button>
+                  )}
+                  {quote.status === "quote_sent" && (
                   <Button
                     variant="outline"
                     onClick={handleDeclineQuote}
@@ -1282,6 +1285,7 @@ export default function QuoteDetailsPage() {
                   >
                     {isDecliningQuote ? "Declining..." : "Decline Quote"}
                   </Button>
+                  )}
                   <Button
                     variant="destructive"
                     onClick={handleCancelQuote}
