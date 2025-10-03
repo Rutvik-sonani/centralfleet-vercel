@@ -4563,55 +4563,6 @@ Central Fleet Team`,
                         </div>
                       )}
 
-                      {quote.status === "sent_to_customer" && !isQuoteReadonly(quote.status) && (
-                        <div className="pt-4 border-t">
-                          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
-                            <div className="flex items-center gap-2 mb-2">
-                              <Clock className="h-4 w-4 text-yellow-600" />
-                              <span className="text-sm font-medium text-yellow-900">Awaiting Customer Response</span>
-                            </div>
-                            <p className="text-sm text-yellow-700">
-                              Quote sent to customer. Waiting for acceptance or decline.
-                            </p>
-                          </div>
-                          <div className="space-y-2">
-                            <Button
-                              className="w-full bg-green-600 hover:bg-green-700"
-                              onClick={() => setShowAcceptQuoteModal(true)}
-                            >
-                              <CheckCircle className="h-4 w-4 mr-2" />
-                              Accept (Admin Override)
-                            </Button>
-                            <Button
-                              variant="outline"
-                              className="w-full border-red-300 text-red-700 hover:bg-red-50 bg-transparent"
-                              onClick={() => setShowDeclineQuoteModal(true)}
-                            >
-                              <AlertCircle className="h-4 w-4 mr-2" />
-                              Decline (Admin Override)
-                            </Button>
-                            <Button
-                              variant="outline"
-                              className="w-full border-red-300 text-red-700 hover:bg-red-50 bg-transparent"
-                              onClick={handleCancelQuote}
-                              disabled={isCancellingQuote}
-                            >
-                              {isCancellingQuote ? (
-                                <>
-                                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                                  Cancelling...
-                                </>
-                              ) : (
-                                <>
-                                  <X className="h-4 w-4 mr-2" />
-                                  Cancel Quote
-                                </>
-                              )}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-
                       {quote.status === "quote_accepted" && (
                         <div className="pt-4 border-t">
                           <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
