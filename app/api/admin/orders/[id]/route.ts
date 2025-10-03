@@ -303,6 +303,98 @@ export async function PATCH(
         invoice: newInvoice,
         message: 'Invoice regenerated successfully'
       })
+    } else if (action === 'generate_invoice') {
+      // Check if order exists
+      const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+          invoices: true,
+          user: true,
+          quote: {
+            include: {
+              vehicles: true
+            }
+          },
+          vehicle: true
+        }
+      })
+
+      if (!order) {
+        return NextResponse.json(
+          { error: 'Order not found' },
+          { status: 404 }
+        )
+      }
+
+      // Check if there are any existing invoices for this order
+      if (order.invoices && order.invoices.length > 0) {
+        return NextResponse.json(
+          { error: 'Invoice already exists for this order' },
+          { status: 400 }
+        )
+      }
+
+      // Check if there's a draft invoice to generate from
+      const { getDraftInvoiceByOrderId } = await import('@/lib/invoices')
+      const draftInvoice = await getDraftInvoiceByOrderId(orderId)
+      
+      if (!draftInvoice) {
+        return NextResponse.json(
+          { error: 'No draft invoice found for this order' },
+          { status: 400 }
+        )
+      }
+
+      // Create a new invoice based on the draft invoice
+      console.log('🔄 Starting invoice generation from draft for order:', orderId)
+      const { createInvoiceForOrder } = await import('@/lib/invoices')
+      console.log('📞 Calling createInvoiceForOrder...')
+      const newInvoice = await createInvoiceForOrder(orderId)
+      console.log('📋 createInvoiceForOrder result:', newInvoice ? `Invoice ${newInvoice.invoiceId} created` : 'null - failed')
+
+      if (!newInvoice) {
+        console.error('❌ Failed to create new invoice for order:', orderId)
+        return NextResponse.json(
+          { error: 'Failed to create new invoice' },
+          { status: 500 }
+        )
+      }
+
+      // Delete the draft invoice after successful generation
+      const { deleteDraftInvoiceForOrder } = await import('@/lib/invoices')
+      await deleteDraftInvoiceForOrder(orderId)
+      console.log('🗑️ Draft invoice deleted for order:', orderId)
+
+      // Create a note about the invoice generation
+      await prisma.orderNote.create({
+        data: {
+          orderId,
+          content: `Invoice generated from draft. New invoice ${newInvoice.invoiceId} has been created.`,
+          type: 'SYSTEM_UPDATE',
+          authorId: author_id || null,
+          authorName: author_name || 'System',
+          isInternal: true
+        }
+      })
+
+      // Get the updated order with the new invoice
+      updatedOrder = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+          vehicle: true,
+          user: true,
+          quote: true,
+          assignedCarrierQuote: true,
+          invoices: true
+        }
+      })
+
+      return NextResponse.json({
+        success: true,
+        order: updatedOrder,
+        invoice: newInvoice,
+        message: 'Invoice generated successfully from draft'
+      })
     } else if (action === 'update_order') {
       if (!orderData) {
         return NextResponse.json(

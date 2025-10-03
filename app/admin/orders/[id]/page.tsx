@@ -688,8 +688,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     } : adminOrder.draftInvoice ? {
       id: adminOrder.draftInvoice.id.toString(),
       number: adminOrder.draftInvoice.draft_invoice_id,
-      paymentStatus: "draft" as "unpaid" | "paid" | "processing" | "overdue",
-      invoiceStatus: "draft" as "unsent" | "sent" | "completed" | "overdue",
+      paymentStatus: "draft" as "unpaid" | "paid" | "processing" | "overdue" | "draft",
+      invoiceStatus: "draft" as "unsent" | "sent" | "completed" | "overdue" | "draft",
       amountDue: adminOrder.draftInvoice.total_amount || 0,
       amountPaid: undefined,
       dueDate: adminOrder.draftInvoice.due_date ? new Date(adminOrder.draftInvoice.due_date).toISOString().split('T')[0] : '',
@@ -841,6 +841,7 @@ export default function AdminOrderDetailsPage() {
   const [order, setOrder] = useState<EnhancedOrder | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isRegeneratingInvoice, setIsRegeneratingInvoice] = useState(false)
+  const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false)
   const [showMap, setShowMap] = useState(false)
   const [newNote, setNewNote] = useState("")
 
@@ -1433,6 +1434,56 @@ export default function AdminOrderDetailsPage() {
       })
     } finally {
       setIsRegeneratingInvoice(false)
+    }
+  }
+
+  const handleGenerateInvoice = async () => {
+    if (!adminOrder) return
+
+    setIsGeneratingInvoice(true)
+    
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'generate_invoice',
+          author_id: 1, // TODO: Get from auth context
+          author_name: 'Admin' // TODO: Get from auth context
+        })
+      })
+
+      const result = await response.json()
+      
+      if (result.success) {
+        // Update the order state with the new invoice information
+        setAdminOrder(result.order)
+        const enhancedOrder = convertToEnhancedOrder(result)
+        setOrder(enhancedOrder)
+        
+        // Reload order data to get updated invoice information
+        await loadOrder()
+        
+        toast({
+          title: "Success",
+          description: `Invoice generated successfully! New invoice: ${result.invoice?.invoiceId}`,
+        })
+      } else {
+        toast({
+          title: "Error",
+          description: result.error || 'Failed to generate invoice',
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error('Failed to generate invoice:', error)
+      toast({
+        title: "Error",
+        description: "Failed to generate invoice",
+        variant: "destructive",
+      })
+    } finally {
+      setIsGeneratingInvoice(false)
     }
   }
 
@@ -2746,7 +2797,22 @@ export default function AdminOrderDetailsPage() {
 
                         {/* Invoice Actions */}
                         <div className="flex gap-2 pt-3 border-t">
-                          {order.invoice.invoiceStatus === "unsent" && (
+                          {order.invoice.paymentStatus === "draft" && (
+                            <Button
+                              size="sm"
+                              onClick={handleGenerateInvoice}
+                              disabled={isGeneratingInvoice}
+                              className="flex-1 bg-green-600 hover:bg-green-700"
+                            >
+                              {isGeneratingInvoice ? (
+                                <Loader className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <FileText className="h-4 w-4 mr-2" />
+                              )}
+                              {isGeneratingInvoice ? "Generating..." : "Generate Invoice"}
+                            </Button>
+                          )}
+                          {order.invoice.invoiceStatus === "unsent" && order.invoice.paymentStatus !== "draft" && (
                             <Button
                               size="sm"
                               onClick={() => setShowSendInvoiceModal(true)}

@@ -509,23 +509,8 @@ export async function updateOrderStatus(
       }
     })
 
-    // Create invoice when order is dispatched (status changed to 'confirmed')
-    if (status === 'confirmed') {
-      try {
-        // First delete any existing draft invoices for this order
-        const { deleteDraftInvoiceForOrder } = await import('../invoices')
-        await deleteDraftInvoiceForOrder(orderId)
-        console.log(`Draft invoice deleted for order ${updatedOrder.orderId}`)
-        
-        // Then create the actual invoice
-        const { createInvoiceForOrder } = await import('../invoices')
-        const invoice = await createInvoiceForOrder(orderId)
-        console.log(`Invoice created during dispatch for order ${updatedOrder.orderId}: ${invoice?.invoiceId}`)
-      } catch (invoiceError) {
-        console.error(`Error creating invoice during dispatch for order ${updatedOrder.orderId}:`, invoiceError)
-        // Don't fail the status update if invoice creation fails
-      }
-    }
+    // Note: Invoice generation is now handled manually by admin through the UI
+    // No automatic invoice creation during dispatch
 
     // Create notification for order status change
     try {

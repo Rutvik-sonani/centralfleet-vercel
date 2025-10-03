@@ -589,16 +589,8 @@ export async function updateOrderStatus(
       data: updateData
     })
     
-    // If order status is changed to delivered, automatically create an invoice
-    if (data.status && data.status.toLowerCase() === 'delivered') {
-      try {
-        const { createInvoiceForOrder } = await import('./invoices')
-        await createInvoiceForOrder(id)
-        console.log('Invoice automatically created for delivered order:', id)
-      } catch (error) {
-        console.error('Error creating automatic invoice for order:', id, error)
-      }
-    }
+    // Note: Invoice generation is now handled manually by admin through the UI
+    // No automatic invoice creation when order is delivered
 
     // Create notification for order status change
     if (data.status) {
