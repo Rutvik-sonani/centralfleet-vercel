@@ -1010,10 +1010,10 @@ function AdminQuotesContent() {
                                 {quote.customer?.name || 'Unknown Customer'}
                               </p>
                             </Link>
-                             {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
+                             {(quote.customer?.phone || quote.customer?.contact?.phone) && (
                                <div className="flex items-center space-x-1 text-xs text-gray-500 mt-1">
                                  <Phone className="h-3 w-3" />
-                                 <span className="truncate">{quote.customer?.contact?.phone}</span>
+                                 <span className="truncate">{quote.customer?.phone || quote.customer?.contact?.phone}</span>
                                </div>
                              )}
                            </div>

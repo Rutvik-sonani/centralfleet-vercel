@@ -456,7 +456,11 @@ export async function getOrderById(id: number): Promise<Order | null> {
         vehicle: true, // Include the specific vehicle for this order
         user: true,
         invoices: true, // Include the invoices for this order
-        Carrier: true
+        Carrier: {
+          include: {
+            contacts: true
+          }
+        }
       }
     })
     
@@ -991,9 +995,9 @@ function transformOrder(order: any): Order {
     carrier: order.Carrier ? {
       id: order.Carrier.id,
       name: order.Carrier.name,
-      contactName: order.Carrier.contactName,
-      contactPhone: order.Carrier.contactPhone,
-      contactEmail: order.Carrier.contactEmail
+      contactName: order.Carrier.contacts?.find(c => c.isPrimary)?.name || order.Carrier.contacts?.[0]?.name || order.Carrier.contactName || '-',
+      contactPhone: order.Carrier.contacts?.find(c => c.isPrimary)?.phone || order.Carrier.contacts?.[0]?.phone || order.Carrier.contactPhone || '-',
+      contactEmail: order.Carrier.contacts?.find(c => c.isPrimary)?.email || order.Carrier.contacts?.[0]?.email || order.Carrier.contactEmail || '-'
     } : undefined,
     invoice: order.invoices && order.invoices.length > 0 ? {
       id: order.invoices[order.invoices.length - 1].id,

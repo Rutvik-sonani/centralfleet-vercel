@@ -531,14 +531,14 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       name: adminOrder.user?.company || adminOrder.customer?.company || 'Unknown Company',
       type: 'Customer',
       contact: `${adminOrder.user?.firstName || adminOrder.customer?.first_name || ''} ${adminOrder.user?.lastName || adminOrder.customer?.last_name || ''}`.trim() || 'Unknown Contact',
-      phone: adminOrder.quote?.pickupContactPhone || adminOrder.quote?.deliveryContactPhone || 'Not available',
-      email: adminOrder.user?.email || adminOrder.customer?.email || 'Not available',
+      phone: adminOrder.user?.phone || adminOrder.customer?.phone || adminOrder.quote?.pickupContactPhone || adminOrder.quote?.deliveryContactPhone || '-',
+      email: adminOrder.user?.email || adminOrder.customer?.email || '-',
     },
     vehicle: {
       year: String(adminOrder.vehicle?.year || adminOrder.quote?.vehicles?.[0]?.year || 'Unknown'),
       make: adminOrder.vehicle?.make || adminOrder.quote?.vehicles?.[0]?.make || 'Unknown',
       model: adminOrder.vehicle?.model || adminOrder.quote?.vehicles?.[0]?.model || 'Unknown',
-      vin: adminOrder.vehicle?.vin || adminOrder.quote?.vehicles?.[0]?.vin || 'Not available',
+      vin: adminOrder.vehicle?.vin || adminOrder.quote?.vehicles?.[0]?.vin || '-',
       condition: adminOrder.vehicle?.condition || adminOrder.quote?.vehicles?.[0]?.condition || 'Unknown',
       transportType: adminOrder.vehicle?.transportType || adminOrder.quote?.vehicles?.[0]?.transportType || 'Open Transport',
     },
@@ -550,13 +550,13 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         address: `${adminOrder.quote?.pickupAddress || ''}, ${adminOrder.quote?.pickupCity || ''}, ${adminOrder.quote?.pickupState || ''} ${adminOrder.quote?.pickupZip || ''}`.replace(/,\s*,/g, ',').trim(),
         date: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD',
         contact: adminOrder.quote?.pickupContactName || `${adminOrder.user?.firstName || ''} ${adminOrder.user?.lastName || ''}`.trim() || 'Unknown',
-        phone: adminOrder.quote?.pickupContactPhone || 'Not available',
+        phone: adminOrder.quote?.pickupContactPhone || '-',
       },
       delivery: {
         address: `${adminOrder.quote?.deliveryAddress || ''}, ${adminOrder.quote?.deliveryCity || ''}, ${adminOrder.quote?.deliveryState || ''} ${adminOrder.quote?.deliveryZip || ''}`.replace(/,\s*,/g, ',').trim(),
         date: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD',
         contact: adminOrder.quote?.deliveryContactName || `${adminOrder.user?.firstName || ''} ${adminOrder.user?.lastName || ''}`.trim() || 'Unknown',
-        phone: adminOrder.quote?.deliveryContactPhone || 'Not available',
+        phone: adminOrder.quote?.deliveryContactPhone || '-',
       },
     },
     status: statusInfo.status,
@@ -596,9 +596,9 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
           name: adminOrder.Carrier.name || 'Unknown Carrier',
           rating: 'Coming Soon', // Default rating as number
           onTimeRate: adminOrder.Carrier.onTimeRate || 95,
-          dotNumber: adminOrder.Carrier.dotNumber || 'Not available',
-          contactPhone: adminOrder.Carrier.contactPhone || 'Not available',
-          contactEmail: adminOrder.Carrier.contactEmail || 'Not available',
+          dotNumber: adminOrder.Carrier.dotNumber || '-',
+          contactPhone: adminOrder.Carrier.contactPhone || adminOrder.carrierPhone || '-',
+          contactEmail: adminOrder.Carrier.contactEmail || adminOrder.carrierEmail || '-',
           contactPerson: adminOrder.Carrier.contactName || 'Unknown',
         };
       }
@@ -617,9 +617,9 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
             name: selectedCarrierQuote.carrier.name || 'Unknown Carrier',
             rating: selectedCarrierQuote.carrier.rating || 4.5,
             onTimeRate: selectedCarrierQuote.carrier.onTimeRate || 95,
-            dotNumber: selectedCarrierQuote.carrier.dotNumber || 'Not available',
-            contactPhone: primaryContact.phone || 'Not available',
-            contactEmail: primaryContact.email || 'Not available',
+            dotNumber: selectedCarrierQuote.carrier.dotNumber || '-',
+            contactPhone: primaryContact.phone || '-',
+            contactEmail: primaryContact.email || '-',
             contactPerson: primaryContact.name || 'Unknown',
           };
         }
@@ -641,9 +641,9 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
             name: cheapestCarrierQuote.carrier.name || 'Unknown Carrier',
             rating: cheapestCarrierQuote.carrier.rating || 4.5,
             onTimeRate: cheapestCarrierQuote.carrier.onTimeRate || 95,
-            dotNumber: cheapestCarrierQuote.carrier.dotNumber || 'Not available',
-            contactPhone: primaryContact.phone || 'Not available',
-            contactEmail: primaryContact.email || 'Not available',
+            dotNumber: cheapestCarrierQuote.carrier.dotNumber || '-',
+            contactPhone: primaryContact.phone || '-',
+            contactEmail: primaryContact.email || '-',
             contactPerson: primaryContact.name || 'Unknown',
           };
         }

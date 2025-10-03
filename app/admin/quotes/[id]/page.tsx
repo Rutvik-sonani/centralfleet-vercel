@@ -4675,19 +4675,19 @@ Central Fleet Team`,
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
-                      <p className="text-sm text-gray-900">{quote?.customer?.contact?.name}</p>
+                      <p className="text-sm text-gray-900">{quote?.customer?.contact || quote?.customer?.name || '-'}</p>
                     </div>
                     <div className="space-y-2">
                       <div className="flex items-center text-sm text-gray-600">
                         <Phone className="h-4 w-4 mr-2" />
-                        <a href={`tel:${quote?.customer?.contact?.phone}`} className="hover:text-blue-600">
-                          {quote?.customer?.contact?.phone}
+                        <a href={`tel:${quote?.customer?.phone || quote?.user?.phone || ''}`} className="hover:text-blue-600">
+                          {quote?.customer?.phone || quote?.user?.phone || '-'}
                         </a>
                       </div>
                       <div className="flex items-center text-sm text-gray-600">
                         <Mail className="h-4 w-4 mr-2" />
-                        <a href={`mailto:${quote?.customer?.contact?.email}`} className="hover:text-blue-600">
-                          {quote?.customer?.contact?.email}
+                        <a href={`mailto:${quote?.customer?.email || quote?.user?.email || ''}`} className="hover:text-blue-600">
+                          {quote?.customer?.email || quote?.user?.email || '-'}
                         </a>
                       </div>
                     </div>

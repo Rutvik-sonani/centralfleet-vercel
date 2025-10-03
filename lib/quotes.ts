@@ -12,7 +12,10 @@ export interface Quote extends PrismaQuote {
     last_name: string
     email: string
     company: string
+    phone?: string
+    contact?: string
   }
+  // Updated interface to include phone and contact fields
   user?: {
     id: number
     firstName: string
@@ -170,11 +173,15 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
     // Fetch the complete quote with vehicles
     const completeQuote = await getQuoteById(result.quote.id)
     return completeQuote
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Error creating quote:', error)
-    console.error('Error details:', error.message)
-    if (error.stack) {
-      console.error('Error stack:', error.stack)
+    if (error instanceof Error) {
+      console.error('Error details:', error.message)
+      if (error.stack) {
+        console.error('Error stack:', error.stack)
+      }
+    } else {
+      console.error('Error details: Unknown error')
     }
     return null
   }
@@ -282,8 +289,10 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
       first_name: quote.user.firstName,
       last_name: quote.user.lastName,
       email: quote.user.email,
-      company: quote.user.company
-    }
+      company: quote.user.company,
+      phone: quote.user.phone,
+      contact: `${quote.user.firstName} ${quote.user.lastName}`.trim()
+    } as any
     
     return transformedQuote
   } catch (error) {
@@ -313,8 +322,10 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
       first_name: quote.user.firstName,
       last_name: quote.user.lastName,
       email: quote.user.email,
-      company: quote.user.company
-    }
+      company: quote.user.company,
+      phone: quote.user.phone,
+      contact: `${quote.user.firstName} ${quote.user.lastName}`.trim()
+    } as any
     
     return transformedQuote
   } catch (error) {
@@ -334,12 +345,15 @@ async function retryOperation<T>(
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       return await operation()
-    } catch (error) {
+    } catch (error: unknown) {
       lastError = error
       
       // Don't retry on certain errors
-      if (error.code === 'P2025' || error.code === 'P2024') {
-        throw error
+      if (error instanceof Error) {
+        const errorMsg = error.message
+        if (errorMsg.includes('P2025') || errorMsg.includes('P2024')) {
+          throw error
+        }
       }
       
       if (attempt === maxRetries) {
