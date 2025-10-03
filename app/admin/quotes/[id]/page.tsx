@@ -1430,6 +1430,9 @@ Central Fleet Team`,
         // Update carrier cost state with real data from API
         setCarrierCost(transformedQuote.carrierCost || actualCarrierCost)
 
+        // Force re-render of financial calculations and transit days
+        await carrierCostHook.refreshData()
+
         // Close modal and reset form state
         setShowEditQuoteModal(false)
         setEditQuoteData({
@@ -1442,6 +1445,8 @@ Central Fleet Team`,
           title: "Quote updated",
           description: "Quote pricing has been updated and saved successfully.",
         })
+
+        retryQuoteFetch();
       } else {
         throw new Error('Failed to update quote')
       }
