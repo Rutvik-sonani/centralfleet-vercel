@@ -199,24 +199,24 @@ export async function PUT(request: NextRequest) {
       console.log('Notification preferences updated successfully:', validatedPreferences)
       
     } else {
-      // Map businessType form values to CustomerType database values (lowercase enum values)
-      let customerType: string = user.customerType || "individual" // Keep existing if not provided
+      // Map businessType form values to CustomerType database values (uppercase enum values)
+      let customerType: string = user.customerType || "INDIVIDUAL" // Keep existing if not provided
       if (businessType) {
         switch (businessType) {
           case "auto_dealer":
           case "dealership":
-            customerType = "dealership"
+            customerType = "DEALERSHIP"
             break
           case "individual":
-            customerType = "individual"
+            customerType = "INDIVIDUAL"
             break
           case "fleet_manager":
           case "rental_company":
           case "fleet":
-            customerType = "fleet"
+            customerType = "FLEET"
             break
           default:
-            customerType = "individual" // Default fallback
+            customerType = "INDIVIDUAL" // Default fallback
         }
       }
 
@@ -310,65 +310,84 @@ export async function PUT(request: NextRequest) {
 
     // Handle address updates if provided
     if (addresses && Array.isArray(addresses)) {
-      console.log('Profile Update API: Updating addresses:', addresses.length)
-      
-      // Get current addresses
-      const currentAddresses = await prisma.address.findMany({
-        where: { userId: userId }
-      })
-
-      // Delete addresses that are no longer in the list
-      const addressIdsToKeep = addresses.filter(addr => addr.id && addr.id.startsWith('addr-')).map(addr => addr.id)
-      const addressesToDelete = currentAddresses.filter(addr => 
-        !addressIdsToKeep.includes(addr.id) && 
-        !addresses.some(newAddr => newAddr.id === addr.id)
-      )
-
-      for (const addrToDelete of addressesToDelete) {
-        await prisma.address.delete({
-          where: { id: addrToDelete.id }
+      try {
+        console.log('Profile Update API: Updating addresses:', addresses.length)
+        console.log('Profile Update API: Address data:', JSON.stringify(addresses, null, 2))
+        
+        // Get current addresses
+        const currentAddresses = await prisma.address.findMany({
+          where: { userId: userId }
         })
-      }
 
-      // Reset all main addresses first if we have a new main
-      const newMainAddress = addresses.find(addr => addr.isMain)
-      if (newMainAddress) {
-        await prisma.address.updateMany({
-          where: { userId: userId },
-          data: { isMain: false }
-        })
-      }
+        // Delete addresses that are no longer in the list
+        const addressIdsToKeep = addresses.filter(addr => addr.id && addr.id.startsWith('addr-')).map(addr => addr.id)
+        const addressesToDelete = currentAddresses.filter(addr => 
+          !addressIdsToKeep.includes(addr.id) && 
+          !addresses.some(newAddr => newAddr.id === addr.id)
+        )
 
-      // Update or create addresses
-      for (const addressData of addresses) {
-        if (addressData.id && !addressData.id.startsWith('addr-')) {
-          // Update existing address using Prisma
-          await prisma.address.update({
-            where: { id: addressData.id },
-            data: {
-              name: addressData.name,
-              address: addressData.address,
-              isMain: addressData.isMain || false,
-              contactPerson: addressData.contactPerson || null,
-              contactPhone: addressData.contactPhone || null,
-              placeDetails: addressData.placeDetails || null,
-              updatedAt: new Date()
-            }
-          })
-        } else {
-          // Create new address using Prisma
-          await prisma.address.create({
-            data: {
-              userId: userId,
-              name: addressData.name,
-              address: addressData.address,
-              isMain: addressData.isMain || false,
-              contactPerson: addressData.contactPerson || null,
-              contactPhone: addressData.contactPhone || null,
-              placeDetails: addressData.placeDetails || null
-            }
+        for (const addrToDelete of addressesToDelete) {
+          await prisma.address.delete({
+            where: { id: addrToDelete.id }
           })
         }
+
+        // Reset all main addresses first if we have a new main
+        const newMainAddress = addresses.find(addr => addr.isMain)
+        if (newMainAddress) {
+          await prisma.address.updateMany({
+            where: { userId: userId },
+            data: { isMain: false }
+          })
+        }
+
+        // Update or create addresses
+        for (const addressData of addresses) {
+          try {
+            if (addressData.id && !addressData.id.startsWith('addr-')) {
+              // Update existing address using Prisma
+              console.log('Profile Update API: Updating existing address:', addressData.id)
+              await prisma.address.update({
+                where: { id: addressData.id },
+                data: {
+                  name: addressData.name,
+                  address: addressData.address,
+                  isMain: addressData.isMain || false,
+                  isPersonal: addressData.isPersonal || false,
+                  contactPerson: addressData.contactPerson || null,
+                  contactPhone: addressData.contactPhone || null,
+                  placeDetails: addressData.placeDetails || null,
+                  updatedAt: new Date()
+                }
+              })
+            } else {
+              // Create new address using Prisma
+              console.log('Profile Update API: Creating new address for user:', userId)
+              console.log('Profile Update API: Address data to create:', JSON.stringify(addressData, null, 2))
+              
+              const newAddress = await prisma.address.create({
+                data: {
+                  userId: userId,
+                  name: addressData.name,
+                  address: addressData.address,
+                  isMain: addressData.isMain || false,
+                  isPersonal: addressData.isPersonal || false,
+                  contactPerson: addressData.contactPerson || null,
+                  contactPhone: addressData.contactPhone || null,
+                  placeDetails: addressData.placeDetails || null
+                }
+              })
+              console.log('Profile Update API: Address created successfully:', newAddress.id)
+            }
+          } catch (addressError) {
+            console.error('Profile Update API: Error processing address:', addressError)
+            console.error('Profile Update API: Address data that failed:', JSON.stringify(addressData, null, 2))
+            throw addressError
+          }
+        }
+      } catch (addressProcessingError) {
+        console.error('Profile Update API: Error in address processing section:', addressProcessingError)
+        throw addressProcessingError
       }
     }
 
