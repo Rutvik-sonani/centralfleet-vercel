@@ -114,8 +114,8 @@ interface Order {
     invoiceNumber: string
     number: string
     status: string
-    paymentStatus: "unpaid" | "paid" | "processing" | "overdue" | "draft"
-    invoiceStatus: "unsent" | "sent" | "completed" | "overdue" | "draft"
+    paymentStatus: "unpaid" | "paid" | "processing" | "overdue"
+    invoiceStatus: "unsent" | "sent" | "completed" | "overdue"
     amountDue: number
     amountPaid?: number
     dueDate: string
@@ -123,50 +123,6 @@ interface Order {
     paidDate?: string
     paymentMethod?: string
     paymentNotes?: string
-  }
-  draftInvoice?: {
-    id: number
-    draft_invoice_id: string
-    order_id: number
-    user_id: number
-    status: string
-    issue_date: string
-    due_date: string
-    subtotal: number
-    tax_rate: number
-    tax_amount: number
-    total_amount: number
-    terms?: string
-    notes?: string
-    created_at: string
-    updated_at: string
-    gst_amount?: number
-    gst_rate?: number
-    pst_amount?: number
-    pst_rate?: number
-    from_city?: string
-    from_company_name?: string
-    from_country?: string
-    from_email?: string
-    from_phone?: string
-    from_postal_code?: string
-    from_province?: string
-    from_street_address?: string
-    from_tax_id?: string
-    qst_amount?: number
-    qst_rate?: number
-    hst_amount?: number
-    hst_rate?: number
-    line_items: Array<{
-      id: number
-      draft_invoice_id: number
-      description: string
-      details?: string
-      quantity: number
-      unit_price: number
-      total_price: number
-      created_at: string
-    }>
   }
 }
 
@@ -304,30 +260,7 @@ export default function OrderDetailsPage() {
         }
       }
     }
-    
-    // If there's a draft invoice, use it
-    if (orderData.draftInvoice) {
-      const draftInvoice = orderData.draftInvoice
-      return {
-        ...orderData,
-        invoice: {
-          id: draftInvoice.id,
-          invoiceNumber: draftInvoice.draft_invoice_id,
-          number: draftInvoice.draft_invoice_id,
-          status: "draft",
-          paymentStatus: "draft" as "unpaid" | "paid" | "processing" | "overdue" | "draft",
-          invoiceStatus: "draft" as "unsent" | "sent" | "completed" | "overdue" | "draft",
-          amountDue: draftInvoice.total_amount || 0,
-          amountPaid: undefined,
-          dueDate: draftInvoice.due_date ? new Date(draftInvoice.due_date).toISOString().split('T')[0] : '',
-          sentDate: undefined,
-          paidDate: undefined,
-          paymentMethod: undefined,
-          paymentNotes: undefined
-        }
-      }
-    }
-    
+        
     // No invoice information
     return orderData
   }
@@ -820,34 +753,29 @@ export default function OrderDetailsPage() {
             {order.invoice && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">
-                    {order.invoice.paymentStatus === "draft" ? "Draft Invoice Information" : "Invoice Information"}
-                  </CardTitle>
+                  <CardTitle className="text-lg">Invoice Information</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
                       <span
-                        className={`text-sm ${order.invoice?.paymentStatus === "draft" ? "text-orange-600" : "text-blue-600 hover:text-blue-800 cursor-pointer"}`}
-                        onClick={() => order.invoice?.paymentStatus !== "draft" && router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                        className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
+                        onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
                       >
                         {order.invoice?.number || order.invoice?.invoiceNumber}
-                        {order.invoice?.paymentStatus === "draft" && " (Draft)"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-500">Status:</span>
-                      <Badge className={`${order.invoice?.paymentStatus === "draft" ? "bg-orange-100 text-orange-800" : getPaymentStatusColor(order.invoice?.paymentStatus || order.invoice?.status)} text-xs px-2 py-1`}>
-                        {order.invoice?.paymentStatus === "draft"
-                          ? "Draft"
-                          : order.invoice?.paymentStatus === "paid"
-                            ? "Paid"
-                            : order.invoice?.paymentStatus === "unpaid"
-                              ? "Unpaid"
-                              : order.invoice?.paymentStatus === "processing"
-                                ? "Processing"
-                                : "Overdue"}
+                      <Badge className={`${getPaymentStatusColor(order.invoice?.paymentStatus || order.invoice?.status)} text-xs px-2 py-1`}>
+                        {order.invoice?.paymentStatus === "paid"
+                          ? "Paid"
+                          : order.invoice?.paymentStatus === "unpaid"
+                            ? "Unpaid"
+                            : order.invoice?.paymentStatus === "processing"
+                              ? "Processing"
+                              : "Overdue"}
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between">
@@ -874,19 +802,17 @@ export default function OrderDetailsPage() {
                     )}
 
                     {/* Invoice Actions */}
-                    {order.invoice?.paymentStatus !== "draft" && (
-                      <div className="flex gap-2 pt-3 border-t">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
-                          className="flex-1 bg-transparent"
-                        >
-                          <FileText className="h-4 w-4 mr-2" />
-                          View
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex gap-2 pt-3 border-t">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                        className="flex-1 bg-transparent"
+                      >
+                        <FileText className="h-4 w-4 mr-2" />
+                        View
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
