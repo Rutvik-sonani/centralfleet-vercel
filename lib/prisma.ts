@@ -321,7 +321,11 @@ prisma.$use(async (params, next) => {
             },
           })
           
-          if (orderData?.user?.email && orderData?.quote) {
+          // Check email control flags before sending emails
+          const shouldEmailCustomer = orderData?.emailCustomerOnStatusChange !== false
+          const shouldEmailCarrier = orderData?.emailCarrierOnStatusChange === true
+          
+          if (orderData?.user?.email && orderData?.quote && shouldEmailCustomer) {
             console.log(`[PRISMA MIDDLEWARE] Order status changed: ${oldStatus} → ${newStatus} for order ${orderId}`)
             
             let templateType: string
@@ -382,8 +386,8 @@ prisma.$use(async (params, next) => {
                   }
                 })
                 
-                // 2. Dispatch Email to Carrier (if carrier details available)
-                if (orderData.carrierEmail || orderData.carrierName) {
+                // 2. Dispatch Email to Carrier (if carrier details available and email enabled)
+                if ((orderData.carrierEmail || orderData.carrierName) && shouldEmailCarrier) {
                   setImmediate(async () => {
                     try {
                       // Validate carrier email - use fallback if not provided or invalid

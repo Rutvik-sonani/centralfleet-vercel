@@ -425,7 +425,9 @@ export async function updateOrderStatus(
   },
   authorId?: number,
   authorName?: string,
-  dispatchInstructions?: string
+  dispatchInstructions?: string,
+  emailCustomer?: boolean,
+  emailCarrier?: boolean
 ): Promise<Order | null> {
   try {
     // Get current order to log the status change
@@ -449,7 +451,9 @@ export async function updateOrderStatus(
     }
     
     const updateData: Prisma.OrderUpdateInput = {
-      status: statusMap[status]
+      status: statusMap[status],
+      ...(emailCustomer !== undefined && { emailCustomerOnStatusChange: emailCustomer }),
+      ...(emailCarrier !== undefined && { emailCarrierOnStatusChange: emailCarrier })
     }
     
     // Add dispatch instructions if provided
@@ -709,7 +713,7 @@ export async function bulkUpdateOrderStatus(
     let updatedCount = 0
     
     for (const orderId of orderIds) {
-      const updated = await updateOrderStatus(orderId, status)
+      const updated = await updateOrderStatus(orderId, status, undefined, undefined, undefined, undefined, true, false)
       if (updated) updatedCount++
     }
     

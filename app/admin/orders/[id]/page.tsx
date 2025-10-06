@@ -175,6 +175,10 @@ interface AdminOrder {
       created_at: string
     }>
   }
+  
+  // Email notification settings
+  emailCustomerOnStatusChange?: boolean
+  emailCarrierOnStatusChange?: boolean
 }
 
 // Enhanced Order interface for new UI features
@@ -867,6 +871,27 @@ export default function AdminOrderDetailsPage() {
   const [isConfirmingDelivery, setIsConfirmingDelivery] = useState(false)
   const [isConfirmingPickup, setIsConfirmingPickup] = useState(false)
   const [isCancellingOrder, setIsCancellingOrder] = useState(false)
+  
+  // Email control states - initialize from order data
+  const [notifyCustomerOnPickup, setNotifyCustomerOnPickup] = useState(true)
+  const [notifyCarrierOnPickup, setNotifyCarrierOnPickup] = useState(false)
+  const [notifyCustomerOnDelivery, setNotifyCustomerOnDelivery] = useState(true)
+  const [notifyCarrierOnDelivery, setNotifyCarrierOnDelivery] = useState(false)
+  const [notifyCustomerOnCancel, setNotifyCustomerOnCancel] = useState(true)
+  const [notifyCarrierOnCancel, setNotifyCarrierOnCancel] = useState(false)
+  const [showCancelModal, setShowCancelModal] = useState(false)
+
+  // Update email settings when order data changes
+  useEffect(() => {
+    if (adminOrder) {
+      setNotifyCustomerOnPickup(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCarrierOnPickup(adminOrder.emailCarrierOnStatusChange === true)
+      setNotifyCustomerOnDelivery(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCarrierOnDelivery(adminOrder.emailCarrierOnStatusChange === true)
+      setNotifyCustomerOnCancel(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCarrierOnCancel(adminOrder.emailCarrierOnStatusChange === true)
+    }
+  }, [adminOrder?.emailCustomerOnStatusChange, adminOrder?.emailCarrierOnStatusChange])
 
   // Communication modal states
   const [showSendUpdateModal, setShowSendUpdateModal] = useState(false)
@@ -1351,6 +1376,9 @@ export default function AdminOrderDetailsPage() {
           },
           dispatch_instructions: dispatchData.instructions,
           carrierCost: dispatchData.carrierCost,
+          // Email notification controls
+          notifyCustomer: dispatchData.notifyCustomer,
+          notifyCarrier: dispatchData.notifyCarrier,
           author_id: adminOrder.assignedVA?.id,
           author_name: adminOrder.assignedVA?.name || 'Admin'
         })
@@ -1502,7 +1530,9 @@ export default function AdminOrderDetailsPage() {
         tracking_data: {
           actual_pickup_date: combinedDateTime,
           admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
-        }
+        },
+        notifyCustomer: notifyCustomerOnPickup,
+        notifyCarrier: notifyCarrierOnPickup
       })
 
       setShowPickupModal(false)
@@ -1534,7 +1564,9 @@ export default function AdminOrderDetailsPage() {
         tracking_data: {
           actual_delivery_date: combinedDateTime,
           admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
-        }
+        },
+        notifyCustomer: notifyCustomerOnDelivery,
+        notifyCarrier: notifyCarrierOnDelivery
       })
 
       setShowDeliveryModal(false)
@@ -1558,8 +1590,12 @@ export default function AdminOrderDetailsPage() {
     
     try {
       await handleStatusUpdate('cancelled', {
-        admin_notes: 'Order cancelled by admin'
+        admin_notes: 'Order cancelled by admin',
+        notifyCustomer: notifyCustomerOnCancel,
+        notifyCarrier: notifyCarrierOnCancel
       })
+      
+      setShowCancelModal(false)
       
       toast({
         title: "Success",
@@ -1902,18 +1938,13 @@ export default function AdminOrderDetailsPage() {
                             Dispatch Order
                           </Button>
                           <Button
-                            onClick={handleCancelOrder}
+                            onClick={() => setShowCancelModal(true)}
                             size="sm"
                             variant="outline"
-                            disabled={isCancellingOrder}
-                            className="border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400"
                           >
-                            {isCancellingOrder ? (
-                              <Loader className="h-4 w-4 mr-2 animate-spin" />
-                            ) : (
-                              <X className="h-4 w-4 mr-2" />
-                            )}
-                            {isCancellingOrder ? "Cancelling..." : "Cancel Order"}
+                            <X className="h-4 w-4 mr-2" />
+                            Cancel Order
                           </Button>
                         </>
                       )}
@@ -3067,6 +3098,37 @@ export default function AdminOrderDetailsPage() {
                     rows={3}
                   />
                 </div>
+                
+                {/* Email Notification Controls */}
+                <div className="border-t pt-4">
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Email Notifications</h4>
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="notifyCustomerOnPickup"
+                        checked={notifyCustomerOnPickup}
+                        onChange={(e) => setNotifyCustomerOnPickup(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label htmlFor="notifyCustomerOnPickup" className="text-sm font-normal">
+                        Send pickup notification to customer
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="notifyCarrierOnPickup"
+                        checked={notifyCarrierOnPickup}
+                        onChange={(e) => setNotifyCarrierOnPickup(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label htmlFor="notifyCarrierOnPickup" className="text-sm font-normal">
+                        Notify assigned carrier
+                      </Label>
+                    </div>
+                  </div>
+                </div>
                 <div className="flex justify-end gap-3">
                   <Button variant="outline" onClick={() => setShowPickupModal(false)}>
                     Cancel
@@ -3123,6 +3185,37 @@ export default function AdminOrderDetailsPage() {
                     rows={3}
                   />
                 </div>
+                
+                {/* Email Notification Controls */}
+                <div className="border-t pt-4">
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Email Notifications</h4>
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="notifyCustomerOnDelivery"
+                        checked={notifyCustomerOnDelivery}
+                        onChange={(e) => setNotifyCustomerOnDelivery(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label htmlFor="notifyCustomerOnDelivery" className="text-sm font-normal">
+                        Send delivery confirmation to customer
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="notifyCarrierOnDelivery"
+                        checked={notifyCarrierOnDelivery}
+                        onChange={(e) => setNotifyCarrierOnDelivery(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label htmlFor="notifyCarrierOnDelivery" className="text-sm font-normal">
+                        Notify assigned carrier
+                      </Label>
+                    </div>
+                  </div>
+                </div>
                 <div className="flex justify-end gap-3">
                   <Button variant="outline" onClick={() => setShowDeliveryModal(false)}>
                     Cancel
@@ -3138,6 +3231,77 @@ export default function AdminOrderDetailsPage() {
                       <CheckCircle className="h-4 w-4 mr-2" />
                     )}
                     {isConfirmingDelivery ? "Confirming..." : "Confirm Delivery"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Cancel Order Confirmation Modal */}
+        {showCancelModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">Cancel Order</h3>
+              <div className="space-y-4">
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <div className="flex items-start gap-2">
+                    <X className="h-5 w-5 text-red-600 mt-0.5" />
+                    <div>
+                      <h4 className="text-sm font-medium text-red-900">Warning</h4>
+                      <p className="text-sm text-red-800 mt-1">
+                        This action will cancel the order and may trigger refund processes. This action cannot be undone.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Email Notification Controls */}
+                <div className="border-t pt-4">
+                  <h4 className="text-sm font-medium text-gray-900 mb-3">Email Notifications</h4>
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="notifyCustomerOnCancel"
+                        checked={notifyCustomerOnCancel}
+                        onChange={(e) => setNotifyCustomerOnCancel(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label htmlFor="notifyCustomerOnCancel" className="text-sm font-normal">
+                        Send cancellation notice to customer
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id="notifyCarrierOnCancel"
+                        checked={notifyCarrierOnCancel}
+                        onChange={(e) => setNotifyCarrierOnCancel(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label htmlFor="notifyCarrierOnCancel" className="text-sm font-normal">
+                        Notify assigned carrier
+                      </Label>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex justify-end gap-3">
+                  <Button variant="outline" onClick={() => setShowCancelModal(false)}>
+                    Keep Order
+                  </Button>
+                  <Button 
+                    onClick={handleCancelOrder} 
+                    className="bg-red-600 hover:bg-red-700"
+                    disabled={isCancellingOrder}
+                  >
+                    {isCancellingOrder ? (
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <X className="h-4 w-4 mr-2" />
+                    )}
+                    {isCancellingOrder ? "Cancelling..." : "Cancel Order"}
                   </Button>
                 </div>
               </div>

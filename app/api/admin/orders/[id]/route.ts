@@ -52,7 +52,10 @@ export async function GET(
       order: {
         ...order,
         internalNotes: notes,
-        draftInvoice
+        draftInvoice,
+        // Include email notification settings
+        emailCustomerOnStatusChange: order.emailCustomerOnStatusChange,
+        emailCarrierOnStatusChange: order.emailCarrierOnStatusChange
       }
     })
   } catch (error) {
@@ -83,7 +86,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, carrier_data, tracking_data, content, author_id, author_name, dispatch_instructions, orderData, carrierCost } = data
+    const { action, status, carrier_data, tracking_data, content, author_id, author_name, dispatch_instructions, orderData, carrierCost, notifyCustomer, notifyCarrier } = data
     
     let updatedOrder = null
     
@@ -146,7 +149,7 @@ export async function PATCH(
         )
       }
       
-      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name, dispatch_instructions)
+      updatedOrder = await updateOrderStatus(orderId, status, tracking_data, author_id, author_name, dispatch_instructions, notifyCustomer, notifyCarrier)
     } else if (action === 'update_carrier') {
       if (!carrier_data || !carrier_data.carrier_name) {
         return NextResponse.json(
@@ -220,7 +223,7 @@ export async function PATCH(
       }
       
       // Update status to confirmed with tracking data in parallel with async operations
-      updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions)
+      updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions, notifyCustomer, notifyCarrier)
     } else if (action === 'regenerate_invoice') {
       // Check if order exists
       const order = await prisma.order.findUnique({

@@ -300,7 +300,21 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isDispatching, setIsDispatching] = useState(false)
+  // Email notification controls - initialize from order data
+  const [notifyCustomerOnDispatch, setNotifyCustomerOnDispatch] = useState(
+    adminOrder?.emailCustomerOnStatusChange !== false
+  )
+  const [notifyCarrierOnDispatch, setNotifyCarrierOnDispatch] = useState(
+    adminOrder?.emailCarrierOnStatusChange === true
+  )
 
+  // Update email settings when adminOrder data changes
+  useEffect(() => {
+    if (adminOrder) {
+      setNotifyCustomerOnDispatch(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCarrierOnDispatch(adminOrder.emailCarrierOnStatusChange === true)
+    }
+  }, [adminOrder?.emailCustomerOnStatusChange, adminOrder?.emailCarrierOnStatusChange])
 
   // Handler for carrier selection change
   const handleCarrierSelectionChange = (carrierId: string) => {
@@ -497,6 +511,8 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         instructions: dispatchInstructions,
         dispatchedBy: order?.assignedVA || "System",
         dispatchedAt: new Date().toISOString(),
+        notifyCustomer: notifyCustomerOnDispatch,
+        notifyCarrier: notifyCarrierOnDispatch,
       }
 
       await onDispatch(dispatchData)
@@ -715,6 +731,37 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
               onChange={(e) => setDispatchInstructions(e.target.value)}
               rows={3}
             />
+          </div>
+
+          {/* Email Notification Controls */}
+          <div className="border-t pt-4">
+            <h4 className="text-sm font-medium text-gray-900 mb-3">Email Notifications</h4>
+            <div className="space-y-3">
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="notifyCustomerOnDispatch"
+                  checked={notifyCustomerOnDispatch}
+                  onChange={(e) => setNotifyCustomerOnDispatch(e.target.checked)}
+                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <Label htmlFor="notifyCustomerOnDispatch" className="text-sm font-normal">
+                  Send dispatch confirmation to customer
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="notifyCarrierOnDispatch"
+                  checked={notifyCarrierOnDispatch}
+                  onChange={(e) => setNotifyCarrierOnDispatch(e.target.checked)}
+                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <Label htmlFor="notifyCarrierOnDispatch" className="text-sm font-normal">
+                  Notify assigned carrier
+                </Label>
+              </div>
+            </div>
           </div>
 
           {/* Actions */}
