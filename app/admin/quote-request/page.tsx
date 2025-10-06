@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import AdminLayout from "@/components/layout/admin-layout"
 import {
   MapPin,
+  BookOpen,
   Car,
   CheckCircle,
   ArrowLeft,
@@ -39,6 +40,7 @@ import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 import UserSearchDropdown from "@/components/ui/user-search-dropdown"
+import AddressModal, { Address } from "@/components/ui/address-modal"
 
 // Types
 interface User {
@@ -444,29 +446,11 @@ export default function QuoteRequestPage() {
   const [showBookingConfirmation, setShowBookingConfirmation] = useState<string | null>(null)
   const [showQuoteRequestConfirmation, setShowQuoteRequestConfirmation] = useState<string | null>(null)
   const [isGeneratingQuotes, setIsGeneratingQuotes] = useState(false)
-  const [savedAddresses] = useState([
-    {
-      id: "1",
-      name: "Main Dealership",
-      address: "456 Oak Street, Toronto, ON M5V 2T6",
-      contact: "John Smith",
-      phone: "(416) 555-0123",
-    },
-    {
-      id: "2",
-      name: "Secondary Location",
-      address: "789 Pine Ave, Vancouver, BC V6B 1A1",
-      contact: "Jane Doe",
-      phone: "(604) 555-0456",
-    },
-    {
-      id: "3",
-      name: "Warehouse",
-      address: "321 Maple St, Calgary, AB T2P 1J9",
-      contact: "Bob Wilson",
-      phone: "(403) 555-0789",
-    },
-  ])
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([])
+  const [loadingSavedAddresses, setLoadingSavedAddresses] = useState(false)
+  const [showPickupAddressBook, setShowPickupAddressBook] = useState(false)
+  const [showDeliveryAddressBook, setShowDeliveryAddressBook] = useState(false)
+  const [showAddAddressModal, setShowAddAddressModal] = useState(false)
 
 
 
@@ -607,6 +591,16 @@ export default function QuoteRequestPage() {
 
 
   const updateStandardFormData = (field: string, value: any) => {
+    // Debug phone number updates
+    if (field.includes('Phone') || field.includes('phone')) {
+      console.log('=== PHONE UPDATE DEBUG ===')
+      console.log('Field:', field)
+      console.log('Value:', value)
+      console.log('Value type:', typeof value)
+      console.log('Value JSON:', JSON.stringify(value))
+      console.log('=== END PHONE UPDATE DEBUG ===')
+    }
+    
     setStandardFormData((prev) => ({ ...prev, [field]: value }))
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: "" }))
@@ -747,6 +741,7 @@ export default function QuoteRequestPage() {
       updateStandardFormData("deliveryAddress", "")
       updateStandardFormData("deliveryContactName", "")
       updateStandardFormData("deliveryContactPhone", "")
+      setSavedAddresses([])
       return
     }
 
@@ -806,12 +801,42 @@ export default function QuoteRequestPage() {
           updateStandardFormData("deliveryAddress", addressToUse)
           updateStandardFormData("deliveryContactName", contactPerson)
           updateStandardFormData("deliveryContactPhone", contactPhone)
+
+          // Also populate savedAddresses for the address selection modals
+          console.log('Customer data received:', data.customer)
+          console.log('Saved addresses from API:', data.customer.savedAddresses)
+          console.log('Full name for addresses:', fullName)
+          console.log('Contact phone for addresses:', contactPhone)
+          
+          if (data.customer.savedAddresses && data.customer.savedAddresses.length > 0) {
+            console.log('Processing saved addresses:', data.customer.savedAddresses.length, 'addresses found')
+            const transformedAddresses = data.customer.savedAddresses.map((addr: any) => {
+              console.log('Processing address:', addr)
+              console.log('Customer phone from API:', data.customer.phone)
+              const phoneNumber = data.customer.phone || ''
+              console.log('Phone number for address:', phoneNumber)
+              return {
+                id: addr.id.toString(),
+                name: addr.label || 'Unnamed Address', // API uses 'label' not 'name'
+                address: addr.address || '',
+                contact: addr.userName || data.customer.contactPerson || '', // Use userName from API or contactPerson from customer
+                phone: phoneNumber // Use the customer's phone from API response
+              }
+            })
+            console.log('Transformed addresses:', transformedAddresses)
+            setSavedAddresses(transformedAddresses)
+          } else {
+            console.log('No saved addresses found for user')
+            // If no saved addresses, clear the list
+            setSavedAddresses([])
+          }
         } else {
           console.error('Failed to fetch customer profile:', data)
           // Fallback to empty values if API fails
           updateStandardFormData("deliveryAddress", "")
           updateStandardFormData("deliveryContactName", "")
           updateStandardFormData("deliveryContactPhone", "")
+          setSavedAddresses([])
         }
       } else {
         console.error('Customer API request failed:', response.status, response.statusText)
@@ -819,6 +844,7 @@ export default function QuoteRequestPage() {
         updateStandardFormData("deliveryAddress", "")
         updateStandardFormData("deliveryContactName", "")
         updateStandardFormData("deliveryContactPhone", "")
+        setSavedAddresses([])
       }
     } catch (error) {
       console.error('Error fetching customer profile:', error)
@@ -826,8 +852,10 @@ export default function QuoteRequestPage() {
       updateStandardFormData("deliveryAddress", "")
       updateStandardFormData("deliveryContactName", "")
       updateStandardFormData("deliveryContactPhone", "")
+      setSavedAddresses([])
     } finally {
       setIsLoadingAddressData(false)
+      setLoadingSavedAddresses(false)
     }
   }
 
@@ -855,6 +883,239 @@ export default function QuoteRequestPage() {
       updateStandardFormData("deliveryContactPhone", "")
     }
   }, [selectedUser]) // Only trigger when selectedUser changes
+
+  // Fetch addresses whenever a user is selected (for saved address buttons)
+  useEffect(() => {
+    console.log('Selected user changed:', selectedUser)
+    if (selectedUser) {
+      console.log('Fetching addresses for user:', selectedUser.id, selectedUser.name)
+      setLoadingSavedAddresses(true)
+      fetchUserAddressesOnly(selectedUser)
+    } else {
+      console.log('No user selected, clearing addresses')
+      // Clear addresses when no user is selected
+      setSavedAddresses([])
+      setLoadingSavedAddresses(false)
+    }
+  }, [selectedUser]) // Trigger whenever selectedUser changes
+
+  // Fetch only addresses for saved address buttons (no form auto-fill)
+  const fetchUserAddressesOnly = async (user: User) => {
+    if (!user) {
+      console.error('No user provided for address fetching')
+      setSavedAddresses([])
+      return
+    }
+
+    try {
+      // Fetch the selected user's profile data from API
+      const response = await fetch(`/api/admin/customers/${user.id}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.customer) {
+          console.log('Customer data received for addresses only:', data.customer)
+          console.log('Customer phone field:', data.customer.phone)
+          console.log('Customer phone type:', typeof data.customer.phone)
+          console.log('All customer fields:', Object.keys(data.customer))
+          console.log('Saved addresses from API:', data.customer.savedAddresses)
+          
+          if (data.customer.savedAddresses && data.customer.savedAddresses.length > 0) {
+            console.log('Processing saved addresses:', data.customer.savedAddresses.length, 'addresses found')
+            const transformedAddresses = data.customer.savedAddresses.map((addr: any) => {
+              console.log('Processing address:', addr)
+              console.log('Address contactPhone:', addr.contactPhone)
+              console.log('Address contactPerson:', addr.contactPerson)
+              console.log('Customer phone from API:', data.customer.phone)
+              console.log('Customer phone value:', JSON.stringify(data.customer.phone))
+              
+              // Use phone from address first, then fallback to customer phone
+              let phoneNumber = addr.contactPhone || 
+                              data.customer.phone || 
+                              ''
+              
+              console.log('Final phone number for address:', phoneNumber || 'No phone available')
+              return {
+                id: addr.id.toString(),
+                name: addr.label || 'Unnamed Address', // API uses 'label' not 'name'
+                address: addr.address || '',
+                contact: addr.userName || data.customer.contactPerson || '', // Use userName from API or contactPerson from customer
+                phone: phoneNumber // Use the customer's phone from API response
+              }
+            })
+            console.log('=== FINAL TRANSFORMED ADDRESSES ===')
+            console.log('Transformed addresses:', transformedAddresses)
+            transformedAddresses.forEach((addr, index) => {
+              console.log(`Final Address ${index}:`, {
+                id: addr.id,
+                name: addr.name,
+                address: addr.address,
+                contact: addr.contact,
+                phone: addr.phone,
+                phoneType: typeof addr.phone
+              })
+            })
+            console.log('=== END FINAL TRANSFORMED ADDRESSES ===')
+            setSavedAddresses(transformedAddresses)
+          } else {
+            console.log('No saved addresses found for user')
+            // If no saved addresses, clear the list
+            setSavedAddresses([])
+          }
+        } else {
+          console.error('Failed to fetch customer profile:', data)
+          setSavedAddresses([])
+        }
+      } else {
+        console.error('Customer API request failed:', response.status, response.statusText)
+        setSavedAddresses([])
+      }
+    } catch (error) {
+      console.error('Error fetching customer addresses:', error)
+      setSavedAddresses([])
+    } finally {
+      setLoadingSavedAddresses(false)
+    }
+  }
+
+  // Handle address selection from saved addresses
+  const handleSelectPickupAddress = (address: any) => {
+    console.log('=== PICKUP ADDRESS SELECTION DEBUG ===')
+    console.log('Selected address object:', address)
+    console.log('Address name:', address.name)
+    console.log('Address address:', address.address)
+    console.log('Address contact:', address.contact)
+    console.log('Address phone:', address.phone)
+    console.log('Address phone type:', typeof address.phone)
+    console.log('Address phone value:', JSON.stringify(address.phone))
+    
+    updateStandardFormData("pickupAddress", address.address)
+    updateStandardFormData("pickupContactName", address.contact)
+    updateStandardFormData("pickupContactPhone", address.phone)
+    
+    console.log('Updated pickup fields:')
+    console.log('- pickupAddress:', address.address)
+    console.log('- pickupContactName:', address.contact)
+    console.log('- pickupContactPhone:', address.phone)
+    console.log('=== END PICKUP DEBUG ===')
+    
+    setShowPickupAddressBook(false)
+  }
+
+  const handleSelectDeliveryAddress = (address: any) => {
+    console.log('=== DELIVERY ADDRESS SELECTION DEBUG ===')
+    console.log('Selected address object:', address)
+    console.log('Address name:', address.name)
+    console.log('Address address:', address.address)
+    console.log('Address contact:', address.contact)
+    console.log('Address phone:', address.phone)
+    console.log('Address phone type:', typeof address.phone)
+    console.log('Address phone value:', JSON.stringify(address.phone))
+    
+    updateStandardFormData("deliveryAddress", address.address)
+    updateStandardFormData("deliveryContactName", address.contact)
+    updateStandardFormData("deliveryContactPhone", address.phone)
+    
+    console.log('Updated delivery fields:')
+    console.log('- deliveryAddress:', address.address)
+    console.log('- deliveryContactName:', address.contact)
+    console.log('- deliveryContactPhone:', address.phone)
+    console.log('=== END DELIVERY DEBUG ===')
+    
+    setShowDeliveryAddressBook(false)
+  }
+
+  // Handle adding new address
+  const handleAddAddress = async (addressData: Omit<Address, 'id'>) => {
+    if (!selectedUser?.id) {
+      console.error('No user selected for adding address')
+      return
+    }
+
+    try {
+      // First, fetch the selected user's current addresses to preserve them
+      const response = await fetch(`/api/admin/customers/${selectedUser.id}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache'
+        }
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch user addresses')
+      }
+
+      const data = await response.json()
+      if (!data.success || !data.customer) {
+        throw new Error('Failed to fetch user data')
+      }
+
+      // Get existing addresses from the API response - need to convert back to raw format
+      const existingAddresses = data.customer.savedAddresses || []
+      
+      // Convert existing addresses back to raw database format
+      const existingRawAddresses = existingAddresses.map(addr => ({
+        name: addr.label || addr.name,
+        address: addr.address,
+        isMain: addr.isMain || false,
+        isPersonal: true, // Default to personal for admin-created addresses
+        contactPerson: addr.contactPerson || null,
+        contactPhone: addr.contactPhone || null,
+        placeDetails: addr.placeDetails || null
+      }))
+      
+      // Add the new address to the existing addresses
+      const allAddresses = [
+        ...existingRawAddresses,
+        {
+          name: addressData.name,
+          address: addressData.address,
+          isMain: addressData.isMain || false,
+          isPersonal: true, // Admin-created addresses are personal
+          contactPerson: addressData.contactPerson || selectedUser.name || '',
+          contactPhone: addressData.contactPhone || '',
+          placeDetails: addressData.placeDetails || null
+        }
+      ]
+
+      console.log('Sending address data for user', selectedUser.id, ':', allAddresses)
+
+      // Use the admin customers API to update the selected user's addresses
+      const updateResponse = await fetch(`/api/admin/customers/${selectedUser.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          addresses: allAddresses
+        }),
+      })
+
+      console.log('Update response status:', updateResponse.status)
+      
+      if (updateResponse.ok) {
+        const result = await updateResponse.json()
+        console.log('Success response:', result)
+        // Refresh addresses list
+        await fetchUserAddressesOnly(selectedUser)
+        setShowAddAddressModal(false)
+      } else {
+        const errorData = await updateResponse.json()
+        console.error('Error response:', errorData)
+        throw new Error(errorData.error || 'Failed to save address')
+      }
+    } catch (error) {
+      console.error('Error adding address:', error)
+      throw error // Re-throw to let AddressModal handle the error
+    }
+  }
 
   // Helper function to parse address into components
   const parseAddress = (fullAddress: string) => {
@@ -1426,15 +1687,41 @@ export default function QuoteRequestPage() {
                         </div>
                         
                         <div>
-                          <GoogleMapsAutocomplete
-                            id="pickupAddress"
-                            label="Address"
-                            placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
-                            value={standardFormData.pickupAddress}
-                            onChange={(value) => updateStandardFormData("pickupAddress", value)}
-                            error={errors.pickupAddress}
-                            required={true}
-                          />
+                          <Label htmlFor="pickupAddress" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-2 block">
+                            Address
+                          </Label>
+                          <div className="relative">
+                            <div className="relative">
+                              <GoogleMapsAutocomplete
+                                id="pickupAddress"
+                                label=""
+                                placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
+                                value={standardFormData.pickupAddress}
+                                onChange={(value) => updateStandardFormData("pickupAddress", value)}
+                                error={errors.pickupAddress}
+                                required={false}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowPickupAddressBook(true)}
+                                disabled={loadingSavedAddresses}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 p-0 z-10"
+                              >
+                                {loadingSavedAddresses ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <BookOpen className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                            <style jsx>{`
+                              #pickupAddress {
+                                padding-right: 4rem !important;
+                              }
+                            `}</style>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -1520,15 +1807,41 @@ export default function QuoteRequestPage() {
                       </div>
 
                         <div>
-                          <GoogleMapsAutocomplete
-                            id="deliveryAddress"
-                            label="Address"
-                            placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
-                            value={standardFormData.deliveryAddress}
-                            onChange={(value) => updateStandardFormData("deliveryAddress", value)}
-                            error={errors.deliveryAddress}
-                            required={true}
-                          />
+                          <Label htmlFor="deliveryAddress" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-2 block">
+                            Address
+                          </Label>
+                          <div className="relative">
+                            <div className="relative">
+                              <GoogleMapsAutocomplete
+                                id="deliveryAddress"
+                                label=""
+                                placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
+                                value={standardFormData.deliveryAddress}
+                                onChange={(value) => updateStandardFormData("deliveryAddress", value)}
+                                error={errors.deliveryAddress}
+                                required={false}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowDeliveryAddressBook(true)}
+                                disabled={loadingSavedAddresses}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 p-0 z-10"
+                              >
+                                {loadingSavedAddresses ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <BookOpen className="h-4 w-4" />
+                                )}
+                              </Button>
+                            </div>
+                            <style jsx>{`
+                              #deliveryAddress {
+                                padding-right: 4rem !important;
+                              }
+                            `}</style>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -2954,6 +3267,150 @@ export default function QuoteRequestPage() {
           </div>
         </div>
       )}
+
+      {/* Pickup Address Book Modal */}
+      {showPickupAddressBook && (
+        <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
+          <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Choose Pickup Address</h3>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAddAddressModal(true)}
+                  className="text-xs h-8 px-3"
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Add Address
+                </Button>
+
+              </div>
+            </div>
+            <div className="space-y-3 max-h-60 overflow-y-auto">
+              {console.log('=== PICKUP MODAL RENDERING DEBUG ===')}
+              {console.log('savedAddresses:', savedAddresses)}
+              {console.log('savedAddresses length:', savedAddresses.length)}
+              {savedAddresses.forEach((addr, index) => {
+                console.log(`Address ${index}:`, addr)
+                console.log(`  - name: "${addr.name}"`)
+                console.log(`  - address: "${addr.address}"`)
+                console.log(`  - contact: "${addr.contact}"`)
+                console.log(`  - phone: "${addr.phone}"`)
+                console.log(`  - phone type: ${typeof addr.phone}`)
+              })}
+              {console.log('=== END PICKUP MODAL DEBUG ===')}
+              {loadingSavedAddresses ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                  <span className="ml-2 text-sm text-gray-600">Loading addresses...</span>
+                </div>
+              ) : savedAddresses.length > 0 ? (
+                savedAddresses.map((address) => (
+                  <div
+                    key={address.id}
+                    className="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                    onClick={() => handleSelectPickupAddress(address)}
+                  >
+                    <p className="font-medium text-sm">{address.name}</p>
+                    <p className="text-sm text-gray-600">{address.address}</p>
+                    <p className="text-xs text-gray-500">
+                      {address.contact}{address.phone && address.phone.trim() ? ` • ${address.phone}` : ''}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-gray-500">No saved addresses found</p>
+                  <p className="text-sm text-gray-400">Add an address to get started</p>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="outline" onClick={() => setShowPickupAddressBook(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delivery Address Book Modal */}
+      {showDeliveryAddressBook && (
+        <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
+          <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Choose Delivery Address</h3>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAddAddressModal(true)}
+                  className="text-xs h-8 px-3"
+                >
+                  <Plus className="h-3 w-3 mr-1" />
+                  Add Address
+                </Button>
+
+              </div>
+            </div>
+            <div className="space-y-3 max-h-60 overflow-y-auto">
+              {console.log('=== DELIVERY MODAL RENDERING DEBUG ===')}
+              {console.log('savedAddresses:', savedAddresses)}
+              {console.log('savedAddresses length:', savedAddresses.length)}
+              {savedAddresses.forEach((addr, index) => {
+                console.log(`Address ${index}:`, addr)
+                console.log(`  - name: "${addr.name}"`)
+                console.log(`  - address: "${addr.address}"`)
+                console.log(`  - contact: "${addr.contact}"`)
+                console.log(`  - phone: "${addr.phone}"`)
+                console.log(`  - phone type: ${typeof addr.phone}`)
+              })}
+              {console.log('=== END DELIVERY MODAL DEBUG ===')}
+              {loadingSavedAddresses ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                  <span className="ml-2 text-sm text-gray-600">Loading addresses...</span>
+                </div>
+              ) : savedAddresses.length > 0 ? (
+                savedAddresses.map((address) => (
+                  <div
+                    key={address.id}
+                    className="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                    onClick={() => handleSelectDeliveryAddress(address)}
+                  >
+                    <p className="font-medium text-sm">{address.name}</p>
+                    <p className="text-sm text-gray-600">{address.address}</p>
+                    <p className="text-xs text-gray-500">
+                      {address.contact}{address.phone && address.phone.trim() ? ` • ${address.phone}` : ''}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-gray-500">No saved addresses found</p>
+                  <p className="text-sm text-gray-400">Add an address to get started</p>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="outline" onClick={() => setShowDeliveryAddressBook(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Address Modal */}
+      <AddressModal
+        isOpen={showAddAddressModal}
+        onClose={() => setShowAddAddressModal(false)}
+        onSave={handleAddAddress}
+        title="Add New Address"
+      />
     </AdminLayout>
   )
 }

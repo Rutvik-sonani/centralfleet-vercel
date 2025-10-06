@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import {
   MapPin,
+  BookOpen,
   Car,
   CheckCircle,
   ArrowLeft,
@@ -38,6 +39,7 @@ import { createQuote } from "@/lib/api/quotes"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
+import AddressModal, { Address } from "@/components/ui/address-modal"
 
 // Types
 interface Vehicle {
@@ -431,29 +433,13 @@ export default function QuoteRequestPage() {
   const [showBookingConfirmation, setShowBookingConfirmation] = useState<string | null>(null)
   const [showQuoteRequestConfirmation, setShowQuoteRequestConfirmation] = useState<string | null>(null)
   const [isGeneratingQuotes, setIsGeneratingQuotes] = useState(false)
-  const [savedAddresses] = useState([
-    {
-      id: "1",
-      name: "Main Dealership",
-      address: "456 Oak Street, Toronto, ON M5V 2T6",
-      contact: "John Smith",
-      phone: "(416) 555-0123",
-    },
-    {
-      id: "2",
-      name: "Secondary Location",
-      address: "789 Pine Ave, Vancouver, BC V6B 1A1",
-      contact: "Jane Doe",
-      phone: "(604) 555-0456",
-    },
-    {
-      id: "3",
-      name: "Warehouse",
-      address: "321 Maple St, Calgary, AB T2P 1J9",
-      contact: "Bob Wilson",
-      phone: "(403) 555-0789",
-    },
-  ])
+  
+  // Address book state for pickup and delivery
+  const [showPickupAddressBook, setShowPickupAddressBook] = useState(false)
+  const [showDeliveryAddressBook, setShowDeliveryAddressBook] = useState(false)
+  const [savedAddresses, setSavedAddresses] = useState<any[]>([])
+  const [loadingAddresses, setLoadingAddresses] = useState(false)
+  const [showAddAddressModal, setShowAddAddressModal] = useState(false)
 
 
 
@@ -463,6 +449,13 @@ export default function QuoteRequestPage() {
     "Identifying pickup locations",
     "Grouping by proximity",
   ]
+
+  // Fetch saved addresses when component mounts
+  useEffect(() => {
+    if (user?.id) {
+      fetchSavedAddresses()
+    }
+  }, [user?.id])
 
   // Validation functions
   const validatePhoneNumber = (phone: string): boolean => {
@@ -1134,6 +1127,113 @@ export default function QuoteRequestPage() {
     setShowAddressBook(null)
   }
 
+  // Handler for selecting pickup address
+  const handleSelectPickupAddress = (address: any) => {
+    updateStandardFormData("pickupAddress", address.address)
+    updateStandardFormData("pickupContactName", address.contact)
+    updateStandardFormData("pickupContactPhone", address.phone)
+    setShowPickupAddressBook(false)
+  }
+
+  // Handler for selecting delivery address
+  const handleSelectDeliveryAddress = (address: any) => {
+    updateStandardFormData("deliveryAddress", address.address)
+    updateStandardFormData("deliveryContactName", address.contact)
+    updateStandardFormData("deliveryContactPhone", address.phone)
+    setShowDeliveryAddressBook(false)
+  }
+
+  // Fetch saved addresses from API
+  const fetchSavedAddresses = async () => {
+    if (!user?.id) return
+
+    setLoadingAddresses(true)
+    try {
+      const response = await fetch('/api/profile/me', {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'Cache-Control': 'no-cache'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.user && data.user.addresses) {
+          // Transform addresses to match the expected format
+          const transformedAddresses = data.user.addresses.map((addr: any) => ({
+            id: addr.id.toString(),
+            name: addr.name || 'Unnamed Address',
+            address: addr.address || '',
+            contact: addr.contactPerson || '',
+            phone: addr.contactPhone || ''
+          }))
+          setSavedAddresses(transformedAddresses)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching saved addresses:', error)
+    } finally {
+      setLoadingAddresses(false)
+    }
+  }
+
+  // Handle adding new address using AddressModal
+  const handleAddAddress = async (addressData: Omit<Address, 'id'>) => {
+    if (!user?.id) return
+
+    try {
+      // First, fetch existing addresses to preserve them
+      const existingAddresses = [...savedAddresses]
+      
+      // Add the new address to the existing addresses
+      const allAddresses = [
+        ...existingAddresses,
+        {
+          id: 'addr-' + Date.now(), // Temporary ID for new address
+          name: addressData.name,
+          address: addressData.address,
+          contactPerson: addressData.contactPerson,
+          contactPhone: addressData.contactPhone,
+          isMain: addressData.isMain || false,
+          isPersonal: true,
+          placeDetails: addressData.placeDetails
+        }
+      ]
+
+      const addressPayload = {
+        addresses: allAddresses
+      }
+
+      console.log('Sending address data (including existing):', addressPayload)
+
+      const response = await fetch('/api/profile/update', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(addressPayload),
+      })
+
+      console.log('Response status:', response.status)
+      
+      if (response.ok) {
+        const result = await response.json()
+        console.log('Success response:', result)
+        // Refresh addresses list
+        await fetchSavedAddresses()
+        setShowAddAddressModal(false)
+      } else {
+        const errorData = await response.json()
+        console.error('Error response:', errorData)
+        throw new Error(errorData.error || 'Failed to save address')
+      }
+    } catch (error) {
+      console.error('Error adding address:', error)
+      throw error // Re-throw to let AddressModal handle the error
+    }
+  }
+
   const handleShowAddCustomAddress = (dataId: string) => {
     setShowAddCustomAddress(dataId)
   }
@@ -1352,15 +1452,36 @@ export default function QuoteRequestPage() {
                         </div>
                         
                         <div>
-                          <GoogleMapsAutocomplete
-                            id="pickupAddress"
-                            label="Address"
-                            placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
-                            value={standardFormData.pickupAddress}
-                            onChange={(value) => updateStandardFormData("pickupAddress", value)}
-                            error={errors.pickupAddress}
-                            required={true}
-                          />
+                          <Label htmlFor="pickupAddress" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-2 block">
+                            Address *
+                          </Label>
+                          <div className="relative">
+                            <div className="relative">
+                              <GoogleMapsAutocomplete
+                                id="pickupAddress"
+                                label=""
+                                placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
+                                value={standardFormData.pickupAddress}
+                                onChange={(value) => updateStandardFormData("pickupAddress", value)}
+                                error={errors.pickupAddress}
+                                required={false}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowPickupAddressBook(true)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 p-0 z-10"
+                              >
+                                <BookOpen className="h-4 w-4" />
+                              </Button>
+                            </div>
+                            <style jsx>{`
+                              #pickupAddress {
+                                padding-right: 4rem !important;
+                              }
+                            `}</style>
+                          </div>
                         </div>
                         
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -1446,15 +1567,36 @@ export default function QuoteRequestPage() {
                         </div>
                         
                         <div>
-                          <GoogleMapsAutocomplete
-                            id="deliveryAddress"
-                            label="Address"
-                            placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
-                            value={standardFormData.deliveryAddress}
-                            onChange={(value) => updateStandardFormData("deliveryAddress", value)}
-                            error={errors.deliveryAddress}
-                            required={true}
-                          />
+                          <Label htmlFor="deliveryAddress" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-2 block">
+                            Address *
+                          </Label>
+                          <div className="relative">
+                            <div className="relative">
+                              <GoogleMapsAutocomplete
+                                id="deliveryAddress"
+                                label=""
+                                placeholder="e.g., 456 Oak Ave, Vancouver, BC V6B 1A1"
+                                value={standardFormData.deliveryAddress}
+                                onChange={(value) => updateStandardFormData("deliveryAddress", value)}
+                                error={errors.deliveryAddress}
+                                required={false}
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowDeliveryAddressBook(true)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 p-0 z-10"
+                              >
+                                <BookOpen className="h-4 w-4" />
+                              </Button>
+                            </div>
+                            <style jsx>{`
+                              #deliveryAddress {
+                                padding-right: 4rem !important;
+                              }
+                            `}</style>
+                          </div>
                         </div>
                         
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -2238,7 +2380,7 @@ export default function QuoteRequestPage() {
                               </div>
                             </CardContent>
                             {editingVehicle === data.id && (
-                              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                              <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
                                 <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto">
                                   <h3 className="text-lg font-semibold mb-4">Edit Extracted Data</h3>
                                   <div className="space-y-6">
@@ -2400,7 +2542,7 @@ export default function QuoteRequestPage() {
                               </div>
                             )}
                             {showAddressBook === data.id && (
-                              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                              <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
                                 <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
                                   <h3 className="text-lg font-semibold mb-4">Select Saved Address</h3>
                                   <div className="space-y-3 max-h-60 overflow-y-auto">
@@ -2870,7 +3012,7 @@ export default function QuoteRequestPage() {
       </div>
       {/* Booking Confirmation Modal */}
       {showBookingConfirmation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 text-center">
             <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
               <CheckCircle className="h-8 w-8 text-green-600" />
@@ -2886,7 +3028,7 @@ export default function QuoteRequestPage() {
 
       {/* Quote Request Confirmation Modal */}
       {showQuoteRequestConfirmation && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 text-center">
             <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
               <FileText className="h-8 w-8 text-blue-600" />
@@ -2897,6 +3039,120 @@ export default function QuoteRequestPage() {
           </div>
         </div>
       )}
+
+      {/* Pickup Address Book Modal */}
+      {showPickupAddressBook && (
+        <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
+          <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Choose Pickup Address</h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAddAddressModal(true)}
+                className="text-xs h-8 px-3"
+              >
+                <Plus className="h-3 w-3 mr-1" />
+                Add Address
+              </Button>
+            </div>
+            <div className="space-y-3 max-h-60 overflow-y-auto">
+              {loadingAddresses ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                  <span className="ml-2 text-sm text-gray-600">Loading addresses...</span>
+                </div>
+              ) : savedAddresses.length > 0 ? (
+                savedAddresses.map((address) => (
+                  <div
+                    key={address.id}
+                    className="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                    onClick={() => handleSelectPickupAddress(address)}
+                  >
+                    <p className="font-medium text-sm">{address.name}</p>
+                    <p className="text-sm text-gray-600">{address.address}</p>
+                    <p className="text-xs text-gray-500">
+                      {address.contact} • {address.phone}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-gray-500">No saved addresses found</p>
+                  <p className="text-xs text-gray-400 mt-1">Click "Add Address" to create your first address</p>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="outline" onClick={() => setShowPickupAddressBook(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delivery Address Book Modal */}
+      {showDeliveryAddressBook && (
+        <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50 m-0 p-0" style={{ margin: 0, padding: 0 }}>
+          <div className="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Choose Delivery Address</h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAddAddressModal(true)}
+                className="text-xs h-8 px-3"
+              >
+                <Plus className="h-3 w-3 mr-1" />
+                Add Address
+              </Button>
+            </div>
+            <div className="space-y-3 max-h-60 overflow-y-auto">
+              {loadingAddresses ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                  <span className="ml-2 text-sm text-gray-600">Loading addresses...</span>
+                </div>
+              ) : savedAddresses.length > 0 ? (
+                savedAddresses.map((address) => (
+                  <div
+                    key={address.id}
+                    className="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                    onClick={() => handleSelectDeliveryAddress(address)}
+                  >
+                    <p className="font-medium text-sm">{address.name}</p>
+                    <p className="text-sm text-gray-600">{address.address}</p>
+                    <p className="text-xs text-gray-500">
+                      {address.contact} • {address.phone}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-gray-500">No saved addresses found</p>
+                  <p className="text-xs text-gray-400 mt-1">Click "Add Address" to create your first address</p>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button variant="outline" onClick={() => setShowDeliveryAddressBook(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Address Modal using AddressModal component */}
+      <AddressModal
+        isOpen={showAddAddressModal}
+        onClose={() => setShowAddAddressModal(false)}
+        onSave={handleAddAddress}
+        title="Add New Address"
+      />
     </DashboardLayout>
   )
 }

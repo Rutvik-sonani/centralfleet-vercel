@@ -21,6 +21,7 @@ export default function ProfilePage() {
   const { user, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth()
   const [activeSection, setActiveSection] = useState("personal")
   const [isEditing, setIsEditing] = useState(false)
+  const [editingSection, setEditingSection] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
@@ -30,6 +31,8 @@ export default function ProfilePage() {
     confirmPassword: ""
   })
   const [passwordLoading, setPasswordLoading] = useState(false)
+  const [showEmailConfirmDialog, setShowEmailConfirmDialog] = useState(false)
+  const [pendingEmailChange, setPendingEmailChange] = useState('')
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -196,6 +199,17 @@ export default function ProfilePage() {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
+  // Section-specific editing functions
+  const startEditing = (section: string) => {
+    setEditingSection(section)
+    setIsEditing(true)
+  }
+
+  const cancelEditing = () => {
+    setEditingSection(null)
+    setIsEditing(false)
+  }
+
   const handleAddressChange = (address: string, placeDetails?: any) => {
     setFormData((prev) => ({ ...prev, address }))
     setAddressPlaceDetails(placeDetails || null)
@@ -311,6 +325,8 @@ export default function ProfilePage() {
       if (response.ok && data.success) {
         setSuccess("Billing address updated successfully!")
         setIsBillingEditing(false)
+        setEditingSection(null)
+        setIsEditing(false)
         // Refresh user data from database
         await refreshUser()
       } else {
@@ -324,9 +340,52 @@ export default function ProfilePage() {
   }
 
   const handleSave = async () => {
+    console.log('Frontend: handleSave called for section:', editingSection)
+    console.log('Frontend: Current formData:', JSON.stringify(formData, null, 2))
+    console.log('Frontend: Current addresses:', JSON.stringify(addresses, null, 2))
+    console.log('Frontend: Current addressPlaceDetails:', JSON.stringify(addressPlaceDetails, null, 2))
+    
+    // Check if email is being changed
+    if (editingSection === "personal" && formData.email !== user?.email) {
+      console.log('Frontend: Email is being changed, showing confirmation dialog')
+      setPendingEmailChange(formData.email)
+      setShowEmailConfirmDialog(true)
+      return
+    }
+    
+    // Proceed with save if no email change or not personal section
+    await performSave()
+  }
+
+  const performSave = async () => {
     setIsLoading(true)
     setError("")
     setSuccess("")
+
+    const requestData = {
+      firstName: formData.firstName,
+      lastName: formData.lastName,
+      email: formData.email,
+      company: formData.company,
+      phone: formData.phone,
+      address: formData.address,
+      addressPlaceDetails: addressPlaceDetails,
+      businessType: formData.businessType,
+      taxId: formData.taxId,
+      addresses: addresses,
+      notificationPreferences: {
+        emailQuoteUpdates: formData.emailQuoteUpdates,
+        emailOrderUpdates: formData.emailOrderUpdates,
+        emailInvoiceNotices: formData.emailInvoiceNotices,
+        emailQuoteExpiration: formData.emailQuoteExpiration,
+        smsCriticalUpdates: formData.smsCriticalUpdates,
+        smsQuoteExpiration: formData.smsQuoteExpiration,
+        smsPaymentOverdue: formData.smsPaymentOverdue,
+        smsEmergency: formData.smsEmergency,
+      },
+    }
+    
+    console.log('Frontend: Sending request data:', JSON.stringify(requestData, null, 2))
 
     try {
       const response = await fetch('/api/profile/update', {
@@ -334,37 +393,37 @@ export default function ProfilePage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          company: formData.company,
-          phone: formData.phone,
-          address: formData.address,
-          addressPlaceDetails: addressPlaceDetails,
-          businessType: formData.businessType,
-          taxId: formData.taxId,
-          addresses: addresses,
-          notificationPreferences: {
-            emailQuoteUpdates: formData.emailQuoteUpdates,
-            emailOrderUpdates: formData.emailOrderUpdates,
-            emailInvoiceNotices: formData.emailInvoiceNotices,
-            emailQuoteExpiration: formData.emailQuoteExpiration,
-            smsCriticalUpdates: formData.smsCriticalUpdates,
-            smsQuoteExpiration: formData.smsQuoteExpiration,
-            smsPaymentOverdue: formData.smsPaymentOverdue,
-            smsEmergency: formData.smsEmergency,
-          },
-        }),
+        body: JSON.stringify(requestData),
       })
 
       const data = await response.json()
+      console.log('Frontend: Response received:', response.status, JSON.stringify(data, null, 2))
 
       if (response.ok && data.success) {
+        console.log('Frontend: Profile update successful, refreshing user data')
         setSuccess("Profile updated successfully!")
+        setEditingSection(null)
         setIsEditing(false)
         // Refresh user data from database
         await refreshUser()
+        console.log('Frontend: User data refreshed')
+        
+        // Update form data with the response data to ensure UI reflects changes
+        if (data.user) {
+          setFormData(prev => ({
+            ...prev,
+            firstName: data.user.firstName || prev.firstName,
+            lastName: data.user.lastName || prev.lastName,
+            email: data.user.email || prev.email,
+            phone: data.user.phone || prev.phone,
+            address: data.user.address || prev.address,
+            company: data.user.company || prev.company,
+            taxId: data.user.taxId || prev.taxId,
+          }))
+          console.log('Frontend: Form data updated with response data')
+        }
       } else {
+        console.log('Frontend: Profile update failed:', data.error)
         setError(data.error || "Failed to update profile")
       }
     } catch (err) {
@@ -372,6 +431,21 @@ export default function ProfilePage() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleEmailConfirm = async () => {
+    setShowEmailConfirmDialog(false)
+    await performSave()
+  }
+
+  const handleEmailCancel = () => {
+    setShowEmailConfirmDialog(false)
+    setPendingEmailChange('')
+    // Revert email to original value
+    setFormData(prev => ({
+      ...prev,
+      email: user?.email || ''
+    }))
   }
 
   const handleSaveNotificationPreferences = async () => {
@@ -573,33 +647,6 @@ export default function ProfilePage() {
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Profile Settings</h1>
             <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your account information and preferences</p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-0 sm:justify-end">
-            {isEditing ? (
-              <>
-                <Button variant="outline" onClick={() => setIsEditing(false)} className="w-full sm:w-auto">
-                  Cancel
-                </Button>
-                <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto" disabled={isLoading}>
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4 mr-2" />
-                      Save Changes
-                    </>
-                  )}
-                </Button>
-              </>
-            ) : (
-              <Button onClick={() => setIsEditing(true)} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto">
-                <Edit className="h-4 w-4 mr-2" />
-                Edit Profile
-              </Button>
-            )}
-          </div>
         </div>
 
         {/* Mobile Navigation */}
@@ -658,13 +705,25 @@ export default function ProfilePage() {
           <div className="lg:col-span-3">
             {/* Personal Information */}
             {activeSection === "personal" && (
-              <Card className="card">
+              <Card className="group">
                 <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center text-lg sm:text-xl">
-                    <User className="h-5 w-5 mr-2" />
-                    Personal Information
-                  </CardTitle>
-                  <CardDescription className="text-sm">Update your personal details and contact information</CardDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center text-lg sm:text-xl">
+                        <User className="h-5 w-5 mr-2" />
+                        Personal Information
+                      </CardTitle>
+                      <CardDescription className="text-sm">Update your personal details and contact information</CardDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => startEditing("personal")}
+                      className="opacity-0 group-hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity edit-button"
+                    >
+                      <Edit className="h-4 w-4 text-gray-400" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4 sm:space-y-6">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
@@ -674,7 +733,7 @@ export default function ProfilePage() {
                         id="firstName"
                         value={formData.firstName}
                         onChange={(e) => handleInputChange("firstName", e.target.value)}
-                        disabled={!isEditing}
+                        disabled={editingSection !== "personal"}
                         className="w-full"
                       />
                     </div>
@@ -684,7 +743,7 @@ export default function ProfilePage() {
                         id="lastName"
                         value={formData.lastName}
                         onChange={(e) => handleInputChange("lastName", e.target.value)}
-                        disabled={!isEditing}
+                        disabled={editingSection !== "personal"}
                         className="w-full"
                       />
                     </div>
@@ -697,7 +756,7 @@ export default function ProfilePage() {
                       type="email"
                       value={formData.email}
                       onChange={(e) => handleInputChange("email", e.target.value)}
-                      disabled={!isEditing}
+                      disabled={editingSection !== "personal"}
                       className="w-full"
                     />
                   </div>
@@ -708,7 +767,7 @@ export default function ProfilePage() {
                       id="phone"
                       value={formData.phone}
                       onChange={(e) => handleInputChange("phone", e.target.value)}
-                      disabled={!isEditing}
+                      disabled={editingSection !== "personal"}
                       className="w-full"
                     />
                   </div>
@@ -720,23 +779,61 @@ export default function ProfilePage() {
                       placeholder="Start typing your personal address..."
                       value={formData.address}
                       onChange={handleAddressChange}
-                      disabled={!isEditing}
+                      disabled={editingSection !== "personal"}
                       required={false}
                     />
                   </div>
+
+                  {editingSection === "personal" && (
+                    <div className="flex gap-2 mt-4 pt-4 border-t">
+                      <Button 
+                        onClick={handleSave} 
+                        size="sm" 
+                        className="bg-blue-600 hover:bg-blue-700"
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save
+                          </>
+                        )}
+                      </Button>
+                      <Button onClick={cancelEditing} size="sm" variant="outline" disabled={isLoading}>
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
 
             {/* Company Information */}
             {activeSection === "company" && (
-              <Card className="card">
+              <Card className="company-section-group">
                 <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center text-lg sm:text-xl">
-                    <Building className="h-5 w-5 mr-2" />
-                    Company Information
-                  </CardTitle>
-                  <CardDescription className="text-sm">Manage your business details and billing information</CardDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center text-lg sm:text-xl">
+                        <Building className="h-5 w-5 mr-2" />
+                        Company Information
+                      </CardTitle>
+                      <CardDescription className="text-sm">Manage your business details and billing information</CardDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => startEditing("company")}
+                      className="opacity-0 company-section-group-hover:opacity-100 sm:opacity-0 sm:company-section-group-hover:opacity-100 transition-opacity edit-button"
+                    >
+                      <Edit className="h-4 w-4 text-gray-400" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4 sm:space-y-6">
                   <div className="space-y-2">
@@ -745,7 +842,7 @@ export default function ProfilePage() {
                       id="company"
                       value={formData.company}
                       onChange={(e) => handleInputChange("company", e.target.value)}
-                      disabled={!isEditing}
+                      disabled={editingSection !== "company"}
                       className="w-full"
                     />
                   </div>
@@ -755,7 +852,7 @@ export default function ProfilePage() {
                     <Select
                       value={formData.businessType}
                       onValueChange={(value) => handleInputChange("businessType", value)}
-                      disabled={!isEditing}
+                      disabled={editingSection !== "company"}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue />
@@ -782,7 +879,7 @@ export default function ProfilePage() {
                           Add and manage your business addresses. Select one as your main address.
                         </p>
                       </div>
-                      {isEditing && (
+                      {editingSection === "company" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -804,14 +901,14 @@ export default function ProfilePage() {
                             onEdit={handleEditAddress}
                             onDelete={handleDeleteAddress}
                             onSetMain={handleSetMainAddress}
-                            isEditing={isEditing}
+                            isEditing={editingSection === "company"}
                           />
                         ))
                       ) : (
                         <div className="text-center py-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
                           <MapPin className="h-8 w-8 text-gray-400 mx-auto mb-2" />
                           <p className="text-gray-500 mb-2">No addresses added yet</p>
-                          {isEditing && (
+                          {editingSection === "company" && (
                             <Button variant="outline" size="sm" onClick={handleAddAddress}>
                               <Plus className="h-4 w-4 mr-2" />
                               Add Your First Address
@@ -832,19 +929,57 @@ export default function ProfilePage() {
                       className="w-full"
                     />
                   </div> */}
+
+                  {editingSection === "company" && (
+                    <div className="flex gap-2 mt-4 pt-4 border-t">
+                      <Button 
+                        onClick={handleSave} 
+                        size="sm" 
+                        className="bg-blue-600 hover:bg-blue-700"
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save
+                          </>
+                        )}
+                      </Button>
+                      <Button onClick={cancelEditing} size="sm" variant="outline" disabled={isLoading}>
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
 
             {/* Notification Preferences */}
             {activeSection === "notifications" && (
-              <Card className="card">
+              <Card className="group">
                 <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center text-lg sm:text-xl">
-                    <Bell className="h-5 w-5 mr-2" />
-                    Notification Preferences
-                  </CardTitle>
-                  <CardDescription className="text-sm">Manage your email and SMS notification settings</CardDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center text-lg sm:text-xl">
+                        <Bell className="h-5 w-5 mr-2" />
+                        Notification Preferences
+                      </CardTitle>
+                      <CardDescription className="text-sm">Manage your email and SMS notification settings</CardDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => startEditing("notifications")}
+                      className="opacity-0 group-hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity edit-button"
+                    >
+                      <Edit className="h-4 w-4 text-gray-400" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4 sm:space-y-6">
                   {/* Email Notifications */}
@@ -859,7 +994,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.emailQuoteUpdates}
                           onCheckedChange={(checked) => handleInputChange("emailQuoteUpdates", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -872,7 +1007,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.emailOrderUpdates}
                           onCheckedChange={(checked) => handleInputChange("emailOrderUpdates", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -885,7 +1020,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.emailInvoiceNotices}
                           onCheckedChange={(checked) => handleInputChange("emailInvoiceNotices", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -898,7 +1033,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.emailQuoteExpiration}
                           onCheckedChange={(checked) => handleInputChange("emailQuoteExpiration", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -917,7 +1052,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.smsCriticalUpdates}
                           onCheckedChange={(checked) => handleInputChange("smsCriticalUpdates", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -930,7 +1065,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.smsQuoteExpiration}
                           onCheckedChange={(checked) => handleInputChange("smsQuoteExpiration", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -943,7 +1078,7 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.smsPaymentOverdue}
                           onCheckedChange={(checked) => handleInputChange("smsPaymentOverdue", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
@@ -956,25 +1091,63 @@ export default function ProfilePage() {
                         <Switch
                           checked={formData.smsEmergency}
                           onCheckedChange={(checked) => handleInputChange("smsEmergency", checked)}
-                          disabled={!isEditing}
+                          disabled={editingSection !== "notifications"}
                           className="flex-shrink-0"
                         />
                       </div>
                     </div>
                   </div>
+
+                  {editingSection === "notifications" && (
+                    <div className="flex gap-2 mt-4 pt-4 border-t">
+                      <Button 
+                        onClick={handleSaveNotificationPreferences} 
+                        size="sm" 
+                        className="bg-blue-600 hover:bg-blue-700"
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save
+                          </>
+                        )}
+                      </Button>
+                      <Button onClick={cancelEditing} size="sm" variant="outline" disabled={isLoading}>
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
 
             {/* Security Settings */}
             {activeSection === "security" && (
-              <Card className="card">
+              <Card className="group">
                 <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center text-lg sm:text-xl">
-                    <Shield className="h-5 w-5 mr-2" />
-                    Security Settings
-                  </CardTitle>
-                  <CardDescription className="text-sm">Manage your account security and password</CardDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center text-lg sm:text-xl">
+                        <Shield className="h-5 w-5 mr-2" />
+                        Security Settings
+                      </CardTitle>
+                      <CardDescription className="text-sm">Manage your account security and password</CardDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => startEditing("security")}
+                      className="opacity-0 group-hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity edit-button"
+                    >
+                      <Edit className="h-4 w-4 text-gray-400" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4 sm:space-y-6">
                   <div className="space-y-4">
@@ -985,7 +1158,7 @@ export default function ProfilePage() {
                         type="password" 
                         value={passwordData.currentPassword}
                         onChange={(e) => setPasswordData(prev => ({...prev, currentPassword: e.target.value}))}
-                        disabled={!isEditing}
+                        disabled={editingSection !== "security"}
                         className="w-full"
                       />
                     </div>
@@ -996,7 +1169,7 @@ export default function ProfilePage() {
                         type="password" 
                         value={passwordData.newPassword}
                         onChange={(e) => setPasswordData(prev => ({...prev, newPassword: e.target.value}))}
-                        disabled={!isEditing}
+                        disabled={editingSection !== "security"}
                         className="w-full"
                       />
                     </div>
@@ -1007,28 +1180,10 @@ export default function ProfilePage() {
                         type="password" 
                         value={passwordData.confirmPassword}
                         onChange={(e) => setPasswordData(prev => ({...prev, confirmPassword: e.target.value}))}
-                        disabled={!isEditing}
+                        disabled={editingSection !== "security"}
                         className="w-full"
                       />
                     </div>
-                    {isEditing && (
-                      <div className="pt-4">
-                        <Button 
-                          onClick={handlePasswordChange}
-                          className="bg-red-600 hover:bg-red-700 text-white w-full sm:w-auto"
-                          disabled={passwordLoading}
-                        >
-                          {passwordLoading ? (
-                            <>
-                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              Changing Password...
-                            </>
-                          ) : (
-                            "Change Password"
-                          )}
-                        </Button>
-                      </div>
-                    )}
                   </div>
 
                   {/* <div className="flex items-start sm:items-center justify-between gap-3 mt-4">
@@ -1039,36 +1194,61 @@ export default function ProfilePage() {
                     <Switch disabled={!isEditing} className="flex-shrink-0" />
                   </div> */}
 
-
+                  {editingSection === "security" && (
+                    <div className="flex gap-2 mt-4 pt-4 border-t">
+                      <Button 
+                        onClick={handlePasswordChange}
+                        size="sm"
+                        className="bg-red-600 hover:bg-red-700 text-white"
+                        disabled={passwordLoading}
+                      >
+                        {passwordLoading ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Changing...
+                          </>
+                        ) : (
+                          "Change Password"
+                        )}
+                      </Button>
+                      <Button onClick={cancelEditing} size="sm" variant="outline" disabled={passwordLoading}>
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
 
             {/* Billing Information */}
             {activeSection === "billing" && (
-              <Card className="card">
+              <Card className="group">
                 <CardHeader className="pb-4">
-                  <CardTitle className="flex items-center text-lg sm:text-xl">
-                    <CreditCard className="h-5 w-5 mr-2" />
-                    Billing Information
-                  </CardTitle>
-                  <CardDescription className="text-sm">Manage your payment methods and billing preferences</CardDescription>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center text-lg sm:text-xl">
+                        <CreditCard className="h-5 w-5 mr-2" />
+                        Billing Information
+                      </CardTitle>
+                      <CardDescription className="text-sm">Manage your payment methods and billing preferences</CardDescription>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        startEditing("billing")
+                        setIsBillingEditing(true)
+                      }}
+                      className="opacity-0 group-hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity edit-button"
+                    >
+                      <Edit className="h-4 w-4 text-gray-400" />
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-4 sm:space-y-6">
                   <div className="space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <h3 className="text-base font-medium text-gray-900">Billing Address</h3>
-                      {!isBillingEditing && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setIsBillingEditing(true)}
-                          className="flex items-center gap-2 w-full sm:w-auto"
-                        >
-                          <Edit className="h-4 w-4" />
-                          Edit
-                        </Button>
-                      )}
                     </div>
 
                     {!isBillingEditing ? (
@@ -1143,37 +1323,43 @@ export default function ProfilePage() {
                           </div>
                         )}
 
-                        <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4">
-                          <Button
-                            variant="outline"
-                            onClick={() => setIsBillingEditing(false)}
-                            className="w-full sm:w-auto"
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            onClick={handleSaveBillingAddress}
-                            className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto"
-                            disabled={isLoading}
-                          >
-                            {isLoading ? (
-                              <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                Saving...
-                              </>
-                            ) : (
-                              <>
-                                <Save className="h-4 w-4 mr-2" />
-                                Save Address
-                              </>
-                            )}
-                          </Button>
-                        </div>
                       </div>
                     )}
                   </div>
 
-
+                  {editingSection === "billing" && (
+                    <div className="flex gap-2 mt-4 pt-4 border-t">
+                      <Button 
+                        onClick={handleSaveBillingAddress}
+                        size="sm" 
+                        className="bg-blue-600 hover:bg-blue-700"
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="h-4 w-4 mr-2" />
+                            Save
+                          </>
+                        )}
+                      </Button>
+                      <Button 
+                        onClick={() => {
+                          cancelEditing()
+                          setIsBillingEditing(false)
+                        }} 
+                        size="sm" 
+                        variant="outline" 
+                        disabled={isLoading}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -1188,6 +1374,64 @@ export default function ProfilePage() {
           editingAddress={editingAddress}
           title={editingAddress ? "Edit Address" : "Add New Address"}
         />
+
+        {/* Email Change Confirmation Dialog */}
+        {showEmailConfirmDialog && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="flex items-center mb-4">
+                <div className="flex-shrink-0">
+                  <svg className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
+                  </svg>
+                </div>
+                <div className="ml-3">
+                  <h3 className="text-lg font-medium text-gray-900">
+                    Confirm Email Change
+                  </h3>
+                </div>
+              </div>
+              
+              <div className="mb-4">
+                <p className="text-sm text-gray-600">
+                  Are you sure you want to change your email address? This will impact your login credentials.
+                </p>
+                <div className="mt-2 p-3 bg-gray-50 rounded-md">
+                  <p className="text-sm">
+                    <span className="font-medium">Current:</span> {user?.email}
+                  </p>
+                  <p className="text-sm">
+                    <span className="font-medium">New:</span> {pendingEmailChange}
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex gap-3 justify-end">
+                <Button
+                  onClick={handleEmailCancel}
+                  variant="outline"
+                  disabled={isLoading}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleEmailConfirm}
+                  className="bg-yellow-600 hover:bg-yellow-700"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    'Confirm Change'
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   )

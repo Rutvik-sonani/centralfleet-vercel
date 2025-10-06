@@ -654,6 +654,8 @@ export async function getDetailedCustomer(customerId: number) {
           address: address.address,
           isMain: address.isMain,
           placeDetails: address.placeDetails,
+          contactPhone: address.contactPhone,
+          contactPerson: address.contactPerson,
           userId: user.id.toString(),
           userName: `${user.firstName} ${user.lastName}`
         })),
@@ -665,6 +667,8 @@ export async function getDetailedCustomer(customerId: number) {
             address: address.address,
             isMain: address.isMain,
             placeDetails: address.placeDetails,
+            contactPhone: address.contactPhone,
+            contactPerson: address.contactPerson,
             userId: orgUser.id.toString(),
             userName: `${orgUser.firstName} ${orgUser.lastName}`
           }))
@@ -754,6 +758,30 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
       where: { id: customerId },
       data: updateFields
     })
+
+    // Handle addresses if provided
+    if (updateData.addresses && Array.isArray(updateData.addresses)) {
+      // First, delete all existing addresses for this user
+      await prisma.address.deleteMany({
+        where: { userId: customerId }
+      })
+
+      // Then create new addresses
+      for (const addressData of updateData.addresses) {
+        await prisma.address.create({
+          data: {
+            userId: customerId,
+            name: addressData.name,
+            address: addressData.address,
+            isMain: addressData.isMain || false,
+            isPersonal: addressData.isPersonal || false,
+            contactPerson: addressData.contactPerson || null,
+            contactPhone: addressData.contactPhone || null,
+            placeDetails: addressData.placeDetails || null
+          }
+        })
+      }
+    }
     
     return await getCustomerById(customerId)
   } catch (error) {
