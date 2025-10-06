@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { formatDate } from "@/lib/utils/date-time"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/contexts/auth-context"
 
 interface QuoteDocument {
   id: string
@@ -35,6 +36,7 @@ interface QuoteDocument {
     first_name: string
     last_name: string
     email: string
+    role: string
   }
 }
 
@@ -77,6 +79,40 @@ const getFileTypeBadgeColor = (fileType: string): string => {
   }
 }
 
+// Utility function to get uploader display text
+const getUploaderDisplayText = (uploader: { id: string; first_name: string; last_name: string; email: string; role: string }, currentUser: any) => {
+  // Handle missing uploader data
+  if (!uploader) return 'Unknown'
+  
+  // Handle missing user data
+  if (!currentUser) {
+    const firstName = uploader.first_name || 'Unknown'
+    const lastName = uploader.last_name || ''
+    return `${firstName} ${lastName}`.trim()
+  }
+  
+  // Check if the uploader is the current user
+  if (uploader.id === currentUser.id) {
+    return 'Uploaded by You'
+  }
+  
+  // Check if the uploader is an admin based on role
+  if (uploader.role === 'ADMIN') {
+    return 'Uploaded by Admin'
+  }
+  
+  // Fallback: Check if the uploader is an admin based on email pattern
+  // Admin emails typically contain 'admin' or 'centralfleet'
+  if (uploader.email && (uploader.email.includes('admin') || uploader.email.includes('centralfleet'))) {
+    return 'Uploaded by Admin'
+  }
+  
+  // Default to showing the name (handle undefined values)
+  const firstName = uploader.first_name || 'Unknown'
+  const lastName = uploader.last_name || ''
+  return `Uploaded by ${firstName} ${lastName}`.trim()
+}
+
 // Document type options
 const documentTypes = [
   { value: 'INSURANCE', label: 'Insurance' },
@@ -94,6 +130,7 @@ const documentTypes = [
 ]
 
 export default function QuoteDocuments({ quoteId, showUploadButton = false, onUpload }: QuoteDocumentsProps) {
+  const { user } = useAuth()
   const [documents, setDocuments] = useState<QuoteDocument[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -463,7 +500,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
                           </span>
                           <span className="flex items-center">
                             <User className="h-3 w-3 mr-1" />
-                            {document.uploader.first_name} {document.uploader.last_name}
+                            {getUploaderDisplayText(document.uploader, user)}
                           </span>
                         </div>
                       </div>
