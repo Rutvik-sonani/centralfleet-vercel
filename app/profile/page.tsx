@@ -31,6 +31,8 @@ export default function ProfilePage() {
     confirmPassword: ""
   })
   const [passwordLoading, setPasswordLoading] = useState(false)
+  const [showEmailConfirmDialog, setShowEmailConfirmDialog] = useState(false)
+  const [pendingEmailChange, setPendingEmailChange] = useState('')
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -338,9 +340,52 @@ export default function ProfilePage() {
   }
 
   const handleSave = async () => {
+    console.log('Frontend: handleSave called for section:', editingSection)
+    console.log('Frontend: Current formData:', JSON.stringify(formData, null, 2))
+    console.log('Frontend: Current addresses:', JSON.stringify(addresses, null, 2))
+    console.log('Frontend: Current addressPlaceDetails:', JSON.stringify(addressPlaceDetails, null, 2))
+    
+    // Check if email is being changed
+    if (editingSection === "personal" && formData.email !== user?.email) {
+      console.log('Frontend: Email is being changed, showing confirmation dialog')
+      setPendingEmailChange(formData.email)
+      setShowEmailConfirmDialog(true)
+      return
+    }
+    
+    // Proceed with save if no email change or not personal section
+    await performSave()
+  }
+
+  const performSave = async () => {
     setIsLoading(true)
     setError("")
     setSuccess("")
+
+    const requestData = {
+      firstName: formData.firstName,
+      lastName: formData.lastName,
+      email: formData.email,
+      company: formData.company,
+      phone: formData.phone,
+      address: formData.address,
+      addressPlaceDetails: addressPlaceDetails,
+      businessType: formData.businessType,
+      taxId: formData.taxId,
+      addresses: addresses,
+      notificationPreferences: {
+        emailQuoteUpdates: formData.emailQuoteUpdates,
+        emailOrderUpdates: formData.emailOrderUpdates,
+        emailInvoiceNotices: formData.emailInvoiceNotices,
+        emailQuoteExpiration: formData.emailQuoteExpiration,
+        smsCriticalUpdates: formData.smsCriticalUpdates,
+        smsQuoteExpiration: formData.smsQuoteExpiration,
+        smsPaymentOverdue: formData.smsPaymentOverdue,
+        smsEmergency: formData.smsEmergency,
+      },
+    }
+    
+    console.log('Frontend: Sending request data:', JSON.stringify(requestData, null, 2))
 
     try {
       const response = await fetch('/api/profile/update', {
@@ -348,38 +393,37 @@ export default function ProfilePage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          company: formData.company,
-          phone: formData.phone,
-          address: formData.address,
-          addressPlaceDetails: addressPlaceDetails,
-          businessType: formData.businessType,
-          taxId: formData.taxId,
-          addresses: addresses,
-          notificationPreferences: {
-            emailQuoteUpdates: formData.emailQuoteUpdates,
-            emailOrderUpdates: formData.emailOrderUpdates,
-            emailInvoiceNotices: formData.emailInvoiceNotices,
-            emailQuoteExpiration: formData.emailQuoteExpiration,
-            smsCriticalUpdates: formData.smsCriticalUpdates,
-            smsQuoteExpiration: formData.smsQuoteExpiration,
-            smsPaymentOverdue: formData.smsPaymentOverdue,
-            smsEmergency: formData.smsEmergency,
-          },
-        }),
+        body: JSON.stringify(requestData),
       })
 
       const data = await response.json()
+      console.log('Frontend: Response received:', response.status, JSON.stringify(data, null, 2))
 
       if (response.ok && data.success) {
+        console.log('Frontend: Profile update successful, refreshing user data')
         setSuccess("Profile updated successfully!")
         setEditingSection(null)
         setIsEditing(false)
         // Refresh user data from database
         await refreshUser()
+        console.log('Frontend: User data refreshed')
+        
+        // Update form data with the response data to ensure UI reflects changes
+        if (data.user) {
+          setFormData(prev => ({
+            ...prev,
+            firstName: data.user.firstName || prev.firstName,
+            lastName: data.user.lastName || prev.lastName,
+            email: data.user.email || prev.email,
+            phone: data.user.phone || prev.phone,
+            address: data.user.address || prev.address,
+            company: data.user.company || prev.company,
+            taxId: data.user.taxId || prev.taxId,
+          }))
+          console.log('Frontend: Form data updated with response data')
+        }
       } else {
+        console.log('Frontend: Profile update failed:', data.error)
         setError(data.error || "Failed to update profile")
       }
     } catch (err) {
@@ -387,6 +431,21 @@ export default function ProfilePage() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleEmailConfirm = async () => {
+    setShowEmailConfirmDialog(false)
+    await performSave()
+  }
+
+  const handleEmailCancel = () => {
+    setShowEmailConfirmDialog(false)
+    setPendingEmailChange('')
+    // Revert email to original value
+    setFormData(prev => ({
+      ...prev,
+      email: user?.email || ''
+    }))
   }
 
   const handleSaveNotificationPreferences = async () => {
@@ -1315,6 +1374,64 @@ export default function ProfilePage() {
           editingAddress={editingAddress}
           title={editingAddress ? "Edit Address" : "Add New Address"}
         />
+
+        {/* Email Change Confirmation Dialog */}
+        {showEmailConfirmDialog && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="flex items-center mb-4">
+                <div className="flex-shrink-0">
+                  <svg className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
+                  </svg>
+                </div>
+                <div className="ml-3">
+                  <h3 className="text-lg font-medium text-gray-900">
+                    Confirm Email Change
+                  </h3>
+                </div>
+              </div>
+              
+              <div className="mb-4">
+                <p className="text-sm text-gray-600">
+                  Are you sure you want to change your email address? This will impact your login credentials.
+                </p>
+                <div className="mt-2 p-3 bg-gray-50 rounded-md">
+                  <p className="text-sm">
+                    <span className="font-medium">Current:</span> {user?.email}
+                  </p>
+                  <p className="text-sm">
+                    <span className="font-medium">New:</span> {pendingEmailChange}
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex gap-3 justify-end">
+                <Button
+                  onClick={handleEmailCancel}
+                  variant="outline"
+                  disabled={isLoading}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleEmailConfirm}
+                  className="bg-yellow-600 hover:bg-yellow-700"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    'Confirm Change'
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   )

@@ -6,9 +6,13 @@ import { zohoBooksService } from '@/lib/services/zoho-books-service'
 
 export async function PUT(request: NextRequest) {
   try {
+    const requestBody = await request.json()
+    console.log('Profile Update API: Request body received:', JSON.stringify(requestBody, null, 2))
+    
     const { 
       firstName, 
       lastName, 
+      email,
       company, 
       phone, 
       address,
@@ -18,7 +22,7 @@ export async function PUT(request: NextRequest) {
       addresses,
       billingAddress,
       notificationPreferences
-    } = await request.json()
+    } = requestBody
 
     // Get authenticated user
     const { user } = await getAuth()
@@ -43,7 +47,7 @@ export async function PUT(request: NextRequest) {
 
     // Handle billing address update only
     if (billingAddress) {
-      console.log('Profile Update API: Updating billing address only')
+      console.log('Profile Update API: Taking billing address branch')
       
       // Validate billing address data
       const validationErrors = []
@@ -182,16 +186,16 @@ export async function PUT(request: NextRequest) {
         }
       }
       
-    } else if (notificationPreferences) {
-      // Handle notification preferences update only
-      console.log('Profile Update API: Updating notification preferences only')
+    } else if (notificationPreferences && !firstName && !lastName && !company && !phone && !address && !businessType && !taxId && !addresses) {
+      // Handle notification preferences update only (when no other fields are provided)
+      console.log('Profile Update API: Taking notification preferences only branch')
       
       const validatedPreferences = validateNotificationPreferences(notificationPreferences)
       
       await prisma.user.update({
         where: { id: userId },
         data: {
-          notificationPreferences: validatedPreferences,
+          notificationPreferences: validatedPreferences as any,
           updatedAt: new Date()
         }
       })
@@ -199,9 +203,24 @@ export async function PUT(request: NextRequest) {
       console.log('Notification preferences updated successfully:', validatedPreferences)
       
     } else {
+      console.log('Profile Update API: Taking general profile update branch')
+      console.log('Profile Update API: Received fields:', {
+        firstName: firstName ? 'provided' : 'not provided',
+        lastName: lastName ? 'provided' : 'not provided',
+        email: email ? 'provided' : 'not provided',
+        company: company ? 'provided' : 'not provided',
+        phone: phone ? 'provided' : 'not provided',
+        address: address ? 'provided' : 'not provided',
+        businessType: businessType ? 'provided' : 'not provided',
+        taxId: taxId ? 'provided' : 'not provided',
+        addresses: addresses ? `${addresses.length} addresses` : 'not provided',
+        notificationPreferences: notificationPreferences ? 'provided' : 'not provided'
+      })
+      
       // Map businessType form values to CustomerType database values (uppercase enum values)
       let customerType: string = user.customerType || "INDIVIDUAL" // Keep existing if not provided
       if (businessType) {
+        console.log('Profile Update API: Converting businessType:', businessType, 'to customerType')
         switch (businessType) {
           case "auto_dealer":
           case "dealership":
@@ -218,12 +237,34 @@ export async function PUT(request: NextRequest) {
           default:
             customerType = "INDIVIDUAL" // Default fallback
         }
+        console.log('Profile Update API: Final customerType:', customerType)
+      }
+
+      // Check if email is being changed and if new email already exists
+      if (email && email !== user.email) {
+        console.log('Profile Update API: Email is being changed from', user.email, 'to', email)
+        
+        // Check if new email already exists
+        const existingUser = await prisma.user.findUnique({
+          where: { email: email }
+        })
+        
+        if (existingUser) {
+          console.log('Profile Update API: Email already exists:', email)
+          return NextResponse.json(
+            { error: 'Email already exists. Please use a different email address.' },
+            { status: 400 }
+          )
+        }
+        
+        console.log('Profile Update API: Email is available for use')
       }
 
       // Update user basic information using Prisma to handle JSON field
       const updateData: any = {
         firstName: firstName || user.firstName,
         lastName: lastName || user.lastName,
+        email: email || user.email, // Include email from request
         company: company || user.company,
         phone: phone || user.phone,
         address: address || user.address,
@@ -232,14 +273,30 @@ export async function PUT(request: NextRequest) {
         updatedAt: new Date()
       }
       
+      console.log('Profile Update API: Update data to be sent to Prisma:', JSON.stringify(updateData, null, 2))
+      console.log('Profile Update API: Address field value:', address)
+      console.log('Profile Update API: Address place details:', addressPlaceDetails ? 'provided' : 'not provided')
+      
       // Add notification preferences if provided
       if (notificationPreferences) {
-        updateData.notificationPreferences = validateNotificationPreferences(notificationPreferences)
+        console.log('Profile Update API: Adding notification preferences to update data')
+        updateData.notificationPreferences = validateNotificationPreferences(notificationPreferences) as any
       }
       
+      console.log('Profile Update API: About to update user with ID:', userId)
       const basicInfoUpdatedUser = await prisma.user.update({
         where: { id: userId },
         data: updateData
+      })
+      console.log('Profile Update API: User basic info updated successfully:', {
+        id: basicInfoUpdatedUser.id,
+        firstName: basicInfoUpdatedUser.firstName,
+        lastName: basicInfoUpdatedUser.lastName,
+        email: basicInfoUpdatedUser.email,
+        company: basicInfoUpdatedUser.company,
+        phone: basicInfoUpdatedUser.phone,
+        address: basicInfoUpdatedUser.address,
+        customerType: basicInfoUpdatedUser.customerType
       })
 
       // Update Zoho Books contact with basic info changes if user has a Zoho contact ID
@@ -271,9 +328,11 @@ export async function PUT(request: NextRequest) {
       where: { id: userId }
     })
 
-    // Handle personal address with Google Maps details
+    // Handle personal address with Google Maps details (create/update in addresses table)
     if (address) {
-      // Find existing personal address using Prisma
+      console.log('Profile Update API: Processing personal address:', address)
+      
+      // Create/update personal address in addresses table
       const existingPersonalAddress = await prisma.address.findFirst({
         where: { 
           userId: userId,
@@ -293,6 +352,7 @@ export async function PUT(request: NextRequest) {
             updatedAt: new Date()
           }
         })
+        console.log('Profile Update API: Updated existing personal address record')
       } else {
         // Create new personal address
         await prisma.address.create({
@@ -305,6 +365,7 @@ export async function PUT(request: NextRequest) {
             placeDetails: addressPlaceDetails || null
           }
         })
+        console.log('Profile Update API: Created new personal address record')
       }
     }
 
@@ -392,8 +453,19 @@ export async function PUT(request: NextRequest) {
     }
 
     // Get updated user
+    console.log('Profile Update API: Fetching final user data for response')
     const finalUser = await prisma.user.findUnique({
       where: { id: userId }
+    })
+    console.log('Profile Update API: Final user data from database:', {
+      id: finalUser?.id,
+      firstName: finalUser?.firstName,
+      lastName: finalUser?.lastName,
+      email: finalUser?.email,
+      company: finalUser?.company,
+      phone: finalUser?.phone,
+      address: finalUser?.address,
+      customerType: finalUser?.customerType
     })
 
     // Get addresses with contact fields using Prisma
@@ -413,8 +485,9 @@ export async function PUT(request: NextRequest) {
         { createdAt: 'asc' }
       ]
     })
+    console.log('Profile Update API: User addresses:', userAddresses.length, 'addresses found')
 
-    return NextResponse.json({
+    const responseData = {
       success: true,
       user: {
         id: finalUser?.id,
@@ -432,7 +505,10 @@ export async function PUT(request: NextRequest) {
         addresses: userAddresses || []
       },
       message: billingAddress ? 'Billing address updated successfully' : 'Profile updated successfully'
-    })
+    }
+    
+    console.log('Profile Update API: Sending response:', JSON.stringify(responseData, null, 2))
+    return NextResponse.json(responseData)
 
   } catch (error) {
     console.error('Profile update error:', error)
