@@ -140,7 +140,7 @@ model QuoteVehicle {
   transportType TransportType     @default(OPEN) @map("transport_type")
   createdAt     DateTime          @default(now()) @map("created_at")
   orders        Order[]
-  document      quote_documents?
+  documents     quote_documents[]
   quote         Quote             @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([quoteId])
@@ -763,7 +763,7 @@ model quote_documents {
   mime_type   String         @db.VarChar(100)
   description String?
   uploaded_by Int
-  vehicle_id  Int?           @unique @map("vehicle_id")
+  vehicle_id  Int?           @map("vehicle_id")
   quotes      Quote          @relation(fields: [quote_id], references: [id], onDelete: Cascade)
   users       User           @relation(fields: [uploaded_by], references: [id])
   vehicle     QuoteVehicle?  @relation(fields: [vehicle_id], references: [id], onDelete: Cascade)

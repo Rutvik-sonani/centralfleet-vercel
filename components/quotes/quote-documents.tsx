@@ -192,14 +192,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       return
     }
 
-    if (!selectedVehicleId) {
-      toast({
-        variant: "destructive",
-        title: "Vehicle selection required",
-        description: "Please select a vehicle for this document."
-      })
-      return
-    }
+    // Vehicle selection is now optional
 
     setIsUploading(true)
 
@@ -208,7 +201,11 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       formData.append('file', selectedFile)
       formData.append('name', documentName)
       formData.append('type', documentType)
-      formData.append('vehicle_id', selectedVehicleId)
+      
+      // Only add vehicle_id if a vehicle is selected
+      if (selectedVehicleId) {
+        formData.append('vehicle_id', selectedVehicleId)
+      }
 
       const response = await fetch(`/api/quotes/${quoteId}/documents`, {
         method: 'POST',
@@ -283,15 +280,64 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
 
   const handleViewFile = (doc: QuoteDocument) => {
     try {
-      // Open file in new tab
-      const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+      // Check if the file can be viewed in browser
+      const viewableTypes = [
+        'application/pdf',
+        'image/jpeg',
+        'image/jpg', 
+        'image/png',
+        'image/gif',
+        'image/webp',
+        'text/plain',
+        'text/html'
+      ]
       
-      if (!newWindow) {
+      if (viewableTypes.includes(doc.mimeType)) {
+        // Method 1: Try using window.open with user gesture
+        try {
+          const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+          if (newWindow) {
+            toast({
+              title: "Opening file",
+              description: `${doc.name} is opening in a new tab.`
+            })
+            return
+          }
+        } catch (popupError) {
+          console.log('Popup blocked, trying alternative method')
+        }
+        
+        // Method 2: Create a temporary link and click it (more reliable)
+        const link = document.createElement('a')
+        link.href = doc.url
+        link.target = '_blank'
+        link.rel = 'noopener,noreferrer'
+        link.style.display = 'none'
+        
+        // Add the link to the DOM temporarily
+        document.body.appendChild(link)
+        
+        // Trigger the click
+        link.click()
+        
+        // Clean up after a short delay
+        setTimeout(() => {
+          if (document.body.contains(link)) {
+            document.body.removeChild(link)
+          }
+        }, 100)
+        
         toast({
-          variant: "destructive",
-          title: "Failed to open file",
-          description: "Please allow popups for this site to view files."
+          title: "Opening file",
+          description: `${doc.name} is opening in a new tab.`
         })
+      } else {
+        // For non-viewable file types, trigger download
+        toast({
+          title: "File not viewable",
+          description: `${doc.name} will be downloaded instead.`
+        })
+        handleDownload(doc)
       }
     } catch (error) {
       console.error('View file error:', error)
@@ -540,7 +586,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
             {/* Vehicle Selection */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Vehicle <span className="text-red-500">*</span>
+                Vehicle
               </label>
               <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
                 <SelectTrigger>
