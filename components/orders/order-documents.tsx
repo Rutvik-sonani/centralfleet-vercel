@@ -297,14 +297,37 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
     try {
       console.log('Viewing file:', doc.name, 'URL:', doc.url)
       
-      // Open file in new tab
-      const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+      // Check if file type is viewable in browser
+      const viewableTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'text/plain']
+      const isViewable = viewableTypes.some(type => doc.mimeType.startsWith(type.split('/')[0]) || doc.mimeType === type)
       
-      if (!newWindow) {
+      if (isViewable) {
+        // Try to open in new tab first (works if triggered by direct user gesture)
+        const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+        
+        // If popup was blocked, try alternative method
+        if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
+          // Create a temporary link and click it programmatically
+          const link = document.createElement('a')
+          link.href = doc.url
+          link.target = '_blank'
+          link.rel = 'noopener noreferrer'
+          document.body.appendChild(link)
+          link.click()
+          document.body.removeChild(link)
+        }
+      } else {
+        // For non-viewable files, trigger download
+        const link = document.createElement('a')
+        link.href = doc.url
+        link.download = doc.name
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        
         toast({
-          variant: "destructive",
-          title: "Failed to open file",
-          description: "Please allow popups for this site to view files."
+          title: "File download started",
+          description: `${doc.name} is being downloaded.`
         })
       }
     } catch (error) {
