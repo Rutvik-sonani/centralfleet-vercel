@@ -669,7 +669,7 @@ export default function QuoteRequestPage() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
   }
 
-    const handleVinLookup = async (index: number) => {
+  const handleVinLookup = async (index: number) => {
     const vehicle = standardFormData.vehicles[index]
     if (!vehicle.vin || vehicle.vin.length !== 17) return
 
@@ -1291,24 +1291,24 @@ export default function QuoteRequestPage() {
               
               if (vehicle.documents && vehicle.documents.length > 0 && createdVehicle) {
                 for (const document of vehicle.documents) {
-                  try {
-                    const formData = new FormData()
+                try {
+                  const formData = new FormData()
                     formData.append('file', document)
                     formData.append('name', document.name)
-                    formData.append('type', 'OTHER')
-                    formData.append('vehicle_id', createdVehicle.id.toString())
-                    
-                    const uploadResponse = await fetch(`/api/quotes/${result.id}/documents`, {
-                      method: 'POST',
-                      body: formData
-                    })
-                    
-                    if (!uploadResponse.ok) {
+                  formData.append('type', 'OTHER')
+                  formData.append('vehicle_id', createdVehicle.id.toString())
+                  
+                  const uploadResponse = await fetch(`/api/quotes/${result.id}/documents`, {
+                    method: 'POST',
+                    body: formData
+                  })
+                  
+                  if (!uploadResponse.ok) {
                       console.error('Failed to upload document:', document.name)
-                    } else {
+                  } else {
                       console.log('Successfully uploaded document:', document.name)
-                    }
-                  } catch (uploadError) {
+                  }
+                } catch (uploadError) {
                     console.error('Error uploading document:', uploadError)
                   }
                 }
@@ -2154,15 +2154,15 @@ export default function QuoteRequestPage() {
                                           <p className="text-xs text-gray-500">{formatFileSize(doc.size)}</p>
                                         </div>
                                       </div>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
                                         onClick={() => removeVehicleDocument(index, docIndex)}
                                         className="h-6 w-6 p-0 flex-shrink-0"
-                                      >
+                                >
                                         <X className="h-3 w-3" />
-                                      </Button>
+                                </Button>
                                     </div>
                                   ))}
                                 </div>

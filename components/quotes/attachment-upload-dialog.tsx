@@ -147,7 +147,7 @@ export default function AttachmentUploadDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-2xl max-w-[95vw]">
         <DialogHeader>
           <DialogTitle>Upload Attachment</DialogTitle>
         </DialogHeader>
@@ -185,8 +185,11 @@ export default function AttachmentUploadDialog({
                     {getFileIcon(selectedFile.type)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-medium text-gray-900 truncate">
-                      {selectedFile.name}
+                    <h4 className="text-sm font-medium text-gray-900">
+                      {selectedFile.name.length > 50 
+                        ? `${selectedFile.name.substring(0, 50)}...` 
+                        : selectedFile.name
+                      }
                     </h4>
                     <p className="text-xs text-gray-500">
                       {formatFileSize(selectedFile.size)} • {selectedFile.type.split('/').pop()?.toUpperCase()}

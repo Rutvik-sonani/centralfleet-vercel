@@ -215,7 +215,12 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       }
 
       setSelectedFile(file)
-      setDocumentName(file.name)
+      // Auto-populate document name with smart truncation for very long names
+      const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "") // Remove extension
+      const truncatedName = nameWithoutExt.length > 50 
+        ? nameWithoutExt.substring(0, 50) + "..." 
+        : nameWithoutExt
+      setDocumentName(truncatedName)
     }
   }
 
@@ -537,7 +542,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
 
       {/* Upload Dialog */}
       <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl max-w-[95vw]">
           <DialogHeader>
             <DialogTitle>Upload Document</DialogTitle>
           </DialogHeader>
@@ -548,9 +553,9 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Select File
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-gray-400 transition-colors">
+              <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 hover:border-gray-400 transition-colors">
                 {!selectedFile ? (
-                  <div>
+                  <div className="text-center">
                     <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
                     <p className="text-sm text-gray-500 mb-2">
                       Upload PDF, JPG, PNG, DOC, or DOCX files up to 10MB
@@ -564,14 +569,26 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center space-x-2">
-                    {getFileIcon(selectedFile.type)}
-                    <span className="text-sm font-medium">{selectedFile.name}</span>
+                  <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                    <div className="flex-shrink-0 mt-1">
+                      {getFileIcon(selectedFile.type)}
+                    </div>
+                    <div className="flex-1 min-w-0 overflow-hidden">
+                      <p className="text-sm font-medium text-gray-900">
+                        {selectedFile.name.length > 50 
+                          ? `${selectedFile.name.substring(0, 50)}...` 
+                          : selectedFile.name
+                        }
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {formatFileSize(selectedFile.size)}
+                      </p>
+                    </div>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setSelectedFile(null)}
-                      className="h-6 w-6 p-0"
+                      className="h-6 w-6 p-0 flex-shrink-0 text-gray-400 hover:text-gray-600"
                     >
                       <X className="h-3 w-3" />
                     </Button>

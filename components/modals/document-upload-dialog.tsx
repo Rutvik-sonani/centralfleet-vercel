@@ -226,13 +226,18 @@ export default function DocumentUploadDialog({
           ) : (
             <div className="space-y-4">
               {/* Selected file info */}
-              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
-                {getFileIcon(selectedFile.type)}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
-                    {selectedFile.name}
+              <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                <div className="flex-shrink-0 mt-1">
+                  {getFileIcon(selectedFile.type)}
+                </div>
+                <div className="flex-1 min-w-0 overflow-hidden">
+                  <p className="text-sm font-medium text-gray-900">
+                    {selectedFile.name.length > 50 
+                      ? `${selectedFile.name.substring(0, 50)}...` 
+                      : selectedFile.name
+                    }
                   </p>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-gray-500 mt-1">
                     {formatFileSize(selectedFile.size)}
                   </p>
                 </div>
@@ -240,7 +245,7 @@ export default function DocumentUploadDialog({
                   variant="ghost"
                   size="sm"
                   onClick={() => setSelectedFile(null)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="text-gray-400 hover:text-gray-600 flex-shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </Button>
