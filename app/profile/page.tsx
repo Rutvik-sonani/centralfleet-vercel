@@ -340,14 +340,8 @@ export default function ProfilePage() {
   }
 
   const handleSave = async () => {
-    console.log('Frontend: handleSave called for section:', editingSection)
-    console.log('Frontend: Current formData:', JSON.stringify(formData, null, 2))
-    console.log('Frontend: Current addresses:', JSON.stringify(addresses, null, 2))
-    console.log('Frontend: Current addressPlaceDetails:', JSON.stringify(addressPlaceDetails, null, 2))
-    
     // Check if email is being changed
     if (editingSection === "personal" && formData.email !== user?.email) {
-      console.log('Frontend: Email is being changed, showing confirmation dialog')
       setPendingEmailChange(formData.email)
       setShowEmailConfirmDialog(true)
       return
@@ -384,8 +378,6 @@ export default function ProfilePage() {
         smsEmergency: formData.smsEmergency,
       },
     }
-    
-    console.log('Frontend: Sending request data:', JSON.stringify(requestData, null, 2))
 
     try {
       const response = await fetch('/api/profile/update', {
@@ -397,16 +389,13 @@ export default function ProfilePage() {
       })
 
       const data = await response.json()
-      console.log('Frontend: Response received:', response.status, JSON.stringify(data, null, 2))
 
       if (response.ok && data.success) {
-        console.log('Frontend: Profile update successful, refreshing user data')
         setSuccess("Profile updated successfully!")
         setEditingSection(null)
         setIsEditing(false)
         // Refresh user data from database
         await refreshUser()
-        console.log('Frontend: User data refreshed')
         
         // Update form data with the response data to ensure UI reflects changes
         if (data.user) {
@@ -420,10 +409,8 @@ export default function ProfilePage() {
             company: data.user.company || prev.company,
             taxId: data.user.taxId || prev.taxId,
           }))
-          console.log('Frontend: Form data updated with response data')
         }
       } else {
-        console.log('Frontend: Profile update failed:', data.error)
         setError(data.error || "Failed to update profile")
       }
     } catch (err) {
