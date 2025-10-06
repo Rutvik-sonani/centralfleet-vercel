@@ -22,10 +22,11 @@ export default function AddressCard({
   isEditing 
 }: AddressCardProps) {
   return (
-    <Card className="relative">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className="flex-1 space-y-2">
+    <div className="group">
+      <Card className="relative hover:shadow-md transition-shadow">
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between">
+            <div className="flex-1 space-y-2">
             <div className="flex items-center gap-2">
               <h4 className="font-medium text-gray-900">{address.name}</h4>
               {address.isMain && (
@@ -73,7 +74,7 @@ export default function AddressCard({
           </div>
 
           {isEditing && (
-            <div className="flex gap-1 ml-4">
+            <div className="flex gap-1 ml-4 opacity-0 group-hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
               {!address.isMain && (
                 <Button
                   variant="ghost"
@@ -107,8 +108,9 @@ export default function AddressCard({
               </Button>
             </div>
           )}
-        </div>
-      </CardContent>
-    </Card>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }

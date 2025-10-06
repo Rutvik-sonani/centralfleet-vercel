@@ -195,3 +195,20 @@
   background-clip: text;
   color: transparent;
 }
+
+/* Company section group hover behavior */
+.company-section-group:hover .company-section-group-hover\:opacity-100 {
+  opacity: 1;
+}
+
+/* Mobile edit button visibility */
+@media (max-width: 640px) {
+  .edit-button {
+    opacity: 1 !important;
+  }
+  
+  /* Address card action buttons visibility on mobile */
+  .group .opacity-0.group-hover\:opacity-100 {
+    opacity: 1 !important;
+  }
+}
