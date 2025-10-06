@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { formatDate } from "@/lib/utils/date-time"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/contexts/auth-context"
 
 interface OrderDocument {
   id: string
@@ -35,6 +36,7 @@ interface OrderDocument {
     first_name: string
     last_name: string
     email: string
+    role: string
   }
 }
 
@@ -77,6 +79,40 @@ const getFileTypeBadgeColor = (fileType: string): string => {
   }
 }
 
+// Utility function to get uploader display text
+const getUploaderDisplayText = (uploader: { id: string; first_name: string; last_name: string; email: string; role: string }, currentUser: any) => {
+  // Handle missing uploader data
+  if (!uploader) return 'Unknown'
+  
+  // Handle missing user data
+  if (!currentUser) {
+    const firstName = uploader.first_name || 'Unknown'
+    const lastName = uploader.last_name || ''
+    return `Uploaded by ${firstName} ${lastName}`.trim()
+  }
+  
+  // Check if the uploader is the current user
+  if (uploader.id === currentUser.id) {
+    return 'Uploaded by You'
+  }
+  
+  // Check if the uploader is an admin based on role
+  if (uploader.role === 'ADMIN') {
+    return 'Uploaded by Admin'
+  }
+  
+  // Fallback: Check if the uploader is an admin based on email pattern
+  // Admin emails typically contain 'admin' or 'centralfleet'
+  if (uploader.email && (uploader.email.includes('admin') || uploader.email.includes('centralfleet'))) {
+    return 'Uploaded by Admin'
+  }
+  
+  // Default to showing the name (handle undefined values)
+  const firstName = uploader.first_name || 'Unknown'
+  const lastName = uploader.last_name || ''
+  return `Uploaded by ${firstName} ${lastName}`.trim()
+}
+
 // Document type options
 const documentTypes = [
   { value: 'INSURANCE', label: 'Insurance' },
@@ -94,6 +130,7 @@ const documentTypes = [
 ]
 
 export default function OrderDocuments({ orderId, showUploadButton = false, onUpload }: OrderDocumentsProps) {
+  const { user } = useAuth()
   const [documents, setDocuments] = useState<OrderDocument[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -117,7 +154,6 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
       const data = await response.json()
       
       if (data.success) {
-        console.log('Documents loaded:', data.documents)
         setDocuments(data.documents || [])
       } else {
         setError(data.error || 'Failed to load documents')
@@ -394,7 +430,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
                           </span>
                           <span className="flex items-center">
                             <User className="h-3 w-3 mr-1" />
-                            {document.uploader.first_name} {document.uploader.last_name}
+                            {getUploaderDisplayText(document.uploader, user)}
                           </span>
                         </div>
                       </div>
