@@ -36,7 +36,6 @@ import {
 } from "lucide-react"
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
-import QuoteAttachments from "@/components/quotes/quote-attachments"
 import QuoteDocuments from "@/components/quotes/quote-documents"
 import { formatDate, formatTimelineTime,formatDateTime } from "@/lib/utils/date-time"
 
@@ -1182,8 +1181,6 @@ export default function QuoteDetailsPage() {
               }}
             />
 
-            {/* Quote Attachments */}
-            <QuoteAttachments quoteId={quoteId} />
 
           </div>
 

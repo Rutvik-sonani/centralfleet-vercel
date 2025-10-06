@@ -97,16 +97,6 @@ export interface QuoteVehicle {
   created_at: string
 }
 
-export interface QuoteAttachment {
-  id: number
-  quote_id: number
-  file_name: string
-  file_path: string
-  file_size?: number
-  file_type?: string
-  uploaded_by: number
-  created_at: string
-}
 
 export interface QuoteSummary {
   pending_quotes: number
@@ -421,39 +411,6 @@ export async function getQuoteSummary(userId: number): Promise<QuoteSummary | nu
     return result.summary
   } catch (error) {
     console.error('Error getting quote summary:', error)
-    return null
-  }
-}
-
-export async function addQuoteAttachment(
-  quoteId: number,
-  data: {
-    file_name: string
-    file_path: string
-    file_size?: number
-    file_type?: string
-    uploaded_by: number
-  }
-): Promise<QuoteAttachment | null> {
-  try {
-    const response = await fetch(`/api/quotes/${quoteId}/attachments`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(data)
-    })
-    
-    const result = await response.json()
-    
-    if (!response.ok) {
-      console.error('Failed to add attachment:', result.error)
-      return null
-    }
-    
-    return result.attachment
-  } catch (error) {
-    console.error('Error adding attachment:', error)
     return null
   }
 }

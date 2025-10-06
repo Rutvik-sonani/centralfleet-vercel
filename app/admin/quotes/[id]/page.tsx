@@ -22,7 +22,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
-import QuoteAttachments from "@/components/quotes/quote-attachments"
 import QuoteDocuments from "@/components/quotes/quote-documents"
 import EditableField from "@/components/admin/editable-field"
 import BillingAddressModal from "@/components/modals/billing-address-modal"
@@ -2462,96 +2461,96 @@ Central Fleet Team`,
   }
 
   // Enhanced API integration with proper data transformation and error handling
-  useEffect(() => {
-    const fetchQuote = async () => {
-      if (!quoteId) return;
-      setIsLoading(true);
+  const fetchQuote = useCallback(async () => {
+    if (!quoteId) return;
+    setIsLoading(true);
 
-      try {
-        console.log('Backend: Fetching quote data for ID:', quoteId);
+    try {
+      console.log('Backend: Fetching quote data for ID:', quoteId);
 
-        // API call with proper error handling
-        const response = await fetch(`/api/admin/quotes/${quoteId}`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-          },
-          cache: 'no-store', // Ensure fresh data for admin panel
-        });
+      // API call with proper error handling
+      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        cache: 'no-store', // Ensure fresh data for admin panel
+      });
 
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
-        }
-
-        const data = await response.json();
-        console.log('Backend: Raw API response:', data);
-
-        if (!data.success || !data.quote) {
-          throw new Error('Invalid API response structure');
-        }
-
-        // Transform API data to match our Quote interface
-        const transformedQuote = transformApiQuoteToInterface(data.quote);
-        console.log('Backend: Transformed quote data:', transformedQuote);
-
-        setQuote(transformedQuote);
-
-        // Only set carrier cost if there's actually an assigned carrier
-        // Check the database fields that indicate a carrier is actually assigned
-        if (transformedQuote.carrierCost && transformedQuote.selectedCarrierQuoteId) {
-          setCarrierCost(transformedQuote.carrierCost);
-        } else {
-          setCarrierCost(0); // No carrier assigned, show no cost
-        }
-
-        // Fetch user profile for billing address validation
-        await fetchUserProfile(transformedQuote.customer.id);
-
-      } catch (error) {
-        console.error('Backend: Quote fetch failed:', {
-          quoteId,
-          error: error.message,
-          timestamp: new Date().toISOString(),
-          retryCount
-        });
-
-        let errorMessage = 'Failed to load quote data';
-
-        // Categorize errors for better user experience
-        if (error.name === 'TypeError' && error.message.includes('fetch')) {
-          console.error('Backend: Network connectivity issue detected');
-          errorMessage = 'Network connection failed. Please check your internet connection.';
-        } else if (error.message.includes('404')) {
-          console.error('Backend: Quote not found in database');
-          errorMessage = `Quote ${quoteId} not found. It may have been deleted or moved.`;
-        } else if (error.message.includes('500')) {
-          console.error('Backend: Server error, check database connection');
-          errorMessage = 'Server error. Please try again in a moment.';
-        } else if (error.message.includes('timeout')) {
-          errorMessage = 'Request timed out. Please try again.';
-        } else if (error.message.includes('transformation')) {
-          errorMessage = 'Data format error. Please contact support.';
-        }
-
-        setApiError(errorMessage);
-        setQuote(null);
-
-        // Auto-retry logic for transient errors (except 404)
-        if (!error.message.includes('404') && retryCount < 2) {
-          console.log('Backend: Scheduling retry in 3 seconds...');
-          setTimeout(() => {
-            setRetryCount(prev => prev + 1);
-          }, 3000);
-        }
-      } finally {
-        setIsLoading(false);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
       }
-    };
 
-    fetchQuote();
+      const data = await response.json();
+      console.log('Backend: Raw API response:', data);
+
+      if (!data.success || !data.quote) {
+        throw new Error('Invalid API response structure');
+      }
+
+      // Transform API data to match our Quote interface
+      const transformedQuote = transformApiQuoteToInterface(data.quote);
+      console.log('Backend: Transformed quote data:', transformedQuote);
+
+      setQuote(transformedQuote);
+
+      // Only set carrier cost if there's actually an assigned carrier
+      // Check the database fields that indicate a carrier is actually assigned
+      if (transformedQuote.carrierCost && transformedQuote.selectedCarrierQuoteId) {
+        setCarrierCost(transformedQuote.carrierCost);
+      } else {
+        setCarrierCost(0); // No carrier assigned, show no cost
+      }
+
+      // Fetch user profile for billing address validation
+      await fetchUserProfile(transformedQuote.customer.id);
+
+    } catch (error) {
+      console.error('Backend: Quote fetch failed:', {
+        quoteId,
+        error: error.message,
+        timestamp: new Date().toISOString(),
+        retryCount
+      });
+
+      let errorMessage = 'Failed to load quote data';
+
+      // Categorize errors for better user experience
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        console.error('Backend: Network connectivity issue detected');
+        errorMessage = 'Network connection failed. Please check your internet connection.';
+      } else if (error.message.includes('404')) {
+        console.error('Backend: Quote not found in database');
+        errorMessage = `Quote ${quoteId} not found. It may have been deleted or moved.`;
+      } else if (error.message.includes('500')) {
+        console.error('Backend: Server error, check database connection');
+        errorMessage = 'Server error. Please try again in a moment.';
+      } else if (error.message.includes('timeout')) {
+        errorMessage = 'Request timed out. Please try again.';
+      } else if (error.message.includes('transformation')) {
+        errorMessage = 'Data format error. Please contact support.';
+      }
+
+      setApiError(errorMessage);
+      setQuote(null);
+
+      // Auto-retry logic for transient errors (except 404)
+      if (!error.message.includes('404') && retryCount < 2) {
+        console.log('Backend: Scheduling retry in 3 seconds...');
+        setTimeout(() => {
+          setRetryCount(prev => prev + 1);
+        }, 3000);
+      }
+    } finally {
+      setIsLoading(false);
+    }
   }, [quoteId, retryCount]);
+
+  useEffect(() => {
+    fetchQuote();
+  }, [quoteId, retryCount, fetchQuote]);
 
   // Fetch carrier request statuses for this quote
   useEffect(() => {
@@ -3548,7 +3547,6 @@ Central Fleet Team`,
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="rate-sourcing">Rate Sourcing</TabsTrigger>
             {/* <TabsTrigger value="communication">Communication</TabsTrigger> */}
-            <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -4293,8 +4291,15 @@ Central Fleet Team`,
                   </Card>
                 )}
 
-                {/* Quote Attachments */}
-                <QuoteAttachments quoteId={quoteId.toString()} showUploadButton={true} />
+                {/* Quote Documents */}
+                <QuoteDocuments
+                  quoteId={quoteId.toString()}
+                  showUploadButton={true}
+                  onUpload={() => {
+                    // Refresh quote data if needed
+                    fetchQuote()
+                  }}
+                />
 
 
 
@@ -5681,16 +5686,6 @@ Central Fleet Team`,
             </div>
           </TabsContent>
 
-          <TabsContent value="documents" className="space-y-4">
-            <QuoteDocuments
-              quoteId={quoteId.toString()}
-              showUploadButton={true}
-              onUpload={() => {
-                // Refresh quote data if needed
-                fetchQuote()
-              }}
-            />
-          </TabsContent>
         </Tabs>
 
         {/* Add Manual Quote Modal */}

@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { formatDate } from "@/lib/utils/date-time"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/contexts/auth-context"
 
 interface OrderDocument {
   id: string
@@ -35,6 +36,7 @@ interface OrderDocument {
     first_name: string
     last_name: string
     email: string
+    role: string
   }
 }
 
@@ -77,6 +79,40 @@ const getFileTypeBadgeColor = (fileType: string): string => {
   }
 }
 
+// Utility function to get uploader display text
+const getUploaderDisplayText = (uploader: { id: string; first_name: string; last_name: string; email: string; role: string }, currentUser: any) => {
+  // Handle missing uploader data
+  if (!uploader) return 'Unknown'
+  
+  // Handle missing user data
+  if (!currentUser) {
+    const firstName = uploader.first_name || 'Unknown'
+    const lastName = uploader.last_name || ''
+    return `Uploaded by ${firstName} ${lastName}`.trim()
+  }
+  
+  // Check if the uploader is the current user
+  if (uploader.id === currentUser.id) {
+    return 'Uploaded by You'
+  }
+  
+  // Check if the uploader is an admin based on role
+  if (uploader.role === 'ADMIN') {
+    return 'Uploaded by Admin'
+  }
+  
+  // Fallback: Check if the uploader is an admin based on email pattern
+  // Admin emails typically contain 'admin' or 'centralfleet'
+  if (uploader.email && (uploader.email.includes('admin') || uploader.email.includes('centralfleet'))) {
+    return 'Uploaded by Admin'
+  }
+  
+  // Default to showing the name (handle undefined values)
+  const firstName = uploader.first_name || 'Unknown'
+  const lastName = uploader.last_name || ''
+  return `Uploaded by ${firstName} ${lastName}`.trim()
+}
+
 // Document type options
 const documentTypes = [
   { value: 'INSURANCE', label: 'Insurance' },
@@ -94,6 +130,7 @@ const documentTypes = [
 ]
 
 export default function OrderDocuments({ orderId, showUploadButton = false, onUpload }: OrderDocumentsProps) {
+  const { user } = useAuth()
   const [documents, setDocuments] = useState<OrderDocument[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -117,7 +154,6 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
       const data = await response.json()
       
       if (data.success) {
-        console.log('Documents loaded:', data.documents)
         setDocuments(data.documents || [])
       } else {
         setError(data.error || 'Failed to load documents')
@@ -261,14 +297,37 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
     try {
       console.log('Viewing file:', doc.name, 'URL:', doc.url)
       
-      // Open file in new tab
-      const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+      // Check if file type is viewable in browser
+      const viewableTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'text/plain']
+      const isViewable = viewableTypes.some(type => doc.mimeType.startsWith(type.split('/')[0]) || doc.mimeType === type)
       
-      if (!newWindow) {
+      if (isViewable) {
+        // Try to open in new tab first (works if triggered by direct user gesture)
+        const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+        
+        // If popup was blocked, try alternative method
+        if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
+          // Create a temporary link and click it programmatically
+          const link = document.createElement('a')
+          link.href = doc.url
+          link.target = '_blank'
+          link.rel = 'noopener noreferrer'
+          document.body.appendChild(link)
+          link.click()
+          document.body.removeChild(link)
+        }
+      } else {
+        // For non-viewable files, trigger download
+        const link = document.createElement('a')
+        link.href = doc.url
+        link.download = doc.name
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        
         toast({
-          variant: "destructive",
-          title: "Failed to open file",
-          description: "Please allow popups for this site to view files."
+          title: "File download started",
+          description: `${doc.name} is being downloaded.`
         })
       }
     } catch (error) {
@@ -394,7 +453,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
                           </span>
                           <span className="flex items-center">
                             <User className="h-3 w-3 mr-1" />
-                            {document.uploader.first_name} {document.uploader.last_name}
+                            {getUploaderDisplayText(document.uploader, user)}
                           </span>
                         </div>
                       </div>
@@ -431,7 +490,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
 
       {/* Upload Dialog */}
       <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl max-w-[95vw]">
           <DialogHeader>
             <DialogTitle>Upload Document</DialogTitle>
           </DialogHeader>
@@ -458,14 +517,26 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center space-x-2">
-                    {getFileIcon(selectedFile.type)}
-                    <span className="text-sm font-medium">{selectedFile.name}</span>
+                  <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                    <div className="flex-shrink-0 mt-1">
+                      {getFileIcon(selectedFile.type)}
+                    </div>
+                    <div className="flex-1 min-w-0 overflow-hidden">
+                      <p className="text-sm font-medium text-gray-900">
+                        {selectedFile.name.length > 50 
+                          ? `${selectedFile.name.substring(0, 50)}...` 
+                          : selectedFile.name
+                        }
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {formatFileSize(selectedFile.size)}
+                      </p>
+                    </div>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setSelectedFile(null)}
-                      className="h-6 w-6 p-0"
+                      className="h-6 w-6 p-0 flex-shrink-0 text-gray-400 hover:text-gray-600"
                     >
                       <X className="h-3 w-3" />
                     </Button>

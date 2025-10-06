@@ -21,6 +21,7 @@ import {
 } from "lucide-react"
 import { formatDate } from "@/lib/utils/date-time"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/contexts/auth-context"
 
 interface QuoteDocument {
   id: string
@@ -35,6 +36,7 @@ interface QuoteDocument {
     first_name: string
     last_name: string
     email: string
+    role: string
   }
 }
 
@@ -77,6 +79,40 @@ const getFileTypeBadgeColor = (fileType: string): string => {
   }
 }
 
+// Utility function to get uploader display text
+const getUploaderDisplayText = (uploader: { id: string; first_name: string; last_name: string; email: string; role: string }, currentUser: any) => {
+  // Handle missing uploader data
+  if (!uploader) return 'Unknown'
+  
+  // Handle missing user data
+  if (!currentUser) {
+    const firstName = uploader.first_name || 'Unknown'
+    const lastName = uploader.last_name || ''
+    return `${firstName} ${lastName}`.trim()
+  }
+  
+  // Check if the uploader is the current user
+  if (uploader.id === currentUser.id) {
+    return 'Uploaded by You'
+  }
+  
+  // Check if the uploader is an admin based on role
+  if (uploader.role === 'ADMIN') {
+    return 'Uploaded by Admin'
+  }
+  
+  // Fallback: Check if the uploader is an admin based on email pattern
+  // Admin emails typically contain 'admin' or 'centralfleet'
+  if (uploader.email && (uploader.email.includes('admin') || uploader.email.includes('centralfleet'))) {
+    return 'Uploaded by Admin'
+  }
+  
+  // Default to showing the name (handle undefined values)
+  const firstName = uploader.first_name || 'Unknown'
+  const lastName = uploader.last_name || ''
+  return `Uploaded by ${firstName} ${lastName}`.trim()
+}
+
 // Document type options
 const documentTypes = [
   { value: 'INSURANCE', label: 'Insurance' },
@@ -94,6 +130,7 @@ const documentTypes = [
 ]
 
 export default function QuoteDocuments({ quoteId, showUploadButton = false, onUpload }: QuoteDocumentsProps) {
+  const { user } = useAuth()
   const [documents, setDocuments] = useState<QuoteDocument[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -178,7 +215,12 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       }
 
       setSelectedFile(file)
-      setDocumentName(file.name)
+      // Auto-populate document name with smart truncation for very long names
+      const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "") // Remove extension
+      const truncatedName = nameWithoutExt.length > 50 
+        ? nameWithoutExt.substring(0, 50) + "..." 
+        : nameWithoutExt
+      setDocumentName(truncatedName)
     }
   }
 
@@ -192,14 +234,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       return
     }
 
-    if (!selectedVehicleId) {
-      toast({
-        variant: "destructive",
-        title: "Vehicle selection required",
-        description: "Please select a vehicle for this document."
-      })
-      return
-    }
+    // Vehicle selection is now optional
 
     setIsUploading(true)
 
@@ -208,7 +243,11 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       formData.append('file', selectedFile)
       formData.append('name', documentName)
       formData.append('type', documentType)
-      formData.append('vehicle_id', selectedVehicleId)
+      
+      // Only add vehicle_id if a vehicle is selected
+      if (selectedVehicleId) {
+        formData.append('vehicle_id', selectedVehicleId)
+      }
 
       const response = await fetch(`/api/quotes/${quoteId}/documents`, {
         method: 'POST',
@@ -283,15 +322,64 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
 
   const handleViewFile = (doc: QuoteDocument) => {
     try {
-      // Open file in new tab
-      const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+      // Check if the file can be viewed in browser
+      const viewableTypes = [
+        'application/pdf',
+        'image/jpeg',
+        'image/jpg', 
+        'image/png',
+        'image/gif',
+        'image/webp',
+        'text/plain',
+        'text/html'
+      ]
       
-      if (!newWindow) {
+      if (viewableTypes.includes(doc.mimeType)) {
+        // Method 1: Try using window.open with user gesture
+        try {
+          const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
+          if (newWindow) {
+            toast({
+              title: "Opening file",
+              description: `${doc.name} is opening in a new tab.`
+            })
+            return
+          }
+        } catch (popupError) {
+          console.log('Popup blocked, trying alternative method')
+        }
+        
+        // Method 2: Create a temporary link and click it (more reliable)
+        const link = document.createElement('a')
+        link.href = doc.url
+        link.target = '_blank'
+        link.rel = 'noopener,noreferrer'
+        link.style.display = 'none'
+        
+        // Add the link to the DOM temporarily
+        document.body.appendChild(link)
+        
+        // Trigger the click
+        link.click()
+        
+        // Clean up after a short delay
+        setTimeout(() => {
+          if (document.body.contains(link)) {
+            document.body.removeChild(link)
+          }
+        }, 100)
+        
         toast({
-          variant: "destructive",
-          title: "Failed to open file",
-          description: "Please allow popups for this site to view files."
+          title: "Opening file",
+          description: `${doc.name} is opening in a new tab.`
         })
+      } else {
+        // For non-viewable file types, trigger download
+        toast({
+          title: "File not viewable",
+          description: `${doc.name} will be downloaded instead.`
+        })
+        handleDownload(doc)
       }
     } catch (error) {
       console.error('View file error:', error)
@@ -417,7 +505,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
                           </span>
                           <span className="flex items-center">
                             <User className="h-3 w-3 mr-1" />
-                            {document.uploader.first_name} {document.uploader.last_name}
+                            {getUploaderDisplayText(document.uploader, user)}
                           </span>
                         </div>
                       </div>
@@ -454,7 +542,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
 
       {/* Upload Dialog */}
       <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl max-w-[95vw]">
           <DialogHeader>
             <DialogTitle>Upload Document</DialogTitle>
           </DialogHeader>
@@ -465,9 +553,9 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Select File
               </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center hover:border-gray-400 transition-colors">
+              <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 hover:border-gray-400 transition-colors">
                 {!selectedFile ? (
-                  <div>
+                  <div className="text-center">
                     <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
                     <p className="text-sm text-gray-500 mb-2">
                       Upload PDF, JPG, PNG, DOC, or DOCX files up to 10MB
@@ -481,14 +569,26 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
                     </Button>
                   </div>
                 ) : (
-                  <div className="flex items-center space-x-2">
-                    {getFileIcon(selectedFile.type)}
-                    <span className="text-sm font-medium">{selectedFile.name}</span>
+                  <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                    <div className="flex-shrink-0 mt-1">
+                      {getFileIcon(selectedFile.type)}
+                    </div>
+                    <div className="flex-1 min-w-0 overflow-hidden">
+                      <p className="text-sm font-medium text-gray-900">
+                        {selectedFile.name.length > 50 
+                          ? `${selectedFile.name.substring(0, 50)}...` 
+                          : selectedFile.name
+                        }
+                      </p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {formatFileSize(selectedFile.size)}
+                      </p>
+                    </div>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setSelectedFile(null)}
-                      className="h-6 w-6 p-0"
+                      className="h-6 w-6 p-0 flex-shrink-0 text-gray-400 hover:text-gray-600"
                     >
                       <X className="h-3 w-3" />
                     </Button>
@@ -540,7 +640,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
             {/* Vehicle Selection */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Vehicle <span className="text-red-500">*</span>
+                Vehicle
               </label>
               <Select value={selectedVehicleId} onValueChange={setSelectedVehicleId}>
                 <SelectTrigger>

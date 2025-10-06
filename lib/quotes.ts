@@ -27,7 +27,6 @@ export interface Quote extends PrismaQuote {
 
 export interface QuoteVehicle extends PrismaQuoteVehicle {}
 
-export interface QuoteAttachment extends PrismaQuoteAttachment {}
 
 export interface CreateQuoteData {
   user_id: number
@@ -686,32 +685,6 @@ async function copyVehicleDocumentsToOrder(orderId: number, vehicleId: number, q
 // Note: Invoice creation is now handled by createInvoiceForOrder() in lib/invoices.ts
 // which uses delivery address for tax calculation and includes all tax types (GST, QST, HST, PST)
 
-export async function addQuoteAttachment(data: {
-  quote_id: number
-  file_name: string
-  file_path: string
-  file_size?: number
-  file_type?: string
-  uploaded_by: number
-}): Promise<QuoteAttachment | null> {
-  try {
-    const attachment = await prisma.quoteAttachment.create({
-      data: {
-        quoteId: data.quote_id,
-        fileName: data.file_name,
-        filePath: data.file_path,
-        fileSize: data.file_size,
-        fileType: data.file_type,
-        uploadedBy: data.uploaded_by
-      }
-    })
-    
-    return transformQuoteAttachment(attachment)
-  } catch (error) {
-    console.error('Error adding quote attachment:', error)
-    return null
-  }
-}
 
 /**
  * Get quote summary for organization (organization-scoped)
@@ -847,7 +820,6 @@ export function transformQuote(quote: any): Quote {
     created_at: quote.createdAt.toISOString(),
     updated_at: quote.updatedAt.toISOString(),
     vehicles: quote.vehicles?.map(transformQuoteVehicle),
-    attachments: quote.attachments?.map(transformQuoteAttachment)
   }
 }
 
@@ -859,19 +831,5 @@ function transformQuoteVehicle(vehicle: any): QuoteVehicle {
     condition: vehicle.condition.toLowerCase(),
     transport_type: vehicle.transportType.toLowerCase(),
     created_at: vehicle.createdAt.toISOString()
-  }
-}
-
-// Helper function to transform Prisma quote attachment to legacy format
-function transformQuoteAttachment(attachment: any): QuoteAttachment {
-  return {
-    ...attachment,
-    quote_id: attachment.quoteId,
-    file_name: attachment.fileName,
-    file_path: attachment.filePath,
-    file_size: attachment.fileSize,
-    file_type: attachment.fileType,
-    uploaded_by: attachment.uploadedBy,
-    created_at: attachment.createdAt.toISOString()
   }
 }

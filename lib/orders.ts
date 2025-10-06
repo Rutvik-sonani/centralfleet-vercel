@@ -1340,33 +1340,3 @@ async function copyVehicleDocumentsToOrder(orderId: number, vehicleId: number, q
     throw error
   }
 }
-
-/**
- * Add attachment to an order
- */
-export async function addOrderAttachment(data: {
-  order_id: number
-  file_name: string
-  file_path: string
-  file_size: number
-  file_type: string
-  uploaded_by: number
-}): Promise<any> {
-  try {
-    const attachment = await prisma.order_attachments.create({
-      data: {
-        order_id: data.order_id,
-        file_name: data.file_name,
-        file_path: data.file_path,
-        file_size: data.file_size,
-        file_type: data.file_type,
-        uploaded_by: data.uploaded_by
-      }
-    })
-
-    return attachment
-  } catch (error) {
-    console.error('Error adding order attachment:', error)
-    return null
-  }
-}

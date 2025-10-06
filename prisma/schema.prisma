@@ -63,11 +63,9 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   invoices                Invoice[]
   notifications           Notification[]
-  order_attachments       order_attachments[]
   order_documents         order_documents[]
   orderNotes              OrderNote[]
   orders                  Order[]
-  attachments             QuoteAttachment[]
   quote_documents         quote_documents[]
   quotes                  Quote[]
   parentUser              User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
@@ -118,7 +116,6 @@ model Quote {
   carrierRequests        CarrierQuoteRequest[]
   carrierQuotes          CarrierQuote[]
   orders                 Order[]
-  attachments            QuoteAttachment[]
   quote_documents        quote_documents[]
   vehicles               QuoteVehicle[]
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -140,28 +137,13 @@ model QuoteVehicle {
   transportType TransportType     @default(OPEN) @map("transport_type")
   createdAt     DateTime          @default(now()) @map("created_at")
   orders        Order[]
-  document      quote_documents[]
+  documents     quote_documents[]
   quote         Quote             @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([quoteId])
   @@map("quote_vehicles")
 }
 
-model QuoteAttachment {
-  id         Int      @id @default(autoincrement())
-  quoteId    Int      @map("quote_id")
-  fileName   String   @map("file_name") @db.VarChar(255)
-  filePath   String   @map("file_path") @db.VarChar(500)
-  fileSize   Int?     @map("file_size")
-  fileType   String?  @map("file_type") @db.VarChar(100)
-  uploadedBy Int      @map("uploaded_by")
-  createdAt  DateTime @default(now()) @map("created_at")
-  quote      Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  uploader   User     @relation(fields: [uploadedBy], references: [id])
-
-  @@index([quoteId])
-  @@map("quote_attachments")
-}
 
 model Order {
   id                     Int                 @id @default(autoincrement())
@@ -195,7 +177,6 @@ model Order {
   emailCarrierOnStatusChange  Boolean       @default(false) @map("email_carrier_on_status_change")
   draftInvoices          DraftInvoice[]
   invoices               Invoice[]
-  order_attachments      order_attachments[]
   order_documents        order_documents[]
   notes                  OrderNote[]
   assignedCarrierQuote   CarrierQuote?       @relation(fields: [assignedCarrierQuoteId], references: [id])
@@ -711,20 +692,6 @@ model CustomerStats {
   @@map("customer_stats")
 }
 
-model order_attachments {
-  id          Int      @id @default(autoincrement())
-  order_id    Int
-  file_name   String   @db.VarChar(255)
-  file_path   String   @db.VarChar(500)
-  file_size   Int?
-  file_type   String?  @db.VarChar(100)
-  uploaded_by Int
-  created_at  DateTime @default(now())
-  orders      Order    @relation(fields: [order_id], references: [id], onDelete: Cascade)
-  users       User     @relation(fields: [uploaded_by], references: [id])
-
-  @@index([order_id])
-}
 
 model order_documents {
   id          String         @id @db.VarChar(255)

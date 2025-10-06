@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/dashboard-layout"
-import { User, Building, Bell, Shield, CreditCard, Save, Edit, Loader2, Plus, MapPin } from "lucide-react"
+import { User, Building, Bell, Shield, CreditCard, Save, Edit, Loader2, Plus, MapPin, AlertTriangle } from "lucide-react"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "@/components/ui/table"
 import { useAuth } from "@/contexts/auth-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -340,14 +340,8 @@ export default function ProfilePage() {
   }
 
   const handleSave = async () => {
-    console.log('Frontend: handleSave called for section:', editingSection)
-    console.log('Frontend: Current formData:', JSON.stringify(formData, null, 2))
-    console.log('Frontend: Current addresses:', JSON.stringify(addresses, null, 2))
-    console.log('Frontend: Current addressPlaceDetails:', JSON.stringify(addressPlaceDetails, null, 2))
-    
     // Check if email is being changed
     if (editingSection === "personal" && formData.email !== user?.email) {
-      console.log('Frontend: Email is being changed, showing confirmation dialog')
       setPendingEmailChange(formData.email)
       setShowEmailConfirmDialog(true)
       return
@@ -384,8 +378,6 @@ export default function ProfilePage() {
         smsEmergency: formData.smsEmergency,
       },
     }
-    
-    console.log('Frontend: Sending request data:', JSON.stringify(requestData, null, 2))
 
     try {
       const response = await fetch('/api/profile/update', {
@@ -397,16 +389,13 @@ export default function ProfilePage() {
       })
 
       const data = await response.json()
-      console.log('Frontend: Response received:', response.status, JSON.stringify(data, null, 2))
 
       if (response.ok && data.success) {
-        console.log('Frontend: Profile update successful, refreshing user data')
         setSuccess("Profile updated successfully!")
         setEditingSection(null)
         setIsEditing(false)
         // Refresh user data from database
         await refreshUser()
-        console.log('Frontend: User data refreshed')
         
         // Update form data with the response data to ensure UI reflects changes
         if (data.user) {
@@ -420,10 +409,8 @@ export default function ProfilePage() {
             company: data.user.company || prev.company,
             taxId: data.user.taxId || prev.taxId,
           }))
-          console.log('Frontend: Form data updated with response data')
         }
       } else {
-        console.log('Frontend: Profile update failed:', data.error)
         setError(data.error || "Failed to update profile")
       }
     } catch (err) {
@@ -1377,13 +1364,11 @@ export default function ProfilePage() {
 
         {/* Email Change Confirmation Dialog */}
         {showEmailConfirmDialog && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+          <div className="fixed top-0 left-0 right-0 bottom-0 bg-black bg-opacity-50 flex items-center justify-center z-50" style={{ margin: 0, padding: 0 }}>
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 shadow-xl">
               <div className="flex items-center mb-4">
                 <div className="flex-shrink-0">
-                  <svg className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
+                  <AlertTriangle className="h-6 w-6 text-yellow-600" />
                 </div>
                 <div className="ml-3">
                   <h3 className="text-lg font-medium text-gray-900">

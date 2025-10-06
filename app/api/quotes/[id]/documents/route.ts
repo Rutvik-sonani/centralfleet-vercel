@@ -47,7 +47,8 @@ export async function GET(
             id: true,
             firstName: true,
             lastName: true,
-            email: true
+            email: true,
+            role: true
           }
         }
       },
@@ -64,7 +65,13 @@ export async function GET(
         uploadedAt: doc.uploaded_at,
         fileSize: doc.file_size,
         mimeType: doc.mime_type,
-        uploader: doc.users
+        uploader: {
+          id: doc.users.id.toString(),
+          first_name: doc.users.firstName,
+          last_name: doc.users.lastName,
+          email: doc.users.email,
+          role: doc.users.role
+        }
       }))
     })
 
@@ -255,7 +262,8 @@ export async function POST(
             id: true,
             firstName: true,
             lastName: true,
-            email: true
+            email: true,
+            role: true
           }
         }
       }
@@ -272,7 +280,13 @@ export async function POST(
         uploadedAt: document.uploaded_at,
         fileSize: document.file_size,
         mimeType: document.mime_type,
-        uploader: document.users
+        uploader: {
+          id: document.users.id.toString(),
+          first_name: document.users.firstName,
+          last_name: document.users.lastName,
+          email: document.users.email,
+          role: document.users.role
+        }
       }
     }, { status: 201 })
 
