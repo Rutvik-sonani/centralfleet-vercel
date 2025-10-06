@@ -516,143 +516,70 @@ export async function updateOrderStatus(
     // Note: Invoice generation is now handled manually by admin through the UI
     // No automatic invoice creation during dispatch
 
-    // Create notification for order status change
-    try {
-      const { createOrderUpdateNotification, createDeliveryNotification } = await import('../notifications')
-      
-      const statusMessages = {
-        'confirmed': 'Your order has been confirmed and is being prepared for pickup',
-        'in_transit': 'Your vehicle is now in transit to the destination',
-        'delivered': 'Your vehicle has been successfully delivered',
-        'cancelled': 'Your order has been cancelled. Please contact us for more information'
+    // Create notification for order status change (skip for dispatch to prevent redundant emails)
+    if (status.toLowerCase() !== 'confirmed') {
+      try {
+        const { createOrderUpdateNotification, createDeliveryNotification } = await import('../notifications')
+        
+        const statusMessages = {
+          'in_transit': 'Your vehicle is now in transit to the destination',
+          'delivered': 'Your vehicle has been successfully delivered',
+          'cancelled': 'Your order has been cancelled. Please contact us for more information'
+        }
+        
+        const isImportant = ['delivered', 'cancelled'].includes(status.toLowerCase())
+        const title = status.toLowerCase() === 'delivered' ? 'Order Delivered' : 
+                     status.toLowerCase() === 'cancelled' ? 'Order Cancelled' : 'Order Update'
+        const message = statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
+                       `Your order ${updatedOrder.orderId} status has been updated to ${status}`
+        
+        // Get order details for email
+        const orderDetails = {
+          vehicle: updatedOrder.quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}`).join(', ') || 'Vehicle',
+          pickupLocation: updatedOrder.quote?.pickupAddress ? 
+            `${updatedOrder.quote.pickupCity}, ${updatedOrder.quote.pickupState}` : 'TBD',
+          deliveryLocation: updatedOrder.quote?.deliveryAddress ? 
+            `${updatedOrder.quote.deliveryCity}, ${updatedOrder.quote.deliveryState}` : 'TBD',
+          estimatedPickupDate: updatedOrder.estimatedPickupDate ? 
+            new Date(updatedOrder.estimatedPickupDate).toLocaleDateString() : 'TBD',
+          estimatedDeliveryDate: updatedOrder.estimatedDeliveryDate ? 
+            new Date(updatedOrder.estimatedDeliveryDate).toLocaleDateString() : 'TBD'
+        }
+        
+        if (status.toLowerCase() === 'delivered') {
+          await createDeliveryNotification(
+            updatedOrder.userId,
+            updatedOrder.orderId,
+            title,
+            message,
+            isImportant,
+            { status: 'Delivered', skipDelivery: false }
+          )
+        } else {
+          await createOrderUpdateNotification(
+            updatedOrder.userId,
+            updatedOrder.orderId,
+            title,
+            message,
+            isImportant,
+            { 
+              status: status.charAt(0).toUpperCase() + status.slice(1),
+              skipDelivery: false,
+              ...orderDetails
+            }
+          )
+        }
+        
+        console.log(`✅ Notification created for order ${updatedOrder.orderId} status: ${status}`)
+      } catch (notifError) {
+        console.error('Error creating order status notification:', notifError)
       }
-      
-      const isImportant = ['delivered', 'cancelled'].includes(status.toLowerCase())
-      const title = status.toLowerCase() === 'delivered' ? 'Order Delivered' : 
-                   status.toLowerCase() === 'cancelled' ? 'Order Cancelled' : 'Order Update'
-      const message = statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
-                     `Your order ${updatedOrder.orderId} status has been updated to ${status}`
-      
-      // Get order details for email
-      const orderDetails = {
-        vehicle: updatedOrder.quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}`).join(', ') || 'Vehicle',
-        pickupLocation: updatedOrder.quote?.pickupAddress ? 
-          `${updatedOrder.quote.pickupCity}, ${updatedOrder.quote.pickupState}` : 'TBD',
-        deliveryLocation: updatedOrder.quote?.deliveryAddress ? 
-          `${updatedOrder.quote.deliveryCity}, ${updatedOrder.quote.deliveryState}` : 'TBD',
-        estimatedPickupDate: updatedOrder.estimatedPickupDate ? 
-          new Date(updatedOrder.estimatedPickupDate).toLocaleDateString() : 'TBD',
-        estimatedDeliveryDate: updatedOrder.estimatedDeliveryDate ? 
-          new Date(updatedOrder.estimatedDeliveryDate).toLocaleDateString() : 'TBD'
-      }
-      
-      if (status.toLowerCase() === 'delivered') {
-        await createDeliveryNotification(
-          updatedOrder.userId,
-          updatedOrder.orderId,
-          title,
-          message,
-          isImportant,
-          { status: 'Delivered', skipDelivery: false }
-        )
-      } else {
-        await createOrderUpdateNotification(
-          updatedOrder.userId,
-          updatedOrder.orderId,
-          title,
-          message,
-          isImportant,
-          { 
-            status: status.charAt(0).toUpperCase() + status.slice(1),
-            skipDelivery: false,
-            ...orderDetails
-          }
-        )
-      }
-      
-      console.log(`✅ Notification created for order ${updatedOrder.orderId} status: ${status}`)
-    } catch (notifError) {
-      console.error('Error creating order status notification:', notifError)
+    } else {
+      console.log(`ℹ️ Skipping notification creation for dispatch (confirmed) - handled by Prisma middleware`)
     }
 
     // Send dispatch notification to carrier if order is being confirmed (dispatched)
-    if (status.toLowerCase() === 'confirmed' && updatedOrder.carrierName) {
-      try {
-        // Validate carrier email - use fallback if not provided or invalid
-        const carrierEmail = (updatedOrder.carrierEmail && 
-                             updatedOrder.carrierEmail !== 'Not available' && 
-                             updatedOrder.carrierEmail !== 'N/A' && 
-                             updatedOrder.carrierEmail.includes('@')) 
-                             ? updatedOrder.carrierEmail 
-                             : 'dispatch@centralfleet.com'
-        
-        if (!updatedOrder.carrierEmail || 
-            updatedOrder.carrierEmail === 'Not available' || 
-            updatedOrder.carrierEmail === 'N/A' || 
-            !updatedOrder.carrierEmail.includes('@')) {
-          console.warn(`⚠️ Invalid carrier email for ${updatedOrder.carrierName} (${updatedOrder.carrierEmail}), using fallback: ${carrierEmail}`)
-        }
-        
-        console.log(`📧 Sending dispatch notification to carrier: ${updatedOrder.carrierName} (${carrierEmail})`)
-        
-        // Get order details for carrier notification
-        const orderDetails = await prisma.order.findUnique({
-          where: { id: orderId },
-          include: {
-            quote: {
-              include: {
-                vehicles: true
-              }
-            }
-          }
-        })
 
-        if (orderDetails && orderDetails.quote) {
-          // Prepare vehicle details
-          const vehicleDetails = orderDetails.quote.vehicles.map(vehicle => 
-            `${vehicle.year} ${vehicle.make} ${vehicle.model}`
-          ).join(', ')
-
-          // Prepare contact information
-          const pickupContact = `${orderDetails.quote.pickupContactName || 'TBD'} ${orderDetails.quote.pickupContactPhone ? `(${orderDetails.quote.pickupContactPhone})` : ''}`.trim()
-          const deliveryContact = `${orderDetails.quote.deliveryContactName || 'TBD'} ${orderDetails.quote.deliveryContactPhone ? `(${orderDetails.quote.deliveryContactPhone})` : ''}`.trim()
-
-          // Send dispatch notification to carrier using email queue service
-          const { emailQueueService } = await import('../services/email-queue-service')
-          const emailResult = await emailQueueService.queueEmail({
-            recipientEmail: carrierEmail,
-            templateType: 'carrier_dispatch',
-            relatedEntityType: 'order',
-            relatedEntityId: orderId.toString(),
-            templateData: {
-              carrierEmail: carrierEmail,
-              carrierName: updatedOrder.carrierName,
-              orderId: updatedOrder.orderId,
-              vehicleDetails: vehicleDetails,
-              pickupCity: orderDetails.quote.pickupCity || 'TBD',
-              pickupState: orderDetails.quote.pickupState || 'TBD',
-              deliveryCity: orderDetails.quote.deliveryCity || 'TBD',
-              deliveryState: orderDetails.quote.deliveryState || 'TBD',
-              pickupAddress: orderDetails.quote.pickupAddress || 'TBD',
-              deliveryAddress: orderDetails.quote.deliveryAddress || 'TBD',
-              pickupContact: pickupContact,
-              deliveryContact: deliveryContact,
-              carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${orderId}`
-            }
-          })
-
-          if (emailResult.success && !emailResult.skipped) {
-            console.log(`✅ Dispatch notification sent to carrier ${updatedOrder.carrierName}:`, emailResult.messageId)
-          } else if (emailResult.skipped) {
-            console.log(`⚠️ Dispatch notification skipped due to deduplication for carrier ${updatedOrder.carrierName}`)
-          } else {
-            console.error(`❌ Failed to send dispatch notification to carrier ${updatedOrder.carrierName}:`, emailResult.error)
-          }
-        }
-      } catch (carrierNotifError) {
-        console.error('Error sending dispatch notification to carrier:', carrierNotifError)
-      }
-    }
 
     // Log the status change activity
     if (oldStatus !== status) {

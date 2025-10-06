@@ -116,7 +116,10 @@ prisma.$use(async (params, next) => {
       const result = await next(params)
       
       // Check for status changes after update
-      if (result?.id && currentQuote?.status !== result.status) {
+      if (!result?.id || !currentQuote) {
+        return result
+      }
+      if (currentQuote.status !== result.status) {
         const oldStatus = currentQuote.status
         const newStatus = result.status
         
@@ -321,45 +324,134 @@ prisma.$use(async (params, next) => {
             },
           })
           
-          // Check email control flags before sending emails
-          const shouldEmailCustomer = orderData?.emailCustomerOnStatusChange !== false
-          const shouldEmailCarrier = orderData?.emailCarrierOnStatusChange === true
+          // Guard against null results to satisfy TypeScript and avoid runtime errors
+          if (!orderData) {
+            orderStatusCache.delete(orderId)
+            return
+          }
           
-          if (orderData?.user?.email && orderData?.quote && shouldEmailCustomer) {
-            console.log(`[PRISMA MIDDLEWARE] Order status changed: ${oldStatus} → ${newStatus} for order ${orderId}`)
-            
-            let templateType: string
-            let templateData: any
+          console.log(`[PRISMA MIDDLEWARE] Order status changed: ${oldStatus} → ${newStatus} for order ${orderId}`)
+          
+          // Debug: Log the email control flags
+          console.log(`[PRISMA MIDDLEWARE] Email flags - Customer: ${orderData.emailCustomerOnStatusChange}, Carrier: ${orderData.emailCarrierOnStatusChange}`)
+          
+          // Check email control flags for customer and carrier separately
+          // Default to true for customer emails (unless explicitly disabled), false for carrier emails (unless explicitly enabled)
+          const shouldEmailCustomer = orderData.emailCustomerOnStatusChange !== false
+          const shouldEmailCarrier = orderData.emailCarrierOnStatusChange === true
+          
+          console.log(`[PRISMA MIDDLEWARE] Email decisions - Customer: ${shouldEmailCustomer}, Carrier: ${shouldEmailCarrier}`)
 
-            switch (newStatus) {
-              case 'CONFIRMED':
-                templateType = 'order_confirmation'
-                templateData = {
-                  customerEmail: orderData.user.email,
-                  customerName: orderData.user.firstName || 'Customer',
-                  orderId: orderData.orderId || orderId.toString(),
-                  quoteId: orderData.quote.quoteId,
-                  pickupCity: orderData.quote.pickupCity,
-                  pickupState: orderData.quote.pickupState,
-                  deliveryCity: orderData.quote.deliveryCity,
-                  deliveryState: orderData.quote.deliveryState,
-                  pickupAddress: orderData.quote.pickupAddress,
-                  deliveryAddress: orderData.quote.deliveryAddress,
-                  pickupLocation: `${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
-                  deliveryLocation: `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
-                  vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                  estimatedPickupDate: orderData.estimatedPickupDate?.toLocaleDateString() || 'TBD',
-                  estimatedDeliveryDate: orderData.estimatedDeliveryDate?.toLocaleDateString() || 'TBD',
-                  trackingLink: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${orderData.orderId}`,
-                }
-                
-                // Send additional emails for CONFIRMED status (dispatch)
-                // 1. Invoice Sent Email to Customer
+          switch (newStatus) {
+            case 'CONFIRMED':
+              // Customer confirmation email
+              if (orderData?.user?.email && orderData?.quote && shouldEmailCustomer) {
                 setImmediate(async () => {
                   try {
-                    const invoiceEmailResult = await emailQueueService.queueEmail({
+                    const emailResult = await emailQueueService.queueEmail({
                       recipientEmail: orderData.user.email,
-                      templateType: 'invoice_sent',
+                      templateType: 'order_confirmation',
+                      relatedEntityType: 'order',
+                      relatedEntityId: orderData.orderId || orderId.toString(),
+                      templateData: {
+                        customerEmail: orderData.user.email,
+                        customerName: orderData.user.firstName || 'Customer',
+                        orderId: orderData.orderId || orderId.toString(),
+                        quoteId: orderData.quote.quoteId,
+                        pickupCity: orderData.quote.pickupCity,
+                        pickupState: orderData.quote.pickupState,
+                        deliveryCity: orderData.quote.deliveryCity,
+                        deliveryState: orderData.quote.deliveryState,
+                        pickupAddress: orderData.quote.pickupAddress,
+                        deliveryAddress: orderData.quote.deliveryAddress,
+                        pickupLocation: `${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
+                        deliveryLocation: `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                        vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                        estimatedPickupDate: orderData.estimatedPickupDate?.toLocaleDateString() || 'TBD',
+                        estimatedDeliveryDate: orderData.estimatedDeliveryDate?.toLocaleDateString() || 'TBD',
+                        trackingLink: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${orderData.orderId}`,
+                      }
+                    })
+                    
+                    if (emailResult.success && !emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Customer confirmation email sent successfully: ${emailResult.messageId}`)
+                    } else if (emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Customer confirmation email skipped: ${emailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send customer confirmation email: ${emailResult.error}`)
+                    }
+                  } catch (error) {
+                    console.error('[PRISMA MIDDLEWARE] Error sending customer confirmation email:', error)
+                  }
+                })
+              }
+
+              // Note: Invoice sent email removed from dispatch flow to prevent redundant emails
+              // Invoice emails should be sent separately when invoices are actually generated
+              
+              // Carrier dispatch email
+              if ((orderData.carrierEmail || orderData.carrierName) && shouldEmailCarrier) {
+                setImmediate(async () => {
+                  try {
+                    // Validate carrier email - use fallback if not provided or invalid
+                    const carrierEmail = (orderData.carrierEmail && 
+                                         orderData.carrierEmail !== 'Not available' && 
+                                         orderData.carrierEmail !== 'N/A' && 
+                                         orderData.carrierEmail.includes('@')) 
+                                         ? orderData.carrierEmail 
+                                         : 'dispatch@centralfleet.com'
+                    
+                    const carrierEmailResult = await emailQueueService.queueEmail({
+                      recipientEmail: carrierEmail,
+                      templateType: 'carrier_dispatch',
+                      relatedEntityType: 'order',
+                      relatedEntityId: orderData.orderId || orderId.toString(),
+                      templateData: {
+                        carrierEmail: carrierEmail,
+                        carrierName: orderData.carrierName || 'Carrier',
+                        orderId: orderData.orderId || orderId.toString(),
+                        pickupCity: orderData.quote.pickupCity,
+                        pickupState: orderData.quote.pickupState,
+                        deliveryCity: orderData.quote.deliveryCity,
+                        deliveryState: orderData.quote.deliveryState,
+                        pickupAddress: orderData.quote.pickupAddress,
+                        deliveryAddress: orderData.quote.deliveryAddress,
+                        vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                        pickupLocation: `${orderData.quote.pickupAddress}, ${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
+                        deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                        pickupContact: orderData.quote.pickupContactName && orderData.quote.pickupContactPhone 
+                          ? `${orderData.quote.pickupContactName} (${orderData.quote.pickupContactPhone})` 
+                          : 'TBD',
+                        deliveryContact: orderData.quote.deliveryContactName && orderData.quote.deliveryContactPhone 
+                          ? `${orderData.quote.deliveryContactName} (${orderData.quote.deliveryContactPhone})` 
+                          : 'TBD',
+                        carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-orders/${orderData.orderId}`,
+                        dispatchInstructions: orderData.dispatchInstructions || '',
+                      }
+                    })
+                    
+                    if (carrierEmailResult.success && !carrierEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Carrier dispatch email sent successfully: ${carrierEmailResult.messageId}`)
+                    } else if (carrierEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Carrier dispatch email skipped: ${carrierEmailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send carrier dispatch email: ${carrierEmailResult.error}`)
+                    }
+                  } catch (error) {
+                    console.error('[PRISMA MIDDLEWARE] Error sending carrier dispatch email:', error)
+                  }
+                })
+              }
+              break
+              
+            case 'IN_TRANSIT':
+              // Customer pickup notification
+              if (orderData?.user?.email && orderData?.quote && shouldEmailCustomer) {
+                setImmediate(async () => {
+                  try {
+                    const emailResult = await emailQueueService.queueEmail({
+                      recipientEmail: orderData.user.email,
+                      templateType: 'pickup_notification',
                       relatedEntityType: 'order',
                       relatedEntityId: orderData.orderId || orderId.toString(),
                       templateData: {
@@ -367,126 +459,146 @@ prisma.$use(async (params, next) => {
                         customerName: orderData.user.firstName || 'Customer',
                         orderId: orderData.orderId || orderId.toString(),
                         vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                        pickupAddress: orderData.quote.pickupAddress || `${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
-                        deliveryAddress: orderData.quote.deliveryAddress || `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
-                        amount: orderData.customerPrice ? orderData.customerPrice.toFixed(2) : '0.00',
-                        invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${orderData.invoices?.[0]?.invoiceId}`,
+                        carrierName: orderData.carrierName || 'Assigned Carrier',
+                        pickupDate: orderData.actualPickupDate?.toLocaleDateString() || new Date().toLocaleDateString(),
+                        estimatedDeliveryDate: orderData.estimatedDeliveryDate?.toLocaleDateString() || 'TBD',
+                        trackingInfo: orderData.trackingNumber || 'Available in customer portal',
                       }
                     })
                     
-                    if (invoiceEmailResult.success && !invoiceEmailResult.skipped) {
-                      console.log(`[PRISMA MIDDLEWARE] Invoice sent email delivered successfully: ${invoiceEmailResult.messageId}`)
-                    } else if (invoiceEmailResult.skipped) {
-                      console.log(`[PRISMA MIDDLEWARE] Invoice sent email skipped: ${invoiceEmailResult.reason}`)
+                    if (emailResult.success && !emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Customer pickup notification sent successfully: ${emailResult.messageId}`)
+                    } else if (emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Customer pickup notification skipped: ${emailResult.reason}`)
                     } else {
-                      console.error(`[PRISMA MIDDLEWARE] Failed to send invoice email: ${invoiceEmailResult.error}`)
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send customer pickup notification: ${emailResult.error}`)
                     }
                   } catch (error) {
-                    console.error('[PRISMA MIDDLEWARE] Error sending invoice email:', error)
+                    console.error('[PRISMA MIDDLEWARE] Error sending customer pickup notification:', error)
                   }
                 })
-                
-                // 2. Dispatch Email to Carrier (if carrier details available and email enabled)
-                if ((orderData.carrierEmail || orderData.carrierName) && shouldEmailCarrier) {
-                  setImmediate(async () => {
-                    try {
-                      // Validate carrier email - use fallback if not provided or invalid
-                      const carrierEmail = (orderData.carrierEmail && 
-                                           orderData.carrierEmail !== 'Not available' && 
-                                           orderData.carrierEmail !== 'N/A' && 
-                                           orderData.carrierEmail.includes('@')) 
-                                           ? orderData.carrierEmail 
-                                           : 'dispatch@centralfleet.com'
-                      
-                      const carrierEmailResult = await emailQueueService.queueEmail({
-                        recipientEmail: carrierEmail, // Use validated email
-                        templateType: 'carrier_dispatch',
-                        relatedEntityType: 'order',
-                        relatedEntityId: orderData.orderId || orderId.toString(),
-                        templateData: {
-                          carrierEmail: carrierEmail,
-                          carrierName: orderData.carrierName || 'Carrier',
-                          orderId: orderData.orderId || orderId.toString(),
-                          pickupCity: orderData.quote.pickupCity,
-                          pickupState: orderData.quote.pickupState,
-                          deliveryCity: orderData.quote.deliveryCity,
-                          deliveryState: orderData.quote.deliveryState,
-                          pickupAddress: orderData.quote.pickupAddress,
-                          deliveryAddress: orderData.quote.deliveryAddress,
-                          vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                          pickupLocation: `${orderData.quote.pickupAddress}, ${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
-                          deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
-                          pickupContact: orderData.quote.pickupContactName && orderData.quote.pickupContactPhone 
-                            ? `${orderData.quote.pickupContactName} (${orderData.quote.pickupContactPhone})` 
-                            : 'TBD',
-                          deliveryContact: orderData.quote.deliveryContactName && orderData.quote.deliveryContactPhone 
-                            ? `${orderData.quote.deliveryContactName} (${orderData.quote.deliveryContactPhone})` 
-                            : 'TBD',
-                          carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-orders/${orderData.orderId}`,
-                          dispatchInstructions: orderData.dispatchInstructions || '',
-                        }
-                      })
-                      
-                      if (carrierEmailResult.success && !carrierEmailResult.skipped) {
-                        console.log(`[PRISMA MIDDLEWARE] Carrier dispatch email sent successfully: ${carrierEmailResult.messageId}`)
-                      } else if (carrierEmailResult.skipped) {
-                        console.log(`[PRISMA MIDDLEWARE] Carrier dispatch email skipped: ${carrierEmailResult.reason}`)
-                      } else {
-                        console.error(`[PRISMA MIDDLEWARE] Failed to send carrier dispatch email: ${carrierEmailResult.error}`)
-                      }
-                    } catch (error) {
-                      console.error('[PRISMA MIDDLEWARE] Error sending carrier dispatch email:', error)
-                    }
-                  })
-                }
-                break
-                
-              case 'IN_TRANSIT':
-                templateType = 'pickup_notification'
-                templateData = {
-                  customerEmail: orderData.user.email,
-                  customerName: orderData.user.firstName || 'Customer',
-                  orderId: orderData.orderId || orderId.toString(),
-                  vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                  carrierName: orderData.carrierName || 'Assigned Carrier',
-                  pickupDate: orderData.actualPickupDate?.toLocaleDateString() || new Date().toLocaleDateString(),
-                  estimatedDeliveryDate: orderData.estimatedDeliveryDate?.toLocaleDateString() || 'TBD',
-                  trackingInfo: orderData.trackingNumber || 'Available in customer portal',
-                }
-                break
-                
-              case 'DELIVERED':
-                templateType = 'delivery_confirmation'
-                templateData = {
-                  customerEmail: orderData.user.email,
-                  customerName: orderData.user.firstName || 'Customer',
-                  orderId: orderData.orderId || orderId.toString(),
-                  vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
-                  deliveryDate: orderData.actualDeliveryDate?.toLocaleDateString() || new Date().toLocaleDateString(),
-                  deliveryLocation: `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
-                }
-                break
-                
-              default:
-                console.log(`[PRISMA MIDDLEWARE] No email template for status: ${newStatus}`)
-                return
-            }
+              }
 
-            const emailResult = await emailQueueService.queueEmail({
-              recipientEmail: orderData.user.email,
-              templateType,
-              relatedEntityType: 'order',
-              relatedEntityId: orderData.orderId || orderId.toString(),
-              templateData
-            })
-            
-            if (emailResult.success && !emailResult.skipped) {
-              console.log(`[PRISMA MIDDLEWARE] Status email sent successfully: ${emailResult.messageId}`)
-            } else if (emailResult.skipped) {
-              console.log(`[PRISMA MIDDLEWARE] Status email skipped: ${emailResult.reason}`)
-            } else {
-              console.error(`[PRISMA MIDDLEWARE] Failed to send status email: ${emailResult.error}`)
-            }
+              // Carrier pickup notification
+              if ((orderData.carrierEmail || orderData.carrierName) && shouldEmailCarrier) {
+                setImmediate(async () => {
+                  try {
+                    const carrierEmail = (orderData.carrierEmail && 
+                                         orderData.carrierEmail !== 'Not available' && 
+                                         orderData.carrierEmail !== 'N/A' && 
+                                         orderData.carrierEmail.includes('@')) 
+                                         ? orderData.carrierEmail 
+                                         : 'dispatch@centralfleet.com'
+                    
+                    const carrierEmailResult = await emailQueueService.queueEmail({
+                      recipientEmail: carrierEmail,
+                      templateType: 'carrier_pickup_notification',
+                      relatedEntityType: 'order',
+                      relatedEntityId: orderData.orderId || orderId.toString(),
+                      templateData: {
+                        carrierEmail: carrierEmail,
+                        carrierName: orderData.carrierName || 'Carrier',
+                        orderId: orderData.orderId || orderId.toString(),
+                        vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                        pickupDate: orderData.actualPickupDate?.toLocaleDateString() || new Date().toLocaleDateString(),
+                        estimatedDeliveryDate: orderData.estimatedDeliveryDate?.toLocaleDateString() || 'TBD',
+                        pickupLocation: `${orderData.quote.pickupAddress}, ${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
+                        deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                        carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-orders/${orderData.orderId}`,
+                      }
+                    })
+                    
+                    if (carrierEmailResult.success && !carrierEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Carrier pickup notification sent successfully: ${carrierEmailResult.messageId}`)
+                    } else if (carrierEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Carrier pickup notification skipped: ${carrierEmailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send carrier pickup notification: ${carrierEmailResult.error}`)
+                    }
+                  } catch (error) {
+                    console.error('[PRISMA MIDDLEWARE] Error sending carrier pickup notification:', error)
+                  }
+                })
+              }
+              break
+              
+            case 'DELIVERED':
+              // Customer delivery confirmation
+              if (orderData?.user?.email && orderData?.quote && shouldEmailCustomer) {
+                setImmediate(async () => {
+                  try {
+                    const emailResult = await emailQueueService.queueEmail({
+                      recipientEmail: orderData.user.email,
+                      templateType: 'delivery_confirmation',
+                      relatedEntityType: 'order',
+                      relatedEntityId: orderData.orderId || orderId.toString(),
+                      templateData: {
+                        customerEmail: orderData.user.email,
+                        customerName: orderData.user.firstName || 'Customer',
+                        orderId: orderData.orderId || orderId.toString(),
+                        vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                        deliveryDate: orderData.actualDeliveryDate?.toLocaleDateString() || new Date().toLocaleDateString(),
+                        deliveryLocation: `${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                      }
+                    })
+                    
+                    if (emailResult.success && !emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Customer delivery confirmation sent successfully: ${emailResult.messageId}`)
+                    } else if (emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Customer delivery confirmation skipped: ${emailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send customer delivery confirmation: ${emailResult.error}`)
+                    }
+                  } catch (error) {
+                    console.error('[PRISMA MIDDLEWARE] Error sending customer delivery confirmation:', error)
+                  }
+                })
+              }
+
+              // Carrier delivery confirmation
+              if ((orderData.carrierEmail || orderData.carrierName) && shouldEmailCarrier) {
+                setImmediate(async () => {
+                  try {
+                    const carrierEmail = (orderData.carrierEmail && 
+                                         orderData.carrierEmail !== 'Not available' && 
+                                         orderData.carrierEmail !== 'N/A' && 
+                                         orderData.carrierEmail.includes('@')) 
+                                         ? orderData.carrierEmail 
+                                         : 'dispatch@centralfleet.com'
+                    
+                    const carrierEmailResult = await emailQueueService.queueEmail({
+                      recipientEmail: carrierEmail,
+                      templateType: 'carrier_delivery_confirmation',
+                      relatedEntityType: 'order',
+                      relatedEntityId: orderData.orderId || orderId.toString(),
+                      templateData: {
+                        carrierEmail: carrierEmail,
+                        carrierName: orderData.carrierName || 'Carrier',
+                        orderId: orderData.orderId || orderId.toString(),
+                        vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                        deliveryDate: orderData.actualDeliveryDate?.toLocaleDateString() || new Date().toLocaleDateString(),
+                        deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                        carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-orders/${orderData.orderId}`,
+                      }
+                    })
+                    
+                    if (carrierEmailResult.success && !carrierEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Carrier delivery confirmation sent successfully: ${carrierEmailResult.messageId}`)
+                    } else if (carrierEmailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Carrier delivery confirmation skipped: ${carrierEmailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send carrier delivery confirmation: ${carrierEmailResult.error}`)
+                    }
+                  } catch (error) {
+                    console.error('[PRISMA MIDDLEWARE] Error sending carrier delivery confirmation:', error)
+                  }
+                })
+              }
+              break
+              
+            default:
+              console.log(`[PRISMA MIDDLEWARE] No email template for status: ${newStatus}`)
+              break
           }
         } catch (error) {
           console.error('[PRISMA MIDDLEWARE] Error sending status email:', error)
