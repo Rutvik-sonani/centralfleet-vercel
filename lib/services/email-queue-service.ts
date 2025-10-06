@@ -175,6 +175,37 @@ export class EmailQueueService {
         case 'carrier_dispatch':
           emailResult = await emailTemplateService.sendDispatchToCarrier(templateData)
           break
+        case 'carrier_pickup_notification':
+          // Map to dedicated carrier pickup template
+          emailResult = await emailTemplateService.sendEmail({
+            templateId: 'carrier_pickup_notification',
+            to: emailLog.recipientEmail,
+            variables: {
+              CARRIER_NAME: templateData.carrierName || 'Carrier',
+              ORDER_ID: templateData.orderId || 'N/A',
+              VEHICLE_DETAILS: templateData.vehicleDetails || 'Vehicle',
+              PICKUP_DATE: templateData.pickupDate || new Date().toLocaleDateString(),
+              ETA_DATE: templateData.estimatedDeliveryDate || 'TBD',
+              PICKUP_LOCATION: templateData.pickupLocation || 'Pickup Location',
+              DELIVERY_LOCATION: templateData.deliveryLocation || 'Delivery Location',
+              CARRIER_ORDER_LINK: templateData.carrierOrderLink || `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${templateData.orderId || ''}`
+            }
+          })
+          break
+          case 'carrier_delivery_confirmation':
+            emailResult = await emailTemplateService.sendEmail({
+              templateId: 'carrier_delivery_confirmation',
+              to: emailLog.recipientEmail,
+              variables: {
+                CARRIER_NAME: templateData.carrierName || 'Carrier',
+                ORDER_ID: templateData.orderId || 'N/A',
+                VEHICLE_DETAILS: templateData.vehicleDetails || 'Vehicle',
+                DELIVERY_DATE: templateData.deliveryDate || new Date().toLocaleDateString(),
+                DELIVERY_LOCATION: templateData.deliveryLocation || 'Delivery Location',
+                CARRIER_ORDER_LINK: templateData.carrierOrderLink || `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${templateData.orderId || ''}`
+              }
+            })
+            break
         case 'carrier_follow_up':
           emailResult = await emailTemplateService.sendCarrierFollowUpEmail(templateData)
           break

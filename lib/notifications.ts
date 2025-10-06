@@ -104,6 +104,13 @@ export async function createNotificationWithDelivery(
   // Create the notification record
   const notification = await createNotification(data)
   
+  // Disable external email delivery for generic order updates.
+  // We still persist the in-app notification, but avoid sending the
+  // templated order_status_update email to reduce noise.
+  if (data.type === 'order_update') {
+    return { notification }
+  }
+
   if (deliveryData?.skipDelivery) {
     return { notification }
   }

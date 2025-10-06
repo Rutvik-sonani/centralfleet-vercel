@@ -516,8 +516,8 @@ export async function updateOrderStatus(
     // Note: Invoice generation is now handled manually by admin through the UI
     // No automatic invoice creation during dispatch
 
-    // Create notification for order status change (skip for dispatch to prevent redundant emails)
-    if (status.toLowerCase() !== 'confirmed') {
+    // Create notification for order status change (skip for dispatch and pickup to prevent redundant emails)
+    if (status.toLowerCase() !== 'confirmed' && status.toLowerCase() !== 'in_transit') {
       try {
         const { createOrderUpdateNotification, createDeliveryNotification } = await import('../notifications')
         

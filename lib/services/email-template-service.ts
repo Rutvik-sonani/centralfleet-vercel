@@ -568,6 +568,87 @@ Attachment: VEHICLE RELEASE FORM`,
     ]
   },
 
+  {
+    id: 'carrier_pickup_notification',
+    name: 'Carrier Pickup Notification',
+    subject: 'Pickup Confirmed – Order #[ORDER_ID]',
+    category: 'carrier',
+    trigger: 'Carrier pickup event triggers operational email to carrier.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <div style="background: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #F59E0B;">
+          <p style="margin: 0;"><strong>Pickup has been confirmed for Order #[ORDER_ID].</strong></p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup Date:</strong> [PICKUP_DATE]</p>
+          <p><strong>Estimated Delivery:</strong> [ETA_DATE]</p>
+          <p><strong>Pickup Location:</strong> [PICKUP_LOCATION]</p>
+          <p><strong>Delivery Location:</strong> [DELIVERY_LOCATION]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[CARRIER_ORDER_LINK]" style="background: #F59E0B; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Order</a>
+        </div>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+Pickup has been confirmed for Order #[ORDER_ID].
+
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup Date: [PICKUP_DATE]
+Estimated Delivery: [ETA_DATE]
+Pickup Location: [PICKUP_LOCATION]
+Delivery Location: [DELIVERY_LOCATION]
+
+View order: [CARRIER_ORDER_LINK]
+
+Thank you,
+Central Fleet Dispatch Team`
+  },
+  {
+    id: 'carrier_delivery_confirmation',
+    name: 'Carrier Delivery Confirmation',
+    subject: 'Delivery Confirmed – Order #[ORDER_ID]',
+    category: 'carrier',
+    trigger: 'Carrier delivery event triggers operational email to carrier.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <p>Delivery has been confirmed for Order #[ORDER_ID].</p>
+
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;"> 
+
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Delivery Date:</strong> [DELIVERY_DATE]</p>
+          <p><strong>Delivery Location:</strong> [DELIVERY_LOCATION]</p>
+        </div>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+Delivery has been confirmed for Order #[ORDER_ID].
+
+Vehicle(s): [VEHICLE_DETAILS]
+Delivery Date: [DELIVERY_DATE]
+Delivery Location: [DELIVERY_LOCATION]
+
+View order: [CARRIER_ORDER_LINK]
+
+Thank you,
+Central Fleet Dispatch Team`
+  },
+
   // 11. Follow-Up Request to Carrier
   {
     id: 'followup_carrier',
