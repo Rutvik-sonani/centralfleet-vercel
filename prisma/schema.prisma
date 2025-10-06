@@ -63,7 +63,6 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   invoices                Invoice[]
   notifications           Notification[]
-  order_attachments       order_attachments[]
   order_documents         order_documents[]
   orderNotes              OrderNote[]
   orders                  Order[]
@@ -176,7 +175,6 @@ model Order {
   dispatchInstructions   String?             @map("dispatch_instructions")
   draftInvoices          DraftInvoice[]
   invoices               Invoice[]
-  order_attachments      order_attachments[]
   order_documents        order_documents[]
   notes                  OrderNote[]
   assignedCarrierQuote   CarrierQuote?       @relation(fields: [assignedCarrierQuoteId], references: [id])
@@ -692,20 +690,6 @@ model CustomerStats {
   @@map("customer_stats")
 }
 
-model order_attachments {
-  id          Int      @id @default(autoincrement())
-  order_id    Int
-  file_name   String   @db.VarChar(255)
-  file_path   String   @db.VarChar(500)
-  file_size   Int?
-  file_type   String?  @db.VarChar(100)
-  uploaded_by Int
-  created_at  DateTime @default(now())
-  orders      Order    @relation(fields: [order_id], references: [id], onDelete: Cascade)
-  users       User     @relation(fields: [uploaded_by], references: [id])
-
-  @@index([order_id])
-}
 
 model order_documents {
   id          String         @id @db.VarChar(255)
