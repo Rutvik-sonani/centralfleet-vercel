@@ -435,8 +435,7 @@ export async function PATCH(
           data: updateData,
           include: {
             user: true,
-            vehicles: true,
-            attachments: true
+            vehicles: true
           }
         })
         
@@ -585,8 +584,7 @@ export async function PATCH(
           where: { id: numericId },
           include: {
             user: true,
-            vehicles: true,
-            attachments: true
+            vehicles: true
           }
         })
         
@@ -658,8 +656,7 @@ export async function PATCH(
           where: { id: numericId },
           include: {
             user: true,
-            vehicles: true,
-            attachments: true
+            vehicles: true
           }
         })
         

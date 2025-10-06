@@ -122,8 +122,7 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       where: whereClause,
       include: {
         user: true,
-        vehicles: true,
-        attachments: true
+        vehicles: true
       },
       orderBy,
       take: filters.limit,
@@ -403,8 +402,7 @@ export async function updateQuoteStatus(
         data: updateData,
         include: {
           user: true,
-          vehicles: true,
-          attachments: true
+          vehicles: true
         }
       })
 
@@ -533,8 +531,7 @@ export async function updateQuoteRoute(
       },
       include: {
         user: true,
-        vehicles: true,
-        attachments: true
+        vehicles: true
       }
     })
     
@@ -569,8 +566,7 @@ export async function updateQuoteInstructions(
       },
       include: {
         user: true,
-        vehicles: true,
-        attachments: true
+        vehicles: true
       }
     })
     
@@ -653,8 +649,7 @@ export async function updateQuoteFull(
         data: updateData,
         include: {
           user: true,
-          vehicles: true,
-          attachments: true
+          vehicles: true
         }
       })
       
@@ -775,8 +770,7 @@ export async function updateQuoteVehicles(
         data: { updatedAt: new Date() },
         include: {
           user: true,
-          vehicles: true,
-          attachments: true
+          vehicles: true
         }
       })
       

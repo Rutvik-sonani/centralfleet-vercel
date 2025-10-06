@@ -235,7 +235,7 @@ export async function getQuotesByOrganization(
       where: whereClause,
       include: {
         vehicles: true,
-        attachments: true
+        // attachments relation does not exist on Quote model
       },
       orderBy: {
         createdAt: 'desc'
@@ -261,7 +261,7 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
       where: { id },
       include: {
         vehicles: true,
-        attachments: true,
+        // attachments relation does not exist on Quote model
         user: true
       }
     })
@@ -306,7 +306,7 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
       where: { quoteId },
       include: {
         vehicles: true,
-        attachments: true,
+        // attachments relation does not exist on Quote model
         user: true
       }
     })
