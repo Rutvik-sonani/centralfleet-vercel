@@ -50,7 +50,7 @@ interface Vehicle {
   model?: string
   condition: "running" | "non-running" | ""
   transportType: "open" | "enclosed" | ""
-  releaseForm?: File | null
+  documents?: File[]
 }
 
 interface StandardFormData {
@@ -360,7 +360,7 @@ const initialStandardFormData: StandardFormData = {
       model: "",
       condition: "running",
       transportType: "open",
-      releaseForm: null,
+      documents: [],
     },
   ],
   specialInstructions: "",
@@ -611,7 +611,7 @@ export default function QuoteRequestPage() {
       model: "",
       condition: "running",
       transportType: "open",
-      releaseForm: null,
+      documents: [],
     }
     setStandardFormData((prev) => ({ ...prev, vehicles: [...prev.vehicles, newVehicle] }))
   }
@@ -621,6 +621,36 @@ export default function QuoteRequestPage() {
       const updatedVehicles = standardFormData.vehicles.filter((_, i) => i !== index)
       setStandardFormData((prev) => ({ ...prev, vehicles: updatedVehicles }))
     }
+  }
+
+  // Helper functions for handling multiple documents per vehicle
+  const handleVehicleDocumentUpload = (vehicleIndex: number, files: FileList | null) => {
+    if (!files) return
+
+    const newFiles = Array.from(files)
+    const updatedVehicles = [...standardFormData.vehicles]
+    updatedVehicles[vehicleIndex] = {
+      ...updatedVehicles[vehicleIndex],
+      documents: [...(updatedVehicles[vehicleIndex].documents || []), ...newFiles]
+    }
+    setStandardFormData((prev) => ({ ...prev, vehicles: updatedVehicles }))
+  }
+
+  const removeVehicleDocument = (vehicleIndex: number, documentIndex: number) => {
+    const updatedVehicles = [...standardFormData.vehicles]
+    const vehicle = updatedVehicles[vehicleIndex]
+    if (vehicle.documents) {
+      vehicle.documents = vehicle.documents.filter((_, index) => index !== documentIndex)
+      setStandardFormData((prev) => ({ ...prev, vehicles: updatedVehicles }))
+    }
+  }
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes === 0) return '0 Bytes'
+    const k = 1024
+    const sizes = ['Bytes', 'KB', 'MB', 'GB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
   }
 
   const handleVinLookup = async (index: number) => {
@@ -928,40 +958,42 @@ export default function QuoteRequestPage() {
       const result = await createQuote({ ...quoteData, user_id: parseInt(user.id) })
       
       if (result) {
-        // Upload release form files as vehicle-specific documents
-        const vehiclesWithFiles = standardFormData.vehicles.filter(v => v.releaseForm)
-        if (vehiclesWithFiles.length > 0) {
-          console.log('Uploading release form files as vehicle-specific documents...')
+        // Upload vehicle documents as vehicle-specific documents
+        const vehiclesWithDocuments = standardFormData.vehicles.filter(v => v.documents && v.documents.length > 0)
+        if (vehiclesWithDocuments.length > 0) {
+          console.log('Uploading vehicle documents...')
           
           // Get the created vehicles to get their IDs
           const quoteResponse = await fetch(`/api/quotes/${result.id}`)
           const quoteData = await quoteResponse.json()
           const createdQuote = quoteData.success ? quoteData.quote : null
           if (createdQuote && createdQuote.vehicles) {
-            for (let i = 0; i < vehiclesWithFiles.length; i++) {
-              const vehicle = vehiclesWithFiles[i]
+            for (let i = 0; i < vehiclesWithDocuments.length; i++) {
+              const vehicle = vehiclesWithDocuments[i]
               const createdVehicle = createdQuote.vehicles[i]
               
-              if (vehicle.releaseForm && createdVehicle) {
-                try {
-                  const formData = new FormData()
-                  formData.append('file', vehicle.releaseForm)
-                  formData.append('name', `Release form for ${vehicle.year} ${vehicle.make} ${vehicle.model}`)
-                  formData.append('type', 'OTHER')
-                  formData.append('vehicle_id', createdVehicle.id.toString())
-                  
-                  const uploadResponse = await fetch(`/api/quotes/${result.id}/documents`, {
-                    method: 'POST',
-                    body: formData
-                  })
-                  
-                  if (!uploadResponse.ok) {
-                    console.error('Failed to upload release form:', vehicle.releaseForm.name)
-                  } else {
-                    console.log('Successfully uploaded release form as document:', vehicle.releaseForm.name)
+              if (vehicle.documents && vehicle.documents.length > 0 && createdVehicle) {
+                for (const document of vehicle.documents) {
+                  try {
+                    const formData = new FormData()
+                    formData.append('file', document)
+                    formData.append('name', document.name)
+                    formData.append('type', 'OTHER')
+                    formData.append('vehicle_id', createdVehicle.id.toString())
+                    
+                    const uploadResponse = await fetch(`/api/quotes/${result.id}/documents`, {
+                      method: 'POST',
+                      body: formData
+                    })
+                    
+                    if (!uploadResponse.ok) {
+                      console.error('Failed to upload document:', document.name)
+                    } else {
+                      console.log('Successfully uploaded document:', document.name)
+                    }
+                  } catch (uploadError) {
+                    console.error('Error uploading document:', uploadError)
                   }
-                } catch (uploadError) {
-                  console.error('Error uploading release form:', uploadError)
                 }
               }
             }
@@ -1832,43 +1864,57 @@ export default function QuoteRequestPage() {
 
                           <div>
                             <Label className="text-xs md:text-sm font-medium text-gray-700 mb-2 block">
-                              Release Form (Optional)
+                              Documents (Optional)
                             </Label>
                             <div className="border-2 border-dashed border-gray-300 rounded-lg p-3 md:p-4 text-center hover:border-gray-400 transition-colors">
                               <input
                                 type="file"
-                                id={`releaseForm-${index}`}
-                                accept=".pdf,.jpg,.jpeg,.png"
+                                id={`documents-${index}`}
+                                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                multiple
                                 className="hidden"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0]
-                                  if (file) {
-                                    updateVehicle(index, "releaseForm", file)
-                                  }
-                                }}
+                                onChange={(e) => handleVehicleDocumentUpload(index, e.target.files)}
                               />
                               <label
-                                htmlFor={`releaseForm-${index}`}
+                                htmlFor={`documents-${index}`}
                                 className="cursor-pointer flex flex-col items-center space-y-2"
                               >
                                 <Upload className="h-6 w-6 md:h-8 md:w-8 text-gray-400" />
                                 <span className="text-xs md:text-sm text-gray-600">
-                                  {vehicle.releaseForm ? vehicle.releaseForm.name : "Click to upload release form"}
+                                  Click to upload documents
                                 </span>
-                                <span className="text-xs text-gray-500">PDF, JPG, PNG up to 10MB</span>
+                                <span className="text-xs text-gray-500">PDF, JPG, PNG, DOC, DOCX up to 10MB each</span>
                               </label>
                             </div>
-                            {vehicle.releaseForm && (
-                              <div className="mt-2 flex items-center justify-between bg-gray-50 p-2 rounded">
-                                <span className="text-xs md:text-sm text-gray-700 truncate">{vehicle.releaseForm.name}</span>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => updateVehicle(index, "releaseForm", null)}
-                                >
-                                  <X className="h-3 w-3 md:h-4 md:w-4" />
-                                </Button>
+                            
+                            {/* Document List */}
+                            {vehicle.documents && vehicle.documents.length > 0 && (
+                              <div className="mt-3 space-y-2">
+                                <p className="text-xs font-medium text-gray-700">
+                                  Uploaded Documents ({vehicle.documents.length})
+                                </p>
+                                <div className="space-y-2 max-h-32 overflow-y-auto">
+                                  {vehicle.documents.map((doc, docIndex) => (
+                                    <div key={docIndex} className="flex items-center justify-between bg-gray-50 p-2 rounded border">
+                                      <div className="flex items-center space-x-2 min-w-0 flex-1">
+                                        <FileText className="h-4 w-4 text-gray-500 flex-shrink-0" />
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs md:text-sm text-gray-700 truncate">{doc.name}</p>
+                                          <p className="text-xs text-gray-500">{formatFileSize(doc.size)}</p>
+                                        </div>
+                                      </div>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => removeVehicleDocument(index, docIndex)}
+                                        className="h-6 w-6 p-0 flex-shrink-0"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             )}
                           </div>
