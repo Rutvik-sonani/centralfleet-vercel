@@ -4675,7 +4675,9 @@ Central Fleet Team`,
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
-                      <p className="text-sm text-gray-900">{quote?.customer?.contact || quote?.customer?.name || '-'}</p>
+                      <p className="text-sm text-gray-900">
+                        {quote?.customer?.contact?.name || quote?.customer?.name || '-'}
+                      </p>
                     </div>
                     <div className="space-y-2">
                       <div className="flex items-center text-sm text-gray-600">
