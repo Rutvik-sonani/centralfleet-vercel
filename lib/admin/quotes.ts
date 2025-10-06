@@ -1,6 +1,6 @@
 import { prisma } from '../prisma'
 import { Prisma } from '@prisma/client'
-import { Quote, QuoteVehicle, QuoteAttachment } from '../quotes'
+import { Quote, QuoteVehicle } from '../quotes'
 
 export interface AdminQuoteFilters {
   status?: string
@@ -925,7 +925,6 @@ function transformQuote(quote: any): Quote {
     created_at: quote.createdAt.toISOString(),
     updated_at: quote.updatedAt.toISOString(),
     vehicles: quote.vehicles?.map(transformQuoteVehicle),
-    attachments: quote.attachments?.map(transformQuoteAttachment)
   }
 }
 
@@ -940,19 +939,6 @@ function transformQuoteVehicle(vehicle: any): QuoteVehicle {
   }
 }
 
-// Helper function to transform Prisma quote attachment to legacy format
-function transformQuoteAttachment(attachment: any): QuoteAttachment {
-  return {
-    ...attachment,
-    quote_id: attachment.quoteId,
-    file_name: attachment.fileName,
-    file_path: attachment.filePath,
-    file_size: attachment.fileSize,
-    file_type: attachment.fileType,
-    uploaded_by: attachment.uploadedBy,
-    created_at: attachment.createdAt.toISOString()
-  }
-}
 
 // Helper function to calculate days active
 function calculateDaysActive(createdAt: Date): number {

@@ -67,7 +67,6 @@ model User {
   order_documents         order_documents[]
   orderNotes              OrderNote[]
   orders                  Order[]
-  attachments             QuoteAttachment[]
   quote_documents         quote_documents[]
   quotes                  Quote[]
   parentUser              User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
@@ -118,7 +117,6 @@ model Quote {
   carrierRequests        CarrierQuoteRequest[]
   carrierQuotes          CarrierQuote[]
   orders                 Order[]
-  attachments            QuoteAttachment[]
   quote_documents        quote_documents[]
   vehicles               QuoteVehicle[]
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -147,21 +145,6 @@ model QuoteVehicle {
   @@map("quote_vehicles")
 }
 
-model QuoteAttachment {
-  id         Int      @id @default(autoincrement())
-  quoteId    Int      @map("quote_id")
-  fileName   String   @map("file_name") @db.VarChar(255)
-  filePath   String   @map("file_path") @db.VarChar(500)
-  fileSize   Int?     @map("file_size")
-  fileType   String?  @map("file_type") @db.VarChar(100)
-  uploadedBy Int      @map("uploaded_by")
-  createdAt  DateTime @default(now()) @map("created_at")
-  quote      Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  uploader   User     @relation(fields: [uploadedBy], references: [id])
-
-  @@index([quoteId])
-  @@map("quote_attachments")
-}
 
 model Order {
   id                     Int                 @id @default(autoincrement())
