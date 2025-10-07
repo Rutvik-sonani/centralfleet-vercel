@@ -18,6 +18,10 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        cancel: "border-2 border-red-600 text-red-600 bg-transparent hover:bg-red-50 hover:border-red-700",
+        accept: "bg-green-600 hover:bg-green-700 text-white border-green-600",
+        decline: "bg-red-600 hover:bg-red-700 text-white border-red-600",
+        primary: "bg-blue-600 hover:bg-blue-700 text-white border-blue-600",
       },
       size: {
         default: "h-10 px-4 py-2",

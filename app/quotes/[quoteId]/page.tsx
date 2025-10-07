@@ -1284,10 +1284,10 @@ export default function QuoteDetailsPage() {
                   </Button>
                   )}
                   <Button
-                    variant="destructive"
+                    variant="cancel"
                     onClick={handleCancelQuote}
                     disabled={isCancellingQuote}
-                    className="w-full bg-red-600 hover:bg-red-700 text-white border-red-600 hover:border-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full"
                   >
                     {isCancellingQuote ? (
                       <>
