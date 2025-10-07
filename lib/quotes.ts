@@ -107,6 +107,10 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
         deliveryState: data.delivery_state
       })
       
+      // Calculate valid until date (2 weeks from now)
+      const validUntilDate = new Date()
+      validUntilDate.setDate(validUntilDate.getDate() + 14) // Add 14 days (2 weeks)
+      
       const quote = await tx.quote.create({
         data: {
           quoteId,
@@ -129,7 +133,8 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
           deliveryContactPhone: data.delivery_contact_phone,
           deliveryContactEmail: data.delivery_contact_email,
           deliveryInstructions: data.delivery_instructions,
-          specialInstructions: data.special_instructions
+          specialInstructions: data.special_instructions,
+          validUntil: validUntilDate
         }
       })
       

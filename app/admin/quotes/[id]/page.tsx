@@ -2808,7 +2808,7 @@ Central Fleet Team`,
           {
             label: "Source More Rates",
             action: "source_rates",
-            variant: "secondary" as const,
+            variant: "outline" as const,
             icon: Search,
           },
           {
