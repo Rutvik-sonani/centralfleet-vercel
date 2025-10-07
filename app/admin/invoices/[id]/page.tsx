@@ -53,6 +53,8 @@ import { generateInvoicePDFReact } from "@/lib/pdf-react"
 
 const getStatusColor = (status: string) => {
   switch (status.toLowerCase()) {
+    case "draft":
+      return "bg-gray-100 text-gray-800"
     case "delivered":
     case "paid":
       return "bg-green-100 text-green-800"
@@ -1990,7 +1992,7 @@ export default function AdminInvoiceDetailsPage() {
                       </div>
                     )}
 
-                    {invoice.status === "unpaid" && (
+                    {invoice.status === "unpaid" && invoice.status !== "draft" && (
                       <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
                         <div className="flex items-center text-orange-800">
                           <Clock className="h-4 w-4 mr-2" />
@@ -2029,7 +2031,7 @@ export default function AdminInvoiceDetailsPage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {/* Payment Actions */}
-                {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (
+                {invoice.status !== 'paid' && invoice.status !== 'cancelled' && invoice.status !== 'draft' && (
                   <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
                     <DialogTrigger asChild>
                       <Button className="w-full justify-start bg-green-600 hover:bg-green-700 text-white">
