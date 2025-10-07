@@ -79,6 +79,7 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
 
 export interface Invoice extends PrismaInvoice {
   lineItems?: InvoiceLineItem[]
+  invoiceNotes?: InvoiceNote[]
   order?: {
     id: number
     orderId: string
@@ -132,6 +133,28 @@ export interface Invoice extends PrismaInvoice {
 }
 
 export interface InvoiceLineItem extends PrismaInvoiceLineItem {}
+
+export interface InvoiceNote {
+  id: string
+  invoiceId: number
+  content: string
+  type: string
+  authorId?: number
+  authorName: string
+  activityType?: string
+  oldValue?: string
+  newValue?: string
+  isInternal: boolean
+  priority?: string
+  createdAt: Date
+  updatedAt: Date
+  author?: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+  }
+}
 
 export interface DraftInvoice {
   id: number
@@ -485,6 +508,9 @@ export async function getInvoiceById(id: number): Promise<Invoice | null> {
       where: { id },
       include: {
         lineItems: true,
+        invoiceNotes: {
+          orderBy: { createdAt: 'desc' }
+        },
         order: {
           include: {
             vehicle: true, // Include the specific vehicle for this order
@@ -525,6 +551,9 @@ export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice 
       where: { invoiceId },
       include: {
         lineItems: true,
+        invoiceNotes: {
+          orderBy: { createdAt: 'desc' }
+        },
         order: {
           include: {
             vehicle: true, // Include the specific vehicle for this order

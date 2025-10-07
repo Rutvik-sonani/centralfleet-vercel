@@ -65,6 +65,8 @@ model User {
   notifications           Notification[]
   order_documents         order_documents[]
   orderNotes              OrderNote[]
+  quoteNotes              QuoteNote[]
+  invoiceNotes            InvoiceNote[]
   orders                  Order[]
   quote_documents         quote_documents[]
   quotes                  Quote[]
@@ -118,6 +120,7 @@ model Quote {
   orders                 Order[]
   quote_documents        quote_documents[]
   vehicles               QuoteVehicle[]
+  quoteNotes             QuoteNote[]
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
@@ -232,6 +235,7 @@ model Invoice {
   hstAmount         Decimal?          @map("hst_amount") @db.Decimal(10, 2)
   hstRate           Decimal?          @map("hst_rate") @db.Decimal(5, 2)
   lineItems         InvoiceLineItem[]
+  invoiceNotes      InvoiceNote[]
   order             Order             @relation(fields: [orderId], references: [id])
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -615,6 +619,54 @@ model OrderNote {
   @@index([createdAt])
   @@index([authorId])
   @@map("order_notes")
+}
+
+model QuoteNote {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  quoteId      Int      @map("quote_id")
+  content      String
+  type         NoteType @default(MANUAL)
+  authorId     Int?     @map("author_id")
+  authorName   String   @map("author_name") @db.VarChar(255)
+  activityType String?  @map("activity_type") @db.VarChar(50)
+  oldValue     String?  @map("old_value") @db.VarChar(255)
+  newValue     String?  @map("new_value") @db.VarChar(255)
+  isInternal   Boolean  @default(true) @map("is_internal")
+  priority     String?  @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  author       User?    @relation(fields: [authorId], references: [id])
+  quote        Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([authorId])
+  @@map("quote_notes")
+}
+
+model InvoiceNote {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  invoiceId    Int      @map("invoice_id")
+  content      String
+  type         NoteType @default(MANUAL)
+  authorId     Int?     @map("author_id")
+  authorName   String   @map("author_name") @db.VarChar(255)
+  activityType String?  @map("activity_type") @db.VarChar(50)
+  oldValue     String?  @map("old_value") @db.VarChar(255)
+  newValue     String?  @map("new_value") @db.VarChar(255)
+  isInternal   Boolean  @default(true) @map("is_internal")
+  priority     String?  @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  author       User?    @relation(fields: [authorId], references: [id])
+  invoice      Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([authorId])
+  @@map("invoice_notes")
 }
 
 model Address {

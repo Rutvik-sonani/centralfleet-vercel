@@ -366,6 +366,7 @@ export default function AdminQuoteDetailsPage() {
   const [isSendingQuote, setIsSendingQuote] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
   const [isCancellingQuote, setIsCancellingQuote] = useState(false)
+  const [newNote, setNewNote] = useState('')
   const [carrierCost, setCarrierCost] = useState<number>(0)
   const [editQuoteData, setEditQuoteData] = useState<EditQuoteData>({
     customerPrice: 0,
@@ -2460,6 +2461,56 @@ Central Fleet Team`,
     }
   }
 
+  // Add Note Handler
+  const handleAddNote = async () => {
+    if (!newNote.trim() || !quote) return
+
+    try {
+      const response = await fetch(`/api/admin/quotes/${quoteId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_note',
+          content: newNote.trim(),
+          author_id: 1, // TODO: Get from auth context
+          author_name: 'Admin User' // TODO: Get from auth context
+        })
+      })
+
+      const result = await response.json()
+      if (result.success && result.note) {
+        // Add the new note to the existing notes list
+        if (quote.quoteNotes) {
+          setQuote({
+            ...quote,
+            quoteNotes: [result.note, ...quote.quoteNotes]
+          })
+        } else {
+          setQuote({
+            ...quote,
+            quoteNotes: [result.note]
+          })
+        }
+        
+        setNewNote("")
+        
+        toast({
+          title: "Success",
+          description: "Note added successfully!",
+        })
+      } else {
+        throw new Error(result.error || 'Failed to add note')
+      }
+    } catch (error) {
+      console.error('Failed to add note:', error)
+      toast({
+        title: "Error",
+        description: "Failed to add note",
+        variant: "destructive",
+      })
+    }
+  }
+
   // Enhanced API integration with proper data transformation and error handling
   const fetchQuote = useCallback(async () => {
     if (!quoteId) return;
@@ -2775,6 +2826,19 @@ Central Fleet Team`,
         specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : [],
         specialInstructions: apiQuote.special_instructions || 'No special instructions'
       };
+
+      // Carry over internal notes (quoteNotes) from backend to UI
+      // Expecting apiQuote.quoteNotes array when included by API
+      if (Array.isArray(apiQuote.quoteNotes)) {
+        // Normalize minimal shape used by UI renderer
+        (transformedQuote as any).quoteNotes = apiQuote.quoteNotes.map((n: any) => ({
+          id: n.id,
+          content: n.content,
+          type: n.type || 'SYSTEM',
+          authorName: n.authorName || n.author || 'System',
+          createdAt: n.createdAt || n.created_at || n.timestamp || undefined,
+        }))
+      }
 
       console.log('Backend: Successfully transformed quote data');
       return transformedQuote;
@@ -3110,6 +3174,27 @@ Central Fleet Team`,
     };
     return priorityMap[String(apiPriority).toLowerCase()] || 'medium';
   };
+
+  // Format underscores in system note content to human-friendly text
+  const prettifyToken = (text: string): string => {
+    const withSpaces = text.replace(/_/g, ' ')
+    return withSpaces.replace(/\b\w/g, (c) => c.toUpperCase())
+  }
+
+  const formatNoteContent = (content: string): string => {
+    // Try to prettify tokens with underscores anywhere in the content
+    // Special handling for "Status changed: X -> Y"
+    const statusMatch = content.match(/^(Status changed:\s*)([^>]+)(->|→)\s*(.+)$/i)
+    if (statusMatch) {
+      const prefix = statusMatch[1]
+      const from = statusMatch[2].trim()
+      const arrow = statusMatch[3]
+      const to = statusMatch[4].trim()
+      return `${prefix}${prettifyToken(from)} ${arrow} ${prettifyToken(to)}`
+    }
+    // Generic prettify for other contents with underscores
+    return content.replace(/([a-z]+(?:_[a-z]+)+)/gi, (m) => prettifyToken(m))
+  }
 
   const parseSpecialRequirements = (instructions: string): string[] => {
     if (!instructions) return [];
@@ -4096,6 +4181,70 @@ Central Fleet Team`,
                         </Button>
                       </div>
                     )}
+                  </CardContent>
+                </Card>
+
+                {/* Internal Notes */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Internal Notes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {/* Add Note Form */}
+                      <div className="border rounded-lg p-4 bg-gray-50">
+                        <div className="flex gap-3">
+                          <Textarea
+                            placeholder="Add a note about this quote..."
+                            value={newNote}
+                            onChange={(e) => setNewNote(e.target.value)}
+                            rows={3}
+                            className="flex-1"
+                          />
+                          <Button
+                            onClick={handleAddNote}
+                            disabled={!newNote.trim()}
+                            size="sm"
+                            className="bg-blue-600 hover:bg-blue-700"
+                          >
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Note
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Notes List */}
+                      <div className="space-y-3">
+                        {quote?.quoteNotes && quote.quoteNotes.length > 0 ? (
+                          quote.quoteNotes.map((note) => (
+                            <div key={note.id} className="border rounded-lg p-4 bg-white">
+                              <div className="flex items-start justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-gray-900">{note.authorName}</span>
+                                  <Badge variant="outline" className="text-xs">
+                                    {note.type}
+                                  </Badge>
+                                </div>
+                                <span className="text-xs text-gray-500">{note.createdAt ? new Date(note.createdAt).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'long', 
+                                  day: 'numeric',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                  hour12: true
+                                }) : ''}</span>
+                              </div>
+                              <p className="text-sm text-gray-700">{formatNoteContent(note.content)}</p>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="text-center py-8 text-gray-500">
+                            <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                            <p>No notes yet. Add the first note above.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
 

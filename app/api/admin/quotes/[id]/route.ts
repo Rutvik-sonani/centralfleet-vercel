@@ -176,8 +176,33 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData } = data
+    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData, content, author_id, author_name } = data
     
+    // Helper to write a system note for this quote
+    const writeQuoteSystemNote = async (quoteIdNum: number, content: string, activityType?: string) => {
+      try {
+        await prisma.quoteNote.create({
+          data: {
+            quoteId: quoteIdNum,
+            content,
+            type: 'MANUAL',
+            activityType: activityType || undefined,
+            isInternal: true,
+            authorName: 'System'
+          }
+        })
+      } catch (e) {
+        console.warn('Failed to write system note for quote:', e)
+      }
+    }
+
+    // Capture original status for system note comparison
+    const originalQuoteForNote = await prisma.quote.findUnique({
+      where: { id: (id.startsWith('QTE-') ? undefined as any : (isNaN(parseInt(id)) ? undefined as any : parseInt(id))) || undefined, quoteId: id.startsWith('QTE-') ? id : undefined } as any,
+      select: { status: true, id: true }
+    }).catch(() => null)
+    const originalStatus = (originalQuoteForNote?.status as unknown as string | undefined)?.toString().toLowerCase()
+
     let updatedQuote = null
     let message = 'Quote updated successfully'
     
@@ -252,6 +277,24 @@ export async function PATCH(
           { status: 500 }
         )
       }
+      // Write system note if status changed
+      try {
+        const newStatus = (updatedQuote?.status as unknown as string | undefined)?.toString().toLowerCase()
+        if (originalStatus && newStatus && originalStatus !== newStatus) {
+          await prisma.quoteNote.create({
+            data: {
+              quoteId: numericId,
+              content: `Status changed: ${originalStatus} -> ${newStatus}`,
+              type: 'MANUAL',
+              activityType: 'status_change',
+              isInternal: true,
+              authorName: 'System'
+            }
+          })
+        }
+      } catch (e) {
+        console.warn('Failed to write status change note for quote:', e)
+      }
     } else if (action === 'update_status') {
       if (!status) {
         return NextResponse.json(
@@ -270,6 +313,24 @@ export async function PATCH(
       
       updatedQuote = await updateQuoteStatus(numericId, status, admin_notes)
       message = 'Quote status updated successfully'
+      // Write system note if status changed
+      try {
+        const newStatus = (updatedQuote?.status as unknown as string | undefined)?.toString().toLowerCase() || status.toLowerCase()
+        if (originalStatus && newStatus && originalStatus !== newStatus) {
+          await prisma.quoteNote.create({
+            data: {
+              quoteId: numericId,
+              content: `Status changed: ${originalStatus} -> ${newStatus}`,
+              type: 'MANUAL',
+              activityType: 'status_change',
+              isInternal: true,
+              authorName: 'System'
+            }
+          })
+        }
+      } catch (e) {
+        console.warn('Failed to write status change note for quote (update_status):', e)
+      }
     } else if (action === 'update_pricing') {
       if (!pricing || (!pricing.price_per_vehicle && !pricing.total_price)) {
         return NextResponse.json(
@@ -323,8 +384,20 @@ export async function PATCH(
         }
         
         message = 'Quote pricing and status updated successfully'
+        // Write system note for pricing update and status change (if any)
+        await writeQuoteSystemNote(numericId, 'Pricing updated', 'pricing_update')
+        // Write system note if status changed
+        try {
+          const newStatus = (updatedQuote?.status as unknown as string | undefined)?.toString().toLowerCase() || status.toLowerCase()
+          if (originalStatus && newStatus && originalStatus !== newStatus) {
+            await writeQuoteSystemNote(numericId, `Status changed: ${originalStatus} -> ${newStatus}`, 'status_change')
+          }
+        } catch (e) {
+          console.warn('Failed to write status change note for quote (update_pricing):', e)
+        }
       } else {
         updatedQuote = await updateQuotePricing(numericId, pricing)
+        await writeQuoteSystemNote(numericId, 'Pricing updated', 'pricing_update')
         message = 'Quote pricing updated successfully'
       }
     } else if (action === 'update_route') {
@@ -456,6 +529,7 @@ export async function PATCH(
         }
         
         message = 'Route information updated successfully'
+        await writeQuoteSystemNote(numericId, 'Route information updated', 'route_update')
       } catch (routeUpdateError) {
         console.error('Route update error:', routeUpdateError)
         return NextResponse.json(
@@ -463,9 +537,53 @@ export async function PATCH(
           { status: 500 }
         )
       }
+    } else if (action === 'add_note') {
+      if (!content || !content.trim()) {
+        return NextResponse.json(
+          { error: 'Note content is required' },
+          { status: 400 }
+        )
+      }
+
+      // Create note directly with Prisma
+      const note = await prisma.quoteNote.create({
+        data: {
+          quoteId: numericId,
+          content: content.trim(),
+          type: 'MANUAL',
+          authorId: author_id,
+          authorName: author_name || 'Admin',
+          isInternal: true
+        }
+      })
+
+      // Transform note for frontend
+      const transformedNote = {
+        id: note.id,
+        content: note.content,
+        type: note.type,
+        authorName: note.authorName,
+        timestamp: note.createdAt.toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long', 
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        }),
+        author: note.authorName,
+        createdAt: note.createdAt.toISOString()
+      }
+      
+      return NextResponse.json({
+        success: true,
+        note: transformedNote,
+        message: 'Note added successfully'
+      })
     } else if (action === 'update_instructions') {
       updatedQuote = await updateQuoteInstructions(numericId, special_instructions || '')
       message = 'Special instructions updated successfully'
+      await writeQuoteSystemNote(numericId, 'Special instructions updated', 'instructions_update')
     } else if (action === 'full_update') {
       if (!quote) {
         return NextResponse.json(
@@ -497,6 +615,7 @@ export async function PATCH(
       
       updatedQuote = await updateQuoteFull(numericId, quote)
       message = 'Quote updated successfully'
+      await writeQuoteSystemNote(numericId, 'Quote fully updated', 'full_update')
     } else if (action === 'update_vehicles') {
       console.log('Update vehicles action triggered for quote:', numericId)
       console.log('Vehicles data received:', vehicles)
@@ -523,6 +642,7 @@ export async function PATCH(
         updatedQuote = await updateQuoteVehicles(numericId, vehicles)
         console.log('Update result:', updatedQuote ? 'success' : 'failed')
         message = 'Vehicles updated successfully'
+        await writeQuoteSystemNote(numericId, 'Vehicles updated', 'vehicles_update')
       } catch (vehicleUpdateError) {
         console.error('Vehicle update error:', vehicleUpdateError)
         return NextResponse.json(
@@ -554,6 +674,7 @@ export async function PATCH(
           )
         }
       }
+      await writeQuoteSystemNote(numericId, 'Vehicle updated', 'vehicle_update')
       
       try {
         // Update the vehicle using Prisma directly
@@ -656,7 +777,10 @@ export async function PATCH(
           where: { id: numericId },
           include: {
             user: true,
-            vehicles: true
+            vehicles: true,
+            quoteNotes: {
+              orderBy: { createdAt: 'desc' }
+            }
           }
         })
         

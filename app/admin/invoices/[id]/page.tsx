@@ -120,6 +120,7 @@ export default function AdminInvoiceDetailsPage() {
   })
   const [isSaving, setIsSaving] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
+  const [newNote, setNewNote] = useState('')
 
   // Modal states
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
@@ -483,6 +484,49 @@ export default function AdminInvoiceDetailsPage() {
 
   const handleEmailInvoice = () => {
     alert(`📧 Invoice emailed for ${invoiceId}`)
+  }
+
+  // Add Note Handler
+  const handleAddNote = async () => {
+    if (!newNote.trim() || !invoice) return
+
+    try {
+      const response = await fetch(`/api/invoices/${invoiceId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add_note',
+          content: newNote.trim(),
+          author_id: 1, // TODO: Get from auth context
+          author_name: 'Admin User' // TODO: Get from auth context
+        })
+      })
+
+      const result = await response.json()
+      if (result.success && result.note) {
+        // Add the new note to the existing notes list
+        if (invoice.invoiceNotes) {
+          setInvoice({
+            ...invoice,
+            invoiceNotes: [result.note, ...invoice.invoiceNotes]
+          })
+        } else {
+          setInvoice({
+            ...invoice,
+            invoiceNotes: [result.note]
+          })
+        }
+        
+        setNewNote("")
+        
+        alert('Note added successfully!')
+      } else {
+        throw new Error(result.error || 'Failed to add note')
+      }
+    } catch (error) {
+      console.error('Failed to add note:', error)
+      alert('Failed to add note. Please try again.')
+    }
   }
 
   // Modal handlers
@@ -1240,6 +1284,70 @@ export default function AdminInvoiceDetailsPage() {
                     <Eye className="h-4 w-4 mr-2" />
                     View Order Details
                   </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Internal Notes */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Internal Notes</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {/* Add Note Form */}
+                  <div className="border rounded-lg p-4 bg-gray-50">
+                    <div className="flex gap-3">
+                      <Textarea
+                        placeholder="Add a note about this invoice..."
+                        value={newNote}
+                        onChange={(e) => setNewNote(e.target.value)}
+                        rows={3}
+                        className="flex-1"
+                      />
+                      <Button
+                        onClick={handleAddNote}
+                        disabled={!newNote.trim()}
+                        size="sm"
+                        className="bg-blue-600 hover:bg-blue-700"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Note
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Notes List */}
+                  <div className="space-y-3">
+                    {invoice?.invoiceNotes && invoice.invoiceNotes.length > 0 ? (
+                      invoice.invoiceNotes.map((note) => (
+                        <div key={note.id} className="border rounded-lg p-4 bg-white">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-gray-900">{note.authorName}</span>
+                              <Badge variant="outline" className="text-xs">
+                                {note.type}
+                              </Badge>
+                            </div>
+                            <span className="text-xs text-gray-500">{note.createdAt ? new Date(note.createdAt).toLocaleDateString('en-US', {
+                              year: 'numeric',
+                              month: 'long', 
+                              day: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              hour12: true
+                            }) : ''}</span>
+                          </div>
+                          <p className="text-sm text-gray-700">{note.content}</p>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                        <p>No notes yet. Add the first note above.</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>

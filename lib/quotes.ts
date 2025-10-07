@@ -6,6 +6,7 @@ import { getOrganizationUserIds } from './organization'
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
   attachments?: QuoteAttachment[]
+  quoteNotes?: QuoteNote[]
   customer?: {
     id: number
     first_name: string
@@ -26,6 +27,28 @@ export interface Quote extends PrismaQuote {
 }
 
 export interface QuoteVehicle extends PrismaQuoteVehicle {}
+
+export interface QuoteNote {
+  id: string
+  quoteId: number
+  content: string
+  type: string
+  authorId?: number
+  authorName: string
+  activityType?: string
+  oldValue?: string
+  newValue?: string
+  isInternal: boolean
+  priority?: string
+  createdAt: Date
+  updatedAt: Date
+  author?: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+  }
+}
 
 
 export interface CreateQuoteData {
@@ -266,6 +289,9 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
       where: { id },
       include: {
         vehicles: true,
+        quoteNotes: {
+          orderBy: { createdAt: 'desc' }
+        },
         // attachments relation does not exist on Quote model
         user: true
       }
@@ -311,6 +337,9 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
       where: { quoteId },
       include: {
         vehicles: true,
+        quoteNotes: {
+          orderBy: { createdAt: 'desc' }
+        },
         // attachments relation does not exist on Quote model
         user: true
       }

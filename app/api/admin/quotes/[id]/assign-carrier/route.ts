@@ -60,6 +60,30 @@ export async function POST(
       adminId: parseInt(user.id)
     })
 
+    // Write system note for assignment
+    try {
+      // Enrich with carrier details for readability
+      const cq = await prisma.carrierQuote.findUnique({
+        where: { id: carrierQuoteId },
+        include: { carrier: true }
+      })
+      const carrierName = cq?.carrier?.name || 'Unknown Carrier'
+      const content = `Carrier assigned (${priority}): ${carrierName} [${carrierQuoteId}]`
+      await prisma.quoteNote.create({
+        data: {
+          quoteId: quoteId,
+          content,
+          type: 'MANUAL',
+          activityType: 'carrier_assignment',
+          isInternal: true,
+          authorId: parseInt(user.id),
+          authorName: 'System'
+        }
+      })
+    } catch (e) {
+      console.warn('Failed to write assignment note:', e)
+    }
+
     return NextResponse.json({
       success: true,
       data: result.assignment,
@@ -118,6 +142,29 @@ export async function DELETE(
 
     // Use business logic service for unassignment
     const result = await CarrierAssignmentService.unassignCarrier(quoteId, carrierQuoteId, parseInt(user.id))
+
+    // Write system note for unassignment
+    try {
+      const cq = await prisma.carrierQuote.findUnique({
+        where: { id: carrierQuoteId },
+        include: { carrier: true }
+      })
+      const carrierName = cq?.carrier?.name || 'Unknown Carrier'
+      const content = `Carrier unassigned: ${carrierName} [${carrierQuoteId}]`
+      await prisma.quoteNote.create({
+        data: {
+          quoteId: quoteId,
+          content,
+          type: 'MANUAL',
+          activityType: 'carrier_unassignment',
+          isInternal: true,
+          authorId: parseInt(user.id),
+          authorName: 'System'
+        }
+      })
+    } catch (e) {
+      console.warn('Failed to write unassignment note:', e)
+    }
 
     return NextResponse.json({
       success: true,

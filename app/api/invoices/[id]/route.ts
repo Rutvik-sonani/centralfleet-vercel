@@ -138,9 +138,73 @@ export async function PATCH(
       }
     }
     
+    // Helper to write a system note for this invoice
+    const writeInvoiceSystemNote = async (invoiceIdNum: number, content: string, activityType?: string) => {
+      try {
+        const { prisma } = await import('@/lib/prisma')
+        await prisma.invoiceNote.create({
+          data: {
+            invoiceId: invoiceIdNum,
+            content,
+            type: 'MANUAL',
+            activityType: activityType || undefined,
+            isInternal: true,
+            authorName: 'System'
+          }
+        })
+      } catch (e) {
+        console.warn('Failed to write system note for invoice:', e)
+      }
+    }
+
     // Handle section-specific updates
     if (data.action) {
       switch (data.action) {
+        case 'add_note':
+          if (!data.content || !data.content.trim()) {
+            return NextResponse.json(
+              { error: 'Note content is required' },
+              { status: 400 }
+            )
+          }
+
+          // Create note directly with Prisma
+          const { prisma } = await import('@/lib/prisma')
+          const note = await prisma.invoiceNote.create({
+            data: {
+              invoiceId: numericId,
+              content: data.content.trim(),
+              type: 'MANUAL',
+              authorId: data.author_id,
+              authorName: data.author_name || 'Admin',
+              isInternal: true
+            }
+          })
+
+          // Transform note for frontend
+          const transformedNote = {
+            id: note.id,
+            content: note.content,
+            type: note.type,
+            authorName: note.authorName,
+            timestamp: note.createdAt.toLocaleDateString('en-US', {
+              year: 'numeric',
+              month: 'long', 
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+              hour12: true
+            }),
+            author: note.authorName,
+            createdAt: note.createdAt.toISOString()
+          }
+          
+          return NextResponse.json({
+            success: true,
+            note: transformedNote,
+            message: 'Note added successfully'
+          })
+
         case 'update_customer':
           const updatedCustomerInvoice = await updateCustomerInfo(numericId, data.customer_data)
           if (!updatedCustomerInvoice) {
@@ -149,9 +213,12 @@ export async function PATCH(
               { status: 500 }
             )
           }
+          await writeInvoiceSystemNote(numericId, 'Customer information updated', 'customer_update')
+          // Return refreshed invoice with invoiceNotes
+          const refreshedCustomer = await getInvoiceById(numericId)
           return NextResponse.json({
             success: true,
-            invoice: updatedCustomerInvoice
+            invoice: refreshedCustomer || updatedCustomerInvoice
           })
         
         case 'update_details':
@@ -162,9 +229,11 @@ export async function PATCH(
               { status: 500 }
             )
           }
+          await writeInvoiceSystemNote(numericId, 'Invoice details updated', 'details_update')
+          const refreshedDetails = await getInvoiceById(numericId)
           return NextResponse.json({
             success: true,
-            invoice: updatedDetailsInvoice
+            invoice: refreshedDetails || updatedDetailsInvoice
           })
         
         case 'update_line_items':
@@ -175,9 +244,11 @@ export async function PATCH(
               { status: 500 }
             )
           }
+          await writeInvoiceSystemNote(numericId, 'Line items updated', 'line_items_update')
+          const refreshedLineItems = await getInvoiceById(numericId)
           return NextResponse.json({
             success: true,
-            invoice: updatedLineItemsInvoice
+            invoice: refreshedLineItems || updatedLineItemsInvoice
           })
         
         case 'update_terms':
@@ -188,9 +259,11 @@ export async function PATCH(
               { status: 500 }
             )
           }
+          await writeInvoiceSystemNote(numericId, 'Terms updated', 'terms_update')
+          const refreshedTerms = await getInvoiceById(numericId)
           return NextResponse.json({
             success: true,
-            invoice: updatedTermsInvoice
+            invoice: refreshedTerms || updatedTermsInvoice
           })
         
         default:
@@ -212,6 +285,9 @@ export async function PATCH(
       }
     }
     
+    // Capture original status for comparison
+    const { prisma } = await import('@/lib/prisma')
+    const original = await prisma.invoice.findUnique({ where: { id: numericId }, select: { status: true } })
     const updatedInvoice = await updateInvoiceStatus(numericId, data.status, data.payment_data)
     
     if (!updatedInvoice) {
@@ -221,9 +297,22 @@ export async function PATCH(
       )
     }
     
+    // Write system note if status changed
+    try {
+      const oldStatus = (original?.status as unknown as string | undefined)?.toString().toLowerCase()
+      const newStatus = (updatedInvoice?.status as unknown as string | undefined)?.toString().toLowerCase()
+      if (oldStatus && newStatus && oldStatus !== newStatus) {
+        await writeInvoiceSystemNote(numericId, `Status changed: ${oldStatus} -> ${newStatus}`, 'status_change')
+      }
+    } catch (e) {
+      console.warn('Failed to write status change note for invoice:', e)
+    }
+
+    // Return refreshed invoice with invoiceNotes included
+    const refreshed = await getInvoiceById(numericId)
     return NextResponse.json({
       success: true,
-      invoice: updatedInvoice
+      invoice: refreshed || updatedInvoice
     })
   } catch (error) {
     console.error('Update invoice error:', error)
