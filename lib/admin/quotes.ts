@@ -341,7 +341,7 @@ export async function updateQuotePricing(
       include: {
         user: true,
         vehicles: true,
-        attachments: true
+        // attachments: true
       }
     })
     
@@ -833,7 +833,7 @@ export async function getQuotesByDateRange(
       include: {
         user: true,
         vehicles: true,
-        attachments: true
+        // attachments: true
       },
       orderBy: {
         createdAt: 'desc'

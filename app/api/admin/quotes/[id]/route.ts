@@ -301,7 +301,7 @@ export async function PATCH(
           include: {
             user: true,
             vehicles: true,
-            attachments: true
+            // attachments: true
           }
         })
         
