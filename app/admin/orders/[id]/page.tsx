@@ -2335,8 +2335,18 @@ export default function AdminOrderDetailsPage() {
                   </Card>
                 )}
 
-                {/* Internal Notes */}
-                <Card>
+
+                <OrderDocuments
+                  orderId={orderId}
+                  showUploadButton={true}
+                  onUpload={() => {
+                    // Refresh order data if needed
+                      loadOrder()
+                    }}
+                />
+
+                                {/* Internal Notes */}
+                                <Card>
                   <CardHeader>
                     <CardTitle className="text-lg">Internal Notes</CardTitle>
                   </CardHeader>
@@ -2391,15 +2401,6 @@ export default function AdminOrderDetailsPage() {
                     </div>
                   </CardContent>
                 </Card>
-
-                <OrderDocuments
-                  orderId={orderId}
-                  showUploadButton={true}
-                  onUpload={() => {
-                    // Refresh order data if needed
-                      loadOrder()
-                    }}
-                />
               </div>
 
               {/* Right Column - Sidebar */}
