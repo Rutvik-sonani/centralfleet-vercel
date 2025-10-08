@@ -198,7 +198,7 @@ export async function GET(request: NextRequest) {
 
       return {
         id: quote.id,
-        rate_id: `RT-${quote.carrierQuoteId}`,
+        rate_id: quote.carrierQuoteId,
         carrier: {
           id: quote.carrier.id,
           name: quote.carrier.name,
@@ -490,7 +490,7 @@ export async function POST(request: NextRequest) {
       success: true,
       data: {
         id: newRate.id,
-        rate_id: `RT-${newRate.carrierQuoteId}`,
+        rate_id: newRate.carrierQuoteId,
         carrier_name: newRate.carrier.name,
         quote_id: newRate.quote.quoteId,
         amount: Number(newRate.carrierAmount),
