@@ -2773,11 +2773,9 @@ Central Fleet Team`,
             `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
             apiQuote.customer?.company ||
             'Unknown Customer',
-          contact: {
-            name: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
-            email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || 'no-email@example.com',
-            phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || 'No phone provided'
-          }
+          contact: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
+          phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || apiQuote.user?.phone || '',
+          email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || ''
         },
         assignedVA: apiQuote.assigned_va || 'Unassigned',
         route: {
@@ -4796,15 +4794,23 @@ Central Fleet Team`,
                     <div className="space-y-2">
                       <div className="flex items-center text-sm text-gray-600">
                         <Phone className="h-4 w-4 mr-2" />
-                        <a href={`tel:${quote?.customer?.phone || quote?.user?.phone || ''}`} className="hover:text-blue-600">
-                          {quote?.customer?.phone || quote?.user?.phone || '-'}
-                        </a>
+                        {quote?.customer?.phone ? (
+                          <a href={`tel:${quote.customer.phone}`} className="hover:text-blue-600">
+                            {quote.customer.phone}
+                          </a>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
                       </div>
                       <div className="flex items-center text-sm text-gray-600">
                         <Mail className="h-4 w-4 mr-2" />
-                        <a href={`mailto:${quote?.customer?.email || quote?.user?.email || ''}`} className="hover:text-blue-600">
-                          {quote?.customer?.email || quote?.user?.email || '-'}
-                        </a>
+                        {quote?.customer?.email ? (
+                          <a href={`mailto:${quote.customer.email}`} className="hover:text-blue-600">
+                            {quote.customer.email}
+                          </a>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
                       </div>
                     </div>
                     <div className="pt-4 border-t border-gray-200">
