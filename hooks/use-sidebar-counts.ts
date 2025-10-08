@@ -8,6 +8,7 @@ interface SidebarCounts {
   carriers: number
   customers: number
   invoices: number
+  rates: number
 }
 
 // Global cache to prevent unnecessary API calls
@@ -21,6 +22,7 @@ export function useSidebarCounts() {
     carriers: 0,
     customers: 0,
     invoices: 0,
+    rates: 0,
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -79,14 +79,14 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
       count: loading ? 0 : counts.carriers,
       showCount: true,
     },
-    // {
-    //   name: "Rates",
-    //   href: "/admin/rates",
-    //   icon: DollarSign,
-    //   id: "rates",
-    //   count: 6,
-    //   showCount: true,
-    // },
+    {
+      name: "Rates",
+      href: "/admin/rates",
+      icon: DollarSign,
+      id: "rates",
+      count: loading ? 0 : counts.rates,
+      showCount: true,
+    },
     {
       name: "Customers",
       href: "/admin/customers",

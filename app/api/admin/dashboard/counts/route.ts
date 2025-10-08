@@ -5,6 +5,7 @@ import { getQuoteStats } from '@/lib/admin/quotes'
 import { getCarrierStats } from '@/lib/admin/carriers'
 import { getCustomerStats } from '@/lib/admin/customers'
 import { getInvoiceStats } from '@/lib/admin/invoices'
+import { getRateStats } from '@/lib/admin/rates'
 
 export async function GET(request: NextRequest) {
   // Require admin authentication
@@ -13,12 +14,13 @@ export async function GET(request: NextRequest) {
   
   try {
     // Fetch all stats in parallel for better performance
-    const [ordersStats, quotesStats, carriersStats, customersStats, invoicesStats] = await Promise.allSettled([
+    const [ordersStats, quotesStats, carriersStats, customersStats, invoicesStats, ratesStats] = await Promise.allSettled([
       getOrderStats({}),
       getQuoteStats(),
       getCarrierStats(),
       getCustomerStats(),
       getInvoiceStats(),
+      getRateStats(),
     ])
 
     // Extract counts with fallbacks
@@ -28,6 +30,7 @@ export async function GET(request: NextRequest) {
       carriers: carriersStats.status === 'fulfilled' ? carriersStats.value?.total_carriers || 0 : 0,
       customers: customersStats.status === 'fulfilled' ? customersStats.value?.total_customers || 0 : 0,
       invoices: invoicesStats.status === 'fulfilled' ? invoicesStats.value?.total_invoices || 0 : 0,
+      rates: ratesStats.status === 'fulfilled' ? ratesStats.value?.total_rates || 0 : 0,
     }
 
     return NextResponse.json({
@@ -46,6 +49,7 @@ export async function GET(request: NextRequest) {
           carriers: 0,
           customers: 0,
           invoices: 0,
+          rates: 0,
         }
       },
       { status: 500 }

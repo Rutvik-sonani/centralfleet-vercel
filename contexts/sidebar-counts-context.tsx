@@ -8,6 +8,7 @@ interface SidebarCounts {
   carriers: number
   customers: number
   invoices: number
+  rates: number
 }
 
 interface SidebarCountsContextType {
@@ -27,6 +28,7 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
     carriers: 0,
     customers: 0,
     invoices: 0,
+    rates: 0,
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
