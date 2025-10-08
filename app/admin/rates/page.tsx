@@ -53,7 +53,9 @@ const getStatusColorClass = (status: string) => {
     case "used":
       return "bg-purple-100 text-purple-800 border-purple-200"
     case "expired":
-      return "bg-red-100 text-red-800 border-red-200"
+      return "bg-gray-100 text-gray-800 border-gray-200"
+    case "new request":
+      return "bg-orange-100 text-orange-800 border-orange-200"
     default:
       return "bg-gray-100 text-gray-800 border-gray-200"
   }
@@ -74,9 +76,9 @@ const getValidUntilDisplay = (validUntil: string | null, daysLeft: number | null
   } else if (daysLeft === 0) {
     return { text: "Today", isUrgent: true }
   } else if (daysLeft === 1) {
-    return { text: "1 day", isUrgent: true }
+    return { text: "1 day left", isUrgent: true }
   } else {
-    return { text: `${daysLeft} days`, isUrgent: daysLeft <= 3 }
+    return { text: `${daysLeft} days left`, isUrgent: daysLeft <= 3 }
   }
 }
 
@@ -560,9 +562,6 @@ function AdminRatesContent() {
                         Vehicle
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Equipment
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Price
                       </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -574,8 +573,8 @@ function AdminRatesContent() {
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Status
                       </th>
-                      <th className="relative py-3 px-6">
-                        <span className="sr-only">Actions</span>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        View
                       </th>
                     </tr>
                   </thead>
@@ -585,28 +584,28 @@ function AdminRatesContent() {
                       return (
                         <tr
                           key={rate.id}
-                          className={`hover:bg-gray-50 h-16 ${selectedRates.includes(rate.id) ? "bg-blue-50" : ""}`}
+                          className="hover:bg-gray-50 h-16"
                         >
                           <td className="py-3 px-6">
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight">
                                 {rate.rate_id}
                               </p>
                               <div className="flex items-center text-xs text-gray-400 leading-tight">
                                 <Calendar className="h-3 w-3 mr-1" />
-                                {new Date(rate.created_at).toLocaleDateString()}
+                                {new Date(rate.received_at).toLocaleDateString()}
                               </div>
                             </div>
                           </td>
                           <td className="py-3 px-6">
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
                                 {rate.carrier.name}
                               </p>
                             </div>
                           </td>
                           <td className="py-3 px-6">
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               <div className="flex items-center text-sm text-gray-600 leading-tight">
                                 <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                                 <span className="truncate max-w-[140px]">
@@ -616,17 +615,10 @@ function AdminRatesContent() {
                             </div>
                           </td>
                           <td className="py-3 px-6">
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
                                 {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}` : 'Multiple Vehicles'}
                               </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="text-sm text-gray-900 leading-tight">
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                                {rate.equipment}
-                              </span>
                             </div>
                           </td>
                           <td className="py-3 px-6">
@@ -637,17 +629,35 @@ function AdminRatesContent() {
                             </div>
                           </td>
                           <td className="py-3 px-6">
-                            <div className="text-sm text-gray-900 leading-tight">
-                              <span className={`text-sm font-medium ${
-                                validUntilInfo.isUrgent ? 'text-orange-600' : 'text-gray-700'
+                            <div className="space-y-1">
+                              {rate.valid_until && (
+                                <p className="text-sm font-medium text-gray-700">
+                                  {new Date(rate.valid_until).toLocaleDateString()}
+                                </p>
+                              )}
+                              <p className={`text-xs ${
+                                validUntilInfo.isUrgent ? 'text-orange-600' : validUntilInfo.text === 'Expired' ? 'text-red-600' : 'text-gray-500'
                               }`}>
                                 {validUntilInfo.text}
-                              </span>
+                              </p>
                             </div>
                           </td>
                           <td className="py-3 px-6">
-                            <div className="text-sm text-gray-600 leading-tight">
-                              {rate.source}
+                            <div className="space-y-1">
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                rate.source === 'Customer RFQ' ? 'bg-blue-100 text-blue-800' :
+                                rate.source === 'Market Research' ? 'bg-gray-100 text-gray-800' :
+                                rate.source === 'Carrier Quote' ? 'bg-purple-100 text-purple-800' :
+                                rate.source === 'Spot Rate' ? 'bg-gray-100 text-gray-800' :
+                                'bg-gray-100 text-gray-800'
+                              }`}>
+                                {rate.source}
+                              </span>
+                              {rate.source === 'Customer RFQ' && (
+                                <div className="text-xs text-blue-600 hover:text-blue-800 cursor-pointer">
+                                  View Quote
+                                </div>
+                              )}
                             </div>
                           </td>
                           <td className="py-3 px-6">
