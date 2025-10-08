@@ -2199,6 +2199,14 @@ export default function AdminOrderDetailsPage() {
                         {/* <Badge variant="outline" className="text-xs">
                           {order.route.distance}
                         </Badge> */}
+                         <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEditing("route")}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
+                        >
+                          <Edit className="h-4 w-4 text-gray-400" />
+                        </Button>
                         <Button
                           variant="outline"
                           size="sm"
@@ -2208,14 +2216,7 @@ export default function AdminOrderDetailsPage() {
                           <Map className="h-4 w-4 mr-2" />
                           {showMap ? "Hide Map" : "Show Map"}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => startEditing("route")}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity edit-button"
-                        >
-                          <Edit className="h-4 w-4 text-gray-400" />
-                        </Button>
+                       
                       </div>
                     </div>
                   </CardHeader>
