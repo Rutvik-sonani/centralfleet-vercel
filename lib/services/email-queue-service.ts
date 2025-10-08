@@ -206,6 +206,25 @@ export class EmailQueueService {
               }
             })
             break
+          case 'customer_date_update':
+            emailResult = await emailTemplateService.sendEmail({
+              templateId: 'customer_date_update',
+              to: emailLog.recipientEmail,
+              variables: {
+                CUSTOMER_NAME: templateData.customerName || 'Customer',
+                ORDER_ID: templateData.orderId || 'N/A',
+                VEHICLE_DETAILS: templateData.vehicleDetails || 'Vehicle',
+                PICKUP_LOCATION: templateData.pickupLocation || 'Pickup Location',
+                DELIVERY_LOCATION: templateData.deliveryLocation || 'Delivery Location',
+                UPDATED_DATES: templateData.updatedDates || 'Date changes',
+                CURRENT_PICKUP_DATE: templateData.currentPickupDate || 'TBD',
+                CURRENT_DELIVERY_DATE: templateData.currentDeliveryDate || 'TBD',
+                CURRENT_ACTUAL_PICKUP_DATE: templateData.currentActualPickupDate || 'TBD',
+                CURRENT_ACTUAL_DELIVERY_DATE: templateData.currentActualDeliveryDate || 'TBD',
+                CUSTOMER_ORDER_LINK: templateData.customerOrderLink || `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${templateData.orderId || ''}`
+              }
+            })
+            break
         case 'carrier_follow_up':
           emailResult = await emailTemplateService.sendCarrierFollowUpEmail(templateData)
           break

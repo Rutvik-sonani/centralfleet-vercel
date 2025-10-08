@@ -1013,7 +1013,74 @@ Questions? Contact our support team at (514) 556-3597
 
 Best regards,
 Central Fleet Team`
-  }
+  },
+
+  // 12. Customer Date Update Notification
+  {
+    id: 'customer_date_update',
+    name: 'Customer Date Update Notification',
+    subject: 'Schedule Update – Order #[ORDER_ID]',
+    category: 'customer',
+    trigger: 'Order pickup or delivery dates are updated.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CUSTOMER_NAME],</h2>
+        
+        <div style="background: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #F59E0B;">
+          <p style="margin: 0;"><strong>Important: Your order schedule has been updated for Order #[ORDER_ID].</strong></p>
+        </div>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Schedule Changes</h3>
+          <pre style="white-space: pre-line; font-family: Arial, sans-serif;">[UPDATED_DATES]</pre>
+        </div>
+        
+        <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Your Order Details</h3>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup Location:</strong> [PICKUP_LOCATION]</p>
+          <p><strong>Delivery Location:</strong> [DELIVERY_LOCATION]</p>
+          <p><strong>Current Pickup Date:</strong> [CURRENT_PICKUP_DATE]</p>
+          <p><strong>Current Delivery Date:</strong> [CURRENT_DELIVERY_DATE]</p>
+          <p><strong>Actual Pickup Date:</strong> [CURRENT_ACTUAL_PICKUP_DATE]</p>
+          <p><strong>Actual Delivery Date:</strong> [CURRENT_ACTUAL_DELIVERY_DATE]</p>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="[CUSTOMER_ORDER_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Your Order</a>
+        </div>
+        
+        <p>If you have any questions about these schedule changes, please don't hesitate to contact us.</p>
+        
+        <p>Thank you for choosing Central Fleet,<br>
+        <strong>Central Fleet Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CUSTOMER_NAME],
+
+Important: Your order schedule has been updated for Order #[ORDER_ID].
+
+Schedule Changes:
+[UPDATED_DATES]
+
+Your Order Details:
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup Location: [PICKUP_LOCATION]
+Delivery Location: [DELIVERY_LOCATION]
+Current Pickup Date: [CURRENT_PICKUP_DATE]
+Current Delivery Date: [CURRENT_DELIVERY_DATE]
+Actual Pickup Date: [CURRENT_ACTUAL_PICKUP_DATE]
+Actual Delivery Date: [CURRENT_ACTUAL_DELIVERY_DATE]
+
+View your order: [CUSTOMER_ORDER_LINK]
+
+If you have any questions about these schedule changes, please don't hesitate to contact us.
+
+Thank you for choosing Central Fleet,
+Central Fleet Team`,
+    attachments: []
+  },
+
 ];
 
 // ============================================================================

@@ -618,6 +618,148 @@ prisma.$use(async (params, next) => {
   return result
 })
 
+// Order date change middleware - send carrier notifications for pickup/delivery date updates
+prisma.$use(async (params, next) => {
+  // Skip middleware entirely if bypass is enabled (for bulk operations)
+  if (middlewareBypass) {
+    return next(params)
+  }
+
+  // Store old date values before update - ONLY if date fields are being updated
+  let oldPickupDate: Date | null = null
+  let oldDeliveryDate: Date | null = null
+  let oldActualPickupDate: Date | null = null
+  let oldActualDeliveryDate: Date | null = null
+
+  if (params.model === 'Order' && params.action === 'update' && params.args?.where?.id) {
+    const orderId = params.args.where.id
+    
+    // Check if any date fields are being updated
+    const dateFields = ['estimatedPickupDate', 'estimatedDeliveryDate', 'actualPickupDate', 'actualDeliveryDate']
+    const isDateUpdate = dateFields.some(field => params.args?.data?.[field] !== undefined)
+    
+    if (isDateUpdate) {
+      // Get current date values to compare
+      const currentOrder = await prisma.order.findUnique({
+        where: { id: orderId },
+        select: { 
+          estimatedPickupDate: true,
+          estimatedDeliveryDate: true,
+          actualPickupDate: true,
+          actualDeliveryDate: true,
+          emailCarrierOnStatusChange: true
+        },
+      })
+      
+      if (currentOrder) {
+        oldPickupDate = currentOrder.estimatedPickupDate
+        oldDeliveryDate = currentOrder.estimatedDeliveryDate
+        oldActualPickupDate = currentOrder.actualPickupDate
+        oldActualDeliveryDate = currentOrder.actualDeliveryDate
+      }
+    }
+  }
+  
+  const result = await next(params)
+  
+  // Check for date changes after update - ONLY if dates were updated (and not bypassed)
+  if (!middlewareBypass && params.model === 'Order' && params.action === 'update' && result?.id) {
+    const orderId = result.id
+    const newPickupDate = result.estimatedPickupDate
+    const newDeliveryDate = result.estimatedDeliveryDate
+    const newActualPickupDate = result.actualPickupDate
+    const newActualDeliveryDate = result.actualDeliveryDate
+    
+    // Check if any dates actually changed
+    const pickupDateChanged = oldPickupDate?.getTime() !== newPickupDate?.getTime()
+    const deliveryDateChanged = oldDeliveryDate?.getTime() !== newDeliveryDate?.getTime()
+    const actualPickupDateChanged = oldActualPickupDate?.getTime() !== newActualPickupDate?.getTime()
+    const actualDeliveryDateChanged = oldActualDeliveryDate?.getTime() !== newActualDeliveryDate?.getTime()
+    
+    if (pickupDateChanged || deliveryDateChanged || actualPickupDateChanged || actualDeliveryDateChanged) {
+      setImmediate(async () => {
+        try {
+          // Get complete order data with relations
+          const orderData = await prisma.order.findUnique({
+            where: { id: orderId },
+            include: {
+              user: true,
+              quote: {
+                include: {
+                  vehicles: true,
+                },
+              },
+            },
+          })
+          
+          // Guard against null results
+          if (!orderData) {
+            return
+          }
+
+          // Send customer notification if enabled and customer exists
+          if (orderData.user?.email) {
+            setImmediate(async () => {
+              try {
+                // Determine which dates changed and create appropriate message
+                const changedDates = []
+                if (pickupDateChanged) {
+                  changedDates.push(`Pickup Date: ${oldPickupDate?.toLocaleDateString() || 'TBD'} → ${newPickupDate?.toLocaleDateString() || 'TBD'}`)
+                }
+                if (deliveryDateChanged) {
+                  changedDates.push(`Delivery Date: ${oldDeliveryDate?.toLocaleDateString() || 'TBD'} → ${newDeliveryDate?.toLocaleDateString() || 'TBD'}`)
+                }
+                if (actualPickupDateChanged) {
+                  changedDates.push(`Actual Pickup: ${oldActualPickupDate?.toLocaleDateString() || 'TBD'} → ${newActualPickupDate?.toLocaleDateString() || 'TBD'}`)
+                }
+                if (actualDeliveryDateChanged) {
+                  changedDates.push(`Actual Delivery: ${oldActualDeliveryDate?.toLocaleDateString() || 'TBD'} → ${newActualDeliveryDate?.toLocaleDateString() || 'TBD'}`)
+                }
+                
+                const customerEmailResult = await emailQueueService.queueEmail({
+                  recipientEmail: orderData.user.email,
+                  templateType: 'customer_date_update',
+                  relatedEntityType: 'order',
+                  relatedEntityId: orderData.orderId || orderId.toString(),
+                  templateData: {
+                    customerEmail: orderData.user.email,
+                    customerName: orderData.user.firstName || 'Customer',
+                    orderId: orderData.orderId || orderId.toString(),
+                    vehicleDetails: orderData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                    pickupLocation: `${orderData.quote.pickupAddress}, ${orderData.quote.pickupCity}, ${orderData.quote.pickupState}`,
+                    deliveryLocation: `${orderData.quote.deliveryAddress}, ${orderData.quote.deliveryCity}, ${orderData.quote.deliveryState}`,
+                    updatedDates: changedDates.join('\n'),
+                    currentPickupDate: newPickupDate?.toLocaleDateString() || 'TBD',
+                    currentDeliveryDate: newDeliveryDate?.toLocaleDateString() || 'TBD',
+                    currentActualPickupDate: newActualPickupDate?.toLocaleDateString() || 'TBD',
+                    currentActualDeliveryDate: newActualDeliveryDate?.toLocaleDateString() || 'TBD',
+                    customerOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/orders/${orderData.orderId}`,
+                  }
+                })
+                
+                if (customerEmailResult.success && !customerEmailResult.skipped) {
+                  console.log(`[PRISMA MIDDLEWARE] Customer date update email sent successfully: ${customerEmailResult.messageId}`)
+                } else if (customerEmailResult.skipped) {
+                  console.log(`[PRISMA MIDDLEWARE] Customer date update email skipped: ${customerEmailResult.reason}`)
+                } else {
+                  console.error(`[PRISMA MIDDLEWARE] Failed to send customer date update email: ${customerEmailResult.error}`)
+                }
+              } catch (error) {
+                console.error('[PRISMA MIDDLEWARE] Error sending customer date update email:', error)
+              }
+            })
+          }
+        } catch (error) {
+          console.error('[PRISMA MIDDLEWARE] Error processing date change notification:', error)
+        }
+      })
+    }
+  }
+  
+  return result
+})
+
+
 // Invoice payment confirmation middleware
 prisma.$use(async (params, next) => {
   if (params.model === 'Invoice' && params.action === 'update') {
