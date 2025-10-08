@@ -855,29 +855,8 @@ export async function addCustomerContact(customerId: number, contactData: any): 
       }
     })
 
-    // Store billing address if provided
-    if (contactData.billingAddress && contactData.billingAddress.address) {
-      try {
-        const sanitizedBillingAddress = {
-          address: contactData.billingAddress.address.trim(),
-          city: contactData.billingAddress.city?.trim() || '',
-          province: contactData.billingAddress.province?.trim().toUpperCase() || '',
-          postalCode: contactData.billingAddress.postalCode?.trim().toUpperCase() || '',
-          country: contactData.billingAddress.country?.trim() || '',
-          placeDetails: contactData.billingAddress.placeDetails || null
-        }
-
-        await prisma.user.update({
-          where: { id: newUser.id },
-          data: {
-            billingAddress: sanitizedBillingAddress
-          }
-        })
-      } catch (billingError) {
-        console.error('Error storing billing address for contact:', billingError)
-        // Don't fail the entire contact creation if billing address fails
-      }
-    }
+    // Note: Billing addresses are no longer stored for individual contacts
+    // The company's primary address is used for billing purposes
 
     // Return in expected CustomerContact format
     return {

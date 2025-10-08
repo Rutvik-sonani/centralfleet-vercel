@@ -244,47 +244,20 @@ export async function POST(request: NextRequest) {
           })
 
           if (contactUser) {
-            // Store contact's billing address if provided
-            if (contact.billingAddress && contact.billingAddress.address) {
-              const sanitizedBillingAddress = {
-                fullName: contact.name,
-                address: contact.billingAddress.address.trim(),
-                city: contact.billingAddress.city?.trim() || '',
-                province: contact.billingAddress.province?.trim() || '',
-                postalCode: contact.billingAddress.postalCode?.trim() || '',
-                country: contact.billingAddress.country?.trim() || 'US',
-                placeDetails: contact.billingAddress.placeDetails || null
+            // Update user with contact info (no billing address for contacts)
+            await prisma.user.update({
+              where: { id: parseInt(contactUser.id) },
+              data: {
+                // Link to main customer
+                parentUserId: parseInt(newUser.id),
+                // Store contact info in additional data
+                notificationPreferences: {
+                  isContactUser: true,
+                  isPrimaryContact: contact.isPrimary || false,
+                  contactTitle: contact.title || 'Contact'
+                }
               }
-
-              await prisma.user.update({
-                where: { id: parseInt(contactUser.id) },
-                data: {
-                  billingAddress: sanitizedBillingAddress,
-                  // Link to main customer
-                  parentUserId: parseInt(newUser.id),
-                  // Store contact info in additional data
-                  notificationPreferences: {
-                    isContactUser: true,
-                    isPrimaryContact: contact.isPrimary || false,
-                    contactTitle: contact.title || 'Contact'
-                  }
-                }
-              })
-            } else {
-              // Update user with contact info even without billing address
-              await prisma.user.update({
-                where: { id: parseInt(contactUser.id) },
-                data: {
-                  parentUserId: parseInt(newUser.id),
-                  // Store contact info in additional data
-                  notificationPreferences: {
-                    isContactUser: true,
-                    isPrimaryContact: contact.isPrimary || false,
-                    contactTitle: contact.title || 'Contact'
-                  }
-                }
-              })
-            }
+            })
 
             return {
               id: contactUser.id,
