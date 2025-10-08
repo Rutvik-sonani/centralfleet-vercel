@@ -245,6 +245,21 @@ export async function PATCH(
           message = 'Quote rejected successfully'
         }
         
+        // Store notifyEmail value BEFORE status change for quote acceptance
+        if (status === 'quote_accepted' && acceptanceData) {
+          try {
+            await prisma.quote.update({
+              where: { id: numericId },
+              data: { 
+                emailNotificationSent: acceptanceData.notifyEmail 
+              }
+            })
+            console.log(`[API /admin/quotes/[id]] Stored notifyEmail value for quote ${numericId}: ${acceptanceData.notifyEmail}`)
+          } catch (emailError) {
+            console.error('[API /admin/quotes/[id]] Error storing notifyEmail value:', emailError)
+          }
+        }
+        
         // Use the main quotes lib function which creates orders for accepted quotes
         const { updateQuoteStatus: mainUpdateQuoteStatus } = await import('@/lib/quotes')
         console.log('🔍 [API /admin/quotes/[id]] Calling updateQuoteStatus with:', { numericId, status: processedStatus, pricing })

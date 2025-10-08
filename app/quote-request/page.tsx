@@ -1193,13 +1193,22 @@ export default function QuoteRequestPage() {
         const data = await response.json()
         if (data.success && data.user && data.user.addresses) {
           // Transform addresses to match the expected format
-          const transformedAddresses = data.user.addresses.map((addr: any) => ({
-            id: addr.id.toString(),
-            name: addr.name || 'Unnamed Address',
-            address: addr.address || '',
-            contact: addr.contactPerson || '',
-            phone: addr.contactPhone || ''
-          }))
+          const transformedAddresses = data.user.addresses.map((addr: any) => {
+            let phoneNumber = addr.contactPhone || ''
+            
+            // Ensure we don't set "Phone not available" as the phone value
+            if (phoneNumber === 'Phone not available' || phoneNumber === 'No phone available') {
+              phoneNumber = ''
+            }
+            
+            return {
+              id: addr.id.toString(),
+              name: addr.name || 'Unnamed Address',
+              address: addr.address || '',
+              contact: addr.contactPerson || '',
+              phone: phoneNumber
+            }
+          })
           setSavedAddresses(transformedAddresses)
         }
       }
@@ -2601,7 +2610,7 @@ export default function QuoteRequestPage() {
                                         <p className="font-medium text-sm">{address.name}</p>
                                         <p className="text-sm text-gray-600">{address.address}</p>
                                         <p className="text-xs text-gray-500">
-                                          {address.contact} • {address.phone}
+                                          {address.contact} • {address.phone && address.phone !== 'Phone not available' ? address.phone : 'No phone'}
                                         </p>
                                       </div>
                                     ))}
@@ -3119,7 +3128,7 @@ export default function QuoteRequestPage() {
                     <p className="font-medium text-sm">{address.name}</p>
                     <p className="text-sm text-gray-600">{address.address}</p>
                     <p className="text-xs text-gray-500">
-                      {address.contact} • {address.phone}
+                      {address.contact} • {address.phone && address.phone !== 'Phone not available' ? address.phone : 'No phone'}
                     </p>
                   </div>
                 ))
@@ -3172,7 +3181,7 @@ export default function QuoteRequestPage() {
                     <p className="font-medium text-sm">{address.name}</p>
                     <p className="text-sm text-gray-600">{address.address}</p>
                     <p className="text-xs text-gray-500">
-                      {address.contact} • {address.phone}
+                      {address.contact} • {address.phone && address.phone !== 'Phone not available' ? address.phone : 'No phone'}
                     </p>
                   </div>
                 ))

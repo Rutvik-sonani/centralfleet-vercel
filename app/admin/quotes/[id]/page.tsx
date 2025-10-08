@@ -441,9 +441,7 @@ export default function AdminQuoteDetailsPage() {
   const [showDeclineQuoteModal, setShowDeclineQuoteModal] = useState(false)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [acceptQuoteData, setAcceptQuoteData] = useState({
-    notifyEmail: true,
-    notifySMS: false,
-    scheduleFollowUp: false
+    notifyEmail: true
   })
   const [declineQuoteData, setDeclineQuoteData] = useState({
     reason: '',
@@ -2256,8 +2254,6 @@ Central Fleet Team`,
           status: 'quote_accepted',
           acceptanceData: {
             notifyEmail: acceptQuoteData.notifyEmail,
-            notifySMS: acceptQuoteData.notifySMS,
-            scheduleFollowUp: acceptQuoteData.scheduleFollowUp,
             acceptedBy: 'admin',
             acceptedAt: new Date().toISOString()
           }
@@ -2291,9 +2287,7 @@ Central Fleet Team`,
       setShowAcceptQuoteModal(false)
       setShowBillingAddressModal(false)
       setAcceptQuoteData({
-        notifyEmail: true,
-        notifySMS: false,
-        scheduleFollowUp: false
+        notifyEmail: true
       })
 
       setRetryCount(prev => prev + 1);
@@ -2773,11 +2767,9 @@ Central Fleet Team`,
             `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
             apiQuote.customer?.company ||
             'Unknown Customer',
-          contact: {
-            name: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
-            email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || 'no-email@example.com',
-            phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || 'No phone provided'
-          }
+          contact: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
+          phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || apiQuote.user?.phone || '',
+          email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || ''
         },
         assignedVA: apiQuote.assigned_va || 'Unassigned',
         route: {
@@ -4796,15 +4788,23 @@ Central Fleet Team`,
                     <div className="space-y-2">
                       <div className="flex items-center text-sm text-gray-600">
                         <Phone className="h-4 w-4 mr-2" />
-                        <a href={`tel:${quote?.customer?.phone || quote?.user?.phone || ''}`} className="hover:text-blue-600">
-                          {quote?.customer?.phone || quote?.user?.phone || '-'}
-                        </a>
+                        {quote?.customer?.phone ? (
+                          <a href={`tel:${quote.customer.phone}`} className="hover:text-blue-600">
+                            {quote.customer.phone}
+                          </a>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
                       </div>
                       <div className="flex items-center text-sm text-gray-600">
                         <Mail className="h-4 w-4 mr-2" />
-                        <a href={`mailto:${quote?.customer?.email || quote?.user?.email || ''}`} className="hover:text-blue-600">
-                          {quote?.customer?.email || quote?.user?.email || '-'}
-                        </a>
+                        {quote?.customer?.email ? (
+                          <a href={`mailto:${quote.customer.email}`} className="hover:text-blue-600">
+                            {quote.customer.email}
+                          </a>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
                       </div>
                     </div>
                     <div className="pt-4 border-t border-gray-200">
@@ -7124,30 +7124,6 @@ Central Fleet Team`,
                   />
                   <Label htmlFor="notifyEmail" className="text-sm">
                     Send confirmation email to customer
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="notifySMS"
-                    checked={acceptQuoteData.notifySMS}
-                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, notifySMS: e.target.checked })}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <Label htmlFor="notifySMS" className="text-sm">
-                    Send SMS notification
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="scheduleFollowUp"
-                    checked={acceptQuoteData.scheduleFollowUp}
-                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, scheduleFollowUp: e.target.checked })}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <Label htmlFor="scheduleFollowUp" className="text-sm">
-                    Schedule follow-up call
                   </Label>
                 </div>
               </div>

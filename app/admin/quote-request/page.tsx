@@ -970,6 +970,11 @@ export default function QuoteRequestPage() {
                               data.customer.phone || 
                               ''
               
+              // Ensure we don't set "Phone not available" as the phone value
+              if (phoneNumber === 'Phone not available' || phoneNumber === 'No phone available') {
+                phoneNumber = ''
+              }
+              
               console.log('Final phone number for address:', phoneNumber || 'No phone available')
               return {
                 id: addr.id.toString(),

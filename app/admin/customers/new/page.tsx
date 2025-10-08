@@ -22,15 +22,6 @@ interface Contact {
   email: string
   phone: string
   isPrimary: boolean
-  billingAddress: {
-    address: string
-    city: string
-    province: string
-    postalCode: string
-    country: string
-    placeDetails: any
-  }
-  billingAddressValue: string
 }
 
 interface Address {
@@ -63,15 +54,6 @@ export default function NewCustomerPage() {
       email: "",
       phone: "",
       isPrimary: true,
-      billingAddress: {
-        address: "",
-        city: "",
-        province: "",
-        postalCode: "",
-        country: "US",
-        placeDetails: null
-      },
-      billingAddressValue: ""
     },
   ])
 
@@ -175,72 +157,6 @@ export default function NewCustomerPage() {
     return { street, city, province, postalCode, country }
   }
 
-  // Extract address components from Google Places data (for billing addresses)
-  const extractBillingAddressComponents = (placeDetails: any) => {
-    if (!placeDetails || !placeDetails.address_components) {
-      return {}
-    }
-
-    let city = ""
-    let province = ""
-    let postalCode = ""
-    let country = ""
-
-    placeDetails.address_components.forEach((component: any) => {
-      const types = component.types
-
-      // City extraction - try multiple types in order of preference
-      if (types.includes("locality")) {
-        city = component.long_name
-      } else if (types.includes("sublocality") && !city) {
-        city = component.long_name
-      } else if (types.includes("sublocality_level_1") && !city) {
-        city = component.long_name
-      } else if (types.includes("administrative_area_level_2") && !city) {
-        city = component.long_name
-      } else if (types.includes("neighborhood") && !city) {
-        city = component.long_name
-      } else if (types.includes("political") && !city) {
-        city = component.long_name
-      }
-
-      // Province/State extraction
-      if (types.includes("administrative_area_level_1")) {
-        province = component.short_name
-      }
-
-      // Postal code extraction
-      if (types.includes("postal_code")) {
-        postalCode = component.long_name
-      }
-
-      // Country extraction
-      if (types.includes("country")) {
-        country = component.long_name
-      }
-    })
-
-    // Fallback: try to extract city from formatted address if not found in components
-    if (!city && placeDetails.formatted_address) {
-      const addressParts = placeDetails.formatted_address.split(',')
-      if (addressParts.length >= 2) {
-        // Usually city is the second part (after street address)
-        city = addressParts[1].trim()
-      }
-    }
-
-    // Fallback: try to extract postal code from formatted address if not found in components
-    if (!postalCode && placeDetails.formatted_address) {
-      const postalMatch = placeDetails.formatted_address.match(/\b\d{5}(-\d{4})?\b/)
-      if (postalMatch) {
-        postalCode = postalMatch[0]
-      }
-    }
-
-    console.log("Extracted address components:", { city, province, postalCode, country })
-    console.log("Formatted address:", placeDetails.formatted_address)
-    return { city, province, postalCode, country }
-  }
 
 
   // Title/Position options
@@ -267,15 +183,6 @@ export default function NewCustomerPage() {
       email: "",
       phone: "",
       isPrimary: false,
-      billingAddress: {
-        address: "",
-        city: "",
-        province: "",
-        postalCode: "",
-        country: "US",
-        placeDetails: null
-      },
-      billingAddressValue: ""
     }
     setContacts([...contacts, newContact])
   }
@@ -292,45 +199,6 @@ export default function NewCustomerPage() {
     )
   }, [])
 
-  const handleContactBillingAddressChange = useCallback((contactId: string, field: string, value: string) => {
-    setContacts(prevContacts => 
-      prevContacts.map((contact) => 
-        contact.id === contactId 
-          ? { 
-              ...contact, 
-              billingAddress: { 
-                ...contact.billingAddress, 
-                [field]: value 
-              } 
-            } 
-          : contact
-      )
-    )
-  }, [])
-
-  const handleContactBillingAddressAutocomplete = useCallback((contactId: string, address: string, placeDetails?: any) => {
-    const addressComponents = placeDetails ? extractBillingAddressComponents(placeDetails) : {}
-    
-    setContacts(prevContacts => 
-      prevContacts.map((contact) => 
-        contact.id === contactId 
-          ? { 
-              ...contact, 
-              billingAddressValue: address,
-              billingAddress: {
-                ...contact.billingAddress,
-                address,
-                city: addressComponents.city || contact.billingAddress.city,
-                province: addressComponents.province || contact.billingAddress.province,
-                postalCode: addressComponents.postalCode || contact.billingAddress.postalCode,
-                country: addressComponents.country || contact.billingAddress.country,
-                placeDetails: placeDetails || contact.billingAddress.placeDetails
-              }
-            } 
-          : contact
-      )
-    )
-  }, [])
 
   const handleSetPrimaryContact = (contactId: string) => {
     setContacts(
@@ -415,15 +283,15 @@ export default function NewCustomerPage() {
         phone: primaryContact.phone,
         company: companyName,
         customer_type: customerType === 'individual' ? 'individual' : 'business',
-        // Use primary contact's billing address as main billing address
-        billingAddress: contacts.find(c => c.isPrimary)?.billingAddress?.address ? {
-          fullName: `${contacts.find(c => c.isPrimary)?.name}`,
-          address: contacts.find(c => c.isPrimary)?.billingAddress?.address.trim(),
-          city: contacts.find(c => c.isPrimary)?.billingAddress?.city.trim(),
-          province: contacts.find(c => c.isPrimary)?.billingAddress?.province.trim(),
-          postalCode: contacts.find(c => c.isPrimary)?.billingAddress?.postalCode.trim(),
-          country: contacts.find(c => c.isPrimary)?.billingAddress?.country,
-          placeDetails: contacts.find(c => c.isPrimary)?.billingAddress?.placeDetails
+        // Use primary address as billing address
+        billingAddress: primaryAddress.formattedAddress ? {
+          fullName: `${primaryContact.name}`,
+          address: primaryAddress.formattedAddress.trim(),
+          city: primaryAddress.city.trim(),
+          province: primaryAddress.province.trim(),
+          postalCode: primaryAddress.postalCode.trim(),
+          country: "US", // Default to US, can be extracted from placeDetails if needed
+          placeDetails: primaryAddress.placeDetails
         } : null,
         addresses: addresses.filter(addr => addr.formattedAddress).map(addr => ({
           label: addr.label,
@@ -441,15 +309,7 @@ export default function NewCustomerPage() {
           title: contact.title.trim(),
           email: contact.email.trim(),
           phone: contact.phone.trim(),
-          isPrimary: contact.isPrimary,
-          billingAddress: contact.billingAddress.address ? {
-            address: contact.billingAddress.address.trim(),
-            city: contact.billingAddress.city.trim(),
-            province: contact.billingAddress.province.trim(),
-            postalCode: contact.billingAddress.postalCode.trim(),
-            country: contact.billingAddress.country,
-            placeDetails: contact.billingAddress.placeDetails
-          } : null
+          isPrimary: contact.isPrimary
         })),
         // Store additional data in a structured way
         additional_data: {
@@ -653,17 +513,6 @@ export default function NewCustomerPage() {
                         required={contact.isPrimary}
                       />
                     </div>
-                  </div>
-                  {/* Billing Address for Contact */}
-                  <div className="space-y-4">
-                    <GoogleMapsAutocomplete
-                      id={`billing-address-${contact.id}`}
-                      label="Billing Address"
-                      required
-                      placeholder="Start typing a billing address..."
-                      value={contact.billingAddressValue}
-                      onChange={(value, placeDetails) => handleContactBillingAddressAutocomplete(contact.id, value, placeDetails)}
-                    />
                   </div>
                 </div>
               ))}
