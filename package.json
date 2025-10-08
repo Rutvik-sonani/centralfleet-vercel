@@ -11,6 +11,9 @@
   "dependencies": {
     "@googlemaps/js-api-loader": "^1.16.10",
     "@hookform/resolvers": "^3.9.1",
+    "@next/swc-darwin-x64": "^15.5.4",
+    "@next/swc-wasm-nodejs": "^15.5.4",
+    "@next/swc-wasm-web": "^15.5.4",
     "@paralleldrive/cuid2": "^2.2.2",
     "@prisma/client": "^6.11.0",
     "@radix-ui/react-accordion": "1.2.2",

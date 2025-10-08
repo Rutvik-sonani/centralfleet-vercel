@@ -1013,6 +1013,75 @@ Questions? Contact our support team at (514) 556-3597
 
 Best regards,
 Central Fleet Team`
+  },
+  
+  // Custom Email Template for custom content
+  {
+    id: 'custom_email',
+    name: 'Custom Email',
+    subject: '[CUSTOM_SUBJECT]',
+    category: 'customer',
+    trigger: 'Custom email with custom content and CC',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="text-align: center; margin-bottom: 30px;">
+          <h1 style="color: #333; margin: 0;">Central Fleet</h1>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 8px; margin-bottom: 20px;">
+          [CUSTOM_CONTENT]
+        </div>
+        
+        <p style="color: #666; font-size: 14px; text-align: center;">
+          Best regards,<br>
+          Central Fleet Team
+        </p>
+      </div>
+    `,
+    textBody: `Central Fleet
+
+[CUSTOM_CONTENT]
+
+Best regards,
+Central Fleet Team`
+  },
+
+  // Custom HTML Email Template for HTML content
+  {
+    id: 'custom_html_email',
+    name: 'Custom HTML Email',
+    subject: '[CUSTOM_SUBJECT]',
+    category: 'customer',
+    trigger: 'Custom email with HTML content and CC',
+    htmlBody: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>[CUSTOM_SUBJECT]</title>
+      </head>
+      <body style="margin: 0; padding: 0; font-family: Arial, sans-serif;">
+        [CUSTOM_CONTENT]
+      </body>
+      </html>
+    `,
+    textBody: `Central Fleet Invoice
+
+Please find your invoice attached.
+
+Order Details:
+Vehicle: [VEHICLE_DETAILS]
+Pickup: [PICKUP_ADDRESS]
+Delivery: [DELIVERY_ADDRESS]
+Total: $[AMOUNT]
+
+You can also view your invoice here: [INVOICE_LINK]
+
+Thank you,
+Central Fleet Billing Team
+
+Attachment: INVOICE PDF`
   }
 ];
 
@@ -1495,11 +1564,13 @@ export class EmailTemplateService {
     deliveryAddress: string;
     amount: string;
     invoiceLink: string;
+    ccEmails: string[];
     invoiceAttachment?: EmailAttachment;
   }): Promise<EmailResult> {
     return this.sendEmail({
       templateId: 'invoice_sent',
       to: data.customerEmail,
+      cc: data.ccEmails,
       variables: {
         CUSTOMER_NAME: data.customerName,
         ORDER_ID: data.orderId,
@@ -1733,6 +1804,28 @@ export class EmailTemplateService {
         CUSTOMER_NAME: data.customerName,
         RESET_LINK: data.resetLink,
       },
+    });
+  }
+
+  /**
+   * Send custom email with custom content and CC
+   */
+  async sendCustomEmail(data: {
+    to: string;
+    cc?: string;
+    subject: string;
+    content: string;
+    templateData?: any;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'custom_email',
+      to: data.to,
+      cc: data.cc,
+      variables: {
+        CUSTOM_SUBJECT: data.subject,
+        CUSTOM_CONTENT: data.content,
+        ...data.templateData
+      }
     });
   }
 }

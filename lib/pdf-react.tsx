@@ -318,3 +318,174 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
   URL.revokeObjectURL(url)
 }
 
+/**
+ * Server-side version that returns a Buffer for email attachments
+ */
+export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<Buffer> {
+  const reactPdf = await import('@react-pdf/renderer')
+  const { pdf, Document, Page, Text, View, StyleSheet } = reactPdf
+
+  const styles = StyleSheet.create({
+    page: { paddingTop: 28, paddingHorizontal: 28, paddingBottom: 28, fontSize: 10, fontFamily: 'Helvetica', color: '#111827' },
+    header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 30 },
+    companyInfo: { flex: 1 },
+    companyName: { fontSize: 18, fontWeight: 'bold', color: '#1f2937', marginBottom: 8 },
+    companyAddress: { fontSize: 10, color: '#6b7280', lineHeight: 1.4 },
+    invoiceInfo: { alignItems: 'flex-end' },
+    invoiceTitle: { fontSize: 24, fontWeight: 'bold', color: '#1f2937', marginBottom: 8 },
+    invoiceDetails: { fontSize: 10, color: '#6b7280', lineHeight: 1.4 },
+    customerSection: { marginBottom: 20 },
+    sectionTitle: { fontSize: 12, fontWeight: 'bold', color: '#1f2937', marginBottom: 8 },
+    customerInfo: { fontSize: 10, color: '#374151', lineHeight: 1.4 },
+    table: { marginTop: 20, marginBottom: 20 },
+    tableHeader: { flexDirection: 'row', backgroundColor: '#f3f4f6', paddingVertical: 8, paddingHorizontal: 12 },
+    tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#e5e7eb', paddingVertical: 8, paddingHorizontal: 12 },
+    tableCell: { fontSize: 10, color: '#374151' },
+    tableHeaderCell: { fontSize: 10, fontWeight: 'bold', color: '#1f2937' },
+    colDescription: { flex: 3 },
+    colQuantity: { flex: 1, textAlign: 'right' },
+    colUnitPrice: { flex: 1, textAlign: 'right' },
+    colTotal: { flex: 1, textAlign: 'right' },
+    totalsSection: { alignItems: 'flex-end', marginTop: 20 },
+    totalRow: { flexDirection: 'row', justifyContent: 'space-between', width: 200, marginBottom: 4 },
+    totalLabel: { fontSize: 10, color: '#6b7280' },
+    totalValue: { fontSize: 10, fontWeight: 'bold', color: '#1f2937' },
+    grandTotalRow: { flexDirection: 'row', justifyContent: 'space-between', width: 200, borderTopWidth: 1, borderTopColor: '#d1d5db', paddingTop: 8, marginTop: 8 },
+    grandTotalLabel: { fontSize: 12, fontWeight: 'bold', color: '#1f2937' },
+    grandTotalValue: { fontSize: 12, fontWeight: 'bold', color: '#1f2937' },
+    footer: { marginTop: 40, fontSize: 9, color: '#6b7280', textAlign: 'center', lineHeight: 1.4 }
+  })
+
+  const InvoiceDoc = () => (
+    <Document>
+      <Page size="A4" style={styles.page}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.companyInfo}>
+            <Text style={styles.companyName}>{data.company.name}</Text>
+            <Text style={styles.companyAddress}>
+              {data.company.address.street}{'\n'}
+              {data.company.address.city}, {data.company.address.province} {data.company.address.postalCode}{'\n'}
+              Phone: {data.company.phone}{'\n'}
+              Email: {data.company.email}{'\n'}
+              Tax ID: {data.company.taxId}
+            </Text>
+          </View>
+          <View style={styles.invoiceInfo}>
+            <Text style={styles.invoiceTitle}>INVOICE</Text>
+            <Text style={styles.invoiceDetails}>
+              Invoice #: {data.number}{'\n'}
+              Issue Date: {data.issueDate}{'\n'}
+              Due Date: {data.dueDate}
+            </Text>
+          </View>
+        </View>
+
+        {/* Customer Information */}
+        <View style={styles.customerSection}>
+          <Text style={styles.sectionTitle}>Bill To:</Text>
+          <Text style={styles.customerInfo}>
+            {data.customer.name}{data.customer.company ? `\n${data.customer.company}` : ''}{'\n'}
+            {data.customer.billingAddress.street}{'\n'}
+            {data.customer.billingAddress.city}, {data.customer.billingAddress.province} {data.customer.billingAddress.postalCode}{'\n'}
+            {data.customer.phone ? `Phone: ${data.customer.phone}` : ''}{'\n'}
+            {data.customer.email ? `Email: ${data.customer.email}` : ''}
+          </Text>
+        </View>
+
+        {/* Vehicle and Route Information */}
+        {data.vehicles && data.vehicles.length > 0 && (
+          <View style={styles.customerSection}>
+            <Text style={styles.sectionTitle}>Vehicle Details:</Text>
+            <Text style={styles.customerInfo}>
+              {data.vehicles.map((vehicle, index) => 
+                `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`
+              ).join('\n')}
+            </Text>
+          </View>
+        )}
+
+        {data.pickupLocation && data.deliveryLocation && (
+          <View style={styles.customerSection}>
+            <Text style={styles.sectionTitle}>Transport Route:</Text>
+            <Text style={styles.customerInfo}>
+              From: {data.pickupLocation.address}, {data.pickupLocation.city}, {data.pickupLocation.state} {data.pickupLocation.zip}{'\n'}
+              To: {data.deliveryLocation.address}, {data.deliveryLocation.city}, {data.deliveryLocation.state} {data.deliveryLocation.zip}
+            </Text>
+          </View>
+        )}
+
+        {/* Line Items Table */}
+        <View style={styles.table}>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.tableHeaderCell, styles.colDescription]}>Description</Text>
+            <Text style={[styles.tableHeaderCell, styles.colQuantity]}>Qty</Text>
+            <Text style={[styles.tableHeaderCell, styles.colUnitPrice]}>Unit Price</Text>
+            <Text style={[styles.tableHeaderCell, styles.colTotal]}>Total</Text>
+          </View>
+          {data.lineItems.map((item, index) => (
+            <View key={index} style={styles.tableRow}>
+              <View style={styles.colDescription}>
+                <Text style={styles.tableCell}>{item.description}</Text>
+                {item.details && <Text style={[styles.tableCell, { fontSize: 9, color: '#6b7280' }]}>{item.details}</Text>}
+              </View>
+              <Text style={[styles.tableCell, styles.colQuantity]}>{item.quantity}</Text>
+              <Text style={[styles.tableCell, styles.colUnitPrice]}>${item.unitPrice.toFixed(2)}</Text>
+              <Text style={[styles.tableCell, styles.colTotal]}>${item.total.toFixed(2)}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Totals */}
+        <View style={styles.totalsSection}>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Subtotal:</Text>
+            <Text style={styles.totalValue}>${data.subtotal.toFixed(2)}</Text>
+          </View>
+          {data.tax > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Tax ({data.taxRate}%):</Text>
+              <Text style={styles.totalValue}>${data.tax.toFixed(2)}</Text>
+            </View>
+          )}
+          {data.gstAmount && data.gstAmount > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>GST ({data.gstRate}%):</Text>
+              <Text style={styles.totalValue}>${data.gstAmount.toFixed(2)}</Text>
+            </View>
+          )}
+          {data.qstAmount && data.qstAmount > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>QST ({data.qstRate}%):</Text>
+              <Text style={styles.totalValue}>${data.qstAmount.toFixed(2)}</Text>
+            </View>
+          )}
+          {data.hstAmount && data.hstAmount > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>HST ({data.hstRate}%):</Text>
+              <Text style={styles.totalValue}>${data.hstAmount.toFixed(2)}</Text>
+            </View>
+          )}
+          {data.pstAmount && data.pstAmount > 0 && (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>PST ({data.pstRate}%):</Text>
+              <Text style={styles.totalValue}>${data.pstAmount.toFixed(2)}</Text>
+            </View>
+          )}
+          <View style={styles.grandTotalRow}>
+            <Text style={styles.grandTotalLabel}>Total:</Text>
+            <Text style={styles.grandTotalValue}>${data.amount.toFixed(2)}</Text>
+          </View>
+        </View>
+
+        <Text style={styles.footer}>
+          If you have any questions concerning this invoice, please contact. Accounting at {data.company.phone} or email us at {data.company.email}
+        </Text>
+      </Page>
+    </Document>
+  )
+
+  const pdfBuffer = await pdf(<InvoiceDoc />).toBuffer()
+  return pdfBuffer
+}
+

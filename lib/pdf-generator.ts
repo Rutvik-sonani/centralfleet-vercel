@@ -253,3 +253,225 @@ export const generateInvoicePDF = (invoice: PDFInvoice): void => {
   // Save the PDF
   doc.save(`invoice-${invoice.number}.pdf`)
 }
+
+/**
+ * Generate invoice PDF as buffer for server-side use (email attachments)
+ */
+export async function generateInvoicePDFBuffer(invoice: PDFInvoice): Promise<Buffer> {
+  const doc = new jsPDF()
+  
+  // Professional color scheme matching the React component
+  const primaryBlue = [37, 99, 235] // Blue-600
+  const lightBlue = [59, 130, 246]  // Blue-500
+  const lightGray = [248, 250, 252] // Gray-50
+  const mediumGray = [107, 114, 128] // Gray-500
+  const darkGray = [31, 41, 55]      // Gray-800
+  
+  // Header Section - Professional blue header
+  doc.setFillColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+  doc.rect(0, 0, 210, 50, 'F')
+  
+  // Company name - large and bold
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(18)
+  doc.setTextColor(255, 255, 255)
+  doc.text(invoice.company.name, 20, 20)
+  
+  // Company address
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.text(invoice.company.address.street, 20, 30)
+  doc.text(`${invoice.company.address.city}, ${invoice.company.address.province} ${invoice.company.address.postalCode}`, 20, 37)
+  doc.text(`Phone: ${invoice.company.phone}`, 20, 44)
+  doc.text(`Email: ${invoice.company.email}`, 20, 51)
+  
+  // Invoice title and details box (right side)
+  doc.setFontSize(24)
+  doc.setTextColor(255, 255, 255)
+  doc.text('INVOICE', 150, 20)
+  
+  // Invoice details box with white background
+  doc.setFillColor(255, 255, 255)
+  doc.rect(120, 25, 80, 35, 'F')
+  
+  doc.setFontSize(10)
+  doc.setTextColor(darkGray[0], darkGray[1], darkGray[2])
+  doc.text(`Invoice #: ${invoice.number}`, 125, 35)
+  doc.text(`Invoice Date: ${invoice.issueDate}`, 125, 42)
+  doc.text(`Due Date: ${invoice.dueDate}`, 125, 49)
+  
+  // Separator line
+  doc.setDrawColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+  doc.setLineWidth(0.5)
+  doc.line(20, 60, 190, 60)
+  
+  // Bill To section
+  const billToY = 75
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+  doc.text('BILL TO', 20, billToY)
+  
+  // Underline for BILL TO
+  doc.setDrawColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+  doc.setLineWidth(1)
+  doc.line(20, billToY + 2, 50, billToY + 2)
+  
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(darkGray[0], darkGray[1], darkGray[2])
+  doc.text(invoice.customer.name, 20, billToY + 10)
+  if (invoice.customer.company) {
+    doc.text(invoice.customer.company, 20, billToY + 17)
+  }
+  doc.text(invoice.customer.billingAddress.street, 20, billToY + 24)
+  doc.text(`${invoice.customer.billingAddress.city}, ${invoice.customer.billingAddress.province} ${invoice.customer.billingAddress.postalCode}`, 20, billToY + 31)
+  if (invoice.customer.phone) {
+    doc.text(`Phone: ${invoice.customer.phone}`, 20, billToY + 38)
+  }
+  if (invoice.customer.email) {
+    doc.text(`Email: ${invoice.customer.email}`, 20, billToY + 45)
+  }
+  
+  // Pickup and Delivery locations (if available)
+  let locationY = billToY + 55
+  if (invoice.pickupLocation && invoice.deliveryLocation) {
+    // Pickup Location
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+    doc.text('PICKUP LOCATION', 20, locationY)
+    doc.setDrawColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+    doc.setLineWidth(0.5)
+    doc.line(20, locationY + 2, 60, locationY + 2)
+    
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(darkGray[0], darkGray[1], darkGray[2])
+    doc.text(`${invoice.pickupLocation.address}, ${invoice.pickupLocation.city}, ${invoice.pickupLocation.state} ${invoice.pickupLocation.zip}`, 20, locationY + 8)
+    
+    // Delivery Location
+    doc.setFont('helvetica', 'bold')
+    doc.setTextColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+    doc.text('DELIVERY LOCATION', 100, locationY)
+    doc.setDrawColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+    doc.line(100, locationY + 2, 140, locationY + 2)
+    
+    doc.setFont('helvetica', 'normal')
+    doc.setTextColor(darkGray[0], darkGray[1], darkGray[2])
+    doc.text(`${invoice.deliveryLocation.address}, ${invoice.deliveryLocation.city}, ${invoice.deliveryLocation.state} ${invoice.deliveryLocation.zip}`, 100, locationY + 8)
+    
+    locationY += 20
+  }
+  
+  // Line items table with professional styling
+  const tableY = locationY + 10
+  const tableData = invoice.lineItems.map(item => [
+    item.description,
+    item.details || '',
+    item.quantity.toString(),
+    `$${item.unitPrice.toLocaleString()}`,
+    `$${item.total.toLocaleString()}`
+  ])
+  
+  autoTable(doc, {
+    startY: tableY,
+    head: [['Service', 'Details', 'Qty', 'Unit Price', 'Amount']],
+    body: tableData,
+    headStyles: {
+      fillColor: primaryBlue,
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 10
+    },
+    styles: {
+      fontSize: 9,
+      cellPadding: 6,
+      textColor: [31, 41, 55]
+    },
+    columnStyles: {
+      2: { halign: 'center' },
+      3: { halign: 'right' },
+      4: { halign: 'right' }
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252]
+    }
+  })
+  
+  // Totals section - professional styling
+  const totalsY = (doc as any).lastAutoTable.finalY + 20
+  const totalsX = 120
+  
+  // Subtotal
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(darkGray[0], darkGray[1], darkGray[2])
+  doc.text('SUBTOTAL', totalsX, totalsY)
+  doc.text(`$${invoice.subtotal.toLocaleString()}`, totalsX + 60, totalsY)
+  
+  // Tax breakdown
+  let currentY = totalsY + 8
+  if (invoice.tax > 0) {
+    doc.text(`TAX (${invoice.taxRate}%)`, totalsX, currentY)
+    doc.text(`$${invoice.tax.toLocaleString()}`, totalsX + 60, currentY)
+    currentY += 8
+  }
+  
+  // GST
+  if (invoice.gstAmount && invoice.gstAmount > 0) {
+    doc.text(`GST (${invoice.gstRate}%)`, totalsX, currentY)
+    doc.text(`$${invoice.gstAmount.toLocaleString()}`, totalsX + 60, currentY)
+    currentY += 8
+  }
+  
+  // QST
+  if (invoice.qstAmount && invoice.qstAmount > 0) {
+    doc.text(`QST (${invoice.qstRate}%)`, totalsX, currentY)
+    doc.text(`$${invoice.qstAmount.toLocaleString()}`, totalsX + 60, currentY)
+    currentY += 8
+  }
+  
+  // HST
+  if (invoice.hstAmount && invoice.hstAmount > 0) {
+    doc.text(`HST (${invoice.hstRate}%)`, totalsX, currentY)
+    doc.text(`$${invoice.hstAmount.toLocaleString()}`, totalsX + 60, currentY)
+    currentY += 8
+  }
+  
+  // PST
+  if (invoice.pstAmount && invoice.pstAmount > 0) {
+    doc.text(`PST (${invoice.pstRate}%)`, totalsX, currentY)
+    doc.text(`$${invoice.pstAmount.toLocaleString()}`, totalsX + 60, currentY)
+    currentY += 8
+  }
+  
+  // Total - highlighted in blue
+  currentY += 5
+  doc.setFillColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+  doc.rect(totalsX - 5, currentY - 5, 80, 12, 'F')
+  
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.setTextColor(255, 255, 255)
+  doc.text('TOTAL', totalsX, currentY + 3)
+  doc.text(`$${invoice.amount.toLocaleString()}`, totalsX + 60, currentY + 3)
+  
+  // Footer with separator line
+  const pageHeight = doc.internal.pageSize.height
+  const footerY = pageHeight - 30
+  
+  // Separator line
+  doc.setDrawColor(primaryBlue[0], primaryBlue[1], primaryBlue[2])
+  doc.setLineWidth(0.5)
+  doc.line(20, footerY, 190, footerY)
+  
+  // Footer text
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+  doc.setTextColor(mediumGray[0], mediumGray[1], mediumGray[2])
+  doc.text(`If you have any questions concerning this invoice, please contact Accounting at ${invoice.company.phone} or email us at ${invoice.company.email}`, 20, footerY + 10, { align: 'center', maxWidth: 170 })
+  
+  // Return PDF as buffer
+  return Buffer.from(doc.output('arraybuffer'))
+}
