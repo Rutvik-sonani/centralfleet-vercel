@@ -441,9 +441,7 @@ export default function AdminQuoteDetailsPage() {
   const [showDeclineQuoteModal, setShowDeclineQuoteModal] = useState(false)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [acceptQuoteData, setAcceptQuoteData] = useState({
-    notifyEmail: true,
-    notifySMS: false,
-    scheduleFollowUp: false
+    notifyEmail: true
   })
   const [declineQuoteData, setDeclineQuoteData] = useState({
     reason: '',
@@ -2256,8 +2254,6 @@ Central Fleet Team`,
           status: 'quote_accepted',
           acceptanceData: {
             notifyEmail: acceptQuoteData.notifyEmail,
-            notifySMS: acceptQuoteData.notifySMS,
-            scheduleFollowUp: acceptQuoteData.scheduleFollowUp,
             acceptedBy: 'admin',
             acceptedAt: new Date().toISOString()
           }
@@ -7130,30 +7126,6 @@ Central Fleet Team`,
                   />
                   <Label htmlFor="notifyEmail" className="text-sm">
                     Send confirmation email to customer
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="notifySMS"
-                    checked={acceptQuoteData.notifySMS}
-                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, notifySMS: e.target.checked })}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <Label htmlFor="notifySMS" className="text-sm">
-                    Send SMS notification
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    id="scheduleFollowUp"
-                    checked={acceptQuoteData.scheduleFollowUp}
-                    onChange={(e) => setAcceptQuoteData({ ...acceptQuoteData, scheduleFollowUp: e.target.checked })}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <Label htmlFor="scheduleFollowUp" className="text-sm">
-                    Schedule follow-up call
                   </Label>
                 </div>
               </div>
