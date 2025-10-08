@@ -141,6 +141,10 @@ prisma.$use(async (params, next) => {
               if (quoteData?.user?.email) {
                 console.log(`[PRISMA MIDDLEWARE] Quote status changed: ${oldStatus} → ${newStatus} for quote ${quoteData.quoteId}`)
                 
+                // Check email control flag for quote acceptance
+                const shouldEmailCustomer = quoteData.emailNotificationSent !== false
+                console.log(`[PRISMA MIDDLEWARE] Email decision - Customer: ${shouldEmailCustomer}`)
+                
                 let templateType: string
                 let templateData: any
 
@@ -162,6 +166,23 @@ prisma.$use(async (params, next) => {
                     timeline: '2–3 days', // Default, can be made dynamic
                     quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/quotes/${quoteData.quoteId}`,
                   }
+
+                  const emailResult = await emailQueueService.queueEmail({
+                    recipientEmail: quoteData.user.email,
+                    templateType,
+                    relatedEntityType: 'quote',
+                    relatedEntityId: quoteData.quoteId,
+                    templateData
+                  })
+
+                  if (emailResult.success && !emailResult.skipped) {
+                    console.log(`[PRISMA MIDDLEWARE] Quote status email sent successfully: ${emailResult.messageId}`)
+                  } else if (emailResult.skipped) {
+                    console.log(`[PRISMA MIDDLEWARE] Quote status email skipped: ${emailResult.reason}`)
+                  } else {
+                    console.error(`[PRISMA MIDDLEWARE] Failed to send quote status email: ${emailResult.error}`)
+                  }
+
                 } else if (newStatus === 'ACCEPTED') {
                   // Quote Accepted Confirmation
                   templateType = 'quote_accepted'
@@ -172,24 +193,29 @@ prisma.$use(async (params, next) => {
                     orderId: 'TBD', // Will be set when order is created
                     orderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/dashboard`,
                   }
-                }
 
-                const emailResult = await emailQueueService.queueEmail({
-                  recipientEmail: quoteData.user.email,
-                  templateType,
-                  relatedEntityType: 'quote',
-                  relatedEntityId: quoteData.quoteId,
-                  templateData
-                })
-                
-                if (emailResult.success && !emailResult.skipped) {
-                  console.log(`[PRISMA MIDDLEWARE] Quote status email sent successfully: ${emailResult.messageId}`)
-                } else if (emailResult.skipped) {
-                  console.log(`[PRISMA MIDDLEWARE] Quote status email skipped: ${emailResult.reason}`)
-                } else {
-                  console.error(`[PRISMA MIDDLEWARE] Failed to send quote status email: ${emailResult.error}`)
-                }
-              }
+                  if (shouldEmailCustomer) {
+                  const emailResult = await emailQueueService.queueEmail({
+                    recipientEmail: quoteData.user.email,
+                    templateType,
+                    relatedEntityType: 'quote',
+                    relatedEntityId: quoteData.quoteId,
+                    templateData
+                  })
+
+                    if (emailResult.success && !emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Quote status email sent successfully: ${emailResult.messageId}`)
+                    } else if (emailResult.skipped) {
+                      console.log(`[PRISMA MIDDLEWARE] Quote status email skipped: ${emailResult.reason}`)
+                    } else {
+                      console.error(`[PRISMA MIDDLEWARE] Failed to send quote status email: ${emailResult.error}`)
+                    }
+                  } else {
+                    console.log(`[PRISMA MIDDLEWARE] Email notification disabled for quote ${quoteData.quoteId}`)
+                    return // Skip email sending
+                  }
+                 }
+               }
             } catch (error) {
               console.error('[PRISMA MIDDLEWARE] Error sending quote status email:', error)
             }

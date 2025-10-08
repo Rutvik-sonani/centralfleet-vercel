@@ -2287,9 +2287,7 @@ Central Fleet Team`,
       setShowAcceptQuoteModal(false)
       setShowBillingAddressModal(false)
       setAcceptQuoteData({
-        notifyEmail: true,
-        notifySMS: false,
-        scheduleFollowUp: false
+        notifyEmail: true
       })
 
       setRetryCount(prev => prev + 1);
