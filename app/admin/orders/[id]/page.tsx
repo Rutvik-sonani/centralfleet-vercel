@@ -413,6 +413,29 @@ const extractTimeFrom = (datetime: string | Date | null): string | null => {
   return formatTime(datetime)
 }
 
+// Helper function to convert time format for HTML time input (HH:MM AM/PM -> HH:MM)
+const formatTimeForInput = (timeString: string | null | undefined): string => {
+  if (!timeString) return ""
+  
+  try {
+    // If it's already in HH:MM format, return as is
+    if (/^\d{2}:\d{2}$/.test(timeString)) {
+      return timeString
+    }
+    
+    // Convert from HH:MM AM/PM to HH:MM
+    const date = new Date(`2000-01-01 ${timeString}`)
+    if (isNaN(date.getTime())) return ""
+    
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${hours}:${minutes}`
+  } catch (error) {
+    console.warn('Time format conversion error:', error)
+    return ""
+  }
+}
+
 // Helper function to convert AdminOrder to EnhancedOrder
 const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
   // Extract the order data from the API response
@@ -923,6 +946,27 @@ export default function AdminOrderDetailsPage() {
     loadOrder()
   }, [orderId])
 
+  // Update modal states when estimated dates change in edit form
+  useEffect(() => {
+    // Only update modal states when editing the summary section (where estimated dates are)
+    if (editingSection === "summary") {
+      if (editValues.pickupDate) {
+        setPickupDate(editValues.pickupDate)
+      }
+      if (editValues.deliveryDate) {
+        setDeliveryDate(editValues.deliveryDate)
+      }
+    }
+  }, [editValues.pickupDate, editValues.deliveryDate, editingSection])
+
+  // Function to update modal states with current order data
+  const updateModalStates = () => {
+    if (order) {
+      setPickupDate(order.pickupDate || "")
+      setDeliveryDate(order.deliveryDate || "")
+    }
+  }
+
   const loadOrder = async () => {
     try {
       setIsLoading(true)
@@ -1056,8 +1100,9 @@ export default function AdminOrderDetailsPage() {
           break
         case "summary":
           // Calculate pickup and delivery dates based on transit days if stored dates are not available
-          let pickupDateToUse = order.pickupDate || "";
-          let deliveryDateToUse = order.deliveryDate || "";
+          // Use actual pickup date if available (when pickup is completed), otherwise use estimated pickup date
+          let pickupDateToUse = order.actualPickupDate || order.pickupDate || "";
+          let deliveryDateToUse = order.actualDeliveryDate || order.deliveryDate || "";
           
           if (!pickupDateToUse || !deliveryDateToUse) {
             // Get transit days from selected carrier or cheapest carrier
@@ -1110,6 +1155,9 @@ export default function AdminOrderDetailsPage() {
             })(),
             pickupDate: pickupDateToUse,
             deliveryDate: deliveryDateToUse,
+            // Include time values for actual dates (convert to HH:MM format for input)
+            pickupTime: formatTimeForInput(order.actualPickupTime),
+            deliveryTime: formatTimeForInput(order.actualDeliveryTime),
           })
           break
       }
@@ -1131,19 +1179,44 @@ export default function AdminOrderDetailsPage() {
         const margin = customerPrice - carrierCost
         const marginPercent = customerPrice > 0 ? Math.round((margin / customerPrice) * 100) : 0
 
+        // Determine whether to send actual or estimated dates based on current order state
+        const hasActualPickupDate = !!order.actualPickupDate
+        const hasActualDeliveryDate = !!order.actualDeliveryDate
+        
+        const orderData: any = {
+          customerPrice: customerPrice,
+          carrierCost: carrierCost,
+          margin: margin,
+          marginPercent: marginPercent,
+        }
+        
+        // Send actual dates if they exist, otherwise send estimated dates
+        if (hasActualPickupDate) {
+          // Combine date and time for actual pickup date (create local datetime, not UTC)
+          const pickupDateTime = editValues.pickupDate && editValues.pickupTime 
+            ? `${editValues.pickupDate}T${editValues.pickupTime}:00`
+            : editValues.pickupDate || null
+          orderData.actualPickupDate = pickupDateTime
+        } else {
+          orderData.pickupDate = editValues.pickupDate || null
+        }
+        
+        if (hasActualDeliveryDate) {
+          // Combine date and time for actual delivery date (create local datetime, not UTC)
+          const deliveryDateTime = editValues.deliveryDate && editValues.deliveryTime 
+            ? `${editValues.deliveryDate}T${editValues.deliveryTime}:00`
+            : editValues.deliveryDate || null
+          orderData.actualDeliveryDate = deliveryDateTime
+        } else {
+          orderData.deliveryDate = editValues.deliveryDate || null
+        }
+
         const response = await fetch(`/api/admin/orders/${orderId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'update_order',
-            orderData: {
-              customerPrice: customerPrice,
-              carrierCost: carrierCost,
-              margin: margin,
-              marginPercent: marginPercent,
-              pickupDate: editValues.pickupDate || null,
-              deliveryDate: editValues.deliveryDate || null,
-            },
+            orderData: orderData,
             author_id: 1, // TODO: Get from auth context
             author_name: 'Admin User' // TODO: Get from auth context
           })
@@ -1158,8 +1231,17 @@ export default function AdminOrderDetailsPage() {
 
         // Update local state with backend response
         if (result.order) {
-          setOrder({...order, ...convertToEnhancedOrder(result)})
-          setAdminOrder({...adminOrder, ...convertToEnhancedOrder(result)})
+          const updatedOrder = convertToEnhancedOrder(result)
+          setOrder({...order, ...updatedOrder})
+          setAdminOrder({...adminOrder, ...updatedOrder})
+          
+          // Update modal states with the new estimated dates
+          if (updatedOrder.pickupDate) {
+            setPickupDate(updatedOrder.pickupDate)
+          }
+          if (updatedOrder.deliveryDate) {
+            setDeliveryDate(updatedOrder.deliveryDate)
+          }
         }
 
         cancelEditing()
@@ -1293,6 +1375,12 @@ export default function AdminOrderDetailsPage() {
     setEditingSection(null)
     setEditingField(null)
     setEditValues({})
+    
+    // Reset modal states to original order values
+    if (order) {
+      setPickupDate(order.pickupDate || "")
+      setDeliveryDate(order.deliveryDate || "")
+    }
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -1950,7 +2038,10 @@ export default function AdminOrderDetailsPage() {
                       )}
                       {order.status === "dispatched" && (
                         <Button
-                          onClick={() => setShowPickupModal(true)}
+                          onClick={() => {
+                            updateModalStates()
+                            setShowPickupModal(true)
+                          }}
                           size="sm"
                           className="bg-green-600 hover:bg-green-700"
                         >
@@ -1960,7 +2051,10 @@ export default function AdminOrderDetailsPage() {
                       )}
                       {order.status === "in_transit" && (
                         <Button
-                          onClick={() => setShowDeliveryModal(true)}
+                          onClick={() => {
+                            updateModalStates()
+                            setShowDeliveryModal(true)
+                          }}
                           size="sm"  
                           className="bg-green-600 hover:bg-green-700"
                         >
@@ -2573,6 +2667,7 @@ export default function AdminOrderDetailsPage() {
                             {getPickupLabel(order.status, !!order.actualPickupDate)}
                           </p>
                           {editingSection === "summary" ? (
+                            <div className="space-y-2">
                             <Input
                               type="date"
                               value={editValues.pickupDate || ""}
@@ -2580,6 +2675,18 @@ export default function AdminOrderDetailsPage() {
                               onKeyDown={handleKeyDown}
                               className="w-full"
                             />
+                              {/* Show time input only for actual pickup dates */}
+                              {order.actualPickupDate && (
+                                <Input
+                                  type="time"
+                                  value={editValues.pickupTime || ""}
+                                  onChange={(e) => setEditValues({ ...editValues, pickupTime: e.target.value })}
+                                  onKeyDown={handleKeyDown}
+                                  className="w-full"
+                                  placeholder="Time (optional)"
+                                />
+                              )}
+                            </div>
                           ) : (
                             <p className="text-gray-900">
                               {(() => {
@@ -2633,6 +2740,7 @@ export default function AdminOrderDetailsPage() {
                             {getDeliveryLabel(order.status, order.status === 'delivered' || !!order.actualDeliveryDate)}
                           </p>
                           {editingSection === "summary" ? (
+                            <div className="space-y-2">
                             <Input
                               type="date"
                               value={editValues.deliveryDate || ""}
@@ -2640,6 +2748,18 @@ export default function AdminOrderDetailsPage() {
                               onKeyDown={handleKeyDown}
                               className="w-full"
                             />
+                              {/* Show time input only for actual delivery dates */}
+                              {order.actualDeliveryDate && (
+                                <Input
+                                  type="time"
+                                  value={editValues.deliveryTime || ""}
+                                  onChange={(e) => setEditValues({ ...editValues, deliveryTime: e.target.value })}
+                                  onKeyDown={handleKeyDown}
+                                  className="w-full"
+                                  placeholder="Time (optional)"
+                                />
+                              )}
+                            </div>
                           ) : (
                             <p className="text-gray-900">
                               {(() => {

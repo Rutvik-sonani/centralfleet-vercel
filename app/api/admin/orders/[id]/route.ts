@@ -434,8 +434,11 @@ export async function PATCH(
           carrierCost: orderData.carrierCost ? parseFloat(orderData.carrierCost) : null,
           margin: orderData.margin ? parseFloat(orderData.margin) : null,
           marginPercentage: orderData.marginPercent ? parseFloat(orderData.marginPercent) : null,
-          ...(orderData.pickupDate && { estimatedPickupDate: new Date(orderData.pickupDate) }),
-          ...(orderData.deliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
+          // Update actual dates if they exist, otherwise update estimated dates
+          ...(orderData.actualPickupDate && { actualPickupDate: new Date(orderData.actualPickupDate) }),
+          ...(orderData.actualDeliveryDate && { actualDeliveryDate: new Date(orderData.actualDeliveryDate) }),
+          ...(orderData.pickupDate && !orderData.actualPickupDate && { estimatedPickupDate: new Date(orderData.pickupDate) }),
+          ...(orderData.deliveryDate && !orderData.actualDeliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
         }
       })
       
