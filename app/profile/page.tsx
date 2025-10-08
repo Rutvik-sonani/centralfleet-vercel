@@ -38,7 +38,6 @@ export default function ProfilePage() {
     lastName: "",
     email: "",
     phone: "",
-    address: "",
     company: "",
     businessType: "customer",
     taxId: "",
@@ -66,8 +65,6 @@ export default function ProfilePage() {
   const [isBillingEditing, setIsBillingEditing] = useState(false)
   const [billingAddressValue, setBillingAddressValue] = useState("")
 
-  // Store Google Maps place details for the address
-  const [addressPlaceDetails, setAddressPlaceDetails] = useState<any>(null)
 
   // Address management state
   const [addresses, setAddresses] = useState<Address[]>([])
@@ -115,7 +112,6 @@ export default function ProfilePage() {
                 lastName: data.user.lastName || "",
                 email: data.user.email || "",
                 phone: data.user.phone || "",
-                address: data.user.address || "",
                 company: data.user.company || "",
                 businessType: businessType,
                 taxId: data.user.taxId || "",
@@ -154,19 +150,6 @@ export default function ProfilePage() {
               // Load addresses if they exist
               if (data.user.addresses && Array.isArray(data.user.addresses)) {
                 setAddresses(data.user.addresses)
-                
-                // Find personal address and populate the form field
-                const personalAddress = data.user.addresses.find((addr: any) => addr.isPersonal === true)
-                if (personalAddress) {
-                  setFormData(prev => ({
-                    ...prev,
-                    address: personalAddress.address || ""
-                  }))
-                  // Set place details if available
-                  if (personalAddress.placeDetails) {
-                    setAddressPlaceDetails(personalAddress.placeDetails)
-                  }
-                }
               } else if (data.user.address) {
                 // Migrate old single address to new format
                 const defaultAddress: Address = {
@@ -210,10 +193,6 @@ export default function ProfilePage() {
     setIsEditing(false)
   }
 
-  const handleAddressChange = (address: string, placeDetails?: any) => {
-    setFormData((prev) => ({ ...prev, address }))
-    setAddressPlaceDetails(placeDetails || null)
-  }
 
   // Extract address components from Google Places data
   const extractBillingAddressComponents = (placeDetails: any) => {
@@ -362,8 +341,6 @@ export default function ProfilePage() {
       email: formData.email,
       company: formData.company,
       phone: formData.phone,
-      address: formData.address,
-      addressPlaceDetails: addressPlaceDetails,
       businessType: formData.businessType,
       taxId: formData.taxId,
       addresses: addresses,
@@ -405,7 +382,6 @@ export default function ProfilePage() {
             lastName: data.user.lastName || prev.lastName,
             email: data.user.email || prev.email,
             phone: data.user.phone || prev.phone,
-            address: data.user.address || prev.address,
             company: data.user.company || prev.company,
             taxId: data.user.taxId || prev.taxId,
           }))
@@ -759,17 +735,6 @@ export default function ProfilePage() {
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <GoogleMapsAutocomplete
-                      id="address"
-                      label="Address"
-                      placeholder="Start typing your personal address..."
-                      value={formData.address}
-                      onChange={handleAddressChange}
-                      disabled={editingSection !== "personal"}
-                      required={false}
-                    />
-                  </div>
 
                   {editingSection === "personal" && (
                     <div className="flex gap-2 mt-4 pt-4 border-t">
