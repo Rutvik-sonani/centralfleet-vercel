@@ -256,8 +256,8 @@ interface EnhancedOrder {
   invoice?: {
     id: string
     number: string
-    paymentStatus: "unpaid" | "paid" | "processing" | "overdue"
-    invoiceStatus: "unsent" | "sent" | "completed" | "overdue"
+    paymentStatus: "unpaid" | "paid" | "processing" | "overdue" | "draft"
+    invoiceStatus: "unsent" | "sent" | "completed" | "overdue" | "draft"
     amountDue: number
     amountPaid?: number
     dueDate: string
@@ -705,8 +705,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     invoice: adminOrder.invoices && adminOrder.invoices.length > 0 ? {
       id: adminOrder.invoices[adminOrder.invoices.length - 1].id.toString(),
       number: adminOrder.invoices[adminOrder.invoices.length - 1].invoiceId,
-      paymentStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue",
-      invoiceStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue",
+      paymentStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unpaid" | "paid" | "processing" | "overdue" | "draft",
+      invoiceStatus: adminOrder.invoices[adminOrder.invoices.length - 1].status.toLowerCase() as "unsent" | "sent" | "completed" | "overdue" | "draft",
       amountDue: parseFloat(adminOrder.invoices[adminOrder.invoices.length - 1].totalAmount) || 0,
       amountPaid: adminOrder.invoices[adminOrder.invoices.length - 1].paidDate ? parseFloat(adminOrder.invoices[adminOrder.invoices.length - 1].totalAmount) || 0 : undefined,
       dueDate: adminOrder.invoices[adminOrder.invoices.length - 1].dueDate ? new Date(adminOrder.invoices[adminOrder.invoices.length - 1].dueDate).toISOString().split('T')[0] : '',
@@ -3091,7 +3091,13 @@ export default function AdminOrderDetailsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => router.push(`/admin/invoices/${order.invoice?.id}`)}
+                            onClick={() => {
+                              if (order.invoice?.paymentStatus === "draft") {
+                                router.push(`/admin/invoices/${order.invoice?.id}?status=${order.invoice?.paymentStatus}`)
+                              } else {
+                                router.push(`/admin/invoices/${order.invoice?.id}`)
+                              }
+                            }}
                             className="bg-transparent"
                           >
                             <FileText className="h-4 w-4 mr-2" />

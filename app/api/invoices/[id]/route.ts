@@ -15,16 +15,71 @@ export async function GET(
 ) {
   try {
     const { id } = await params
+    const { searchParams } = new URL(request.url)
+    const status = searchParams.get('status')
     
     let invoice
     
     // Check if id is an invoice_id string (starts with INV-) or numeric id
     if (id.startsWith('INV-')) {
-      // First try to get regular invoice
-      invoice = await getInvoiceByInvoiceId(id)
-      
-      // If not found, try to get draft invoice
-      if (!invoice) {
+      // If status=draft is specified, check draft invoice table first
+      if (status === 'draft') {
+        try {
+          const { getDraftInvoiceByDraftInvoiceId } = await import('@/lib/invoices')
+          const draftInvoice = await getDraftInvoiceByDraftInvoiceId(id)
+          if (draftInvoice) {
+            // Transform draft invoice to regular invoice format for display
+            invoice = {
+              id: draftInvoice.id,
+              invoice_id: draftInvoice.draft_invoice_id,
+              order_id: draftInvoice.order_id,
+              user_id: draftInvoice.user_id,
+              status: 'draft',
+              issue_date: draftInvoice.issue_date,
+              due_date: draftInvoice.due_date,
+              paid_date: null,
+              subtotal: draftInvoice.subtotal,
+              tax_rate: draftInvoice.tax_rate,
+              tax_amount: draftInvoice.tax_amount,
+              total_amount: draftInvoice.total_amount,
+              payment_method: null,
+              payment_reference: null,
+              terms: draftInvoice.terms,
+              notes: draftInvoice.notes,
+              created_at: draftInvoice.created_at,
+              updated_at: draftInvoice.updated_at,
+              gst_rate: draftInvoice.gst_rate,
+              gst_amount: draftInvoice.gst_amount,
+              qst_rate: draftInvoice.qst_rate,
+              qst_amount: draftInvoice.qst_amount,
+              hst_rate: draftInvoice.hst_rate,
+              hst_amount: draftInvoice.hst_amount,
+              pst_rate: draftInvoice.pst_rate,
+              pst_amount: draftInvoice.pst_amount,
+              from_company_name: draftInvoice.from_company_name,
+              from_street_address: draftInvoice.from_street_address,
+              from_city: draftInvoice.from_city,
+              from_province: draftInvoice.from_province,
+              from_postal_code: draftInvoice.from_postal_code,
+              from_country: draftInvoice.from_country,
+              from_phone: draftInvoice.from_phone,
+              from_email: draftInvoice.from_email,
+              from_tax_id: draftInvoice.from_tax_id,
+              lineItems: draftInvoice.line_items || [],
+              order: draftInvoice.order,
+              customer: draftInvoice.order?.user,
+              user: draftInvoice.user
+            }
+          }
+        } catch (draftError) {
+          console.warn('Error fetching draft invoice:', draftError)
+        }
+      } else {
+        // First try to get regular invoice
+        invoice = await getInvoiceByInvoiceId(id)
+        
+        // If not found, try to get draft invoice
+        if (!invoice) {
         try {
           const { getDraftInvoiceByDraftInvoiceId } = await import('@/lib/invoices')
           const draftInvoice = await getDraftInvoiceByDraftInvoiceId(id)
@@ -75,6 +130,7 @@ export async function GET(
         } catch (draftError) {
           console.error('Error fetching draft invoice:', draftError)
         }
+        }
       }
     } else {
       const numericId = parseInt(id)
@@ -84,7 +140,65 @@ export async function GET(
           { status: 400 }
         )
       }
-      invoice = await getInvoiceById(numericId)
+      
+      // If status=draft is specified, check draft invoice table first for numeric ID
+      if (status === 'draft') {
+        try {
+          const { getDraftInvoiceById } = await import('@/lib/invoices')
+          const draftInvoice = await getDraftInvoiceById(numericId)
+          if (draftInvoice) {
+            // Transform draft invoice to regular invoice format for display
+            invoice = {
+              id: draftInvoice.id,
+              invoice_id: draftInvoice.draft_invoice_id,
+              order_id: draftInvoice.order_id,
+              user_id: draftInvoice.user_id,
+              status: 'draft',
+              issue_date: draftInvoice.issue_date,
+              due_date: draftInvoice.due_date,
+              paid_date: null,
+              subtotal: draftInvoice.subtotal,
+              tax_rate: draftInvoice.tax_rate,
+              tax_amount: draftInvoice.tax_amount,
+              total_amount: draftInvoice.total_amount,
+              payment_method: null,
+              payment_reference: null,
+              terms: draftInvoice.terms,
+              notes: draftInvoice.notes,
+              created_at: draftInvoice.created_at,
+              updated_at: draftInvoice.updated_at,
+              gst_rate: draftInvoice.gst_rate,
+              gst_amount: draftInvoice.gst_amount,
+              qst_rate: draftInvoice.qst_rate,
+              qst_amount: draftInvoice.qst_amount,
+              hst_rate: draftInvoice.hst_rate,
+              hst_amount: draftInvoice.hst_amount,
+              pst_rate: draftInvoice.pst_rate,
+              pst_amount: draftInvoice.pst_amount,
+              from_company_name: draftInvoice.from_company_name,
+              from_street_address: draftInvoice.from_street_address,
+              from_city: draftInvoice.from_city,
+              from_province: draftInvoice.from_province,
+              from_postal_code: draftInvoice.from_postal_code,
+              from_country: draftInvoice.from_country,
+              from_phone: draftInvoice.from_phone,
+              from_email: draftInvoice.from_email,
+              from_tax_id: draftInvoice.from_tax_id,
+              lineItems: draftInvoice.line_items || [],
+              order: draftInvoice.order,
+              customer: draftInvoice.order?.user,
+              user: draftInvoice.user
+            }
+          }
+        } catch (draftError) {
+          console.warn('Error fetching draft invoice by numeric ID:', draftError)
+        }
+      }
+      
+      // If no draft invoice found or status is not draft, try regular invoice
+      if (!invoice) {
+        invoice = await getInvoiceById(numericId)
+      }
     }
     
     if (!invoice) {

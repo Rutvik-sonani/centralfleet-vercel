@@ -233,7 +233,14 @@ export default function AdminInvoiceDetailsPage() {
         setIsLoading(true)
         setError(null)
         
-        const invoiceData = await getInvoiceById(invoiceId)
+        // Check if there's a status=draft query parameter
+        const urlParams = new URLSearchParams(window.location.search)
+        const status = urlParams.get('status')
+        
+        // If status=draft, fetch with the query parameter
+        const invoiceData = status === 'draft' 
+          ? await getInvoiceById(`${invoiceId}?status=draft`)
+          : await getInvoiceById(invoiceId)
         if (invoiceData) {
           setInvoice(invoiceData)
           setEditForm({
