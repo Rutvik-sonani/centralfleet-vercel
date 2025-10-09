@@ -32,6 +32,7 @@ import { ImprovedAdminProtectedRoute } from "@/components/ui/improved-admin-erro
 import { Toaster } from "@/components/ui/toaster"
 import { NotificationProvider } from "@/components/ui/simple-notification"
 import { SidebarCountsProvider, useSidebarCounts } from "@/contexts/sidebar-counts-context"
+import AdminSearchResults from "@/components/ui/admin-search-results"
 
 interface AdminLayoutProps {
   children: React.ReactNode
@@ -46,6 +47,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
+  const [isSearchFocused, setIsSearchFocused] = useState(false)
 
   // Admin navigation structure with dynamic counts
   const navigation = [
@@ -400,15 +402,37 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
                       placeholder="Search orders, quotes, carriers, customers..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="block w-full pl-12 pr-4 py-3 border border-gray-300/60 rounded-xl bg-gradient-to-r from-gray-50 to-slate-50 text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:shadow-lg focus:shadow-blue-100/50 transition-all duration-300"
+                      onFocus={() => setIsSearchFocused(true)}
+                      onBlur={() => {
+                        // Delay hiding search results to allow clicking on results
+                        setTimeout(() => setIsSearchFocused(false), 200)
+                      }}
+                      className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg bg-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     />
                     {searchQuery && (
                       <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                        <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+                        <button 
+                          onClick={() => {
+                            setSearchQuery("")
+                            setIsSearchFocused(false)
+                          }} 
+                          className="text-gray-400 hover:text-gray-600"
+                        >
                           <X className="h-4 w-4" />
                         </button>
                       </div>
                     )}
+                    
+                    {/* Search Results Dropdown */}
+                    <AdminSearchResults
+                      query={searchQuery}
+                      isVisible={isSearchFocused && searchQuery.length >= 2}
+                      onClose={() => setIsSearchFocused(false)}
+                      onNavigate={() => {
+                        setSearchQuery("")
+                        setIsSearchFocused(false)
+                      }}
+                    />
                   </div>
                 </div>
 
