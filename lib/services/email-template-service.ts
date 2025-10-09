@@ -1082,6 +1082,83 @@ Thank you,
 Central Fleet Billing Team
 
 Attachment: INVOICE PDF`
+  },
+
+  // 15. Carrier Missed Pickup Date Notification
+  {
+    id: 'carrier_missed_pickup',
+    name: 'Carrier Missed Pickup Date Notification',
+    subject: 'Missed Pickup Date - Order [ORDER_ID] ([DAYS_OVERDUE] days overdue)',
+    category: 'carrier',
+    trigger: 'Daily cron job detects orders where estimated pickup date has passed but actual pickup has not occurred.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+          <h2 style="color: #DC2626; margin-top: 0;">⚠️ MISSED PICKUP DATE</h2>
+          <p style="color: #7F1D1D; margin: 0; font-weight: bold;">This order is [DAYS_OVERDUE] days overdue for pickup.</p>
+        </div>
+        
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <p>We need to address a missed pickup date for the following order:</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Order ID:</strong> [ORDER_ID]</p>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup Location:</strong> [PICKUP_LOCATION]</p>
+          <p><strong>Delivery Location:</strong> [DELIVERY_LOCATION]</p>
+          <p><strong>Estimated Pickup Date:</strong> [ESTIMATED_PICKUP_DATE]</p>
+          <p><strong>Days Overdue:</strong> <span style="color: #DC2626; font-weight: bold;">[DAYS_OVERDUE] days</span></p>
+        </div>
+        
+        <div style="background: #FEF3C7; border: 1px solid #F59E0B; border-radius: 8px; padding: 15px; margin: 20px 0;">
+          <h4 style="color: #92400E; margin-top: 0;">Required Actions:</h4>
+          <ul style="color: #92400E; margin: 0;">
+            <li>Contact us immediately to reschedule pickup</li>
+            <li>Provide updated pickup timeline</li>
+            <li>Confirm availability for the new pickup date</li>
+          </ul>
+        </div>
+        
+        <p>Please contact our dispatch team immediately to resolve this issue:</p>
+        <p><strong>Phone:</strong> (555) 123-4567<br>
+        <strong>Email:</strong> dispatch@centralfleet.com</p>
+        
+        <p style="color: #666; font-size: 14px;">This is an automated notification. Please respond promptly to avoid service disruptions.</p>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `⚠️ MISSED PICKUP DATE - [DAYS_OVERDUE] DAYS OVERDUE
+
+Hello [CARRIER_NAME],
+
+We need to address a missed pickup date for the following order:
+
+Order ID: [ORDER_ID]
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup Location: [PICKUP_LOCATION]
+Delivery Location: [DELIVERY_LOCATION]
+Estimated Pickup Date: [ESTIMATED_PICKUP_DATE]
+Days Overdue: [DAYS_OVERDUE] days
+
+REQUIRED ACTIONS:
+- Contact us immediately to reschedule pickup
+- Provide updated pickup timeline
+- Confirm availability for the new pickup date
+
+Contact Information:
+Phone: (555) 123-4567
+Email: dispatch@centralfleet.com
+
+View Order Details: [CARRIER_ORDER_LINK]
+
+This is an automated notification. Please respond promptly to avoid service disruptions.
+
+Thank you,
+Central Fleet Dispatch Team`
   }
 ];
 
@@ -1826,6 +1903,36 @@ export class EmailTemplateService {
         CUSTOM_CONTENT: data.content,
         ...data.templateData
       }
+    });
+  }
+
+  /**
+   * Send missed pickup date notification to carrier
+   */
+  async sendMissedPickupNotification(data: {
+    carrierEmail: string;
+    carrierName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    estimatedPickupDate: string;
+    daysOverdue: number;
+    carrierOrderLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'carrier_missed_pickup',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_LOCATION: data.pickupLocation,
+        DELIVERY_LOCATION: data.deliveryLocation,
+        ESTIMATED_PICKUP_DATE: data.estimatedPickupDate,
+        DAYS_OVERDUE: data.daysOverdue.toString(),
+        CARRIER_ORDER_LINK: data.carrierOrderLink,
+      },
     });
   }
 }
