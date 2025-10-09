@@ -19,6 +19,7 @@ import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import OrderDocuments from "@/components/orders/order-documents"
+import ConfirmationDialog from "@/components/modals/confirmation-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
 import {
@@ -871,6 +872,10 @@ export default function AdminOrderDetailsPage() {
   const [isRegeneratingInvoice, setIsRegeneratingInvoice] = useState(false)
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false)
   const [showMap, setShowMap] = useState(false)
+  
+  // Invoice confirmation modals
+  const [showRegenerateInvoiceModal, setShowRegenerateInvoiceModal] = useState(false)
+  const [showGenerateInvoiceModal, setShowGenerateInvoiceModal] = useState(false)
   const [newNote, setNewNote] = useState("")
 
   // Inline editing states
@@ -1511,10 +1516,15 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
-  const handleRegenerateInvoice = async () => {
+  const handleRegenerateInvoice = () => {
+    setShowRegenerateInvoiceModal(true)
+  }
+
+  const confirmRegenerateInvoice = async () => {
     if (!adminOrder) return
 
     setIsRegeneratingInvoice(true)
+    setShowRegenerateInvoiceModal(false)
     
     try {
       const response = await fetch(`/api/admin/orders/${orderId}`, {
@@ -1561,10 +1571,15 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
-  const handleGenerateInvoice = async () => {
+  const handleGenerateInvoice = () => {
+    setShowGenerateInvoiceModal(true)
+  }
+
+  const confirmGenerateInvoice = async () => {
     if (!adminOrder) return
 
     setIsGeneratingInvoice(true)
+    setShowGenerateInvoiceModal(false)
     
     try {
       const response = await fetch(`/api/admin/orders/${orderId}`, {
@@ -3892,6 +3907,30 @@ export default function AdminOrderDetailsPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Invoice Regeneration Confirmation Modal */}
+        <ConfirmationDialog
+          isOpen={showRegenerateInvoiceModal}
+          onClose={() => setShowRegenerateInvoiceModal(false)}
+          onConfirm={confirmRegenerateInvoice}
+          title="Regenerate Invoice"
+          description="This action will void all existing invoices for this order and create a new invoice. This cannot be undone. Are you sure you want to continue?"
+          confirmText="Regenerate Invoice"
+          variant="warning"
+          isLoading={isRegeneratingInvoice}
+        />
+
+        {/* Invoice Generation Confirmation Modal */}
+        <ConfirmationDialog
+          isOpen={showGenerateInvoiceModal}
+          onClose={() => setShowGenerateInvoiceModal(false)}
+          onConfirm={confirmGenerateInvoice}
+          title="Generate Invoice"
+          description="This will create a new invoice for this order. Are you sure you want to proceed?"
+          confirmText="Generate Invoice"
+          variant="info"
+          isLoading={isGeneratingInvoice}
+        />
       </div>
     </DashboardLayout>
   )
