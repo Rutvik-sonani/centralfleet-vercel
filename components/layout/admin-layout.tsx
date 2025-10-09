@@ -24,6 +24,7 @@ import {
   Bell,
   HelpCircle,
   DollarSign,
+  MessageSquare,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -110,6 +111,14 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
       href: "/admin/email-logs",
       icon: Mail,
       id: "email-logs",
+      count: 0,
+      showCount: false,
+    },
+    {
+      name: "Templates",
+      href: "/admin/notification-templates",
+      icon: MessageSquare,
+      id: "notification-templates",
       count: 0,
       showCount: false,
     }

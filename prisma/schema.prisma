@@ -8,70 +8,74 @@ datasource db {
 }
 
 model User {
-  id                      Int                      @id @default(autoincrement())
-  email                   String                   @unique @db.VarChar(255)
-  passwordHash            String?                  @map("password_hash") @db.VarChar(255)
-  firstName               String                   @map("first_name") @db.VarChar(100)
-  lastName                String                   @map("last_name") @db.VarChar(100)
-  company                 String                   @db.VarChar(255)
-  role                    Role                     @default(CUSTOMER)
-  createdAt               DateTime                 @default(now()) @map("created_at")
-  updatedAt               DateTime                 @updatedAt @map("updated_at")
-  accountManager          String?                  @map("account_manager") @db.VarChar(255)
-  activeOrders            Int                      @default(0) @map("active_orders")
-  activeQuotes            Int                      @default(0) @map("active_quotes")
-  address                 String?                  @db.VarChar(500)
-  averageOrderValue       Decimal                  @default(0) @map("average_order_value") @db.Decimal(10, 2)
-  contactPerson           String?                  @map("contact_person") @db.VarChar(255)
-  creditLimit             Decimal?                 @map("credit_limit") @db.Decimal(12, 2)
-  creditStatus            String                   @default("Good") @map("credit_status") @db.VarChar(50)
-  currentBalance          Decimal                  @default(0) @map("current_balance") @db.Decimal(12, 2)
-  customerType            CustomerType?            @map("customer_type")
-  lastLogin               DateTime?                @map("last_login")
-  lastOrderDate           DateTime?                @map("last_order_date")
-  overdueInvoices         Int                      @default(0) @map("overdue_invoices")
-  paymentTerms            String?                  @map("payment_terms") @db.VarChar(50)
-  paymentVelocity         Int                      @default(30) @map("payment_velocity")
-  phone                   String?                  @db.VarChar(50)
-  portalStatus            PortalStatus             @default(ACTIVE) @map("portal_status")
-  portalUserCount         Int                      @default(1) @map("portal_user_count")
-  preferredCarriers       String[]                 @default([]) @map("preferred_carriers")
-  preferredService        String?                  @map("preferred_service") @db.VarChar(100)
-  rating                  Decimal?                 @db.Decimal(3, 2)
-  status                  CustomerStatus           @default(ACTIVE)
-  totalOrders             Int                      @default(0) @map("total_orders")
-  totalSpent              Decimal                  @default(0) @map("total_spent") @db.Decimal(12, 2)
-  billingAddress          Json?                    @map("billing_address")
-  isEmailVerified         Boolean                  @default(false) @map("is_email_verified")
-  notificationPreferences Json?                    @map("notification_preferences")
-  organizationName        String?                  @map("organization_name") @db.VarChar(255)
-  organizationRole        OrganizationRole         @default(OWNER) @map("organization_role")
-  parentUserId            Int?                     @map("parent_user_id")
-  zohoBillingAddressId    String?                  @map("zoho_billing_address_id") @db.VarChar(50)
-  zohoContactId           String?                  @map("zoho_contact_id") @db.VarChar(50)
-  addresses               Address[]
-  actionedCarrierRequests CarrierQuoteRequest[]    @relation("RequestLastActionBy")
-  sentCarrierRequests     CarrierQuoteRequest[]    @relation("RequestSentBy")
-  assignedCarrierQuotes   CarrierQuote[]           @relation("QuoteAssignedBy")
-  reviewedCarrierQuotes   CarrierQuote[]           @relation("QuoteReviewedBy")
-  sentFollowUps           CarrierRequestFollowUp[]
-  contactMessageReplies   ContactMessage[]
-  customerActivities      CustomerActivity[]
-  customerContacts        CustomerContact[]
-  customerStats           CustomerStats[]
-  draftInvoices           DraftInvoice[]
-  emailVerificationTokens EmailVerificationToken[]
-  invoices                Invoice[]
-  notifications           Notification[]
-  order_documents         order_documents[]
-  orderNotes              OrderNote[]
-  quoteNotes              QuoteNote[]
-  invoiceNotes            InvoiceNote[]
-  orders                  Order[]
-  quote_documents         quote_documents[]
-  quotes                  Quote[]
-  parentUser              User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
-  organizationUsers       User[]                   @relation("OrganizationUsers")
+  id                                                                   Int                      @id @default(autoincrement())
+  email                                                                String                   @unique @db.VarChar(255)
+  passwordHash                                                         String?                  @map("password_hash") @db.VarChar(255)
+  firstName                                                            String                   @map("first_name") @db.VarChar(100)
+  lastName                                                             String                   @map("last_name") @db.VarChar(100)
+  company                                                              String                   @db.VarChar(255)
+  role                                                                 Role                     @default(CUSTOMER)
+  createdAt                                                            DateTime                 @default(now()) @map("created_at")
+  updatedAt                                                            DateTime                 @updatedAt @map("updated_at")
+  accountManager                                                       String?                  @map("account_manager") @db.VarChar(255)
+  activeOrders                                                         Int                      @default(0) @map("active_orders")
+  activeQuotes                                                         Int                      @default(0) @map("active_quotes")
+  address                                                              String?                  @db.VarChar(500)
+  averageOrderValue                                                    Decimal                  @default(0) @map("average_order_value") @db.Decimal(10, 2)
+  contactPerson                                                        String?                  @map("contact_person") @db.VarChar(255)
+  creditLimit                                                          Decimal?                 @map("credit_limit") @db.Decimal(12, 2)
+  creditStatus                                                         String                   @default("Good") @map("credit_status") @db.VarChar(50)
+  currentBalance                                                       Decimal                  @default(0) @map("current_balance") @db.Decimal(12, 2)
+  customerType                                                         CustomerType?            @map("customer_type")
+  lastLogin                                                            DateTime?                @map("last_login")
+  lastOrderDate                                                        DateTime?                @map("last_order_date")
+  overdueInvoices                                                      Int                      @default(0) @map("overdue_invoices")
+  paymentTerms                                                         String?                  @map("payment_terms") @db.VarChar(50)
+  paymentVelocity                                                      Int                      @default(30) @map("payment_velocity")
+  phone                                                                String?                  @db.VarChar(50)
+  portalStatus                                                         PortalStatus             @default(ACTIVE) @map("portal_status")
+  portalUserCount                                                      Int                      @default(1) @map("portal_user_count")
+  preferredCarriers                                                    String[]                 @default([]) @map("preferred_carriers")
+  preferredService                                                     String?                  @map("preferred_service") @db.VarChar(100)
+  rating                                                               Decimal?                 @db.Decimal(3, 2)
+  status                                                               CustomerStatus           @default(ACTIVE)
+  totalOrders                                                          Int                      @default(0) @map("total_orders")
+  totalSpent                                                           Decimal                  @default(0) @map("total_spent") @db.Decimal(12, 2)
+  billingAddress                                                       Json?                    @map("billing_address")
+  isEmailVerified                                                      Boolean                  @default(false) @map("is_email_verified")
+  notificationPreferences                                              Json?                    @map("notification_preferences")
+  organizationName                                                     String?                  @map("organization_name") @db.VarChar(255)
+  organizationRole                                                     OrganizationRole         @default(OWNER) @map("organization_role")
+  parentUserId                                                         Int?                     @map("parent_user_id")
+  zohoBillingAddressId                                                 String?                  @map("zoho_billing_address_id") @db.VarChar(50)
+  zohoContactId                                                        String?                  @map("zoho_contact_id") @db.VarChar(50)
+  addresses                                                            Address[]
+  actionedCarrierRequests                                              CarrierQuoteRequest[]    @relation("RequestLastActionBy")
+  sentCarrierRequests                                                  CarrierQuoteRequest[]    @relation("RequestSentBy")
+  assignedCarrierQuotes                                                CarrierQuote[]           @relation("QuoteAssignedBy")
+  reviewedCarrierQuotes                                                CarrierQuote[]           @relation("QuoteReviewedBy")
+  sentFollowUps                                                        CarrierRequestFollowUp[]
+  contactMessageReplies                                                ContactMessage[]
+  customerActivities                                                   CustomerActivity[]
+  customerContacts                                                     CustomerContact[]
+  customerStats                                                        CustomerStats[]
+  draftInvoices                                                        DraftInvoice[]
+  emailVerificationTokens                                              EmailVerificationToken[]
+  invoiceNotes                                                         InvoiceNote[]
+  invoices                                                             Invoice[]
+  notification_templates_notification_templates_created_byTousers      notification_templates[] @relation("notification_templates_created_byTousers")
+  notification_templates_notification_templates_organization_idTousers notification_templates[] @relation("notification_templates_organization_idTousers")
+  notifications                                                        Notification[]
+  order_documents                                                      order_documents[]
+  orderNotes                                                           OrderNote[]
+  orders                                                               Order[]
+  quote_documents                                                      quote_documents[]
+  quoteNotes                                                           QuoteNote[]
+  quotes                                                               Quote[]
+  template_history                                                     template_history[]
+  template_usage_logs                                                  template_usage_logs[]
+  parentUser                                                           User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
+  organizationUsers                                                    User[]                   @relation("OrganizationUsers")
 
   @@map("users")
 }
@@ -120,8 +124,8 @@ model Quote {
   carrierQuotes          CarrierQuote[]
   orders                 Order[]
   quote_documents        quote_documents[]
-  vehicles               QuoteVehicle[]
   quoteNotes             QuoteNote[]
+  vehicles               QuoteVehicle[]
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
@@ -148,46 +152,45 @@ model QuoteVehicle {
   @@map("quote_vehicles")
 }
 
-
 model Order {
-  id                     Int                 @id @default(autoincrement())
-  orderId                String              @unique @map("order_id") @db.VarChar(20)
-  quoteId                Int                 @map("quote_id")
-  userId                 Int                 @map("user_id")
-  vehicleId              Int?                @map("vehicle_id")
-  status                 OrderStatus         @default(PENDING)
-  carrierName            String?             @map("carrier_name") @db.VarChar(255)
-  carrierContact         String?             @map("carrier_contact") @db.VarChar(100)
-  carrierPhone           String?             @map("carrier_phone") @db.VarChar(20)
-  carrierEmail           String?             @map("carrier_email") @db.VarChar(255)
-  trackingNumber         String?             @map("tracking_number") @db.VarChar(100)
-  estimatedPickupDate    DateTime?           @map("estimated_pickup_date") @db.Date
-  actualPickupDate       DateTime?           @map("actual_pickup_date") @db.Timestamp(6)
-  estimatedDeliveryDate  DateTime?           @map("estimated_delivery_date") @db.Date
-  actualDeliveryDate     DateTime?           @map("actual_delivery_date") @db.Timestamp(6)
-  createdAt              DateTime            @default(now()) @map("created_at")
-  updatedAt              DateTime            @updatedAt @map("updated_at")
-  customerPrice          Decimal?            @map("customer_price") @db.Decimal(10, 2)
-  pricePerVehicle        Decimal?            @map("price_per_vehicle") @db.Decimal(10, 2)
-  carrierCost            Decimal?            @map("carrier_cost") @db.Decimal(10, 2)
-  carrierCostPerVehicle  Decimal?            @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
-  carrierId              String?             @map("carrier_id") @db.VarChar(255)
-  margin                 Decimal?            @map("margin") @db.Decimal(10, 2)
-  marginPercentage       Decimal?            @map("margin_percentage") @db.Decimal(5, 2)
-  assignedCarrierQuoteId String?             @map("assigned_carrier_quote_id") @db.VarChar(30)
-  carrierSelectionMethod String?             @default("system") @map("carrier_selection_method") @db.VarChar(20)
-  dispatchInstructions   String?             @map("dispatch_instructions")
-  emailCustomerOnStatusChange Boolean       @default(true) @map("email_customer_on_status_change")
-  emailCarrierOnStatusChange  Boolean       @default(false) @map("email_carrier_on_status_change")
-  draftInvoices          DraftInvoice[]
-  invoices               Invoice[]
-  order_documents        order_documents[]
-  notes                  OrderNote[]
-  assignedCarrierQuote   CarrierQuote?       @relation(fields: [assignedCarrierQuoteId], references: [id])
-  Carrier                Carrier?            @relation(fields: [carrierId], references: [id])
-  quote                  Quote               @relation(fields: [quoteId], references: [id])
-  user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicle                QuoteVehicle?       @relation(fields: [vehicleId], references: [id])
+  id                          Int               @id @default(autoincrement())
+  orderId                     String            @unique @map("order_id") @db.VarChar(20)
+  quoteId                     Int               @map("quote_id")
+  userId                      Int               @map("user_id")
+  vehicleId                   Int?              @map("vehicle_id")
+  status                      OrderStatus       @default(PENDING)
+  carrierName                 String?           @map("carrier_name") @db.VarChar(255)
+  carrierContact              String?           @map("carrier_contact") @db.VarChar(100)
+  carrierPhone                String?           @map("carrier_phone") @db.VarChar(20)
+  carrierEmail                String?           @map("carrier_email") @db.VarChar(255)
+  trackingNumber              String?           @map("tracking_number") @db.VarChar(100)
+  estimatedPickupDate         DateTime?         @map("estimated_pickup_date") @db.Date
+  actualPickupDate            DateTime?         @map("actual_pickup_date") @db.Timestamp(6)
+  estimatedDeliveryDate       DateTime?         @map("estimated_delivery_date") @db.Date
+  actualDeliveryDate          DateTime?         @map("actual_delivery_date") @db.Timestamp(6)
+  createdAt                   DateTime          @default(now()) @map("created_at")
+  updatedAt                   DateTime          @updatedAt @map("updated_at")
+  customerPrice               Decimal?          @map("customer_price") @db.Decimal(10, 2)
+  pricePerVehicle             Decimal?          @map("price_per_vehicle") @db.Decimal(10, 2)
+  carrierCost                 Decimal?          @map("carrier_cost") @db.Decimal(10, 2)
+  carrierCostPerVehicle       Decimal?          @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
+  carrierId                   String?           @map("carrier_id") @db.VarChar(255)
+  margin                      Decimal?          @map("margin") @db.Decimal(10, 2)
+  marginPercentage            Decimal?          @map("margin_percentage") @db.Decimal(5, 2)
+  assignedCarrierQuoteId      String?           @map("assigned_carrier_quote_id") @db.VarChar(30)
+  carrierSelectionMethod      String?           @default("system") @map("carrier_selection_method") @db.VarChar(20)
+  dispatchInstructions        String?           @map("dispatch_instructions")
+  emailCarrierOnStatusChange  Boolean           @default(false) @map("email_carrier_on_status_change")
+  emailCustomerOnStatusChange Boolean           @default(true) @map("email_customer_on_status_change")
+  draftInvoices               DraftInvoice[]
+  invoices                    Invoice[]
+  order_documents             order_documents[]
+  notes                       OrderNote[]
+  assignedCarrierQuote        CarrierQuote?     @relation(fields: [assignedCarrierQuoteId], references: [id])
+  Carrier                     Carrier?          @relation(fields: [carrierId], references: [id])
+  quote                       Quote             @relation(fields: [quoteId], references: [id])
+  user                        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle                     QuoteVehicle?     @relation(fields: [vehicleId], references: [id])
 
   @@index([quoteId])
   @@index([userId])
@@ -745,7 +748,6 @@ model CustomerStats {
   @@map("customer_stats")
 }
 
-
 model order_documents {
   id          String         @id @db.VarChar(255)
   order_id    Int
@@ -877,6 +879,71 @@ model ContactMessage {
   @@index([status])
   @@index([email])
   @@map("contact_messages")
+}
+
+model notification_templates {
+  id                                                  Int                   @id @default(autoincrement())
+  template_id                                         String                @unique @db.VarChar(100)
+  name                                                String                @db.VarChar(255)
+  description                                         String?
+  category                                            TemplateCategory      @default(customer)
+  trigger                                             String                @db.VarChar(255)
+  subject                                             String
+  htmlBody                                            String
+  textBody                                            String
+  variables                                           Json?
+  attachments                                         Json?
+  status                                              TemplateStatus        @default(active)
+  version                                             Int                   @default(1)
+  is_default                                          Boolean               @default(false)
+  organization_id                                     Int?
+  created_by                                          Int
+  created_at                                          DateTime              @default(now())
+  updated_at                                          DateTime
+  users_notification_templates_created_byTousers      User                  @relation("notification_templates_created_byTousers", fields: [created_by], references: [id])
+  users_notification_templates_organization_idTousers User?                 @relation("notification_templates_organization_idTousers", fields: [organization_id], references: [id])
+  template_history                                    template_history[]
+  template_usage_logs                                 template_usage_logs[]
+
+  @@index([category])
+  @@index([organization_id])
+  @@index([status])
+  @@index([template_id])
+}
+
+model template_history {
+  id                     Int                    @id @default(autoincrement())
+  template_id            Int
+  version                Int
+  name                   String                 @db.VarChar(255)
+  subject                String
+  htmlBody               String
+  textBody               String
+  variables              Json?
+  change_reason          String?
+  created_by             Int
+  created_at             DateTime               @default(now())
+  users                  User                   @relation(fields: [created_by], references: [id])
+  notification_templates notification_templates @relation(fields: [template_id], references: [id], onDelete: Cascade)
+
+  @@index([template_id])
+  @@index([version])
+}
+
+model template_usage_logs {
+  id                     Int                    @id @default(autoincrement())
+  template_id            Int
+  template_version       Int
+  email_log_id           String?                @db.VarChar(30)
+  used_by                Int
+  variables_used         Json?
+  created_at             DateTime               @default(now())
+  notification_templates notification_templates @relation(fields: [template_id], references: [id], onDelete: Cascade)
+  users                  User                   @relation(fields: [used_by], references: [id])
+
+  @@index([created_at])
+  @@index([template_id])
+  @@index([used_by])
 }
 
 enum Role {
@@ -1089,4 +1156,18 @@ enum ContactMessageStatus {
   READ    @map("read")
   REPLIED @map("replied")
   CLOSED  @map("closed")
+}
+
+enum TemplateCategory {
+  customer
+  carrier
+  admin
+  system
+}
+
+enum TemplateStatus {
+  active
+  inactive
+  draft
+  archived
 }
