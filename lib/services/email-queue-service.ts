@@ -203,11 +203,11 @@ export class EmailQueueService {
           const emailData = emailLog.emailData as any
           const ccEmails = emailData?.ccEmail || []
           
-          console.log(`[EMAIL QUEUE] Invoice email data:`, {
-            recipientEmail: emailLog.recipientEmail,
-            ccEmails: ccEmails,
-            emailData: emailData
-          })
+          // console.log(`[EMAIL QUEUE] Invoice email data:`, {
+          //   recipientEmail: emailLog.recipientEmail,
+          //   ccEmails: ccEmails,
+          //   emailData: emailData
+          // })
           
           // Prepare PDF attachment if available
           const attachments = []
@@ -217,7 +217,7 @@ export class EmailQueueService {
               content: templateData.pdfBuffer,
               contentType: 'application/pdf'
             })
-            console.log(`[EMAIL QUEUE] PDF attachment prepared: ${attachments[0].filename}`)
+            // console.log(`[EMAIL QUEUE] PDF attachment prepared: ${attachments[0].filename}`)
           }
           
           emailResult = await emailTemplateService.sendEmail({

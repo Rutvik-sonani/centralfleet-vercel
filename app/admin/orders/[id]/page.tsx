@@ -1750,7 +1750,7 @@ export default function AdminOrderDetailsPage() {
     }
 
     setInvoiceEmailData(defaultEmailData)
-    console.log("inv===========>",invoiceEmailData)
+    // console.log("inv===========>",invoiceEmailData)
     setShowSendInvoiceModal(true)
   }
 
@@ -1760,15 +1760,6 @@ export default function AdminOrderDetailsPage() {
     setIsSendingInvoice(true)
     
     try {
-      console.log('[FRONTEND] Sending invoice email data:', {
-        invoiceId: order.invoice.number,
-        emailData: {
-          to: invoiceEmailData.to,
-          cc: invoiceEmailData.cc,
-          subject: invoiceEmailData.subject,
-          templateData: invoiceEmailData.templateData
-        }
-      })
       
       const response = await fetch('/api/admin/email/send-invoice', {
         method: 'POST',

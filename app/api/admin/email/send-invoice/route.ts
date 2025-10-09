@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { emailQueueService } from '@/lib/services/email-queue-service'
 import { prisma } from '@/lib/prisma'
-const { generateInvoicePDFWithPuppeteer } = require('@/lib/pdf-puppeteer.js')
-
+import { generateInvoicePDFWithPuppeteer } from '@/lib/pdf-puppeteer'
 /**
  * API endpoint to send invoice email to customer
  * POST /api/email/send-invoice

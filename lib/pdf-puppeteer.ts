@@ -102,10 +102,15 @@ export async function generateInvoicePDFWithPuppeteer(invoice: PuppeteerInvoice)
 function generateInvoiceHTML(invoice: PuppeteerInvoice): string {
   const currency = (v: number) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   
+  const pickupAddress = invoice.pickupLocation ? invoice.pickupLocation.address : '';
   const pickupCity = invoice.pickupLocation ? invoice.pickupLocation.city : '';
   const pickupState = invoice.pickupLocation ? invoice.pickupLocation.state : '';
+  const pickupZip = invoice.pickupLocation ? invoice.pickupLocation.zip : '';
+  
+  const deliveryAddress = invoice.deliveryLocation ? invoice.deliveryLocation.address : '';
   const deliveryCity = invoice.deliveryLocation ? invoice.deliveryLocation.city : '';
   const deliveryState = invoice.deliveryLocation ? invoice.deliveryLocation.state : '';
+  const deliveryZip = invoice.deliveryLocation ? invoice.deliveryLocation.zip : '';
   
   return `
     <!DOCTYPE html>
@@ -121,172 +126,215 @@ function generateInvoiceHTML(invoice: PuppeteerInvoice): string {
         
         body {
           font-family: 'Helvetica', Arial, sans-serif;
-          font-size: 11pt;
-          line-height: 1.5;
-          color: #000000;
+          font-size: 10pt;
+          line-height: 1.3;
+          color: #1f2937;
           background: white;
           padding: 20px;
         }
         
-        .header-table {
-          width: 100%;
-          margin-bottom: 25px;
+        .header-section {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          margin-bottom: 20px;
+        }
+        
+        .company-info {
+          flex: 1;
         }
         
         .company-name {
-          font-size: 28pt;
+          font-size: 18pt;
           font-weight: bold;
           color: #2563eb;
-          margin-bottom: 5px;
+          margin-bottom: 4px;
         }
         
         .company-details {
-          font-size: 11pt;
-          color: #2563eb;
-          line-height: 1.6;
+          font-size: 9pt;
+          color: #6b7280;
+          line-height: 1.4;
+        }
+        
+        .invoice-info {
+          text-align: right;
         }
         
         .invoice-title {
-          font-size: 42pt;
+          font-size: 24pt;
           font-weight: bold;
           color: #2563eb;
-          text-align: right;
           margin-bottom: 10px;
         }
         
         .info-box {
           display: inline-block;
-          margin-bottom: 6px;
+          margin-bottom: 4px;
           white-space: nowrap;
         }
         
         .info-label {
           background: #2563eb;
           color: white;
-          padding: 6px 12px;
+          padding: 6px 10px;
           font-weight: bold;
-          font-size: 10pt;
+          font-size: 8pt;
           border: 2px solid #2563eb;
           border-radius: 4px 0 0 4px;
           display: inline-block;
-          min-width: 95px;
+          min-width: 90px;
           text-align: center;
         }
         
         .info-value {
           border: 2px solid #2563eb;
           border-left: none;
-          padding: 6px 12px;
-          font-size: 10pt;
+          padding: 6px 10px;
+          font-size: 8pt;
           background: white;
           border-radius: 0 4px 4px 0;
           display: inline-block;
-          min-width: 150px;
+          min-width: 120px;
+          font-weight: bold;
         }
         
         .separator {
-          height: 3px;
+          height: 2px;
           background: #2563eb;
-          margin: 25px 0;
+          margin: 20px 0;
         }
         
-        .bill-to-card {
-          border: 2px solid #e5e7eb;
+        .bill-to-section {
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
           border-radius: 8px;
-          padding: 20px;
+          padding: 15px;
           margin-bottom: 20px;
-          background: white;
         }
         
         .section-title {
           font-weight: bold;
-          font-size: 12pt;
+          font-size: 10pt;
           color: #2563eb;
-          margin-bottom: 5px;
+          margin-bottom: 6px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
         }
         
         .section-underline {
           height: 2px;
           background: #2563eb;
           width: 40px;
-          margin-bottom: 12px;
+          margin-bottom: 10px;
         }
         
         .section-content {
-          font-size: 11pt;
-          line-height: 1.6;
-          color: #000000;
+          font-size: 10pt;
+          line-height: 1.4;
+          color: #374151;
         }
         
-        .locations-table {
-          width: 100%;
+        .locations-section {
+          display: flex;
+          gap: 15px;
           margin-bottom: 20px;
-          border-collapse: separate;
-          border-spacing: 10px 0;
         }
         
         .location-box {
+          flex: 1;
           background: #f9fafb;
           border: 1px solid #e5e7eb;
-          padding: 15px;
           border-radius: 6px;
-          vertical-align: top;
+          padding: 15px;
+        }
+        
+        .line-items-section {
+          margin-bottom: 20px;
         }
         
         .data-table {
           width: 100%;
           border-collapse: collapse;
           margin-bottom: 0;
+          border-radius: 6px;
+          overflow: hidden;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
         }
         
         .data-table th {
           background: #2563eb;
           color: white;
           font-weight: bold;
-          font-size: 11pt;
-          padding: 12px 10px;
+          font-size: 9pt;
+          padding: 10px 12px;
           text-align: left;
-          border: 1px solid #2563eb;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+        
+        .data-table th:first-child {
+          text-align: left;
+        }
+        
+        .data-table th:last-child {
+          text-align: right;
         }
         
         .data-table td {
-          font-size: 11pt;
-          padding: 12px 10px;
-          border: 1px solid #e5e7eb;
+          font-size: 10pt;
+          padding: 10px 12px;
+          border-bottom: 1px solid #e5e7eb;
           background: white;
         }
         
-        .amount-col {
+        .data-table td:first-child {
+          text-align: left;
+        }
+        
+        .data-table td:last-child {
           text-align: right;
           font-weight: bold;
         }
         
+        .data-table tbody tr:hover {
+          background: #f8fafc;
+        }
+        
+        .totals-section {
+          display: flex;
+          justify-content: flex-end;
+          margin-bottom: 25px;
+        }
+        
         .totals-table {
-          width: 380px;
-          margin-left: auto;
-          margin-top: 0;
+          width: 320px;
           border-collapse: collapse;
+          border-radius: 6px;
+          overflow: hidden;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
         }
         
         .total-row td {
-          padding: 12px 20px;
-          font-size: 12pt;
-          border: 1px solid #e5e7eb;
+          padding: 8px 15px;
+          font-size: 10pt;
+          border-bottom: 1px solid #e5e7eb;
           background: white;
         }
         
         .total-row.subtotal td {
           font-weight: bold;
           color: #2563eb;
-          font-size: 13pt;
+          font-size: 11pt;
+          background: #f8fafc;
         }
         
         .total-row.final td {
           background: #2563eb;
           color: white;
           font-weight: bold;
-          font-size: 13pt;
-          border: 2px solid #2563eb;
+          font-size: 12pt;
+          border: none;
         }
         
         .text-right {
@@ -294,56 +342,60 @@ function generateInvoiceHTML(invoice: PuppeteerInvoice): string {
         }
         
         .footer {
-          margin-top: 40px;
+          margin-top: 30px;
           text-align: center;
-          font-size: 10pt;
+          font-size: 8pt;
           color: #6b7280;
+          line-height: 1.4;
         }
         
         .footer-line {
-          height: 3px;
+          height: 2px;
           background: #2563eb;
-          margin-bottom: 15px;
+          margin-bottom: 10px;
+        }
+        
+        .footer-content {
+          max-width: 500px;
+          margin: 0 auto;
         }
       </style>
     </head>
     <body>
-      <!-- Header -->
-      <table class="header-table" cellpadding="0" cellspacing="0">
-        <tr>
-          <td style="width: 50%; vertical-align: top;">
-            <div class="company-name">${invoice.company.name}</div>
-            <div class="company-details">
-              ${invoice.company.address.street}<br>
-              ${invoice.company.address.city}, ${invoice.company.address.province} ${invoice.company.address.postalCode}<br>
-              ${invoice.company.phone}<br>
-              ${invoice.company.email}
-            </div>
-          </td>
-          <td style="width: 50%; vertical-align: top; text-align: right;">
-            <div class="invoice-title">Invoice</div>
-            <div class="info-box">
-              <span class="info-label">Invoice #</span><span class="info-value">${invoice.number}</span>
-            </div><br>
-            <div class="info-box">
-              <span class="info-label">Invoice Date</span><span class="info-value">${invoice.issueDate}</span>
-            </div><br>
-            <div class="info-box">
-              <span class="info-label">Due Date</span><span class="info-value">${invoice.dueDate}</span>
-            </div>
-          </td>
-        </tr>
-      </table>
+      <!-- Header Section -->
+      <div class="header-section">
+        <div class="company-info">
+          <div class="company-name">${invoice.company.name}</div>
+          <div class="company-details">
+            ${invoice.company.address.street}<br>
+            ${invoice.company.address.city}, ${invoice.company.address.province} ${invoice.company.address.postalCode}<br>
+            Phone: ${invoice.company.phone}<br>
+            Email: ${invoice.company.email}
+          </div>
+        </div>
+        <div class="invoice-info">
+          <div class="invoice-title">INVOICE</div>
+          <div class="info-box">
+            <span class="info-label">Invoice #</span><span class="info-value">${invoice.number}</span>
+          </div><br>
+          <div class="info-box">
+            <span class="info-label">Invoice Date</span><span class="info-value">${invoice.issueDate}</span>
+          </div><br>
+          <div class="info-box">
+            <span class="info-label">Due Date</span><span class="info-value">${invoice.dueDate}</span>
+          </div>
+        </div>
+      </div>
       
       <!-- Separator -->
       <div class="separator"></div>
       
-      <!-- Bill To -->
-      <div class="bill-to-card">
-        <div class="section-title">BILL TO</div>
+      <!-- Bill To Section -->
+      <div class="bill-to-section">
+        <div class="section-title">Bill To</div>
         <div class="section-underline"></div>
         <div class="section-content">
-          ${invoice.customer.company ? invoice.customer.company + '<br>' : ''}
+          ${invoice.customer.company ? '<strong>' + invoice.customer.company + '</strong><br>' : ''}
           ${invoice.customer.name}<br>
           ${invoice.customer.billingAddress.street}<br>
           ${invoice.customer.billingAddress.city}, ${invoice.customer.billingAddress.province} ${invoice.customer.billingAddress.postalCode}<br>
@@ -352,122 +404,117 @@ function generateInvoiceHTML(invoice: PuppeteerInvoice): string {
         </div>
       </div>
       
-      <!-- Locations -->
-      <table class="locations-table" cellpadding="0" cellspacing="0">
-        <tr>
-          <td class="location-box" style="width: 50%;">
-            <div class="section-title">PICKUP LOCATION</div>
-            <div class="section-underline"></div>
-            <div class="section-content">
-              ${pickupCity}<br>
-              ${pickupCity}, ${pickupState} Canada
-            </div>
-          </td>
-          <td class="location-box" style="width: 50%;">
-            <div class="section-title">DELIVERY LOCATION</div>
-            <div class="section-underline"></div>
-            <div class="section-content">
-              ${deliveryCity}<br>
-              ${deliveryCity}, ${deliveryState} Canada
-            </div>
-          </td>
-        </tr>
-      </table>
+      <!-- Locations Section -->
+      <div class="locations-section">
+        <div class="location-box">
+          <div class="section-title">Pickup Location</div>
+          <div class="section-underline"></div>
+          <div class="section-content">
+            ${pickupCity}<br>
+            ${pickupCity}${pickupState ? ', ' + pickupState : ''} Canada
+          </div>
+        </div>
+        <div class="location-box">
+          <div class="section-title">Delivery Location</div>
+          <div class="section-underline"></div>
+          <div class="section-content">
+            ${deliveryCity}<br>
+            ${deliveryCity}${deliveryState ? ', ' + deliveryState : ''} Canada
+          </div>
+        </div>
+      </div>
       
-      <!-- Data Table -->
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th style="width: 60px;">Year</th>
-            <th style="width: 90px;">Make</th>
-            <th style="width: 90px;">Model</th>
-            <th style="width: 120px;">VIN</th>
-            <th style="width: auto;">Service</th>
-            <th style="width: 120px;" class="amount-col">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${invoice.vehicles && invoice.vehicles.length > 0 ? 
-            invoice.vehicles.map(vehicle => `
+      <!-- Line Items Section -->
+      <div class="line-items-section">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 8%;">Year</th>
+              <th style="width: 12%;">Make</th>
+              <th style="width: 12%;">Model</th>
+              <th style="width: 18%;">VIN</th>
+              <th style="width: 30%;">Service</th>
+              <th style="width: 20%;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${invoice.lineItems.map(item => `
               <tr>
-                <td>${vehicle.year || '—'}</td>
-                <td>${vehicle.make || '—'}</td>
-                <td>${vehicle.model || '—'}</td>
-                <td>${vehicle.vin ? '...' + vehicle.vin.slice(-6) : '—'}</td>
-                <td>Vehicle Transport Service</td>
-                <td class="amount-col">${currency(invoice.subtotal)}</td>
+                <td>${invoice.vehicles && invoice.vehicles[0] ? invoice.vehicles[0].year : '—'}</td>
+                <td>${invoice.vehicles && invoice.vehicles[0] ? invoice.vehicles[0].make : '—'}</td>
+                <td>${invoice.vehicles && invoice.vehicles[0] ? invoice.vehicles[0].model : '—'}</td>
+                <td>${invoice.vehicles && invoice.vehicles[0] ? invoice.vehicles[0].vin : '—'}</td>
+                <td>
+                  <strong>${item.description}</strong>
+                  ${item.details ? '<br><span style="color: #6b7280; font-size: 10pt;">' + item.details + '</span>' : ''}
+                </td>
+                <td>${currency(item.total)}</td>
               </tr>
-            `).join('') :
-            invoice.lineItems.map(item => `
+            `).join('')}
+            ${invoice.lineItems.length === 1 ? `
               <tr>
                 <td>—</td>
                 <td>—</td>
                 <td>—</td>
                 <td>—</td>
-                <td>${item.description.replace(/\s*\(VIN:.*?\)/, '')}</td>
-                <td class="amount-col">${currency(item.total)}</td>
+                <td><strong>FUEL SURCHARGE</strong></td>
+                <td>$0.00</td>
               </tr>
-            `).join('')
-          }
-          <tr>
-            <td>—</td>
-            <td>—</td>
-            <td>—</td>
-            <td>—</td>
-            <td>FUEL SURCHARGE</td>
-            <td class="amount-col">${currency(0)}</td>
-          </tr>
-        </tbody>
-      </table>
+            ` : ''}
+          </tbody>
+        </table>
+      </div>
       
-      <!-- Totals -->
-      <table class="totals-table">
-        <tr class="total-row subtotal">
-          <td>SUBTOTAL</td>
-          <td class="text-right">${currency(invoice.subtotal)}</td>
-        </tr>
-        ${invoice.gstRate && invoice.gstAmount && invoice.gstRate > 0 ? `
-          <tr class="total-row">
-            <td>GST (${invoice.gstRate.toFixed(2)}%)</td>
-            <td class="text-right">${currency(invoice.gstAmount)}</td>
+      <!-- Totals Section -->
+      <div class="totals-section">
+        <table class="totals-table">
+          <tr class="total-row subtotal">
+            <td>SUBTOTAL</td>
+            <td class="text-right">${currency(invoice.subtotal)}</td>
           </tr>
-        ` : ''}
-        ${invoice.qstRate && invoice.qstAmount && invoice.qstRate > 0 ? `
-          <tr class="total-row">
-            <td>QST (${invoice.qstRate.toFixed(2)}%)</td>
-            <td class="text-right">${currency(invoice.qstAmount)}</td>
+          ${invoice.gstRate && invoice.gstAmount && invoice.gstRate > 0 ? `
+            <tr class="total-row">
+              <td>GST (${invoice.gstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(invoice.gstAmount)}</td>
+            </tr>
+          ` : ''}
+          ${invoice.qstRate && invoice.qstAmount && invoice.qstRate > 0 ? `
+            <tr class="total-row">
+              <td>QST (${invoice.qstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(invoice.qstAmount)}</td>
+            </tr>
+          ` : ''}
+          ${invoice.hstRate && invoice.hstAmount && invoice.hstRate > 0 ? `
+            <tr class="total-row">
+              <td>HST (${invoice.hstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(invoice.hstAmount)}</td>
+            </tr>
+          ` : ''}
+          ${invoice.pstRate && invoice.pstAmount && invoice.pstRate > 0 ? `
+            <tr class="total-row">
+              <td>PST (${invoice.pstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(invoice.pstAmount)}</td>
+            </tr>
+          ` : ''}
+          ${(!invoice.gstRate && !invoice.qstRate && !invoice.hstRate && !invoice.pstRate) || 
+            (invoice.tax > 0 && !(invoice.gstAmount || invoice.qstAmount || invoice.hstAmount || invoice.pstAmount)) ? `
+            <tr class="total-row">
+              <td>Tax (${(invoice.taxRate || 0).toFixed(2)}%)</td>
+              <td class="text-right">${currency(invoice.tax)}</td>
+            </tr>
+          ` : ''}
+          <tr class="total-row final">
+            <td>TOTAL</td>
+            <td class="text-right">${currency(invoice.amount)}</td>
           </tr>
-        ` : ''}
-        ${invoice.hstRate && invoice.hstAmount && invoice.hstRate > 0 ? `
-          <tr class="total-row">
-            <td>HST (${invoice.hstRate.toFixed(2)}%)</td>
-            <td class="text-right">${currency(invoice.hstAmount)}</td>
-          </tr>
-        ` : ''}
-        ${invoice.pstRate && invoice.pstAmount && invoice.pstRate > 0 ? `
-          <tr class="total-row">
-            <td>PST (${invoice.pstRate.toFixed(2)}%)</td>
-            <td class="text-right">${currency(invoice.pstAmount)}</td>
-          </tr>
-        ` : ''}
-        ${(!invoice.gstRate && !invoice.qstRate && !invoice.hstRate && !invoice.pstRate) || 
-          (invoice.tax > 0 && !(invoice.gstAmount || invoice.qstAmount || invoice.hstAmount || invoice.pstAmount)) ? `
-          <tr class="total-row">
-            <td>Tax (${(invoice.taxRate || 0).toFixed(2)}%)</td>
-            <td class="text-right">${currency(invoice.tax)}</td>
-          </tr>
-        ` : ''}
-        <tr class="total-row final">
-          <td>TOTAL</td>
-          <td class="text-right">${currency(invoice.amount)}</td>
-        </tr>
-      </table>
+        </table>
+      </div>
       
       <!-- Footer -->
       <div class="footer">
         <div class="footer-line"></div>
-        <div>
-          If you have any questions concerning this invoice, please contact. Accounting at ${invoice.company.phone} or email us at ${invoice.company.email}
+        <div class="footer-content">
+          If you have any questions concerning this invoice, please contact our accounting department at ${invoice.company.phone} or email us at ${invoice.company.email}
         </div>
       </div>
     </body>
