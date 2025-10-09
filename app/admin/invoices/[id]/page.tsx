@@ -1898,7 +1898,9 @@ export default function AdminInvoiceDetailsPage() {
                     )}
                     Payment Status
                   </CardTitle>
-                  <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                  {invoice.status === "draft" && (
+                    <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
