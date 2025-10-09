@@ -1887,7 +1887,12 @@ export default function AdminInvoiceDetailsPage() {
             {/* Payment Status */}
             <Card className={`${invoice.status === "paid" ? "border-green-200" : invoice.status === "overdue" ? "border-red-200" : "border-orange-200"}`}>
               <CardHeader className="text-lg">
-                <div className="section-header group cursor-pointer" onClick={() => handleEditSection('paymentStatus')}>
+                <div 
+                  className="section-header group cursor-pointer" 
+                  {...(invoice.status !== "draft" && {
+                    onClick: () => handleEditSection('paymentStatus')
+                  })}
+                >
                   <CardTitle className="flex items-center text-lg">
                     {invoice.status === "paid" ? (
                       <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
@@ -1898,7 +1903,7 @@ export default function AdminInvoiceDetailsPage() {
                     )}
                     Payment Status
                   </CardTitle>
-                  {invoice.status === "draft" && (
+                  {invoice.status !== "draft" && (
                     <Edit className="h-4 w-4 section-edit-icon opacity-0 group-hover:opacity-100 transition-opacity" />
                   )}
                 </div>
