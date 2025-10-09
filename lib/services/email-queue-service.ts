@@ -13,6 +13,9 @@ export interface EmailQueueOptions {
   relatedEntityType?: string
   relatedEntityId?: string
   priority?: 'low' | 'normal' | 'high'
+  ccEmail?: string[]
+  customSubject?: string
+  customContent?: string
 }
 
 export interface EmailResult {
@@ -58,8 +61,18 @@ export class EmailQueueService {
       templateData,
       relatedEntityType,
       relatedEntityId,
-      priority = 'normal'
+      priority = 'normal',
+      ccEmail,
+      customSubject,
+      customContent
     } = options
+
+    console.log(`[EMAIL QUEUE] Received options:`, {
+      recipientEmail,
+      ccEmail,
+      customSubject,
+      templateType
+    })
 
     // Generate unique email key
     const emailKey = this.generateEmailKey(
@@ -70,6 +83,12 @@ export class EmailQueueService {
     )
 
     console.log(`[EMAIL QUEUE] Processing email: ${emailKey}`)
+    console.log(`[EMAIL QUEUE] Email options:`, {
+      recipientEmail,
+      ccEmail,
+      templateType,
+      customSubject
+    })
 
     try {
       // Attempt to create email log entry (atomic operation)
@@ -83,11 +102,21 @@ export class EmailQueueService {
           relatedEntityId,
           status: EmailLogStatus.PENDING,
           attempts: 1,
-          emailData: templateData,
+          emailData: {
+            ...templateData,
+            ccEmail: ccEmail,
+            customSubject,
+            customContent
+          },
         }
       })
 
       console.log(`[EMAIL QUEUE] Email reserved: ${emailKey}`)
+      console.log(`[EMAIL QUEUE] Stored emailData:`, {
+        ccEmail: ccEmail,
+        customSubject,
+        customContent
+      })
 
       // Send the email
       return await this.sendEmail(emailLog.id, templateData)
@@ -170,7 +199,42 @@ export class EmailQueueService {
           emailResult = await emailTemplateService.sendQuoteAcceptedToCustomer(templateData)
           break
         case 'invoice_sent':
-          emailResult = await emailTemplateService.sendInvoiceToCustomer(templateData)
+          // Use template #8 (Invoice Sent) with template data
+          const emailData = emailLog.emailData as any
+          const ccEmails = emailData?.ccEmail || []
+          
+          // console.log(`[EMAIL QUEUE] Invoice email data:`, {
+          //   recipientEmail: emailLog.recipientEmail,
+          //   ccEmails: ccEmails,
+          //   emailData: emailData
+          // })
+          
+          // Prepare PDF attachment if available
+          const attachments = []
+          if (templateData.pdfBuffer) {
+            attachments.push({
+              filename: `invoice-${templateData.invoiceId || 'unknown'}.pdf`,
+              content: templateData.pdfBuffer,
+              contentType: 'application/pdf'
+            })
+            // console.log(`[EMAIL QUEUE] PDF attachment prepared: ${attachments[0].filename}`)
+          }
+          
+          emailResult = await emailTemplateService.sendEmail({
+            templateId: 'invoice_sent',
+            to: emailLog.recipientEmail,
+            cc: ccEmails && ccEmails.length > 0 ? ccEmails : undefined,
+            variables: {
+              CUSTOMER_NAME: templateData.customerName || 'Customer',
+              ORDER_ID: templateData.orderId || 'N/A',
+              VEHICLE_DETAILS: templateData.vehicleDetails || 'Vehicle',
+              PICKUP_ADDRESS: templateData.pickupAddress || 'Pickup Location',
+              DELIVERY_ADDRESS: templateData.deliveryAddress || 'Delivery Location',
+              AMOUNT: templateData.amount || '$0.00',
+              INVOICE_LINK: templateData.invoiceLink || `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${templateData.orderId || 'unknown'}`
+            },
+            attachments: attachments
+          })
           break
         case 'carrier_dispatch':
           emailResult = await emailTemplateService.sendDispatchToCarrier(templateData)
@@ -227,6 +291,9 @@ export class EmailQueueService {
             break
         case 'carrier_follow_up':
           emailResult = await emailTemplateService.sendCarrierFollowUpEmail(templateData)
+          break
+        case 'carrier_missed_pickup':
+          emailResult = await emailTemplateService.sendMissedPickupNotification(templateData)
           break
         case 'email_verification':
           emailResult = await emailTemplateService.sendEmailVerification(templateData)

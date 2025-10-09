@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
@@ -923,6 +924,13 @@ export default function AdminOrderDetailsPage() {
   const [showShareOrderModal, setShowShareOrderModal] = useState(false)
   const [showSendInvoiceModal, setShowSendInvoiceModal] = useState(false)
   const [showMarkAsPaidModal, setShowMarkAsPaidModal] = useState(false)
+  const [isSendingInvoice, setIsSendingInvoice] = useState(false)
+  const [invoiceEmailData, setInvoiceEmailData] = useState({
+    to: '',
+    cc: '',
+    subject: '',
+    templateData:{}    
+  })
 
   // Success states
   const [showUpdateSuccess, setShowUpdateSuccess] = useState(false)
@@ -1808,6 +1816,96 @@ export default function AdminOrderDetailsPage() {
 
     setShowContactCarrierModal(false)
     setShowCarrierContactSuccess(true)
+  }
+
+  const handleOpenSendInvoiceModal = () => {
+    if (!order || !order.invoice) return
+
+    // Set default email data for template #8 (Invoice Sent)
+    const defaultEmailData = {
+      to: order.customer.email,
+      cc: [], // Support multiple CC emails as array
+      subject: `Invoice – Order #${order.id}`,
+      templateData: {
+        customerName: order.customer.contact,
+        orderId: order.id,
+        vehicleDetails: `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`,
+        pickupAddress: order.route.pickup?.address || order.route.from,
+        deliveryAddress: order.route.delivery?.address || order.route.to,
+        amount: order.invoice.amountDue.toFixed(2),
+        invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${order.invoice.number}`
+      }
+    }
+
+    setInvoiceEmailData(defaultEmailData)
+    // console.log("inv===========>",invoiceEmailData)
+    setShowSendInvoiceModal(true)
+  }
+
+  const handleSendInvoiceEmail = async () => {
+    if (!order || !order.invoice) return
+
+    setIsSendingInvoice(true)
+    
+    try {
+      
+      const response = await fetch('/api/admin/email/send-invoice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoiceId: order.invoice.number,
+          emailData: {
+            to: invoiceEmailData.to,
+            cc: invoiceEmailData.cc,
+            subject: invoiceEmailData.subject,
+            templateData: invoiceEmailData.templateData
+          }
+        })
+      })
+
+      const result = await response.json()
+      
+      if (result.success) {
+        // Add internal note about the sent invoice
+        const note = {
+          id: Date.now().toString(),
+          author: order.assignedVA || 'Admin User',
+          content: `Invoice email sent to customer: "${invoiceEmailData.subject}"`,
+          timestamp: new Date().toLocaleString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          }),
+          type: "communication" as const,
+        }
+
+        setOrder({
+          ...order,
+          internalNotes: [note, ...(order.internalNotes || [])],
+        })
+
+        setShowSendInvoiceModal(false)
+        
+        toast({
+          title: "Success",
+          description: "Invoice email sent successfully!",
+        })
+      } else {
+        throw new Error(result.error || 'Failed to send invoice email')
+      }
+    } catch (error) {
+      console.error('Failed to send invoice email:', error)
+      toast({
+        title: "Error",
+        description: "Failed to send invoice email. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSendingInvoice(false)
+    }
   }
 
   const formatCurrency = (amount?: number) => {
@@ -2965,16 +3063,16 @@ export default function AdminOrderDetailsPage() {
                               {isGeneratingInvoice ? "Generating..." : "Generate Invoice"}
                             </Button>
                           )}
-                          {order.invoice.invoiceStatus === "unsent" && order.invoice.paymentStatus !== "draft" && (
+                            {order.invoice.paymentStatus !== "draft" && (
                             <Button
                               size="sm"
-                              onClick={() => setShowSendInvoiceModal(true)}
+                              onClick={handleOpenSendInvoiceModal}
                               className="flex-1 bg-blue-600 hover:bg-blue-700"
                             >
                               <Send className="h-4 w-4 mr-2" />
-                              Send Invoice
+                              Send Invoice to Customer
                             </Button>
-                          )}
+                            )}  
                           <Button
                             size="sm"
                             variant="outline"
@@ -3668,6 +3766,132 @@ export default function AdminOrderDetailsPage() {
             </div>
           </div>
         )}
+
+        {/* Send Invoice Modal */}
+
+        <Dialog open={showSendInvoiceModal} onOpenChange={setShowSendInvoiceModal}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Send Invoice to Customer</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex flex-col gap-4">
+                <div>
+                  <Label htmlFor="invoiceTo">To</Label>
+                  <Input
+                    id="invoiceTo"
+                    value={invoiceEmailData.to}
+                    onChange={(e) => setInvoiceEmailData({ ...invoiceEmailData, to: e.target.value })}
+                    placeholder="customer@example.com"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="invoiceCc">CC (Optional)</Label>
+                  <div className="border rounded-md p-2 min-h-[40px] flex flex-wrap gap-2 items-center focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+                    {/* CC Chips */}
+                    {Array.isArray(invoiceEmailData.cc) && invoiceEmailData.cc.map((email, index) => (
+                      <div key={index} className="inline-flex items-center gap-1 bg-gray-100 rounded-full px-3 py-1 text-sm">
+                        <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                          {email.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="text-gray-700">{email}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newCc = invoiceEmailData.cc.filter((_, i) => i !== index)
+                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                          }}
+                          className="text-gray-400 hover:text-gray-600 ml-1"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    
+                    {/* Input field */}
+                    <input
+                      id="invoiceCc"
+                      type="email"
+                      className="flex-1 min-w-[200px] border-none outline-none bg-transparent text-sm"
+                      placeholder={Array.isArray(invoiceEmailData.cc) && invoiceEmailData.cc.length > 0 ? "" : "cc1@example.com, cc2@example.com"}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
+                          e.preventDefault()
+                          const value = e.currentTarget.value.trim()
+                          if (value && value.includes('@')) {
+                            const newCc = [...(Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []), value]
+                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                            e.currentTarget.value = ''
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const value = e.target.value.trim()
+                        if (value && value.includes('@')) {
+                          const newCc = [...(Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []), value]
+                          setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                          e.target.value = ''
+                        }
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Press Enter, comma, or space to add email addresses
+                  </p>
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="invoiceSubject">Subject</Label>
+                <Input
+                  id="invoiceSubject"
+                  value={invoiceEmailData.subject}
+                  onChange={(e) => setInvoiceEmailData({ ...invoiceEmailData, subject: e.target.value })}
+                  placeholder="Invoice – Order #ORD-001"
+                />
+              </div>
+                <div>
+                  <Label htmlFor="invoiceContent">Email Content (Preview)</Label>
+                  <div className="border rounded-md p-4 bg-gray-50 text-sm">
+                    <p><strong>To:</strong> {invoiceEmailData.templateData?.customerName}</p>
+                    <p><strong>Vehicle:</strong> {invoiceEmailData.templateData?.vehicleDetails}</p>
+                    <p><strong>Pickup:</strong> {invoiceEmailData.templateData?.pickupAddress}</p>
+                    <p><strong>Delivery:</strong> {invoiceEmailData.templateData?.deliveryAddress}</p>
+                    <p><strong>Amount:</strong> ${invoiceEmailData.templateData?.amount}</p>
+                    <p><strong>Invoice Link:</strong> {invoiceEmailData.templateData?.invoiceLink}</p>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    This email will be sent using template #8 with the above data.
+                  </p>
+                </div>
+              <div className="flex justify-end space-x-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowSendInvoiceModal(false)}
+                  disabled={isSendingInvoice}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSendInvoiceEmail}
+                  className="bg-blue-600 hover:bg-blue-700"
+                  disabled={isSendingInvoice}
+                >
+                  {isSendingInvoice ? (
+                    <>
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-4 w-4 mr-2" />
+                      Send Email
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   )
