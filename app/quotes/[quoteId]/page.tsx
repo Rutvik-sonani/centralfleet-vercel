@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
-import BillingAddressModal from "@/components/modals/billing-address-modal"
 import { useAuth } from "@/contexts/auth-context"
 import {
   ArrowLeft,
@@ -319,7 +318,6 @@ export default function QuoteDetailsPage() {
   const [showSuccessToast, setShowSuccessToast] = useState(false)
   const [showMap, setShowMap] = useState(false)
   const [isClient, setIsClient] = useState(false)
-  const [showBillingAddressModal, setShowBillingAddressModal] = useState(false)
   const [userProfile, setUserProfile] = useState<any>(null)
 
   // Prevent hydration mismatch by only calculating expiration on client
@@ -408,26 +406,8 @@ export default function QuoteDetailsPage() {
   }
 
   const handleAcceptQuote = async () => {
-    // Check if user has billing address
-    if (!userProfile?.billingAddress || !isValidBillingAddress(userProfile.billingAddress)) {
-      setShowBillingAddressModal(true)
-      return
-    }
-
     // Proceed with quote acceptance
     await proceedWithQuoteAcceptance()
-  }
-
-  const isValidBillingAddress = (billingAddress: any): boolean => {
-    if (!billingAddress) return false
-    
-    return !!(
-      billingAddress.fullName?.trim() &&
-      billingAddress.address?.trim() &&
-      billingAddress.city?.trim() &&
-      billingAddress.province?.trim() &&
-      billingAddress.postalCode?.trim()
-    )
   }
 
   const proceedWithQuoteAcceptance = async () => {
@@ -448,44 +428,6 @@ export default function QuoteDetailsPage() {
     }
   }
 
-  const handleSaveBillingAddress = async (billingAddress: any) => {
-    try {
-      const response = await fetch('/api/profile/update', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          billingAddress
-        }),
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        if (data.success) {
-          // Update local user profile state
-          setUserProfile((prev: any) => ({
-            ...prev,
-            billingAddress
-          }))
-          
-          // Refresh user context
-          await refreshUser()
-          
-          // Note: Modal will close and quote acceptance will continue automatically
-        } else {
-          throw new Error(data.error || 'Failed to save billing address')
-        }
-      } else {
-        throw new Error('Failed to save billing address')
-      }
-    } catch (error) {
-      console.error('Error saving billing address:', error)
-      // Don't show alert here - let the modal handle error display
-      throw error
-    }
-  }
 
   const handleDeclineQuote = async () => {
     setIsDecliningQuote(true)
@@ -1399,21 +1341,6 @@ export default function QuoteDetailsPage() {
           </div>
         )}
 
-        {/* Billing Address Modal */}
-        <BillingAddressModal
-          isOpen={showBillingAddressModal}
-          onClose={() => setShowBillingAddressModal(false)}
-          onSave={handleSaveBillingAddress}
-          onSuccess={proceedWithQuoteAcceptance}
-          initialAddress={{
-            fullName: userProfile ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim() : "",
-            address: userProfile?.address || "",
-            city: "",
-            province: "",
-            postalCode: "",
-            country: "Canada"
-          }}
-        />
       </div>
     </DashboardLayout>
   )

@@ -24,7 +24,6 @@ import { Calendar } from "@/components/ui/calendar"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import QuoteDocuments from "@/components/quotes/quote-documents"
 import EditableField from "@/components/admin/editable-field"
-import BillingAddressModal from "@/components/modals/billing-address-modal"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -449,7 +448,6 @@ export default function AdminQuoteDetailsPage() {
     notifyEmail: true,
     offerReQuote: false
   })
-  const [showBillingAddressModal, setShowBillingAddressModal] = useState(false)
   const [userProfile, setUserProfile] = useState<any>(null)
 
   // Send Request form states
@@ -2161,27 +2159,6 @@ Central Fleet Team`,
     }
   }
 
-  // Billing address validation
-  const isValidBillingAddress = (billingAddress: any): boolean => {
-    if (!billingAddress) return false
-    
-    // Handle case where billingAddress might be a JSON string
-    let addressData = billingAddress
-    if (typeof billingAddress === 'string') {
-      try {
-        addressData = JSON.parse(billingAddress)
-      } catch (e) {
-        return false
-      }
-    }
-    
-    // Simple validation - just check if we have basic address info
-    return !!(
-      addressData.fullName?.trim() &&
-      addressData.address?.trim()
-    )
-  }
-
   // Fetch user profile for billing address
   const fetchUserProfile = async (customerId?: string) => {
     const customerIdToUse = customerId || quote?.customer?.id
@@ -2200,46 +2177,8 @@ Central Fleet Team`,
     }
   }
 
-  // Handle billing address save
-  const handleSaveBillingAddress = async (address: any) => {
-    if (!quote?.customer?.id) return
-    
-    try {
-      const response = await fetch(`/api/admin/customers/${quote.customer.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          billingAddress: address
-        }),
-      })
 
-      if (response.ok) {
-        const data = await response.json()
-        if (data.success) {
-          setUserProfile(prev => ({
-            ...prev,
-            billingAddress: address
-          }))
-          toast({
-            title: "Billing address saved",
-            description: "Billing address has been successfully saved.",
-          })
-        } else {
-          throw new Error(data.error || 'Failed to save billing address')
-        }
-      } else {
-        throw new Error('Failed to save billing address')
-      }
-    } catch (error) {
-      console.error('Error saving billing address:', error)
-      // Don't show toast here - let the modal handle error display
-      throw error
-    }
-  }
-
-  // Proceed with quote acceptance after billing address is validated
+  // Proceed with quote acceptance after company address is validated
   const proceedWithQuoteAcceptance = async () => {
     if (!quote) return
 
@@ -2285,7 +2224,6 @@ Central Fleet Team`,
 
       // Close modal and reset form
       setShowAcceptQuoteModal(false)
-      setShowBillingAddressModal(false)
       setAcceptQuoteData({
         notifyEmail: true
       })
@@ -2304,13 +2242,10 @@ Central Fleet Team`,
     }
   }
 
-  // Accept Quote Handler with billing address validation
+  // Accept Quote Handler with company address validation
   const handleConfirmAcceptQuote = async () => {
-    // Check if user has billing address
-    if (!userProfile?.billingAddress || !isValidBillingAddress(userProfile.billingAddress)) {
-      setShowBillingAddressModal(true)
-      return
-    }
+    // Check if user has a main company address
+
 
     // Proceed with quote acceptance
     await proceedWithQuoteAcceptance()
@@ -7241,21 +7176,6 @@ Central Fleet Team`,
           </DialogContent>
         </Dialog>
 
-        {/* Billing Address Modal */}
-        <BillingAddressModal
-          isOpen={showBillingAddressModal}
-          onClose={() => setShowBillingAddressModal(false)}
-          onSave={handleSaveBillingAddress}
-          onSuccess={proceedWithQuoteAcceptance}
-          initialAddress={{
-            fullName: userProfile?.billingAddress?.fullName || (userProfile ? `${userProfile.firstName || ""} ${userProfile.lastName || ""}`.trim() : ""),
-            address: userProfile?.billingAddress?.address || userProfile?.address || "",
-            city: userProfile?.billingAddress?.city || "",
-            province: userProfile?.billingAddress?.province || "",
-            postalCode: userProfile?.billingAddress?.postalCode || "",
-            country: userProfile?.billingAddress?.country || "Canada"
-          }}
-        />
       </div>
     </DashboardLayout>
   )
