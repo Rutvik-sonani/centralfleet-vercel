@@ -22,6 +22,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import QuoteDocuments from "@/components/quotes/quote-documents"
 import EditableField from "@/components/admin/editable-field"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
@@ -4160,11 +4161,13 @@ Central Fleet Team`,
                       <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
                       {editingSection === "route" ? (
                         <div className="space-y-2">
-                          <Input
-                            value={editValues.pickupAddress || ""}
-                            onChange={(e) => setEditValues({ ...editValues, pickupAddress: e.target.value })}
-                            onKeyDown={handleKeyDown}
+                          <GoogleMapsAutocomplete
+                            id="pickup-address"
+                            label=""
                             placeholder="Pickup address"
+                            value={editValues.pickupAddress || ""}
+                            onChange={(value) => setEditValues({ ...editValues, pickupAddress: value })}
+                            className="w-full"
                           />
                           <Input
                             value={editValues.pickupPhone || ""}
@@ -4219,11 +4222,13 @@ Central Fleet Team`,
                       <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
                       {editingSection === "route" ? (
                         <div className="space-y-2">
-                          <Input
-                            value={editValues.deliveryAddress || ""}
-                            onChange={(e) => setEditValues({ ...editValues, deliveryAddress: e.target.value })}
-                            onKeyDown={handleKeyDown}
+                          <GoogleMapsAutocomplete
+                            id="delivery-address"
+                            label=""
                             placeholder="Delivery address"
+                            value={editValues.deliveryAddress || ""}
+                            onChange={(value) => setEditValues({ ...editValues, deliveryAddress: value })}
+                            className="w-full"
                           />
                           <Input
                             value={editValues.deliveryPhone || ""}

@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
+import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import OrderDocuments from "@/components/orders/order-documents"
 import ConfirmationDialog from "@/components/modals/confirmation-dialog"
@@ -2348,11 +2349,13 @@ export default function AdminOrderDetailsPage() {
                       <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
                       {editingSection === "route" ? (
                         <div className="space-y-2">
-                          <Input
-                            value={editValues.pickupAddress || ""}
-                            onChange={(e) => setEditValues({ ...editValues, pickupAddress: e.target.value })}
-                            onKeyDown={handleKeyDown}
+                          <GoogleMapsAutocomplete
+                            id="pickup-address"
+                            label=""
                             placeholder="Pickup address"
+                            value={editValues.pickupAddress || ""}
+                            onChange={(value) => setEditValues({ ...editValues, pickupAddress: value })}
+                            className="w-full"
                           />
                           <div className="grid grid-cols-2 gap-2">
                             <Input
@@ -2401,11 +2404,13 @@ export default function AdminOrderDetailsPage() {
                       <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
                       {editingSection === "route" ? (
                         <div className="space-y-2">
-                          <Input
-                            value={editValues.deliveryAddress || ""}
-                            onChange={(e) => setEditValues({ ...editValues, deliveryAddress: e.target.value })}
-                            onKeyDown={handleKeyDown}
+                          <GoogleMapsAutocomplete
+                            id="delivery-address"
+                            label=""
                             placeholder="Delivery address"
+                            value={editValues.deliveryAddress || ""}
+                            onChange={(value) => setEditValues({ ...editValues, deliveryAddress: value })}
+                            className="w-full"
                           />
                           <div className="grid grid-cols-2 gap-2">
                             <Input
