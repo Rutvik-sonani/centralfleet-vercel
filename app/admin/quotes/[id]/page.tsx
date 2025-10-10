@@ -461,6 +461,35 @@ export default function AdminQuoteDetailsPage() {
   // Tab state for navigation
   const [activeTab, setActiveTab] = useState("overview")
 
+  // Handle URL hash for tab navigation
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.slice(1) // Remove the # symbol
+      if (hash === 'rate' || hash === 'rate-sourcing') {
+        setActiveTab('rate-sourcing')
+      } else if (hash === 'overview') {
+        setActiveTab('overview')
+      }
+    }
+
+    // Set initial tab based on URL hash
+    handleHashChange()
+
+    // Listen for hash changes (browser back/forward)
+    window.addEventListener('hashchange', handleHashChange)
+
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange)
+    }
+  }, [])
+
+  // Update URL hash when tab changes
+  const handleTabChange = (value: string) => {
+    const hash = value === 'rate-sourcing' ? 'rate' : value
+    // Update URL first, then the hashchange event will update the state
+    window.location.hash = hash
+  }
+
   // Loading states for modal operations
   const [isSendingQuoteRequests, setIsSendingQuoteRequests] = useState(false)
   const [isSubmittingQuoteResponse, setIsSubmittingQuoteResponse] = useState(false)
@@ -2834,7 +2863,7 @@ Central Fleet Team`,
           actions.push({
             label: "Prepare Customer Quote",
             action: "prepare_quote",
-            variant: "secondary" as const,
+            variant: "outline" as const,
             icon: Edit3,
           })
         }
@@ -2890,7 +2919,7 @@ Central Fleet Team`,
     switch (action) {
       case "source_rates":
         // Navigate to the rate sourcing tab
-        setActiveTab("rate-sourcing")
+        handleTabChange("rate-sourcing")
         break
       case "prepare_quote":
         // Open the edit quote modal with current values
@@ -3555,7 +3584,7 @@ Central Fleet Team`,
         </div>
 
         {/* Main Content Tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="rate-sourcing">Rate Sourcing</TabsTrigger>
