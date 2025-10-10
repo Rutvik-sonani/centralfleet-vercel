@@ -978,7 +978,26 @@ export default function AdminInvoiceDetailsPage() {
   const vehicleVin = specificVehicle?.vin || 'VIN not available'
 
   const route = invoice.order?.quote 
-    ? `${invoice.order.quote.pickupCity}, ${invoice.order.quote.pickupState} → ${invoice.order.quote.deliveryCity}, ${invoice.order.quote.deliveryState}`
+    ? (() => {
+        const pickup = invoice.order.quote
+        const delivery = invoice.order.quote
+        
+        const pickupAddress = [
+          pickup.pickupAddress,
+          pickup.pickupCity,
+          pickup.pickupState,
+          pickup.pickupZip
+        ].filter(Boolean).join(', ')
+        
+        const deliveryAddress = [
+          delivery.deliveryAddress,
+          delivery.deliveryCity,
+          delivery.deliveryState,
+          delivery.deliveryZip
+        ].filter(Boolean).join(', ')
+        
+        return `${pickupAddress} → ${deliveryAddress}`
+      })()
     : 'Route N/A'
 
   return (

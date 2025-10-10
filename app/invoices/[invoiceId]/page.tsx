@@ -228,7 +228,26 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
   const vehicleVin = specificVehicle?.vin || ''
   
   const route = apiInvoice.order?.quote 
-    ? `${apiInvoice.order.quote.pickupAddress}, ${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} ${(apiInvoice.order.quote as any).pickupZip || ''} → ${apiInvoice.order.quote.deliveryAddress}, ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState} ${(apiInvoice.order.quote as any).deliveryZip || ''}`
+    ? (() => {
+        const pickup = apiInvoice.order.quote
+        const delivery = apiInvoice.order.quote
+        
+        const pickupAddress = [
+          pickup.pickupAddress,
+          pickup.pickupCity,
+          pickup.pickupState,
+          pickup.pickupZip
+        ].filter(Boolean).join(', ')
+        
+        const deliveryAddress = [
+          delivery.deliveryAddress,
+          delivery.deliveryCity,
+          delivery.deliveryState,
+          delivery.deliveryZip
+        ].filter(Boolean).join(', ')
+        
+        return `${pickupAddress} → ${deliveryAddress}`
+      })()
     : 'Route N/A'
   
   return {
