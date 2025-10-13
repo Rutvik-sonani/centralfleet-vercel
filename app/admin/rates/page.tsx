@@ -261,19 +261,6 @@ function AdminRatesContent() {
             <h1 className="text-2xl font-bold text-gray-900">Rates & Carrier Quotes</h1>
             <p className="text-gray-600 mt-1">Manage carrier rates and pricing intelligence</p>
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              className="bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add Rate
-            </Button>
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white">
-              <Search className="h-4 w-4 mr-2" />
-              Request Rates
-            </Button>
-          </div>
         </div>
 
         {/* Summary Cards */}
@@ -400,7 +387,7 @@ function AdminRatesContent() {
             </div>
 
             {/* Search and Filters */}
-            <div className="flex flex-col lg:flex-row gap-4">
+            {/* <div className="flex flex-col lg:flex-row gap-4">
               <div className="flex-1">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -420,8 +407,8 @@ function AdminRatesContent() {
                     </button>
                   )}
                 </div>
-              </div>
-
+              </div> */}
+{/* 
               <div className="flex gap-2">
                 <Select value={carrierFilter} onValueChange={handleCarrierFilter} disabled={loading}>
                   <SelectTrigger className="w-40">
@@ -454,10 +441,10 @@ function AdminRatesContent() {
                   </Button>
                 )}
               </div>
-            </div>
+            </div> */}
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || carrierFilter || routeFilter) && (
+            {/* {(searchTerm || statusFilter !== "all" || carrierFilter || routeFilter) && (
               <div className="mt-3 text-sm text-gray-600">
                 {loading ? (
                   <div className="flex items-center gap-2">
@@ -474,7 +461,7 @@ function AdminRatesContent() {
                   </>
                 ) : null}
               </div>
-            )}
+            )} */}
           </CardContent>
         </Card>
 
