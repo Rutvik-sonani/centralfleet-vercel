@@ -101,6 +101,12 @@ export interface RateFilters {
   valid_only?: boolean
   sort_by?: string
   sort_order?: 'asc' | 'desc'
+  // Advanced filter parameters
+  min_price?: number
+  max_price?: number
+  valid_from?: string
+  valid_to?: string
+  expiry_type?: string
 }
 
 // Create Rate Types

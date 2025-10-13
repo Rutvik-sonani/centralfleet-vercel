@@ -50,6 +50,33 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
   const [searchQuery, setSearchQuery] = useState("")
   const [isSearchFocused, setIsSearchFocused] = useState(false)
 
+  // Add RingCentral scripts for admin pages
+  useEffect(() => {
+    const addRingCentralScripts = () => {
+      // Check if scripts are already added to avoid duplicates
+      if (document.querySelector('script[src*="ringcentral-c2d"]') || 
+          document.querySelector('script[src*="ringcentral-embeddable"]')) {
+        return
+      }
+
+      // Use the exact code provided with null checks
+      (function() {
+        var rcs1 = document.createElement("script");
+        rcs1.src = "https://unpkg.com/ringcentral-c2d@1.0.0/build/index.js";
+        var rcs = document.createElement("script");
+        rcs.src = "https://apps.ringcentral.com/integration/ringcentral-embeddable/latest/adapter.js";
+        var rcs0 = document.getElementsByTagName("script")[0];
+        if (rcs0 && rcs0.parentNode) {
+          rcs0.parentNode.insertBefore(rcs1, rcs0);
+          rcs0.parentNode.insertBefore(rcs, rcs0);
+        }
+      })();
+    }
+
+    // Add scripts after component mounts
+    addRingCentralScripts()
+  }, [])
+
   // Admin navigation structure with dynamic counts
   const navigation = [
     {

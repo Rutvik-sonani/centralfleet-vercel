@@ -31,6 +31,13 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '10')
     const sortBy = searchParams.get('sort_by') || 'receivedAt'
     const sortOrder = searchParams.get('sort_order') || 'desc'
+    
+    // Advanced filter parameters
+    const minPrice = searchParams.get('min_price')
+    const maxPrice = searchParams.get('max_price')
+    const validFrom = searchParams.get('valid_from')
+    const validTo = searchParams.get('valid_to')
+    const expiryType = searchParams.get('expiry_type')
 
     // Validate sort field to prevent Prisma errors
     const validSortFields = ['receivedAt', 'createdAt', 'updatedAt', 'carrierAmount', 'validUntil', 'status']
@@ -83,23 +90,25 @@ export async function GET(request: NextRequest) {
 
     // Filter by status
     if (status !== 'all') {
-      const statusMapping: Record<string, string> = {
-        'fresh': 'RECEIVED',
-        'active': 'REVIEWED',
-        'used': 'SELECTED',
-        'expired': 'EXPIRED'
-      }
+    const statusMapping: Record<string, string> = {
+      'fresh': 'RECEIVED',
+      'active': 'APPROVED',
+      'used': 'SELECTED',
+      'expired': 'EXPIRED'
+    }
       whereClause.status = statusMapping[status] || status.toUpperCase()
     }
 
-    // Filter by carrier
-    if (carrierId) {
-      whereClause.carrierId = carrierId
-    }
+    // Note: Carrier filtering is handled below in the advanced filters section
 
-    // Filter by equipment type
+    // Filter by equipment type (multiple types)
     if (equipmentType) {
-      whereClause.transportType = equipmentType.toUpperCase()
+      const types = equipmentType.split(',').map(type => type.trim().toUpperCase())
+      if (types.length > 0) {
+        whereClause.transportType = {
+          in: types
+        }
+      }
     }
 
     // Filter by valid rates only
@@ -109,6 +118,187 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Advanced filters
+    // Price range filter
+    if (minPrice || maxPrice) {
+      whereClause.carrierAmount = {}
+      if (minPrice) {
+        whereClause.carrierAmount.gte = parseFloat(minPrice)
+      }
+      if (maxPrice) {
+        whereClause.carrierAmount.lte = parseFloat(maxPrice)
+      }
+    }
+
+    // Valid until date range filter
+    if (validFrom || validTo) {
+      whereClause.validUntil = {}
+      if (validFrom) {
+        // Set to start of day for validFrom
+        const fromDate = new Date(validFrom)
+        fromDate.setHours(0, 0, 0, 0)
+        whereClause.validUntil.gte = fromDate
+      }
+      if (validTo) {
+        // Set to end of day for validTo
+        const toDate = new Date(validTo)
+        toDate.setHours(23, 59, 59, 999)
+        whereClause.validUntil.lte = toDate
+      }
+    }
+
+    // Expiry type filter
+    if (expiryType && expiryType !== 'all') {
+      const now = new Date()
+      if (expiryType === 'has-expiry') {
+        whereClause.validUntil = {
+          not: null
+        }
+      } else if (expiryType === 'no-expiry') {
+        whereClause.validUntil = null
+      }
+    }
+
+    // Route filter (multiple routes)
+    if (routeFilter) {
+      console.log('Original route filter:', routeFilter)
+      // The route filter comes as URL encoded: "Thornhill%2C+ON+%E2%86%92+St.+John%27s%2C+NL+A1C+1H7"
+      // Which decodes to: "Thornhill, ON → St. John's, NL A1C 1H7"
+      // This is a single route, not multiple routes separated by commas
+      // We need to handle this as a single route
+      const routes = [routeFilter.trim()]
+      console.log('Routes to process:', routes)
+      
+      if (routes.length > 0) {
+        const routeConditions = routes.map(route => {
+          console.log('Processing route:', route)
+          // Try different arrow characters that might be used
+          const arrowChars = [' → ', ' -> ', ' →', '->', '→']
+          let from = ''
+          let to = ''
+          
+          for (const arrow of arrowChars) {
+            if (route.includes(arrow)) {
+              const parts = route.split(arrow)
+              from = parts[0]?.trim() || ''
+              to = parts[1]?.trim() || ''
+              break
+            }
+          }
+          
+          console.log('Split route - from:', from, 'to:', to)
+          
+          if (from && to) {
+            // Clean up the route parts - remove extra spaces and handle city, state format
+            // For "Thornhill, ON" -> fromCity: "Thornhill", fromState: "ON"
+            const fromParts = from.split(',')
+            const fromCity = fromParts[0].trim()
+            const fromState = fromParts[1]?.trim() || ''
+            
+            // For "St. John's, NL A1C 1H7" -> toCity: "St. John's", toState: "NL A1C 1H7"
+            const toParts = to.split(',')
+            const toCity = toParts[0].trim()
+            const toState = toParts[1]?.trim() || ''
+            
+            // Debug: Log the parsed route parts
+            console.log('Parsed route parts:', { fromCity, fromState, toCity, toState })
+            
+            // The issue is that we're only matching "ON" and "St. John's" instead of the full route
+            // We need to match the full route format, not just parts
+            
+            // For the route "Thornhill, ON → St. John's, NL A1C 1H7"
+            // We need to match the full route format, not just parts
+            // The issue is that we're only matching "ON" and "St. John's" instead of the full route
+            
+            // We need to match the full route format, not just parts
+            // The problem is that the route parsing is not handling the full route format correctly
+            return {
+              AND: [
+                {
+                  quote: {
+                    pickupCity: {
+                      contains: fromCity,
+                      mode: 'insensitive'
+                    }
+                  }
+                },
+                {
+                  quote: {
+                    deliveryCity: {
+                      contains: toCity,
+                      mode: 'insensitive'
+                    }
+                  }
+                },
+                // Match state if provided - this is crucial for the route matching
+                ...(fromState ? [{
+                  quote: {
+                    pickupState: {
+                      contains: fromState,
+                      mode: 'insensitive'
+                    }
+                  }
+                }] : []),
+                ...(toState ? [{
+                  quote: {
+                    deliveryState: {
+                      contains: toState,
+                      mode: 'insensitive'
+                    }
+                  }
+                }] : [])
+              ]
+            }
+          }
+          return null
+        }).filter(Boolean)
+
+        if (routeConditions.length > 0) {
+          // If we already have an OR clause from search, we need to combine them
+          if (whereClause.OR) {
+            whereClause.AND = whereClause.AND || []
+            whereClause.AND.push({
+              OR: routeConditions
+            })
+          } else {
+            whereClause.OR = routeConditions
+          }
+        }
+      }
+    }
+
+    // Carrier filter (multiple carriers by name)
+    if (carrierId) {
+      const carrierNames = carrierId.split(',').map(name => name.trim())
+      if (carrierNames.length > 0) {
+        whereClause.carrier = {
+          name: {
+            in: carrierNames
+          }
+        }
+      }
+    }
+
+    // Status filter (multiple statuses)
+    if (status && status !== 'all') {
+      const statuses = status.split(',').map(s => s.trim())
+      if (statuses.length > 0) {
+        const statusMapping: Record<string, string> = {
+          'fresh': 'RECEIVED',
+          'active': 'APPROVED', 
+          'used': 'SELECTED',
+          'expired': 'EXPIRED'
+        }
+        const mappedStatuses = statuses.map(s => statusMapping[s] || s.toUpperCase())
+        whereClause.status = {
+          in: mappedStatuses
+        }
+      }
+    }
+
+    // Debug: Log the final where clause
+    console.log('Final where clause:', JSON.stringify(whereClause, null, 2))
+    
     // Get total count
     const totalCount = await prisma.carrierQuote.count({
       where: whereClause
@@ -266,7 +456,12 @@ export async function GET(request: NextRequest) {
           equipment_type: equipmentType,
           valid_only: validOnly,
           sort_by: finalSortBy,
-          sort_order: sortOrder
+          sort_order: sortOrder,
+          min_price: minPrice,
+          max_price: maxPrice,
+          valid_from: validFrom,
+          valid_to: validTo,
+          expiry_type: expiryType
         }
       }
     })

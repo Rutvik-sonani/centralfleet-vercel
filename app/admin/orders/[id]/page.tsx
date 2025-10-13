@@ -51,6 +51,27 @@ import {
   RefreshCw,
 } from "lucide-react"
 
+// Utility function to format phone numbers for click-to-call
+const formatPhoneForCall = (phoneNumber: string): string => {
+  if (!phoneNumber) return '';
+  
+  // Remove all non-digit characters
+  const cleaned = phoneNumber.replace(/\D/g, '');
+  
+  // If the number doesn't start with a country code, add +1 (US/Canada)
+  if (cleaned.length === 10) {
+    return `+1${cleaned}`;
+  }
+  
+  // If it already has a country code, add + if not present
+  if (cleaned.length > 10 && !phoneNumber.startsWith('+')) {
+    return `+${cleaned}`;
+  }
+  
+  // Return as is if already properly formatted
+  return phoneNumber.startsWith('+') ? phoneNumber : `+${cleaned}`;
+};
+
 // Enhanced interface that combines existing backend structure with new UI features
 interface AdminOrder {
   id: number
@@ -3160,11 +3181,28 @@ export default function AdminOrderDetailsPage() {
                         <MessageCircle className="h-4 w-4 mr-2" />
                         Email Customer
                       </Button> */}
-                      {order.carrier && (
+                      {order.status !== 'order_received' && (
                         <Button
                           variant="outline"
                           className="w-full justify-start bg-transparent"
-                          onClick={() => setShowContactCarrierModal(true)}
+                          onClick={() => {
+                            const phoneNumber = order.carrier?.contactPhone;
+                            if (phoneNumber && phoneNumber.trim() !== '') {
+                              // Format phone number for click-to-call
+                              const formattedNumber = formatPhoneForCall(phoneNumber);
+                              // Use RCAdapter.clickToCall if available, otherwise fallback to tel: link
+                              if (typeof window !== 'undefined' && (window as any).RCAdapter?.clickToCall) {
+                                (window as any).RCAdapter.clickToCall(formattedNumber, true);
+                              }
+                            } else {
+                              // Show message when no phone number is available
+                              toast({
+                                title: "No Phone Number",
+                                description: "No phone number available for this carrier",
+                                variant: "destructive",
+                              });
+                            }
+                          }}
                         >
                           <Phone className="h-4 w-4 mr-2" />
                           Contact Carrier

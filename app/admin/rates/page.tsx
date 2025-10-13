@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import DashboardLayout from "@/components/layout/admin-layout"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useAdminRates, useRateStats, type AdminRate } from "@/lib/api/admin-rates"
+import AdvancedFilters from "@/components/admin/advanced-filters"
+import { toast } from "sonner"
 import {
   Search,
   Filter,
@@ -130,6 +132,7 @@ function AdminRatesContent() {
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || "all")
   const [carrierFilter, setCarrierFilter] = useState(() => searchParams.get('carrier') || "")
   const [routeFilter, setRouteFilter] = useState(() => searchParams.get('route') || "")
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
 
   // Filter counts for tabs (calculated from all rates, not filtered)
   const filterCounts = {
@@ -173,6 +176,58 @@ function AdminRatesContent() {
     setRouteFilter("")
     apiClearFilters()
     updateUrlParams({ search: null, status: null, carrier: null, route: null, page: 1 })
+  }
+
+  // Advanced filters handlers
+  const handleAdvancedFiltersApply = (filters: any) => {
+    // Convert advanced filters to API format
+    const apiFilters: any = {}
+    
+    if (filters.carriers.length > 0) {
+      apiFilters.carrier_id = filters.carriers.join(',')
+    }
+    
+    if (filters.routes.length > 0) {
+      apiFilters.route = filters.routes.join(',')
+    }
+    
+    if (filters.vehicleTypes.length > 0) {
+      apiFilters.equipment_type = filters.vehicleTypes.join(',')
+    }
+    
+    if (filters.priceRange.min || filters.priceRange.max) {
+      if (filters.priceRange.min) apiFilters.min_price = filters.priceRange.min
+      if (filters.priceRange.max) apiFilters.max_price = filters.priceRange.max
+    }
+    
+    if (filters.validUntil.from || filters.validUntil.to) {
+      if (filters.validUntil.from) apiFilters.valid_from = filters.validUntil.from
+      if (filters.validUntil.to) apiFilters.valid_to = filters.validUntil.to
+    }
+    
+    if (filters.status.length > 0) {
+      apiFilters.status = filters.status.join(',')
+    }
+    
+    if (filters.expiryType !== 'all') {
+      apiFilters.expiry_type = filters.expiryType
+    }
+    
+    // Count active filters
+    const activeFilterCount = Object.keys(apiFilters).length
+    
+    updateFilters({ ...apiFilters, page: 1 })
+    setShowAdvancedFilters(false)
+    
+    // Show success message
+    if (activeFilterCount > 0) {
+      toast.success(`Applied ${activeFilterCount} filter${activeFilterCount > 1 ? 's' : ''} successfully`)
+    }
+  }
+
+  const handleAdvancedFiltersClear = () => {
+    clearFilters()
+    setShowAdvancedFilters(false)
   }
 
   const toggleRateSelection = (rateId: string) => {
@@ -444,7 +499,7 @@ function AdminRatesContent() {
             </div> */}
 
             {/* Filter Summary */}
-            {/* {(searchTerm || statusFilter !== "all" || carrierFilter || routeFilter) && (
+            {(searchTerm || statusFilter !== "all" || carrierFilter || routeFilter || currentFilters) && (
               <div className="mt-3 text-sm text-gray-600">
                 {loading ? (
                   <div className="flex items-center gap-2">
@@ -452,16 +507,25 @@ function AdminRatesContent() {
                     <span>Filtering rates...</span>
                   </div>
                 ) : pagination ? (
-                  <>
-                    Showing {pagination.total_items} rates
-                    {searchTerm && ` matching "${searchTerm}"`}
-                    {statusFilter !== "all" && ` with status "${statusFilter}"`}
-                    {carrierFilter && ` from "${carrierFilter}"`}
-                    {routeFilter && ` for route "${routeFilter}"`}
-                  </>
+                  <div className="space-y-1">
+                    <div>
+                      Showing {pagination.total_items} rates
+                      {searchTerm && ` matching "${searchTerm}"`}
+                      {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                      {carrierFilter && ` from "${carrierFilter}"`}
+                      {routeFilter && ` for route "${routeFilter}"`}
+                    </div>
+                    {currentFilters && Object.keys(currentFilters).length > 2 && (
+                      <div className="text-xs text-blue-600">
+                        Advanced filters applied: {Object.keys(currentFilters).filter(key => 
+                          !['page', 'limit'].includes(key) && currentFilters[key]
+                        ).length} active
+                      </div>
+                    )}
+                  </div>
                 ) : null}
               </div>
-            )} */}
+            )}
           </CardContent>
         </Card>
 
@@ -490,8 +554,13 @@ function AdminRatesContent() {
                     <Grid className="h-4 w-4" />
                   </Button>
                 </div>
-                <Button variant="outline" size="sm">
-                  More Filters
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setShowAdvancedFilters(true)}
+                >
+                  <Filter className="h-4 w-4 mr-2" />
+                  Advanced Filters
                 </Button>
               </div>
             </CardTitle>
@@ -860,6 +929,17 @@ function AdminRatesContent() {
             </CardContent>
           </Card>
         )}
+
+        {/* Advanced Filters Modal */}
+        <AdvancedFilters
+          isOpen={showAdvancedFilters}
+          onClose={() => setShowAdvancedFilters(false)}
+          onApplyFilters={handleAdvancedFiltersApply}
+          onClearFilters={handleAdvancedFiltersClear}
+          carriers={uniqueCarriers}
+          routes={uniqueRoutes}
+          loading={loading}
+        />
 
       </div>
     </DashboardLayout>
