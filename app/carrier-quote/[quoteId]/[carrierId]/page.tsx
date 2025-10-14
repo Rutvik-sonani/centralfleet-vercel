@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import {
   MapPin,
+  Map,
   Package,
   DollarSign,
   Clock,
@@ -19,6 +20,7 @@ import {
   Truck,
   AlertCircle,
 } from "lucide-react"
+import GoogleMapsRoute from "@/components/ui/google-maps-route"
 
 interface CarrierQuote {
   id: string
@@ -69,6 +71,8 @@ export default function CarrierQuotePage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Map is always visible now; keeping state for potential future toggle
+  const [showMap, setShowMap] = useState(true)
   
   const [submission, setSubmission] = useState<QuoteSubmission>({
     quoteAmount: "",
@@ -282,30 +286,49 @@ export default function CarrierQuotePage() {
                 Route Information
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-6">
+
               <div className="border-l-4 border-green-500 pl-4">
-                <p className="text-sm font-medium text-gray-900">Pickup Location</p>
-                <div className="text-sm text-gray-600">
+                <p className="text-sm font-medium text-gray-900 mb-1">Pickup Location</p>
+                <p className="text-sm text-gray-600 mb-2">
                   {quote.route.pickupAddress && quote.route.pickupCity ? (
-                    <p>{quote.route.pickupAddress}, {quote.route.pickupCity}, {quote.route.pickupState} {quote.route.pickupZip}</p>
+                    `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
                   ) : (
-                    <p>{quote.route.pickupCity}</p>
+                    `${quote.route.pickupCity}, ${quote.route.pickupState}`
                   )}
-                </div>
+                </p>
               </div>
+
               <div className="border-l-4 border-blue-500 pl-4">
-                <p className="text-sm font-medium text-gray-900">Delivery Location</p>
-                <div className="text-sm text-gray-600">
+                <p className="text-sm font-medium text-gray-900 mb-1">Delivery Location</p>
+                <p className="text-sm text-gray-600 mb-2">
                   {quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                    <p>{quote.route.deliveryAddress}, {quote.route.deliveryCity}, {quote.route.deliveryState} {quote.route.deliveryZip}</p>
+                    `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
                   ) : (
-                    <p>{quote.route.deliveryCity}</p>
+                    `${quote.route.deliveryCity}, ${quote.route.deliveryState}`
                   )}
-                </div>
+                </p>
               </div>
             </CardContent>
           </Card>
         </div>
+
+        {/* Map Section */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center text-lg">
+              <Map className="h-5 w-5 mr-2" />
+              Route Map
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <GoogleMapsRoute
+              pickupAddress={`${quote.route.pickupAddress || ''}, ${quote.route.pickupCity || ''}, ${quote.route.pickupState || ''} ${quote.route.pickupZip || ''}`.replace(/,\s*,/g, ',').trim()}
+              deliveryAddress={`${quote.route.deliveryAddress || ''}, ${quote.route.deliveryCity || ''}, ${quote.route.deliveryState || ''} ${quote.route.deliveryZip || ''}`.replace(/,\s*,/g, ',').trim()}
+              height="400px"
+            />
+          </CardContent>
+        </Card>
 
         {/* Vehicle Information */}
         <Card className="mb-6">
