@@ -16,7 +16,9 @@ export async function GET(request: NextRequest) {
         quote_id: searchParams.get('quote') || undefined,
         status: searchParams.get('status') || undefined,
         search: searchParams.get('search') || undefined,
-        user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined
+        user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined,
+        organization_id: searchParams.get('organization_id') ? parseInt(searchParams.get('organization_id')!) : undefined,
+        customer: searchParams.get('customer') || undefined
       })
       return NextResponse.json({
         success: true,
@@ -28,8 +30,10 @@ export async function GET(request: NextRequest) {
     const filters = {
       status: searchParams.get('status') || undefined,
       user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined,
+      organization_id: searchParams.get('organization_id') ? parseInt(searchParams.get('organization_id')!) : undefined,
       quote_id: searchParams.get('quote') || undefined,
       search: searchParams.get('search') || undefined,
+      customer: searchParams.get('customer') || undefined,
       sort_by: (searchParams.get('sort_by') as any) || 'created_at',
       sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc',
       limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : 50,

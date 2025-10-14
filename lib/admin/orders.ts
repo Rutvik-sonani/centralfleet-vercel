@@ -6,7 +6,9 @@ import { logStatusChange } from './order-notes'
 export interface AdminOrderFilters {
   status?: string
   user_id?: number
+  organization_id?: number
   quote_id?: string
+  customer?: string
   date_range?: {
     start: string
     end: string
@@ -45,6 +47,14 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
       whereClause.userId = filters.user_id
     }
     
+    if (filters.organization_id) {
+      // Filter by organization: include the main user and all users in the organization
+      whereClause.OR = [
+        { userId: filters.organization_id }, // Main organization user
+        { user: { parentUserId: filters.organization_id } } // All users in the organization
+      ]
+    }
+    
     if (filters.quote_id) {
       whereClause.quote = {
         quoteId: filters.quote_id
@@ -55,6 +65,17 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
       whereClause.createdAt = {
         gte: new Date(filters.date_range.start),
         lte: new Date(filters.date_range.end)
+      }
+    }
+    
+    if (filters.customer) {
+      whereClause.user = {
+        OR: [
+          { firstName: { contains: filters.customer, mode: 'insensitive' } },
+          { lastName: { contains: filters.customer, mode: 'insensitive' } },
+          { company: { contains: filters.customer, mode: 'insensitive' } },
+          { email: { contains: filters.customer, mode: 'insensitive' } }
+        ]
       }
     }
     
@@ -140,6 +161,8 @@ export async function getOrderStats(filters?: {
   status?: string
   search?: string
   user_id?: number
+  organization_id?: number
+  customer?: string
 }): Promise<OrderStats> {
   try {
     const startOfMonth = new Date()
@@ -161,6 +184,25 @@ export async function getOrderStats(filters?: {
     
     if (filters?.user_id) {
       whereClause.userId = filters.user_id
+    }
+    
+    if (filters?.organization_id) {
+      // Filter by organization: include the main user and all users in the organization
+      whereClause.OR = [
+        { userId: filters.organization_id }, // Main organization user
+        { user: { parentUserId: filters.organization_id } } // All users in the organization
+      ]
+    }
+    
+    if (filters?.customer) {
+      whereClause.user = {
+        OR: [
+          { firstName: { contains: filters.customer, mode: 'insensitive' } },
+          { lastName: { contains: filters.customer, mode: 'insensitive' } },
+          { company: { contains: filters.customer, mode: 'insensitive' } },
+          { email: { contains: filters.customer, mode: 'insensitive' } }
+        ]
+      }
     }
     
     // Add search functionality

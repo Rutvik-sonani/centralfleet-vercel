@@ -206,6 +206,9 @@ function AdminOrdersContent() {
   const searchParams = useSearchParams()
   const statusParam = searchParams?.get("status")
   const quoteParam = searchParams?.get("quote")
+  const customerParam = searchParams?.get("customer")
+  const userIdParam = searchParams?.get("user_id")
+  const organizationIdParam = searchParams?.get("organization_id")
   const router = useRouter()
   const isMobile = useIsMobile()
 
@@ -216,6 +219,9 @@ function AdminOrdersContent() {
   const [statusFilter, setStatusFilter] = useState(statusParam || "all")
   const [vaFilter, setVaFilter] = useState("all")
   const [carrierFilter, setCarrierFilter] = useState("all")
+  const [customerFilter, setCustomerFilter] = useState(customerParam || "")
+  const [userIdFilter, setUserIdFilter] = useState(userIdParam || "")
+  const [organizationIdFilter, setOrganizationIdFilter] = useState(organizationIdParam || "")
   const [selectedOrders, setSelectedOrders] = useState<number[]>([])
   const [sortBy, setSortBy] = useState("created_at")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc")
@@ -239,6 +245,9 @@ function AdminOrdersContent() {
           status: statusFilter !== "all" ? statusFilter : undefined,
           search: searchTerm || undefined,
           quote_id: quoteParam || undefined,
+          customer: customerFilter || undefined,
+          user_id: userIdFilter ? parseInt(userIdFilter) : undefined,
+          organization_id: organizationIdFilter ? parseInt(organizationIdFilter) : undefined,
           limit: pageSize,
           offset: (currentPage - 1) * pageSize,
           sort_by: sortBy,
@@ -247,7 +256,10 @@ function AdminOrdersContent() {
         getOrderStats({
           quote_id: quoteParam || undefined,
           status: statusFilter !== "all" ? statusFilter : undefined,
-          search: searchTerm || undefined
+          search: searchTerm || undefined,
+          customer: customerFilter || undefined,
+          user_id: userIdFilter ? parseInt(userIdFilter) : undefined,
+          organization_id: organizationIdFilter ? parseInt(organizationIdFilter) : undefined
         })
       ])
 
@@ -263,7 +275,7 @@ function AdminOrdersContent() {
 
   useEffect(() => {
     loadData()
-  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam])
+  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam, customerFilter, userIdFilter, organizationIdFilter])
 
   // URL parameter management
   const updateUrlParams = useCallback((params: { page?: number; limit?: number; status?: string }) => {
@@ -393,6 +405,9 @@ function AdminOrdersContent() {
     setStatusFilter("all")
     setVaFilter("all")
     setCarrierFilter("all")
+    setCustomerFilter("")
+    setUserIdFilter("")
+    setOrganizationIdFilter("")
     setCurrentPage(1)
     
     // Clear all parameters from URL
@@ -456,10 +471,24 @@ function AdminOrdersContent() {
                   - Quote {quoteParam}
                 </span>
               )}
+              {customerFilter && (
+                <span className="text-lg font-normal text-blue-600 ml-2">
+                  - Customer: {customerFilter}
+                </span>
+              )}
+              {organizationIdFilter && (
+                <span className="text-lg font-normal text-blue-600 ml-2">
+                  - Organization Orders
+                </span>
+              )}
             </h1>
             <p className="text-gray-600 mt-1">
               {quoteParam 
                 ? `Showing orders for quote ${quoteParam}`
+                : customerFilter
+                ? `Showing orders for customer: ${customerFilter}`
+                : organizationIdFilter
+                ? `Showing orders for all users in this organization`
                 : "Monitor and manage all transport orders"
               }
             </p>
@@ -614,7 +643,7 @@ function AdminOrdersContent() {
                   {/* Dynamic carrier options would come from backend */}
                 </select>
 
-                {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all") && (
+                {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter) && (
                   <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -624,13 +653,15 @@ function AdminOrdersContent() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all") && (
+            {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter) && (
               <div className="mt-3 text-sm text-gray-600">
                 Showing {filteredOrders.length} of {totalOrders} orders
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
                 {quoteParam && ` for quote "${quoteParam}"`}
                 {carrierFilter !== "all" && ` with carrier "${carrierFilter}"`}
+                {customerFilter && ` for customer "${customerFilter}"`}
+                {organizationIdFilter && ` for organization`}
               </div>
             )}
           </CardContent>
@@ -1104,11 +1135,11 @@ function AdminOrdersContent() {
                 <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
                 <p className="text-gray-500 mb-6">
-                  {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all"
+                  {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter
                     ? "Try adjusting your search or filter criteria."
                     : "Orders will appear here as they are created."}
                 </p>
-                {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" ? (
+                {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter ? (
                   <Button variant="outline" onClick={clearFilters}>
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
