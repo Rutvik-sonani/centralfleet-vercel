@@ -4,6 +4,7 @@ import type React from "react"
 import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Truck,
   LayoutDashboard,
@@ -49,6 +50,16 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [isSearchFocused, setIsSearchFocused] = useState(false)
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [isSearchLoading, setIsSearchLoading] = useState(false)
+  const [searchResults, setSearchResults] = useState<any[]>([])
+  const [selectedFilters, setSelectedFilters] = useState({
+    orders: true,
+    quotes: true,
+    invoices: true,
+    customers: true,
+    carriers: true,
+  })
 
   // Add RingCentral scripts for admin pages
   useEffect(() => {
@@ -170,6 +181,9 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
       if (!target.closest('[data-user-menu]')) {
         setIsUserMenuOpen(false)
       }
+      if (!target.closest('[data-search-dropdown]')) {
+        setIsSearchOpen(false)
+      }
     }
 
     document.addEventListener('click', handleClickOutside)
@@ -181,6 +195,70 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
       await logout()
     }
   }
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!searchQuery.trim()) return
+
+    console.log('Starting search with:', {
+      query: searchQuery,
+      filters: selectedFilters
+    })
+
+    setIsSearchLoading(true)
+    setSearchResults([]) // Clear previous results
+    
+    try {
+      const params = new URLSearchParams({
+        q: searchQuery,
+        orders: selectedFilters.orders.toString(),
+        quotes: selectedFilters.quotes.toString(),
+        invoices: selectedFilters.invoices.toString(),
+        customers: selectedFilters.customers.toString(),
+        carriers: selectedFilters.carriers.toString(),
+      })
+
+      console.log('Making API call to:', `/api/admin/search?${params.toString()}`)
+      
+      const response = await fetch(`/api/admin/search?${params.toString()}`)
+      const data = await response.json()
+      
+      console.log('Search API response:', data)
+      
+      if (data.success) {
+        setSearchResults(data.results || [])
+        console.log('Search results set:', data.results?.length || 0, 'results')
+      } else {
+        console.log('Search failed:', data.error)
+        setSearchResults([])
+      }
+    } catch (error) {
+      console.error('Search error:', error)
+      setSearchResults([])
+    } finally {
+      setIsSearchLoading(false)
+    }
+  }
+
+  const handleResultClick = (href: string) => {
+    window.location.href = href
+    setIsSearchOpen(false)
+    setSearchQuery("")
+  }
+
+  // Auto-search when query changes (debounced)
+  useEffect(() => {
+    if (!searchQuery.trim() || searchQuery.length < 2) {
+      setSearchResults([])
+      return
+    }
+
+    const searchTimeout = setTimeout(() => {
+      handleSearch({ preventDefault: () => {} } as React.FormEvent)
+    }, 500) // 500ms debounce
+
+    return () => clearTimeout(searchTimeout)
+  }, [searchQuery, selectedFilters])
 
   return (
     <NotificationProvider>
@@ -427,49 +505,154 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
                   </Button>
                 </div>
 
-                {/* Search Bar */}
-                <div className="flex-1 max-w-2xl mx-4 lg:mx-0">
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                      <Search className="h-5 w-5 text-gray-400" />
+                {/* Center - Search */}
+                <div className="flex-1 max-w-2xl pr-2 md:pr-4 z-10" data-search-dropdown>
+                  <form onSubmit={handleSearch} className="relative">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <input
+                        type="text"
+                        placeholder="Search orders, quotes, invoices, customers, carriers..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onClick={() => setIsSearchOpen(true)}
+                        className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        suppressHydrationWarning={true}
+                      />
+                      {isSearchLoading && (
+                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                        </div>
+                      )}
+                      {!isSearchLoading && searchQuery && (
+                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                          <button 
+                            onClick={() => {
+                              setSearchQuery("")
+                              setSearchResults([])
+                              setIsSearchOpen(false)
+                            }} 
+                            className="text-gray-400 hover:text-gray-600"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <input
-                      type="text"
-                      placeholder="Search orders, quotes, carriers, customers..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onFocus={() => setIsSearchFocused(true)}
-                      onBlur={() => {
-                        // Delay hiding search results to allow clicking on results
-                        setTimeout(() => setIsSearchFocused(false), 200)
-                      }}
-                      className="block w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg bg-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    />
-                    {searchQuery && (
-                      <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
-                        <button 
-                          onClick={() => {
-                            setSearchQuery("")
-                            setIsSearchFocused(false)
-                          }} 
-                          className="text-gray-400 hover:text-gray-600"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
+                    {isSearchOpen && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-96 overflow-y-auto">
+                        <div className="p-2 border-b border-gray-100">
+                          <div className="flex items-center gap-2 overflow-x-auto pb-2">
+                            <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 cursor-pointer">
+                              <Checkbox
+                                checked={selectedFilters.orders}
+                                onCheckedChange={(checked) =>
+                                  setSelectedFilters((prev) => ({
+                                    ...prev,
+                                    orders: checked as boolean,
+                                  }))
+                                }
+                              />
+                              Orders
+                            </label>
+                            <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 cursor-pointer">
+                              <Checkbox
+                                checked={selectedFilters.quotes}
+                                onCheckedChange={(checked) =>
+                                  setSelectedFilters((prev) => ({
+                                    ...prev,
+                                    quotes: checked as boolean,
+                                  }))
+                                }
+                              />
+                              Quotes
+                            </label>
+                            <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 cursor-pointer">
+                              <Checkbox
+                                checked={selectedFilters.invoices}
+                                onCheckedChange={(checked) =>
+                                  setSelectedFilters((prev) => ({
+                                    ...prev,
+                                    invoices: checked as boolean,
+                                  }))
+                                }
+                              />
+                              Invoices
+                            </label>
+                            <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 cursor-pointer">
+                              <Checkbox
+                                checked={selectedFilters.customers}
+                                onCheckedChange={(checked) =>
+                                  setSelectedFilters((prev) => ({
+                                    ...prev,
+                                    customers: checked as boolean,
+                                  }))
+                                }
+                              />
+                              Customers
+                            </label>
+                            <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 cursor-pointer">
+                              <Checkbox
+                                checked={selectedFilters.carriers}
+                                onCheckedChange={(checked) =>
+                                  setSelectedFilters((prev) => ({
+                                    ...prev,
+                                    carriers: checked as boolean,
+                                  }))
+                                }
+                              />
+                              Carriers
+                            </label>
+                          </div>
+                        </div>
+                        {isSearchLoading ? (
+                          <div className="p-6 text-center">
+                            <div className="flex items-center justify-center space-x-2">
+                              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                              <span className="text-gray-500">Searching...</span>
+                            </div>
+                            <div className="text-xs text-gray-400 mt-2">
+                              Searching in {Object.values(selectedFilters).filter(Boolean).length} module(s)
+                            </div>
+                          </div>
+                        ) : searchResults.length > 0 ? (
+                          searchResults.map((result) => (
+                            <button
+                              key={`${result.type}-${result.id}`}
+                              onClick={() => handleResultClick(result.href)}
+                              className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100 last:border-b-0"
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="font-medium text-gray-900 truncate">
+                                  {result.title}
+                                </div>
+                                <div className="text-sm text-gray-500 truncate">
+                                  {result.subtitle}
+                                </div>
+                              </div>
+                              <div className="flex-shrink-0">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                  {result.type}
+                                </span>
+                              </div>
+                            </button>
+                          ))
+                        ) : (
+                          searchQuery.trim() !== "" &&
+                          !isSearchLoading && (
+                            <div className="p-6 text-center">
+                              <div className="text-gray-500 mb-2">
+                                No results for '{searchQuery}'
+                              </div>
+                              <div className="text-sm text-gray-400">
+                                Try different keywords or check spelling
+                              </div>
+                            </div>
+                          )
+                        )}
                       </div>
                     )}
-                    
-                    {/* Search Results Dropdown */}
-                    <AdminSearchResults
-                      query={searchQuery}
-                      isVisible={isSearchFocused && searchQuery.length >= 2}
-                      onClose={() => setIsSearchFocused(false)}
-                      onNavigate={() => {
-                        setSearchQuery("")
-                        setIsSearchFocused(false)
-                      }}
-                    />
-                  </div>
+                  </form>
                 </div>
 
                 {/* Header Actions */}
