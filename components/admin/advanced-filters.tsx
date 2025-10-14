@@ -22,7 +22,10 @@ interface AdvancedFiltersProps {
 
 interface FilterState {
   carriers: string[]
-  routes: string[]
+  routes: {
+    from: string
+    to: string
+  }
   vehicleTypes: string[]
   priceRange: {
     min: string
@@ -72,7 +75,7 @@ export default function AdvancedFilters({
 }: AdvancedFiltersProps) {
   const [filters, setFilters] = useState<FilterState>({
     carriers: [],
-    routes: [],
+    routes: { from: "", to: "" },
     vehicleTypes: [],
     priceRange: { min: "", max: "" },
     validUntil: { preset: "all", from: "", to: "" },
@@ -81,73 +84,20 @@ export default function AdvancedFilters({
   })
 
   const [carrierSearch, setCarrierSearch] = useState("")
-  const [routeSearch, setRouteSearch] = useState("")
-  const [routeSuggestions, setRouteSuggestions] = useState<string[]>([])
-  const [showRouteSuggestions, setShowRouteSuggestions] = useState(false)
-  const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null)
-  const [isSearchingRoutes, setIsSearchingRoutes] = useState(false)
+  const [fromSuggestions, setFromSuggestions] = useState<string[]>([])
+  const [toSuggestions, setToSuggestions] = useState<string[]>([])
+  const [showFromSuggestions, setShowFromSuggestions] = useState(false)
+  const [showToSuggestions, setShowToSuggestions] = useState(false)
+  const [isSearchingFrom, setIsSearchingFrom] = useState(false)
+  const [isSearchingTo, setIsSearchingTo] = useState(false)
+  const [fromSearchTimeout, setFromSearchTimeout] = useState<NodeJS.Timeout | null>(null)
+  const [toSearchTimeout, setToSearchTimeout] = useState<NodeJS.Timeout | null>(null)
 
   const filteredCarriers = carriers.filter(carrier =>
     carrier.toLowerCase().includes(carrierSearch.toLowerCase())
   )
+  
 
-  const filteredRoutes = routes.filter(route =>
-    route.toLowerCase().includes(routeSearch.toLowerCase())
-  )
-
-  // Handle route search with dynamic suggestions and debouncing
-  const handleRouteSearch = (searchTerm: string) => {
-    setRouteSearch(searchTerm)
-    
-    // Clear existing timeout
-    if (searchTimeout) {
-      clearTimeout(searchTimeout)
-    }
-    
-    if (searchTerm.length > 1) {
-      // Show loading state
-      setIsSearchingRoutes(true)
-      setShowRouteSuggestions(true)
-      
-      // Debounce the API call
-      const timeout = setTimeout(async () => {
-        try {
-          // Fetch dynamic routes from API
-          const response = await fetch(`/api/admin/routes?search=${encodeURIComponent(searchTerm)}&limit=10`)
-          const data = await response.json()
-          
-          if (data.success) {
-            setRouteSuggestions(data.routes)
-          } else {
-            // Fallback to local filtering
-            const suggestions = routes.filter(route => {
-              const [pickup, delivery] = route.split(' → ')
-              return pickup.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                     delivery.toLowerCase().includes(searchTerm.toLowerCase())
-            })
-            setRouteSuggestions(suggestions)
-          }
-        } catch (error) {
-          console.error('Error fetching route suggestions:', error)
-          // Fallback to local filtering
-          const suggestions = routes.filter(route => {
-            const [pickup, delivery] = route.split(' → ')
-            return pickup.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                   delivery.toLowerCase().includes(searchTerm.toLowerCase())
-          })
-          setRouteSuggestions(suggestions)
-        } finally {
-          setIsSearchingRoutes(false)
-        }
-      }, 300) // 300ms debounce
-      
-      setSearchTimeout(timeout)
-    } else {
-      setRouteSuggestions([])
-      setShowRouteSuggestions(false)
-      setIsSearchingRoutes(false)
-    }
-  }
 
   // Handle preset date selection
   const handleValidUntilPreset = (preset: string) => {
@@ -205,13 +155,102 @@ export default function AdvancedFilters({
     }))
   }
 
-  const handleRouteToggle = (route: string) => {
+  // Handle from location search with suggestions
+  const handleFromSearch = (searchTerm: string) => {
     setFilters(prev => ({
       ...prev,
-      routes: prev.routes.includes(route)
-        ? prev.routes.filter(r => r !== route)
-        : [...prev.routes, route]
+      routes: { ...prev.routes, from: searchTerm }
     }))
+    
+    // Clear existing timeout
+    if (fromSearchTimeout) {
+      clearTimeout(fromSearchTimeout)
+    }
+    
+    if (searchTerm.length > 1) {
+      setIsSearchingFrom(true)
+      setShowFromSuggestions(true)
+      
+      const timeout = setTimeout(async () => {
+        try {
+          const response = await fetch(`/api/admin/locations?search=${encodeURIComponent(searchTerm)}&limit=10`)
+          const data = await response.json()
+          
+          if (data.success) {
+            setFromSuggestions(data.locations)
+          } else {
+            // Fallback to local filtering
+            const suggestions = routes.map(route => route.split(' → ')[0])
+              .filter((location, index, self) => self.indexOf(location) === index)
+              .filter(location => location.toLowerCase().includes(searchTerm.toLowerCase()))
+            setFromSuggestions(suggestions)
+          }
+        } catch (error) {
+          console.error('Error fetching from suggestions:', error)
+          const suggestions = routes.map(route => route.split(' → ')[0])
+            .filter((location, index, self) => self.indexOf(location) === index)
+            .filter(location => location.toLowerCase().includes(searchTerm.toLowerCase()))
+          setFromSuggestions(suggestions)
+        } finally {
+          setIsSearchingFrom(false)
+        }
+      }, 300)
+      
+      setFromSearchTimeout(timeout)
+    } else {
+      setFromSuggestions([])
+      setShowFromSuggestions(false)
+      setIsSearchingFrom(false)
+    }
+  }
+
+  // Handle to location search with suggestions
+  const handleToSearch = (searchTerm: string) => {
+    setFilters(prev => ({
+      ...prev,
+      routes: { ...prev.routes, to: searchTerm }
+    }))
+    
+    // Clear existing timeout
+    if (toSearchTimeout) {
+      clearTimeout(toSearchTimeout)
+    }
+    
+    if (searchTerm.length > 1) {
+      setIsSearchingTo(true)
+      setShowToSuggestions(true)
+      
+      const timeout = setTimeout(async () => {
+        try {
+          const response = await fetch(`/api/admin/locations?search=${encodeURIComponent(searchTerm)}&limit=10`)
+          const data = await response.json()
+          
+          if (data.success) {
+            setToSuggestions(data.locations)
+          } else {
+            // Fallback to local filtering
+            const suggestions = routes.map(route => route.split(' → ')[1])
+              .filter((location, index, self) => self.indexOf(location) === index)
+              .filter(location => location.toLowerCase().includes(searchTerm.toLowerCase()))
+            setToSuggestions(suggestions)
+          }
+        } catch (error) {
+          console.error('Error fetching to suggestions:', error)
+          const suggestions = routes.map(route => route.split(' → ')[1])
+            .filter((location, index, self) => self.indexOf(location) === index)
+            .filter(location => location.toLowerCase().includes(searchTerm.toLowerCase()))
+          setToSuggestions(suggestions)
+        } finally {
+          setIsSearchingTo(false)
+        }
+      }, 300)
+      
+      setToSearchTimeout(timeout)
+    } else {
+      setToSuggestions([])
+      setShowToSuggestions(false)
+      setIsSearchingTo(false)
+    }
   }
 
   const handleVehicleTypeToggle = (vehicleType: string) => {
@@ -246,17 +285,12 @@ export default function AdvancedFilters({
     }))
   }
 
-  const handleSelectAllRoutes = () => {
-    setFilters(prev => ({
-      ...prev,
-      routes: filteredRoutes
-    }))
-  }
+  
 
   const handleClearRoutes = () => {
     setFilters(prev => ({
       ...prev,
-      routes: []
+      routes: { from: "", to: "" }
     }))
   }
 
@@ -284,7 +318,8 @@ export default function AdvancedFilters({
     // Check if any filters are applied
     const hasFilters = 
       filters.carriers.length > 0 ||
-      filters.routes.length > 0 ||
+      filters.routes.from !== "" ||
+      filters.routes.to !== "" ||
       filters.vehicleTypes.length > 0 ||
       filters.priceRange.min !== "" ||
       filters.priceRange.max !== "" ||
@@ -305,7 +340,7 @@ export default function AdvancedFilters({
   const handleClearAllFilters = () => {
     setFilters({
       carriers: [],
-      routes: [],
+      routes: { from: "", to: "" },
       vehicleTypes: [],
       priceRange: { min: "", max: "" },
       validUntil: { preset: "all", from: "", to: "" },
@@ -313,10 +348,12 @@ export default function AdvancedFilters({
       expiryType: "all"
     })
     setCarrierSearch("")
-    setRouteSearch("")
-    setRouteSuggestions([])
-    setShowRouteSuggestions(false)
-    setIsSearchingRoutes(false)
+    setFromSuggestions([])
+    setToSuggestions([])
+    setShowFromSuggestions(false)
+    setShowToSuggestions(false)
+    setIsSearchingFrom(false)
+    setIsSearchingTo(false)
     onClearFilters()
     toast.success("All filters cleared")
   }
@@ -325,7 +362,7 @@ export default function AdvancedFilters({
   const getActiveFilterCount = () => {
     let count = 0
     if (filters.carriers.length > 0) count++
-    if (filters.routes.length > 0) count++
+    if (filters.routes.from !== "" || filters.routes.to !== "") count++
     if (filters.vehicleTypes.length > 0) count++
     if (filters.priceRange.min !== "" || filters.priceRange.max !== "") count++
     if (filters.validUntil.from !== "" || filters.validUntil.to !== "") count++
@@ -346,8 +383,11 @@ export default function AdvancedFilters({
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Element
-      if (!target.closest('.route-suggestions') && !target.closest('input[placeholder*="routes"]')) {
-        setShowRouteSuggestions(false)
+      if (!target.closest('.from-suggestions') && !target.closest('input[placeholder*="From"]')) {
+        setShowFromSuggestions(false)
+      }
+      if (!target.closest('.to-suggestions') && !target.closest('input[placeholder*="To"]')) {
+        setShowToSuggestions(false)
       }
     }
 
@@ -367,14 +407,18 @@ export default function AdvancedFilters({
     }
   }, [isOpen, onClose])
 
-  // Cleanup timeout on unmount
+  // Cleanup timeouts on unmount
   useEffect(() => {
     return () => {
-      if (searchTimeout) {
-        clearTimeout(searchTimeout)
+      if (fromSearchTimeout) {
+        clearTimeout(fromSearchTimeout)
+      }
+      if (toSearchTimeout) {
+        clearTimeout(toSearchTimeout)
       }
     }
-  }, [searchTimeout])
+  }, [fromSearchTimeout, toSearchTimeout])
+
 
   if (!isOpen) return null
 
@@ -500,97 +544,110 @@ export default function AdvancedFilters({
         {/* Route Filter */}
         <div className="space-y-3">
           <Label className="text-sm font-medium text-muted-foreground">Route</Label>
-          <div className="relative">
-            <Input
-              placeholder="Type to search routes..."
-              value={routeSearch}
-              onChange={(e) => handleRouteSearch(e.target.value)}
-              onFocus={() => setShowRouteSuggestions(routeSuggestions.length > 0 || isSearchingRoutes)}
-              className="h-9"
-            />
-            {isSearchingRoutes && (
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
-              </div>
-            )}
-            {/* Route Suggestions Dropdown */}
-            {showRouteSuggestions && (
-              <div className="route-suggestions absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
-                {isSearchingRoutes ? (
-                  <div className="px-3 py-4 flex items-center justify-center text-sm text-gray-500">
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    Searching routes...
-                  </div>
-                ) : routeSuggestions.length > 0 ? (
-                  routeSuggestions.map((route, index) => (
-                    <div
-                      key={index}
-                      className="px-3 py-2 hover:bg-gray-50 cursor-pointer text-sm border-b border-gray-100 last:border-b-0 flex items-center space-x-2"
-                      onClick={() => {
-                        handleRouteToggle(route)
-                        setRouteSearch("") // Clear search after selection
-                        setShowRouteSuggestions(false)
-                      }}
-                    >
-                      <Checkbox
-                        checked={filters.routes.includes(route)}
-                        onChange={() => handleRouteToggle(route)}
-                        className="pointer-events-none"
-                      />
-                      <span className="flex-1">{route}</span>
+          <div className="space-y-3">
+            <div className="relative">
+              <Input
+                placeholder="From location..."
+                value={filters.routes.from}
+                onChange={(e) => handleFromSearch(e.target.value)}
+                onFocus={() => setShowFromSuggestions(fromSuggestions.length > 0 || isSearchingFrom)}
+                className="h-9"
+              />
+              {isSearchingFrom && (
+                <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                  <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                </div>
+              )}
+              {/* From Suggestions Dropdown */}
+              {showFromSuggestions && (
+                <div className="from-suggestions absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+                  {isSearchingFrom ? (
+                    <div className="px-3 py-4 flex items-center justify-center text-sm text-gray-500">
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Searching locations...
                     </div>
-                  ))
-                ) : routeSearch.length > 1 ? (
-                  <div className="px-3 py-4 text-sm text-gray-500 text-center">
-                    No routes found for "{routeSearch}"
-                  </div>
-                ) : null}
-              </div>
-            )}
+                  ) : fromSuggestions.length > 0 ? (
+                    fromSuggestions.map((location, index) => (
+                      <div
+                        key={index}
+                        className="px-3 py-2 hover:bg-gray-50 cursor-pointer text-sm border-b border-gray-100 last:border-b-0"
+                        onClick={() => {
+                          setFilters(prev => ({
+                            ...prev,
+                            routes: { ...prev.routes, from: location }
+                          }))
+                          setShowFromSuggestions(false)
+                        }}
+                      >
+                        {location}
+                      </div>
+                    ))
+                  ) : filters.routes.from.length > 1 ? (
+                    <div className="px-3 py-4 text-sm text-gray-500 text-center">
+                      No locations found for "{filters.routes.from}"
+                    </div>
+                  ) : null}
+                </div>
+              )}
+              <span className="text-xs text-muted-foreground mt-1 block">From</span>
+            </div>
+            <div className="relative">
+              <Input
+                placeholder="To location..."
+                value={filters.routes.to}
+                onChange={(e) => handleToSearch(e.target.value)}
+                onFocus={() => setShowToSuggestions(toSuggestions.length > 0 || isSearchingTo)}
+                className="h-9"
+              />
+              {isSearchingTo && (
+                <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                  <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                </div>
+              )}
+              {/* To Suggestions Dropdown */}
+              {showToSuggestions && (
+                <div className="to-suggestions absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+                  {isSearchingTo ? (
+                    <div className="px-3 py-4 flex items-center justify-center text-sm text-gray-500">
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Searching locations...
+                    </div>
+                  ) : toSuggestions.length > 0 ? (
+                    toSuggestions.map((location, index) => (
+                      <div
+                        key={index}
+                        className="px-3 py-2 hover:bg-gray-50 cursor-pointer text-sm border-b border-gray-100 last:border-b-0"
+                        onClick={() => {
+                          setFilters(prev => ({
+                            ...prev,
+                            routes: { ...prev.routes, to: location }
+                          }))
+                          setShowToSuggestions(false)
+                        }}
+                      >
+                        {location}
+                      </div>
+                    ))
+                  ) : filters.routes.to.length > 1 ? (
+                    <div className="px-3 py-4 text-sm text-gray-500 text-center">
+                      No locations found for "{filters.routes.to}"
+                    </div>
+                  ) : null}
+                </div>
+              )}
+              <span className="text-xs text-muted-foreground mt-1 block">To</span>
+            </div>
           </div>
           <div className="flex gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={handleSelectAllRoutes}
-              className="flex-1 text-xs h-8"
-            >
-              Select All
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
               onClick={handleClearRoutes}
-              className="flex-1 text-xs h-8"
+              className="w-full text-xs h-8"
             >
               Clear
             </Button>
           </div>
-          
-          {/* Selected Routes Display */}
-          {filters.routes.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-xs text-muted-foreground">
-                Selected routes ({filters.routes.length}):
-              </div>
-              <div className="max-h-32 overflow-y-auto border border-border rounded-lg p-2 space-y-1">
-                {filters.routes.map((route, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between text-xs bg-gray-50 px-2 py-1 rounded"
-                  >
-                    <span className="flex-1 truncate">{route}</span>
-                    <button
-                      onClick={() => handleRouteToggle(route)}
-                      className="ml-2 text-red-500 hover:text-red-700"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         <div className="border-t border-border"></div>
@@ -758,8 +815,8 @@ export default function AdvancedFilters({
               {filters.carriers.length > 0 && (
                 <div>• Carriers: {filters.carriers.length} selected</div>
               )}
-              {filters.routes.length > 0 && (
-                <div>• Routes: {filters.routes.length} selected</div>
+              {(filters.routes.from || filters.routes.to) && (
+                <div>• Route: {filters.routes.from || 'Any'} → {filters.routes.to || 'Any'}</div>
               )}
               {filters.vehicleTypes.length > 0 && (
                 <div>• Vehicle Types: {filters.vehicleTypes.join(', ')}</div>

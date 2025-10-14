@@ -25,6 +25,8 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || 'all'
     const carrierId = searchParams.get('carrier_id') || ''
     const routeFilter = searchParams.get('route') || ''
+    const fromLocation = searchParams.get('from_location') || ''
+    const toLocation = searchParams.get('to_location') || ''
     const equipmentType = searchParams.get('equipment_type') || ''
     const validOnly = searchParams.get('valid_only') === 'true'
     const page = parseInt(searchParams.get('page') || '1')
@@ -267,6 +269,46 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // From/To location filtering (separate from route filter)
+    if (fromLocation || toLocation) {
+      const locationConditions = []
+      
+      if (fromLocation) {
+        locationConditions.push({
+          quote: {
+            pickupCity: {
+              contains: fromLocation,
+              mode: 'insensitive'
+            }
+          }
+        })
+      }
+      
+      if (toLocation) {
+        locationConditions.push({
+          quote: {
+            deliveryCity: {
+              contains: toLocation,
+              mode: 'insensitive'
+            }
+          }
+        })
+      }
+      
+      if (locationConditions.length > 0) {
+        if (whereClause.OR) {
+          // If we already have an OR clause, we need to combine them
+          whereClause.AND = [
+            { OR: whereClause.OR },
+            { AND: locationConditions }
+          ]
+          delete whereClause.OR
+        } else {
+          whereClause.AND = locationConditions
+        }
+      }
+    }
+
     // Carrier filter (multiple carriers by name)
     if (carrierId) {
       const carrierNames = carrierId.split(',').map(name => name.trim())
@@ -453,6 +495,8 @@ export async function GET(request: NextRequest) {
           status,
           carrier_id: carrierId,
           route: routeFilter,
+          from_location: fromLocation,
+          to_location: toLocation,
           equipment_type: equipmentType,
           valid_only: validOnly,
           sort_by: finalSortBy,

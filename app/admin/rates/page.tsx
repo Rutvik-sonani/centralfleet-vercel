@@ -187,8 +187,15 @@ function AdminRatesContent() {
       apiFilters.carrier_id = filters.carriers.join(',')
     }
     
-    if (filters.routes.length > 0) {
-      apiFilters.route = filters.routes.join(',')
+    // Handle new route format with from/to
+    if (filters.routes.from || filters.routes.to) {
+      if (filters.routes.from && filters.routes.to) {
+        apiFilters.route = `${filters.routes.from} → ${filters.routes.to}`
+      } else if (filters.routes.from) {
+        apiFilters.from_location = filters.routes.from
+      } else if (filters.routes.to) {
+        apiFilters.to_location = filters.routes.to
+      }
     }
     
     if (filters.vehicleTypes.length > 0) {
