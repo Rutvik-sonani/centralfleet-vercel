@@ -48,6 +48,8 @@ import AddContactModal from "@/components/modals/add-contact-modal"
 import MessageContactModal from "@/components/modals/message-contact-modal"
 import AddAddressModal from "@/components/modals/add-address-modal"
 import CustomerEditSectionModal from "@/components/modals/customer-edit-section-modal"
+import SuspendOrganizationModal from "@/components/modals/suspend-organization-modal"
+import ActivateOrganizationModal from "@/components/modals/activate-organization-modal"
 import { AddressItem } from "@/components/ui/address-item"
 
 interface Contact {
@@ -192,6 +194,10 @@ export default function CustomerDetailPage() {
   const [resettingPassword, setResettingPassword] = useState<string | null>(null)
   const [revokingAccess, setRevokingAccess] = useState<string | null>(null)
   const [givingAccess, setGivingAccess] = useState<string | null>(null)
+  const [suspendingOrganization, setSuspendingOrganization] = useState(false)
+  const [showSuspendModal, setShowSuspendModal] = useState(false)
+  const [activatingOrganization, setActivatingOrganization] = useState(false)
+  const [showActivateModal, setShowActivateModal] = useState(false)
 
   const handleBack = () => {
     router.push("/admin/customers")
@@ -532,9 +538,15 @@ export default function CustomerDetailPage() {
 
   // User management functions
   const handleResetPassword = async (contact: Contact) => {
+    // Extract numeric user ID from contact ID
+    // Primary contacts have ID like "customer-123", organization users have numeric ID
+    const userId = contact.id.startsWith('customer-') 
+      ? contact.id.replace('customer-', '') 
+      : contact.id
+
     setResettingPassword(contact.id)
     try {
-      const response = await fetch(`/api/admin/users/${contact.id}/reset-password`, {
+      const response = await fetch(`/api/admin/users/${userId}/reset-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -561,9 +573,15 @@ export default function CustomerDetailPage() {
       return
     }
 
+    // Extract numeric user ID from contact ID
+    // Primary contacts have ID like "customer-123", organization users have numeric ID
+    const userId = contact.id.startsWith('customer-') 
+      ? contact.id.replace('customer-', '') 
+      : contact.id
+
     setRevokingAccess(contact.id)
     try {
-      const response = await fetch(`/api/admin/users/${contact.id}/revoke-access`, {
+      const response = await fetch(`/api/admin/users/${userId}/revoke-access`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -592,9 +610,15 @@ export default function CustomerDetailPage() {
       return
     }
 
+    // Extract numeric user ID from contact ID
+    // Primary contacts have ID like "customer-123", organization users have numeric ID
+    const userId = contact.id.startsWith('customer-') 
+      ? contact.id.replace('customer-', '') 
+      : contact.id
+
     setGivingAccess(contact.id)
     try {
-      const response = await fetch(`/api/admin/users/${contact.id}/give-access`, {
+      const response = await fetch(`/api/admin/users/${userId}/give-access`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -615,6 +639,75 @@ export default function CustomerDetailPage() {
       alert('Failed to give access. Please try again.')
     } finally {
       setGivingAccess(null)
+    }
+  }
+
+  const handleSuspendOrganization = () => {
+    setShowSuspendModal(true)
+  }
+
+  const handleConfirmSuspend = async () => {
+    if (!customer) return
+
+    setSuspendingOrganization(true)
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}/suspend`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reason: 'Organization suspended by admin' }),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        alert(`✅ ${data.message}`)
+        setShowSuspendModal(false)
+        // Refresh the customer data to reflect the suspension
+        window.location.reload()
+      } else {
+        alert(`❌ Error: ${data.error}`)
+      }
+    } catch (error) {
+      console.error('Error suspending organization:', error)
+      alert('Failed to suspend organization. Please try again.')
+    } finally {
+      setSuspendingOrganization(false)
+    }
+  }
+
+  const handleActivateOrganization = () => {
+    setShowActivateModal(true)
+  }
+
+  const handleConfirmActivate = async () => {
+    if (!customer) return
+
+    setActivatingOrganization(true)
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}/activate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        alert(`✅ ${data.message}`)
+        setShowActivateModal(false)
+        // Refresh the customer data to reflect the activation
+        window.location.reload()
+      } else {
+        alert(`❌ Error: ${data.error}`)
+      }
+    } catch (error) {
+      console.error('Error activating organization:', error)
+      alert('Failed to activate organization. Please try again.')
+    } finally {
+      setActivatingOrganization(false)
     }
   }
 
@@ -1232,26 +1325,27 @@ export default function CustomerDetailPage() {
 
                     {/* Organization Controls */}
                     <div className="border-t pt-4 mt-4">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full text-red-600 hover:text-red-700 bg-transparent"
-                        onClick={() => {
-                          const reason = prompt("Please provide a reason for suspension:")
-                          if (reason) {
-                            if (
-                              confirm(
-                                `This will suspend portal access for all ${customer.portalAccess.userCount} users. Continue?`,
-                              )
-                            ) {
-                              alert(`Organization suspended. Reason: ${reason}`)
-                            }
-                          }
-                        }}
-                      >
-                        <AlertTriangle className="h-4 w-4 mr-2" />
-                        Suspend Organization
-                      </Button>
+                      {customer.portalAccess.status === 'suspended' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full text-green-600 hover:text-green-700 bg-transparent"
+                          onClick={handleActivateOrganization}
+                        >
+                          <CheckCircle className="h-4 w-4 mr-2" />
+                          Activate Organization
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full text-red-600 hover:text-red-700 bg-transparent"
+                          onClick={handleSuspendOrganization}
+                        >
+                          <AlertTriangle className="h-4 w-4 mr-2" />
+                          Suspend Organization
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </CardContent>
@@ -1876,6 +1970,26 @@ export default function CustomerDetailPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Suspend Organization Modal */}
+      <SuspendOrganizationModal
+        isOpen={showSuspendModal}
+        onClose={() => setShowSuspendModal(false)}
+        onConfirm={handleConfirmSuspend}
+        customerName={customer?.name || ''}
+        userCount={customer?.portalAccess.userCount || 0}
+        loading={suspendingOrganization}
+      />
+
+      {/* Activate Organization Modal */}
+      <ActivateOrganizationModal
+        isOpen={showActivateModal}
+        onClose={() => setShowActivateModal(false)}
+        onConfirm={handleConfirmActivate}
+        customerName={customer?.name || ''}
+        userCount={customer?.portalAccess.userCount || 0}
+        loading={activatingOrganization}
+      />
     </DashboardLayout>
   )
 }
