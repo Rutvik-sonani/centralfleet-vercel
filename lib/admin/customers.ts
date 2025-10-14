@@ -568,7 +568,7 @@ export async function getDetailedCustomer(customerId: number) {
 
     // Add sub-users data
     user.organizationUsers?.forEach((subUser: any) => {
-      console.log('subUser', subUser)
+      // console.log('subUser', subUser)
       totalQuotes += subUser.quotes?.length || 0
       totalOrders += subUser.orders?.length || 0
       totalSpent += subUser.invoices?.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
