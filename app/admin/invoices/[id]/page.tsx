@@ -122,6 +122,7 @@ export default function AdminInvoiceDetailsPage() {
   })
   const [isSaving, setIsSaving] = useState(false)
   const [isDownloading, setIsDownloading] = useState(false)
+  const [isPreviewing, setIsPreviewing] = useState(false)
   const [newNote, setNewNote] = useState('')
 
   // Modal states
@@ -488,6 +489,264 @@ export default function AdminInvoiceDetailsPage() {
       alert(`❌ Failed to generate PDF for invoice ${invoice.invoice_id}`)
     } finally {
       setIsDownloading(false)
+    }
+  }
+
+  const handlePreviewPDF = async () => {
+    if (!invoice) return
+    
+    setIsPreviewing(true)
+    try {
+      // Transform to PDF format
+      const pdfInvoice = await transformInvoiceForPDF(invoice)
+      
+      // Generate PDF blob for preview using React-PDF
+      const reactPdf = await import('@react-pdf/renderer')
+      const { pdf, Document, Page, Text, View, StyleSheet } = reactPdf
+
+      const styles = StyleSheet.create({
+        page: { paddingTop: 28, paddingHorizontal: 28, paddingBottom: 28, fontSize: 10, fontFamily: 'Helvetica', color: '#111827' },
+        headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
+        brand: { color: '#2563eb', fontSize: 22, fontWeight: 700 },
+        companyLine: { color: '#2563eb', marginTop: 2 },
+        title: { color: '#2563eb', fontSize: 28, fontWeight: 800 }, 
+        infoCard: { marginTop: 6, alignItems: 'flex-end' },
+        infoRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+        infoLabel: { backgroundColor: '#2563eb', color: '#ffffff', paddingVertical: 4, paddingHorizontal: 6, fontWeight: 700, borderTopLeftRadius: 3, borderBottomLeftRadius: 3 },
+        infoValue: { borderWidth: 1, borderColor: '#2563eb', paddingVertical: 4, paddingHorizontal: 8, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
+        rule: { height: 2, backgroundColor: '#2563eb', marginTop: 12, marginBottom: 14 },
+        card: { borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, padding: 14, marginTop: 14, backgroundColor: '#ffffff' },
+        cardTitle: { color: '#2563eb', fontWeight: 700, textTransform: 'uppercase' },
+        cardAccent: { width: 28, height: 2, backgroundColor: '#2563eb', marginTop: 2, marginBottom: 6 },
+        row2: { flexDirection: 'row', gap: 12 },
+        half: { flex: 1 },
+        table: { width: '100%', marginTop: 14 },
+        thRow: { flexDirection: 'row', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 700 },
+        th: { paddingVertical: 8, paddingHorizontal: 4, borderRightWidth: 1, borderRightColor: '#ffffff', fontSize: 9 },
+        tdRow: { flexDirection: 'row', borderLeftWidth: 1, borderLeftColor: '#E2E8F0', borderRightWidth: 1, borderRightColor: '#E2E8F0' },
+        td: { paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+        amountCell: { textAlign: 'right', fontWeight: 700 },
+        totalsWrap: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12 },
+        totalsBox: { width: 210, borderWidth: 1, borderColor: '#E2E8F0' },
+        totalsRow: { flexDirection: 'row' },
+        totalsLabel: { flexGrow: 1, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: '#F8FAFC', color: '#2563eb', fontWeight: 700, borderRightWidth: 1, borderRightColor: '#E2E8F0', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+        totalsAmount: { width: 100, paddingVertical: 8, paddingHorizontal: 10, textAlign: 'right', fontWeight: 700, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+        totalBarRow: { flexDirection: 'row' },
+        totalBarLabel: { flexGrow: 1, backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 700, paddingVertical: 10, paddingHorizontal: 10 },
+        totalBarAmount: { width: 100, backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 700, paddingVertical: 10, paddingHorizontal: 10, textAlign: 'right' },
+        footer: { marginTop: 16, fontSize: 9, textAlign: 'center', color: '#6b7280', borderTopWidth: 2, borderTopColor: '#2563eb', paddingTop: 10 }
+      })
+
+      const currency = (v: number) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const firstItem = pdfInvoice.lineItems?.[0]
+
+      const InvoiceDoc = () => (
+        <Document>
+          <Page size="A4" style={styles.page}>
+            <View style={styles.headerRow}>
+              <View>
+                <Text style={styles.brand}>{pdfInvoice.company.name}</Text>
+                <Text style={styles.companyLine}>{pdfInvoice.company.address.street}</Text>
+                <Text style={styles.companyLine}>{`${pdfInvoice.company.address.city}, ${pdfInvoice.company.address.province} ${pdfInvoice.company.address.postalCode}`}</Text>
+                <Text style={styles.companyLine}>{pdfInvoice.company.phone}</Text>
+                <Text style={styles.companyLine}>{pdfInvoice.company.email}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.title}>Invoice</Text>
+                <View style={styles.infoCard}>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Invoice #</Text>
+                    <Text style={styles.infoValue}>{pdfInvoice.number}</Text>
+                  </View>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Invoice Date</Text>
+                    <Text style={styles.infoValue}>{pdfInvoice.issueDate}</Text>
+                  </View>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Due Date</Text>
+                    <Text style={styles.infoValue}>{pdfInvoice.dueDate}</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+            <View style={styles.rule} />
+
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Bill To</Text>
+              <View style={styles.cardAccent} />
+              <Text>{pdfInvoice.customer.company}</Text>
+              <Text>{pdfInvoice.customer.name}</Text>
+              <Text>{pdfInvoice.customer.billingAddress.street}</Text>
+              <Text>{`${pdfInvoice.customer.billingAddress.city}, ${pdfInvoice.customer.billingAddress.province} ${pdfInvoice.customer.billingAddress.postalCode}`}</Text>
+              {pdfInvoice.customer.phone && <Text>Phone: {pdfInvoice.customer.phone}</Text>}
+              {pdfInvoice.customer.email && <Text>Email: {pdfInvoice.customer.email}</Text>}
+            </View>
+
+            <View style={[styles.row2, { marginTop: 8 }]}>
+              <View style={[styles.card, styles.half]}> 
+                <Text style={styles.cardTitle}>Pickup Location</Text>
+                <View style={styles.cardAccent} />
+                {pdfInvoice.pickupLocation ? (
+                  <View>
+                    <Text>{pdfInvoice.pickupLocation.address}</Text>
+                    <Text>{pdfInvoice.pickupLocation.city}, {pdfInvoice.pickupLocation.state}{pdfInvoice.pickupLocation.zip ? ` ${pdfInvoice.pickupLocation.zip}` : ''}</Text>
+                  </View>
+                ) : (
+                  <Text>Pickup location not available</Text>
+                )}
+              </View>
+              <View style={[styles.card, styles.half]}> 
+                <Text style={styles.cardTitle}>Delivery Location</Text>
+                <View style={styles.cardAccent} />
+                {pdfInvoice.deliveryLocation ? (
+                  <View>
+                    <Text>{pdfInvoice.deliveryLocation.address}</Text>
+                    <Text>{pdfInvoice.deliveryLocation.city}, {pdfInvoice.deliveryLocation.state}{pdfInvoice.deliveryLocation.zip ? ` ${pdfInvoice.deliveryLocation.zip}` : ''}</Text>
+                  </View>
+                ) : (
+                  <Text>Delivery location not available</Text>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.table}>
+              <View style={styles.thRow}>
+                <Text style={[styles.th, { width: 45 }]}>Year</Text>
+                <Text style={[styles.th, { width: 70 }]}>Make</Text>
+                <Text style={[styles.th, { width: 70 }]}>Model</Text>
+                <Text style={[styles.th, { width: 85 }]}>VIN</Text>
+                <Text style={[styles.th, { width: 180 }]}>Service</Text>
+                <Text style={[styles.th, { width: 70, textAlign: 'right', borderRightWidth: 0 }]}>Amount</Text>
+              </View>
+              {pdfInvoice.vehicles && pdfInvoice.vehicles.length > 0 ? (
+                pdfInvoice.vehicles
+                  .filter((vehicle: any) => !pdfInvoice.order?.vehicleId || vehicle.id === pdfInvoice.order.vehicleId)
+                  .map((vehicle: any, idx: number) => (
+                    <View key={`vehicle-${idx}`} style={styles.tdRow}>
+                      <Text style={[styles.td, { width: 45, fontSize: 9 }]}>{vehicle.year || '—'}</Text>
+                      <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.make || '—'}</Text>
+                      <Text style={[styles.td, { width: 70, fontSize: 9 }]}>{vehicle.model || '—'}</Text>
+                      <Text style={[styles.td, { width: 85, fontSize: 8 }]}>
+                        {vehicle.vin ? `...${vehicle.vin.slice(-6)}` : '—'}
+                      </Text>
+                      <Text style={[styles.td, { width: 180, fontSize: 9 }]}>
+                        Vehicle Transport Service
+                      </Text>
+                      <Text style={[styles.td, { width: 70, textAlign: 'right', fontWeight: 700, fontSize: 9 }]}>
+                        {currency(pdfInvoice.subtotal)}
+                      </Text>
+                    </View>
+                  ))
+              ) : (
+                (pdfInvoice.lineItems && pdfInvoice.lineItems.length > 0 ? pdfInvoice.lineItems : [{ description: firstItem?.description || 'Vehicle Transport Service', total: firstItem?.total ?? pdfInvoice.subtotal }]).map((it: any, idx: number) => (
+                  <View key={`li-${idx}`} style={styles.tdRow}>
+                    <Text style={[styles.td, { width: 45, fontSize: 9 }]}>—</Text>
+                    <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+                    <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+                    <Text style={[styles.td, { width: 85, fontSize: 8 }]}>—</Text>
+                    <Text style={[styles.td, { width: 180, fontSize: 9 }]}>
+                      {it.description.replace(/\s*\(VIN:.*?\)/, '')}
+                    </Text>
+                    <Text style={[styles.td, { width: 70, textAlign: 'right', fontWeight: 700, fontSize: 9 }]}>{currency(it.total)}</Text>
+                  </View>
+                ))
+              )}
+              <View style={styles.tdRow}>
+                <Text style={[styles.td, { width: 45, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 70, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 85, fontSize: 9 }]}>—</Text>
+                <Text style={[styles.td, { width: 180, fontSize: 9 }]}>FUEL SURCHARGE</Text>
+                <Text style={[styles.td, { width: 70, textAlign: 'right', fontStyle: 'italic', fontSize: 9 }]}>{currency(0)}</Text>
+              </View>
+            </View>
+
+            <View style={styles.totalsWrap}>
+              <View style={styles.totalsBox}>
+                <View style={styles.totalsRow}>
+                  <Text style={styles.totalsLabel}>SUBTOTAL</Text>
+                  <Text style={styles.totalsAmount}>{currency(pdfInvoice.subtotal)}</Text>
+                </View>
+                
+                {/* GST Row */}
+                {pdfInvoice.gstRate && pdfInvoice.gstAmount && pdfInvoice.gstRate > 0 && (
+                  <View style={styles.totalsRow}>
+                    <Text style={styles.totalsLabel}>{`GST (${pdfInvoice.gstRate.toFixed(2)}%)`}</Text>
+                    <Text style={styles.totalsAmount}>{currency(pdfInvoice.gstAmount)}</Text>
+                  </View>
+                )}
+                
+                {/* QST Row */}
+                {pdfInvoice.qstRate && pdfInvoice.qstAmount && pdfInvoice.qstRate > 0 && (
+                  <View style={styles.totalsRow}>
+                    <Text style={styles.totalsLabel}>{`QST (${pdfInvoice.qstRate.toFixed(2)}%)`}</Text>
+                    <Text style={styles.totalsAmount}>{currency(pdfInvoice.qstAmount)}</Text>
+                  </View>
+                )}
+                
+                {/* HST Row */}
+                {pdfInvoice.hstRate && pdfInvoice.hstAmount && pdfInvoice.hstRate > 0 && (
+                  <View style={styles.totalsRow}>
+                    <Text style={styles.totalsLabel}>{`HST (${pdfInvoice.hstRate.toFixed(2)}%)`}</Text>
+                    <Text style={styles.totalsAmount}>{currency(pdfInvoice.hstAmount)}</Text>
+                  </View>
+                )}
+                
+                {/* PST Row */}
+                {pdfInvoice.pstRate && pdfInvoice.pstAmount && pdfInvoice.pstRate > 0 && (
+                  <View style={styles.totalsRow}>
+                    <Text style={styles.totalsLabel}>{`PST (${pdfInvoice.pstRate.toFixed(2)}%)`}</Text>
+                    <Text style={styles.totalsAmount}>{currency(pdfInvoice.pstAmount)}</Text>
+                  </View>
+                )}
+                
+                {/* Fallback Tax Row */}
+                {(!pdfInvoice.gstRate && !pdfInvoice.qstRate && !pdfInvoice.hstRate && !pdfInvoice.pstRate) || 
+                 (pdfInvoice.tax > 0 && !(pdfInvoice.gstAmount || pdfInvoice.qstAmount || pdfInvoice.hstAmount || pdfInvoice.pstAmount)) ? (
+                  <View style={styles.totalsRow}>
+                    <Text style={styles.totalsLabel}>{`Tax (${(pdfInvoice.taxRate || 0).toFixed(2)}%)`}</Text>
+                    <Text style={styles.totalsAmount}>{currency(pdfInvoice.tax)}</Text>
+                  </View>
+                ) : null}
+                
+                {/* TOTAL Row with blue background */}
+                <View style={styles.totalBarRow}>
+                  <Text style={styles.totalBarLabel}>TOTAL</Text>
+                  <Text style={styles.totalBarAmount}>{currency(pdfInvoice.amount)}</Text>
+                </View>
+              </View>
+            </View>
+
+            <Text style={styles.footer}>
+              If you have any questions concerning this invoice, please contact. Accounting at {pdfInvoice.company.phone} or email us at {pdfInvoice.company.email}
+            </Text>
+          </Page>
+        </Document>
+      )
+
+      const blob = await pdf(<InvoiceDoc />).toBlob()
+      
+      // Create object URL and open in new tab for preview only
+      const pdfUrl = URL.createObjectURL(blob)
+      
+      // Open in new tab
+      const newWindow = window.open(pdfUrl, '_blank')
+      
+      // Only clean up if the window was successfully opened
+      if (newWindow) {
+        // Clean up the object URL after a longer delay to ensure the PDF loads
+        setTimeout(() => URL.revokeObjectURL(pdfUrl), 5000)
+      } else {
+        // If popup was blocked, show error message
+        alert('Popup blocked! Please allow popups for this site and try again.')
+        URL.revokeObjectURL(pdfUrl)
+      }
+      
+    } catch (error) {
+      console.error('Error generating PDF preview:', error)
+      alert(`❌ Failed to generate PDF preview for invoice ${invoice.invoice_id}`)
+    } finally {
+      setIsPreviewing(false)
     }
   }
 
@@ -1033,9 +1292,13 @@ export default function AdminInvoiceDetailsPage() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Invoices
               </Button>
-              <Button onClick={handleDownloadPDF} variant="outline">
-                <Download className="h-4 w-4 mr-2" />
-                Download PDF
+              <Button onClick={handlePreviewPDF} variant="outline" disabled={isPreviewing}>
+                {isPreviewing ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Eye className="h-4 w-4 mr-2" />
+                )}
+                {isPreviewing ? 'Generating Preview...' : 'Preview PDF'}
               </Button>
             </div>
           </div>
