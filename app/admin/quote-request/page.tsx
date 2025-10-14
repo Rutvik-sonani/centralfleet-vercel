@@ -1683,11 +1683,17 @@ export default function QuoteRequestPage() {
                         <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                         <p className="text-sm font-medium text-green-900">Selected User</p>
                       </div>
-                      <p className="text-sm text-green-800 font-medium">{selectedUser.name || selectedUser.email}</p>
-                      {selectedUser.company_name && (
-                        <p className="text-xs text-green-700">{selectedUser.company_name}</p>
-                      )}
-                      <p className="text-xs text-green-600">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-green-800 font-medium truncate">
+                            {selectedUser.name || selectedUser.email}
+                            {selectedUser.company_name && (
+                              <span className="text-xs text-green-700 ml-2">({selectedUser.company_name})</span>
+                            )}
+                          </p>
+                        </div>
+                        <p className="text-xs text-green-600 ml-2 flex-shrink-0">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
+                      </div>
                     </div>
                   )}
                 </div>
