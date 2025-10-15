@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { toast } from '@/hooks/use-toast'
 
 export interface CarrierQuoteDetailed {
@@ -296,10 +296,14 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     backups: [],
     total: 0
   })
+  const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
+  const intervalRef = useRef<NodeJS.Timeout | null>(null)
 
   // Fetch carrier quotes
   const fetchQuotes = useCallback(async (page = 1, newFilters?: CarrierQuoteFilters) => {
-    setLoading(true)
+    if(emptyApiCallCount == 0) {
+      setLoading(true)
+    }
     setError(null)
     
     try {
@@ -703,6 +707,19 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
     }
   }, [quotes])
 
+  // Initial fetch with polling
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      setEmptyApiCallCount(prev => prev + 1)
+    }, 5000)
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+    }
+  }, [])
+
   // Load quotes on mount and fetch assigned carriers if we have a quote ID
   useEffect(() => {
     fetchQuotes()
@@ -731,7 +748,7 @@ export const useCarrierQuotes = (initialFilters: CarrierQuoteFilters = {}) => {
         }
       }
     }
-  }, [filters.quote_id]) // Only run on mount and when quote ID changes
+  }, [filters.quote_id, emptyApiCallCount]) // Only run on mount and when quote ID changes
 
   return {
     // State

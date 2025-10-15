@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { format, isValid } from "date-fns"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -339,6 +339,8 @@ export default function AdminQuoteDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [apiError, setApiError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
+  const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
+  const intervalRef = useRef<NodeJS.Timeout | null>(null)
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [carrierSearchTerm, setCarrierSearchTerm] = useState('')
@@ -1396,7 +1398,9 @@ Central Fleet Team`,
     }
 
     try {
-      setIsLoading(true)
+      if(emptyApiCallCount == 0) {
+        setIsLoading(true)
+      }
 
       const currentQuotes = getStatusSpecificQuotes(quote.status, quote.id, quote, carrierCost)
       // Don't auto-generate carrier cost for manual quotes
@@ -1484,7 +1488,9 @@ Central Fleet Team`,
         variant: "destructive"
       })
     } finally {
-      setIsLoading(false)
+      if(emptyApiCallCount == 0) {
+        setIsLoading(false)
+      }
     }
 
     setShowEditQuoteModal(false)
@@ -2473,7 +2479,9 @@ Central Fleet Team`,
   // Enhanced API integration with proper data transformation and error handling
   const fetchQuote = useCallback(async () => {
     if (!quoteId) return;
-    setIsLoading(true);
+    if(emptyApiCallCount == 0) {
+      setIsLoading(true);
+    }
 
     try {
       console.log('Backend: Fetching quote data for ID:', quoteId);
@@ -2554,13 +2562,28 @@ Central Fleet Team`,
         }, 3000);
       }
     } finally {
-      setIsLoading(false);
+      if(emptyApiCallCount == 0) {
+        setIsLoading(false);
+      }
     }
-  }, [quoteId, retryCount]);
+  }, [quoteId, retryCount, emptyApiCallCount]);
+
+  // Initial fetch with polling
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      setEmptyApiCallCount(prev => prev + 1)
+    }, 5000)
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     fetchQuote();
-  }, [quoteId, retryCount, fetchQuote]);
+  }, [quoteId, retryCount, emptyApiCallCount, fetchQuote]);
 
   // Fetch carrier request statuses for this quote
   useEffect(() => {
@@ -2662,7 +2685,9 @@ Central Fleet Team`,
     console.log('Backend: Manual retry initiated by user');
     setApiError(null);
     setRetryCount(0);
-    setIsLoading(true);
+    if(emptyApiCallCount == 0) {
+      setIsLoading(true);
+    }
     // This will trigger the useEffect to fetch again
     setRetryCount(prev => prev + 1);
   };

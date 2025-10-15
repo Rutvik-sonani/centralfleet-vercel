@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -891,6 +891,8 @@ export default function AdminOrderDetailsPage() {
   const [adminOrder, setAdminOrder] = useState<AdminOrder | null>(null)
   const [order, setOrder] = useState<EnhancedOrder | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
+  const intervalRef = useRef<NodeJS.Timeout | null>(null)
   const [isRegeneratingInvoice, setIsRegeneratingInvoice] = useState(false)
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false)
   const [showMap, setShowMap] = useState(false)
@@ -977,9 +979,22 @@ export default function AdminOrderDetailsPage() {
   const [shareIncludeNotes, setShareIncludeNotes] = useState(false)
   const [shareMessage, setShareMessage] = useState("")
 
+  // Initial fetch with polling
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      setEmptyApiCallCount(prev => prev + 1)
+    }, 5000)
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+    }
+  }, [])
+
   useEffect(() => {
     loadOrder()
-  }, [orderId])
+  }, [orderId, emptyApiCallCount])
 
   // Update modal states when estimated dates change in edit form
   useEffect(() => {
@@ -1003,8 +1018,10 @@ export default function AdminOrderDetailsPage() {
   }
 
   const loadOrder = async () => {
-    try {
+    if(emptyApiCallCount == 0) {
       setIsLoading(true)
+    }
+    try {
       const response = await fetch(`/api/admin/orders/${orderId}`)
       const result = await response.json()
       
