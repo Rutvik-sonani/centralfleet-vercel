@@ -27,7 +27,10 @@ export async function middleware(request: NextRequest) {
   
   // Routes that don't require authentication
   const publicRoutes = ['/login', '/register', '/'];
-  const isPublicRoute = publicRoutes.includes(pathname) || pathname.startsWith('/carrier-quote/');
+  const isPublicRoute = publicRoutes.includes(pathname) || 
+    pathname.startsWith('/carrier-quote/') || 
+    pathname.startsWith('/carrier/update-dates/') ||
+    pathname.startsWith('/carrier/confirm-pickup/');
   
   // Routes that require authentication
   const protectedRoutes = ['/dashboard', '/quotes', '/orders', '/profile', '/invoices', '/quote-request'];
@@ -44,6 +47,8 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith('/api/auth') && 
     !pathname.startsWith('/api/test') && 
     !pathname.startsWith('/api/carrier-quote') && 
+    !pathname.startsWith('/api/carrier/update-dates') && 
+    !pathname.startsWith('/api/carrier/confirm-pickup') && 
     !pathname.startsWith('/api/contact') && 
     !pathname.startsWith('/api/vin-lookup') &&
     !pathname.startsWith('/api/quotes/anonymous') &&

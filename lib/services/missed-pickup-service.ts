@@ -175,6 +175,22 @@ export async function sendMissedPickupNotifications(): Promise<MissedPickupResul
         if (emailResult.success && !emailResult.skipped) {
           result.emailsSent++
           console.log(`Missed pickup notification sent to ${order.carrierName} for order ${order.orderId} (${daysOverdue} days overdue)`)
+          
+          // Create order note for the sent email
+          try {
+            await prisma.orderNote.create({
+              data: {
+                orderId: order.id,
+                content: `[AUTOMATED] Missed pickup notification sent to carrier: ${order.carrierName || 'Unknown'} (${order.carrierEmail}). Order is ${daysOverdue} days overdue.`,
+                type: 'SYSTEM_UPDATE',
+                authorId: null,
+                authorName: 'System (Cron Job)',
+                isInternal: true
+              }
+            })
+          } catch (noteError) {
+            console.error('Failed to create order note for missed pickup notification:', noteError)
+          }
         } else if (emailResult.skipped) {
           result.skipped++
           console.log(`Missed pickup notification skipped for order ${order.orderId}: ${emailResult.reason}`)
@@ -216,13 +232,188 @@ export async function sendMissedPickupNotifications(): Promise<MissedPickupResul
 }
 
 /**
+ * Send missed pickup notification for a single order
+ * Used for manual resend functionality
+ * Accepts either numeric ID or orderId string
+ */
+export async function sendMissedPickupNotificationForOrder(orderIdentifier: string | number): Promise<MissedPickupResult> {
+  const result: MissedPickupResult = {
+    processed: 0,
+    emailsSent: 0,
+    errors: [],
+    skipped: 0
+  }
+
+  try {
+    console.log(`Processing missed pickup notification for single order: ${orderIdentifier}`)
+
+    // Try to find order by numeric ID first, then by orderId string
+    let order = null
+    const numericId = typeof orderIdentifier === 'string' ? parseInt(orderIdentifier) : orderIdentifier
+    
+    if (!isNaN(numericId)) {
+      // Try by numeric ID first
+      order = await prisma.order.findUnique({
+        where: { id: numericId },
+        include: {
+          quote: {
+            include: {
+              vehicles: true
+            }
+          }
+        }
+
+      })
+    }
+    
+    // If not found by numeric ID, try by orderId string
+    if (!order && typeof orderIdentifier === 'string') {
+      order = await prisma.order.findUnique({
+        where: { orderId: orderIdentifier },
+        include: {
+          quote: {
+            include: {
+              vehicles: true
+            }
+          }
+        }
+      })
+    }
+
+    if (!order) {
+      result.errors.push({
+        orderId: orderIdentifier.toString(),
+        error: 'Order not found'
+      })
+      return result
+    }
+
+    // Validate order meets criteria
+    if (order.status !== 'CONFIRMED') {
+      result.errors.push({
+        orderId: orderIdentifier.toString(),
+        error: 'Order is not in CONFIRMED status'
+      })
+      return result
+    }
+
+    if (!order.estimatedPickupDate) {
+      result.errors.push({
+        orderId: orderIdentifier.toString(),
+        error: 'Order has no estimated pickup date'
+      })
+      return result
+    }
+
+    if (order.actualPickupDate) {
+      result.errors.push({
+        orderId: orderIdentifier.toString(),
+        error: 'Order has already been picked up'
+      })
+      return result
+    }
+
+    if (!order.carrierEmail || !order.carrierEmail.includes('@')) {
+      result.errors.push({
+        orderId: orderIdentifier.toString(),
+        error: 'Invalid or missing carrier email'
+      })
+      return result
+    }
+
+    result.processed = 1
+
+    // Calculate days overdue
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const estimatedDate = new Date(order.estimatedPickupDate)
+    const daysOverdue = Math.ceil((today.getTime() - estimatedDate.getTime()) / (1000 * 60 * 60 * 24))
+
+    // Prepare email data
+    const vehicleDetails = order.quote.vehicles
+      .map(v => `${v.year} ${v.make} ${v.model}`)
+      .join(', ')
+
+    const pickupLocation = `${order.quote.pickupCity || 'Unknown'}, ${order.quote.pickupState || 'Unknown'}`
+    const deliveryLocation = `${order.quote.deliveryCity || 'Unknown'}, ${order.quote.deliveryState || 'Unknown'}`
+
+    const emailData = {
+      carrierEmail: order.carrierEmail,
+      carrierName: order.carrierName || 'Carrier',
+      orderId: order.orderId,
+      vehicleDetails: vehicleDetails,
+      pickupLocation: pickupLocation,
+      deliveryLocation: deliveryLocation,
+      estimatedPickupDate: order.estimatedPickupDate.toLocaleDateString(),
+      daysOverdue: daysOverdue,
+      carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${order.orderId}`,
+      carrierUpdateLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/update-dates/${order.orderId}`,
+      carrierConfirmPickupLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/confirm-pickup/${order.orderId}`
+    }
+
+    const emailQueueService = new EmailQueueService()
+
+    // Send email using the queue service
+    const emailResult = await emailQueueService.queueEmail({
+      recipientEmail: order.carrierEmail,
+      templateType: 'carrier_missed_pickup',
+      templateData: emailData,
+      relatedEntityType: 'order',
+      relatedEntityId: order.orderId,
+      priority: daysOverdue > 3 ? 'high' : 'normal'
+    })
+
+    if (emailResult.success && !emailResult.skipped) {
+      result.emailsSent++
+      console.log(`Missed pickup notification sent to ${order.carrierName} for order ${order.orderId} (${daysOverdue} days overdue) - Manual resend`)
+      
+      // Create order note for the manually sent email
+      try {
+        await prisma.orderNote.create({
+          data: {
+            orderId: order.id,
+            content: `[MANUAL] Missed pickup notification sent to carrier: ${order.carrierName || 'Unknown'} (${order.carrierEmail}). Order is ${daysOverdue} days overdue.`,
+            type: 'SYSTEM_UPDATE',
+            authorId: null,
+            authorName: 'Admin (Manual)',
+            isInternal: true
+          }
+        })
+      } catch (noteError) {
+        console.error('Failed to create order note for manual missed pickup notification:', noteError)
+      }
+    } else if (emailResult.skipped) {
+      result.skipped++
+      console.log(`Missed pickup notification skipped for order ${order.orderId}: ${emailResult.reason}`)
+    } else {
+      result.errors.push({
+        orderId: orderIdentifier.toString(),
+        error: emailResult.error || 'Unknown error'
+      })
+      console.error(`Failed to send missed pickup notification for order ${orderIdentifier}: ${emailResult.error}`)
+    }
+
+    return result
+
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+    result.errors.push({
+      orderId: orderIdentifier.toString(),
+      error: errorMessage
+    })
+    console.error(`Error processing missed pickup notification for order ${orderIdentifier}:`, error)
+    return result
+  }
+}
+
+/**
  * Background job scheduler - call this from a cron job or scheduled task
  */
 export async function scheduleMissedPickupNotifications(): Promise<MissedPickupResult> {
   console.log('Starting missed pickup notification background job...')
-  
+
   const result = await sendMissedPickupNotifications()
-  
+
   console.log('Missed pickup notification job completed:', {
     processed: result.processed,
     emailsSent: result.emailsSent,

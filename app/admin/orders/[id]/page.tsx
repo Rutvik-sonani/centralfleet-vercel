@@ -53,6 +53,7 @@ import {
   RefreshCw,
   ChevronDown,
   Check,
+  AlertTriangle,
 } from "lucide-react"
 
 // Interface for invoice email data
@@ -842,8 +843,143 @@ const getNoteTypeLabel = (type: string) => {
       return "pickup confirmed"
     case "delivery_confirmed":
       return "delivery confirmed"
+    case "SYSTEM_UPDATE":
+      return "system update"
+    case "MANUAL":
+      return "manual note"
     default:
       return type.replace("_", " ")
+  }
+}
+
+const getNoteTypeColor = (type: string, content: string) => {
+  // Special styling for carrier email notifications
+  if (content.toLowerCase().includes('missed pickup notification') || 
+      content.toLowerCase().includes('carrier email') ||
+      content.toLowerCase().includes('sent to carrier')) {
+    
+    // Different colors for automated vs manual notifications
+    if (content.includes('[AUTOMATED]')) {
+      return "bg-blue-100 text-blue-800 border-blue-200" // Blue for automated
+    } else if (content.includes('[MANUAL]')) {
+      return "bg-orange-100 text-orange-800 border-orange-200" // Orange for manual
+    }
+    
+    return "bg-orange-100 text-orange-800 border-orange-200" // Default orange
+  }
+  
+  switch (type) {
+    case "SYSTEM_UPDATE":
+      return "bg-blue-100 text-blue-800 border-blue-200"
+    case "MANUAL":
+      return "bg-green-100 text-green-800 border-green-200"
+    case "dispatch":
+      return "bg-purple-100 text-purple-800 border-purple-200"
+    case "status_change":
+      return "bg-yellow-100 text-yellow-800 border-yellow-200"
+    case "carrier_contact":
+      return "bg-orange-100 text-orange-800 border-orange-200"
+    case "customer_call":
+      return "bg-cyan-100 text-cyan-800 border-cyan-200"
+    default:
+      return "bg-gray-100 text-gray-800 border-gray-200"
+  }
+}
+
+// Helper function to check if estimated pickup date is missed
+const isPickupDateMissed = (order: EnhancedOrder): boolean => {
+  // Only check for dispatched status (which means confirmed and awaiting pickup)
+  if (order.status !== 'dispatched') {
+    return false
+  }
+  
+  // If already picked up, not missed
+  if (order.actualPickupDate) {
+    return false
+  }
+  
+  // Get estimated pickup date
+  let estimatedPickupDate: string | null = null
+  
+  // First check if we have a dispatched pickup date
+  if (order.pickupDate) {
+    estimatedPickupDate = order.pickupDate
+  }
+  // Otherwise calculate from transit days
+  else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+    let transitDaysString = ''
+    
+    if (order.quote?.selectedCarrierQuoteId) {
+      const selectedQuote = order.quote.carrierQuotes?.find(
+        (q: any) => q.carrierQuoteId === order.quote?.selectedCarrierQuoteId || 
+                   q.id === order.quote?.selectedCarrierQuoteId
+      )
+      transitDaysString = selectedQuote?.transitDays || ''
+    } else {
+      // Use cheapest carrier
+      const cheapestQuote = order.quote.carrierQuotes?.reduce((cheapest: any, current: any) => {
+        const cheapestPrice = Number(cheapest.carrierAmount) || 0
+        const currentPrice = Number(current.carrierAmount) || 0
+        return currentPrice < cheapestPrice ? current : cheapest
+      })
+      transitDaysString = cheapestQuote?.transitDays || ''
+    }
+    
+    if (transitDaysString) {
+      const estimatedDates = calculateEstimatedDates(transitDaysString)
+      estimatedPickupDate = estimatedDates.pickupDate
+    }
+  }
+  
+  if (!estimatedPickupDate) {
+    return false
+  }
+  
+  // Compare with today's date
+  const today = new Date()
+  const pickupDate = new Date(estimatedPickupDate)
+  
+  // Set time to start of day for accurate comparison
+  today.setHours(0, 0, 0, 0)
+  pickupDate.setHours(0, 0, 0, 0)
+  
+  return pickupDate < today
+}
+
+// Helper function to get the latest follow-up mail information
+const getLatestFollowUpMailInfo = (order: EnhancedOrder) => {
+  if (!order.internalNotes || order.internalNotes.length === 0) {
+    return null
+  }
+  
+  // Find the most recent missed pickup notification
+  const followUpNotes = order.internalNotes.filter(note => 
+    note.content.toLowerCase().includes('missed pickup notification') ||
+    note.content.toLowerCase().includes('sent to carrier')
+  )
+  
+  if (followUpNotes.length === 0) {
+    return null
+  }
+  
+  // Sort by timestamp (most recent first) and get the latest
+  const latestNote = followUpNotes.sort((a, b) => 
+    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  )[0]
+  
+  // Extract carrier name from the note content
+  const carrierMatch = latestNote.content.match(/carrier: ([^(]+)/i)
+  const carrierName = carrierMatch ? carrierMatch[1].trim() : 'Unknown Carrier'
+  
+  // Count total follow-up mails sent
+  const totalFollowUps = followUpNotes.length
+  
+  return {
+    timestamp: latestNote.timestamp,
+    isAutomated: latestNote.content.includes('[AUTOMATED]'),
+    isManual: latestNote.content.includes('[MANUAL]'),
+    carrierName: carrierName,
+    totalCount: totalFollowUps
   }
 }
 
@@ -972,6 +1108,7 @@ export default function AdminOrderDetailsPage() {
     subject: '',
     templateData: {}
   })
+  const [isSendingMissedPickupNotification, setIsSendingMissedPickupNotification] = useState(false)
 
   // User search and selection states
   const [availableUsers, setAvailableUsers] = useState<Array<{id: number, name: string, email: string}>>([])
@@ -2025,6 +2162,45 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
+  const handleSendMissedPickupNotification = async () => {
+    setIsSendingMissedPickupNotification(true)
+    try {
+      const response = await fetch(`/api/orders/${orderId}/send-missed-pickup-notification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        toast({
+          title: "Success",
+          description: result.message || "Missed pickup notification sent to carrier successfully!",
+        })
+        
+        // Reload order data to get updated internal notes
+        await loadOrder()
+      } else {
+        toast({
+          title: "Error",
+          description: result.message || "Failed to send missed pickup notification.",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error('Failed to send missed pickup notification:', error)
+      toast({
+        title: "Error",
+        description: "Failed to send missed pickup notification. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSendingMissedPickupNotification(false)
+    }
+  }
+
   const formatCurrency = (amount?: number) => {
     return amount ? `$${amount.toLocaleString()}` : 'Not set'
   }
@@ -2176,11 +2352,17 @@ export default function AdminOrderDetailsPage() {
                             step.current
                               ? step.step === "Order Cancelled"
                                 ? "bg-red-600 border-red-600 text-white"
-                                : "bg-blue-600 border-blue-600 text-white"
+                                : step.step === "Awaiting Pickup" && isPickupDateMissed(order)
+                                  ? "text-white"
+                                  : "bg-blue-600 border-blue-600 text-white"
                               : step.completed
                                 ? "bg-green-600 border-green-600 text-white"
                                 : "bg-white border-gray-300 text-gray-400"
                           }`}
+                          style={step.step === "Awaiting Pickup" && isPickupDateMissed(order) && step.current ? {
+                            backgroundColor: '#f33e3e',
+                            borderColor: '#fca5a5'
+                          } : {}}
                         >
                           {step.completed ? (
                             step.step === "Order Cancelled" ? <X className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />
@@ -2205,11 +2387,18 @@ export default function AdminOrderDetailsPage() {
                                   ? (step.current 
                                       ? step.step === "Order Cancelled"
                                         ? "text-red-600"
-                                        : "text-blue-600"
+                                        : step.step === "Awaiting Pickup" && isPickupDateMissed(order)
+                                          ? ""
+                                          : "text-blue-600"
                                       : "text-gray-900"
                                     ) 
-                                  : "text-gray-400"
+                                  : step.step === "Awaiting Pickup" && isPickupDateMissed(order)
+                                    ? ""
+                                    : "text-gray-400"
                               }`}
+                              style={step.step === "Awaiting Pickup" && isPickupDateMissed(order) ? {
+                                color: '#f33e3e'
+                              } : {}}
                             >
                               {step.step}
                             </p>
@@ -2222,6 +2411,27 @@ export default function AdminOrderDetailsPage() {
                             {step.step === "Dispatched" && adminOrder?.dispatch_instructions && (
                               <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatch_instructions}</p>
                             )}
+                            {step.step === "Awaiting Pickup" && (() => {
+                              const followUpInfo = getLatestFollowUpMailInfo(order)
+                              if (followUpInfo) {
+                                const followUpType = followUpInfo.isAutomated ? 'Auto' : followUpInfo.isManual ? 'Manual' : 'Follow-up'
+                                const isMissed = isPickupDateMissed(order)
+                                
+                                return (
+                                  <div className="mt-1">
+                                    {isMissed && (
+                                      <p className="text-xs text-gray-500">
+                                        Follow-up mail sent ({followUpType}) - {followUpInfo.timestamp}
+                                      </p>
+                                    )}
+                                    <p className="text-xs text-gray-500">
+                                      follow up mail: {followUpInfo.carrierName} ({followUpInfo.totalCount} times) - {followUpInfo.timestamp}
+                                    </p>
+                                  </div>
+                                )
+                              }
+                              return null
+                            })()}
                             {step.notes && <p className="text-xs text-gray-600 mt-1">{step.notes}</p>}
                           </div>
                         </div>
@@ -2696,7 +2906,10 @@ export default function AdminOrderDetailsPage() {
                               <div className="flex items-start justify-between mb-2">
                                 <div className="flex items-center gap-2">
                                   <span className="font-medium text-gray-900">{note.author}</span>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge 
+                                    variant="outline" 
+                                    className={`text-xs ${getNoteTypeColor(note.type, note.content)}`}
+                                  >
                                     {getNoteTypeLabel(note.type)}
                                   </Badge>
                                 </div>
@@ -3054,6 +3267,31 @@ export default function AdminOrderDetailsPage() {
                             disabled={isLoading}
                           >
                             Cancel
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Missed Pickup Alert Button */}
+                      {isPickupDateMissed(order) && (
+                        <div className="mt-4 pt-4 border-t border-orange-200">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full border-orange-300 text-orange-700 hover:bg-orange-50 hover:border-orange-400"
+                            onClick={handleSendMissedPickupNotification}
+                            disabled={isSendingMissedPickupNotification}
+                          >
+                            {isSendingMissedPickupNotification ? (
+                              <>
+                                <div className="animate-spin rounded-full h-4 w-4 border border-orange-300 border-t-transparent mr-2"></div>
+                                Sending Notification...
+                              </>
+                            ) : (
+                              <>
+                                <AlertTriangle className="h-4 w-4 mr-2" />
+                                Pickup Date Missed - Notify Carrier
+                              </>
+                            )}
                           </Button>
                         </div>
                       )}
