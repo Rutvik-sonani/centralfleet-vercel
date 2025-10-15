@@ -14,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import DashboardLayout from "@/components/layout/admin-layout"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
@@ -49,7 +51,17 @@ import {
   CreditCard,
   Loader,
   RefreshCw,
+  ChevronDown,
+  Check,
 } from "lucide-react"
+
+// Interface for invoice email data
+interface InvoiceEmailData {
+  to: string[]
+  cc: string[]
+  subject: string
+  templateData: any
+}
 
 // Utility function to format phone numbers for click-to-call
 const formatPhoneForCall = (phoneNumber: string): string => {
@@ -954,12 +966,17 @@ export default function AdminOrderDetailsPage() {
   const [showSendInvoiceModal, setShowSendInvoiceModal] = useState(false)
   const [showMarkAsPaidModal, setShowMarkAsPaidModal] = useState(false)
   const [isSendingInvoice, setIsSendingInvoice] = useState(false)
-  const [invoiceEmailData, setInvoiceEmailData] = useState({
-    to: '',
-    cc: '',
+  const [invoiceEmailData, setInvoiceEmailData] = useState<InvoiceEmailData>({
+    to: [],
+    cc: [],
     subject: '',
-    templateData:{}    
+    templateData: {}
   })
+
+  // User search and selection states
+  const [availableUsers, setAvailableUsers] = useState<Array<{id: number, name: string, email: string}>>([])
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false)
+  const [showUserDropdown, setShowUserDropdown] = useState<'to' | 'cc' | null>(null)
 
   // Success states
   const [showUpdateSuccess, setShowUpdateSuccess] = useState(false)
@@ -995,6 +1012,28 @@ export default function AdminOrderDetailsPage() {
   useEffect(() => {
     loadOrder()
   }, [orderId, emptyApiCallCount])
+
+  // Fetch users when invoice modal opens
+  useEffect(() => {
+    if (showSendInvoiceModal && order?.customer?.name) {
+      fetchUsersByCompany(order.customer.name)
+    }
+  }, [showSendInvoiceModal, order?.customer?.name])
+
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element
+      if (!target.closest('[data-dropdown]')) {
+        setShowUserDropdown(null)
+      }
+    }
+
+    if (showUserDropdown) {
+      document.addEventListener('mousedown', handleClickOutside)
+      return () => document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [showUserDropdown])
 
   // Update modal states when estimated dates change in edit form
   useEffect(() => {
@@ -1065,8 +1104,30 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
+  // Function to fetch users by company name
+  const fetchUsersByCompany = async (companyName: string) => {
+    if (!companyName.trim()) {
+      setAvailableUsers([])
+      return
+    }
 
-
+    try {
+      setIsLoadingUsers(true)
+      const response = await fetch(`/api/admin/users/by-company?company=${encodeURIComponent(companyName)}`)
+      const result = await response.json()
+      
+      if (result.success && result.users) {
+        setAvailableUsers(result.users)
+      } else {
+        setAvailableUsers([])
+      }
+    } catch (error) {
+      console.error('Failed to fetch users:', error)
+      setAvailableUsers([])
+    } finally {
+      setIsLoadingUsers(false)
+    }
+  }
 
   const handleStatusUpdate = async (newStatus: string, additionalData?: any) => {
     if (!adminOrder) return
@@ -1646,6 +1707,8 @@ export default function AdminOrderDetailsPage() {
           title: "Success",
           description: `Invoice generated successfully! New invoice: ${result.invoice?.invoiceId}`,
         })
+        // Open the Send Invoice modal after successful generation
+        handleOpenSendInvoiceModal()
       } else {
         toast({
           title: "Error",
@@ -3121,16 +3184,7 @@ export default function AdminOrderDetailsPage() {
                               {isGeneratingInvoice ? "Generating..." : "Generate Invoice"}
                             </Button>
                           )}
-                            {order.invoice.paymentStatus !== "draft" && (
-                            <Button
-                              size="sm"
-                              onClick={handleOpenSendInvoiceModal}
-                              className="flex-1 bg-blue-600 hover:bg-blue-700"
-                            >
-                              <Send className="h-4 w-4 mr-2" />
-                              Send Invoice to Customer
-                            </Button>
-                            )}  
+                          {/* Send Invoice action moved to Quick Actions */}
                           <Button
                             size="sm"
                             variant="outline"
@@ -3190,6 +3244,16 @@ export default function AdminOrderDetailsPage() {
                         <Send className="h-4 w-4 mr-2" />
                         Send Update
                       </Button>
+                      {order.invoice && order.invoice.paymentStatus !== 'draft' ? (
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start bg-transparent"
+                          onClick={handleOpenSendInvoiceModal}
+                        >
+                          <Send className="h-4 w-4 mr-2" />
+                          Send Invoice to Customer
+                        </Button>
+                      ) : null}
                       {/* <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
@@ -3859,49 +3923,134 @@ export default function AdminOrderDetailsPage() {
               <div className="flex flex-col gap-4">
                 <div>
                   <Label htmlFor="invoiceTo">To</Label>
-                  <Input
-                    id="invoiceTo"
-                    value={invoiceEmailData.to}
-                    onChange={(e) => setInvoiceEmailData({ ...invoiceEmailData, to: e.target.value })}
-                    placeholder="customer@example.com"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="invoiceCc">CC (Optional)</Label>
                   <div className="border rounded-md p-2 min-h-[40px] flex flex-wrap gap-2 items-center focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
-                    {/* CC Chips */}
-                    {Array.isArray(invoiceEmailData.cc) && invoiceEmailData.cc.map((email, index) => (
-                      <div key={index} className="inline-flex items-center gap-1 bg-gray-100 rounded-full px-3 py-1 text-sm">
-                        <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                    {/* To Chips */}
+                    {Array.isArray(invoiceEmailData.to) && invoiceEmailData.to.map((email, index) => (
+                      <div key={index} className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 rounded-full px-3 py-1 text-sm">
+                        <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
                           {email.charAt(0).toUpperCase()}
                         </div>
-                        <span className="text-gray-700">{email}</span>
+                        <span className="text-blue-700 font-medium">{email}</span>
                         <button
                           type="button"
                           onClick={() => {
-                            const newCc = invoiceEmailData.cc.filter((_, i) => i !== index)
-                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                            const newTo = invoiceEmailData.to.filter((_, i) => i !== index)
+                            setInvoiceEmailData({ ...invoiceEmailData, to: newTo })
                           }}
-                          className="text-gray-400 hover:text-gray-600 ml-1"
+                          className="text-blue-400 hover:text-blue-600 ml-1 hover:bg-blue-100 rounded-full p-0.5"
                         >
-                          ×
+                          <X className="h-3 w-3" />
                         </button>
                       </div>
                     ))}
-                    
-                    {/* Input field */}
+
+                    {/* User selection dropdown */}
+                    <div className="relative">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-3 text-gray-500 hover:text-gray-700 hover:bg-gray-100 border border-dashed border-gray-300"
+                        onClick={() => setShowUserDropdown(showUserDropdown === 'to' ? null : 'to')}
+                      >
+                        <User className="h-4 w-4 mr-1" />
+                        Add User
+                        <ChevronDown className="h-3 w-3 ml-1" />
+                      </Button>
+
+                      {showUserDropdown === 'to' && (
+                        <Card className="absolute z-50 w-80 mt-1 max-h-80 overflow-hidden shadow-lg border" data-dropdown>
+                          <CardContent className="p-0">
+                            {/* Search Input */}
+                            <div className="p-3 border-b bg-gray-50">
+                              <div className="relative">
+                                <User className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+                                <Input
+                                  placeholder="Search users..."
+                                  className="pl-8 text-sm"
+                                  autoFocus
+                                />
+                              </div>
+                            </div>
+
+                            {/* Results */}
+                            <div className="max-h-60 overflow-y-auto">
+                              {isLoadingUsers ? (
+                                <div className="flex items-center justify-center p-4">
+                                  <Loader className="h-4 w-4 animate-spin mr-2" />
+                                  <span className="text-sm text-gray-500">Loading users...</span>
+                                </div>
+                              ) : availableUsers.length > 0 ? (
+                                <>
+                                  {availableUsers.map((user) => {
+                                    const currentTo = Array.isArray(invoiceEmailData.to) ? invoiceEmailData.to : []
+                                    const isAlreadySelected = currentTo.includes(user.email)
+
+                                    return (
+                                      <div
+                                        key={user.id}
+                                        className={`p-3 hover:bg-gray-50 cursor-pointer border-b last:border-b-0 ${
+                                          isAlreadySelected ? 'bg-blue-50 opacity-75' : ''
+                                        }`}
+                                        onClick={() => {
+                                          if (!isAlreadySelected) {
+                                            const newTo = [...currentTo, user.email]
+                                            setInvoiceEmailData({ ...invoiceEmailData, to: newTo })
+                                          }
+                                          setShowUserDropdown(null)
+                                        }}
+                                      >
+                                        <div className="flex items-start justify-between">
+                                          <div className="flex-1 min-w-0">
+                                            <div className="flex items-center space-x-2 mb-1">
+                                              <User className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                                              <p className="text-sm font-medium text-gray-900 truncate">
+                                                {user.name}
+                                              </p>
+                                              {isAlreadySelected && (
+                                                <Check className="h-4 w-4 text-blue-500 flex-shrink-0" />
+                                              )}
+                                            </div>
+
+                                            <div className="flex items-center space-x-2">
+                                              <Mail className="h-3 w-3 text-gray-400" />
+                                              <p className="text-xs text-gray-500 truncate">
+                                                {user.email}
+                                              </p>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )
+                                  })}
+                                </>
+                              ) : (
+                                <div className="flex items-center justify-center p-4">
+                                  <span className="text-sm text-gray-500">No users found</span>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+
+                    {/* Manual input field */}
                     <input
-                      id="invoiceCc"
+                      id="invoiceTo"
                       type="email"
-                      className="flex-1 min-w-[200px] border-none outline-none bg-transparent text-sm"
-                      placeholder={Array.isArray(invoiceEmailData.cc) && invoiceEmailData.cc.length > 0 ? "" : "cc1@example.com, cc2@example.com"}
+                      className="flex-1 min-w-[200px] border-none outline-none bg-transparent text-sm placeholder-gray-400"
+                      placeholder={Array.isArray(invoiceEmailData.to) && invoiceEmailData.to.length > 0 ? "" : "customer@example.com"}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
                           e.preventDefault()
                           const value = e.currentTarget.value.trim()
                           if (value && value.includes('@')) {
-                            const newCc = [...(Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []), value]
-                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                            const currentTo = Array.isArray(invoiceEmailData.to) ? invoiceEmailData.to : []
+                            if (!currentTo.includes(value)) {
+                              const newTo = [...currentTo, value]
+                              setInvoiceEmailData({ ...invoiceEmailData, to: newTo })
+                            }
                             e.currentTarget.value = ''
                           }
                         }
@@ -3909,15 +4058,169 @@ export default function AdminOrderDetailsPage() {
                       onBlur={(e) => {
                         const value = e.target.value.trim()
                         if (value && value.includes('@')) {
-                          const newCc = [...(Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []), value]
-                          setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                          const currentTo = Array.isArray(invoiceEmailData.to) ? invoiceEmailData.to : []
+                          if (!currentTo.includes(value)) {
+                            const newTo = [...currentTo, value]
+                            setInvoiceEmailData({ ...invoiceEmailData, to: newTo })
+                          }
                           e.target.value = ''
                         }
                       }}
                     />
                   </div>
                   <p className="text-xs text-gray-500 mt-1">
-                    Press Enter, comma, or space to add email addresses
+                    Use "Add User" to select from company users, or type email addresses manually
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="invoiceCc">CC (Optional)</Label>
+                  <div className="border rounded-md p-2 min-h-[40px] flex flex-wrap gap-2 items-center focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+                    {/* CC Chips */}
+                    {Array.isArray(invoiceEmailData.cc) && invoiceEmailData.cc.map((email, index) => (
+                      <div key={index} className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 rounded-full px-3 py-1 text-sm">
+                        <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                          {email.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="text-blue-700 font-medium">{email}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newCc = invoiceEmailData.cc.filter((_, i) => i !== index)
+                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                          }}
+                          className="text-blue-400 hover:text-blue-600 ml-1 hover:bg-blue-100 rounded-full p-0.5"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    
+                    {/* User selection dropdown */}
+                    <div className="relative">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-3 text-gray-500 hover:text-gray-700 hover:bg-gray-100 border border-dashed border-gray-300"
+                        onClick={() => setShowUserDropdown(showUserDropdown === 'cc' ? null : 'cc')}
+                      >
+                        <User className="h-4 w-4 mr-1" />
+                        Add User
+                        <ChevronDown className="h-3 w-3 ml-1" />
+                      </Button>
+                      
+                      {showUserDropdown === 'cc' && (
+                        <Card className="absolute z-50 w-80 mt-1 max-h-80 overflow-hidden shadow-lg border" data-dropdown>
+                          <CardContent className="p-0">
+                            {/* Search Input */}
+                            <div className="p-3 border-b bg-gray-50">
+                              <div className="relative">
+                                <User className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+                                <Input
+                                  placeholder="Search users..."
+                                  className="pl-8 text-sm"
+                                  autoFocus
+                                />
+                              </div>
+                            </div>
+
+                            {/* Results */}
+                            <div className="max-h-60 overflow-y-auto">
+                              {isLoadingUsers ? (
+                                <div className="flex items-center justify-center p-4">
+                                  <Loader className="h-4 w-4 animate-spin mr-2" />
+                                  <span className="text-sm text-gray-500">Loading users...</span>
+                                </div>
+                              ) : availableUsers.length > 0 ? (
+                                <>
+                                  {availableUsers.map((user) => {
+                                    const currentCc = Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []
+                                    const isAlreadySelected = currentCc.includes(user.email)
+                                    
+                                    return (
+                                      <div
+                                        key={user.id}
+                                        className={`p-3 hover:bg-gray-50 cursor-pointer border-b last:border-b-0 ${
+                                          isAlreadySelected ? 'bg-blue-50 opacity-75' : ''
+                                        }`}
+                                        onClick={() => {
+                                          if (!isAlreadySelected) {
+                                            const newCc = [...currentCc, user.email]
+                                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                                          }
+                                          setShowUserDropdown(null)
+                                        }}
+                                      >
+                                      <div className="flex items-start justify-between">
+                                        <div className="flex-1 min-w-0">
+                                          <div className="flex items-center space-x-2 mb-1">
+                                            <User className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                                            <p className="text-sm font-medium text-gray-900 truncate">
+                                              {user.name}
+                                            </p>
+                                            {isAlreadySelected && (
+                                              <Check className="h-4 w-4 text-blue-500 flex-shrink-0" />
+                                            )}
+                                          </div>
+                                          
+                                          <div className="flex items-center space-x-2">
+                                            <Mail className="h-3 w-3 text-gray-400" />
+                                            <p className="text-xs text-gray-500 truncate">
+                                              {user.email}
+                                            </p>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    )
+                                  })}
+                                </>
+                              ) : (
+                                <div className="flex items-center justify-center p-4">
+                                  <span className="text-sm text-gray-500">No users found</span>
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </div>
+                    
+                    {/* Manual input field */}
+                    <input
+                      id="invoiceCc"
+                      type="email"
+                      className="flex-1 min-w-[200px] border-none outline-none bg-transparent text-sm placeholder-gray-400"
+                      placeholder={Array.isArray(invoiceEmailData.cc) && invoiceEmailData.cc.length > 0 ? "" : "cc1@example.com, cc2@example.com"}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
+                          e.preventDefault()
+                          const value = e.currentTarget.value.trim()
+                          if (value && value.includes('@')) {
+                            const currentCc = Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []
+                            if (!currentCc.includes(value)) {
+                              const newCc = [...currentCc, value]
+                              setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                            }
+                            e.currentTarget.value = ''
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const value = e.target.value.trim()
+                        if (value && value.includes('@')) {
+                          const currentCc = Array.isArray(invoiceEmailData.cc) ? invoiceEmailData.cc : []
+                          if (!currentCc.includes(value)) {
+                            const newCc = [...currentCc, value]
+                            setInvoiceEmailData({ ...invoiceEmailData, cc: newCc })
+                          }
+                          e.target.value = ''
+                        }
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Use "Add User" to select from company users, or type email addresses manually
                   </p>
                 </div>
               </div>

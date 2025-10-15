@@ -39,12 +39,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!emailData || !emailData.to || !emailData.subject) {
+    if (!emailData || (!emailData.to || emailData.to.length === 0) || !emailData.subject) {
       console.log('[SEND INVOICE EMAIL API] Missing required email data')
       return NextResponse.json(
-        { 
+        {
           error: 'Missing required email data',
-          details: 'emailData with to and subject is required'
+          details: 'emailData with to (at least one email) and subject is required'
         },
         { status: 400 }
       )
@@ -111,7 +111,17 @@ export async function POST(request: NextRequest) {
         templateData: emailData.templateData
       }
     })
-    
+
+    // Parse To emails (handle array or backward compatibility with string)
+    let toEmails: string[] = []
+    if (emailData.to) {
+      if (Array.isArray(emailData.to)) {
+        toEmails = emailData.to.filter((email: any) => email && email.trim())
+      } else if (typeof emailData.to === 'string') {
+        toEmails = [emailData.to.trim()].filter((email: any) => email)
+      }
+    }
+
     // Parse CC emails (handle comma-separated or array)
     let ccEmails: string[] = []
     if (emailData.cc) {
@@ -122,9 +132,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    console.log(`[SEND INVOICE EMAIL API] To emails parsed:`, toEmails)
     console.log(`[SEND INVOICE EMAIL API] CC emails parsed:`, ccEmails)
     console.log(`[SEND INVOICE EMAIL API] About to queue email with:`, {
-      recipientEmail: emailData.to,
+      recipientEmails: toEmails,
       ccEmail: ccEmails.length > 0 ? ccEmails : undefined,
       customSubject: emailData.subject,
       ccEmailsLength: ccEmails.length
@@ -226,7 +237,7 @@ export async function POST(request: NextRequest) {
 
     // Queue the email with template data for template #8 processing
     const emailResult = await emailQueueService.queueEmail({
-      recipientEmail: emailData.to,
+      recipientEmail: toEmails, // Pass array of recipient emails
       ccEmail: ccEmails.length > 0 ? ccEmails : undefined,
       templateType: 'invoice_sent',
       relatedEntityType: 'invoice',
@@ -255,7 +266,7 @@ export async function POST(request: NextRequest) {
           message: 'Invoice email was skipped',
           reason: emailResult.reason,
           invoiceId: invoice.invoiceId,
-          recipientEmail: emailData.to
+          recipientEmails: toEmails
         })
       } else {
         console.log(`[SEND INVOICE EMAIL API] Email sent successfully: ${emailResult.messageId}`)
@@ -264,7 +275,7 @@ export async function POST(request: NextRequest) {
           message: 'Invoice email sent successfully',
           messageId: emailResult.messageId,
           invoiceId: invoice.invoiceId,
-          recipientEmail: emailData.to
+          recipientEmails: toEmails
         })
       }
     } else {
@@ -274,7 +285,7 @@ export async function POST(request: NextRequest) {
           error: 'Failed to send invoice email',
           details: emailResult.error,
           invoiceId: invoice.invoiceId,
-          recipientEmail: emailData.to
+          recipientEmails: toEmails
         },
         { status: 500 }
       )
