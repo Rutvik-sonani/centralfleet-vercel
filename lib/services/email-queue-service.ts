@@ -7,7 +7,7 @@ import { EmailLogStatus } from '@prisma/client'
 const emailTemplateService = new EmailTemplateService()
 
 export interface EmailQueueOptions {
-  recipientEmail: string
+  recipientEmail?: string | string[]  // Support both single email and array of emails
   templateType: string
   templateData: any
   relatedEntityType?: string
@@ -67,24 +67,38 @@ export class EmailQueueService {
       customContent
     } = options
 
+    // Handle multiple recipients or single recipient
+    const recipientEmails = Array.isArray(recipientEmail)
+      ? recipientEmail
+      : recipientEmail
+        ? [recipientEmail]
+        : []
+
+    if (recipientEmails.length === 0) {
+      return {
+        success: false,
+        error: 'No recipient email(s) provided'
+      }
+    }
+
     console.log(`[EMAIL QUEUE] Received options:`, {
-      recipientEmail,
+      recipientEmails,
       ccEmail,
       customSubject,
       templateType
     })
 
-    // Generate unique email key
+    // Generate unique email key for each recipient
     const emailKey = this.generateEmailKey(
       templateType,
-      recipientEmail,
+      recipientEmails.join(','), // Join multiple emails for the key
       relatedEntityType,
       relatedEntityId
     )
 
     console.log(`[EMAIL QUEUE] Processing email: ${emailKey}`)
     console.log(`[EMAIL QUEUE] Email options:`, {
-      recipientEmail,
+      recipientEmails,
       ccEmail,
       templateType,
       customSubject
@@ -96,7 +110,7 @@ export class EmailQueueService {
         data: {
           id: createId(),
           emailKey,
-          recipientEmail,
+          recipientEmail: recipientEmails[0], // Store first recipient as primary for backward compatibility
           templateType,
           relatedEntityType,
           relatedEntityId,
@@ -106,14 +120,16 @@ export class EmailQueueService {
             ...templateData,
             ccEmail: ccEmail,
             customSubject,
-            customContent
+            customContent,
+            recipientEmails: recipientEmails, // Store all recipients for processing
           },
         }
       })
 
       console.log(`[EMAIL QUEUE] Email reserved: ${emailKey}`)
       console.log(`[EMAIL QUEUE] Stored emailData:`, {
-        ccEmail: ccEmail,
+        recipientEmails,
+        ccEmail,
         customSubject,
         customContent
       })
@@ -202,13 +218,14 @@ export class EmailQueueService {
           // Use template #8 (Invoice Sent) with template data
           const emailData = emailLog.emailData as any
           const ccEmails = emailData?.ccEmail || []
-          
-          // console.log(`[EMAIL QUEUE] Invoice email data:`, {
-          //   recipientEmail: emailLog.recipientEmail,
-          //   ccEmails: ccEmails,
-          //   emailData: emailData
-          // })
-          
+          const recipientEmails = emailData?.recipientEmails || [emailLog.recipientEmail]
+
+          console.log(`[EMAIL QUEUE] Invoice email data:`, {
+            recipientEmails: recipientEmails,
+            ccEmails: ccEmails,
+            emailData: emailData
+          })
+
           // Prepare PDF attachment if available
           const attachments = []
           if (templateData.pdfBuffer) {
@@ -217,12 +234,12 @@ export class EmailQueueService {
               content: templateData.pdfBuffer,
               contentType: 'application/pdf'
             })
-            // console.log(`[EMAIL QUEUE] PDF attachment prepared: ${attachments[0].filename}`)
+            console.log(`[EMAIL QUEUE] PDF attachment prepared: ${attachments[0].filename}`)
           }
-          
+
           emailResult = await emailTemplateService.sendEmail({
             templateId: 'invoice_sent',
-            to: emailLog.recipientEmail,
+            to: recipientEmails, // Use array of recipients
             cc: ccEmails && ccEmails.length > 0 ? ccEmails : undefined,
             variables: {
               CUSTOMER_NAME: templateData.customerName || 'Customer',
