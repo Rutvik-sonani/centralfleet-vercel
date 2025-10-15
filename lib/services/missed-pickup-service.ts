@@ -175,6 +175,22 @@ export async function sendMissedPickupNotifications(): Promise<MissedPickupResul
         if (emailResult.success && !emailResult.skipped) {
           result.emailsSent++
           console.log(`Missed pickup notification sent to ${order.carrierName} for order ${order.orderId} (${daysOverdue} days overdue)`)
+          
+          // Create order note for the sent email
+          try {
+            await prisma.orderNote.create({
+              data: {
+                orderId: order.id,
+                content: `[AUTOMATED] Missed pickup notification sent to carrier: ${order.carrierName || 'Unknown'} (${order.carrierEmail}). Order is ${daysOverdue} days overdue.`,
+                type: 'SYSTEM_UPDATE',
+                authorId: null,
+                authorName: 'System (Cron Job)',
+                isInternal: true
+              }
+            })
+          } catch (noteError) {
+            console.error('Failed to create order note for missed pickup notification:', noteError)
+          }
         } else if (emailResult.skipped) {
           result.skipped++
           console.log(`Missed pickup notification skipped for order ${order.orderId}: ${emailResult.reason}`)
@@ -348,6 +364,22 @@ export async function sendMissedPickupNotificationForOrder(orderIdentifier: stri
     if (emailResult.success && !emailResult.skipped) {
       result.emailsSent++
       console.log(`Missed pickup notification sent to ${order.carrierName} for order ${order.orderId} (${daysOverdue} days overdue) - Manual resend`)
+      
+      // Create order note for the manually sent email
+      try {
+        await prisma.orderNote.create({
+          data: {
+            orderId: order.id,
+            content: `[MANUAL] Missed pickup notification sent to carrier: ${order.carrierName || 'Unknown'} (${order.carrierEmail}). Order is ${daysOverdue} days overdue.`,
+            type: 'SYSTEM_UPDATE',
+            authorId: null,
+            authorName: 'Admin (Manual)',
+            isInternal: true
+          }
+        })
+      } catch (noteError) {
+        console.error('Failed to create order note for manual missed pickup notification:', noteError)
+      }
     } else if (emailResult.skipped) {
       result.skipped++
       console.log(`Missed pickup notification skipped for order ${order.orderId}: ${emailResult.reason}`)

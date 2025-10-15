@@ -843,8 +843,46 @@ const getNoteTypeLabel = (type: string) => {
       return "pickup confirmed"
     case "delivery_confirmed":
       return "delivery confirmed"
+    case "SYSTEM_UPDATE":
+      return "system update"
+    case "MANUAL":
+      return "manual note"
     default:
       return type.replace("_", " ")
+  }
+}
+
+const getNoteTypeColor = (type: string, content: string) => {
+  // Special styling for carrier email notifications
+  if (content.toLowerCase().includes('missed pickup notification') || 
+      content.toLowerCase().includes('carrier email') ||
+      content.toLowerCase().includes('sent to carrier')) {
+    
+    // Different colors for automated vs manual notifications
+    if (content.includes('[AUTOMATED]')) {
+      return "bg-blue-100 text-blue-800 border-blue-200" // Blue for automated
+    } else if (content.includes('[MANUAL]')) {
+      return "bg-orange-100 text-orange-800 border-orange-200" // Orange for manual
+    }
+    
+    return "bg-orange-100 text-orange-800 border-orange-200" // Default orange
+  }
+  
+  switch (type) {
+    case "SYSTEM_UPDATE":
+      return "bg-blue-100 text-blue-800 border-blue-200"
+    case "MANUAL":
+      return "bg-green-100 text-green-800 border-green-200"
+    case "dispatch":
+      return "bg-purple-100 text-purple-800 border-purple-200"
+    case "status_change":
+      return "bg-yellow-100 text-yellow-800 border-yellow-200"
+    case "carrier_contact":
+      return "bg-orange-100 text-orange-800 border-orange-200"
+    case "customer_call":
+      return "bg-cyan-100 text-cyan-800 border-cyan-200"
+    default:
+      return "bg-gray-100 text-gray-800 border-gray-200"
   }
 }
 
@@ -2087,6 +2125,9 @@ export default function AdminOrderDetailsPage() {
           title: "Success",
           description: result.message || "Missed pickup notification sent to carrier successfully!",
         })
+        
+        // Reload order data to get updated internal notes
+        await loadOrder()
       } else {
         toast({
           title: "Error",
@@ -2777,7 +2818,10 @@ export default function AdminOrderDetailsPage() {
                               <div className="flex items-start justify-between mb-2">
                                 <div className="flex items-center gap-2">
                                   <span className="font-medium text-gray-900">{note.author}</span>
-                                  <Badge variant="outline" className="text-xs">
+                                  <Badge 
+                                    variant="outline" 
+                                    className={`text-xs ${getNoteTypeColor(note.type, note.content)}`}
+                                  >
                                     {getNoteTypeLabel(note.type)}
                                   </Badge>
                                 </div>
