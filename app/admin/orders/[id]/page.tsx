@@ -53,6 +53,7 @@ import {
   RefreshCw,
   ChevronDown,
   Check,
+  AlertTriangle,
 } from "lucide-react"
 
 // Interface for invoice email data
@@ -847,6 +848,66 @@ const getNoteTypeLabel = (type: string) => {
   }
 }
 
+// Helper function to check if estimated pickup date is missed
+const isPickupDateMissed = (order: EnhancedOrder): boolean => {
+  // Only check for dispatched status (which means confirmed and awaiting pickup)
+  if (order.status !== 'dispatched') {
+    return false
+  }
+  
+  // If already picked up, not missed
+  if (order.actualPickupDate) {
+    return false
+  }
+  
+  // Get estimated pickup date
+  let estimatedPickupDate: string | null = null
+  
+  // First check if we have a dispatched pickup date
+  if (order.pickupDate) {
+    estimatedPickupDate = order.pickupDate
+  }
+  // Otherwise calculate from transit days
+  else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+    let transitDaysString = ''
+    
+    if (order.quote?.selectedCarrierQuoteId) {
+      const selectedQuote = order.quote.carrierQuotes?.find(
+        (q: any) => q.carrierQuoteId === order.quote?.selectedCarrierQuoteId || 
+                   q.id === order.quote?.selectedCarrierQuoteId
+      )
+      transitDaysString = selectedQuote?.transitDays || ''
+    } else {
+      // Use cheapest carrier
+      const cheapestQuote = order.quote.carrierQuotes?.reduce((cheapest: any, current: any) => {
+        const cheapestPrice = Number(cheapest.carrierAmount) || 0
+        const currentPrice = Number(current.carrierAmount) || 0
+        return currentPrice < cheapestPrice ? current : cheapest
+      })
+      transitDaysString = cheapestQuote?.transitDays || ''
+    }
+    
+    if (transitDaysString) {
+      const estimatedDates = calculateEstimatedDates(transitDaysString)
+      estimatedPickupDate = estimatedDates.pickupDate
+    }
+  }
+  
+  if (!estimatedPickupDate) {
+    return false
+  }
+  
+  // Compare with today's date
+  const today = new Date()
+  const pickupDate = new Date(estimatedPickupDate)
+  
+  // Set time to start of day for accurate comparison
+  today.setHours(0, 0, 0, 0)
+  pickupDate.setHours(0, 0, 0, 0)
+  
+  return pickupDate < today
+}
+
 export default function AdminOrderDetailsPage() {
   const params = useParams()
 
@@ -970,6 +1031,7 @@ export default function AdminOrderDetailsPage() {
     subject: '',
     templateData: {}
   })
+  const [isSendingMissedPickupNotification, setIsSendingMissedPickupNotification] = useState(false)
 
   // User search and selection states
   const [availableUsers, setAvailableUsers] = useState<Array<{id: number, name: string, email: string}>>([])
@@ -2008,6 +2070,42 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
+  const handleSendMissedPickupNotification = async () => {
+    setIsSendingMissedPickupNotification(true)
+    try {
+      const response = await fetch(`/api/orders/${orderId}/send-missed-pickup-notification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        toast({
+          title: "Success",
+          description: result.message || "Missed pickup notification sent to carrier successfully!",
+        })
+      } else {
+        toast({
+          title: "Error",
+          description: result.message || "Failed to send missed pickup notification.",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error('Failed to send missed pickup notification:', error)
+      toast({
+        title: "Error",
+        description: "Failed to send missed pickup notification. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSendingMissedPickupNotification(false)
+    }
+  }
+
   const formatCurrency = (amount?: number) => {
     return amount ? `$${amount.toLocaleString()}` : 'Not set'
   }
@@ -3037,6 +3135,31 @@ export default function AdminOrderDetailsPage() {
                             disabled={isLoading}
                           >
                             Cancel
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Missed Pickup Alert Button */}
+                      {isPickupDateMissed(order) && (
+                        <div className="mt-4 pt-4 border-t border-orange-200">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full border-orange-300 text-orange-700 hover:bg-orange-50 hover:border-orange-400"
+                            onClick={handleSendMissedPickupNotification}
+                            disabled={isSendingMissedPickupNotification}
+                          >
+                            {isSendingMissedPickupNotification ? (
+                              <>
+                                <div className="animate-spin rounded-full h-4 w-4 border border-orange-300 border-t-transparent mr-2"></div>
+                                Sending Notification...
+                              </>
+                            ) : (
+                              <>
+                                <AlertTriangle className="h-4 w-4 mr-2" />
+                                Pickup Date Missed - Notify Carrier
+                              </>
+                            )}
                           </Button>
                         </div>
                       )}

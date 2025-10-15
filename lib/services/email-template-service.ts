@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { prisma } from '@/lib/prisma';
 
 // ============================================================================
 // TYPES AND INTERFACES
@@ -42,7 +43,111 @@ export interface EmailResult {
 }
 
 // ============================================================================
-// EMAIL TEMPLATES - All 11 Templates from Documentation
+// DATABASE TEMPLATE SERVICE
+// ============================================================================
+
+/**
+ * Fetch template from database by template_id
+ */
+async function getTemplateFromDatabase(templateId: string): Promise<EmailTemplate | null> {
+  try {
+    console.log(`[EMAIL TEMPLATE SERVICE] 🔍 Fetching template from database: ${templateId}`);
+    
+    const template = await prisma.notification_templates.findUnique({
+      where: {
+        template_id: templateId,
+        status: 'active'
+      }
+    });
+
+    if (!template) {
+      console.log(`[EMAIL TEMPLATE SERVICE] ❌ Template not found in database: ${templateId}`);
+      return null;
+    }
+
+    console.log(`[EMAIL TEMPLATE SERVICE] ✅ Template found in database: ${templateId} (${template.name})`);
+    
+    return {
+      id: template.template_id,
+      name: template.name,
+      subject: template.subject,
+      htmlBody: template.htmlBody,
+      textBody: template.textBody,
+      category: template.category as 'customer' | 'carrier' | 'admin',
+      trigger: template.trigger,
+      attachments: template.attachments ? (typeof template.attachments === 'string' ? JSON.parse(template.attachments) : template.attachments) : [],
+    };
+  } catch (error) {
+    console.error('[EMAIL TEMPLATE SERVICE] ❌ Error fetching template from database:', error);
+    return null;
+  }
+}
+
+/**
+ * Fetch all templates from database by category
+ */
+async function getTemplatesByCategoryFromDatabase(category: 'customer' | 'carrier' | 'admin'): Promise<EmailTemplate[]> {
+  try {
+    console.log(`[EMAIL TEMPLATE SERVICE] 🔍 Fetching templates by category from database: ${category}`);
+    
+    const templates = await prisma.notification_templates.findMany({
+      where: {
+        category: category,
+        status: 'active'
+      }
+    });
+
+    console.log(`[EMAIL TEMPLATE SERVICE] ✅ Found ${templates.length} templates for category ${category} in database`);
+
+    return templates.map(template => ({
+      id: template.template_id,
+      name: template.name,
+      subject: template.subject,
+      htmlBody: template.htmlBody,
+      textBody: template.textBody,
+      category: template.category as 'customer' | 'carrier' | 'admin',
+      trigger: template.trigger,
+      attachments: template.attachments ? (typeof template.attachments === 'string' ? JSON.parse(template.attachments) : template.attachments) : [],
+    }));
+  } catch (error) {
+    console.error('[EMAIL TEMPLATE SERVICE] ❌ Error fetching templates by category from database:', error);
+    return [];
+  }
+}
+
+/**
+ * Fetch all templates from database
+ */
+async function getAllTemplatesFromDatabase(): Promise<EmailTemplate[]> {
+  try {
+    console.log(`[EMAIL TEMPLATE SERVICE] 🔍 Fetching all templates from database`);
+    
+    const templates = await prisma.notification_templates.findMany({
+      where: {
+        status: 'active'
+      }
+    });
+
+    console.log(`[EMAIL TEMPLATE SERVICE] ✅ Found ${templates.length} active templates in database`);
+
+    return templates.map(template => ({
+      id: template.template_id,
+      name: template.name,
+      subject: template.subject,
+      htmlBody: template.htmlBody,
+      textBody: template.textBody,
+      category: template.category as 'customer' | 'carrier' | 'admin',
+      trigger: template.trigger,
+      attachments: template.attachments ? (typeof template.attachments === 'string' ? JSON.parse(template.attachments) : template.attachments) : [],
+    }));
+  } catch (error) {
+    console.error('[EMAIL TEMPLATE SERVICE] ❌ Error fetching all templates from database:', error);
+    return [];
+  }
+}
+
+// ============================================================================
+// FALLBACK STATIC TEMPLATES - Keep as backup
 // ============================================================================
 
 export const EMAIL_TEMPLATES: EmailTemplate[] = [
@@ -1236,6 +1341,7 @@ Central Fleet Dispatch Team`
 export class EmailTemplateService {
   private transporter: nodemailer.Transporter;
   private isEnabled: boolean;
+  private enableUsageLogging: boolean;
 
   constructor() {
     // Enable emails if all credentials are provided, regardless of environment
@@ -1243,6 +1349,10 @@ export class EmailTemplateService {
                      !!process.env.EMAIL_USER && 
                      !!process.env.EMAIL_PASS;
 
+    // Enable usage logging by default, but with proper data truncation
+    this.enableUsageLogging = process.env.ENABLE_TEMPLATE_USAGE_LOGGING !== 'false';
+
+    console.log('[EMAIL TEMPLATE SERVICE] 🚀 Initializing Email Template Service...');
     console.log('[EMAIL TEMPLATE SERVICE] Email configuration status:', {
       enabled: this.isEnabled,
       host: !!process.env.EMAIL_HOST,
@@ -1250,6 +1360,8 @@ export class EmailTemplateService {
       pass: !!process.env.EMAIL_PASS,
       environment: process.env.NODE_ENV
     });
+    console.log('[EMAIL TEMPLATE SERVICE] ✅ Dynamic template system enabled - templates will be fetched from database with static fallback');
+    console.log(`[EMAIL TEMPLATE SERVICE] 📊 Template usage logging: ${this.enableUsageLogging ? 'enabled' : 'disabled'}`);
 
     // Configure nodemailer transport with environment variables
     this.transporter = nodemailer.createTransport({
@@ -1276,24 +1388,119 @@ export class EmailTemplateService {
   // ============================================================================
 
   /**
-   * Get template by ID
+   * Get template by ID - Now uses database with fallback to static templates
    */
-  getTemplate(templateId: string): EmailTemplate | null {
-    return EMAIL_TEMPLATES.find(template => template.id === templateId) || null;
+  async getTemplate(templateId: string): Promise<EmailTemplate | null> {
+    console.log(`[EMAIL TEMPLATE SERVICE] 📧 Getting template: ${templateId}`);
+    
+    try {
+      // Try to get from database first
+      const dbTemplate = await getTemplateFromDatabase(templateId);
+      if (dbTemplate) {
+        console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using database template: ${templateId}`);
+        return dbTemplate;
+      }
+      
+      // Fallback to static templates
+      console.warn(`[EMAIL TEMPLATE SERVICE] ⚠️ Template ${templateId} not found in database, using static fallback`);
+      const staticTemplate = EMAIL_TEMPLATES.find(template => template.id === templateId);
+      if (staticTemplate) {
+        console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using static fallback template: ${templateId}`);
+      } else {
+        console.log(`[EMAIL TEMPLATE SERVICE] ❌ Template not found in static templates either: ${templateId}`);
+      }
+      return staticTemplate || null;
+    } catch (error) {
+      console.error('[EMAIL TEMPLATE SERVICE] ❌ Error getting template:', error);
+      // Fallback to static templates
+      const staticTemplate = EMAIL_TEMPLATES.find(template => template.id === templateId);
+      if (staticTemplate) {
+        console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using static fallback after error: ${templateId}`);
+      }
+      return staticTemplate || null;
+    }
   }
 
   /**
-   * Get all templates by category
+   * Get template by template_id (database field) - Direct database lookup
    */
-  getTemplatesByCategory(category: 'customer' | 'carrier' | 'admin'): EmailTemplate[] {
-    return EMAIL_TEMPLATES.filter(template => template.category === category);
+  async getTemplateByTemplateId(templateId: string): Promise<EmailTemplate | null> {
+    return await getTemplateFromDatabase(templateId);
   }
 
   /**
-   * List all available templates
+   * Get all templates by category - Now uses database with fallback to static templates
    */
-  getAllTemplates(): EmailTemplate[] {
+  async getTemplatesByCategory(category: 'customer' | 'carrier' | 'admin'): Promise<EmailTemplate[]> {
+    console.log(`[EMAIL TEMPLATE SERVICE] 📧 Getting templates by category: ${category}`);
+    
+    try {
+      // Try to get from database first
+      const dbTemplates = await getTemplatesByCategoryFromDatabase(category);
+      if (dbTemplates.length > 0) {
+        console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using ${dbTemplates.length} database templates for category: ${category}`);
+        return dbTemplates;
+      }
+      
+      // Fallback to static templates
+      console.warn(`[EMAIL TEMPLATE SERVICE] ⚠️ No templates found in database for category ${category}, using static fallback`);
+      const staticTemplates = EMAIL_TEMPLATES.filter(template => template.category === category);
+      console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using ${staticTemplates.length} static fallback templates for category: ${category}`);
+      return staticTemplates;
+    } catch (error) {
+      console.error('[EMAIL TEMPLATE SERVICE] ❌ Error getting templates by category:', error);
+      // Fallback to static templates
+      const staticTemplates = EMAIL_TEMPLATES.filter(template => template.category === category);
+      console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using ${staticTemplates.length} static fallback templates after error for category: ${category}`);
+      return staticTemplates;
+    }
+  }
+
+  /**
+   * List all available templates - Now uses database with fallback to static templates
+   */
+  async getAllTemplates(): Promise<EmailTemplate[]> {
+    console.log(`[EMAIL TEMPLATE SERVICE] 📧 Getting all templates`);
+    
+    try {
+      // Try to get from database first
+      const dbTemplates = await getAllTemplatesFromDatabase();
+      if (dbTemplates.length > 0) {
+        console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using ${dbTemplates.length} database templates`);
+        return dbTemplates;
+      }
+      
+      // Fallback to static templates
+      console.warn('[EMAIL TEMPLATE SERVICE] ⚠️ No templates found in database, using static fallback');
+      console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using ${EMAIL_TEMPLATES.length} static fallback templates`);
+      return EMAIL_TEMPLATES;
+    } catch (error) {
+      console.error('[EMAIL TEMPLATE SERVICE] ❌ Error getting all templates:', error);
+      // Fallback to static templates
+      console.log(`[EMAIL TEMPLATE SERVICE] ✅ Using ${EMAIL_TEMPLATES.length} static fallback templates after error`);
     return EMAIL_TEMPLATES;
+    }
+  }
+
+  // ============================================================================
+  // HELPER FUNCTIONS
+  // ============================================================================
+
+  /**
+   * Ensure attachments are always an array
+   */
+  private ensureAttachmentsArray(attachments: any): EmailAttachment[] {
+    if (!attachments) return [];
+    if (Array.isArray(attachments)) return attachments;
+    if (typeof attachments === 'string') {
+      try {
+        const parsed = JSON.parse(attachments);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
   }
 
   // ============================================================================
@@ -1328,6 +1535,78 @@ export class EmailTemplateService {
   }
 
   // ============================================================================
+  // TEMPLATE USAGE LOGGING
+  // ============================================================================
+
+  /**
+   * Log template usage to database
+   */
+  private async logTemplateUsage(templateId: string, templateVersion: number, emailLogId: string, variables: Record<string, string>, usedBy: number = 1): Promise<void> {
+    try {
+        console.log(`[EMAIL TEMPLATE SERVICE] 📊 Logging template usage: ${templateId} (version ${templateVersion})`);
+        console.log(`[EMAIL TEMPLATE SERVICE] 📊 Variables to log: ${Object.keys(variables).length} variables`);
+      
+      // Get the template ID from database
+      const template = await prisma.notification_templates.findUnique({
+        where: { template_id: templateId }
+      });
+
+      if (template) {
+        // Conservative truncation to prevent database column length issues
+        const truncatedVariables = Object.keys(variables).reduce((acc, key) => {
+          const value = variables[key];
+          // Limit each variable value to 200 characters and limit total variables to 5
+          if (Object.keys(acc).length >= 5) return acc; // Limit to 5 variables max
+          acc[key] = value.length > 200 ? value.substring(0, 200) + '...' : value;
+          return acc;
+        }, {} as Record<string, string>);
+
+        // Ensure the entire JSON object is small
+        const jsonString = JSON.stringify(truncatedVariables);
+        console.log(`[EMAIL TEMPLATE SERVICE] 📊 Truncated variables size: ${jsonString.length} characters`);
+        
+        if (jsonString.length > 1000) {
+          // If still too large, keep only the first 3 variables
+          const limitedVariables = Object.keys(truncatedVariables).slice(0, 3).reduce((acc, key) => {
+            acc[key] = truncatedVariables[key];
+            return acc;
+          }, {} as Record<string, string>);
+          
+          console.log(`[EMAIL TEMPLATE SERVICE] 📊 Using limited variables (3 max) due to size`);
+          
+          await prisma.template_usage_logs.create({
+            data: {
+              template_id: template.id,
+              template_version: templateVersion,
+              email_log_id: emailLogId?.substring(0, 30), // Ensure email_log_id fits in VarChar(30)
+              used_by: usedBy,
+              variables_used: limitedVariables
+            }
+          });
+        } else {
+          console.log(`[EMAIL TEMPLATE SERVICE] 📊 Using all truncated variables`);
+          
+          await prisma.template_usage_logs.create({
+            data: {
+              template_id: template.id,
+              template_version: templateVersion,
+              email_log_id: emailLogId?.substring(0, 30), // Ensure email_log_id fits in VarChar(30)
+              used_by: usedBy,
+              variables_used: truncatedVariables
+            }
+          });
+        }
+        console.log(`[EMAIL TEMPLATE SERVICE] ✅ Template usage logged successfully: ${templateId}`);
+      } else {
+        console.log(`[EMAIL TEMPLATE SERVICE] ⚠️ Template not found for usage logging: ${templateId}`);
+      }
+    } catch (error) {
+      console.error('[EMAIL TEMPLATE SERVICE] ❌ Error logging template usage:', error);
+      // Don't throw error as this is just logging
+    }
+  }
+
+  // ============================================================================
   // EMAIL SENDING
   // ============================================================================
 
@@ -1337,10 +1616,13 @@ export class EmailTemplateService {
   async sendEmail(emailData: EmailData): Promise<EmailResult> {
     const { templateId, to, cc, bcc, replyTo, variables, attachments } = emailData;
     
+    console.log(`[EMAIL TEMPLATE SERVICE] 📧 Sending email with template: ${templateId} to: ${Array.isArray(to) ? to.join(', ') : to}`);
+    
     try {
-      // Get template
-      const template = this.getTemplate(templateId);
+      // Get template from database with fallback
+      const template = await this.getTemplate(templateId);
       if (!template) {
+        console.log(`[EMAIL TEMPLATE SERVICE] ❌ Template not found: ${templateId}`);
         return {
           success: false,
           error: `Template not found: ${templateId}`,
@@ -1348,6 +1630,9 @@ export class EmailTemplateService {
           recipient: Array.isArray(to) ? to.join(', ') : to,
         };
       }
+      
+      console.log(`[EMAIL TEMPLATE SERVICE] ✅ Template found: ${template.name} (${templateId})`);
+      console.log(`[EMAIL TEMPLATE SERVICE] 📎 Template attachments:`, template.attachments ? (Array.isArray(template.attachments) ? `${template.attachments.length} items` : typeof template.attachments) : 'none');
 
       // Process template with variables
       const processedTemplate = this.processTemplate(template, variables);
@@ -1362,7 +1647,10 @@ export class EmailTemplateService {
         subject: processedTemplate.subject,
         html: processedTemplate.htmlBody,
         text: processedTemplate.textBody,
-        attachments: [...(template.attachments || []), ...(attachments || [])],
+        attachments: [
+          ...this.ensureAttachmentsArray(template.attachments), 
+          ...(attachments || [])
+        ],
       };
 
       // Send email if enabled
@@ -1394,6 +1682,13 @@ export class EmailTemplateService {
         to: mailOptions.to,
         subject: mailOptions.subject,
       });
+
+      // Log template usage to database (if enabled)
+      if (this.enableUsageLogging) {
+        await this.logTemplateUsage(templateId, 1, info.messageId || '', variables);
+      } else {
+        console.log(`[EMAIL TEMPLATE SERVICE] 📊 Template usage logging disabled: ${templateId}`);
+      }
 
       return {
         success: true,
