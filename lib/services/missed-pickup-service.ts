@@ -346,7 +346,9 @@ export async function sendMissedPickupNotificationForOrder(orderIdentifier: stri
       deliveryLocation: deliveryLocation,
       estimatedPickupDate: order.estimatedPickupDate.toLocaleDateString(),
       daysOverdue: daysOverdue,
-      carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${order.orderId}`
+      carrierOrderLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/orders/${order.orderId}`,
+      carrierUpdateLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/update-dates/${order.orderId}`,
+      carrierConfirmPickupLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier/confirm-pickup/${order.orderId}`
     }
 
     const emailQueueService = new EmailQueueService()

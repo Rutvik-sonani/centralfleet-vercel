@@ -1293,6 +1293,19 @@ Attachment: INVOICE PDF`
           </ul>
         </div>
         
+        <div style="background: #EFF6FF; border: 1px solid #3B82F6; border-radius: 8px; padding: 15px; margin: 20px 0;">
+          <h4 style="color: #1E40AF; margin-top: 0;">Quick Actions:</h4>
+          <p style="color: #1E40AF; margin: 0 0 15px 0;">Choose the appropriate action:</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="[CARRIER_UPDATE_LINK]" style="display: inline-block; background: #3B82F6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+              Update Pickup & Delivery Dates
+            </a>
+            <a href="[CARRIER_CONFIRM_PICKUP_LINK]" style="display: inline-block; background: #10B981; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+              Confirm Vehicle Picked Up
+            </a>
+          </div>
+        </div>
+        
         <p>Please contact our dispatch team immediately to resolve this issue:</p>
         <p><strong>Phone:</strong> (555) 123-4567<br>
         <strong>Email:</strong> dispatch@centralfleet.com</p>
@@ -1320,6 +1333,15 @@ REQUIRED ACTIONS:
 - Contact us immediately to reschedule pickup
 - Provide updated pickup timeline
 - Confirm availability for the new pickup date
+
+QUICK ACTIONS:
+Choose the appropriate action:
+
+1. Update Pickup & Delivery Dates:
+[CARRIER_UPDATE_LINK]
+
+2. Confirm Vehicle Picked Up:
+[CARRIER_CONFIRM_PICKUP_LINK]
 
 Contact Information:
 Phone: (555) 123-4567
@@ -2281,6 +2303,8 @@ export class EmailTemplateService {
     estimatedPickupDate: string;
     daysOverdue: number;
     carrierOrderLink: string;
+    carrierUpdateLink: string;
+    carrierConfirmPickupLink: string;
   }): Promise<EmailResult> {
     return this.sendEmail({
       templateId: 'carrier_missed_pickup',
@@ -2294,6 +2318,8 @@ export class EmailTemplateService {
         ESTIMATED_PICKUP_DATE: data.estimatedPickupDate,
         DAYS_OVERDUE: data.daysOverdue.toString(),
         CARRIER_ORDER_LINK: data.carrierOrderLink,
+        CARRIER_UPDATE_LINK: data.carrierUpdateLink,
+        CARRIER_CONFIRM_PICKUP_LINK: data.carrierConfirmPickupLink,
       },
     });
   }
