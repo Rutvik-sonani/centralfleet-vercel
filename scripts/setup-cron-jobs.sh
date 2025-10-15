@@ -7,7 +7,7 @@ echo "Setting up Central Fleet cron jobs..."
 
 # Configuration
 CRON_USER="$(whoami)"  # Use current user
-APP_URL="http://localhost:3001"  # Your current development URL
+APP_URL="https://centralfleet.ca"  # Production URL
 CRON_SECRET="central-fleet-cron-2024"  # Simple secret for development
 
 # Create the cron job entry
