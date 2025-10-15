@@ -946,6 +946,43 @@ const isPickupDateMissed = (order: EnhancedOrder): boolean => {
   return pickupDate < today
 }
 
+// Helper function to get the latest follow-up mail information
+const getLatestFollowUpMailInfo = (order: EnhancedOrder) => {
+  if (!order.internalNotes || order.internalNotes.length === 0) {
+    return null
+  }
+  
+  // Find the most recent missed pickup notification
+  const followUpNotes = order.internalNotes.filter(note => 
+    note.content.toLowerCase().includes('missed pickup notification') ||
+    note.content.toLowerCase().includes('sent to carrier')
+  )
+  
+  if (followUpNotes.length === 0) {
+    return null
+  }
+  
+  // Sort by timestamp (most recent first) and get the latest
+  const latestNote = followUpNotes.sort((a, b) => 
+    new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  )[0]
+  
+  // Extract carrier name from the note content
+  const carrierMatch = latestNote.content.match(/carrier: ([^(]+)/i)
+  const carrierName = carrierMatch ? carrierMatch[1].trim() : 'Unknown Carrier'
+  
+  // Count total follow-up mails sent
+  const totalFollowUps = followUpNotes.length
+  
+  return {
+    timestamp: latestNote.timestamp,
+    isAutomated: latestNote.content.includes('[AUTOMATED]'),
+    isManual: latestNote.content.includes('[MANUAL]'),
+    carrierName: carrierName,
+    totalCount: totalFollowUps
+  }
+}
+
 export default function AdminOrderDetailsPage() {
   const params = useParams()
 
@@ -2298,11 +2335,17 @@ export default function AdminOrderDetailsPage() {
                             step.current
                               ? step.step === "Order Cancelled"
                                 ? "bg-red-600 border-red-600 text-white"
-                                : "bg-blue-600 border-blue-600 text-white"
+                                : step.step === "Awaiting Pickup" && isPickupDateMissed(order)
+                                  ? "text-white"
+                                  : "bg-blue-600 border-blue-600 text-white"
                               : step.completed
                                 ? "bg-green-600 border-green-600 text-white"
                                 : "bg-white border-gray-300 text-gray-400"
                           }`}
+                          style={step.step === "Awaiting Pickup" && isPickupDateMissed(order) && step.current ? {
+                            backgroundColor: '#f33e3e',
+                            borderColor: '#fca5a5'
+                          } : {}}
                         >
                           {step.completed ? (
                             step.step === "Order Cancelled" ? <X className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />
@@ -2327,11 +2370,18 @@ export default function AdminOrderDetailsPage() {
                                   ? (step.current 
                                       ? step.step === "Order Cancelled"
                                         ? "text-red-600"
-                                        : "text-blue-600"
+                                        : step.step === "Awaiting Pickup" && isPickupDateMissed(order)
+                                          ? ""
+                                          : "text-blue-600"
                                       : "text-gray-900"
                                     ) 
-                                  : "text-gray-400"
+                                  : step.step === "Awaiting Pickup" && isPickupDateMissed(order)
+                                    ? ""
+                                    : "text-gray-400"
                               }`}
+                              style={step.step === "Awaiting Pickup" && isPickupDateMissed(order) ? {
+                                color: '#f33e3e'
+                              } : {}}
                             >
                               {step.step}
                             </p>
@@ -2344,6 +2394,27 @@ export default function AdminOrderDetailsPage() {
                             {step.step === "Dispatched" && adminOrder?.dispatch_instructions && (
                               <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatch_instructions}</p>
                             )}
+                            {step.step === "Awaiting Pickup" && (() => {
+                              const followUpInfo = getLatestFollowUpMailInfo(order)
+                              if (followUpInfo) {
+                                const followUpType = followUpInfo.isAutomated ? 'Auto' : followUpInfo.isManual ? 'Manual' : 'Follow-up'
+                                const isMissed = isPickupDateMissed(order)
+                                
+                                return (
+                                  <div className="mt-1">
+                                    {isMissed && (
+                                      <p className="text-xs text-gray-500">
+                                        Follow-up mail sent ({followUpType}) - {followUpInfo.timestamp}
+                                      </p>
+                                    )}
+                                    <p className="text-xs text-gray-500">
+                                      follow up mail: {followUpInfo.carrierName} ({followUpInfo.totalCount} times) - {followUpInfo.timestamp}
+                                    </p>
+                                  </div>
+                                )
+                              }
+                              return null
+                            })()}
                             {step.notes && <p className="text-xs text-gray-600 mt-1">{step.notes}</p>}
                           </div>
                         </div>
