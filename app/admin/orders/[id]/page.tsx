@@ -2513,7 +2513,27 @@ export default function AdminOrderDetailsPage() {
                                 color: '#f33e3e'
                               } : {}}
                             >
-                              {step.step}
+                              {step.step === "Awaiting Pickup" ? (
+                                <>
+                                  {step.step}
+                                  {adminOrder.estimatedPickupDate && (
+                                    <span className="text-xs font-normal text-gray-500 ml-2">
+                                      ({new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })})
+                                    </span>
+                                  )}
+                                </>
+                              ) : step.step === "Delivered" ? (
+                                <>
+                                  {step.step}
+                                  {adminOrder.estimatedDeliveryDate && (
+                                    <span className="text-xs font-normal text-gray-500 ml-2">
+                                      ({new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })})
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                step.step
+                              )}
                             </p>
                             {step.date && (
                               <p className="text-xs text-gray-500 mt-1">
