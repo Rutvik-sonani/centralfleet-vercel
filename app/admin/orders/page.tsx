@@ -50,7 +50,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Checkbox } from "@/components/ui/checkbox"
-import { getAllOrders, getOrderStats, bulkUpdateOrderStatus } from "@/lib/api/orders"
+import { bulkUpdateOrderStatus } from "@/lib/api/orders"
+import AdvancedFiltersOrders from "@/components/admin/advanced-filters-orders"
+import { toast } from "sonner"
 
 interface Order {
   id: number
@@ -235,37 +237,59 @@ function AdminOrdersContent() {
     const limit = searchParams?.get('limit')
     return limit ? parseInt(limit) : 20
   })
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
+  const [advancedFilters, setAdvancedFilters] = useState<any>(null)
+  const [advancedFiltersKey, setAdvancedFiltersKey] = useState(0)
 
   // Load orders and stats
   const loadData = async () => {
     setLoading(true)
     try {
-      const [ordersResult, statsResult] = await Promise.all([
-        getAllOrders({
-          status: statusFilter !== "all" ? statusFilter : undefined,
-          search: searchTerm || undefined,
-          quote_id: quoteParam || undefined,
-          customer: customerFilter || undefined,
-          user_id: userIdFilter ? parseInt(userIdFilter) : undefined,
-          organization_id: organizationIdFilter ? parseInt(organizationIdFilter) : undefined,
-          limit: pageSize,
-          offset: (currentPage - 1) * pageSize,
-          sort_by: sortBy,
-          sort_order: sortOrder
-        }),
-        getOrderStats({
-          quote_id: quoteParam || undefined,
-          status: statusFilter !== "all" ? statusFilter : undefined,
-          search: searchTerm || undefined,
-          customer: customerFilter || undefined,
-          user_id: userIdFilter ? parseInt(userIdFilter) : undefined,
-          organization_id: organizationIdFilter ? parseInt(organizationIdFilter) : undefined
+      // Build query parameters
+      const params = new URLSearchParams()
+      
+      // Basic filters
+      if (statusFilter !== "all") params.set('status', statusFilter)
+      if (searchTerm) params.set('search', searchTerm)
+      if (quoteParam) params.set('quote', quoteParam)
+      if (customerFilter) params.set('customer', customerFilter)
+      if (userIdFilter) params.set('user_id', userIdFilter)
+      if (organizationIdFilter) params.set('organization_id', organizationIdFilter)
+      
+      // Pagination and sorting
+      params.set('limit', pageSize.toString())
+      params.set('offset', ((currentPage - 1) * pageSize).toString())
+      params.set('sort_by', sortBy)
+      params.set('sort_order', sortOrder)
+      
+      // Advanced filters
+      if (advancedFilters) {
+        Object.entries(advancedFilters).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== '') {
+            params.set(key, value.toString())
+          }
         })
+      }
+
+      const [ordersResponse, statsResponse] = await Promise.all([
+        fetch(`/api/admin/orders?${params.toString()}`),
+        fetch(`/api/admin/orders?stats=true&${params.toString()}`)
       ])
 
-      setOrders(ordersResult.orders)
-      setTotalOrders(ordersResult.total)
-      setStats(statsResult)
+      if (!ordersResponse.ok || !statsResponse.ok) {
+        throw new Error('Failed to fetch data')
+      }
+
+      const ordersData = await ordersResponse.json()
+      const statsData = await statsResponse.json()
+
+      if (ordersData.success && statsData.success) {
+        setOrders(ordersData.orders)
+        setTotalOrders(ordersData.total)
+        setStats(statsData.stats)
+      } else {
+        throw new Error(ordersData.error || statsData.error || 'Failed to fetch data')
+      }
     } catch (error) {
       console.error("Error loading data:", error)
     } finally {
@@ -275,7 +299,7 @@ function AdminOrdersContent() {
 
   useEffect(() => {
     loadData()
-  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam, customerFilter, userIdFilter, organizationIdFilter])
+  }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam, customerFilter, userIdFilter, organizationIdFilter, advancedFilters])
 
   // URL parameter management
   const updateUrlParams = useCallback((params: { page?: number; limit?: number; status?: string }) => {
@@ -408,10 +432,75 @@ function AdminOrdersContent() {
     setCustomerFilter("")
     setUserIdFilter("")
     setOrganizationIdFilter("")
+    setAdvancedFilters(null)
     setCurrentPage(1)
+    
+    // Reset advanced filters modal state
+    setAdvancedFiltersKey(prev => prev + 1)
     
     // Clear all parameters from URL
     router.push('/admin/orders', { scroll: false })
+    
+    // Show success message
+    toast.success("All filters cleared")
+  }
+
+  // Advanced filters handlers
+  const handleAdvancedFiltersApply = (filters: any) => {
+    // Convert advanced filters to API format
+    const apiFilters: any = {}
+    
+    if (filters.carriers.length > 0) {
+      apiFilters.carrier_name = filters.carriers.join(',')
+    }
+    
+    if (filters.customers.length > 0) {
+      apiFilters.customer = filters.customers.join(',')
+    }
+    
+    // Handle new route format with from/to
+    if (filters.routes.from || filters.routes.to) {
+      if (filters.routes.from && filters.routes.to) {
+        apiFilters.route = `${filters.routes.from} → ${filters.routes.to}`
+      } else if (filters.routes.from) {
+        apiFilters.from_location = filters.routes.from
+      } else if (filters.routes.to) {
+        apiFilters.to_location = filters.routes.to
+      }
+    }
+    
+    if (filters.dateRange.from || filters.dateRange.to) {
+      if (filters.dateRange.from) apiFilters.date_from = filters.dateRange.from
+      if (filters.dateRange.to) apiFilters.date_to = filters.dateRange.to
+    }
+    
+    if (filters.priceRange.min || filters.priceRange.max) {
+      if (filters.priceRange.min) apiFilters.min_price = filters.priceRange.min
+      if (filters.priceRange.max) apiFilters.max_price = filters.priceRange.max
+    }
+    
+    if (filters.marginRange.min || filters.marginRange.max) {
+      if (filters.marginRange.min) apiFilters.min_margin = filters.marginRange.min
+      if (filters.marginRange.max) apiFilters.max_margin = filters.marginRange.max
+    }
+    
+    // Count active filters
+    const activeFilterCount = Object.keys(apiFilters).length
+    
+    setAdvancedFilters(apiFilters)
+    setCurrentPage(1)
+    setShowAdvancedFilters(false)
+    
+    // Show success message
+    if (activeFilterCount > 0) {
+      toast.success(`Applied ${activeFilterCount} filter${activeFilterCount > 1 ? 's' : ''} successfully`)
+    }
+  }
+
+  const handleAdvancedFiltersClear = () => {
+    setAdvancedFilters(null)
+    setShowAdvancedFilters(false)
+    clearFilters()
   }
 
   const handleBulkAction = (action: string) => {
@@ -643,7 +732,7 @@ function AdminOrdersContent() {
                   {/* Dynamic carrier options would come from backend */}
                 </select>
 
-                {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter) && (
+                {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter || advancedFilters) && (
                   <Button variant="outline" onClick={clearFilters} className="flex items-center bg-transparent">
                     <X className="h-4 w-4 mr-2" />
                     Clear Filters
@@ -653,15 +742,22 @@ function AdminOrdersContent() {
             </div>
 
             {/* Filter Summary */}
-            {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter) && (
+            {(searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter || advancedFilters) && (
               <div className="mt-3 text-sm text-gray-600">
-                Showing {filteredOrders.length} of {totalOrders} orders
-                {searchTerm && ` matching "${searchTerm}"`}
-                {statusFilter !== "all" && ` with status "${statusFilter}"`}
-                {quoteParam && ` for quote "${quoteParam}"`}
-                {carrierFilter !== "all" && ` with carrier "${carrierFilter}"`}
-                {customerFilter && ` for customer "${customerFilter}"`}
-                {organizationIdFilter && ` for organization`}
+                <div>
+                  Showing {filteredOrders.length} of {totalOrders} orders
+                  {searchTerm && ` matching "${searchTerm}"`}
+                  {statusFilter !== "all" && ` with status "${statusFilter}"`}
+                  {quoteParam && ` for quote "${quoteParam}"`}
+                  {carrierFilter !== "all" && ` with carrier "${carrierFilter}"`}
+                  {customerFilter && ` for customer "${customerFilter}"`}
+                  {organizationIdFilter && ` for organization`}
+                </div>
+                {advancedFilters && Object.keys(advancedFilters).length > 0 && (
+                  <div className="text-xs text-blue-600 mt-1">
+                    Advanced filters applied: {Object.keys(advancedFilters).length} active
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
@@ -723,11 +819,29 @@ function AdminOrdersContent() {
                   </Button>
                 </div>
 
+                {/* Advanced Filters Button */}
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setShowAdvancedFilters(true)}
+                  className="flex items-center"
+                >
+                  <Filter className="h-4 w-4 mr-2" />
+                  Advanced Filters
+                </Button>
+
               </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            {viewMode === "table" ? (
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <div className="flex flex-col items-center space-y-3">
+                  <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                  <span className="text-sm font-medium text-gray-600">Loading orders...</span>
+                </div>
+              </div>
+            ) : viewMode === "table" ? (
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead className="bg-gray-50 border-b border-gray-200">
@@ -1128,35 +1242,35 @@ function AdminOrdersContent() {
           </CardContent>
         </Card>
 
-        {filteredOrders.length === 0 && (
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="text-center py-12">
-                <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
-                <p className="text-gray-500 mb-6">
-                  {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter
-                    ? "Try adjusting your search or filter criteria."
-                    : "Orders will appear here as they are created."}
-                </p>
-                {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter ? (
-                  <Button variant="outline" onClick={clearFilters}>
-                    <X className="h-4 w-4 mr-2" />
-                    Clear Filters
-                  </Button>
-                ) : (
-                  <Link
-                    href="/admin/quote-request"
-                    className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create New Quote
-                  </Link>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+         {!loading && filteredOrders.length === 0 && (
+           <Card className="card">
+             <CardContent className="p-6">
+               <div className="text-center py-12">
+                 <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                 <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
+                 <p className="text-gray-500 mb-6">
+                   {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter
+                     ? "Try adjusting your search or filter criteria."
+                     : "Orders will appear here as they are created."}
+                 </p>
+                 {searchTerm || statusFilter !== "all" || quoteParam || carrierFilter !== "all" || customerFilter || organizationIdFilter ? (
+                   <Button variant="outline" onClick={clearFilters}>
+                     <X className="h-4 w-4 mr-2" />
+                     Clear Filters
+                   </Button>
+                 ) : (
+                   <Link
+                     href="/admin/quote-request"
+                     className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200"
+                   >
+                     <Plus className="h-4 w-4 mr-2" />
+                     Create New Quote
+                   </Link>
+                 )}
+               </div>
+             </CardContent>
+           </Card>
+         )}
 
         {/* Pagination */}
         {totalOrders > 0 && (
@@ -1256,6 +1370,27 @@ function AdminOrdersContent() {
             </CardContent>
           </Card>
         )}
+
+        {/* Advanced Filters Modal */}
+        {(() => {
+          const uniqueCarriers = Array.from(new Set(orders.map(o => o.carrier_name).filter((name): name is string => Boolean(name))))
+          const uniqueCustomers = Array.from(new Set(orders.map(o => o.customer ? `${o.customer.first_name} ${o.customer.last_name}` : '').filter(Boolean)))
+          const uniqueRoutes = Array.from(new Set(orders.map(o => o.quote ? `${o.quote.pickupCity}, ${o.quote.pickupState} → ${o.quote.deliveryCity}, ${o.quote.deliveryState}` : '').filter(Boolean)))
+          
+           return (
+             <AdvancedFiltersOrders
+               key={advancedFiltersKey}
+               isOpen={showAdvancedFilters}
+               onClose={() => setShowAdvancedFilters(false)}
+               onApplyFilters={handleAdvancedFiltersApply}
+               onClearFilters={handleAdvancedFiltersClear}
+               carriers={uniqueCarriers}
+               customers={uniqueCustomers}
+               routes={uniqueRoutes}
+               loading={loading}
+             />
+           )
+        })()}
       </div>
     </DashboardLayout>
   )

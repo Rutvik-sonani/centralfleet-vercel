@@ -41,7 +41,18 @@ export async function GET(request: NextRequest) {
       date_range: searchParams.get('start_date') && searchParams.get('end_date') ? {
         start: searchParams.get('start_date')!,
         end: searchParams.get('end_date')!
-      } : undefined
+      } : undefined,
+      // Advanced filter parameters
+      carrier_name: searchParams.get('carrier_name') || undefined,
+      route: searchParams.get('route') || undefined,
+      from_location: searchParams.get('from_location') || undefined,
+      to_location: searchParams.get('to_location') || undefined,
+      min_price: searchParams.get('min_price') ? parseFloat(searchParams.get('min_price')!) : undefined,
+      max_price: searchParams.get('max_price') ? parseFloat(searchParams.get('max_price')!) : undefined,
+      min_margin: searchParams.get('min_margin') ? parseFloat(searchParams.get('min_margin')!) : undefined,
+      max_margin: searchParams.get('max_margin') ? parseFloat(searchParams.get('max_margin')!) : undefined,
+      date_from: searchParams.get('date_from') || undefined,
+      date_to: searchParams.get('date_to') || undefined
     }
     
     const { orders, total } = await getAllOrders(filters)
