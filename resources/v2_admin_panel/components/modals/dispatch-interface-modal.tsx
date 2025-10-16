@@ -1,12 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
-import { Truck, X, Loader2 } from "lucide-react"
+import { Truck, X, Loader2, Plus } from "lucide-react"
 
 interface CarrierQuote {
   id: string
@@ -525,6 +526,15 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
 
   if (!isOpen || !order) return null
 
+  // Debug: Log order data to see what's available
+  console.log('Dispatch Modal - Order data:', {
+    orderId: order.id,
+    quoteId: order.quoteId,
+    quote: order.quote,
+    quoteIdFromQuote: order.quote?.quoteId,
+    quoteIdFromQuoteId: order.quote?.id
+  })
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -565,7 +575,15 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
 
           {/* Carrier Selection */}
           <div>
-            <h3 className="text-lg font-medium text-gray-900 mb-4">Select Carrier</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-medium text-gray-900">Select Carrier</h3>
+               <Link href={`/admin/quotes/${order.quote?.quoteId || order.quoteId || order.quote?.id}#rate`}>
+                <Button variant="outline" size="sm" className="flex items-center gap-2">
+                  <Plus className="h-4 w-4" />
+                  New Quote Carrier
+                </Button>
+              </Link>
+            </div>
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin mr-2" />

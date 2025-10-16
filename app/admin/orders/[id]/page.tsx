@@ -591,6 +591,7 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
 
   return {
     id: adminOrder.orderId || adminOrder.order_id,
+    quoteId: adminOrder.quoteId || adminOrder.quote_id,
     customer: {
       name: adminOrder.user?.company || adminOrder.customer?.company || 'Unknown Company',
       type: 'Customer',
@@ -734,6 +735,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
         : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null)
     ),
     quote: adminOrder.quote ? {
+      id: adminOrder.quote.id,
+      quoteId: adminOrder.quote.quoteId,
       selectedCarrierQuoteId: adminOrder.quote.selectedCarrierQuoteId,
       carrierQuotes: adminOrder.quote.carrierQuotes
     } : undefined,
@@ -3631,12 +3634,12 @@ export default function AdminOrderDetailsPage() {
                   <CardContent>
                     <div className="space-y-2">
                       {/* View Quote Quick Action */}
-                      {(adminOrder?.quote_id || order?.quote?.id) && (
+                      {(adminOrder?.quote_id || order?.quoteId) && (
                         <Button
                           variant="outline"
                           className="w-full justify-start bg-transparent"
                           onClick={() => {
-                            const quoteId = adminOrder?.quote_id || order?.quote?.id
+                            const quoteId = adminOrder?.quote_id || order?.quoteId
                             if (quoteId) {
                               router.push(`/admin/quotes/${quoteId}`)
                             } else {

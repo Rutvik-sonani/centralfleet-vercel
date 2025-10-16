@@ -103,6 +103,7 @@ export interface QuoteFilters {
   assigned_va?: string
   priority?: string
   search?: string
+  carrier?: string
   start_date?: string
   end_date?: string
   sort_by?: string

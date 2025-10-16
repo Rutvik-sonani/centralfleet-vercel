@@ -7,6 +7,7 @@ export interface AdminQuoteFilters {
   user_id?: number
   assigned_va?: string
   priority?: string
+  carrier?: string
   date_range?: {
     start: string
     end: string
@@ -84,6 +85,20 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       ]
     }
     
+    if (filters.carrier) {
+      // Filter quotes that have carrier quotes from the specified carrier
+      whereClause.carrierQuotes = {
+        some: {
+          carrier: {
+            name: {
+              contains: filters.carrier,
+              mode: 'insensitive'
+            }
+          }
+        }
+      }
+    }
+    
     // Build order by clause
     const orderBy: Prisma.QuoteOrderByWithRelationInput = {}
     const sortBy = filters.sort_by || 'created_at'
@@ -122,12 +137,20 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       where: whereClause,
       include: {
         user: true,
-        vehicles: true
+        vehicles: true,
+        orders: true,
+        carrierQuotes: {
+          include: {
+            carrier: true
+          }
+        }
       },
       orderBy,
       take: filters.limit,
       skip: filters.offset
     })
+    
+    
     
     // Transform quotes to admin format with enhanced carrier cost calculation
     const transformedQuotes = await Promise.all(quotes.map(async quote => {
@@ -919,6 +942,8 @@ function transformQuote(quote: any): Quote {
     created_at: quote.createdAt.toISOString(),
     updated_at: quote.updatedAt.toISOString(),
     vehicles: quote.vehicles?.map(transformQuoteVehicle),
+    orders: quote.orders || [], // Preserve orders data
+    carrierQuotes: quote.carrierQuotes || [], // Preserve carrier quotes data
   }
 }
 

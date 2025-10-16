@@ -18,6 +18,17 @@ export interface AdminOrderFilters {
   sort_order?: 'asc' | 'desc'
   limit?: number
   offset?: number
+  // Advanced filter parameters
+  carrier_name?: string
+  route?: string
+  from_location?: string
+  to_location?: string
+  min_price?: number
+  max_price?: number
+  min_margin?: number
+  max_margin?: number
+  date_from?: string
+  date_to?: string
 }
 
 export interface OrderStats {
@@ -89,6 +100,77 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
         { carrierName: { contains: filters.search, mode: 'insensitive' } },
         { trackingNumber: { contains: filters.search, mode: 'insensitive' } }
       ]
+    }
+
+    // Advanced filter parameters
+    if (filters.carrier_name) {
+      const carriers = filters.carrier_name.split(',').map(c => c.trim())
+      whereClause.carrierName = {
+        in: carriers
+      }
+    }
+
+    // Route filtering
+    if (filters.route) {
+      // Handle complete route format "From → To"
+      const routeParts = filters.route.split(' → ')
+      const fromLocation = routeParts[0]?.trim()
+      const toLocation = routeParts[1]?.trim()
+      
+      whereClause.quote = {
+        AND: [
+          { pickupCity: { contains: fromLocation, mode: 'insensitive' } },
+          { deliveryCity: { contains: toLocation, mode: 'insensitive' } }
+        ]
+      }
+    } else if (filters.from_location || filters.to_location) {
+      // Handle individual location filters
+      const locationFilters: any[] = []
+      if (filters.from_location) {
+        locationFilters.push({ pickupCity: { contains: filters.from_location, mode: 'insensitive' } })
+      }
+      if (filters.to_location) {
+        locationFilters.push({ deliveryCity: { contains: filters.to_location, mode: 'insensitive' } })
+      }
+      
+      whereClause.quote = {
+        AND: locationFilters
+      }
+    }
+
+    // Price range filtering
+    if (filters.min_price !== undefined || filters.max_price !== undefined) {
+      whereClause.customerPrice = {}
+      if (filters.min_price !== undefined) {
+        whereClause.customerPrice.gte = filters.min_price
+      }
+      if (filters.max_price !== undefined) {
+        whereClause.customerPrice.lte = filters.max_price
+      }
+    }
+
+    // Margin range filtering
+    if (filters.min_margin !== undefined || filters.max_margin !== undefined) {
+      whereClause.marginPercentage = {}
+      if (filters.min_margin !== undefined) {
+        whereClause.marginPercentage.gte = filters.min_margin
+      }
+      if (filters.max_margin !== undefined) {
+        whereClause.marginPercentage.lte = filters.max_margin
+      }
+    }
+
+
+    // Date range filtering (alternative to date_range)
+    if (filters.date_from || filters.date_to) {
+      const dateFilters: any = {}
+      if (filters.date_from) {
+        dateFilters.gte = new Date(filters.date_from)
+      }
+      if (filters.date_to) {
+        dateFilters.lte = new Date(filters.date_to)
+      }
+      whereClause.createdAt = dateFilters
     }
     
     // Build order by clause

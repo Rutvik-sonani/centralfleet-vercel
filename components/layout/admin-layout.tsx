@@ -617,25 +617,120 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
                           </div>
                         ) : searchResults.length > 0 ? (
                           searchResults.map((result) => (
-                            <button
-                              key={`${result.type}-${result.id}`}
-                              onClick={() => handleResultClick(result.href)}
-                              className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100 last:border-b-0"
-                            >
-                              <div className="flex-1 min-w-0">
-                                <div className="font-medium text-gray-900 truncate">
-                                  {result.title}
+                            <div key={`${result.type}-${result.id}`}>
+                              {/* Main result button */}
+                              <button
+                                onClick={() => handleResultClick(result.href)}
+                                className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100"
+                              >
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-medium text-gray-900 truncate">
+                                    {result.title}
+                                  </div>
+                                  <div className="text-sm text-gray-500 truncate">
+                                    {result.subtitle}
+                                  </div>
                                 </div>
-                                <div className="text-sm text-gray-500 truncate">
-                                  {result.subtitle}
+                                <div className="flex-shrink-0">
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                    {result.type}
+                                  </span>
                                 </div>
-                              </div>
-                              <div className="flex-shrink-0">
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                  {result.type}
-                                </span>
-                              </div>
-                            </button>
+                              </button>
+
+                              {/* Related Customer Information - Separate Clickable Card */}
+                              {result.relatedData?.customer && (
+                                <button
+                                  onClick={() => handleResultClick(`/admin/customers/${result.relatedData?.customer?.id}`)}
+                                  className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100"
+                                >
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-gray-900 truncate">
+                                      {result.relatedData.customer.name}
+                                    </div>
+                                    <div className="text-sm text-gray-500 truncate">
+                                      {result.relatedData.customer.company || result.relatedData.customer.email}
+                                    </div>
+                                  </div>
+                                  <div className="flex-shrink-0">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                                      customer
+                                    </span>
+                                  </div>
+                                </button>
+                              )}
+
+                              {/* Related Carrier Information - Separate Clickable Card */}
+                              {result.relatedData?.carrier && (
+                                <button
+                                  onClick={() => handleResultClick(`/admin/carriers/${result.relatedData?.carrier?.id}`)}
+                                  className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100"
+                                >
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-gray-900 truncate">
+                                      {result.relatedData.carrier.name}
+                                    </div>
+                                    <div className="text-sm text-gray-500 truncate">
+                                      {result.relatedData.carrier.email || result.relatedData.carrier.phone || `DOT: ${result.relatedData.carrier.dot_number}`}
+                                    </div>
+                                  </div>
+                                  <div className="flex-shrink-0">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                                      carrier
+                                    </span>
+                                  </div>
+                                </button>
+                              )}
+
+                              {/* Related Quote Information - Separate Clickable Card */}
+                              {result.relatedData?.quote && (
+                                <button
+                                  onClick={() => handleResultClick(`/admin/quotes/${result.relatedData?.quote?.id}`)}
+                                  className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100"
+                                >
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-gray-900 truncate">
+                                      Quote #{result.relatedData.quote.quote_id}
+                                    </div>
+                                    <div className="text-sm text-gray-500 truncate">
+                                      {result.relatedData.quote.pickup_city && result.relatedData.quote.delivery_city 
+                                        ? `${result.relatedData.quote.pickup_city} → ${result.relatedData.quote.delivery_city}`
+                                        : result.relatedData.quote.pickup_city || result.relatedData.quote.delivery_city || 'Quote Request'
+                                      }
+                                      {result.relatedData.quote.total_price && ` • $${result.relatedData.quote.total_price.toFixed(2)}`}
+                                    </div>
+                                  </div>
+                                  <div className="flex-shrink-0">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                      quote
+                                    </span>
+                                  </div>
+                                </button>
+                              )}
+
+                              {/* Related Orders Information - Display All Orders */}
+                              {result.relatedData?.orders && result.relatedData.orders.map((order: any, index: number) => (
+                                <button
+                                  key={`order-${order.id}-${index}`}
+                                  onClick={() => handleResultClick(`/admin/orders/${order.id}`)}
+                                  className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100"
+                                >
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-gray-900 truncate">
+                                      Order #{order.order_id}
+                                    </div>
+                                    <div className="text-sm text-gray-500 truncate">
+                                      {order.status} • {order.created_at ? new Date(order.created_at).toLocaleDateString() : ''}
+                                    </div>
+                                  </div>
+                                  <div className="flex-shrink-0">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                      order
+                                    </span>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
                           ))
                         ) : (
                           searchQuery.trim() !== "" &&

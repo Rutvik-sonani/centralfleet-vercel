@@ -1102,7 +1102,7 @@ export default function AdminInvoicesPage() {
                           <td className="py-3 px-6">
                             <p
                               className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]"
-                              onClick={() => router.push(`/admin/orders/${invoice.order?.orderId}`)}
+                              onClick={() => router.push(`/admin/orders/${invoice.order?.id}`)}
                             >
                               {invoice.order?.orderId || 'N/A'}
                             </p>
