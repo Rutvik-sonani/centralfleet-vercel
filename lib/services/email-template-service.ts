@@ -1353,6 +1353,105 @@ This is an automated notification. Please respond promptly to avoid service disr
 
 Thank you,
 Central Fleet Dispatch Team`
+  },
+
+  // 16. Carrier Missed Delivery Date Notification
+  {
+    id: 'carrier_missed_delivery',
+    name: 'Carrier Missed Delivery Date Notification',
+    subject: 'Missed Delivery Date - Order [ORDER_ID] ([DAYS_OVERDUE] days overdue)',
+    category: 'carrier',
+    trigger: 'Daily cron job detects orders where estimated delivery date has passed but actual delivery has not occurred.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 20px; margin-bottom: 20px;">
+          <h2 style="color: #DC2626; margin-top: 0;">⚠️ MISSED DELIVERY DATE</h2>
+          <p style="color: #7F1D1D; margin: 0; font-weight: bold;">This order is [DAYS_OVERDUE] days overdue for delivery.</p>
+        </div>
+        
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        
+        <p>We need to address a missed delivery date for the following order:</p>
+        
+        <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0; color: #333;">Order Details</h3>
+          <p><strong>Order ID:</strong> [ORDER_ID]</p>
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup Location:</strong> [PICKUP_LOCATION]</p>
+          <p><strong>Delivery Location:</strong> [DELIVERY_LOCATION]</p>
+          <p><strong>Estimated Delivery Date:</strong> [ESTIMATED_DELIVERY_DATE]</p>
+          <p><strong>Days Overdue:</strong> <span style="color: #DC2626; font-weight: bold;">[DAYS_OVERDUE] days</span></p>
+        </div>
+        
+        <div style="background: #FEF3C7; border: 1px solid #F59E0B; border-radius: 8px; padding: 15px; margin: 20px 0;">
+          <h4 style="color: #92400E; margin-top: 0;">Required Actions:</h4>
+          <ul style="color: #92400E; margin: 0;">
+            <li>Contact us immediately to provide delivery update</li>
+            <li>Provide updated delivery timeline</li>
+            <li>Confirm delivery completion or new delivery date</li>
+          </ul>
+        </div>
+        
+        <div style="background: #EFF6FF; border: 1px solid #3B82F6; border-radius: 8px; padding: 15px; margin: 20px 0;">
+          <h4 style="color: #1E40AF; margin-top: 0;">Quick Actions:</h4>
+          <p style="color: #1E40AF; margin: 0 0 15px 0;">Choose the appropriate action:</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="[CARRIER_UPDATE_LINK]" style="display: inline-block; background: #3B82F6; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+              Update Delivery Date
+            </a>
+            <a href="[CARRIER_CONFIRM_DELIVERY_LINK]" style="display: inline-block; background: #10B981; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+              Confirm Vehicle Delivered
+            </a>
+          </div>
+        </div>
+        
+        <p>Please contact our dispatch team immediately to resolve this issue:</p>
+        <p><strong>Phone:</strong> (555) 123-4567<br>
+        <strong>Email:</strong> dispatch@centralfleet.com</p>
+        
+        <p style="color: #666; font-size: 14px;">This is an automated notification. Please respond promptly to avoid service disruptions.</p>
+        
+        <p>Thank you,<br>
+        <strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `⚠️ MISSED DELIVERY DATE - [DAYS_OVERDUE] DAYS OVERDUE
+
+Hello [CARRIER_NAME],
+
+We need to address a missed delivery date for the following order:
+
+Order ID: [ORDER_ID]
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup Location: [PICKUP_LOCATION]
+Delivery Location: [DELIVERY_LOCATION]
+Estimated Delivery Date: [ESTIMATED_DELIVERY_DATE]
+Days Overdue: [DAYS_OVERDUE] days
+
+REQUIRED ACTIONS:
+- Contact us immediately to provide delivery update
+- Provide updated delivery timeline
+- Confirm delivery completion or new delivery date
+
+QUICK ACTIONS:
+Choose the appropriate action:
+
+1. Update Delivery Date:
+[CARRIER_UPDATE_LINK]
+
+2. Confirm Vehicle Delivered:
+[CARRIER_CONFIRM_DELIVERY_LINK]
+
+Contact Information:
+Phone: (555) 123-4567
+Email: dispatch@centralfleet.com
+
+View Order Details: [CARRIER_ORDER_LINK]
+
+This is an automated notification. Please respond promptly to avoid service disruptions.
+
+Thank you,
+Central Fleet Dispatch Team`
   }
 ];
 
@@ -2320,6 +2419,40 @@ export class EmailTemplateService {
         CARRIER_ORDER_LINK: data.carrierOrderLink,
         CARRIER_UPDATE_LINK: data.carrierUpdateLink,
         CARRIER_CONFIRM_PICKUP_LINK: data.carrierConfirmPickupLink,
+      },
+    });
+  }
+
+  /**
+   * Send missed delivery date notification to carrier
+   */
+  async sendMissedDeliveryNotification(data: {
+    carrierEmail: string;
+    carrierName: string;
+    orderId: string;
+    vehicleDetails: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    estimatedDeliveryDate: string;
+    daysOverdue: number;
+    carrierOrderLink: string;
+    carrierUpdateLink: string;
+    carrierConfirmDeliveryLink: string;
+  }): Promise<EmailResult> {
+    return this.sendEmail({
+      templateId: 'carrier_missed_delivery',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        ORDER_ID: data.orderId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_LOCATION: data.pickupLocation,
+        DELIVERY_LOCATION: data.deliveryLocation,
+        ESTIMATED_DELIVERY_DATE: data.estimatedDeliveryDate,
+        DAYS_OVERDUE: data.daysOverdue.toString(),
+        CARRIER_ORDER_LINK: data.carrierOrderLink,
+        CARRIER_UPDATE_LINK: data.carrierUpdateLink,
+        CARRIER_CONFIRM_DELIVERY_LINK: data.carrierConfirmDeliveryLink,
       },
     });
   }

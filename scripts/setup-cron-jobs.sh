@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Central Fleet - Cron Jobs Setup Script
-# This script sets up the daily missed pickup notifications cron job
+# This script sets up the daily missed pickup and delivery notifications cron jobs
 
 echo "Setting up Central Fleet cron jobs..."
 
@@ -10,15 +10,20 @@ CRON_USER="$(whoami)"  # Use current user
 APP_URL="https://centralfleet.ca"  # Production URL
 CRON_SECRET="central-fleet-cron-2024"  # Simple secret for development
 
-# Create the cron job entry
-CRON_ENTRY="0 9 * * * curl -X POST -H 'Authorization: Bearer $CRON_SECRET' $APP_URL/api/cron/missed-pickup-notifications >> /var/log/central-fleet-cron.log 2>&1"
+# Create the cron job entries
+PICKUP_CRON_ENTRY="0 9 * * * curl -X POST -H 'Authorization: Bearer $CRON_SECRET' $APP_URL/api/cron/missed-pickup-notifications >> /var/log/central-fleet-cron.log 2>&1"
+DELIVERY_CRON_ENTRY="0 10 * * * curl -X POST -H 'Authorization: Bearer $CRON_SECRET' $APP_URL/api/cron/missed-delivery-notifications >> /var/log/central-fleet-cron.log 2>&1"
 
 # Add to crontab
-echo "Adding missed pickup notifications cron job..."
-(crontab -l 2>/dev/null; echo "$CRON_ENTRY") | crontab -
+echo "Adding missed pickup notifications cron job (9:00 AM)..."
+(crontab -l 2>/dev/null; echo "$PICKUP_CRON_ENTRY") | crontab -
 
-echo "Cron job added successfully!"
+echo "Adding missed delivery notifications cron job (10:00 AM)..."
+(crontab -l 2>/dev/null; echo "$DELIVERY_CRON_ENTRY") | crontab -
+
+echo "Cron jobs added successfully!"
 echo "The missed pickup notifications will run daily at 9:00 AM"
+echo "The missed delivery notifications will run daily at 10:00 AM"
 echo ""
 echo "To view the cron job:"
 echo "crontab -l"

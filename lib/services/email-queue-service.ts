@@ -312,6 +312,9 @@ export class EmailQueueService {
         case 'carrier_missed_pickup':
           emailResult = await emailTemplateService.sendMissedPickupNotification(templateData)
           break
+        case 'carrier_missed_delivery':
+          emailResult = await emailTemplateService.sendMissedDeliveryNotification(templateData)
+          break
         case 'email_verification':
           emailResult = await emailTemplateService.sendEmailVerification(templateData)
           break
