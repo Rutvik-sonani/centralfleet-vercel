@@ -7,6 +7,7 @@ export interface AdminQuoteFilters {
   user_id?: number
   assigned_va?: string
   priority?: string
+  carrier?: string
   date_range?: {
     start: string
     end: string
@@ -84,6 +85,20 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       ]
     }
     
+    if (filters.carrier) {
+      // Filter quotes that have carrier quotes from the specified carrier
+      whereClause.carrierQuotes = {
+        some: {
+          carrier: {
+            name: {
+              contains: filters.carrier,
+              mode: 'insensitive'
+            }
+          }
+        }
+      }
+    }
+    
     // Build order by clause
     const orderBy: Prisma.QuoteOrderByWithRelationInput = {}
     const sortBy = filters.sort_by || 'created_at'
@@ -134,6 +149,7 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       take: filters.limit,
       skip: filters.offset
     })
+    
     
     
     // Transform quotes to admin format with enhanced carrier cost calculation

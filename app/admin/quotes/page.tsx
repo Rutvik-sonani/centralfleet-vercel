@@ -154,6 +154,10 @@ function AdminQuotesContent() {
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || "")
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || "all")
   const [vaFilter, setVaFilter] = useState(() => searchParams.get('assigned_va') || "all")
+  const [carrierFilter, setCarrierFilter] = useState(() => {
+    const carrier = searchParams?.get('carrier') || ""
+    return decodeURIComponent(carrier)
+  })
 
   
   // Use API quotes or fallback to empty array
@@ -178,12 +182,13 @@ function AdminQuotesContent() {
       updateFilters({
         search: searchTerm?.trim() || undefined,
         status: dbStatus,
-        assigned_va: vaFilter !== "all" ? vaFilter : undefined
+        assigned_va: vaFilter !== "all" ? vaFilter : undefined,
+        carrier: carrierFilter?.trim() || undefined
       })
     }, 500) // Debounce API calls
     
     return () => clearTimeout(timeoutId)
-  }, [searchTerm, statusFilter, vaFilter]) // Removed updateFilters from dependencies
+  }, [searchTerm, statusFilter, vaFilter, carrierFilter]) // Removed updateFilters from dependencies
   
   const filteredQuotes = quotes // API handles filtering
 
@@ -358,8 +363,20 @@ function AdminQuotesContent() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Quote Management</h1>
-            <p className="text-gray-600 mt-1">Manage transport quote requests and responses</p>
+            <h1 className="text-2xl font-bold text-gray-900">
+              Quote Management
+              {carrierFilter && (
+                <span className="text-lg font-normal text-blue-600 ml-2">
+                  - {carrierFilter}
+                </span>
+              )}
+            </h1>
+            <p className="text-gray-600 mt-1">
+              {carrierFilter 
+                ? `Showing quotes for carrier: ${carrierFilter}`
+                : "Manage transport quote requests and responses"
+              }
+            </p>
           </div>
           <Link
             href="/admin/quote-request"

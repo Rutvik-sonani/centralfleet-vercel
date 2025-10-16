@@ -1067,14 +1067,14 @@ export default function CarrierDetailPage() {
 
         {/* Key Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={handleViewAllOrders}>
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={handleViewAllQuotes}>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-gray-600">Total Shipments</p>
                   <p className="text-2xl font-bold">{carrier.totalShipments.toLocaleString()}</p>
                   <p className="text-xs text-blue-600 mt-1 flex items-center">
-                    View all orders <ExternalLink className="h-3 w-3 ml-1" />
+                    View all quotes <ExternalLink className="h-3 w-3 ml-1" />
                   </p>
                 </div>
                 <Truck className="h-8 w-8 text-blue-600" />

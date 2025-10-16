@@ -34,6 +34,7 @@ export async function GET(request: NextRequest) {
       assigned_va: searchParams.get('assigned_va') || undefined,
       priority: searchParams.get('priority') || undefined,
       search: searchParams.get('search') || undefined,
+      carrier: searchParams.get('carrier') ? decodeURIComponent(searchParams.get('carrier')!) : undefined,
       sort_by: (searchParams.get('sort_by') as any) || 'created_at',
       sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc',
       limit,
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
         end: searchParams.get('end_date')!
       } : undefined
     }
+    
     
     const { quotes, total } = await getAllQuotes(filters)
     
