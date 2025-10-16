@@ -17,12 +17,42 @@ import {
 
 interface AdminSearchResult {
   id: string
-  type: 'order' | 'quote' | 'invoice' | 'customer' | 'carrier'
+  type: 'order' | 'quote' | 'invoice' | 'customer' | 'carrier' | 'customer_info' | 'carrier_info'
   title: string
   subtitle: string
   status: string
   date: string
   href: string
+  relatedData?: {
+    customer?: {
+      id: string
+      name: string
+      email: string
+      company?: string
+      phone?: string
+    }
+    carrier?: {
+      id: string
+      name: string
+      email?: string
+      phone?: string
+      dot_number?: string
+    }
+    quote?: {
+      id: string
+      quote_id: string
+      pickup_city: string
+      delivery_city: string
+      status: string
+      total_price?: number
+    }
+    orders?: Array<{
+      id: string
+      order_id: string
+      status: string
+      created_at: string
+    }>
+  }
 }
 
 interface AdminSearchResultsProps {
@@ -62,6 +92,18 @@ const typeConfig = {
     bgColor: 'bg-indigo-100',
     color: 'text-indigo-600',
     label: 'Carriers'
+  },
+  customer_info: {
+    icon: Users,
+    bgColor: 'bg-orange-50',
+    color: 'text-orange-500',
+    label: 'Customer Info'
+  },
+  carrier_info: {
+    icon: Truck,
+    bgColor: 'bg-indigo-50',
+    color: 'text-indigo-500',
+    label: 'Carrier Info'
   }
 }
 
@@ -122,7 +164,7 @@ export default function AdminSearchResults({ query, isVisible, onClose, onNaviga
     return () => clearTimeout(searchTimeout)
   }, [query])
 
-  const handleResultClick = (result: AdminSearchResult) => {
+  const handleResultClick = (result: AdminSearchResult | { href: string }) => {
     router.push(result.href)
     onNavigate()
     onClose()
@@ -165,30 +207,137 @@ export default function AdminSearchResults({ query, isVisible, onClose, onNaviga
             const Icon = config.icon
 
             return (
-              <div
-                key={`${result.type}-${result.id}`}
-                onClick={() => handleResultClick(result)}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-              >
-                <div className={`p-2 rounded-lg ${config.bgColor}`}>
-                  <Icon className={`h-4 w-4 ${config.color}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <p className="text-sm font-medium text-gray-900 truncate">
-                      {result.title}
-                    </p>
-                    <Badge 
-                      variant="secondary" 
-                      className={`text-xs ${getStatusColor(result.status, result.type)}`}
-                    >
-                      {result.status}
-                    </Badge>
+              <div key={`${result.type}-${result.id}`}>
+                {/* Main result card */}
+                <div
+                  onClick={() => handleResultClick(result)}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                >
+                  <div className={`p-2 rounded-lg ${config.bgColor}`}>
+                    <Icon className={`h-4 w-4 ${config.color}`} />
                   </div>
-                  <p className="text-xs text-gray-500 truncate">
-                    {result.subtitle}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-sm font-medium text-gray-900 truncate">
+                        {result.title}
+                      </p>
+                      <Badge 
+                        variant="secondary" 
+                        className={`text-xs ${getStatusColor(result.status, result.type)}`}
+                      >
+                        {result.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-gray-500 truncate">
+                      {result.subtitle}
+                    </p>
+                  </div>
                 </div>
+
+                {/* Related Customer Information Card - Separate Clickable Card */}
+                {result.relatedData?.customer && (
+                  <div
+                    onClick={() => handleResultClick({ href: `/admin/customers/${result.relatedData?.customer?.id}` })}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          {result.relatedData.customer.name}
+                        </p>
+                        <Badge 
+                          variant="secondary" 
+                          className="text-xs bg-orange-100 text-orange-800"
+                        >
+                          customer
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">
+                        {result.relatedData.customer.company || result.relatedData.customer.email}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Related Carrier Information Card - Separate Clickable Card */}
+                {result.relatedData?.carrier && (
+                  <div
+                    onClick={() => handleResultClick({ href: `/admin/carriers/${result.relatedData?.carrier?.id}` })}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          {result.relatedData.carrier.name}
+                        </p>
+                        <Badge 
+                          variant="secondary" 
+                          className="text-xs bg-indigo-100 text-indigo-800"
+                        >
+                          carrier
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">
+                        {result.relatedData.carrier.email || result.relatedData.carrier.phone || `DOT: ${result.relatedData.carrier.dot_number}`}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Related Quote Information Card - Separate Clickable Card */}
+                {result.relatedData?.quote && (
+                  <div
+                    onClick={() => handleResultClick({ href: `/admin/quotes/${result.relatedData?.quote?.id}` })}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          Quote #{result.relatedData.quote.quote_id}
+                        </p>
+                        <Badge 
+                          variant="secondary" 
+                          className="text-xs bg-green-100 text-green-800"
+                        >
+                          quote
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">
+                        {result.relatedData.quote.pickup_city && result.relatedData.quote.delivery_city 
+                          ? `${result.relatedData.quote.pickup_city} → ${result.relatedData.quote.delivery_city}`
+                          : result.relatedData.quote.pickup_city || result.relatedData.quote.delivery_city || 'Quote Request'
+                        }
+                        {result.relatedData.quote.total_price && ` • $${result.relatedData.quote.total_price.toFixed(2)}`}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Related Orders Information Cards - Display All Orders */}
+                {result.relatedData?.orders && result.relatedData.orders.map((order, index) => (
+                  <div
+                    key={`order-${order.id}-${index}`}
+                    onClick={() => handleResultClick({ href: `/admin/orders/${order.id}` })}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="text-sm font-medium text-gray-900 truncate">
+                          Order #{order.order_id}
+                        </p>
+                        <Badge 
+                          variant="secondary" 
+                          className="text-xs bg-blue-100 text-blue-800"
+                        >
+                          order
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-500 truncate">
+                        {order.status} • {order.created_at ? new Date(order.created_at).toLocaleDateString() : ''}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
             )
           })}

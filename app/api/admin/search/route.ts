@@ -8,12 +8,42 @@ import { getAllCarriers } from '@/lib/admin/carriers'
 
 interface AdminSearchResult {
   id: string
-  type: 'order' | 'quote' | 'invoice' | 'customer' | 'carrier'
+  type: 'order' | 'quote' | 'invoice' | 'customer' | 'carrier' | 'customer_info' | 'carrier_info'
   title: string
   subtitle: string
   status: string
   date: string
   href: string
+  relatedData?: {
+    customer?: {
+      id: string
+      name: string
+      email: string
+      company?: string
+      phone?: string
+    }
+    carrier?: {
+      id: string
+      name: string
+      email?: string
+      phone?: string
+      dot_number?: string
+    }
+    quote?: {
+      id: string
+      quote_id: string
+      pickup_city: string
+      delivery_city: string
+      status: string
+      total_price?: number
+    }
+    orders?: Array<{
+      id: string
+      order_id: string
+      status: string
+      created_at: string
+    }>
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -92,16 +122,27 @@ export async function GET(request: NextRequest) {
       searchTypes.push('carriers')
     }
     
-    // If no filters are selected, search all
+    // Check if any filters were explicitly provided
+    const hasExplicitFilters = searchParams.has('orders') || searchParams.has('quotes') || 
+                              searchParams.has('invoices') || searchParams.has('customers') || 
+                              searchParams.has('carriers')
+    
+    // If no filters are selected and no explicit filters were provided, search all
+    // If explicit filters were provided but all are false, return empty results
     if (searchPromises.length === 0) {
-      searchPromises.push(
-        getAllOrders({ search: query, limit: 5 }),
-        getAllQuotes({ search: query, limit: 5 }),
-        getAllInvoices({ search: query, limit: 5 }),
-        getAllCustomers({ search: query, limit: 5 }),
-        getAllCarriers({ search: query, limit: 5 })
-      )
-      searchTypes.push('orders', 'quotes', 'invoices', 'customers', 'carriers')
+      if (!hasExplicitFilters) {
+        // No filters provided at all - search all categories
+        searchPromises.push(
+          getAllOrders({ search: query, limit: 5 }),
+          getAllQuotes({ search: query, limit: 5 }),
+          getAllInvoices({ search: query, limit: 5 }),
+          getAllCustomers({ search: query, limit: 5 }),
+          getAllCarriers({ search: query, limit: 5 })
+        )
+        searchTypes.push('orders', 'quotes', 'invoices', 'customers', 'carriers')
+      }
+      // If hasExplicitFilters is true but searchPromises.length is 0, 
+      // it means all filters were explicitly set to false - return empty results
     }
     
     const searchResults = await Promise.allSettled(searchPromises)
@@ -123,14 +164,52 @@ export async function GET(request: NextRequest) {
                          pickupCity || deliveryCity ? (pickupCity || deliveryCity) : 
                          order.carrierName || 'Transport Order'
             
+            // Prepare related data based on active filters
+            const relatedData: any = {}
+            
+            // Add customer information only if customers filter is enabled
+            if (customersFilter && order.customer) {
+              relatedData.customer = {
+                id: order.customer.id?.toString() || '',
+                name: `${order.customer.first_name || ''} ${order.customer.last_name || ''}`.trim() || order.customer.email || 'Customer',
+                email: order.customer.email || '',
+                company: order.customer.company || '',
+                phone: order.customer.phone || ''
+              }
+            }
+            
+            // Add carrier information only if carriers filter is enabled
+            if (carriersFilter && order.carrierName) {
+              relatedData.carrier = {
+                id: order.carrierId || '',
+                name: order.carrierName,
+                email: order.carrierEmail || '',
+                phone: order.carrierPhone || '',
+                dot_number: order.carrierId || ''
+              }
+            }
+            
+            // Add quote information only if quotes filter is enabled
+            if (quotesFilter && order.quote) {
+              relatedData.quote = {
+                id: order.quote.id?.toString() || '',
+                quote_id: order.quote.quoteId || '',
+                pickup_city: order.quote.pickupCity || '',
+                delivery_city: order.quote.deliveryCity || '',
+                status: order.quote.status || '',
+                total_price: order.quote.totalPrice ? Number(order.quote.totalPrice) : undefined
+              }
+            }
+            
             results.push({
-              id: order.orderId || order.id?.toString() || '',
+              id: order.id?.toString() || '',
               type: 'order',
               title: `Order #${order.orderId || order.id}`,
               subtitle: route,
               status: order.status || 'Unknown',
               date: order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '',
-              href: `/admin/orders/${order.orderId || order.id}`
+              href: `/admin/orders/${order.id}`,
+              relatedData: Object.keys(relatedData).length > 0 ? relatedData : undefined
             })
           }
         }
@@ -145,6 +224,48 @@ export async function GET(request: NextRequest) {
                          pickupCity || deliveryCity ? (pickupCity || deliveryCity) : 
                          quote.user?.company || 'Quote Request'
             
+            // Prepare related data based on active filters
+            const relatedData: any = {}
+            
+            // Add customer information only if customers filter is enabled
+            if (customersFilter && quote.customer) {
+              relatedData.customer = {
+                id: quote.customer.id?.toString() || '',
+                name: quote.customer.name || `${quote.customer.first_name || ''} ${quote.customer.last_name || ''}`.trim() || 'Customer',
+                email: quote.customer.email || '',
+                company: quote.customer.company || '',
+                phone: quote.customer.contact?.phone || ''
+              }
+            }
+            
+            // Add order information only if orders filter is enabled
+            if (ordersFilter && quote.orders && quote.orders.length > 0) {
+              relatedData.orders = quote.orders.map((order: any) => ({
+                id: order.id?.toString() || '',
+                order_id: order.orderId || order.id?.toString() || '',
+                status: order.status || '',
+                created_at: order.createdAt ? new Date(order.createdAt).toISOString() : ''
+              }))
+            }
+            
+            // Add carrier information only if carriers filter is enabled
+            if (carriersFilter && quote.carrierQuotes && quote.carrierQuotes.length > 0) {
+              // Get the selected carrier quote or the first one
+              const selectedCarrierQuote = quote.carrierQuotes.find((cq: any) => cq.selectedForCustomer) || 
+                                         quote.carrierQuotes.find((cq: any) => cq.assignedToQuote) ||
+                                         quote.carrierQuotes[0]
+              
+              if (selectedCarrierQuote && selectedCarrierQuote.carrier) {
+                relatedData.carrier = {
+                  id: selectedCarrierQuote.carrier.id || '',
+                  name: selectedCarrierQuote.carrier.name || '',
+                  email: selectedCarrierQuote.carrier.contact_info?.email || '',
+                  phone: selectedCarrierQuote.carrier.contact_info?.phone || '',
+                  dot_number: selectedCarrierQuote.carrier.dot_number || ''
+                }
+              }
+            }
+            
             results.push({
               id: quote.quoteId || quote.id?.toString() || '',
               type: 'quote',
@@ -152,7 +273,8 @@ export async function GET(request: NextRequest) {
               subtitle: route,
               status: quote.status || 'Unknown',
               date: quote.createdAt ? new Date(quote.createdAt).toLocaleDateString() : '',
-              href: `/admin/quotes/${quote.quoteId || quote.id}`
+              href: `/admin/quotes/${quote.quoteId || quote.id}`,
+              relatedData: Object.keys(relatedData).length > 0 ? relatedData : undefined
             })
           }
         }

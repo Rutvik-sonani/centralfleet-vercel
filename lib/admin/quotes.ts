@@ -122,12 +122,19 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       where: whereClause,
       include: {
         user: true,
-        vehicles: true
+        vehicles: true,
+        orders: true,
+        carrierQuotes: {
+          include: {
+            carrier: true
+          }
+        }
       },
       orderBy,
       take: filters.limit,
       skip: filters.offset
     })
+    
     
     // Transform quotes to admin format with enhanced carrier cost calculation
     const transformedQuotes = await Promise.all(quotes.map(async quote => {
@@ -919,6 +926,8 @@ function transformQuote(quote: any): Quote {
     created_at: quote.createdAt.toISOString(),
     updated_at: quote.updatedAt.toISOString(),
     vehicles: quote.vehicles?.map(transformQuoteVehicle),
+    orders: quote.orders || [], // Preserve orders data
+    carrierQuotes: quote.carrierQuotes || [], // Preserve carrier quotes data
   }
 }
 
