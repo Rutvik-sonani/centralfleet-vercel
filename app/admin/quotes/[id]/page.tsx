@@ -3252,7 +3252,7 @@ Central Fleet Team`,
 
   // Helper function to check if quote should be readonly
   const isQuoteReadonly = (status: string) => {
-    return status === 'quote_accepted' || status === 'quote_rejected' || status === 'quote_cancelled'
+    return status === 'quote_rejected' || status === 'quote_cancelled'
   }
 
   const getProgressSteps = (status: string) => {
