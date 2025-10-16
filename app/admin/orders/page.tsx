@@ -240,6 +240,33 @@ function AdminOrdersContent() {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [advancedFilters, setAdvancedFilters] = useState<any>(null)
   const [advancedFiltersKey, setAdvancedFiltersKey] = useState(0)
+  const [organizationName, setOrganizationName] = useState<string>("")
+  const [isLoadingOrganizationName, setIsLoadingOrganizationName] = useState(false)
+
+  // Load organization name when organization_id is present
+  const loadOrganizationName = async (orgId: string) => {
+    setIsLoadingOrganizationName(true)
+    try {
+      const response = await fetch(`/api/admin/customers/${orgId}`)
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.customer) {
+          const customer = data.customer
+          const name = customer.name || `Organization ${orgId}`
+          setOrganizationName(name)
+        } else {
+          setOrganizationName(`Organization ${orgId}`)
+        }
+      } else {
+        setOrganizationName(`Organization ${orgId}`)
+      }
+    } catch (error) {
+      console.error("Error fetching organization name:", error)
+      setOrganizationName(`Organization ${orgId}`)
+    } finally {
+      setIsLoadingOrganizationName(false)
+    }
+  }
 
   // Load orders and stats
   const loadData = async () => {
@@ -300,6 +327,15 @@ function AdminOrdersContent() {
   useEffect(() => {
     loadData()
   }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam, customerFilter, userIdFilter, organizationIdFilter, advancedFilters])
+
+  // Load organization name when organization_id parameter changes
+  useEffect(() => {
+    if (organizationIdParam) {
+      loadOrganizationName(organizationIdParam)
+    } else {
+      setOrganizationName("")
+    }
+  }, [organizationIdParam])
 
   // URL parameter management
   const updateUrlParams = useCallback((params: { page?: number; limit?: number; status?: string }) => {
@@ -565,21 +601,30 @@ function AdminOrdersContent() {
                   - Customer: {customerFilter}
                 </span>
               )}
-              {organizationIdFilter && (
-                <span className="text-lg font-normal text-blue-600 ml-2">
-                  - Organization Orders
-                </span>
-              )}
+               {organizationIdFilter && !isLoadingOrganizationName && organizationName && (
+                 <span className="text-xl font-semibold text-blue-600 ml-2">
+                   - {organizationName}
+                 </span>
+               )}
+               {organizationIdFilter && isLoadingOrganizationName && (
+                 <span className="text-xl font-semibold text-gray-400 ml-2">
+                   - Loading...
+                 </span>
+               )}
             </h1>
             <p className="text-gray-600 mt-1">
-              {quoteParam 
-                ? `Showing orders for quote ${quoteParam}`
-                : customerFilter
-                ? `Showing orders for customer: ${customerFilter}`
-                : organizationIdFilter
-                ? `Showing orders for all users in this organization`
-                : "Monitor and manage all transport orders"
-              }
+               {quoteParam 
+                 ? `Showing orders for quote ${quoteParam}`
+                 : customerFilter
+                 ? `Showing orders for customer: ${customerFilter}`
+                 : organizationIdFilter && !isLoadingOrganizationName && organizationName
+                 ? `Showing orders for all users in ${organizationName}`
+                 : organizationIdFilter && isLoadingOrganizationName
+                 ? "Loading organization details..."
+                 : organizationIdFilter
+                 ? "Loading organization details..."
+                 : "Monitor and manage all transport orders"
+               }
             </p>
           </div>
           <div className="mt-4 sm:mt-0 flex space-x-3">
