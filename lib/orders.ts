@@ -990,14 +990,15 @@ function transformOrder(order: any): Order {
     vehicle: order.vehicle ? transformQuoteVehicle(order.vehicle) : undefined, // Include specific vehicle
     quote: order.quote ? {
       ...order.quote,
+      quoteId: order.quote.quoteId, // Ensure quoteId is included
       vehicles: order.quote.vehicles?.map(transformQuoteVehicle)
     } : undefined,
     carrier: order.Carrier ? {
       id: order.Carrier.id,
       name: order.Carrier.name,
-      contactName: order.Carrier.contacts?.find(c => c.isPrimary)?.name || order.Carrier.contacts?.[0]?.name || order.Carrier.contactName || '-',
-      contactPhone: order.Carrier.contacts?.find(c => c.isPrimary)?.phone || order.Carrier.contacts?.[0]?.phone || order.Carrier.contactPhone || '-',
-      contactEmail: order.Carrier.contacts?.find(c => c.isPrimary)?.email || order.Carrier.contacts?.[0]?.email || order.Carrier.contactEmail || '-'
+      contactName: order.Carrier.contacts?.find((c: any) => c.isPrimary)?.name || order.Carrier.contacts?.[0]?.name || order.Carrier.contactName || '-',
+      contactPhone: order.Carrier.contacts?.find((c: any) => c.isPrimary)?.phone || order.Carrier.contacts?.[0]?.phone || order.Carrier.contactPhone || '-',
+      contactEmail: order.Carrier.contacts?.find((c: any) => c.isPrimary)?.email || order.Carrier.contacts?.[0]?.email || order.Carrier.contactEmail || '-'
     } : undefined,
     invoice: order.invoices && order.invoices.length > 0 ? {
       id: order.invoices[order.invoices.length - 1].id,
