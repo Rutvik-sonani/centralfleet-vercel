@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Plus, Search, Filter, MoreHorizontal, Edit, Copy, Trash2, Eye, ArrowLeft, Save } from 'lucide-react'
+import { Plus, Search, Filter, MoreHorizontal, Edit, Eye, ArrowLeft, Save } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -30,7 +30,7 @@ interface NotificationTemplate {
   subject: string
   htmlBody: string
   textBody: string
-  status: 'active' | 'inactive' | 'draft' | 'archived'
+  status: 'active' | 'inactive'
   version: number
   is_default: boolean
   created_at: string
@@ -84,8 +84,6 @@ interface TemplateStats {
   total_templates: number
   active_templates: number
   inactive_templates: number
-  draft_templates: number
-  archived_templates: number
   category_stats: Array<{
     category: string
     _count: { id: number }
@@ -217,12 +215,6 @@ export default function NotificationTemplatesPage() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [showDuplicateDialog, setShowDuplicateDialog] = useState(false)
-  const [templateToDelete, setTemplateToDelete] = useState<number | null>(null)
-  const [templateToDuplicate, setTemplateToDuplicate] = useState<NotificationTemplate | null>(null)
-  const [duplicateLoading, setDuplicateLoading] = useState(false)
-  const [duplicatingTemplateId, setDuplicatingTemplateId] = useState<number | null>(null)
 
   // Fetch templates
   const fetchTemplates = async () => {
@@ -322,89 +314,11 @@ export default function NotificationTemplatesPage() {
     setViewMode('create')
   }
 
-  // Delete template
-  const handleDelete = (templateId: number) => {
-    setTemplateToDelete(templateId)
-    setShowDeleteDialog(true)
-  }
-
-  const confirmDelete = async () => {
-    if (!templateToDelete) return
-
-    try {
-      const response = await fetch(`/api/admin/notification-templates/${templateToDelete}`, {
-        method: 'DELETE'
-      })
-      const data = await response.json()
-      
-      if (data.success) {
-        toast.success('Template deleted successfully')
-        fetchTemplates()
-        fetchStats()
-        if (viewMode === 'detail' || viewMode === 'edit') {
-          navigateToList()
-        }
-      } else {
-        toast.error(data.error || 'Failed to delete template')
-      }
-    } catch (error) {
-      console.error('Error deleting template:', error)
-      toast.error('Failed to delete template')
-    } finally {
-      setShowDeleteDialog(false)
-      setTemplateToDelete(null)
-    }
-  }
-
-  // Duplicate template
-  const handleDuplicate = (template: NotificationTemplate) => {
-    setTemplateToDuplicate(template)
-    setDuplicatingTemplateId(template.id)
-    setShowDuplicateDialog(true)
-  }
-
-  const confirmDuplicate = async () => {
-    if (!templateToDuplicate) return
-
-    setDuplicateLoading(true)
-    try {
-      const response = await fetch(`/api/admin/notification-templates/${templateToDuplicate.id}/duplicate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          template_id: `${templateToDuplicate.template_id}_copy_${Date.now()}`,
-          name: `${templateToDuplicate.name} (Copy)`,
-          status: 'draft'
-        })
-      })
-      const data = await response.json()
-      
-      if (data.success) {
-        toast.success('Template duplicated successfully')
-        fetchTemplates()
-        fetchStats()
-      } else {
-        toast.error(data.error || 'Failed to duplicate template')
-      }
-    } catch (error) {
-      console.error('Error duplicating template:', error)
-      toast.error('Failed to duplicate template')
-    } finally {
-      setDuplicateLoading(false)
-      setDuplicatingTemplateId(null)
-      setShowDuplicateDialog(false)
-      setTemplateToDuplicate(null)
-    }
-  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'active': return 'bg-green-100 text-green-800'
       case 'inactive': return 'bg-gray-100 text-gray-800'
-      case 'draft': return 'bg-yellow-100 text-yellow-800'
-      case 'archived': return 'bg-red-100 text-red-800'
       default: return 'bg-gray-100 text-gray-800'
     }
   }
@@ -430,15 +344,15 @@ export default function NotificationTemplatesPage() {
             Manage email and notification templates for your organization
           </p>
         </div>
-        <Button onClick={() => setShowCreateDialog(true)}>
+        {/* <Button onClick={() => setShowCreateDialog(true)}>
           <Plus className="h-4 w-4 mr-2" />
           New Template
-        </Button>
+        </Button> */}
       </div>
 
       {/* Stats Cards */}
       {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Templates</CardTitle>
@@ -457,26 +371,10 @@ export default function NotificationTemplatesPage() {
           </Card>
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Draft</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-yellow-600">{stats.draft_templates}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Inactive</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-gray-600">{stats.inactive_templates}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Archived</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-red-600">{stats.archived_templates}</div>
             </CardContent>
           </Card>
         </div>
@@ -527,8 +425,6 @@ export default function NotificationTemplatesPage() {
                   <SelectItem value="all">All Status</SelectItem>
                   <SelectItem value="active">Active</SelectItem>
                   <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="archived">Archived</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -633,31 +529,6 @@ export default function NotificationTemplatesPage() {
                               <Edit className="h-4 w-4 mr-2" />
                               Edit
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
-                              onClick={() => handleDuplicate(template)}
-                              disabled={duplicatingTemplateId === template.id}
-                            >
-                              {duplicatingTemplateId === template.id ? (
-                                <>
-                                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2"></div>
-                                  Duplicating...
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-4 w-4 mr-2" />
-                                  Duplicate
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                            {!template.is_default && (
-                              <DropdownMenuItem 
-                                onClick={() => handleDelete(template.id)}
-                                className="text-red-600"
-                              >
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Delete
-                              </DropdownMenuItem>
-                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -724,29 +595,6 @@ export default function NotificationTemplatesPage() {
               <Edit className="h-4 w-4 mr-2" />
               Edit
             </Button>
-            <Button 
-              variant="outline" 
-              onClick={() => handleDuplicate(selectedTemplate)}
-              disabled={duplicatingTemplateId === selectedTemplate.id}
-            >
-              {duplicatingTemplateId === selectedTemplate.id ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2"></div>
-                  Duplicating...
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4 mr-2" />
-                  Duplicate
-                </>
-              )}
-            </Button>
-            {!selectedTemplate.is_default && (
-              <Button variant="destructive" onClick={() => handleDelete(selectedTemplate.id)}>
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete
-              </Button>
-            )}
           </div>
         </div>
 
@@ -1033,68 +881,6 @@ export default function NotificationTemplatesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Template</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this template? This action cannot be undone and will permanently remove the template and all its history.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={confirmDelete}>
-              Delete Template
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Duplicate Confirmation Dialog */}
-      <Dialog open={showDuplicateDialog} onOpenChange={setShowDuplicateDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Duplicate Template</DialogTitle>
-            <DialogDescription>
-              {templateToDuplicate && (
-                <>
-                  Are you sure you want to duplicate the template <strong>"{templateToDuplicate.name}"</strong>?
-                  <br /><br />
-                  This will create a new template with the name <strong>"{templateToDuplicate.name} (Copy)"</strong> and set it to draft status.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button 
-              variant="outline" 
-              onClick={() => {
-                setShowDuplicateDialog(false)
-                setDuplicatingTemplateId(null)
-              }}
-              disabled={duplicateLoading}
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={confirmDuplicate}
-              disabled={duplicateLoading}
-            >
-              {duplicateLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                  Duplicating...
-                </>
-              ) : (
-                'Duplicate Template'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </AdminLayout>
   )
 }
@@ -1110,7 +896,7 @@ function CreateTemplateForm({ onSuccess, onCancel }: { onSuccess: () => void, on
     subject: '',
     htmlBody: '',
     textBody: '',
-    status: 'draft' as 'active' | 'inactive' | 'draft' | 'archived',
+    status: 'active' as 'active' | 'inactive',
     is_default: false
   })
   const [loading, setLoading] = useState(false)

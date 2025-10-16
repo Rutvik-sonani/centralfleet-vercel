@@ -1168,6 +1168,4 @@ enum TemplateCategory {
 enum TemplateStatus {
   active
   inactive
-  draft
-  archived
 }

@@ -260,16 +260,12 @@ async function getTemplateStats() {
       totalTemplates,
       activeTemplates,
       inactiveTemplates,
-      draftTemplates,
-      archivedTemplates,
       categoryStats,
       recentTemplates
     ] = await Promise.all([
       prisma.notification_templates.count(),
       prisma.notification_templates.count({ where: { status: 'active' } }),
       prisma.notification_templates.count({ where: { status: 'inactive' } }),
-      prisma.notification_templates.count({ where: { status: 'draft' } }),
-      prisma.notification_templates.count({ where: { status: 'archived' } }),
       prisma.notification_templates.groupBy({
         by: ['category'],
         _count: {
@@ -294,8 +290,6 @@ async function getTemplateStats() {
       total_templates: totalTemplates,
       active_templates: activeTemplates,
       inactive_templates: inactiveTemplates,
-      draft_templates: draftTemplates,
-      archived_templates: archivedTemplates,
       category_stats: categoryStats,
       recent_templates: recentTemplates
     }
@@ -305,8 +299,6 @@ async function getTemplateStats() {
       total_templates: 0,
       active_templates: 0,
       inactive_templates: 0,
-      draft_templates: 0,
-      archived_templates: 0,
       category_stats: [],
       recent_templates: []
     }
