@@ -36,7 +36,8 @@ import {
   Edit,
   Trash2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Table
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -242,6 +243,20 @@ function AdminOrdersContent() {
   const [advancedFiltersKey, setAdvancedFiltersKey] = useState(0)
   const [organizationName, setOrganizationName] = useState<string>("")
   const [isLoadingOrganizationName, setIsLoadingOrganizationName] = useState(false)
+  const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  
+  // Column visibility state
+  const [visibleColumns, setVisibleColumns] = useState({
+    orderDetails: true,
+    customer: true,
+    vehicle: true,
+    route: true,
+    carrier: true,
+    revenue: true,
+    margin: true,
+    status: true,
+    actions: true
+  })
 
   // Load organization name when organization_id is present
   const loadOrganizationName = async (orgId: string) => {
@@ -555,6 +570,62 @@ function AdminOrdersContent() {
     setSelectedOrders(selectedOrders.length === filteredOrders.length ? [] : filteredOrders.map((o) => o.id))
   }
 
+  // Column customization handlers
+  const toggleColumnVisibility = (columnKey: string) => {
+    // Ensure at least one column remains visible (excluding Actions column)
+    const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+    if (currentVisibleCount <= 1 && visibleColumns[columnKey as keyof typeof visibleColumns] && columnKey !== 'actions') {
+      return // Don't allow hiding the last visible column (excluding Actions)
+    }
+    
+    // Allow Actions column to be toggled freely
+    if (columnKey === 'actions') {
+      setVisibleColumns(prev => ({
+        ...prev,
+        [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+      }))
+      return
+    }
+    
+    setVisibleColumns(prev => ({
+      ...prev,
+      [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+    }))
+  }
+
+  const toggleAllColumns = () => {
+    const currentVisibleCount = Object.values(visibleColumns).filter(Boolean).length
+    const allVisible = currentVisibleCount === Object.keys(visibleColumns).length
+    
+    if (allVisible) {
+      // If all are visible, hide all except Order Details column
+      setVisibleColumns({
+        orderDetails: true, // Keep Order Details selected by default
+        customer: false,
+        vehicle: false,
+        route: false,
+        carrier: false,
+        revenue: false,
+        margin: false,
+        status: false,
+        actions: false // Also uncheck Actions column
+      })
+    } else {
+      // If not all are visible, show all
+      setVisibleColumns({
+        orderDetails: true,
+        customer: true,
+        vehicle: true,
+        route: true,
+        carrier: true,
+        revenue: true,
+        margin: true,
+        status: true,
+        actions: true
+      })
+    }
+  }
+
   useEffect(() => {
     if (statusParam) {
       setStatusFilter(statusParam)
@@ -844,6 +915,91 @@ function AdminOrdersContent() {
             <CardTitle className="flex items-center justify-between">
               <span>Orders ({totalOrders})</span>
               <div className="flex items-center gap-2">
+                {/* Customize Table Button - only show in table view */}
+                {viewMode === "table" && (
+                  <div className="relative">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setShowColumnCustomizer(true)}
+                      className="flex items-center gap-2"
+                    >
+                      <Table className="h-4 w-4" />
+                      Customize Table
+                    </Button>
+                    
+                    {/* Column Customizer Dropdown */}
+                    {showColumnCustomizer && (
+                      <div 
+                        className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl w-64 border border-gray-200 z-50"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="p-4">
+                          {/* Header */}
+                          <div className="text-center mb-4">
+                            <h3 className="text-base font-semibold text-gray-900">Customize table</h3>
+                          </div>
+                          
+                          {/* Column List */}
+                          <div className="space-y-3 mb-4">
+                            {[
+                              { key: 'orderDetails', label: 'Order Details' },
+                              { key: 'customer', label: 'Customer' },
+                              { key: 'vehicle', label: 'Vehicle' },
+                              { key: 'route', label: 'Route' },
+                              { key: 'carrier', label: 'Carrier' },
+                              { key: 'revenue', label: 'Revenue' },
+                              { key: 'margin', label: 'Margin' },
+                              { key: 'status', label: 'Status' },
+                              { key: 'actions', label: 'Actions' }
+                            ].map((column) => {
+                              const isVisible = visibleColumns[column.key as keyof typeof visibleColumns]
+                              const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+                              const canToggle = column.key === 'actions' || (currentVisibleCount > 1 || !isVisible)
+                              
+                              return (
+                                <div key={column.key} className="flex items-center space-x-3">
+                                  <button
+                                    onClick={() => canToggle && toggleColumnVisibility(column.key)}
+                                    disabled={!canToggle}
+                                    className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                                      isVisible 
+                                        ? 'bg-blue-600 border-blue-600' 
+                                        : 'border-gray-300 hover:border-gray-400'
+                                    } ${!canToggle ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                  >
+                                    {isVisible && (
+                                      <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                      </svg>
+                                    )}
+                                  </button>
+                                  <span className="text-sm text-gray-900 flex-1">
+                                    {column.label}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                          
+                          {/* Footer */}
+                          <div className="flex justify-end pt-2 border-t border-gray-100">
+                            <button
+                              onClick={toggleAllColumns}
+                              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                            >
+                              {Object.values(visibleColumns).filter(Boolean).length === Object.keys(visibleColumns).length 
+                                ? 'Unselect All' 
+                                : 'Select All'
+                              }
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
                 {/* View Toggle */}
                 <div className="flex items-center border border-gray-300 rounded-md">
                   <Button
@@ -899,33 +1055,51 @@ function AdminOrdersContent() {
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Order Details
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Customer
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Vehicle
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Route
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Carrier
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Revenue
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Margin
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="relative py-3 px-6">
-                        <span className="sr-only">Actions</span>
-                      </th>
+                      {visibleColumns.orderDetails && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Order Details
+                        </th>
+                      )}
+                      {visibleColumns.customer && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Customer
+                        </th>
+                      )}
+                      {visibleColumns.vehicle && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Vehicle
+                        </th>
+                      )}
+                      {visibleColumns.route && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Route
+                        </th>
+                      )}
+                      {visibleColumns.carrier && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Carrier
+                        </th>
+                      )}
+                      {visibleColumns.revenue && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Revenue
+                        </th>
+                      )}
+                      {visibleColumns.margin && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Margin
+                        </th>
+                      )}
+                      {visibleColumns.status && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Status
+                        </th>
+                      )}
+                      {visibleColumns.actions && (
+                        <th className="relative py-3 px-6">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
 
@@ -947,167 +1121,185 @@ function AdminOrdersContent() {
                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                           </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              <div className="space-y-0.5">
-                                <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]">
-                                  {order.order_id}
-                                </p>
-                                <div className="flex items-center text-xs text-gray-400 leading-tight">
-                                  <Calendar className="h-3 w-3 mr-1" />
-                                  {formatDate(order.created_at) || "N/A"}
-                                </div>
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              <div className="space-y-0.5">
-                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[150px]">
-                                  {order.customer?.first_name} {order.customer?.last_name}
-                                </p>
-                                <p className="text-xs text-gray-500 leading-tight truncate max-w-[150px]">
-                                  {order.customer?.company}
-                                </p>
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              <div className="space-y-0.5">
-                                {(() => {
-                                  const vehicle = getOrderVehicle(order)
-                                  return vehicle ? (
-                                    <>
-                                      <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
-                                        {vehicle.year} {vehicle.make} {vehicle.model}
-                                      </p>
-                                      {vehicle.vin && (
-                                        <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
-                                          VIN: {vehicle.vin}
-                                        </p>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <p className="text-sm text-gray-500">No vehicle data</p>
-                                  )
-                                })()}
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              <div className="space-y-0.5">
-                                <div className="flex items-center text-sm text-gray-600 leading-tight">
-                                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                  <span 
-                                    className="truncate max-w-[160px] cursor-help" 
-                                    title={`${order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''}`
-                                    ) : `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'}`} → ${
-                                      order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                        `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
-                                      ) : `${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
-                                    }`}
-                                  >
-                                    {order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''} → ${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
-                                    ) : (
-                                      `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'} → ${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
-                                    )}
-                                  </span>
-                                </div>
-                                {order.estimated_pickup_date && (
-                                  <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
-                                    Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}
+                          {visibleColumns.orderDetails && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                <div className="space-y-0.5">
+                                  <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]">
+                                    {order.order_id}
                                   </p>
-                                )}
-                              </div>
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              {order.carrier_name ? (
-                                <div className="flex items-center space-x-2">
-                                  <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                                    <Truck className="h-3 w-3 text-green-600" />
+                                  <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                    <Calendar className="h-3 w-3 mr-1" />
+                                    {formatDate(order.created_at) || "N/A"}
                                   </div>
-                                  <span className="text-sm text-gray-900 truncate max-w-[120px]">{order.carrier_name}</span>
                                 </div>
-                              ) : (
-                                <span className="text-sm text-gray-400 italic">Unassigned</span>
-                              )}
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              <p className="text-sm font-medium text-gray-900 leading-tight">
-                                {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}
-                              </p>
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              {(() => {
-                                if (!isOrderDispatched(order)) {
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.customer && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                <div className="space-y-0.5">
+                                  <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[150px]">
+                                    {order.customer?.first_name} {order.customer?.last_name}
+                                  </p>
+                                  <p className="text-xs text-gray-500 leading-tight truncate max-w-[150px]">
+                                    {order.customer?.company}
+                                  </p>
+                                </div>
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.vehicle && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                <div className="space-y-0.5">
+                                  {(() => {
+                                    const vehicle = getOrderVehicle(order)
+                                    return vehicle ? (
+                                      <>
+                                        <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
+                                          {vehicle.year} {vehicle.make} {vehicle.model}
+                                        </p>
+                                        {vehicle.vin && (
+                                          <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
+                                            VIN: {vehicle.vin}
+                                          </p>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <p className="text-sm text-gray-500">No vehicle data</p>
+                                    )
+                                  })()}
+                                </div>
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.route && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center text-sm text-gray-600 leading-tight">
+                                    <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                    <span 
+                                      className="truncate max-w-[160px] cursor-help" 
+                                      title={`${order.quote?.pickupAddress && order.quote?.pickupCity ? (
+                                        `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''}`
+                                      ) : `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'}`} → ${
+                                        order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
+                                          `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
+                                        ) : `${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
+                                      }`}
+                                    >
+                                      {order.quote?.pickupAddress && order.quote?.pickupCity ? (
+                                        `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''} → ${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
+                                      ) : (
+                                        `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'} → ${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
+                                      )}
+                                    </span>
+                                  </div>
+                                  {order.estimated_pickup_date && (
+                                    <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
+                                      Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}
+                                    </p>
+                                  )}
+                                </div>
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.carrier && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                {order.carrier_name ? (
+                                  <div className="flex items-center space-x-2">
+                                    <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
+                                      <Truck className="h-3 w-3 text-green-600" />
+                                    </div>
+                                    <span className="text-sm text-gray-900 truncate max-w-[120px]">{order.carrier_name}</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-sm text-gray-400 italic">Unassigned</span>
+                                )}
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.revenue && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                <p className="text-sm font-medium text-gray-900 leading-tight">
+                                  {formatCurrency(order.customerPrice || order.quote?.totalPrice) || "N/A"}
+                                </p>
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.margin && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
+                              >
+                                {(() => {
+                                  if (!isOrderDispatched(order)) {
+                                    return (
+                                      <span className="text-sm font-medium text-gray-500">
+                                        —
+                                      </span>
+                                    )
+                                  }
+                                  // const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
                                   return (
-                                    <span className="text-sm font-medium text-gray-500">
-                                      —
+                                    <span className={`text-sm font-medium ${getMarginColor((order as any).marginPercentage || 0)}`}>
+                                      {(order as any).marginPercentage}%
                                     </span>
                                   )
-                                }
-                                // const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
-                                return (
-                                  <span className={`text-sm font-medium ${getMarginColor((order as any).marginPercentage || 0)}`}>
-                                    {(order as any).marginPercentage}%
-                                  </span>
-                                )
-                              })()}
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="block"
-                            >
-                              <Badge
-                                className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                                })()}
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.status && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="block"
                               >
-                                {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace(/_/g, ' ')}
-                              </Badge>
-                            </Link>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/orders/${order.id}`}
-                              className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
-                              title="View Details"
-                            >
-                              <Eye className="h-3 w-3 mr-1" />
-                              View
-                            </Link>
-                          </td>
+                                <Badge
+                                  className={`status-badge ${getStatusColor(order.status)} text-xs px-2 py-1 whitespace-nowrap`}
+                                >
+                                  {order.status.charAt(0).toUpperCase() + order.status.slice(1).replace(/_/g, ' ')}
+                                </Badge>
+                              </Link>
+                            </td>
+                          )}
+                          {visibleColumns.actions && (
+                            <td className="py-3 px-6">
+                              <Link
+                                href={`/admin/orders/${order.id}`}
+                                className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                                title="View Details"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Link>
+                            </td>
+                          )}
                         </tr>
                       )
                     })}
@@ -1414,6 +1606,14 @@ function AdminOrdersContent() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Backdrop for Column Customizer */}
+        {showColumnCustomizer && (
+          <div 
+            className="fixed inset-0 z-40"
+            onClick={() => setShowColumnCustomizer(false)}
+          />
         )}
 
         {/* Advanced Filters Modal */}

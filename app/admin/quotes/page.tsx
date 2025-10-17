@@ -41,6 +41,7 @@ import {
   ChevronRight,
   Loader2,
   AlertTriangle,
+  Table
 } from "lucide-react"
 
 // Margin calculation functions (similar to orders page)
@@ -120,11 +121,11 @@ function AdminQuotesContent() {
   
   // Initialize state from URL parameters
   const [currentPage, setCurrentPage] = useState(() => {
-    const page = searchParams.get('page')
+    const page = searchParams?.get('page')
     return page ? parseInt(page, 10) : 1
   })
   const [pageSize, setPageSize] = useState(() => {
-    const limit = searchParams.get('limit')
+    const limit = searchParams?.get('limit')
     return limit ? parseInt(limit, 10) : 10
   })
   
@@ -151,12 +152,26 @@ function AdminQuotesContent() {
   // Local state for UI
   const [selectedQuotes, setSelectedQuotes] = useState<string[]>([])
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
-  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || "")
-  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || "all")
-  const [vaFilter, setVaFilter] = useState(() => searchParams.get('assigned_va') || "all")
+  const [searchTerm, setSearchTerm] = useState(() => searchParams?.get('search') || "")
+  const [statusFilter, setStatusFilter] = useState(() => searchParams?.get('status') || "all")
+  const [vaFilter, setVaFilter] = useState(() => searchParams?.get('assigned_va') || "all")
   const [carrierFilter, setCarrierFilter] = useState(() => {
     const carrier = searchParams?.get('carrier') || ""
     return decodeURIComponent(carrier)
+  })
+  const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  
+  // Column visibility state
+  const [visibleColumns, setVisibleColumns] = useState({
+    quoteDetails: true,
+    customer: true,
+    vehicle: true,
+    route: true,
+    amount: true,
+    margin: true,
+    daysActive: true,
+    status: true,
+    actions: true
   })
 
   
@@ -285,6 +300,62 @@ function AdminQuotesContent() {
     setSelectedQuotes(selectedQuotes.length === filteredQuotes.length ? [] : filteredQuotes.map((q) => q.id))
   }
 
+  // Column customization handlers
+  const toggleColumnVisibility = (columnKey: string) => {
+    // Ensure at least one column remains visible (excluding Actions column)
+    const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+    if (currentVisibleCount <= 1 && visibleColumns[columnKey as keyof typeof visibleColumns] && columnKey !== 'actions') {
+      return // Don't allow hiding the last visible column (excluding Actions)
+    }
+    
+    // Allow Actions column to be toggled freely
+    if (columnKey === 'actions') {
+      setVisibleColumns(prev => ({
+        ...prev,
+        [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+      }))
+      return
+    }
+    
+    setVisibleColumns(prev => ({
+      ...prev,
+      [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+    }))
+  }
+
+  const toggleAllColumns = () => {
+    const currentVisibleCount = Object.values(visibleColumns).filter(Boolean).length
+    const allVisible = currentVisibleCount === Object.keys(visibleColumns).length
+    
+    if (allVisible) {
+      // If all are visible, hide all except Quote Details column
+      setVisibleColumns({
+        quoteDetails: true, // Keep Quote Details selected by default
+        customer: false,
+        vehicle: false,
+        route: false,
+        amount: false,
+        margin: false,
+        daysActive: false,
+        status: false,
+        actions: false // Also uncheck Actions column
+      })
+    } else {
+      // If not all are visible, show all
+      setVisibleColumns({
+        quoteDetails: true,
+        customer: true,
+        vehicle: true,
+        route: true,
+        amount: true,
+        margin: true,
+        daysActive: true,
+        status: true,
+        actions: true
+      })
+    }
+  }
+
   const handleBulkAction = async (action: string) => {
     if (selectedQuotes.length === 0) {
       alert("Please select quotes first")
@@ -321,7 +392,7 @@ function AdminQuotesContent() {
 
   // Update URL parameters while maintaining state
   const updateUrlParams = (updates: Record<string, string | number | null>) => {
-    const params = new URLSearchParams(searchParams.toString())
+    const params = new URLSearchParams(searchParams?.toString() || '')
     
     Object.entries(updates).forEach(([key, value]) => {
       if (value === null || value === '' || value === 'all') {
@@ -631,6 +702,91 @@ function AdminQuotesContent() {
             <CardTitle className="flex items-center justify-between">
               <span>Quotes{!loading && ` (${pagination?.total_all_items || pagination?.total_items || filteredQuotes.length})`}</span>
               <div className="flex items-center gap-2">
+                {/* Customize Table Button - only show in table view */}
+                {viewMode === "table" && (
+                  <div className="relative">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => setShowColumnCustomizer(true)}
+                      className="flex items-center gap-2"
+                    >
+                      <Table className="h-4 w-4" />
+                      Customize Table
+                    </Button>
+                    
+                    {/* Column Customizer Dropdown */}
+                    {showColumnCustomizer && (
+                      <div 
+                        className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl w-64 border border-gray-200 z-50"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="p-4">
+                          {/* Header */}
+                          <div className="text-center mb-4">
+                            <h3 className="text-base font-semibold text-gray-900">Customize table</h3>
+                          </div>
+                          
+                          {/* Column List */}
+                          <div className="space-y-3 mb-4">
+                            {[
+                              { key: 'quoteDetails', label: 'Quote Details' },
+                              { key: 'customer', label: 'Customer' },
+                              { key: 'vehicle', label: 'Vehicle' },
+                              { key: 'route', label: 'Route' },
+                              { key: 'amount', label: 'Amount' },
+                              { key: 'margin', label: 'Margin' },
+                              { key: 'daysActive', label: 'Days Active' },
+                              { key: 'status', label: 'Status' },
+                              { key: 'actions', label: 'Actions' }
+                            ].map((column) => {
+                              const isVisible = visibleColumns[column.key as keyof typeof visibleColumns]
+                              const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+                              const canToggle = column.key === 'actions' || (currentVisibleCount > 1 || !isVisible)
+                              
+                              return (
+                                <div key={column.key} className="flex items-center space-x-3">
+                                  <button
+                                    onClick={() => canToggle && toggleColumnVisibility(column.key)}
+                                    disabled={!canToggle}
+                                    className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                                      isVisible 
+                                        ? 'bg-blue-600 border-blue-600' 
+                                        : 'border-gray-300 hover:border-gray-400'
+                                    } ${!canToggle ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                  >
+                                    {isVisible && (
+                                      <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                      </svg>
+                                    )}
+                                  </button>
+                                  <span className="text-sm text-gray-900 flex-1">
+                                    {column.label}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                          
+                          {/* Footer */}
+                          <div className="flex justify-end pt-2 border-t border-gray-100">
+                            <button
+                              onClick={toggleAllColumns}
+                              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                            >
+                              {Object.values(visibleColumns).filter(Boolean).length === Object.keys(visibleColumns).length 
+                                ? 'Unselect All' 
+                                : 'Select All'
+                              }
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
                 {/* View Toggle */}
                 <div className="flex items-center border border-gray-300 rounded-md">
                   <Button
@@ -718,33 +874,51 @@ function AdminQuotesContent() {
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </th> */}
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Quote Details
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Customer
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Vehicle
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Route
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Amount
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Margin
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Days Active
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="relative py-3 px-6">
-                        <span className="sr-only">Actions</span>
-                      </th>
+                      {visibleColumns.quoteDetails && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Quote Details
+                        </th>
+                      )}
+                      {visibleColumns.customer && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Customer
+                        </th>
+                      )}
+                      {visibleColumns.vehicle && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Vehicle
+                        </th>
+                      )}
+                      {visibleColumns.route && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Route
+                        </th>
+                      )}
+                      {visibleColumns.amount && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Amount
+                        </th>
+                      )}
+                      {visibleColumns.margin && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Margin
+                        </th>
+                      )}
+                      {visibleColumns.daysActive && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Days Active
+                        </th>
+                      )}
+                      {visibleColumns.status && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Status
+                        </th>
+                      )}
+                      {visibleColumns.actions && (
+                        <th className="relative py-3 px-6">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -761,217 +935,235 @@ function AdminQuotesContent() {
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
                         </td> */}
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="space-y-0.5">
-                              <div className="flex items-center space-x-2">
-                                <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]">
-                                  {quote.quote_id || quote.id}
-                                </p>
-                              </div>
-                              <div className="flex items-center text-xs text-gray-400 leading-tight">
-                                <Calendar className="h-3 w-3 mr-1" />
-                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
-                              </div>
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="space-y-0.5">
-                              <Link
-                                href={`/admin/customers/${quote.customer?.id}`}
-                                className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
-                              >
-                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                  {quote.customer?.name || 'Unknown Customer'}
-                                </p>
-                              </Link>
-                              {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
-                                <div className="flex items-center space-x-2 text-xs text-gray-500">
-                                  <Phone className="h-3 w-3" />
-                                  <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone}</span>
-                                </div>
-                              )}
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="space-y-0.5">
-                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
-                                {quote.vehicles && quote.vehicles.length > 0 ? (
-                                  quote.vehicles.length === 1
-                                    ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
-                                    : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`
-                                ) : 'No vehicles'}
-                              </p>
-                              <div className="flex items-center text-xs text-gray-500 leading-tight">
-                                <Car className="h-3 w-3 mr-1" />
-                                <span>
-                                  {quote.vehicles?.length || 0} vehicle{(quote.vehicles?.length || 0) !== 1 ? "s" : ""}
-                                </span>
-                              </div>
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="space-y-0.5">
-                              <div className="flex items-center text-sm text-gray-600 leading-tight">
-                                <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                <span 
-                                  className="truncate max-w-[140px] cursor-help" 
-                                  title={`${quote.pickup_address && quote.pickup_city ? (
-                                    `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''}`
-                                  ) : quote.route?.pickup?.address || quote.pickup_city || 'N/A'} → ${
-                                    quote.delivery_address && quote.delivery_city ? (
-                                      `${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
-                                    ) : quote.route?.delivery?.address || quote.delivery_city || 'N/A'
-                                  }`}
-                                >
-                                  {quote.pickup_address && quote.pickup_city ? (
-                                    `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''} → ${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
-                                  ) : quote.route ? 
-                                    `${quote.route.from} → ${quote.route.to}` : 
-                                    `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
-                                  }
-                                </span>
-                              </div>
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="text-sm text-gray-900 leading-tight">
-                              {quote.pricing ? (
-                                <p className="text-sm font-medium text-gray-900 leading-tight">
-                                  ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString()}
-                                </p>
-                              ) : (
-                                <span className="text-gray-400 italic">Pending</span>
-                              )}
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="text-sm text-gray-900 leading-tight">
-                              {(() => {
-                                // First check if marginPercentage is directly available
-                                const marginPercentage = quote.marginPercentage || quote.margin_percentage
-                                if (marginPercentage && marginPercentage > 0) {
-                                  const margin = Number(marginPercentage)
-                                  return (
-                                    <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
-                                      {margin.toFixed(2)}%
-                                    </span>
-                                  )
-                                }
-                                
-                                // Fallback to calculating from customer price and carrier cost
-                                const customerPrice = quote.pricing?.total_price || quote.total_price || 0
-                                const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
-                                
-                                if (customerPrice > 0 && carrierCost > 0) {
-                                  const margin = calculateMarginPercentage(customerPrice, carrierCost)
-                                  return (
-                                    <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
-                                      {margin.toFixed(2)}%
-                                    </span>
-                                  )
-                                } else {
-                                  return (
-                                    <span className="text-gray-400 italic">—</span>
-                                  )
-                                }
-                              })()}
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            <div className="text-sm text-gray-900 leading-tight">
-                              {(() => {
-                                const durationInfo = getQuoteDurationInfo(
-                                  quote.created_at,
-                                  quote.updated_at,
-                                  quote.status
-                                )
-                                
-                                if (durationInfo.isActive) {
-                                  // Quote is still active - show duration in blue
-                                  return (
-                                    <span className="text-sm font-medium text-blue-600">
-                                      {durationInfo.duration}
-                                    </span>
-                                  )
-                                } else {
-                                  // Quote is completed (accepted/rejected) - show final duration in gray
-                                  return (
-                                    <span className="text-sm font-medium text-gray-700">
-                                      {durationInfo.duration}
-                                    </span>
-                                  )
-                                }
-                              })()}
-                            </div>
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <Link
-                            href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                            className="block"
-                          >
-                            {(() => {
-                              const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
-                              const statusLabel = expirationStatus.isExpired ? 'EXPIRED' : (quote.status_label || quote.status)
-                              return (
-                                <Badge
-                                  className={`status-badge ${getStatusColor(quote.status, expirationStatus)} text-xs px-2 py-1 whitespace-nowrap`}
-                                >
-                                  {statusLabel}
-                                </Badge>
-                              )
-                            })()}
-                          </Link>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="flex items-center space-x-1">
+                        {visibleColumns.quoteDetails && (
+                          <td className="py-3 px-6">
                             <Link
                               href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                              className="inline-flex items-center h-8 px-3 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
-                              title="View Details"
+                              className="block"
                             >
-                              <Eye className="h-3 w-3 mr-1" />
-                              View
+                              <div className="space-y-0.5">
+                                <div className="flex items-center space-x-2">
+                                  <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]">
+                                    {quote.quote_id || quote.id}
+                                  </p>
+                                </div>
+                                <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                  <Calendar className="h-3 w-3 mr-1" />
+                                  {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
+                                </div>
+                              </div>
                             </Link>
-                            {/* <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button> */}
-                          </div>
-                        </td>
+                          </td>
+                        )}
+                        {visibleColumns.customer && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              <div className="space-y-0.5">
+                                <Link
+                                  href={`/admin/customers/${quote.customer?.id}`}
+                                  className="font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                                >
+                                  <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                    {quote.customer?.name || 'Unknown Customer'}
+                                  </p>
+                                </Link>
+                                {typeof quote.customer?.contact?.phone === "string" && quote.customer?.contact?.phone.trim().toUpperCase() !== "N/A" && (
+                                  <div className="flex items-center space-x-2 text-xs text-gray-500">
+                                    <Phone className="h-3 w-3" />
+                                    <span className="truncate max-w-[100px]">{quote.customer?.contact?.phone}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.vehicle && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
+                                  {quote.vehicles && quote.vehicles.length > 0 ? (
+                                    quote.vehicles.length === 1
+                                      ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
+                                      : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`
+                                  ) : 'No vehicles'}
+                                </p>
+                                <div className="flex items-center text-xs text-gray-500 leading-tight">
+                                  <Car className="h-3 w-3 mr-1" />
+                                  <span>
+                                    {quote.vehicles?.length || 0} vehicle{(quote.vehicles?.length || 0) !== 1 ? "s" : ""}
+                                  </span>
+                                </div>
+                              </div>
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.route && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              <div className="space-y-0.5">
+                                <div className="flex items-center text-sm text-gray-600 leading-tight">
+                                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                  <span 
+                                    className="truncate max-w-[140px] cursor-help" 
+                                    title={`${quote.pickup_address && quote.pickup_city ? (
+                                      `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''}`
+                                    ) : quote.route?.pickup?.address || quote.pickup_city || 'N/A'} → ${
+                                      quote.delivery_address && quote.delivery_city ? (
+                                        `${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
+                                      ) : quote.route?.delivery?.address || quote.delivery_city || 'N/A'
+                                    }`}
+                                  >
+                                    {quote.pickup_address && quote.pickup_city ? (
+                                      `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''} → ${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
+                                    ) : quote.route ? 
+                                      `${quote.route.from} → ${quote.route.to}` : 
+                                      `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
+                                    }
+                                  </span>
+                                </div>
+                              </div>
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.amount && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              <div className="text-sm text-gray-900 leading-tight">
+                                {quote.pricing ? (
+                                  <p className="text-sm font-medium text-gray-900 leading-tight">
+                                    ${(quote.pricing?.total_price || quote.total_price || 0).toLocaleString()}
+                                  </p>
+                                ) : (
+                                  <span className="text-gray-400 italic">Pending</span>
+                                )}
+                              </div>
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.margin && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              <div className="text-sm text-gray-900 leading-tight">
+                                {(() => {
+                                  // First check if marginPercentage is directly available
+                                  const marginPercentage = quote.marginPercentage || quote.margin_percentage
+                                  if (marginPercentage && marginPercentage > 0) {
+                                    const margin = Number(marginPercentage)
+                                    return (
+                                      <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
+                                        {margin.toFixed(2)}%
+                                      </span>
+                                    )
+                                  }
+                                  
+                                  // Fallback to calculating from customer price and carrier cost
+                                  const customerPrice = quote.pricing?.total_price || quote.total_price || 0
+                                  const carrierCost = quote.pricing?.carrier_cost || quote.carrier_cost || quote.carrierCost || 0
+                                  
+                                  if (customerPrice > 0 && carrierCost > 0) {
+                                    const margin = calculateMarginPercentage(customerPrice, carrierCost)
+                                    return (
+                                      <span className={`text-sm font-medium ${getMarginColor(margin)}`}>
+                                        {margin.toFixed(2)}%
+                                      </span>
+                                    )
+                                  } else {
+                                    return (
+                                      <span className="text-gray-400 italic">—</span>
+                                    )
+                                  }
+                                })()}
+                              </div>
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.daysActive && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              <div className="text-sm text-gray-900 leading-tight">
+                                {(() => {
+                                  const durationInfo = getQuoteDurationInfo(
+                                    quote.created_at,
+                                    quote.updated_at,
+                                    quote.status
+                                  )
+                                
+                                  if (durationInfo.isActive) {
+                                    // Quote is still active - show duration in blue
+                                    return (
+                                      <span className="text-sm font-medium text-blue-600">
+                                        {durationInfo.duration}
+                                      </span>
+                                    )
+                                  } else {
+                                    // Quote is completed (accepted/rejected) - show final duration in gray
+                                    return (
+                                      <span className="text-sm font-medium text-gray-700">
+                                        {durationInfo.duration}
+                                      </span>
+                                    )
+                                  }
+                                })()}
+                              </div>
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.status && (
+                          <td className="py-3 px-6">
+                            <Link
+                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                              className="block"
+                            >
+                              {(() => {
+                                const expirationStatus = getQuoteExpirationStatus(quote.valid_until || quote.validUntil, quote.status)
+                                const statusLabel = expirationStatus.isExpired ? 'EXPIRED' : (quote.status_label || quote.status)
+                                return (
+                                  <Badge
+                                    className={`status-badge ${getStatusColor(quote.status, expirationStatus)} text-xs px-2 py-1 whitespace-nowrap`}
+                                  >
+                                    {statusLabel}
+                                  </Badge>
+                                )
+                              })()}
+                            </Link>
+                          </td>
+                        )}
+                        {visibleColumns.actions && (
+                          <td className="py-3 px-6">
+                            <div className="flex items-center space-x-1">
+                              <Link
+                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                className="inline-flex items-center h-8 px-3 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                                title="View Details"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Link>
+                              {/* <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button> */}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -1027,10 +1219,10 @@ function AdminQuotesContent() {
                                 {quote.customer?.name || 'Unknown Customer'}
                               </p>
                             </Link>
-                             {(quote.customer?.phone || quote.customer?.contact?.phone) && (
+                             {quote.customer?.contact?.phone && (
                                <div className="flex items-center space-x-1 text-xs text-gray-500 mt-1">
                                  <Phone className="h-3 w-3" />
-                                 <span className="truncate">{quote.customer?.phone || quote.customer?.contact?.phone}</span>
+                                 <span className="truncate">{quote.customer?.contact?.phone}</span>
                                </div>
                              )}
                            </div>
@@ -1264,6 +1456,13 @@ function AdminQuotesContent() {
           </Card>
         )}
 
+        {/* Backdrop for Column Customizer */}
+        {showColumnCustomizer && (
+          <div 
+            className="fixed inset-0 z-40"
+            onClick={() => setShowColumnCustomizer(false)}
+          />
+        )}
       </div>
     </DashboardLayout>
   )

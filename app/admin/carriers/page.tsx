@@ -44,6 +44,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
+  Table
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -72,7 +73,7 @@ interface Carrier {
     expiry: string
   }
   status: "active" | "inactive" | "pending" | "suspended"
-  last_load_date: string
+  last_load_date?: string
   total_loads: number
   on_time_rate: number
   damage_claim_rate: number
@@ -319,6 +320,20 @@ export default function CarriersPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(12)
   const [allCarriersForStats, setAllCarriersForStats] = useState<Carrier[]>([])
+  const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  
+  // Column visibility state
+  const [visibleColumns, setVisibleColumns] = useState({
+    carrierInfo: true,
+    contact: true,
+    rating: true,
+    performance: true,
+    activeLoads: true,
+    equipment: true,
+    coverage: true,
+    status: true,
+    actions: true
+  })
   const router = useRouter()
 
   // Function to calculate active loads for carriers based on dispatched and in-transit orders
@@ -526,7 +541,61 @@ export default function CarriersPage() {
     setSelectedCarriers(selectedCarriers.length === paginatedCarriers.length ? [] : paginatedCarriers.map((c) => c.id))
   }
 
+  // Column customization handlers
+  const toggleColumnVisibility = (columnKey: string) => {
+    // Ensure at least one column remains visible (excluding Actions column)
+    const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+    if (currentVisibleCount <= 1 && visibleColumns[columnKey as keyof typeof visibleColumns] && columnKey !== 'actions') {
+      return // Don't allow hiding the last visible column (excluding Actions)
+    }
+    
+    // Allow Actions column to be toggled freely
+    if (columnKey === 'actions') {
+      setVisibleColumns(prev => ({
+        ...prev,
+        [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+      }))
+      return
+    }
+    
+    setVisibleColumns(prev => ({
+      ...prev,
+      [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+    }))
+  }
 
+  const toggleAllColumns = () => {
+    const currentVisibleCount = Object.values(visibleColumns).filter(Boolean).length
+    const allVisible = currentVisibleCount === Object.keys(visibleColumns).length
+    
+    if (allVisible) {
+      // If all are visible, hide all except Carrier Info column
+      setVisibleColumns({
+        carrierInfo: true, // Keep Carrier Info selected by default
+        contact: false,
+        rating: false,
+        performance: false,
+        activeLoads: false,
+        equipment: false,
+        coverage: false,
+        status: false,
+        actions: false // Also uncheck Actions column
+      })
+    } else {
+      // If not all are visible, show all
+      setVisibleColumns({
+        carrierInfo: true,
+        contact: true,
+        rating: true,
+        performance: true,
+        activeLoads: true,
+        equipment: true,
+        coverage: true,
+        status: true,
+        actions: true
+      })
+    }
+  }
 
   const handleBulkAction = (action: string) => {
     if (selectedCarriers.length === 0) {
@@ -819,6 +888,92 @@ export default function CarriersPage() {
                 <SelectItem value="lastActive">Last Active</SelectItem>
               </SelectContent>
             </Select>
+            
+            {/* Customize Table Button - only show in list view */}
+            {viewMode === "list" && (
+              <div className="relative">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setShowColumnCustomizer(true)}
+                  className="flex items-center gap-2"
+                >
+                  <Table className="h-4 w-4" />
+                  Customize Table
+                </Button>
+                
+                {/* Column Customizer Dropdown */}
+                {showColumnCustomizer && (
+                  <div 
+                    className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl w-64 border border-gray-200 z-50"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="p-4">
+                      {/* Header */}
+                      <div className="text-center mb-4">
+                        <h3 className="text-base font-semibold text-gray-900">Customize table</h3>
+                      </div>
+                      
+                      {/* Column List */}
+                      <div className="space-y-3 mb-4">
+                        {[
+                          { key: 'carrierInfo', label: 'Carrier Details' },
+                          { key: 'contact', label: 'Contact' },
+                          { key: 'rating', label: 'Rating' },
+                          { key: 'performance', label: 'Performance' },
+                          { key: 'activeLoads', label: 'Active Loads' },
+                          { key: 'equipment', label: 'Equipment' },
+                          { key: 'coverage', label: 'Coverage' },
+                          { key: 'status', label: 'Status' },
+                          { key: 'actions', label: 'Actions' }
+                        ].map((column) => {
+                          const isVisible = visibleColumns[column.key as keyof typeof visibleColumns]
+                          const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+                          const canToggle = column.key === 'actions' || (currentVisibleCount > 1 || !isVisible)
+                          
+                          return (
+                            <div key={column.key} className="flex items-center space-x-3">
+                              <button
+                                onClick={() => canToggle && toggleColumnVisibility(column.key)}
+                                disabled={!canToggle}
+                                className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                                  isVisible 
+                                    ? 'bg-blue-600 border-blue-600' 
+                                    : 'border-gray-300 hover:border-gray-400'
+                                } ${!canToggle ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                              >
+                                {isVisible && (
+                                  <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                  </svg>
+                                )}
+                              </button>
+                              <span className="text-sm text-gray-900 flex-1">
+                                {column.label}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      
+                      {/* Footer */}
+                      <div className="flex justify-end pt-2 border-t border-gray-100">
+                        <button
+                          onClick={toggleAllColumns}
+                          className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                        >
+                          {Object.values(visibleColumns).filter(Boolean).length === Object.keys(visibleColumns).length 
+                            ? 'Unselect All' 
+                            : 'Select All'
+                          }
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            
                 <div className="flex items-center border border-gray-300 rounded-md">
                   <button 
                     onClick={() => setViewMode("list")}
@@ -975,16 +1130,32 @@ export default function CarriersPage() {
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Carrier Details</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Performance</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Equipment</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Coverage</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Active Loads</th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                      <th className="relative py-3 px-6">
-                        <span className="sr-only">Actions</span>
-                      </th>
+                      {visibleColumns.carrierInfo && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Carrier Details</th>
+                      )}
+                      {visibleColumns.contact && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                      )}
+                      {visibleColumns.performance && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Performance</th>
+                      )}
+                      {visibleColumns.equipment && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Equipment</th>
+                      )}
+                      {visibleColumns.coverage && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Coverage</th>
+                      )}
+                      {visibleColumns.activeLoads && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Active Loads</th>
+                      )}
+                      {visibleColumns.status && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                      )}
+                      {visibleColumns.actions && (
+                        <th className="relative py-3 px-6">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -998,98 +1169,114 @@ export default function CarriersPage() {
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
                         </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center space-x-2">
-                              <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[160px]" onClick={() => router.push(`/admin/carriers/${carrier.id}`)}>
-                                {carrier.name}
+                        {visibleColumns.carrierInfo && (
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center space-x-2">
+                                <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[160px]" onClick={() => router.push(`/admin/carriers/${carrier.id}`)}>
+                                  {carrier.name}
+                                </p>
+                              </div>
+                              <p className="text-xs text-gray-500 leading-tight">{carrier.dot_number}</p>
+                              <div className="flex items-center space-x-1">
+                                {Array.from({ length: 5 }, (_, i) => (
+                                  <Star 
+                                    key={i} 
+                                    className={`h-3 w-3 ${i < Math.floor(carrier.rating) ? "text-yellow-400 fill-current" : "text-gray-300"}`} 
+                                  />
+                                ))}
+                                <span className="text-xs text-gray-500 ml-1">{carrier.rating}</span>
+                              </div>
+                            </div>
+                          </td>
+                        )}
+                        {visibleColumns.contact && (
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[120px]">{carrier.contact_info.name}</p>
+                              <div className="flex items-center space-x-1 text-xs text-gray-500">
+                                <Phone className="h-3 w-3" />
+                                <span className="truncate max-w-[100px]">{carrier.contact_info.phone}</span>
+                              </div>
+                              <div className="flex items-center space-x-1 text-xs text-gray-500">
+                                <Mail className="h-3 w-3" />
+                                <span className="truncate max-w-[100px]">{carrier.contact_info.email}</span>
+                              </div>
+                            </div>
+                          </td>
+                        )}
+                        {visibleColumns.performance && (
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <p className={`text-sm font-medium ${getPerformanceColor(carrier.performance_score)}`}>
+                                {carrier.performance_score}%
                               </p>
+                              <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate}%</p>
+                              <p className="text-xs text-gray-500">Loads: {carrier.total_loads}</p>
                             </div>
-                            <p className="text-xs text-gray-500 leading-tight">{carrier.dot_number}</p>
-                            <div className="flex items-center space-x-1">
-                              {Array.from({ length: 5 }, (_, i) => (
-                                <Star 
-                                  key={i} 
-                                  className={`h-3 w-3 ${i < Math.floor(carrier.rating) ? "text-yellow-400 fill-current" : "text-gray-300"}`} 
-                                />
+                          </td>
+                        )}
+                        {visibleColumns.equipment && (
+                          <td className="py-3 px-6">
+                            <div className="space-y-1">
+                              {carrier.equipment_types.slice(0, 2).map((equipment, index) => (
+                                <div key={index} className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs mr-1">
+                                  {equipment}
+                                </div>
                               ))}
-                              <span className="text-xs text-gray-500 ml-1">{carrier.rating}</span>
+                              {carrier.equipment_types.length > 2 && (
+                                <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs">
+                                  +{carrier.equipment_types.length - 2}
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[120px]">{carrier.contact_info.name}</p>
-                            <div className="flex items-center space-x-1 text-xs text-gray-500">
-                              <Phone className="h-3 w-3" />
-                              <span className="truncate max-w-[100px]">{carrier.contact_info.phone}</span>
-                            </div>
-                            <div className="flex items-center space-x-1 text-xs text-gray-500">
-                              <Mail className="h-3 w-3" />
-                              <span className="truncate max-w-[100px]">{carrier.contact_info.email}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <p className={`text-sm font-medium ${getPerformanceColor(carrier.performance_score)}`}>
-                              {carrier.performance_score}%
-                            </p>
-                            <p className="text-xs text-gray-500">On-time: {carrier.on_time_rate}%</p>
-                            <p className="text-xs text-gray-500">Loads: {carrier.total_loads}</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-1">
-                            {carrier.equipment_types.slice(0, 2).map((equipment, index) => (
-                              <div key={index} className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs mr-1">
-                                {equipment}
+                          </td>
+                        )}
+                        {visibleColumns.coverage && (
+                          <td className="py-3 px-6">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center text-sm text-gray-600 leading-tight">
+                                <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                                <span className="truncate max-w-[120px]">
+                                  {carrier.coverage_areas.slice(0, 2).join(", ")}
+                                  {carrier.coverage_areas.length > 2 && ` +${carrier.coverage_areas.length - 2}`}
+                                </span>
                               </div>
-                            ))}
-                            {carrier.equipment_types.length > 2 && (
-                              <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 text-xs">
-                                +{carrier.equipment_types.length - 2}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center text-sm text-gray-600 leading-tight">
-                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span className="truncate max-w-[120px]">
-                                {carrier.coverage_areas.slice(0, 2).join(", ")}
-                                {carrier.coverage_areas.length > 2 && ` +${carrier.coverage_areas.length - 2}`}
-                              </span>
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="text-center">
-                            <p className="text-sm font-medium text-gray-900">{carrier.active_loads}</p>
-                            <p className="text-xs text-gray-500">active</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 status-badge ${getStatusColor(carrier.status)} text-xs px-2 py-1 whitespace-nowrap`}>
-                            {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
-                          </div>
-                        </td>
-                        <td className="py-3 px-6">
-                          <div className="flex items-center space-x-1">
-                            <button
-                              onClick={() => router.push(`/admin/carriers/${carrier.id}`)}
-                              className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-8 px-3 text-xs"
-                              title="View Details"
-                            >
-                              <Eye className="h-3 w-3 mr-1" />
-                              View
-                            </button>
-                            {/* <button className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-accent hover:text-accent-foreground rounded-md h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </button> */}
-                          </div>
-                        </td>
+                          </td>
+                        )}
+                        {visibleColumns.activeLoads && (
+                          <td className="py-3 px-6">
+                            <div className="text-center">
+                              <p className="text-sm font-medium text-gray-900">{carrier.active_loads}</p>
+                              <p className="text-xs text-gray-500">active</p>
+                            </div>
+                          </td>
+                        )}
+                        {visibleColumns.status && (
+                          <td className="py-3 px-6">
+                            <div className={`inline-flex items-center rounded-full border font-semibold transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 status-badge ${getStatusColor(carrier.status)} text-xs px-2 py-1 whitespace-nowrap`}>
+                              {carrier.status.charAt(0).toUpperCase() + carrier.status.slice(1)}
+                            </div>
+                          </td>
+                        )}
+                        {visibleColumns.actions && (
+                          <td className="py-3 px-6">
+                            <div className="flex items-center space-x-1">
+                              <button
+                                onClick={() => router.push(`/admin/carriers/${carrier.id}`)}
+                                className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input bg-background hover:bg-accent hover:text-accent-foreground border rounded-md h-8 px-3 text-xs"
+                                title="View Details"
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </button>
+                              {/* <button className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-accent hover:text-accent-foreground rounded-md h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </button> */}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -1228,6 +1415,14 @@ export default function CarriersPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Backdrop for Column Customizer */}
+        {showColumnCustomizer && (
+          <div 
+            className="fixed inset-0 z-40"
+            onClick={() => setShowColumnCustomizer(false)}
+          />
+        )}
       </div>
     </AdminLayout>
   )

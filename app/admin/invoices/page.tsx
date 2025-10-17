@@ -28,6 +28,7 @@ import {
   Mail,
   Plus,
   Calendar,
+  Table
 } from "lucide-react"
 import { 
   getAllInvoices, 
@@ -290,6 +291,19 @@ export default function AdminInvoicesPage() {
   const [isExporting, setIsExporting] = useState(false)
   const [isMarkingOverdue, setIsMarkingOverdue] = useState(false)
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
+  const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  
+  // Column visibility state
+  const [visibleColumns, setVisibleColumns] = useState({
+    invoiceInfo: true,
+    customer: true,
+    order: true,
+    vehicle: true,
+    amount: true,
+    dueDate: true,
+    status: true,
+    actions: true
+  })
 
   // Enhanced filtering with customer and date range filters
   const filteredInvoices = useMemo(() => {
@@ -423,6 +437,60 @@ export default function AdminInvoicesPage() {
       setSelectedInvoices(new Set())
     }
     setIsSelectAll(checked)
+  }
+
+  // Column customization handlers
+  const toggleColumnVisibility = (columnKey: string) => {
+    // Ensure at least one column remains visible (excluding Actions column)
+    const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+    if (currentVisibleCount <= 1 && visibleColumns[columnKey as keyof typeof visibleColumns] && columnKey !== 'actions') {
+      return // Don't allow hiding the last visible column (excluding Actions)
+    }
+    
+    // Allow Actions column to be toggled freely
+    if (columnKey === 'actions') {
+      setVisibleColumns(prev => ({
+        ...prev,
+        [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+      }))
+      return
+    }
+    
+    setVisibleColumns(prev => ({
+      ...prev,
+      [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+    }))
+  }
+
+  const toggleAllColumns = () => {
+    const currentVisibleCount = Object.values(visibleColumns).filter(Boolean).length
+    const allVisible = currentVisibleCount === Object.keys(visibleColumns).length
+    
+    if (allVisible) {
+      // If all are visible, hide all except Invoice Info column
+      setVisibleColumns({
+        invoiceInfo: true, // Keep Invoice Info selected by default
+        customer: false,
+        order: false,
+        vehicle: false,
+        amount: false,
+        dueDate: false,
+        status: false,
+        actions: false // Also uncheck Actions column
+      })
+    } else {
+      // If not all are visible, show all
+      setVisibleColumns({
+        invoiceInfo: true,
+        customer: true,
+        order: true,
+        vehicle: true,
+        amount: true,
+        dueDate: true,
+        status: true,
+        actions: true
+      })
+    }
   }
 
   // Enhanced bulk actions
@@ -936,10 +1004,94 @@ export default function AdminInvoicesPage() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Invoices ({filteredInvoices.length})</span>
-              <Button variant="outline" size="sm">
-                <Filter className="h-4 w-4 mr-2" />
-                More Filters
-              </Button>
+              <div className="flex items-center gap-2">
+                {/* Customize Table Button */}
+                <div className="relative">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setShowColumnCustomizer(true)}
+                    className="flex items-center gap-2"
+                  >
+                    <Table className="h-4 w-4" />
+                    Customize Table
+                  </Button>
+                  
+                  {/* Column Customizer Dropdown */}
+                  {showColumnCustomizer && (
+                    <div 
+                      className="absolute top-full right-0 mt-1 bg-white rounded-lg shadow-xl w-64 border border-gray-200 z-50"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="p-4">
+                        {/* Header */}
+                        <div className="text-center mb-4">
+                          <h3 className="text-base font-semibold text-gray-900">Customize table</h3>
+                        </div>
+                        
+                        {/* Column List */}
+                        <div className="space-y-3 mb-4">
+                          {[
+                            { key: 'invoiceInfo', label: 'Invoice Details' },
+                            { key: 'customer', label: 'Customer' },
+                            { key: 'order', label: 'Order ID' },
+                            { key: 'vehicle', label: 'Vehicle' },
+                            { key: 'amount', label: 'Amount' },
+                            { key: 'dueDate', label: 'Due Date' },
+                            { key: 'status', label: 'Payment Status' },
+                            { key: 'actions', label: 'Actions' }
+                          ].map((column) => {
+                            const isVisible = visibleColumns[column.key as keyof typeof visibleColumns]
+                            const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'actions' && value).length
+                            const canToggle = column.key === 'actions' || (currentVisibleCount > 1 || !isVisible)
+                            
+                            return (
+                              <div key={column.key} className="flex items-center space-x-3">
+                                <button
+                                  onClick={() => canToggle && toggleColumnVisibility(column.key)}
+                                  disabled={!canToggle}
+                                  className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                                    isVisible 
+                                      ? 'bg-blue-600 border-blue-600' 
+                                      : 'border-gray-300 hover:border-gray-400'
+                                  } ${!canToggle ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                >
+                                  {isVisible && (
+                                    <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                    </svg>
+                                  )}
+                                </button>
+                                <span className="text-sm text-gray-900 flex-1">
+                                  {column.label}
+                                </span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                        
+                        {/* Footer */}
+                        <div className="flex justify-end pt-2 border-t border-gray-100">
+                          <button
+                            onClick={toggleAllColumns}
+                            className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                          >
+                            {Object.values(visibleColumns).filter(Boolean).length === Object.keys(visibleColumns).length 
+                              ? 'Unselect All' 
+                              : 'Select All'
+                            }
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                
+                <Button variant="outline" size="sm">
+                  <Filter className="h-4 w-4 mr-2" />
+                  More Filters
+                </Button>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -966,30 +1118,46 @@ export default function AdminInvoicesPage() {
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
                       </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Invoice Details
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Order ID
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Customer
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Vehicle
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Amount
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Due Date
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Payment Status
-                      </th>
-                      <th className="relative py-3 px-6">
-                        <span className="sr-only">Actions</span>
-                      </th>
+                      {visibleColumns.invoiceInfo && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Invoice Details
+                        </th>
+                      )}
+                      {visibleColumns.order && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Order ID
+                        </th>
+                      )}
+                      {visibleColumns.customer && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Customer
+                        </th>
+                      )}
+                      {visibleColumns.vehicle && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Vehicle
+                        </th>
+                      )}
+                      {visibleColumns.amount && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Amount
+                        </th>
+                      )}
+                      {visibleColumns.dueDate && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Due Date
+                        </th>
+                      )}
+                      {visibleColumns.status && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Payment Status
+                        </th>
+                      )}
+                      {visibleColumns.actions && (
+                        <th className="relative py-3 px-6">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -1084,119 +1252,135 @@ export default function AdminInvoicesPage() {
                               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                           </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <p
-                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
-                                onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
-                              >
-                                {invoice.invoice_id}
-                              </p>
-                              <div className="flex items-center text-xs text-gray-400 leading-tight">
-                                <Calendar className="h-3 w-3 mr-1" />
-                                Issued: {formatDate(invoice.issue_date)}
-                              </div>
-                              {/* <p className="text-xs text-gray-500 leading-tight">Terms: {invoice.terms || 'Net 30'}</p> */}
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <p
-                              className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]"
-                              onClick={() => router.push(`/admin/orders/${invoice.order?.id}`)}
-                            >
-                              {invoice.order?.orderId || 'N/A'}
-                            </p>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
-                              </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                {invoice.order?.quote?.vehicles?.[0] 
-                                  ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
-                                  : 'N/A'
-                                }
-                              </p>
-                              {invoice.order?.quote?.vehicles?.[0]?.vin && (
-                                <p className="text-xs text-gray-500 leading-tight">
-                                  VIN: ...{invoice.order.quote.vehicles[0].vin.slice(-6)}
+                          {visibleColumns.invoiceInfo && (
+                            <td className="py-3 px-6">
+                              <div className="space-y-0.5">
+                                <p
+                                  className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
+                                  onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
+                                >
+                                  {invoice.invoice_id}
                                 </p>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <p className="text-sm font-medium text-gray-900 leading-tight">
-                              {formatCurrency(invoice.total_amount)}
-                            </p>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
+                                <div className="flex items-center text-xs text-gray-400 leading-tight">
+                                  <Calendar className="h-3 w-3 mr-1" />
+                                  Issued: {formatDate(invoice.issue_date)}
+                                </div>
+                                {/* <p className="text-xs text-gray-500 leading-tight">Terms: {invoice.terms || 'Net 30'}</p> */}
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.order && (
+                            <td className="py-3 px-6">
                               <p
-                                className={`text-sm leading-tight ${
-                                  invoice.status === "overdue" ? "text-red-600 font-medium" : "text-gray-900"
-                                }`}
+                                className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[120px]"
+                                onClick={() => router.push(`/admin/orders/${invoice.order?.id}`)}
                               >
-                                {formatDate(invoice.due_date)}
+                                {invoice.order?.orderId || 'N/A'}
                               </p>
-                              {invoice.status === 'overdue' && (
-                                <p className="text-xs text-red-500 leading-tight">Overdue</p>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <Badge
-                                className={`status-badge ${getStatusColor(invoice.status)} text-xs px-2 py-1 whitespace-nowrap flex items-center space-x-1`}
-                              >
-                                {getStatusIcon(invoice.status)}
-                                <span>
-                                  {formatStatus(invoice.status)}
-                                </span>
-                              </Badge>
-                              {invoice.paid_date && (
-                                <p className="text-xs text-gray-500 leading-tight">Paid: {formatDate(invoice.paid_date)}</p>
-                              )}
-                              {invoice.payment_method && (
-                                <p className="text-xs text-gray-500 leading-tight">{invoice.payment_method}</p>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="flex items-center space-x-1">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
-                                title="View Details"
-                                className="h-8 px-3 text-xs"
-                              >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                title="Download PDF"
-                                onClick={() => handleDownloadPDF(invoice.invoice_id)}
-                                disabled={loadingStates[invoice.invoice_id]}
-                                className="h-8 px-3 text-xs bg-transparent"
-                              >
-                                {loadingStates[invoice.invoice_id] ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Download className="h-3 w-3" />
+                            </td>
+                          )}
+                          {visibleColumns.customer && (
+                            <td className="py-3 px-6">
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                  {invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : 'N/A'}
+                                </p>
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.vehicle && (
+                            <td className="py-3 px-6">
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                                  {invoice.order?.quote?.vehicles?.[0] 
+                                    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
+                                    : 'N/A'
+                                  }
+                                </p>
+                                {invoice.order?.quote?.vehicles?.[0]?.vin && (
+                                  <p className="text-xs text-gray-500 leading-tight">
+                                    VIN: ...{invoice.order.quote.vehicles[0].vin.slice(-6)}
+                                  </p>
                                 )}
-                              </Button>
-                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </td>
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.amount && (
+                            <td className="py-3 px-6">
+                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                                {formatCurrency(invoice.total_amount)}
+                              </p>
+                            </td>
+                          )}
+                          {visibleColumns.dueDate && (
+                            <td className="py-3 px-6">
+                              <div className="space-y-0.5">
+                                <p
+                                  className={`text-sm leading-tight ${
+                                    invoice.status === "overdue" ? "text-red-600 font-medium" : "text-gray-900"
+                                  }`}
+                                >
+                                  {formatDate(invoice.due_date)}
+                                </p>
+                                {invoice.status === 'overdue' && (
+                                  <p className="text-xs text-red-500 leading-tight">Overdue</p>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.status && (
+                            <td className="py-3 px-6">
+                              <div className="space-y-0.5">
+                                <Badge
+                                  className={`status-badge ${getStatusColor(invoice.status)} text-xs px-2 py-1 whitespace-nowrap flex items-center space-x-1`}
+                                >
+                                  {getStatusIcon(invoice.status)}
+                                  <span>
+                                    {formatStatus(invoice.status)}
+                                  </span>
+                                </Badge>
+                                {invoice.paid_date && (
+                                  <p className="text-xs text-gray-500 leading-tight">Paid: {formatDate(invoice.paid_date)}</p>
+                                )}
+                                {invoice.payment_method && (
+                                  <p className="text-xs text-gray-500 leading-tight">{invoice.payment_method}</p>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.actions && (
+                            <td className="py-3 px-6">
+                              <div className="flex items-center space-x-1">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
+                                  title="View Details"
+                                  className="h-8 px-3 text-xs"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  View
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  title="Download PDF"
+                                  onClick={() => handleDownloadPDF(invoice.invoice_id)}
+                                  disabled={loadingStates[invoice.invoice_id]}
+                                  className="h-8 px-3 text-xs bg-transparent"
+                                >
+                                  {loadingStates[invoice.invoice_id] ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Download className="h-3 w-3" />
+                                  )}
+                                </Button>
+                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       ))
                     )}
@@ -1236,6 +1420,14 @@ export default function AdminInvoicesPage() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Backdrop for Column Customizer */}
+        {showColumnCustomizer && (
+          <div 
+            className="fixed inset-0 z-40"
+            onClick={() => setShowColumnCustomizer(false)}
+          />
         )}
       </div>
     </AdminLayout>
