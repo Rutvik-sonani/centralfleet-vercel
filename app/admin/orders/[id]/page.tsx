@@ -2143,7 +2143,7 @@ export default function AdminOrderDetailsPage() {
 
     // Set default email data for template #8 (Invoice Sent)
     const defaultEmailData = {
-      to: order.customer.email,
+      to: [order.customer.email], // Convert to array format
       cc: [], // Support multiple CC emails as array
       subject: `Invoice – Order #${order.id}`,
       templateData: {
@@ -2516,32 +2516,22 @@ export default function AdminOrderDetailsPage() {
                                 color: '#f33e3e'
                               } : {}}
                             >
-                              {step.step === "Awaiting Pickup" ? (
-                                <>
-                                  {step.step}
-                                  {adminOrder.estimatedPickupDate && (
-                                    <span className="text-xs font-normal text-gray-500 ml-2">
-                                      ({new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })})
-                                    </span>
-                                  )}
-                                </>
-                              ) : step.step === "Delivered" ? (
-                                <>
-                                  {step.step}
-                                  {adminOrder.estimatedDeliveryDate && (
-                                    <span className="text-xs font-normal text-gray-500 ml-2">
-                                      ({new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })})
-                                    </span>
-                                  )}
-                                </>
-                              ) : (
-                                step.step
-                              )}
+                              {step.step}
                             </p>
                             {step.date && (
                               <p className="text-xs text-gray-500 mt-1">
                                 {step.date}
                                 {step.time && ` at ${step.time}`}
+                              </p>
+                            )}
+                            {step.step === "Awaiting Pickup" && adminOrder.estimatedPickupDate && !adminOrder.actual_pickup_date && (
+                              <p className="text-xs text-gray-500 mt-1">
+                                Est. Pickup: {new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                              </p>
+                            )}
+                            {step.step === "Delivered" && adminOrder.estimatedDeliveryDate && !adminOrder.actual_delivery_date && (
+                              <p className="text-xs text-gray-500 mt-1">
+                                Est. Delivery: {new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
                               </p>
                             )}
                             {step.step === "Dispatched" && adminOrder?.dispatch_instructions && (
