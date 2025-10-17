@@ -43,6 +43,7 @@ import {
   DollarSign,
   Target,
   Zap,
+  Table,
 } from "lucide-react"
 
 // Status badges color mapping for consistency
@@ -92,16 +93,16 @@ function AdminRatesContent() {
   
   // Initialize filters from URL parameters
   const initialFilters = {
-    page: parseInt(searchParams.get('page') || '1', 10),
-    limit: parseInt(searchParams.get('limit') || '10', 10),
-    search: searchParams.get('search') || '',
-    status: searchParams.get('status') || 'all',
-    carrier_id: searchParams.get('carrier') || '',
-    route: searchParams.get('route') || '',
-    equipment_type: searchParams.get('equipment') || '',
-    valid_only: searchParams.get('valid_only') === 'true',
-    sort_by: searchParams.get('sort_by') || 'receivedAt',
-    sort_order: (searchParams.get('sort_order') as 'asc' | 'desc') || 'desc'
+    page: parseInt(searchParams?.get('page') || '1', 10),
+    limit: parseInt(searchParams?.get('limit') || '10', 10),
+    search: searchParams?.get('search') || '',
+    status: searchParams?.get('status') || 'all',
+    carrier_id: searchParams?.get('carrier') || '',
+    route: searchParams?.get('route') || '',
+    equipment_type: searchParams?.get('equipment') || '',
+    valid_only: searchParams?.get('valid_only') === 'true',
+    sort_by: searchParams?.get('sort_by') || 'receivedAt',
+    sort_order: (searchParams?.get('sort_order') as 'asc' | 'desc') || 'desc'
   }
 
   // API hooks
@@ -128,11 +129,25 @@ function AdminRatesContent() {
   // Local UI state
   const [selectedRates, setSelectedRates] = useState<string[]>([])
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
-  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || "")
-  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || "all")
-  const [carrierFilter, setCarrierFilter] = useState(() => searchParams.get('carrier') || "")
-  const [routeFilter, setRouteFilter] = useState(() => searchParams.get('route') || "")
+  const [searchTerm, setSearchTerm] = useState(() => searchParams?.get('search') || "")
+  const [statusFilter, setStatusFilter] = useState(() => searchParams?.get('status') || "all")
+  const [carrierFilter, setCarrierFilter] = useState(() => searchParams?.get('carrier') || "")
+  const [routeFilter, setRouteFilter] = useState(() => searchParams?.get('route') || "")
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
+  const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  
+  // Column visibility state
+  const [visibleColumns, setVisibleColumns] = useState({
+    rateId: true,
+    carrier: true,
+    route: true,
+    vehicle: true,
+    price: true,
+    validUntil: true,
+    source: true,
+    status: true,
+    view: true
+  })
 
   // Filter counts for tabs (calculated from all rates, not filtered)
   const filterCounts = {
@@ -245,6 +260,76 @@ function AdminRatesContent() {
     setSelectedRates(selectedRates.length === rates.length ? [] : rates.map((r) => r.id))
   }
 
+  // Column customization handlers
+  const toggleColumnVisibility = (columnKey: string) => {
+    // Ensure at least one column remains visible (excluding View column)
+    const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'view' && value).length
+    if (currentVisibleCount <= 1 && visibleColumns[columnKey as keyof typeof visibleColumns] && columnKey !== 'view') {
+      return // Don't allow hiding the last visible column (excluding View)
+    }
+    
+    // Allow View column to be toggled freely
+    if (columnKey === 'view') {
+      setVisibleColumns(prev => ({
+        ...prev,
+        [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+      }))
+      return
+    }
+    
+    setVisibleColumns(prev => ({
+      ...prev,
+      [columnKey]: !prev[columnKey as keyof typeof visibleColumns]
+    }))
+  }
+
+  const toggleAllColumns = () => {
+    const currentVisibleCount = Object.values(visibleColumns).filter(Boolean).length
+    const allVisible = currentVisibleCount === Object.keys(visibleColumns).length
+    
+    if (allVisible) {
+      // If all are visible, hide all except Rate ID column
+      setVisibleColumns({
+        rateId: true, // Keep Rate ID selected by default
+        carrier: false,
+        route: false,
+        vehicle: false,
+        price: false,
+        validUntil: false,
+        source: false,
+        status: false,
+        view: false // Also uncheck View column
+      })
+    } else {
+      // If not all are visible, show all
+      setVisibleColumns({
+        rateId: true,
+        carrier: true,
+        route: true,
+        vehicle: true,
+        price: true,
+        validUntil: true,
+        source: true,
+        status: true,
+        view: true
+      })
+    }
+  }
+
+  const resetColumnVisibility = () => {
+    setVisibleColumns({
+      rateId: true,
+      carrier: true,
+      route: true,
+      vehicle: true,
+      price: true,
+      validUntil: true,
+      source: true,
+      status: true,
+      view: true
+    })
+  }
+
   // Auto-switch to tiles on mobile
   useEffect(() => {
     if (isMobile) {
@@ -256,7 +341,7 @@ function AdminRatesContent() {
 
   // Update URL parameters while maintaining state
   const updateUrlParams = (updates: Record<string, string | number | null>) => {
-    const params = new URLSearchParams(searchParams.toString())
+    const params = new URLSearchParams(searchParams?.toString() || '')
     
     Object.entries(updates).forEach(([key, value]) => {
       if (value === null || value === '' || value === 'all') {
@@ -333,7 +418,10 @@ function AdminRatesContent() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Active Rates</p>
                   {statsLoading ? (
-                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse"></div>
+                    <div className="flex items-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-blue-600 mr-2" />
+                      <span className="text-sm text-gray-500">Loading...</span>
+                    </div>
                   ) : statsError ? (
                     <p className="text-2xl font-bold text-red-500">--</p>
                   ) : (
@@ -354,7 +442,10 @@ function AdminRatesContent() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Fresh Quotes</p>
                   {statsLoading ? (
-                    <div className="h-8 w-12 bg-gray-200 rounded animate-pulse"></div>
+                    <div className="flex items-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-blue-600 mr-2" />
+                      <span className="text-sm text-gray-500">Loading...</span>
+                    </div>
                   ) : statsError ? (
                     <p className="text-2xl font-bold text-red-500">--</p>
                   ) : (
@@ -375,7 +466,10 @@ function AdminRatesContent() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Avg Response Time</p>
                   {statsLoading ? (
-                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse"></div>
+                    <div className="flex items-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-blue-600 mr-2" />
+                      <span className="text-sm text-gray-500">Loading...</span>
+                    </div>
                   ) : statsError ? (
                     <p className="text-2xl font-bold text-red-500">--</p>
                   ) : (
@@ -396,7 +490,10 @@ function AdminRatesContent() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Success Rate</p>
                   {statsLoading ? (
-                    <div className="h-8 w-16 bg-gray-200 rounded animate-pulse"></div>
+                    <div className="flex items-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-blue-600 mr-2" />
+                      <span className="text-sm text-gray-500">Loading...</span>
+                    </div>
                   ) : statsError ? (
                     <p className="text-2xl font-bold text-red-500">--</p>
                   ) : (
@@ -525,7 +622,7 @@ function AdminRatesContent() {
                     {currentFilters && Object.keys(currentFilters).length > 2 && (
                       <div className="text-xs text-blue-600">
                         Advanced filters applied: {Object.keys(currentFilters).filter(key => 
-                          !['page', 'limit'].includes(key) && currentFilters[key]
+                          !['page', 'limit'].includes(key) && (currentFilters as any)[key]
                         ).length} active
                       </div>
                     )}
@@ -542,6 +639,90 @@ function AdminRatesContent() {
             <CardTitle className="flex items-center justify-between">
               <span>Rates{!loading && pagination && ` (${pagination.total_items})`}</span>
               <div className="flex items-center gap-2">
+                  {/* Customize Table Button - only show in table view */}
+                  {viewMode === "table" && (
+                    <div className="relative">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => setShowColumnCustomizer(true)}
+                        className="flex items-center gap-2"
+                      >
+                        <Table className="h-4 w-4" />
+                        Customize Table
+                      </Button>
+                      
+                      {/* Column Customizer Dropdown */}
+                      {showColumnCustomizer && (
+                        <div 
+                          className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl w-64 border border-gray-200 z-50"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="p-4">
+                            {/* Header */}
+                            <div className="text-center mb-4">
+                              <h3 className="text-base font-semibold text-gray-900">Customize table</h3>
+                            </div>
+                            
+                            {/* Column List */}
+                            <div className="space-y-3 mb-4">
+                              {[
+                                { key: 'rateId', label: 'Rate ID' },
+                                { key: 'carrier', label: 'Carrier' },
+                                { key: 'route', label: 'Route' },
+                                { key: 'vehicle', label: 'Vehicle' },
+                                { key: 'price', label: 'Price' },
+                                { key: 'validUntil', label: 'Valid Until' },
+                                { key: 'source', label: 'Source' },
+                                { key: 'status', label: 'Status' },
+                                { key: 'view', label: 'View' }
+                               ].map((column) => {
+                                 const isVisible = visibleColumns[column.key as keyof typeof visibleColumns]
+                                 const currentVisibleCount = Object.entries(visibleColumns).filter(([key, value]) => key !== 'view' && value).length
+                                 const canToggle = column.key === 'view' || (currentVisibleCount > 1 || !isVisible)
+                                
+                                return (
+                                  <div key={column.key} className="flex items-center space-x-3">
+                                     <button
+                                       onClick={() => canToggle && toggleColumnVisibility(column.key)}
+                                       disabled={!canToggle}
+                                       className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
+                                         isVisible 
+                                           ? 'bg-blue-600 border-blue-600' 
+                                           : 'border-gray-300 hover:border-gray-400'
+                                       } ${!canToggle ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                                     >
+                                      {isVisible && (
+                                        <svg className="w-2.5 h-2.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                        </svg>
+                                      )}
+                                    </button>
+                                    <span className="text-sm text-gray-900 flex-1">
+                                      {column.label}
+                                    </span>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                            
+                            {/* Footer */}
+                            <div className="flex justify-end pt-2 border-t border-gray-100">
+                              <button
+                                onClick={toggleAllColumns}
+                                className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                              >
+                                {Object.values(visibleColumns).filter(Boolean).length === Object.keys(visibleColumns).length 
+                                  ? 'Unselect All' 
+                                  : 'Select All'
+                                }
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 {/* View Toggle */}
                 <div className="flex items-center border border-gray-300 rounded-md">
                   <Button
@@ -561,6 +742,8 @@ function AdminRatesContent() {
                     <Grid className="h-4 w-4" />
                   </Button>
                 </div>
+                
+                
                 <Button 
                   variant="outline" 
                   size="sm"
@@ -612,33 +795,51 @@ function AdminRatesContent() {
                 <table className="w-full">
                   <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Rate ID
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Carrier
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Route
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Vehicle
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Price
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Valid Until
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Source
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        View
-                      </th>
+                      {visibleColumns.rateId && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Rate ID
+                        </th>
+                      )}
+                      {visibleColumns.carrier && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Carrier
+                        </th>
+                      )}
+                      {visibleColumns.route && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Route
+                        </th>
+                      )}
+                      {visibleColumns.vehicle && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Vehicle
+                        </th>
+                      )}
+                      {visibleColumns.price && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Price
+                        </th>
+                      )}
+                      {visibleColumns.validUntil && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Valid Until
+                        </th>
+                      )}
+                      {visibleColumns.source && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Source
+                        </th>
+                      )}
+                      {visibleColumns.status && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Status
+                        </th>
+                      )}
+                      {visibleColumns.view && (
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          View
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
@@ -649,99 +850,118 @@ function AdminRatesContent() {
                           key={rate.id}
                           className="hover:bg-gray-50 h-16"
                         >
-                          <td className="py-3 px-6">
-                            <div className="space-y-1">
-                              <p className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight">
-                                {rate.rate_id}
-                              </p>
-                              <div className="flex items-center text-xs text-gray-400 leading-tight">
-                                <Calendar className="h-3 w-3 mr-1" />
-                                {new Date(rate.received_at).toLocaleDateString()}
+                          {visibleColumns.rateId && (
+                            <td className="py-3 px-6">
+                              <div className="whitespace-nowrap">
+                                <div className="flex items-center space-x-2">
+                                  <span className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
+                                    {rate.rate_id}
+                                  </span>
+                                  <span className="text-xs text-gray-400">
+                                    ({new Date(rate.received_at).toLocaleDateString()})
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-1">
-                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
+                            </td>
+                          )}
+                          {visibleColumns.carrier && (
+                            <td className="py-3 px-6">
+                              <p className="text-sm font-medium text-gray-900 leading-tight whitespace-nowrap">
                                 {rate.carrier.name}
                               </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-1">
-                              <div className="flex items-center text-sm text-gray-600 leading-tight">
+                            </td>
+                          )}
+                          {visibleColumns.route && (
+                            <td className="py-3 px-6">
+                              <div className="flex items-center text-sm text-gray-600 leading-tight whitespace-nowrap">
                                 <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                <span className="truncate max-w-[140px]">
+                                <span>
                                   {rate.route.from} → {rate.route.to}
                                 </span>
                               </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-1">
-                              <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
+                            </td>
+                          )}
+                          {visibleColumns.vehicle && (
+                            <td className="py-3 px-6">
+                              <p className="text-sm font-medium text-gray-900 leading-tight whitespace-nowrap">
                                 {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}` : 'Multiple Vehicles'}
                               </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="text-sm text-gray-900 leading-tight">
-                              <p className="text-sm font-medium text-gray-900 leading-tight">
+                            </td>
+                          )}
+                          {visibleColumns.price && (
+                            <td className="py-3 px-6">
+                              <p className="text-sm font-medium text-gray-900 leading-tight whitespace-nowrap">
                                 ${rate.price.toLocaleString()}
                               </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-1">
-                              {rate.valid_until && (
-                                <p className="text-sm font-medium text-gray-700">
-                                  {new Date(rate.valid_until).toLocaleDateString()}
-                                </p>
-                              )}
-                              <p className={`text-xs ${
-                                validUntilInfo.isUrgent ? 'text-orange-600' : validUntilInfo.text === 'Expired' ? 'text-red-600' : 'text-gray-500'
-                              }`}>
-                                {validUntilInfo.text}
-                              </p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="space-y-1">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                rate.source === 'Customer RFQ' ? 'bg-blue-100 text-blue-800' :
-                                rate.source === 'Market Research' ? 'bg-gray-100 text-gray-800' :
-                                rate.source === 'Carrier Quote' ? 'bg-purple-100 text-purple-800' :
-                                rate.source === 'Spot Rate' ? 'bg-gray-100 text-gray-800' :
-                                'bg-gray-100 text-gray-800'
-                              }`}>
-                                {rate.source}
-                              </span>
-                              {rate.source === 'Customer RFQ' && (
-                                <div className="text-xs text-blue-600 hover:text-blue-800 cursor-pointer">
-                                  View Quote
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-3 px-6">
-                            <Badge
-                              className={`status-badge ${getStatusColorClass(rate.status)} text-xs px-2 py-1 whitespace-nowrap`}
-                            >
-                              {rate.status.charAt(0).toUpperCase() + rate.status.slice(1)}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-6">
-                            <div className="flex items-center space-x-1">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 px-3 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                            </td>
+                          )}
+                          {visibleColumns.validUntil && (
+                            <td className="py-3 px-6">
+                              <div className="whitespace-nowrap">
+                                {rate.valid_until ? (
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-sm font-medium text-gray-700">
+                                      {new Date(rate.valid_until).toLocaleDateString()}
+                                    </span>
+                                    <span className={`text-xs ${
+                                      validUntilInfo.isUrgent ? 'text-orange-600' : validUntilInfo.text === 'Expired' ? 'text-red-600' : 'text-gray-500'
+                                    }`}>
+                                      ({validUntilInfo.text})
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className={`text-xs ${
+                                    validUntilInfo.isUrgent ? 'text-orange-600' : validUntilInfo.text === 'Expired' ? 'text-red-600' : 'text-gray-500'
+                                  }`}>
+                                    {validUntilInfo.text}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.source && (
+                            <td className="py-3 px-6">
+                              <div className="whitespace-nowrap">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                  rate.source === 'Customer RFQ' ? 'bg-blue-100 text-blue-800' :
+                                  rate.source === 'Market Research' ? 'bg-gray-100 text-gray-800' :
+                                  rate.source === 'Carrier Quote' ? 'bg-purple-100 text-purple-800' :
+                                  rate.source === 'Spot Rate' ? 'bg-gray-100 text-gray-800' :
+                                  'bg-gray-100 text-gray-800'
+                                }`}>
+                                  {rate.source}
+                                </span>
+                                {rate.source === 'Customer RFQ' && (
+                                  <span className="ml-2 text-xs text-blue-600 hover:text-blue-800 cursor-pointer">
+                                    View Quote
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                          {visibleColumns.status && (
+                            <td className="py-3 px-6">
+                              <Badge
+                                className={`status-badge ${getStatusColorClass(rate.status)} text-xs px-2 py-1 whitespace-nowrap`}
                               >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
-                              </Button>
-                            </div>
-                          </td>
+                                {rate.status.charAt(0).toUpperCase() + rate.status.slice(1)}
+                              </Badge>
+                            </td>
+                          )}
+                          {visibleColumns.view && (
+                            <td className="py-3 px-6">
+                              <div className="flex items-center space-x-1">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 px-3 text-xs border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  View
+                                </Button>
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       )
                     })}
@@ -935,6 +1155,14 @@ function AdminRatesContent() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Backdrop for dropdown */}
+        {showColumnCustomizer && (
+          <div 
+            className="fixed inset-0 z-40"
+            onClick={() => setShowColumnCustomizer(false)}
+          />
         )}
 
         {/* Advanced Filters Modal */}
