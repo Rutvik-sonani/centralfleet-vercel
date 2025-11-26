@@ -12,7 +12,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-gray-50">
       <Header />
       <Hero />
-      <Stats />
+      {/* <Stats /> */}
       <Services />
       <CustomerPortal />
       <Testimonials />
