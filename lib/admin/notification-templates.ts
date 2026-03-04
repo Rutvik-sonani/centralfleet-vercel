@@ -189,7 +189,7 @@ export async function getTemplateStats(): Promise<TemplateStats> {
 
 // Get template by ID
 export async function getTemplateById(id: number) {
-  return await prisma.notification_templates.findUnique({
+  return await prisma.notification_templates.findFirst({
     where: { id },
     include: {
       users_notification_templates_created_byTousers: {
@@ -325,7 +325,7 @@ export async function updateTemplate(
   userId: number
 ) {
   // Get existing template
-  const existingTemplate = await prisma.notification_templates.findUnique({
+  const existingTemplate = await prisma.notification_templates.findFirst({
     where: { id }
   })
 
@@ -392,7 +392,7 @@ export async function updateTemplate(
 // Delete template
 export async function deleteTemplate(id: number) {
   // Check if template is default
-  const template = await prisma.notification_templates.findUnique({
+  const template = await prisma.notification_templates.findFirst({
     where: { id }
   })
 
@@ -424,7 +424,7 @@ export async function duplicateTemplate(
   userId: number
 ) {
   // Get original template
-  const originalTemplate = await prisma.notification_templates.findUnique({
+  const originalTemplate = await prisma.notification_templates.findFirst({
     where: { id }
   })
 
@@ -433,7 +433,7 @@ export async function duplicateTemplate(
   }
 
   // Check if new template_id already exists
-  const existingTemplate = await prisma.notification_templates.findUnique({
+  const existingTemplate = await prisma.notification_templates.findFirst({
     where: { template_id: data.template_id }
   })
   

@@ -189,7 +189,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if template_id already exists
-    const existingTemplate = await prisma.notification_templates.findUnique({
+    const existingTemplate = await prisma.notification_templates.findFirst({
       where: { template_id: body.template_id }
     })
     

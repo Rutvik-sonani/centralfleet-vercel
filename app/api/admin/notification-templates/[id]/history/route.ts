@@ -27,7 +27,7 @@ export async function GET(
     }
 
     // Check if template exists
-    const template = await prisma.notification_templates.findUnique({
+    const template = await prisma.notification_templates.findFirst({
       where: { id: templateId },
       select: { id: true, template_id: true, name: true }
     })

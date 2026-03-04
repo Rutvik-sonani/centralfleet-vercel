@@ -53,7 +53,7 @@ async function getTemplateFromDatabase(templateId: string): Promise<EmailTemplat
   try {
     console.log(`[EMAIL TEMPLATE SERVICE] 🔍 Fetching template from database: ${templateId}`);
     
-    const template = await prisma.notification_templates.findUnique({
+    const template = await prisma.notification_templates.findFirst({
       where: {
         template_id: templateId,
         status: 'active'
@@ -1668,7 +1668,7 @@ export class EmailTemplateService {
         console.log(`[EMAIL TEMPLATE SERVICE] 📊 Variables to log: ${Object.keys(variables).length} variables`);
       
       // Get the template ID from database
-      const template = await prisma.notification_templates.findUnique({
+      const template = await prisma.notification_templates.findFirst({
         where: { template_id: templateId }
       });
 

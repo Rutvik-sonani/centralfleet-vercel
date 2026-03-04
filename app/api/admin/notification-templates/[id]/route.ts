@@ -23,7 +23,7 @@ export async function GET(
       )
     }
 
-    const template = await prisma.notification_templates.findUnique({
+    const template = await prisma.notification_templates.findFirst({
       where: { id: templateId },
       include: {
         users_notification_templates_created_byTousers: {
@@ -144,7 +144,7 @@ export async function PUT(
     }
 
     // Check if template exists
-    const existingTemplate = await prisma.notification_templates.findUnique({
+    const existingTemplate = await prisma.notification_templates.findFirst({
       where: { id: templateId }
     })
 
@@ -157,7 +157,7 @@ export async function PUT(
 
     // Check if template_id is being changed and if it conflicts
     if (body.template_id && body.template_id !== existingTemplate.template_id) {
-      const conflictingTemplate = await prisma.notification_templates.findUnique({
+      const conflictingTemplate = await prisma.notification_templates.findFirst({
         where: { template_id: body.template_id }
       })
       
