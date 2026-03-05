@@ -18,7 +18,10 @@ const nextConfig = {
   },
   images: {
     unoptimized: true,
-    domains: ['maps.googleapis.com', 'maps.gstatic.com'],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'maps.googleapis.com' },
+      { protocol: 'https', hostname: 'maps.gstatic.com' },
+    ],
   },
   // Temporarily disable CSP headers for development
   // async headers() {
