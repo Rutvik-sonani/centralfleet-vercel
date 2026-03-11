@@ -79,7 +79,7 @@ export default function AdminCustomersPage() {
   useEffect(() => {
     loadCustomers()
   }, [statusFilter, customerTypeFilter, searchTerm, currentPage])
-  
+
   useEffect(() => {
     loadStats()
   }, [])
@@ -88,7 +88,7 @@ export default function AdminCustomersPage() {
     try {
       setLoading(true)
       setError(null)
-      
+
       // Build query parameters
       const params = new URLSearchParams({
         limit: itemsPerPage.toString(),
@@ -96,21 +96,21 @@ export default function AdminCustomersPage() {
         sort_by: 'created_at',
         sort_order: 'desc'
       })
-      
+
       if (searchTerm) params.append('search', searchTerm)
       if (statusFilter !== 'all') params.append('status', statusFilter)
       if (customerTypeFilter !== 'all') params.append('customer_type', customerTypeFilter)
-      
+
       const response = await fetch(`/api/admin/customers?${params}`)
       const data = await response.json()
-      
+
       if (!data.success) {
         throw new Error(data.error || 'Failed to fetch customers')
       }
-      
+
       setCustomers(data.customers || [])
       setTotalCustomers(data.total || 0)
-      
+
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred'
       setError(errorMessage)
@@ -119,12 +119,12 @@ export default function AdminCustomersPage() {
       setLoading(false)
     }
   }
-  
+
   const loadStats = async () => {
     try {
       const response = await fetch('/api/admin/customers?stats=true')
       const data = await response.json()
-      
+
       if (data.success) {
         setStats(data.stats)
       }
@@ -169,7 +169,7 @@ export default function AdminCustomersPage() {
   const getPageNumbers = () => {
     const pages = []
     const maxVisiblePages = 5
-    
+
     if (totalPages <= maxVisiblePages) {
       for (let i = 1; i <= totalPages; i++) {
         pages.push(i)
@@ -177,12 +177,12 @@ export default function AdminCustomersPage() {
     } else {
       const startPage = Math.max(1, currentPage - 2)
       const endPage = Math.min(totalPages, startPage + maxVisiblePages - 1)
-      
+
       for (let i = startPage; i <= endPage; i++) {
         pages.push(i)
       }
     }
-    
+
     return pages
   }
 
@@ -198,7 +198,7 @@ export default function AdminCustomersPage() {
             <h1 className="text-3xl font-bold text-gray-900">Customers</h1>
             <p className="text-gray-600 mt-1">Manage your customer base and track their activity</p>
           </div>
-          
+
           <div className="flex items-center space-x-2">
             <Button variant="outline" onClick={() => loadCustomers()}>
               <RefreshCw className="h-4 w-4 mr-2" />
@@ -228,7 +228,7 @@ export default function AdminCustomersPage() {
               </div>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center">
@@ -240,7 +240,7 @@ export default function AdminCustomersPage() {
               </div>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center">
@@ -252,7 +252,7 @@ export default function AdminCustomersPage() {
               </div>
             </CardContent>
           </Card>
-          
+
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center">
@@ -347,13 +347,13 @@ export default function AdminCustomersPage() {
                   <div key={customer.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
                     <div className="flex items-center space-x-4">
                       <div className="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center">
-                        <User className="h-5 w-5 text-blue-600" />
+                        <Building className="h-5 w-5 text-blue-600" />
                       </div>
-                      
+
                       <div>
                         <div className="flex items-center space-x-2">
                           <h3 className="font-semibold text-gray-900">
-                            {customer.first_name} {customer.last_name}
+                            {customer.company}
                           </h3>
                           <Badge className={getCustomerTypeColor(customer.customer_type)}>
                             {customer.customer_type}
@@ -373,10 +373,11 @@ export default function AdminCustomersPage() {
                               {customer.phone}
                             </span>
                           )}
-                          {customer.company && (
+                          {customer.first_name && customer.last_name && (
                             <span className="flex items-center">
-                              <Building className="h-3 w-3 mr-1" />
-                              {customer.company}
+                              {/* <Building className="h-3 w-3 mr-1" /> */}
+                              <User className="h-3 w-3 mr-1" />
+                              {customer.first_name} {customer.last_name}
                             </span>
                           )}
                           {customer.city && customer.state && (
@@ -394,7 +395,7 @@ export default function AdminCustomersPage() {
                         <p className="font-medium">{customer.total_quotes} quotes</p>
                         <p className="text-gray-500">{customer.total_orders} orders</p>
                       </div>
-                      
+
                       <div className="text-right text-sm">
                         <p className="font-medium">{formatCurrency(customer.total_spent)}</p>
                         <p className="text-gray-500">Total spent</p>
@@ -404,14 +405,14 @@ export default function AdminCustomersPage() {
                         <p className="font-medium">{formatCurrency(customer.avg_order_value)}</p>
                         <p className="text-gray-500">Avg order</p>
                       </div>
-                      
+
                       <div className="text-right text-sm">
                         <p className="text-gray-500">Joined</p>
                         <p className="font-medium">{formatDate(customer.created_at)}</p>
                       </div>
 
                       <div className="flex items-center space-x-2">
-                        <Button variant="ghost" size="sm" onClick={() => router.push("/admin/customers/"+customer.id)}>
+                        <Button variant="ghost" size="sm" onClick={() => router.push("/admin/customers/" + customer.id)}>
                           <Eye className="h-4 w-4" />
                         </Button>
                       </div>
@@ -433,7 +434,7 @@ export default function AdminCustomersPage() {
                     Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalCustomers)} of {totalCustomers} customers
                   </span>
                 </div>
-                
+
                 <div className="flex items-center space-x-2">
                   {/* First Page */}
                   <Button
@@ -445,7 +446,7 @@ export default function AdminCustomersPage() {
                   >
                     <ChevronsLeft className="h-4 w-4" />
                   </Button>
-                  
+
                   {/* Previous Page */}
                   <Button
                     variant="outline"
@@ -456,7 +457,7 @@ export default function AdminCustomersPage() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  
+
                   {/* Page Numbers */}
                   <div className="flex items-center space-x-1">
                     {getPageNumbers().map((page) => (
@@ -471,7 +472,7 @@ export default function AdminCustomersPage() {
                       </Button>
                     ))}
                   </div>
-                  
+
                   {/* Next Page */}
                   <Button
                     variant="outline"
@@ -482,7 +483,7 @@ export default function AdminCustomersPage() {
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
-                  
+
                   {/* Last Page */}
                   <Button
                     variant="outline"
