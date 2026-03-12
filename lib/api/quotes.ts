@@ -66,6 +66,7 @@ export interface Quote {
   
   special_instructions?: string
   internal_notes?: string
+  transit_days?: string
   
   requested_at: string
   sent_at?: string
@@ -166,7 +167,8 @@ export function transformQuoteForUI(backendQuote: Quote) {
       size: formatFileSize(a.file_size || 0)
     })),
     customer: backendQuote.customer,
-    specialInstructions: backendQuote.special_instructions || 'No special instructions'
+    specialInstructions: backendQuote.special_instructions || 'No special instructions',
+    transitDays: backendQuote.transit_days
   }
 }
 

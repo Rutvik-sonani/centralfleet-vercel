@@ -125,6 +125,7 @@ model Quote {
   deliveryInstructions   String?               @map("delivery_instructions")
   pickupInstructions     String?               @map("pickup_instructions")
   emailNotificationSent  Boolean?              @default(true) @map("email_notification_sent")
+  transitDays            String?               @map("transit_days") @db.VarChar(50)
   carrierRequests        CarrierQuoteRequest[]
   carrierQuotes          CarrierQuote[]
   orders                 Order[]

@@ -16,6 +16,8 @@ export interface Quote extends PrismaQuote {
     phone?: string
     contact?: string
   }
+  assignedCarrierQuoteId?: string
+  transitDays?: string
   // Updated interface to include phone and contact fields
   user?: {
     id: number
@@ -406,7 +408,7 @@ async function retryOperation<T>(
 export async function updateQuoteStatus(
   id: number, 
   status: 'requested' | 'sent' | 'accepted' | 'rejected' | 'cancelled',
-  pricing?: { price_per_vehicle?: number; total_price?: number; valid_until?: string }
+  pricing?: { price_per_vehicle?: number; total_price?: number; valid_until?: string; transit_days?: string }
 ): Promise<Quote | null> {
   try {
     console.log('🔍 [updateQuoteStatus] Starting with:', { id, status, pricing })
@@ -434,6 +436,9 @@ export async function updateQuoteStatus(
       }
       if (pricing.valid_until !== undefined) {
         updateData.validUntil = new Date(pricing.valid_until)
+      }
+      if (pricing.transit_days !== undefined) {
+        updateData.transitDays = pricing.transit_days
       }
     }
     
@@ -851,6 +856,8 @@ export function transformQuote(quote: any): Quote {
     requested_at: quote.requestedAt.toISOString(),
     sent_at: quote.sentAt?.toISOString(),
     responded_at: quote.respondedAt?.toISOString(),
+    transit_days: quote.transitDays,
+    transitDays: quote.transitDays,
     created_at: quote.createdAt.toISOString(),
     updated_at: quote.updatedAt.toISOString(),
     vehicles: quote.vehicles?.map(transformQuoteVehicle),

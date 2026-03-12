@@ -351,6 +351,7 @@ export async function updateQuotePricing(
     price_per_vehicle: number
     total_price: number
     valid_until: string | null
+    transit_days?: string | null
   }
 ): Promise<Quote | null> {
   try {
@@ -359,7 +360,8 @@ export async function updateQuotePricing(
       data: {
         pricePerVehicle: pricing.price_per_vehicle,
         totalPrice: pricing.total_price,
-        validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null
+        validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
+        transitDays: pricing.transit_days || null
       },
       include: {
         user: true,
@@ -618,6 +620,7 @@ export async function updateQuoteFull(
     price_per_vehicle?: number | null
     total_price?: number | null
     valid_until?: string | null
+    transit_days?: string | null
     internal_notes?: string
     pickup_address: string
     pickup_city: string
@@ -642,6 +645,7 @@ export async function updateQuoteFull(
         pricePerVehicle: quote.price_per_vehicle,
         totalPrice: quote.total_price,
         validUntil: quote.valid_until ? new Date(quote.valid_until) : null,
+        transitDays: quote.transit_days || null,
         internalNotes: quote.internal_notes || null,
         pickupAddress: quote.pickup_address,
         pickupCity: quote.pickup_city,

@@ -32,6 +32,7 @@ import {
   RefreshCw,
   X,
   Loader,
+  Truck,
 } from "lucide-react"
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
 import GoogleMapsRoute from "@/components/ui/google-maps-route"
@@ -92,6 +93,9 @@ interface Quote {
   expiresIn?: string
   isUrgent?: boolean
   isExpired?: boolean
+  transitDays?: string
+  createdAt?: string
+  updatedAt?: string
 }
 
 // Sample data - in real app this would come from API
@@ -682,6 +686,13 @@ export default function QuoteDetailsPage() {
         doc.setFontSize(8);
         doc.setFont('helvetica', 'normal');
         doc.text(`Valid until: ${formatDateTime(quote.pricing.validUntil)}`, pageWidth - 80, y + 38);
+        
+        if (quote.transitDays) {
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(...primaryColor);
+          doc.text(`Transit Days: ${quote.transitDays}`, pageWidth - 80, y + 43);
+          doc.setTextColor(0, 0, 0);
+        }
       }
 
       // Professional Footer
@@ -1153,6 +1164,15 @@ export default function QuoteDetailsPage() {
                         ${quote.pricing.totalPrice.toLocaleString()}
                       </span>
                     </div>
+                                        {quote.transitDays && (
+                      <div className="flex justify-between items-center mt-2 pt-2 border-t">
+                        <span className="text-sm text-gray-500">Transit Days:</span>
+                        <span className="text-sm font-semibold text-blue-600 flex items-center">
+                          <Truck className="h-4 w-4 mr-1" />
+                          {quote.transitDays} {quote.transitDays === '1' ? 'Day' : 'Days'}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-gray-500">Valid Until:</span>
                       <span className="text-sm text-gray-900">

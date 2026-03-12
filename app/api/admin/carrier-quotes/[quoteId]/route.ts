@@ -11,7 +11,7 @@ export async function GET(
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
-  
+
   try {
     const { quoteId } = await params
 
@@ -61,9 +61,9 @@ export async function GET(
 
     if (!carrierQuote) {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: 'Carrier quote not found' 
+        {
+          success: false,
+          error: 'Carrier quote not found'
         },
         { status: 404 }
       )
@@ -74,7 +74,7 @@ export async function GET(
       id: carrierQuote.id,
       carrierQuoteId: carrierQuote.carrierQuoteId,
       status: carrierQuote.status.toLowerCase(),
-      
+
       // Request info
       request: {
         id: carrierQuote.carrierRequest.id,
@@ -86,7 +86,7 @@ export async function GET(
         recentFollowUps: carrierQuote.carrierRequest.followUps,
         sentBy: carrierQuote.carrierRequest.sentByAdmin
       },
-      
+
       // Quote info
       quote: {
         id: carrierQuote.quote.id,
@@ -133,10 +133,11 @@ export async function GET(
         currentPricing: {
           pricePerVehicle: carrierQuote.quote.pricePerVehicle,
           totalPrice: carrierQuote.quote.totalPrice,
-          validUntil: carrierQuote.quote.validUntil
+          validUntil: carrierQuote.quote.validUntil,
+          transitDays: carrierQuote.quote.transitDays
         }
       },
-      
+
       // Carrier info
       carrier: {
         id: carrierQuote.carrier.id,
@@ -161,7 +162,7 @@ export async function GET(
           isPrimary: c.isPrimary
         }))
       },
-      
+
       // Pricing details
       pricing: {
         carrierAmount: carrierQuote.carrierAmount,
@@ -170,7 +171,7 @@ export async function GET(
         marginPercentage: carrierQuote.marginPercentage,
         paymentTerms: carrierQuote.paymentTerms
       },
-      
+
       // Service details
       service: {
         estimatedPickupDate: carrierQuote.estimatedPickupDate,
@@ -181,20 +182,20 @@ export async function GET(
         trackingIncluded: carrierQuote.trackingIncluded,
         storageAvailable: carrierQuote.storageAvailable
       },
-      
+
       // Insurance
       insurance: {
         coverage: carrierQuote.insuranceCoverage,
         deductible: carrierQuote.deductible
       },
-      
+
       // Terms and conditions
       terms: {
         validUntil: carrierQuote.validUntil,
         cancellationTerms: carrierQuote.cancellationTerms,
         specialRequirements: carrierQuote.specialRequirements
       },
-      
+
       // Contact
       contactPerson: carrierQuote.contactPerson ? {
         id: carrierQuote.contactPerson.id,
@@ -203,11 +204,11 @@ export async function GET(
         email: carrierQuote.contactPerson.email,
         phone: carrierQuote.contactPerson.phone
       } : null,
-      
+
       // Communication
       responseMessage: carrierQuote.responseMessage,
       attachmentUrls: carrierQuote.attachmentUrls,
-      
+
       // Admin tracking
       receivedAt: carrierQuote.receivedAt,
       reviewedAt: carrierQuote.reviewedAt,
@@ -215,7 +216,7 @@ export async function GET(
       adminNotes: carrierQuote.adminNotes,
       selectedForCustomer: carrierQuote.selectedForCustomer,
       selectedAt: carrierQuote.selectedAt,
-      
+
       // Meta
       createdAt: carrierQuote.createdAt,
       updatedAt: carrierQuote.updatedAt
@@ -229,10 +230,10 @@ export async function GET(
   } catch (error) {
     console.error('Error fetching carrier quote:', error)
     return NextResponse.json(
-      { 
-        success: false, 
+      {
+        success: false,
         error: 'Failed to fetch carrier quote',
-        details: error.message 
+        details: error.message
       },
       { status: 500 }
     )
@@ -247,7 +248,7 @@ export async function PATCH(
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
-  
+
   try {
     const { quoteId } = await params
     const body = await request.json()
@@ -262,9 +263,9 @@ export async function PATCH(
 
     if (!adminId) {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: 'Admin ID is required' 
+        {
+          success: false,
+          error: 'Admin ID is required'
         },
         { status: 400 }
       )
@@ -284,9 +285,9 @@ export async function PATCH(
 
     if (!carrierQuote) {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: 'Carrier quote not found' 
+        {
+          success: false,
+          error: 'Carrier quote not found'
         },
         { status: 404 }
       )
@@ -336,16 +337,16 @@ export async function PATCH(
 
     } else if (action === 'select_for_customer') {
       // Select this quote for the customer
-      
+
       // First, unselect any other quotes for this quote
       await prisma.carrierQuote.updateMany({
-        where: { 
+        where: {
           quoteId: carrierQuote.quoteId,
-          selectedForCustomer: true 
+          selectedForCustomer: true
         },
-        data: { 
+        data: {
           selectedForCustomer: false,
-          selectedAt: null 
+          selectedAt: null
         }
       })
 
@@ -367,12 +368,13 @@ export async function PATCH(
         await prisma.quote.update({
           where: { id: carrierQuote.quoteId },
           data: {
-            pricePerVehicle: customerQuoteData.pricePerVehicle ? 
+            pricePerVehicle: customerQuoteData.pricePerVehicle ?
               parseFloat(customerQuoteData.pricePerVehicle) : carrierQuote.customerAmount,
-            totalPrice: customerQuoteData.totalPrice ? 
+            totalPrice: customerQuoteData.totalPrice ?
               parseFloat(customerQuoteData.totalPrice) : carrierQuote.customerAmount,
-            validUntil: customerQuoteData.validUntil ? 
+            validUntil: customerQuoteData.validUntil ?
               new Date(customerQuoteData.validUntil) : carrierQuote.validUntil,
+            transitDays: carrierQuote.transitDays,
             status: 'SENT',
             sentAt: new Date()
           }
@@ -413,7 +415,7 @@ export async function PATCH(
       // Update carrierAmount if provided
       if (pricing && pricing.quoteAmount !== undefined) {
         updateData.carrierAmount = parseFloat(pricing.quoteAmount)
-        
+
         // Recalculate margin if customer amount exists
         if (carrierQuote.customerAmount) {
           const newMargin = parseFloat(carrierQuote.customerAmount) - parseFloat(pricing.quoteAmount)
@@ -441,9 +443,9 @@ export async function PATCH(
 
     } else {
       return NextResponse.json(
-        { 
-          success: false, 
-          error: 'Invalid action' 
+        {
+          success: false,
+          error: 'Invalid action'
         },
         { status: 400 }
       )
@@ -469,10 +471,10 @@ export async function PATCH(
   } catch (error) {
     console.error('Error updating carrier quote:', error)
     return NextResponse.json(
-      { 
-        success: false, 
+      {
+        success: false,
         error: 'Failed to update carrier quote',
-        details: error.message 
+        details: error.message
       },
       { status: 500 }
     )

@@ -371,6 +371,7 @@ export async function PATCH(
             pricePerVehicle: pricing.price_per_vehicle,
             totalPrice: pricing.total_price,
             validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
+            transitDays: pricing.transit_days || null,
             status: status.toUpperCase() as any,
             updatedAt: new Date()
           },

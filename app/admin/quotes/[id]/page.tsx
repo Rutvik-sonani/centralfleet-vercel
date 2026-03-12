@@ -157,6 +157,7 @@ interface Quote {
     pricePerVehicle: number
     totalPrice: number
     validUntil: string
+    transitDays?: string
     margin: number
     carrierCost: number
   }
@@ -179,7 +180,7 @@ interface Quote {
   specialRequirements?: string[]
   specialInstructions?: string
   carrierCost?: number
-  selectedCarrierQuoteId?: string
+  transitDays?: string
 }
 
 // Enhanced interfaces for carrier management
@@ -268,6 +269,7 @@ interface EmailTemplate {
 interface EditQuoteData {
   customerPrice: number
   validUntil: Date | undefined | null
+  transitDays: string
 }
 
 // Utility function to get status-specific quotes
@@ -373,6 +375,7 @@ export default function AdminQuoteDetailsPage() {
   const [editQuoteData, setEditQuoteData] = useState<EditQuoteData>({
     customerPrice: 0,
     validUntil: undefined,
+    transitDays: '',
   })
 
   // Inline editing state
@@ -381,10 +384,12 @@ export default function AdminQuoteDetailsPage() {
   const [editingVehicleIndex, setEditingVehicleIndex] = useState<number>(0)
   const [validationErrors, setValidationErrors] = useState<{
     customerPrice?: string;
+    transitDays?: string;
   }>({})
   const [editValues, setEditValues] = useState({
     customerPrice: 0,
     validUntil: "",
+    transitDays: "",
     // Vehicle fields
     year: "",
     make: "",
@@ -1424,7 +1429,8 @@ Central Fleet Team`,
       const pricingData = {
         price_per_vehicle: editQuoteData.customerPrice / quote.vehicles.length,
         total_price: editQuoteData.customerPrice,
-        valid_until: editQuoteData.validUntil?.toISOString() || null
+        valid_until: editQuoteData.validUntil?.toISOString() || null,
+        transit_days: editQuoteData.transitDays || null
       }
 
       // Make API call to update pricing and status
@@ -1868,8 +1874,9 @@ Central Fleet Team`,
 
     // Initialize editQuoteData with current quote values
     setEditQuoteData({
-      customerPrice: quote.pricing?.pricePerVehicle || 0,
+      customerPrice: quote.pricing?.totalPrice || 0,
       validUntil: (quote.pricing?.validUntil && quote.pricing.validUntil !== "--") ? new Date(quote.pricing.validUntil) : null,
+      transitDays: quote.pricing?.transitDays || "",
     })
 
     setShowEditQuoteModal(true)
@@ -1888,6 +1895,7 @@ Central Fleet Team`,
         ...editValues,
         customerPrice: quote.pricing?.totalPrice || 0,
         validUntil: quote.pricing?.validUntil || "",
+        transitDays: quote.pricing?.transitDays || "",
       })
     } else if (section === "vehicle" && quote.vehicles.length > 0) {
       // Use editingVehicleIndex for multiple vehicles, default to first vehicle
@@ -1958,7 +1966,8 @@ Central Fleet Team`,
         const pricingData = {
           price_per_vehicle: editValues.customerPrice / quote.vehicles.length,
           total_price: editValues.customerPrice,
-          valid_until: validUntilISO
+          valid_until: validUntilISO,
+          transit_days: editValues.transitDays || null
         }
 
         // When customer price is set, always move to ready_for_review regardless of carrier cost
@@ -4487,26 +4496,48 @@ Central Fleet Team`,
                       <div>
                         <p className="text-sm font-medium text-gray-500">Customer Price</p>
                         {editingSection === "pricing" ? (
-                          <div>
-                            <Input
-                              type="number"
-                              value={editValues.customerPrice || ""}
-                              onChange={(e) => {
-                                setEditValues({ ...editValues, customerPrice: Number.parseFloat(e.target.value) || 0 })
-                                // Clear error when user starts typing
-                                if (validationErrors.customerPrice) {
-                                  setValidationErrors({ ...validationErrors, customerPrice: undefined })
-                                }
-                              }}
-                              onKeyDown={handleKeyDown}
-                              placeholder="Enter customer price"
-                              autoFocus
-                              className={validationErrors.customerPrice ? "border-red-500" : ""}
-                            />
-                            {validationErrors.customerPrice && (
-                              <p className="text-red-500 text-sm mt-1">{validationErrors.customerPrice}</p>
-                            )}
-                          </div>
+                          <>
+                            <div>
+                              <Input
+                                type="number"
+                                value={editValues.customerPrice || ""}
+                                onChange={(e) => {
+                                  setEditValues({ ...editValues, customerPrice: Number.parseFloat(e.target.value) || 0 })
+                                  // Clear error when user starts typing
+                                  if (validationErrors.customerPrice) {
+                                    setValidationErrors({ ...validationErrors, customerPrice: undefined })
+                                  }
+                                }}
+                                onKeyDown={handleKeyDown}
+                                placeholder="Enter customer price"
+                                autoFocus
+                                className={validationErrors.customerPrice ? "border-red-500" : ""}
+                              />
+                              {validationErrors.customerPrice && (
+                                <p className="text-red-500 text-sm mt-1">{validationErrors.customerPrice}</p>
+                              )}
+                            </div>
+                            <div className="mt-4">
+                              <p className="text-sm font-medium text-gray-500">Transit Days</p>
+                              <div className="relative">
+                                <Input
+                                  type="text"
+                                  placeholder="e.g., 3 or 3-5"
+                                  value={editValues.transitDays || ""}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (validateTransitTime(value)) {
+                                      setEditValues({ ...editValues, transitDays: value });
+                                    }
+                                  }}
+                                  className="pr-12"
+                                />
+                                <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                                  <span className="text-gray-500 text-sm">days</span>
+                                </div>
+                              </div>
+                            </div>
+                          </>
                         ) : (
                           <p className="text-2xl font-bold text-gray-900">
                             {(quote.vehicles.length > 1 ? (
@@ -6898,6 +6929,27 @@ Central Fleet Team`,
                   className="w-full"
                   placeholder="Optional - Leave empty for no expiration"
                 />
+              </div>
+              <div>
+                <Label htmlFor="transitDays">Transit Days</Label>
+                <div className="relative">
+                  <Input
+                    id="transitDays"
+                    type="text"
+                    placeholder="e.g., 3 or 3-5"
+                    value={editQuoteData.transitDays || ""}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (validateTransitTime(value)) {
+                        setEditQuoteData({ ...editQuoteData, transitDays: value });
+                      }
+                    }}
+                    className="pr-12"
+                  />
+                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                    <span className="text-gray-500 text-sm">days</span>
+                  </div>
+                </div>
               </div>
               <div className="flex justify-end gap-3">
                 <Button variant="outline" onClick={() => setShowEditQuoteModal(false)} disabled={isLoading}>
