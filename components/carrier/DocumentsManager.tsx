@@ -45,6 +45,8 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
   const [documents, setDocuments] = useState<CarrierDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [selectedDocument, setSelectedDocument] = useState<CarrierDocument | null>(null)
@@ -128,6 +130,7 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
     e.preventDefault()
     if (!selectedDocument) return
 
+    setUpdating(true)
     try {
       const response = await fetch(`/api/admin/carriers/${carrierId}/documents/${selectedDocument.id}`, {
         method: 'PUT',
@@ -137,9 +140,7 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
         body: JSON.stringify({
           name: editForm.name,
           type: editForm.type,
-          expiryDate: editForm.expiryDate || null,
-          description: editForm.description,
-          status: editForm.status
+          description: editForm.description
         })
       })
 
@@ -151,13 +152,14 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
         ))
         setEditModalOpen(false)
         setSelectedDocument(null)
-        alert('Document updated successfully!')
       } else {
         alert('Failed to update document: ' + data.error)
       }
     } catch (error) {
       console.error('Error updating document:', error)
       alert('Failed to update document')
+    } finally {
+      setUpdating(false)
     }
   }
 
@@ -251,7 +253,7 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Documents & Compliance</CardTitle>
+          <CardTitle>Documents & Attachments</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="animate-pulse space-y-4">
@@ -270,10 +272,7 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Documents & Compliance</CardTitle>
-              <CardDescription>
-                Manage carrier documentation and compliance records
-              </CardDescription>
+              <CardTitle>Documents & Attachments</CardTitle>
             </div>
             <Button onClick={() => setUploadModalOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
@@ -290,102 +289,86 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
                 <p className="text-sm">Upload documents to track compliance status</p>
               </div>
             ) : (
-              documents.map((document) => (
-                <div key={document.id} className="border rounded-lg p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <h4 className="font-medium">{document.name}</h4>
-                        <p className="text-sm text-gray-600 capitalize">
-                          {document.type} • {formatFileSize(document.fileSize)}
-                        </p>
+              <div className="space-y-3">
+                {documents.map((document, index) => (
+                  <div key={document.id}>
+                    {index > 0 && <div className="border-b border-gray-100 my-2" />}
+                    <div className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                      <div className="flex items-center space-x-3 flex-1 min-w-0">
+                        <div className="flex-shrink-0 text-gray-500">
+                          <FileText className="h-8 w-8 text-blue-500 opacity-70" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center space-x-2 mb-1">
+                            <h4 className="text-sm font-medium text-gray-900 truncate">
+                              {document.name}
+                            </h4>
+                            <Badge variant="secondary" className="text-xs capitalize">
+                              {document.type.replace('_', ' ')}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center space-x-4 text-xs text-gray-500">
+                            <span className="flex items-center">
+                              <FileText className="h-3 w-3 mr-1" />
+                              {formatFileSize(document.fileSize)}
+                            </span>
+                            <span className="flex items-center">
+                              <Clock className="h-3 w-3 mr-1" />
+                              {new Date(document.uploadedAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                          {document.description && (
+                            <p className="text-xs text-gray-500 mt-1 truncate">{document.description}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-1 ml-3">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => window.open(document.url, '_blank')}
+                          className="h-8 w-8 p-0"
+                          title="View"
+                        >
+                          <Eye className="h-4 w-4 text-gray-500 hover:text-gray-700" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            const link = window.document.createElement('a')
+                            link.href = document.url
+                            link.download = document.name
+                            link.click()
+                          }}
+                          className="h-8 w-8 p-0"
+                          title="Download"
+                        >
+                          <Download className="h-4 w-4 text-gray-500 hover:text-gray-700" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(document)}
+                          className="h-8 w-8 p-0"
+                          title="Edit"
+                        >
+                          <Edit className="h-4 w-4 text-gray-500 hover:text-gray-700" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(document.id)}
+                          className="h-8 w-8 p-0 hover:bg-red-50"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4 text-red-500 hover:text-red-700" />
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      {getStatusIcon(document.status)}
-                      <Badge className={getStatusColor(document.status)}>
-                        {document.status.charAt(0).toUpperCase() + document.status.slice(1)}
-                      </Badge>
-                      {document.expiryDate && isExpiringSoon(document.expiryDate) && (
-                        <Badge className="bg-orange-100 text-orange-800">
-                          Expiring Soon
-                        </Badge>
-                      )}
-                    </div>
                   </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm mb-4">
-                    <div>
-                      <p className="text-gray-600">Uploaded</p>
-                      <p className="font-medium">
-                        {new Date(document.uploadedAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                    {document.expiryDate && (
-                      <div>
-                        <p className="text-gray-600">Expires</p>
-                        <p className="font-medium">
-                          {new Date(document.expiryDate).toLocaleDateString()}
-                        </p>
-                      </div>
-                    )}
-                    {document.verifiedAt && (
-                      <div>
-                        <p className="text-gray-600">Verified</p>
-                        <p className="font-medium">
-                          {new Date(document.verifiedAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {document.description && (
-                    <p className="text-sm text-gray-600 mb-4">{document.description}</p>
-                  )}
-
-                  <div className="flex justify-end space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => window.open(document.url, '_blank')}
-                    >
-                      <Eye className="h-4 w-4 mr-2" />
-                      View
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const link = document.createElement('a')
-                        link.href = document.url
-                        link.download = document.name
-                        link.click()
-                      }}
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditModal(document)}
-                    >
-                      <Edit className="h-4 w-4 mr-2" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDelete(document.id)}
-                      className="text-red-600 hover:text-red-700"
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
         </CardContent>
@@ -444,16 +427,6 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
                     <SelectItem value="other">Other</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-
-              <div>
-                <Label htmlFor="expiryDate">Expiry Date</Label>
-                <Input
-                  id="expiryDate"
-                  type="date"
-                  value={uploadForm.expiryDate}
-                  onChange={(e) => setUploadForm({ ...uploadForm, expiryDate: e.target.value })}
-                />
               </div>
 
               <div>
@@ -530,33 +503,6 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
               </div>
 
               <div>
-                <Label htmlFor="editStatus">Status</Label>
-                <Select 
-                  value={editForm.status} 
-                  onValueChange={(value) => setEditForm({ ...editForm, status: value as CarrierDocument['status'] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="valid">Valid</SelectItem>
-                    <SelectItem value="expired">Expired</SelectItem>
-                    <SelectItem value="pending">Pending Verification</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label htmlFor="editExpiryDate">Expiry Date</Label>
-                <Input
-                  id="editExpiryDate"
-                  type="date"
-                  value={editForm.expiryDate}
-                  onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
-                />
-              </div>
-
-              <div>
                 <Label htmlFor="editDescription">Description</Label>
                 <textarea
                   id="editDescription"
@@ -568,8 +514,8 @@ export default function DocumentsManager({ carrierId }: DocumentsManagerProps) {
               </div>
 
               <div className="flex gap-3 pt-4">
-                <Button type="submit" className="flex-1">
-                  Update Document
+                <Button type="submit" disabled={updating} className="flex-1">
+                  {updating ? 'Updating...' : 'Update Document'}
                 </Button>
                 <Button 
                   type="button" 

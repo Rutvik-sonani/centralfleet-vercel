@@ -76,6 +76,11 @@ model User {
   template_usage_logs                                                  template_usage_logs[]
   parentUser                                                           User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
   organizationUsers                                                    User[]                   @relation("OrganizationUsers")
+  carrierNotes                                                         CarrierNote[]
+  customerNotes                                                        CustomerNote[]
+  authoredCustomerNotes                                                CustomerNote[]           @relation("CustomerNoteAuthor")
+  customerDocuments                                                    CustomerDocument[]
+  uploadedCustomerDocuments                                            CustomerDocument[]       @relation("CustomerDocumentUploader")
 
   @@map("users")
 }
@@ -402,6 +407,7 @@ model Carrier {
   carrierRequests   CarrierQuoteRequest[]
   carrierQuotes     CarrierQuote[]
   orders            Order[]
+  carrierNotes      CarrierNote[]
 
   @@index([dotNumber])
   @@index([mcNumber])
@@ -1168,4 +1174,77 @@ enum TemplateCategory {
 enum TemplateStatus {
   active
   inactive
+}
+
+model CarrierNote {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  carrierId    String   @map("carrier_id") @db.VarChar(255)
+  content      String
+  type         NoteType @default(MANUAL)
+  authorId     Int?     @map("author_id")
+  authorName   String   @map("author_name") @db.VarChar(255)
+  activityType String?  @map("activity_type") @db.VarChar(50)
+  oldValue     String?  @map("old_value") @db.VarChar(255)
+  newValue     String?  @map("new_value") @db.VarChar(255)
+  isInternal   Boolean  @default(true) @map("is_internal")
+  priority     String?  @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  author       User?    @relation(fields: [authorId], references: [id])
+  carrier      Carrier  @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+
+  @@index([carrierId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([authorId])
+  @@map("carrier_notes")
+}
+
+model CustomerNote {
+  id           String   @id @default(cuid()) @db.VarChar(30)
+  customerId   Int      @map("customer_id")
+  content      String
+  type         NoteType @default(MANUAL)
+  authorId     Int?     @map("author_id")
+  authorName   String   @map("author_name") @db.VarChar(255)
+  activityType String?  @map("activity_type") @db.VarChar(50)
+  oldValue     String?  @map("old_value") @db.VarChar(255)
+  newValue     String?  @map("new_value") @db.VarChar(255)
+  isInternal   Boolean  @default(true) @map("is_internal")
+  priority     String?  @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  author       User?    @relation("CustomerNoteAuthor", fields: [authorId], references: [id])
+  customer     User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([type])
+  @@index([createdAt])
+  @@index([authorId])
+  @@map("customer_notes")
+}
+
+model CustomerDocument {
+  id          String         @id @db.VarChar(255)
+  customerId  Int            @map("customer_id")
+  name        String         @db.VarChar(255)
+  type        DocumentType
+  url         String         @db.VarChar(500)
+  uploadedAt  DateTime       @default(now()) @map("uploaded_at")
+  expiryDate  DateTime?      @map("expiry_date")
+  status      DocumentStatus @default(PENDING)
+  verifiedBy  String?        @map("verified_by") @db.VarChar(255)
+  verifiedAt  DateTime?      @map("verified_at")
+  fileSize    Int            @map("file_size")
+  mimeType    String         @map("mime_type") @db.VarChar(100)
+  description String?
+  uploadedBy  Int            @map("uploaded_by")
+  customer    User           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  uploader    User           @relation("CustomerDocumentUploader", fields: [uploadedBy], references: [id])
+
+  @@index([customerId])
+  @@index([status])
+  @@index([type])
+  @@index([uploadedAt])
+  @@map("customer_documents")
 }

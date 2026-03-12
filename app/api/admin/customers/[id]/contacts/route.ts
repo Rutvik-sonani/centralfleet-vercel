@@ -141,6 +141,18 @@ export async function POST(
       console.error('Failed to send contact creation notification emails:', emailError)
     }
 
+    // System note: contact added
+    await prisma.customerNote.create({
+      data: {
+        customerId,
+        content: `New contact added: ${contact.name} (${contactData.email})`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'contact_added',
+        isInternal: true
+      }
+    })
+
     return NextResponse.json({
       success: true,
       contact
@@ -198,13 +210,69 @@ export async function PUT(
       )
     }
 
+    // Get current contact for comparison
+    const currentContact = await prisma.customerContact.findUnique({
+      where: { id: parseInt(contactId) }
+    })
+
     const contact = await updateCustomerContact(parseInt(contactId), contactData)
     
-    if (!contact) {
+    if (!contact || !currentContact) {
       return NextResponse.json(
         { success: false, error: 'Failed to update contact' },
         { status: 500 }
       )
+    }
+
+    // Create per-field system notes
+    const fieldLabels: Record<string, string> = {
+      name: 'Name',
+      email: 'Email',
+      phone: 'Phone',
+      role: 'Role'
+    }
+
+    const formatValue = (val: any): string => {
+      if (val === null || val === undefined || val === '') return '(empty)'
+      return String(val)
+    }
+
+    const notePromises = []
+    for (const [key, label] of Object.entries(fieldLabels)) {
+      if (!(key in contactData)) continue
+      const oldVal = formatValue((currentContact as any)[key])
+      const newVal = formatValue(contactData[key])
+      
+      if (oldVal !== newVal) {
+        notePromises.push(prisma.customerNote.create({
+          data: {
+            customerId,
+            content: `Contact "${contact.name}" updated: ${label} changed from "${oldVal}" to "${newVal}"`,
+            type: 'SYSTEM_UPDATE',
+            authorName: 'System',
+            activityType: 'contact_updated',
+            oldValue: oldVal,
+            newValue: newVal,
+            isInternal: true
+          }
+        }))
+      }
+    }
+
+    if (notePromises.length > 0) {
+      await Promise.all(notePromises)
+    } else {
+      // Fallback if no specific fields changed but update was called
+      await prisma.customerNote.create({
+        data: {
+          customerId,
+          content: `Contact updated: ${contact.name}`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'contact_updated',
+          isInternal: true
+        }
+      })
     }
 
     return NextResponse.json({

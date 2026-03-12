@@ -97,8 +97,17 @@ export async function POST(
       // Log the follow-up communication
       console.log(`Follow-up email sent to ${carrier.name} (${recipientEmail}) for quote ${quoteId}`)
       
-      // TODO: Add communication log to database if needed
-      // This could be added to a carrier_communications table or quote_communications table
+      // Create system note
+      await prisma.carrierNote.create({
+        data: {
+          carrierId,
+          content: `Follow-up email sent to ${finalRecipientEmail} (Subject: ${subject})`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'profile_update', // Or create a new activity type if appropriate
+          isInternal: true
+        }
+      })
     }
 
     return NextResponse.json({

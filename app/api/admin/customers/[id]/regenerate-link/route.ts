@@ -92,6 +92,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       console.log('Password setup link regeneration email queued:', emailResult)
 
       if (emailResult.success) {
+        // Create system note
+        await prisma.customerNote.create({
+          data: {
+            customerId,
+            content: `Password setup link regenerated and sent to ${user.email}`,
+            type: 'SYSTEM_UPDATE',
+            authorName: 'System',
+            activityType: 'profile_update',
+            isInternal: true
+          }
+        })
+
         return NextResponse.json({
           success: true,
           message: 'Password setup link has been regenerated and sent to the customer.',

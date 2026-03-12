@@ -37,6 +37,8 @@ import {
 import DashboardLayout from "@/components/layout/admin-layout"
 import { CarrierAPI } from "@/lib/api/carriers"
 import { getAllOrders } from "@/lib/api/orders"
+import DocumentsManager from "@/components/carrier/DocumentsManager"
+import { Textarea } from "@/components/ui/textarea"
 
 interface Contact {
   id: string
@@ -130,6 +132,10 @@ export default function CarrierDetailPage() {
   const [addContactModalOpen, setAddContactModalOpen] = useState(false)
   const [messageModalOpen, setMessageModalOpen] = useState(false)
   const [selectedContact, setSelectedContact] = useState<any>(null)
+
+  // Notes state
+  const [notes, setNotes] = useState<any[]>([])
+  const [newNote, setNewNote] = useState("")
 
   // Form states
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
@@ -834,6 +840,13 @@ export default function CarrierDetailPage() {
           setPerformance(transformedPerformance)
         }
 
+        // Load notes
+        const notesRes = await fetch(`/api/admin/carriers/${carrierId}/notes`)
+        const notesData = await notesRes.json()
+        if (notesData.success) {
+          setNotes(notesData.notes)
+        }
+
       } catch (error) {
         console.error('Error loading carrier data:', error)
         // Fallback to mock data if API fails
@@ -894,6 +907,29 @@ export default function CarrierDetailPage() {
         return "bg-yellow-100 text-yellow-800"
       default:
         return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const handleAddNote = async () => {
+    if (!newNote.trim()) return
+
+    try {
+      const res = await fetch(`/api/admin/carriers/${carrierId}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: newNote,
+          author_id: 1,
+          author_name: "Admin"
+        })
+      })
+      const data = await res.json()
+      if (data.success) {
+        setNotes([data.note, ...notes])
+        setNewNote("")
+      }
+    } catch (e) {
+      console.error("Failed to add note", e)
     }
   }
 
@@ -1128,8 +1164,6 @@ export default function CarrierDetailPage() {
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="quote-history">Quote History</TabsTrigger>
             <TabsTrigger value="active-loads">Active Loads</TabsTrigger>
-            {/* <TabsTrigger value="performance">Performance</TabsTrigger>
-            <TabsTrigger value="documents">Documents</TabsTrigger> */}
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -1723,72 +1757,67 @@ export default function CarrierDetailPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="performance" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Monthly Performance</CardTitle>
-                <CardDescription>Shipments and on-time delivery rate</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {performance.map((month) => (
-                    <div key={month.month} className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span>{month.month}</span>
-                        <span>
-                          {month.shipments} shipments • {month.onTime}% on-time • {month.avgResponseTime}h avg response
-                        </span>
-                      </div>
-                      <Progress value={month.onTime} className="h-2" />
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="documents" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Documents &amp; Compliance</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium">Insurance Certificate</p>
-                        <p className="text-sm text-gray-600">Expires: {carrier.insuranceExpiry}</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Valid</Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium">DOT Registration</p>
-                        <p className="text-sm text-gray-600">DOT: {carrier.dotNumber}</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Valid</Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-3 border rounded">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                      <div>
-                        <p className="font-medium">MC Authority</p>
-                        <p className="text-sm text-gray-600">MC: {carrier.mcNumber}</p>
-                      </div>
-                    </div>
-                    <Badge variant="outline">Valid</Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
         </Tabs>
+
+        {/* Documents Section */}
+        <div className="mt-6">
+          <DocumentsManager carrierId={carrierId} />
+        </div>
+
+        {/* Internal Notes Section - Below Tabs */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Internal Notes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="border rounded-lg p-4 bg-gray-50">
+                <div className="flex gap-3">
+                  <Textarea
+                    placeholder="Add a note about this carrier..."
+                    value={newNote}
+                    onChange={(e) => setNewNote(e.target.value)}
+                    rows={3}
+                    className="flex-1"
+                  />
+                  <Button
+                    onClick={handleAddNote}
+                    disabled={!newNote.trim()}
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Note
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {notes && notes.length > 0 ? (
+                  notes.map((note) => (
+                    <div key={note.id} className="border rounded-lg p-4 bg-white">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-gray-900">{note.authorName || 'System'}</span>
+                          <Badge variant="outline" className="text-xs bg-gray-50">
+                            {note.type === 'MANUAL' ? 'Note' : note.type}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-gray-500">{note.timestamp}</span>
+                      </div>
+                      <p className="text-sm text-gray-700">{note.content}</p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                    <p>No internal notes yet.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Add Contact Modal */}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDetailedCustomer, updateCustomer } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { prisma } from '@/lib/prisma'
 
 export async function GET(
   request: NextRequest,
@@ -76,6 +77,9 @@ export async function PUT(
       )
     }
 
+    // Get current customer for comparison
+    const currentCustomer = await prisma.user.findUnique({ where: { id: customerId } })
+
     const updatedCustomer = await updateCustomer(customerId, updateData)
     
     if (!updatedCustomer) {
@@ -84,6 +88,49 @@ export async function PUT(
         { status: 500 }
       )
     }
+
+    // Create per-field system notes showing actual changes
+    const notePromises: Promise<any>[] = []
+
+    if (currentCustomer) {
+      const fieldLabels: Record<string, string> = {
+        firstName: 'First Name',
+        lastName: 'Last Name',
+        email: 'Email',
+        phone: 'Phone',
+        company: 'Company',
+        status: 'Status',
+        role: 'Role',
+      }
+
+      const formatValue = (val: any): string => {
+        if (val === null || val === undefined || val === '') return '(empty)'
+        return String(val)
+      }
+
+      for (const [key, label] of Object.entries(fieldLabels)) {
+        if (!(key in updateData)) continue
+        const oldVal = formatValue((currentCustomer as any)[key])
+        const newVal = formatValue(updateData[key])
+        
+        if (oldVal !== newVal) {
+          notePromises.push(prisma.customerNote.create({
+            data: {
+              customerId,
+              content: `${label} changed from "${oldVal}" to "${newVal}"`,
+              type: 'SYSTEM_UPDATE',
+              authorName: 'System',
+              activityType: key === 'status' ? 'status_change' : 'profile_update',
+              oldValue: oldVal,
+              newValue: newVal,
+              isInternal: true
+            }
+          }))
+        }
+      }
+    }
+
+    if (notePromises.length > 0) await Promise.all(notePromises)
 
     return NextResponse.json({
       success: true,

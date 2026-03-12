@@ -134,6 +134,18 @@ export async function POST(
       }
     })
 
+    // Create system note
+    await prisma.customerNote.create({
+      data: {
+        customerId,
+        content: `New address added: ${newAddress.name} (${newAddress.address})`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'profile_update',
+        isInternal: true
+      }
+    })
+
     return NextResponse.json({
       success: true,
       address: {
@@ -209,6 +221,11 @@ export async function PUT(
       })
     }
 
+    // Get current address for comparison
+    const currentAddress = await prisma.address.findUnique({
+      where: { id: addressId }
+    })
+
     // Update address
     const updatedAddress = await prisma.address.update({
       where: { 
@@ -236,6 +253,52 @@ export async function PUT(
         updatedAt: true
       }
     })
+
+    // Create per-field system notes
+    if (currentAddress) {
+      const fieldLabels: Record<string, string> = {
+        name: 'Label',
+        address: 'Address',
+        isMain: 'Main Address',
+        contactPerson: 'Contact Person',
+        contactPhone: 'Contact Phone'
+      }
+
+      const formatValue = (val: any): string => {
+        if (val === null || val === undefined || val === '') return '(empty)'
+        return String(val)
+      }
+
+      const updates: any = {
+        name: addressData.label.trim(),
+        address: addressData.address.trim(),
+        isMain: addressData.isMain || false,
+        contactPerson: addressData.contactPerson || null,
+        contactPhone: addressData.contactPhone || null
+      }
+
+      const notePromises = []
+      for (const [key, label] of Object.entries(fieldLabels)) {
+        const oldVal = formatValue((currentAddress as any)[key])
+        const newVal = formatValue(updates[key])
+        
+        if (oldVal !== newVal) {
+          notePromises.push(prisma.customerNote.create({
+            data: {
+              customerId,
+              content: `Address "${updatedAddress.name}" updated: ${label} changed from "${oldVal}" to "${newVal}"`,
+              type: 'SYSTEM_UPDATE',
+              authorName: 'System',
+              activityType: 'profile_update',
+              oldValue: oldVal,
+              newValue: newVal,
+              isInternal: true
+            }
+          }))
+        }
+      }
+      await Promise.all(notePromises)
+    }
 
     return NextResponse.json({
       success: true,
@@ -285,6 +348,11 @@ export async function DELETE(
       )
     }
 
+    // Find address for name in note
+    const address = await prisma.address.findUnique({
+      where: { id: addressId }
+    })
+
     // Delete address
     await prisma.address.delete({
       where: { 
@@ -292,6 +360,20 @@ export async function DELETE(
         userId: customerId 
       }
     })
+
+    // Create system note
+    if (address) {
+      await prisma.customerNote.create({
+        data: {
+          customerId,
+          content: `Address deleted: ${address.name} (${address.address})`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'profile_update',
+          isInternal: true
+        }
+      })
+    }
 
     return NextResponse.json({
       success: true,

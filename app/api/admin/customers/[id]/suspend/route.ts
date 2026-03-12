@@ -89,6 +89,20 @@ export async function POST(
     // Log the suspension for audit purposes
     console.log(`Organization suspended: Customer ${customer.email} (ID: ${customerId}) and ${deactivatedUsers.count} organization users at ${new Date().toISOString()}. Reason: ${reason}`)
 
+    // Create system note
+    await prisma.customerNote.create({
+      data: {
+        customerId,
+        content: `Customer organization suspended: ${reason}`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'status_change',
+        oldValue: 'ACTIVE',
+        newValue: 'SUSPENDED',
+        isInternal: true
+      }
+    })
+
     return NextResponse.json({
       success: true,
       message: `Organization suspended successfully. ${deactivatedUsers.count + 1} users deactivated.`,

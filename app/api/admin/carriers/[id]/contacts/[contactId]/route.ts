@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCarrierContact, updateCarrierContact, deleteCarrierContact } from '@/lib/admin/carrier-contacts'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { prisma } from '@/lib/prisma'
 
 // GET /api/admin/carriers/[id]/contacts/[contactId] - Get specific contact
 export async function GET(
@@ -91,15 +92,72 @@ export async function PATCH(
       }
     })
     
+    // Get current contact for comparison
+    const currentContact = await prisma.carrierContact.findUnique({
+      where: { id: contactId }
+    })
+
     const contact = await updateCarrierContact(carrierId, contactId, updateData)
     
-    if (!contact) {
+    if (!contact || !currentContact) {
       return NextResponse.json(
         { error: 'Contact not found or update failed' },
         { status: 404 }
       )
     }
-    
+
+    // Create per-field system notes
+    const fieldLabels: Record<string, string> = {
+      name: 'Name',
+      title: 'Title/Role',
+      email: 'Email',
+      phone: 'Phone',
+      mobile: 'Mobile'
+    }
+
+    const formatValue = (val: any): string => {
+      if (val === null || val === undefined || val === '') return '(empty)'
+      return String(val)
+    }
+
+    const notePromises = []
+    for (const [key, label] of Object.entries(fieldLabels)) {
+      if (!(key in updateData)) continue
+      const oldVal = formatValue((currentContact as any)[key])
+      const newVal = formatValue((updateData as any)[key])
+      
+      if (oldVal !== newVal) {
+        notePromises.push(prisma.carrierNote.create({
+          data: {
+            carrierId,
+            content: `Contact "${contact.name}" updated: ${label} changed from "${oldVal}" to "${newVal}"`,
+            type: 'SYSTEM_UPDATE',
+            authorName: 'System',
+            activityType: 'contact_updated',
+            oldValue: oldVal,
+            newValue: newVal,
+            isInternal: true
+          }
+        }))
+      }
+    }
+
+    if (notePromises.length > 0) {
+      await Promise.all(notePromises)
+    } else {
+      // Fallback if no specific fields changed but update was called
+      await prisma.carrierNote.create({
+        data: {
+          carrierId,
+          content: `Contact updated: ${contact.name}`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'contact_updated',
+          isInternal: true
+        }
+      })
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Contact updated successfully',
@@ -142,6 +200,18 @@ export async function DELETE(
       )
     }
     
+    // System note: contact deleted
+    await prisma.carrierNote.create({
+      data: {
+        carrierId,
+        content: `Contact deleted`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'contact_deleted',
+        isInternal: true
+      }
+    })
+
     return NextResponse.json({
       success: true,
       message: 'Contact deleted successfully'

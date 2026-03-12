@@ -79,6 +79,20 @@ export async function POST(
     // Log the activation for audit purposes
     console.log(`Organization activated: Customer ${customer.email} (ID: ${customerId}) and ${activatedUsers.count} organization users at ${new Date().toISOString()}`)
 
+    // Create system note
+    await prisma.customerNote.create({
+      data: {
+        customerId,
+        content: `Customer organization activated (${activatedUsers.count + 1} users)`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'status_change',
+        oldValue: 'INACTIVE',
+        newValue: 'ACTIVE',
+        isInternal: true
+      }
+    })
+
     return NextResponse.json({
       success: true,
       message: `Organization activated successfully. ${activatedUsers.count + 1} users activated.`,

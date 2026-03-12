@@ -29,40 +29,15 @@ export async function GET(
       )
     }
 
-    // For now, return mock data since we haven't set up the schema yet
-    const mockDocuments = [
-      {
-        id: 'doc1',
-        carrierId,
-        name: 'Insurance Certificate',
-        type: 'INSURANCE',
-        url: '/uploads/carriers/mock/insurance.pdf',
-        uploadedAt: new Date().toISOString(),
-        expiryDate: new Date(2025, 0, 1).toISOString(),
-        status: 'VALID',
-        fileSize: 1024 * 1024,
-        mimeType: 'application/pdf',
-        description: 'Primary insurance certificate'
-      },
-      {
-        id: 'doc2',
-        carrierId,
-        name: 'DOT Registration',
-        type: 'REGISTRATION',
-        url: '/uploads/carriers/mock/registration.pdf',
-        uploadedAt: new Date().toISOString(),
-        expiryDate: new Date(2024, 11, 31).toISOString(),
-        status: 'VALID',
-        fileSize: 512 * 1024,
-        mimeType: 'application/pdf',
-        description: 'DOT registration document'
-      }
-    ]
+    const documents = await prisma.carrierDocument.findMany({
+      where: { carrierId },
+      orderBy: { uploadedAt: 'desc' }
+    })
 
     return NextResponse.json({
       success: true,
-      documents: mockDocuments,
-      total: mockDocuments.length
+      documents,
+      total: documents.length
     })
 
   } catch (error) {
@@ -145,25 +120,38 @@ export async function POST(
     const buffer = Buffer.from(bytes)
     await writeFile(fullPath, buffer)
 
-    // For now, return mock response since we haven't set up the schema yet
-    const mockDocument = {
-      id: fileId,
-      carrierId,
-      name,
-      type,
-      url: `/${filePath}`,
-      uploadedAt: new Date().toISOString(),
-      expiryDate: expiryDate ? new Date(expiryDate).toISOString() : null,
-      status: 'PENDING',
-      fileSize: file.size,
-      mimeType: file.type,
-      description: description || null
-    }
+    // Save to database
+    const document = await prisma.carrierDocument.create({
+      data: {
+        id: fileId,
+        carrierId,
+        name,
+        type: type.toUpperCase() as any, // DocumentType enum
+        url: `/${filePath}`,
+        expiryDate: expiryDate ? new Date(expiryDate) : null,
+        status: 'PENDING',
+        fileSize: file.size,
+        mimeType: file.type,
+        description: description || null
+      }
+    })
+
+    // System note: document uploaded
+    await prisma.carrierNote.create({
+      data: {
+        carrierId,
+        content: `Document "${name}" was uploaded`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'document_uploaded',
+        isInternal: true
+      }
+    })
 
     return NextResponse.json({
       success: true,
       message: 'Document uploaded successfully',
-      document: mockDocument
+      document: document
     }, { status: 201 })
 
   } catch (error) {

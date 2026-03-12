@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCarrierContacts, addCarrierContact } from '@/lib/admin/carrier-contacts'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { prisma } from '@/lib/prisma'
 
 // GET /api/admin/carriers/[id]/contacts - Get all contacts for a carrier
 export async function GET(
@@ -100,6 +101,18 @@ export async function POST(
       )
     }
     
+    // System note: contact added
+    await prisma.carrierNote.create({
+      data: {
+        carrierId,
+        content: `New contact added: ${contact.name} (${contact.email})`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'contact_added',
+        isInternal: true
+      }
+    })
+
     return NextResponse.json({
       success: true,
       message: 'Contact added successfully',

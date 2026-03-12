@@ -51,6 +51,8 @@ import CustomerEditSectionModal from "@/components/modals/customer-edit-section-
 import SuspendOrganizationModal from "@/components/modals/suspend-organization-modal"
 import ActivateOrganizationModal from "@/components/modals/activate-organization-modal"
 import { AddressItem } from "@/components/ui/address-item"
+import CustomerDocuments from "@/components/customers/customer-documents"
+import { Textarea } from "@/components/ui/textarea"
 
 interface Contact {
   id: string
@@ -190,6 +192,10 @@ export default function CustomerDetailPage() {
   // Form states
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
   
+  // Notes state
+  const [notes, setNotes] = useState<any[]>([])
+  const [newNote, setNewNote] = useState("")
+
   // Loading states
   const [resettingPassword, setResettingPassword] = useState<string | null>(null)
   const [revokingAccess, setRevokingAccess] = useState<string | null>(null)
@@ -477,6 +483,30 @@ export default function CustomerDetailPage() {
     setShowPullStatement(false)
   }
 
+  const handleAddNote = async () => {
+    if (!newNote.trim()) return
+
+    try {
+      const res = await fetch(`/api/admin/customers/${customerId}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: newNote,
+          author_id: 1,
+          author_name: "Admin",
+          type: "MANUAL"
+        })
+      })
+      const data = await res.json()
+      if (data.success) {
+        setNotes([data.note, ...notes])
+        setNewNote("")
+      }
+    } catch (e) {
+      console.error("Failed to add note", e)
+    }
+  }
+
   // Contact editing functions
   const startEditingContact = (contact: Contact) => {
     setEditingContact(contact.id)
@@ -748,6 +778,13 @@ export default function CustomerDetailPage() {
         
         if (customerData.stats) {
           setStats(customerData.stats)
+        }
+        
+        // Load notes
+        const notesRes = await fetch(`/api/admin/customers/${customerId}/notes`)
+        const notesData = await notesRes.json()
+        if (notesData.success) {
+          setNotes(notesData.notes)
         }
         
       } catch (error) {
@@ -1709,7 +1746,68 @@ export default function CustomerDetailPage() {
               </CardContent>
             </Card>
           </TabsContent>
+
         </Tabs>
+
+        {/* Documents Section */}
+        <div className="mt-6">
+          <CustomerDocuments customerId={params.id} />
+        </div>
+
+        {/* Internal Notes Section - Below Tabs */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Internal Notes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="border rounded-lg p-4 bg-gray-50">
+                <div className="flex gap-3">
+                  <Textarea
+                    placeholder="Add a note about this customer..."
+                    value={newNote}
+                    onChange={(e) => setNewNote(e.target.value)}
+                    rows={3}
+                    className="flex-1"
+                  />
+                  <Button
+                    onClick={handleAddNote}
+                    disabled={!newNote.trim()}
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Note
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {notes && notes.length > 0 ? (
+                  notes.map((note) => (
+                    <div key={note.id} className="border rounded-lg p-4 bg-white">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-gray-900">{note.authorName || 'System'}</span>
+                          <Badge variant="outline" className="text-xs bg-gray-50">
+                            {note.type === 'MANUAL' ? 'Note' : note.type}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-gray-500">{note.timestamp}</span>
+                      </div>
+                      <p className="text-sm text-gray-700">{note.content}</p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                    <p>No internal notes yet.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Add Address Modal */}
