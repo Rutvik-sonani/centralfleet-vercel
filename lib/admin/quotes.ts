@@ -355,14 +355,20 @@ export async function updateQuotePricing(
   }
 ): Promise<Quote | null> {
   try {
+    // Build update payload and only touch transitDays when explicitly provided
+    const data: Parameters<typeof prisma.quote.update>[0]['data'] = {
+      pricePerVehicle: pricing.price_per_vehicle,
+      totalPrice: pricing.total_price,
+      validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
+    }
+
+    if (pricing.transit_days !== undefined) {
+      data.transitDays = pricing.transit_days || null
+    }
+
     const updatedQuote = await prisma.quote.update({
       where: { id: quoteId },
-      data: {
-        pricePerVehicle: pricing.price_per_vehicle,
-        totalPrice: pricing.total_price,
-        validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
-        transitDays: pricing.transit_days || null
-      },
+      data,
       include: {
         user: true,
         vehicles: true,

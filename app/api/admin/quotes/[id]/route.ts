@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { 
-  updateQuoteStatus, 
-  updateQuotePricing, 
+import {
+  updateQuoteStatus,
+  updateQuotePricing,
   updateQuoteRoute,
   updateQuoteInstructions,
   updateQuoteFull,
-  deleteQuote 
+  deleteQuote
 } from '@/lib/admin/quotes'
 import { getQuoteById } from '@/lib/quotes'
 import { prisma } from '@/lib/prisma'
@@ -365,16 +365,22 @@ export async function PATCH(
         }
         
         // Update both pricing and status in a single transaction
+        // Only update transitDays when explicitly provided so we don't wipe out carrier-based values
+        const pricingData: Parameters<typeof prisma.quote.update>[0]['data'] = {
+          pricePerVehicle: pricing.price_per_vehicle,
+          totalPrice: pricing.total_price,
+          validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
+          status: status.toUpperCase() as any,
+          updatedAt: new Date()
+        }
+
+        if (pricing.transit_days !== undefined) {
+          pricingData.transitDays = pricing.transit_days || null
+        }
+
         updatedQuote = await prisma.quote.update({
           where: { id: numericId },
-          data: {
-            pricePerVehicle: pricing.price_per_vehicle,
-            totalPrice: pricing.total_price,
-            validUntil: pricing.valid_until ? new Date(pricing.valid_until) : null,
-            transitDays: pricing.transit_days || null,
-            status: status.toUpperCase() as any,
-            updatedAt: new Date()
-          },
+          data: pricingData,
           include: {
             user: true,
             vehicles: true,

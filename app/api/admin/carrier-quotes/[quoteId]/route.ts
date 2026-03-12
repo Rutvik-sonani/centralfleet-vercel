@@ -441,6 +441,28 @@ export async function PATCH(
       })
       message = 'Received quote updated successfully'
 
+      // If this carrier quote is the one selected for the main quote, sync margin, carrier cost, and transit days to the Quote row
+      const mainQuote = carrierQuote.quote as { id: number; totalPrice: unknown; selectedCarrierQuoteId?: string | null; vehicles?: { length: number } }
+      if (mainQuote.selectedCarrierQuoteId === carrierQuote.carrierQuoteId && updatedQuote) {
+        const totalPrice = Number(mainQuote.totalPrice) || 0
+        const carrierAmount = Number(updatedQuote.carrierAmount) || 0
+        const profit = totalPrice - carrierAmount
+        const marginPct = totalPrice > 0 ? (profit / totalPrice) * 100 : 0
+        const vehicleCount = mainQuote.vehicles?.length ?? 1
+        await prisma.quote.update({
+          where: { id: carrierQuote.quoteId },
+          data: {
+            carrierCost: carrierAmount,
+            carrierCostPerVehicle: vehicleCount > 0 ? carrierAmount / vehicleCount : carrierAmount,
+            margin: profit,
+            marginPercentage: marginPct,
+            profit,
+            ...(updatedQuote.transitDays != null ? { transitDays: updatedQuote.transitDays } : {}),
+            updatedAt: new Date()
+          }
+        })
+      }
+
     } else {
       return NextResponse.json(
         {
