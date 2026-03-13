@@ -175,54 +175,8 @@ export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise
   total: number
 }> {
   try {
-    // Build where clause for carriers table
-    const whereClause: any = {}
-    
-    if (filters.status) {
-      whereClause.status = filters.status.toUpperCase()
-    }
-    
-    if (filters.preferred !== undefined) {
-      whereClause.preferred = filters.preferred
-    }
-    
-    if (filters.verified !== undefined) {
-      whereClause.verified = filters.verified
-    }
-    
-    if (filters.equipment_type) {
-      whereClause.equipmentTypes = {
-        has: filters.equipment_type
-      }
-    }
-    
-    if (filters.coverage_area) {
-      whereClause.coverageAreas = {
-        has: filters.coverage_area
-      }
-    }
-    
-    if (filters.performance_level) {
-      if (filters.performance_level === 'high') {
-        whereClause.performanceScore = { gte: 90 }
-      } else if (filters.performance_level === 'medium') {
-        whereClause.performanceScore = { gte: 80, lt: 90 }
-      } else if (filters.performance_level === 'low') {
-        whereClause.performanceScore = { lt: 80 }
-      }
-    }
-    
-    if (filters.search) {
-      whereClause.OR = [
-        { name: { contains: filters.search, mode: 'insensitive' } },
-        { dotNumber: { contains: filters.search, mode: 'insensitive' } },
-        { mcNumber: { contains: filters.search, mode: 'insensitive' } },
-        { contactName: { contains: filters.search, mode: 'insensitive' } },
-        { contactEmail: { contains: filters.search, mode: 'insensitive' } },
-        { contactPhone: { contains: filters.search, mode: 'insensitive' } }
-      ]
-    }
-    
+    const whereClause = buildCarrierWhereClause(filters, false) as Prisma.CarrierWhereInput
+
     // Build order by clause
     const orderBy: any = {}
     const sortBy = filters.sort_by || 'createdAt'
@@ -489,13 +443,56 @@ export async function deleteCarrier(carrierId: string): Promise<boolean> {
   }
 }
 
-// Get carrier statistics
-export async function getCarrierStats(): Promise<CarrierStats> {
+// Build base where clause for filtering (shared by getAllCarriers and getCarrierStats).
+// When forStats is true, status is omitted so counts can be computed per status with same filters.
+function buildCarrierWhereClause(filters: AdminCarrierFilters = {}, forStats = false): Record<string, unknown> {
+  const whereClause: any = {}
+  if (!forStats && filters.status) {
+    whereClause.status = filters.status.toUpperCase()
+  }
+  if (filters.preferred !== undefined) {
+    whereClause.preferred = filters.preferred
+  }
+  if (filters.verified !== undefined) {
+    whereClause.verified = filters.verified
+  }
+  if (filters.equipment_type) {
+    whereClause.equipmentTypes = { has: filters.equipment_type }
+  }
+  if (filters.coverage_area) {
+    whereClause.coverageAreas = { has: filters.coverage_area }
+  }
+  if (filters.performance_level) {
+    if (filters.performance_level === 'high') {
+      whereClause.performanceScore = { gte: 90 }
+    } else if (filters.performance_level === 'medium') {
+      whereClause.performanceScore = { gte: 80, lt: 90 }
+    } else if (filters.performance_level === 'low') {
+      whereClause.performanceScore = { lt: 80 }
+    }
+  }
+  if (filters.search) {
+    whereClause.OR = [
+      { name: { contains: filters.search, mode: 'insensitive' } },
+      { dotNumber: { contains: filters.search, mode: 'insensitive' } },
+      { mcNumber: { contains: filters.search, mode: 'insensitive' } },
+      { contactName: { contains: filters.search, mode: 'insensitive' } },
+      { contactEmail: { contains: filters.search, mode: 'insensitive' } },
+      { contactPhone: { contains: filters.search, mode: 'insensitive' } }
+    ]
+  }
+  return whereClause
+}
+
+// Get carrier statistics. Optional filters apply the same search/equipment/location/etc. as the list (status is ignored for tab counts).
+export async function getCarrierStats(filters?: Partial<AdminCarrierFilters>): Promise<CarrierStats> {
   try {
     const startOfMonth = new Date()
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
-    
+
+    const baseWhere = buildCarrierWhereClause({ ...filters }, true)
+
     const [
       totalCarriers,
       activeCarriers,
@@ -508,24 +505,27 @@ export async function getCarrierStats(): Promise<CarrierStats> {
       performanceData,
       loadData
     ] = await Promise.all([
-      prisma.carrier.count(),
-      prisma.carrier.count({ where: { status: 'ACTIVE' } }),
-      prisma.carrier.count({ where: { status: 'INACTIVE' } }),
-      prisma.carrier.count({ where: { status: 'PENDING' } }),
-      prisma.carrier.count({ where: { status: 'SUSPENDED' } }),
-      prisma.carrier.count({ where: { preferred: true } }),
-      prisma.carrier.count({ where: { verified: true } }),
+      prisma.carrier.count({ where: baseWhere }),
+      prisma.carrier.count({ where: { ...baseWhere, status: 'ACTIVE' } }),
+      prisma.carrier.count({ where: { ...baseWhere, status: 'INACTIVE' } }),
+      prisma.carrier.count({ where: { ...baseWhere, status: 'PENDING' } }),
+      prisma.carrier.count({ where: { ...baseWhere, status: 'SUSPENDED' } }),
+      prisma.carrier.count({ where: { ...baseWhere, preferred: true } }),
+      prisma.carrier.count({ where: { ...baseWhere, verified: true } }),
       prisma.carrier.count({
         where: {
+          ...baseWhere,
           createdAt: { gte: startOfMonth }
         }
       }),
       prisma.carrier.aggregate({
+        where: baseWhere,
         _avg: {
           performanceScore: true
         }
       }),
       prisma.carrier.aggregate({
+        where: baseWhere,
         _sum: {
           activeLoads: true,
           availableCapacity: true

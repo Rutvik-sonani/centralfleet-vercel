@@ -9,9 +9,16 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     
-    // Check if requesting stats
+    // Check if requesting stats (same filters as list so tab counts match current search/filters)
     if (searchParams.get('stats') === 'true') {
-      const stats = await getCarrierStats()
+      const statsFilters = {
+        equipment_type: searchParams.get('equipment_type') || undefined,
+        coverage_area: searchParams.get('coverage_area') || undefined,
+        performance_level: (searchParams.get('performance_level') as 'high' | 'medium' | 'low') || undefined,
+        preferred: searchParams.get('preferred') ? searchParams.get('preferred') === 'true' : undefined,
+        search: searchParams.get('search') || undefined
+      }
+      const stats = await getCarrierStats(statsFilters)
       return NextResponse.json({
         success: true,
         stats

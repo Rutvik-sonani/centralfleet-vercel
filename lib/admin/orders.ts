@@ -1,7 +1,17 @@
 import { prisma, setMiddlewareBypass } from '../prisma'
 import { Prisma } from '@prisma/client'
+import { OrderStatus } from '@prisma/client'
 import { Order } from '../orders'
 import { logStatusChange } from './order-notes'
+
+/** Valid OrderStatus enum values for filtering (matches Prisma schema) */
+const VALID_ORDER_STATUSES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED']
+
+function toValidOrderStatus(value: string | undefined): OrderStatus | undefined {
+  if (!value || value === 'all') return undefined
+  const upper = value.toUpperCase().replace(/-/g, '_')
+  return VALID_ORDER_STATUSES.includes(upper as OrderStatus) ? (upper as OrderStatus) : undefined
+}
 
 export interface AdminOrderFilters {
   status?: string
@@ -50,8 +60,9 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
     // Build where clause
     const whereClause: Prisma.OrderWhereInput = {}
     
-    if (filters.status) {
-      whereClause.status = filters.status.toUpperCase() as any
+    const statusFilter = toValidOrderStatus(filters.status)
+    if (statusFilter) {
+      whereClause.status = statusFilter
     }
     
     if (filters.user_id) {
@@ -260,8 +271,9 @@ export async function getOrderStats(filters?: {
       }
     }
     
-    if (filters?.status && filters.status !== 'all') {
-      whereClause.status = filters.status.toUpperCase() as any
+    const statusFilter = toValidOrderStatus(filters?.status)
+    if (statusFilter) {
+      whereClause.status = statusFilter
     }
     
     if (filters?.user_id) {

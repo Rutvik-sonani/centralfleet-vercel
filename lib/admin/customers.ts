@@ -62,6 +62,21 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
     const whereClause: Prisma.UserWhereInput = {
       parentUserId: null
     }
+
+    // Status filter at DB level (User.status is CustomerStatus: ACTIVE, INACTIVE, SUSPENDED)
+    if (filters.status) {
+      const statusUpper = filters.status.toUpperCase()
+      if (['ACTIVE', 'INACTIVE', 'SUSPENDED'].includes(statusUpper)) {
+        whereClause.status = statusUpper as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+      }
+    }
+
+    // Customer type filter at DB level (business = non-empty company, individual = empty company)
+    if (filters.customer_type === 'business') {
+      whereClause.company = { not: '' }
+    } else if (filters.customer_type === 'individual') {
+      whereClause.company = ''
+    }
     
     // Add additional filters
     if (filters.search) {
@@ -134,29 +149,9 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
     })
     
     // Transform users to customers with calculated metrics
-    const customers = await Promise.all(
-      users.map(async (user) => {
-        const customer = await transformUserToCustomer(user)
-        
-        // Apply status filter after transformation (since status is derived)
-        if (filters.status && customer.status !== filters.status) {
-          return null
-        }
-        
-        // Apply customer type filter
-        if (filters.customer_type && customer.customer_type !== filters.customer_type) {
-          return null
-        }
-        
-        return customer
-      })
-    )
+    const customers = await Promise.all(users.map((user) => transformUserToCustomer(user)))
     
-    // Filter out null results and recalculate total if needed
-    const filteredCustomers = customers.filter(customer => customer !== null) as Customer[]
-    const finalTotal = filters.status || filters.customer_type ? filteredCustomers.length : total
-    
-    return { customers: filteredCustomers, total: finalTotal }
+    return { customers, total }
   } catch (error) {
     console.error('Error getting all customers:', error)
     return { customers: [], total: 0 }
@@ -1172,15 +1167,19 @@ async function transformUserToCustomer(user: any): Promise<Customer> {
   // Calculate average order value
   const avgOrderValue = totalOrders > 0 ? Math.round(totalSpent / totalOrders) : 0
   
-  // Determine customer status based on recent activity
-  const now = new Date()
-  const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())
-  const hasRecentActivity = user.orders?.some((order: any) => new Date(order.createdAt) > threeMonthsAgo)
-  const hasRecentQuotes = user.quotes?.some((quote: any) => new Date(quote.createdAt) > threeMonthsAgo)
-  
-  let status: 'active' | 'inactive' | 'suspended' = 'inactive'
-  if (hasRecentActivity || hasRecentQuotes || totalOrders > 0) {
-    status = 'active'
+  // Use DB status (User.status = CustomerStatus) when present; otherwise derive from activity
+  const dbStatus = user.status && ['ACTIVE', 'INACTIVE', 'SUSPENDED'].includes(user.status)
+    ? (user.status as string).toLowerCase() as 'active' | 'inactive' | 'suspended'
+    : null
+  let status: 'active' | 'inactive' | 'suspended'
+  if (dbStatus) {
+    status = dbStatus
+  } else {
+    const now = new Date()
+    const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())
+    const hasRecentActivity = user.orders?.some((order: any) => new Date(order.createdAt) > threeMonthsAgo)
+    const hasRecentQuotes = user.quotes?.some((quote: any) => new Date(quote.createdAt) > threeMonthsAgo)
+    status = (hasRecentActivity || hasRecentQuotes || totalOrders > 0) ? 'active' : 'inactive'
   }
   
   // Determine customer type

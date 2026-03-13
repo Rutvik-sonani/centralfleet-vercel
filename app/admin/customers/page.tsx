@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useEffect, useCallback } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -63,18 +63,44 @@ interface Customer {
 
 export default function AdminCustomersPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [customers, setCustomers] = useState<Customer[]>([])
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all")
-  const [customerTypeFilter, setCustomerTypeFilter] = useState("all")
-  const [currentPage, setCurrentPage] = useState(1)
+  const [searchTerm, setSearchTerm] = useState(() => searchParams?.get("search") ?? "")
+  const [statusFilter, setStatusFilter] = useState(() => searchParams?.get("status") ?? "all")
+  const [customerTypeFilter, setCustomerTypeFilter] = useState(() => searchParams?.get("customer_type") ?? "all")
+  const [currentPage, setCurrentPage] = useState(() => {
+    const p = searchParams?.get("page")
+    return p ? Math.max(1, parseInt(p, 10)) : 1
+  })
   const [totalCustomers, setTotalCustomers] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
   const itemsPerPage = 20
   const totalPages = Math.ceil(totalCustomers / itemsPerPage)
+
+  const updateUrlParams = useCallback((params: { search?: string | null; status?: string | null; customer_type?: string | null; page?: number }) => {
+    const next = new URLSearchParams(searchParams?.toString() ?? "")
+    if (params.search !== undefined) {
+      if (params.search == null || params.search === "") next.delete("search")
+      else next.set("search", params.search)
+    }
+    if (params.status !== undefined) {
+      if (params.status == null || params.status === "all") next.delete("status")
+      else next.set("status", params.status)
+    }
+    if (params.customer_type !== undefined) {
+      if (params.customer_type == null || params.customer_type === "all") next.delete("customer_type")
+      else next.set("customer_type", params.customer_type)
+    }
+    if (params.page !== undefined) {
+      if (params.page <= 1) next.delete("page")
+      else next.set("page", String(params.page))
+    }
+    const q = next.toString()
+    router.push(`/admin/customers${q ? `?${q}` : ""}`, { scroll: false })
+  }, [router, searchParams])
 
   useEffect(() => {
     loadCustomers()
@@ -153,10 +179,37 @@ export default function AdminCustomersPage() {
   const formatCurrency = (amount: number) => `$${amount.toLocaleString()}`
   const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString()
 
+  const clearFilters = () => {
+    setSearchTerm("")
+    setStatusFilter("all")
+    setCustomerTypeFilter("all")
+    setCurrentPage(1)
+    router.push("/admin/customers", { scroll: false })
+  }
+
+  const handleSearchChange = (value: string) => {
+    setSearchTerm(value)
+    setCurrentPage(1)
+    updateUrlParams({ search: value || null, page: 1 })
+  }
+
+  const handleStatusChange = (value: string) => {
+    setStatusFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ status: value === "all" ? null : value, page: 1 })
+  }
+
+  const handleCustomerTypeChange = (value: string) => {
+    setCustomerTypeFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ customer_type: value === "all" ? null : value, page: 1 })
+  }
+
   // Pagination helper functions
   const goToPage = (page: number) => {
     if (page >= 1 && page <= totalPages) {
       setCurrentPage(page)
+      updateUrlParams({ page })
     }
   }
 
@@ -274,14 +327,14 @@ export default function AdminCustomersPage() {
                 <div className="relative">
                   <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Search customers..."
+                    placeholder="Search by name, email, company..."
                     value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onChange={(e) => handleSearchChange(e.target.value)}
                     className="pl-10"
                   />
                 </div>
               </div>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={statusFilter} onValueChange={handleStatusChange}>
                 <SelectTrigger className="w-[150px]">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -292,7 +345,7 @@ export default function AdminCustomersPage() {
                   <SelectItem value="suspended">Suspended</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={customerTypeFilter} onValueChange={setCustomerTypeFilter}>
+              <Select value={customerTypeFilter} onValueChange={handleCustomerTypeChange}>
                 <SelectTrigger className="w-[150px]">
                   <SelectValue placeholder="Type" />
                 </SelectTrigger>
@@ -302,14 +355,27 @@ export default function AdminCustomersPage() {
                   <SelectItem value="business">Business</SelectItem>
                 </SelectContent>
               </Select>
+              {(searchTerm || statusFilter !== "all" || customerTypeFilter !== "all") && (
+                <Button variant="outline" onClick={clearFilters} className="flex items-center gap-2">
+                  Clear Filters
+                </Button>
+              )}
             </div>
+            {(searchTerm || statusFilter !== "all" || customerTypeFilter !== "all") && (
+              <p className="text-sm text-gray-600 mt-3">
+                Showing {totalCustomers} result{totalCustomers !== 1 ? "s" : ""}
+                {searchTerm && ` matching "${searchTerm}"`}
+                {statusFilter !== "all" && ` · status: ${statusFilter}`}
+                {customerTypeFilter !== "all" && ` · type: ${customerTypeFilter}`}
+              </p>
+            )}
           </CardContent>
         </Card>
 
         {/* Customers Table */}
         <Card>
           <CardHeader>
-            <CardTitle>Customers ({stats?.total_customers || 0})</CardTitle>
+            <CardTitle>Customers ({totalCustomers})</CardTitle>
           </CardHeader>
           <CardContent>
             {error && (

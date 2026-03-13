@@ -63,10 +63,12 @@ export class CarrierAPI {
   }
   
   /**
-   * Get carrier statistics
+   * Get carrier statistics. Pass filters to get counts that match current search/equipment/location etc. (status tab counts).
    */
-  static async getCarrierStats(): Promise<CarrierStatsResponse> {
-    return apiRequest<CarrierStatsResponse>(CARRIER_ENDPOINTS.STATS)
+  static async getCarrierStats(filters?: CarrierFilters): Promise<CarrierStatsResponse> {
+    const query = filters && Object.keys(filters).length ? buildCarrierQuery(filters) : ''
+    const url = query ? `${CARRIER_ENDPOINTS.STATS}&${query}` : CARRIER_ENDPOINTS.STATS
+    return apiRequest<CarrierStatsResponse>(url)
   }
   
   /**

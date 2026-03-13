@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
+import { useState, useMemo, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -46,7 +46,7 @@ import {
   MessageSquare,
   Table
 } from "lucide-react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 
 // Carrier interface
 interface Carrier {
@@ -301,15 +301,17 @@ const carriersData: Carrier[] = [
 ]
 
 export default function CarriersPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const [carriers, setCarriers] = useState<Carrier[]>([])
   const [totalCarriers, setTotalCarriers] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all")
-  const [equipmentFilter, setEquipmentFilter] = useState("all")
-  const [locationFilter, setLocationFilter] = useState("all")
-  const [performanceFilter, setPerformanceFilter] = useState("all")
-  const [preferredFilter, setPreferredFilter] = useState("all")
+  const [searchTerm, setSearchTerm] = useState(() => searchParams?.get("search") ?? "")
+  const [statusFilter, setStatusFilter] = useState(() => searchParams?.get("status") ?? "all")
+  const [equipmentFilter, setEquipmentFilter] = useState(() => searchParams?.get("equipment") ?? "all")
+  const [locationFilter, setLocationFilter] = useState(() => searchParams?.get("location") ?? "all")
+  const [performanceFilter, setPerformanceFilter] = useState(() => searchParams?.get("performance") ?? "all")
+  const [preferredFilter, setPreferredFilter] = useState(() => searchParams?.get("preferred") ?? "all")
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [sortBy, setSortBy] = useState("name")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc")
@@ -317,7 +319,10 @@ export default function CarriersPage() {
   const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   const [messageCarriers, setMessageCarriers] = useState<string[]>([])
   const [isUsingMockData, setIsUsingMockData] = useState(false)
-  const [currentPage, setCurrentPage] = useState(1)
+  const [currentPage, setCurrentPage] = useState(() => {
+    const p = searchParams?.get("page")
+    return p ? Math.max(1, parseInt(p, 10)) : 1
+  })
   const [pageSize, setPageSize] = useState(12)
   const [allCarriersForStats, setAllCarriersForStats] = useState<Carrier[]>([])
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
@@ -334,7 +339,40 @@ export default function CarriersPage() {
     status: true,
     actions: true
   })
-  const router = useRouter()
+
+  const updateUrlParams = useCallback((params: { search?: string | null; status?: string | null; equipment?: string | null; location?: string | null; performance?: string | null; preferred?: string | null; page?: number }) => {
+    const next = new URLSearchParams(searchParams?.toString() ?? "")
+    if (params.search !== undefined) {
+      if (params.search == null || params.search === "") next.delete("search")
+      else next.set("search", params.search)
+    }
+    if (params.status !== undefined) {
+      if (params.status == null || params.status === "all") next.delete("status")
+      else next.set("status", params.status)
+    }
+    if (params.equipment !== undefined) {
+      if (params.equipment == null || params.equipment === "all") next.delete("equipment")
+      else next.set("equipment", params.equipment)
+    }
+    if (params.location !== undefined) {
+      if (params.location == null || params.location === "all") next.delete("location")
+      else next.set("location", params.location)
+    }
+    if (params.performance !== undefined) {
+      if (params.performance == null || params.performance === "all") next.delete("performance")
+      else next.set("performance", params.performance)
+    }
+    if (params.preferred !== undefined) {
+      if (params.preferred == null || params.preferred === "all") next.delete("preferred")
+      else next.set("preferred", params.preferred)
+    }
+    if (params.page !== undefined) {
+      if (params.page <= 1) next.delete("page")
+      else next.set("page", String(params.page))
+    }
+    const q = next.toString()
+    router.push(`/admin/carriers${q ? `?${q}` : ""}`, { scroll: false })
+  }, [router, searchParams])
 
   // Function to calculate active loads for carriers based on dispatched and in-transit orders
   const calculateActiveLoadsForCarriers = async (carriersList: Carrier[]) => {
@@ -449,15 +487,20 @@ export default function CarriersPage() {
     loadCarriers()
   }, [currentPage, pageSize, searchTerm, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder])
 
-  // Load carrier stats (using dedicated stats endpoint)
+  // Load carrier stats with same filters as list so status tab counts match current search/equipment/location
   useEffect(() => {
     const loadStatsData = async () => {
       try {
         const { CarrierAPI } = await import('@/lib/api/carriers')
-        const response = await CarrierAPI.getCarrierStats()
-        
+        const statsFilters: Record<string, string | number | boolean | undefined> = {}
+        if (searchTerm.trim()) statsFilters.search = searchTerm.trim()
+        if (equipmentFilter !== "all") statsFilters.equipment_type = equipmentFilter
+        if (locationFilter !== "all") statsFilters.coverage_area = locationFilter
+        if (performanceFilter !== "all") statsFilters.performance_level = performanceFilter
+        if (preferredFilter !== "all") statsFilters.preferred = preferredFilter === "preferred"
+        const response = await CarrierAPI.getCarrierStats(statsFilters)
+
         if (response.success) {
-          // Convert stats to carrier format for compatibility with existing UI
           const statsAsCarriers = [
             ...Array(response.stats.active_carriers).fill({ status: 'active' }),
             ...Array(response.stats.inactive_carriers).fill({ status: 'inactive' }),
@@ -475,7 +518,7 @@ export default function CarriersPage() {
     }
 
     loadStatsData()
-  }, [])
+  }, [searchTerm, equipmentFilter, locationFilter, performanceFilter, preferredFilter])
 
   // Calculate pagination info (server-side pagination)
   const totalPages = Math.ceil(totalCarriers / pageSize)
@@ -487,7 +530,8 @@ export default function CarriersPage() {
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
-    setCurrentPage(1) // Reset to first page when searching
+    setCurrentPage(1)
+    updateUrlParams({ search: term || null, page: 1 })
   }
 
   const clearFilters = () => {
@@ -497,11 +541,43 @@ export default function CarriersPage() {
     setLocationFilter("all")
     setPerformanceFilter("all")
     setPreferredFilter("all")
-    setCurrentPage(1) // Reset to first page when clearing filters
+    setCurrentPage(1)
+    router.push("/admin/carriers", { scroll: false })
+  }
+
+  const handleStatusFilterChange = (value: string) => {
+    setStatusFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ status: value === "all" ? null : value, page: 1 })
+  }
+
+  const handleEquipmentFilterChange = (value: string) => {
+    setEquipmentFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ equipment: value === "all" ? null : value, page: 1 })
+  }
+
+  const handleLocationFilterChange = (value: string) => {
+    setLocationFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ location: value === "all" ? null : value, page: 1 })
+  }
+
+  const handlePerformanceFilterChange = (value: string) => {
+    setPerformanceFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ performance: value === "all" ? null : value, page: 1 })
+  }
+
+  const handlePreferredFilterChange = (value: string) => {
+    setPreferredFilter(value)
+    setCurrentPage(1)
+    updateUrlParams({ preferred: value === "all" ? null : value, page: 1 })
   }
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page)
+    updateUrlParams({ page })
   }
 
   const handlePageSizeChange = (size: number) => {
@@ -742,10 +818,7 @@ export default function CarriersPage() {
                 return (
                   <button
                     key={tab.key}
-                    onClick={() => {
-                      setStatusFilter(tab.key)
-                      setCurrentPage(1)
-                    }}
+                    onClick={() => handleStatusFilterChange(tab.key)}
                     className={`ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:text-accent-foreground border h-9 rounded-md px-3 flex items-center space-x-2 ${
                       statusFilter === tab.key
                         ? "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100"
@@ -776,7 +849,8 @@ export default function CarriersPage() {
                     />
                     {searchTerm && (
                       <button
-                        onClick={() => setSearchTerm("")}
+                        type="button"
+                        onClick={() => handleSearch("")}
                         className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
                       >
                         <X className="h-4 w-4" />
@@ -786,10 +860,7 @@ export default function CarriersPage() {
                 </div>
 
                 <div className="flex gap-2 flex-wrap">
-                  <Select value={equipmentFilter} onValueChange={(value) => {
-                    setEquipmentFilter(value)
-                    setCurrentPage(1)
-                  }}>
+                  <Select value={equipmentFilter} onValueChange={handleEquipmentFilterChange}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="All Equipment" />
                     </SelectTrigger>
@@ -802,10 +873,7 @@ export default function CarriersPage() {
                     </SelectContent>
                   </Select>
 
-                  <Select value={locationFilter} onValueChange={(value) => {
-                    setLocationFilter(value)
-                    setCurrentPage(1)
-                  }}>
+                  <Select value={locationFilter} onValueChange={handleLocationFilterChange}>
                     <SelectTrigger className="w-48">
                       <SelectValue placeholder="All Locations" />
                     </SelectTrigger>
@@ -818,12 +886,30 @@ export default function CarriersPage() {
                     </SelectContent>
                   </Select>
 
+                  {(searchTerm || statusFilter !== "all" || equipmentFilter !== "all" || locationFilter !== "all" || performanceFilter !== "all" || preferredFilter !== "all") && (
+                    <Button variant="outline" onClick={clearFilters} className="flex items-center gap-2">
+                      <X className="h-4 w-4" />
+                      Clear Filters
+                    </Button>
+                  )}
+
                   <Button variant="outline" className="flex items-center gap-2">
                     <Filter className="h-4 w-4" />
                     More Filters
                   </Button>
                 </div>
               </div>
+              {(searchTerm || statusFilter !== "all" || equipmentFilter !== "all" || locationFilter !== "all" || performanceFilter !== "all" || preferredFilter !== "all") && (
+                <p className="text-sm text-gray-600">
+                  Showing {totalCarriers} carrier{totalCarriers !== 1 ? "s" : ""}
+                  {searchTerm && ` matching "${searchTerm}"`}
+                  {statusFilter !== "all" && ` · status: ${statusFilter}`}
+                  {equipmentFilter !== "all" && ` · equipment: ${equipmentFilter}`}
+                  {locationFilter !== "all" && ` · location: ${locationFilter}`}
+                  {performanceFilter !== "all" && ` · performance: ${performanceFilter}`}
+                  {preferredFilter !== "all" && ` · preferred: ${preferredFilter}`}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
