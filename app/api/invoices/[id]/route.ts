@@ -9,6 +9,21 @@ import {
   updateInvoiceTermsOnly
 } from '@/lib/invoices'
 
+/** Map Prisma user (camelCase) to customer shape (snake_case) for draft invoice — same as invoice details page. */
+function draftUserToCustomer(user: { id: number; firstName: string; lastName: string; email: string; company: string; phone?: string; billingAddress?: { address?: string; street?: string; city?: string; province?: string; postalCode?: string } } | null | undefined) {
+  if (!user) return undefined
+  const billing = user.billingAddress as { address?: string; street?: string; city?: string; province?: string; postalCode?: string } | null | undefined
+  return {
+    id: user.id,
+    first_name: user.firstName,
+    last_name: user.lastName,
+    email: user.email,
+    company: user.company,
+    phone: user.phone ?? undefined,
+    billing_address: billing ? { street: billing.street ?? billing.address, city: billing.city, province: billing.province, postal_code: billing.postalCode } : undefined
+  }
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -67,7 +82,7 @@ export async function GET(
               from_tax_id: draftInvoice.from_tax_id,
               lineItems: draftInvoice.line_items || [],
               order: draftInvoice.order,
-              customer: draftInvoice.order?.user,
+              customer: draftUserToCustomer(draftInvoice.order?.user),
               user: draftInvoice.user
             }
           }
@@ -186,7 +201,7 @@ export async function GET(
               from_tax_id: draftInvoice.from_tax_id,
               lineItems: draftInvoice.line_items || [],
               order: draftInvoice.order,
-              customer: draftInvoice.order?.user,
+              customer: draftUserToCustomer(draftInvoice.order?.user),
               user: draftInvoice.user
             }
           }

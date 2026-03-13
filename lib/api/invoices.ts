@@ -197,9 +197,10 @@ export async function getInvoiceSummary(userId: number) {
   }
 }
 
-export async function getInvoiceById(invoiceId: string): Promise<Invoice | null> {
+export async function getInvoiceById(invoiceId: string, options?: { status?: string }): Promise<Invoice | null> {
   try {
-    const response = await fetch(`/api/invoices/${invoiceId}`)
+    const qs = options?.status ? `?status=${encodeURIComponent(options.status)}` : ''
+    const response = await fetch(`/api/invoices/${invoiceId}${qs}`)
     const result = await response.json()
     
     if (!response.ok) {

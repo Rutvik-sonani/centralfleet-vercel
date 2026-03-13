@@ -39,8 +39,8 @@ import {
   getInvoiceById,
   Invoice 
 } from "@/lib/api/invoices"
-import { generateInvoicePDFReact } from "@/lib/pdf-react"
 import { useRouter } from "next/navigation"
+import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 
 const getStatusColor = (status: string) => {
   switch (status.toLowerCase()) {
@@ -107,157 +107,6 @@ const formatCurrency = (amount: number) => {
   }).format(amount)
 }
 
-// Helper function to transform API invoice data to PDF format
-const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
-  // Extract vehicle information - try multiple sources
-  const vehicle = apiInvoice.order?.vehicle || apiInvoice.order?.quote?.vehicles?.[0]
-  const vehicleInfo = vehicle 
-    ? `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.type ? ` ${vehicle.type}` : ''}`.trim()
-    : 'Vehicle Info N/A'
-  
-  const route = apiInvoice.order?.quote 
-    ? `${apiInvoice.order.quote.pickupCity}, ${apiInvoice.order.quote.pickupState} → ${apiInvoice.order.quote.deliveryCity}, ${apiInvoice.order.quote.deliveryState}`
-    : 'Route N/A'
-  
-  // Extract pickup and delivery addresses with proper structure
-  const pickupLocation = apiInvoice.order?.quote ? {
-    address: apiInvoice.order.quote.pickupAddress || 'Address not available',
-    city: apiInvoice.order.quote.pickupCity || '',
-    state: apiInvoice.order.quote.pickupState || '',
-    zip: (apiInvoice.order.quote as any).pickupZip || ''
-  } : null
-    
-  const deliveryLocation = apiInvoice.order?.quote ? {
-    address: apiInvoice.order.quote.deliveryAddress || 'Address not available', 
-    city: apiInvoice.order.quote.deliveryCity || '',
-    state: apiInvoice.order.quote.deliveryState || '',
-    zip: (apiInvoice.order.quote as any).deliveryZip || ''
-  } : null
-  
-  return {
-    id: apiInvoice.invoice_id,
-    number: apiInvoice.invoice_id,
-    status: (apiInvoice.status as "paid" | "unpaid" | "overdue" | "processing" | "cancelled") || "unpaid",
-    statusLabel: formatStatus(apiInvoice.status),
-    issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
-      month: 'long', day: 'numeric', year: 'numeric' 
-    }),
-    dueDate: new Date(apiInvoice.due_date).toLocaleDateString('en-US', { 
-      month: 'long', day: 'numeric', year: 'numeric' 
-    }),
-    paidDate: apiInvoice.paid_date ? new Date(apiInvoice.paid_date).toLocaleDateString('en-US', { 
-      month: 'long', day: 'numeric', year: 'numeric' 
-    }) : undefined,
-    amount: apiInvoice.total_amount,
-    subtotal: apiInvoice.subtotal,
-    tax: apiInvoice.tax_amount,
-    taxRate: (apiInvoice.tax_rate || (apiInvoice.gst_rate || 0) + (apiInvoice.pst_rate || 0)) * 100,
-    gstRate: apiInvoice.gst_rate || 0,
-    gstAmount: apiInvoice.gst_amount || 0,
-    qstRate: (apiInvoice as any).qst_rate || 0,
-    qstAmount: (apiInvoice as any).qst_amount || 0,
-    hstRate: (apiInvoice as any).hst_rate || 0,
-    hstAmount: (apiInvoice as any).hst_amount || 0,
-    pstRate: (apiInvoice as any).pst_rate || 0,
-    pstAmount: (apiInvoice as any).pst_amount || 0,
-    lineItems: apiInvoice.order?.quote?.vehicles && apiInvoice.order.quote.vehicles.length > 1 ? 
-      apiInvoice.order.quote.vehicles.map((v, index) => ({
-        description: `Vehicle Transport Service (${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''})`.trim(),
-        details: `Quantity: 1`,
-        quantity: 1,
-        unitPrice: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
-        total: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
-      })) :
-      (vehicle ? [
-        {
-          description: `Vehicle Transport Service`,
-          details: `Quantity: 1`,
-          quantity: 1,
-          unitPrice: apiInvoice.subtotal,
-          total: apiInvoice.subtotal,
-        }
-      ] : apiInvoice.lineItems?.map(item => ({
-        description: item.description.length > 30 ? item.description.substring(0, 30) + '...' : item.description,
-        details: `Quantity: ${item.quantity}`,
-        quantity: item.quantity,
-        unitPrice: item.unit_price,
-        total: item.total_price,
-      })) || [
-        {
-          description: 'Vehicle Transport Service',
-          details: `Quantity: 1`,
-          quantity: 1,
-          unitPrice: apiInvoice.subtotal,
-          total: apiInvoice.subtotal,
-        }
-      ]),
-    customer: {
-      name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 
-             apiInvoice.user ? `${apiInvoice.user.firstName} ${apiInvoice.user.lastName}` : 'Customer Name',
-      company: apiInvoice.customer?.company || apiInvoice.user?.company || 'Individual',
-      phone: apiInvoice.customer?.phone || apiInvoice.user?.phone || 'N/A',
-      email: apiInvoice.customer?.email || apiInvoice.user?.email || 'N/A',
-      billingAddress: {
-        street: apiInvoice.customer?.billing_address?.street || 
-                apiInvoice.user?.billingAddress?.address || 'Address not provided',
-        city: apiInvoice.customer?.billing_address?.city || 
-              apiInvoice.user?.billingAddress?.city || 'City not provided',
-        province: apiInvoice.customer?.billing_address?.province || 
-                  apiInvoice.user?.billingAddress?.province || 'Province not provided',
-        postalCode: apiInvoice.customer?.billing_address?.postal_code || 
-                    apiInvoice.user?.billingAddress?.postalCode || 'Postal code not provided',
-      },
-    },
-    company: {
-      name: apiInvoice.fromCompanyName || 'Central Fleet Transport',
-      address: {
-        street: apiInvoice.fromStreetAddress || '456 Transport Way',
-        city: apiInvoice.fromCity || 'Montreal',
-        province: apiInvoice.fromProvince || 'QC',
-        postalCode: apiInvoice.fromPostalCode || 'H3B 2Y7',
-      },
-      phone: apiInvoice.fromPhone || '(514) 556-3597',
-      email: apiInvoice.fromEmail || 'info@centralfleet.ca',
-      taxId: apiInvoice.fromTaxId || '123456789 RT0001',
-    },
-    // Additional data for enhanced PDF
-    pickupLocation: apiInvoice.order?.quote ? {
-      address: apiInvoice.order.quote.pickupAddress || 'Address not available',
-      city: apiInvoice.order.quote.pickupCity || '',
-      state: apiInvoice.order.quote.pickupState || '',
-      zip: (apiInvoice.order.quote as any).pickupZip || ''
-    } : null,
-    deliveryLocation: apiInvoice.order?.quote ? {
-      address: apiInvoice.order.quote.deliveryAddress || 'Address not available',
-      city: apiInvoice.order.quote.deliveryCity || '',
-      state: apiInvoice.order.quote.deliveryState || '',
-      zip: (apiInvoice.order.quote as any).deliveryZip || ''
-    } : null,
-    vehicles: apiInvoice.order?.quote?.vehicles ? 
-      apiInvoice.order.quote.vehicles.map(v => ({
-        id: v.id || 0,
-        year: v.year?.toString() || '',
-        make: v.make || '',
-        model: v.model || '',
-        vin: v.vin || '',
-      })) : 
-      (vehicle ? [{
-        id: vehicle.id || 0,
-        year: vehicle.year?.toString() || '',
-        make: vehicle.make || '',
-        model: vehicle.model || '',
-        vin: vehicle.vin || '',
-      }] : null),
-    order: {
-      id: apiInvoice.order?.orderId || 'N/A',
-      status: apiInvoice.order?.status || 'N/A',
-      vehicle: vehicleInfo,
-      route: route,
-      vehicleId: apiInvoice.order?.vehicleId || 0,
-    },
-  }
-}
-
 export default function AdminInvoicesPage() {
   const router = useRouter()
   
@@ -304,6 +153,11 @@ export default function AdminInvoicesPage() {
     status: true,
     actions: true
   })
+
+  // Invoice view popup (no details page)
+  const [showInvoicePopup, setShowInvoicePopup] = useState(false)
+  const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
+  const [invoicePopupIsDraft, setInvoicePopupIsDraft] = useState(false)
 
   // Enhanced filtering with customer and date range filters
   const filteredInvoices = useMemo(() => {
@@ -636,67 +490,19 @@ export default function AdminInvoicesPage() {
   const handleDownloadPDF = async (invoiceId: string) => {
     setLoading(invoiceId, true)
     try {
-      // Fetch the full invoice data
-      const fullInvoice = await getInvoiceById(invoiceId)
-      if (!fullInvoice) {
-        alert(`❌ Could not load invoice ${invoiceId}`)
-        return
-      }
-      
-      // Transform to PDF format
-      const pdfInvoice = await transformInvoiceForPDF(fullInvoice)
-      
-      // Generate and download the PDF using React-PDF for pixel-perfect design
-      await generateInvoicePDFReact({
-        number: pdfInvoice.number,
-        issueDate: pdfInvoice.issueDate,
-        dueDate: pdfInvoice.dueDate,
-        subtotal: pdfInvoice.subtotal,
-        tax: pdfInvoice.tax,
-        taxRate: pdfInvoice.taxRate,
-        gstRate: pdfInvoice.gstRate,
-        gstAmount: pdfInvoice.gstAmount,
-        qstRate: pdfInvoice.qstRate,
-        qstAmount: pdfInvoice.qstAmount,
-        hstRate: pdfInvoice.hstRate,
-        hstAmount: pdfInvoice.hstAmount,
-        pstRate: pdfInvoice.pstRate,
-        pstAmount: pdfInvoice.pstAmount,
-        amount: pdfInvoice.amount,
-        customer: {
-          name: pdfInvoice.customer.name,
-          company: pdfInvoice.customer.company,
-          phone: pdfInvoice.customer.phone || 'N/A',
-          email: pdfInvoice.customer.email || 'N/A',
-          billingAddress: {
-            street: pdfInvoice.customer.billingAddress.street,
-            city: pdfInvoice.customer.billingAddress.city,
-            province: pdfInvoice.customer.billingAddress.province,
-            postalCode: pdfInvoice.customer.billingAddress.postalCode,
-          },
-        },
-        company: {
-          name: pdfInvoice.company.name,
-          address: {
-            street: pdfInvoice.company.address.street,
-            city: pdfInvoice.company.address.city,
-            province: pdfInvoice.company.address.province,
-            postalCode: pdfInvoice.company.address.postalCode,
-          },
-          phone: pdfInvoice.company.phone,
-          email: pdfInvoice.company.email,
-          taxId: pdfInvoice.company.taxId || '123456789 RT0001',
-        },
-        lineItems: pdfInvoice.lineItems,
-        pickupLocation: pdfInvoice.pickupLocation,
-        deliveryLocation: pdfInvoice.deliveryLocation,
-        vehicles: pdfInvoice.vehicles,
-        order: pdfInvoice.order,
-      })
-      
+      const base = typeof window !== "undefined" ? window.location.origin : ""
+      const res = await fetch(`${base}/api/admin/invoices/${encodeURIComponent(invoiceId)}/pdf`)
+      if (!res.ok) throw new Error("PDF failed")
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `invoice-${invoiceId}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
     } catch (error) {
-      console.error('Error generating PDF:', error)
-      alert(`❌ Failed to generate PDF for invoice ${invoiceId}`)
+      console.error("Error downloading PDF:", error)
+      alert(`❌ Failed to download PDF for invoice ${invoiceId}`)
     } finally {
       setLoading(invoiceId, false)
     }
@@ -1257,7 +1063,11 @@ export default function AdminInvoicesPage() {
                               <div className="space-y-0.5">
                                 <p
                                   className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer leading-tight truncate max-w-[140px]"
-                                  onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
+                                  onClick={() => {
+                                    setInvoiceIdForPopup(invoice.invoice_id)
+                                    setInvoicePopupIsDraft(invoice.status === "draft")
+                                    setShowInvoicePopup(true)
+                                  }}
                                 >
                                   {invoice.invoice_id}
                                 </p>
@@ -1354,8 +1164,12 @@ export default function AdminInvoicesPage() {
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  onClick={() => router.push(`/admin/invoices/${invoice.invoice_id}`)}
-                                  title="View Details"
+                                  onClick={() => {
+                                    setInvoiceIdForPopup(invoice.invoice_id)
+                                    setInvoicePopupIsDraft(invoice.status === "draft")
+                                    setShowInvoicePopup(true)
+                                  }}
+                                  title="View Invoice"
                                   className="h-8 px-3 text-xs"
                                 >
                                   <Eye className="h-3 w-3 mr-1" />
@@ -1429,6 +1243,18 @@ export default function AdminInvoicesPage() {
             onClick={() => setShowColumnCustomizer(false)}
           />
         )}
+
+        <InvoiceViewPopup
+          isOpen={showInvoicePopup}
+          onClose={() => {
+            setShowInvoicePopup(false)
+            setInvoiceIdForPopup(null)
+            setInvoicePopupIsDraft(false)
+          }}
+          invoiceId={invoiceIdForPopup}
+          isDraft={invoicePopupIsDraft}
+          onPaymentProcessed={() => loadData()}
+        />
       </div>
     </AdminLayout>
   )

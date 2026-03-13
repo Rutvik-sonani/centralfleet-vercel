@@ -27,12 +27,11 @@ import {
 import EnhancedOrderDetailsModal from "@/components/modals/enhanced-order-details-modal"
 import InvoiceDetailsModal from "@/components/modals/invoice-details-modal"
 import PaymentModal from "@/components/modals/payment-modal"
+import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 import { useRouter } from "next/navigation"
 import { getInvoices, getInvoiceSummary, getInvoiceById, Invoice } from "@/lib/api/invoices"
 import { useAuth } from "@/contexts/auth-context"
 import { Pagination, usePagination } from "@/components/ui/pagination"
-import { generateInvoicePDF } from "@/lib/pdf-generator"
-import { generateInvoicePDFReact } from "@/lib/pdf-react"
 
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
@@ -278,6 +277,8 @@ export default function InvoicesPage() {
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false)
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null)
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false)
+  const [showInvoicePopup, setShowInvoicePopup] = useState(false)
+  const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
   const [selectedPaymentInvoice, setSelectedPaymentInvoice] = useState<{ id: string; amount: number } | null>(null)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({})
@@ -476,7 +477,8 @@ export default function InvoicesPage() {
   }
 
   const handleInvoiceClick = (invoiceId: string) => {
-    router.push(`/invoices/${invoiceId}`)
+    setInvoiceIdForPopup(invoiceId)
+    setShowInvoicePopup(true)
   }
 
   const handleOrderClick = (orderId: string) => {
@@ -495,67 +497,19 @@ export default function InvoicesPage() {
   const handleDownloadPDF = async (invoiceId: string) => {
     setLoading(invoiceId, true)
     try {
-      // Fetch the full invoice data
-      const fullInvoice = await getInvoiceById(invoiceId)
-      if (!fullInvoice) {
-        alert(`❌ Could not load invoice ${invoiceId}`)
-        return
-      }
-      
-      // Transform to PDF format
-      const pdfInvoice = await transformInvoiceForPDF(fullInvoice, userBillingAddress)
-      
-      // Generate and download the PDF using React-PDF for pixel-perfect design
-      await generateInvoicePDFReact({
-        number: pdfInvoice.number,
-        issueDate: pdfInvoice.issueDate,
-        dueDate: pdfInvoice.dueDate,
-        subtotal: pdfInvoice.subtotal,
-        tax: pdfInvoice.tax,
-        taxRate: pdfInvoice.taxRate,
-        gstRate: pdfInvoice.gstRate,
-        gstAmount: pdfInvoice.gstAmount,
-        qstRate: pdfInvoice.qstRate,
-        qstAmount: pdfInvoice.qstAmount,
-        hstRate: pdfInvoice.hstRate,
-        hstAmount: pdfInvoice.hstAmount,
-        pstRate: pdfInvoice.pstRate,
-        pstAmount: pdfInvoice.pstAmount,
-        amount: pdfInvoice.amount,
-        customer: {
-          name: pdfInvoice.customer.name,
-          company: pdfInvoice.customer.company,
-          phone: pdfInvoice.customer.phone || 'N/A',
-          email: pdfInvoice.customer.email || 'N/A',
-          billingAddress: {
-            street: pdfInvoice.customer.billingAddress.street,
-            city: pdfInvoice.customer.billingAddress.city,
-            province: pdfInvoice.customer.billingAddress.province,
-            postalCode: pdfInvoice.customer.billingAddress.postalCode,
-          },
-        },
-        company: {
-          name: pdfInvoice.company.name,
-          address: {
-            street: pdfInvoice.company.address.street,
-            city: pdfInvoice.company.address.city,
-            province: pdfInvoice.company.address.province,
-            postalCode: pdfInvoice.company.address.postalCode,
-          },
-          phone: pdfInvoice.company.phone,
-          email: pdfInvoice.company.email,
-          taxId: pdfInvoice.company.taxId || '123456789 RT0001',
-        },
-        lineItems: pdfInvoice.lineItems,
-        pickupLocation: pdfInvoice.pickupLocation,
-        deliveryLocation: pdfInvoice.deliveryLocation,
-        vehicles: pdfInvoice.vehicles,
-        order: pdfInvoice.order,
-      })
-      
+      const base = typeof window !== "undefined" ? window.location.origin : ""
+      const res = await fetch(`${base}/api/invoices/${encodeURIComponent(invoiceId)}/pdf`, { credentials: "include" })
+      if (!res.ok) throw new Error("PDF failed")
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `invoice-${invoiceId}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
     } catch (error) {
-      console.error('Error generating PDF:', error)
-      alert(`❌ Failed to generate PDF for invoice ${invoiceId}`)
+      console.error("Error downloading PDF:", error)
+      alert(`❌ Failed to download PDF for invoice ${invoiceId}`)
     } finally {
       setLoading(invoiceId, false)
     }
@@ -922,7 +876,7 @@ export default function InvoicesPage() {
                       <div className="flex justify-between items-start">
                         <div
                           className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
-                          onClick={() => router.push(`/invoices/${invoice.id}`)}
+                          onClick={() => handleInvoiceClick(invoice.id)}
                         >
                           {invoice.id}
                         </div>
@@ -989,7 +943,7 @@ export default function InvoicesPage() {
                             variant="ghost"
                             size="sm"
                             title="View Invoice Details"
-                            onClick={() => router.push(`/invoices/${invoice.id}`)}
+                            onClick={() => handleInvoiceClick(invoice.id)}
                             className="p-1"
                           >
                             <Eye className="h-4 w-4" />
@@ -1111,7 +1065,7 @@ export default function InvoicesPage() {
                         <div>
                           <p
                             className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
-                            onClick={() => router.push(`/invoices/${invoice.id}`)}
+                            onClick={() => handleInvoiceClick(invoice.id)}
                           >
                             {invoice.id}
                           </p>
@@ -1171,7 +1125,7 @@ export default function InvoicesPage() {
                             variant="ghost"
                             size="sm"
                             title="View Invoice Details"
-                            onClick={() => router.push(`/invoices/${invoice.id}`)}
+                            onClick={() => handleInvoiceClick(invoice.id)}
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
@@ -1272,6 +1226,15 @@ export default function InvoicesPage() {
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
         invoice={selectedPaymentInvoice}
+      />
+      <InvoiceViewPopup
+        isOpen={showInvoicePopup}
+        onClose={() => {
+          setShowInvoicePopup(false)
+          setInvoiceIdForPopup(null)
+        }}
+        invoiceId={invoiceIdForPopup}
+        showProcessPayment={false}
       />
     </DashboardLayout>
   )

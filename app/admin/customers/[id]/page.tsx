@@ -53,6 +53,7 @@ import ActivateOrganizationModal from "@/components/modals/activate-organization
 import { AddressItem } from "@/components/ui/address-item"
 import CustomerDocuments from "@/components/customers/customer-documents"
 import { Textarea } from "@/components/ui/textarea"
+import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 
 interface Contact {
   id: string
@@ -204,6 +205,9 @@ export default function CustomerDetailPage() {
   const [showSuspendModal, setShowSuspendModal] = useState(false)
   const [activatingOrganization, setActivatingOrganization] = useState(false)
   const [showActivateModal, setShowActivateModal] = useState(false)
+  const [showInvoicePopup, setShowInvoicePopup] = useState(false)
+  const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
+  const [invoicePopupIsDraft, setInvoicePopupIsDraft] = useState(false)
 
   const handleBack = () => {
     router.push("/admin/customers")
@@ -1650,7 +1654,11 @@ export default function CustomerDetailPage() {
                           <td className="py-3 px-6">
                             <p
                               className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
-                              onClick={() => router.push(`/admin/invoices/${invoice.invoice_number}`)}
+                              onClick={() => {
+                                setInvoiceIdForPopup(invoice.invoice_number)
+                                setInvoicePopupIsDraft(invoice.payment_status === "draft")
+                                setShowInvoicePopup(true)
+                              }}
                             >
                               {invoice.invoice_number}
                             </p>
@@ -1690,8 +1698,12 @@ export default function CustomerDetailPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => router.push(`/admin/invoices/${invoice.invoice_number}`)}
-                                title="View Details"
+                                onClick={() => {
+                                  setInvoiceIdForPopup(invoice.invoice_number)
+                                  setInvoicePopupIsDraft(invoice.payment_status === "draft")
+                                  setShowInvoicePopup(true)
+                                }}
+                                title="View Invoice"
                                 className="h-8 px-3 text-xs"
                               >
                                 <Eye className="h-3 w-3 mr-1" />
@@ -1702,7 +1714,22 @@ export default function CustomerDetailPage() {
                                 size="sm"
                                 title="Download PDF"
                                 className="h-8 px-3 text-xs bg-transparent"
-                                onClick={() => alert(`📄 Invoice PDF downloaded for ${invoice.invoice_number}`)}
+                                onClick={async () => {
+                                  try {
+                                    const base = typeof window !== "undefined" ? window.location.origin : ""
+                                    const res = await fetch(`${base}/api/admin/invoices/${encodeURIComponent(invoice.invoice_number)}/pdf`)
+                                    if (!res.ok) throw new Error("PDF failed")
+                                    const blob = await res.blob()
+                                    const url = URL.createObjectURL(blob)
+                                    const a = document.createElement("a")
+                                    a.href = url
+                                    a.download = `invoice-${invoice.invoice_number}.pdf`
+                                    a.click()
+                                    URL.revokeObjectURL(url)
+                                  } catch {
+                                    alert(`Failed to download PDF for ${invoice.invoice_number}`)
+                                  }
+                                }}
                               >
                                 <Download className="h-3 w-3" />
                               </Button>
@@ -2088,6 +2115,16 @@ export default function CustomerDetailPage() {
         customerName={customer?.name || ''}
         userCount={customer?.portalAccess.userCount || 0}
         loading={activatingOrganization}
+      />
+      <InvoiceViewPopup
+        isOpen={showInvoicePopup}
+        onClose={() => {
+          setShowInvoicePopup(false)
+          setInvoiceIdForPopup(null)
+          setInvoicePopupIsDraft(false)
+        }}
+        invoiceId={invoiceIdForPopup}
+        isDraft={invoicePopupIsDraft}
       />
     </DashboardLayout>
   )

@@ -13,6 +13,7 @@ import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import { getOrderById } from "@/lib/api/orders"
 import { formatDate, formatTime, formatTimelineDate, formatTimelineTime, formatCurrency } from "@/lib/utils/date-time"
 import OrderDocuments from "@/components/orders/order-documents"
+import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 import {
   ArrowLeft,
   MapPin,
@@ -235,6 +236,8 @@ export default function OrderDetailsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [showMap, setShowMap] = useState(false)
   const [isCancellingOrder, setIsCancellingOrder] = useState(false)
+  const [showInvoicePopup, setShowInvoicePopup] = useState(false)
+  const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
 
   const convertToEnhancedOrder = (orderData: any): Order => {
@@ -761,7 +764,13 @@ export default function OrderDetailsPage() {
                       <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
                       <span
                         className="text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
-                        onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                        onClick={() => {
+                          const id = order.invoice?.number || order.invoice?.invoiceNumber
+                          if (id) {
+                            setInvoiceIdForPopup(id)
+                            setShowInvoicePopup(true)
+                          }
+                        }}
                       >
                         {order.invoice?.number || order.invoice?.invoiceNumber}
                       </span>
@@ -806,7 +815,13 @@ export default function OrderDetailsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => router.push(`/invoices/${order.invoice?.number || order.invoice?.invoiceNumber}`)}
+                        onClick={() => {
+                          const id = order.invoice?.number || order.invoice?.invoiceNumber
+                          if (id) {
+                            setInvoiceIdForPopup(id)
+                            setShowInvoicePopup(true)
+                          }
+                        }}
                         className="flex-1 bg-transparent"
                       >
                         <FileText className="h-4 w-4 mr-2" />
@@ -833,13 +848,20 @@ export default function OrderDetailsPage() {
                   View Original Quote
                 </Link>
                 {order?.invoice ? (
-                  <Link
-                    href={`/invoices/${order.invoice?.invoiceNumber}`}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = order.invoice?.number || order.invoice?.invoiceNumber
+                      if (id) {
+                        setInvoiceIdForPopup(id)
+                        setShowInvoicePopup(true)
+                      }
+                    }}
                     className="inline-flex items-center w-full justify-start px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                   >
                     <CreditCard className="h-4 w-4 mr-2" />
                     View Invoice
-                  </Link>
+                  </button>
                 ) : (
                   <Button 
                     variant="outline" 
@@ -863,6 +885,15 @@ export default function OrderDetailsPage() {
           </div>
         </div>
       </div>
+      <InvoiceViewPopup
+        isOpen={showInvoicePopup}
+        onClose={() => {
+          setShowInvoicePopup(false)
+          setInvoiceIdForPopup(null)
+        }}
+        invoiceId={invoiceIdForPopup}
+        showProcessPayment={false}
+      />
     </DashboardLayout>
   )
 }

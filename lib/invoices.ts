@@ -529,13 +529,16 @@ export async function getInvoiceById(id: number): Promise<Invoice | null> {
     
     const transformedInvoice = transformInvoice(invoice)
     
-    // Add customer information for backward compatibility
+    // Add customer information for backward compatibility (include phone and billing for invoice view)
+    const billing = invoice.user.billingAddress as { address?: string; street?: string; city?: string; province?: string; postalCode?: string } | null
     transformedInvoice.customer = {
       id: invoice.user.id,
       first_name: invoice.user.firstName,
       last_name: invoice.user.lastName,
       email: invoice.user.email,
-      company: invoice.user.company
+      company: invoice.user.company,
+      phone: invoice.user.phone ?? undefined,
+      billing_address: billing ? { street: billing.street ?? billing.address, city: billing.city, province: billing.province, postal_code: billing.postalCode } : undefined
     }
     
     return transformedInvoice
@@ -572,13 +575,16 @@ export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice 
     
     const transformedInvoice = transformInvoice(invoice)
     
-    // Add customer information for backward compatibility
+    // Add customer information for backward compatibility (include phone and billing for invoice view)
+    const billing = invoice.user.billingAddress as { address?: string; street?: string; city?: string; province?: string; postalCode?: string } | null
     transformedInvoice.customer = {
       id: invoice.user.id,
       first_name: invoice.user.firstName,
       last_name: invoice.user.lastName,
       email: invoice.user.email,
-      company: invoice.user.company
+      company: invoice.user.company,
+      phone: invoice.user.phone ?? undefined,
+      billing_address: billing ? { street: billing.street ?? billing.address, city: billing.city, province: billing.province, postal_code: billing.postalCode } : undefined
     }
     
     return transformedInvoice
@@ -1734,8 +1740,10 @@ function transformDraftInvoice(draftInvoice: any): DraftInvoice {
         condition: draftInvoice.order.vehicle.condition.toLowerCase(),
         transport_type: draftInvoice.order.vehicle.transportType.toLowerCase(),
         created_at: draftInvoice.order.vehicle.createdAt.toISOString()
-      } : undefined
-    } : undefined
+      } : undefined,
+      user: draftInvoice.order.user || undefined
+    } : undefined,
+    user: draftInvoice.user || undefined
   }
 }
 

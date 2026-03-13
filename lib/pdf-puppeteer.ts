@@ -69,6 +69,34 @@ export interface PuppeteerInvoice {
   pstAmount?: number
 }
 
+/**
+ * Generate a PDF buffer from full HTML string (e.g. invoice view design).
+ * Use for admin invoice PDF download with green design.
+ */
+/** A4 at 96dpi: 210mm ≈ 794px, 297mm ≈ 1123px */
+const A4_WIDTH_PX = 794
+const A4_HEIGHT_PX = 1123
+
+export async function generatePDFFromHTML(html: string): Promise<Buffer> {
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox']
+  })
+  try {
+    const page = await browser.newPage()
+    await page.setViewport({ width: A4_WIDTH_PX, height: A4_HEIGHT_PX })
+    await page.setContent(html, { waitUntil: 'networkidle0' })
+    const pdf = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '0.25in', right: '0.25in', bottom: '0.25in', left: '0.25in' }
+    })
+    return Buffer.from(pdf)
+  } finally {
+    await browser.close()
+  }
+}
+
 export async function generateInvoicePDFWithPuppeteer(invoice: PuppeteerInvoice): Promise<Buffer> {
   const browser = await puppeteer.launch({
     headless: true,

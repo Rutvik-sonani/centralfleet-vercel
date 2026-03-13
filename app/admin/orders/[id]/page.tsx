@@ -23,6 +23,7 @@ import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import OrderDocuments from "@/components/orders/order-documents"
 import ConfirmationDialog from "@/components/modals/confirmation-dialog"
+import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime, formatForInput } from "@/lib/utils/date-time"
 import {
@@ -1268,6 +1269,9 @@ export default function AdminOrderDetailsPage() {
   const [showEmailCustomerModal, setShowEmailCustomerModal] = useState(false)
   const [showContactCarrierModal, setShowContactCarrierModal] = useState(false)
   const [showShareOrderModal, setShowShareOrderModal] = useState(false)
+  const [showInvoicePopup, setShowInvoicePopup] = useState(false)
+  const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
+  const [invoicePopupIsDraft, setInvoicePopupIsDraft] = useState(false)
   const [showSendInvoiceModal, setShowSendInvoiceModal] = useState(false)
   const [showMarkAsPaidModal, setShowMarkAsPaidModal] = useState(false)
   const [isSendingInvoice, setIsSendingInvoice] = useState(false)
@@ -3681,7 +3685,12 @@ export default function AdminOrderDetailsPage() {
                           <span className="text-sm font-medium text-gray-500">Invoice Number:</span>
                           <span
                             className={`text-sm ${order.invoice.paymentStatus === "draft" ? "text-orange-600" : "text-blue-600 hover:text-blue-800 cursor-pointer"}`}
-                            onClick={() => order.invoice.paymentStatus !== "draft" && router.push(`/admin/invoices/${order.invoice?.id}`)}
+                            onClick={() => {
+                              if (order.invoice?.paymentStatus !== "draft" && order.invoice?.id) {
+                                setInvoiceIdForPopup(String(order.invoice.id))
+                                setShowInvoicePopup(true)
+                              }
+                            }}
                           >
                             {order.invoice.number}
                           </span>
@@ -3745,10 +3754,10 @@ export default function AdminOrderDetailsPage() {
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                              if (order.invoice?.paymentStatus === "draft") {
-                                router.push(`/admin/invoices/${order.invoice?.id}?status=${order.invoice?.paymentStatus}`)
-                              } else {
-                                router.push(`/admin/invoices/${order.invoice?.id}`)
+                              if (order.invoice?.id) {
+                                setInvoiceIdForPopup(String(order.invoice.id))
+                                setInvoicePopupIsDraft(order.invoice.paymentStatus === "draft")
+                                setShowInvoicePopup(true)
                               }
                             }}
                             className="bg-transparent"
@@ -3849,12 +3858,12 @@ export default function AdminOrderDetailsPage() {
                         variant="outline"
                         className="w-full justify-start bg-transparent"
                         onClick={() => {
-                          // Check if we have invoice data from the admin order
                           if (adminOrder?.invoices && adminOrder.invoices.length > 0) {
-                            router.push(`/admin/invoices/${adminOrder.invoices[0].invoiceId}`)
+                            setInvoiceIdForPopup(adminOrder.invoices[0].invoiceId)
+                            setShowInvoicePopup(true)
                           } else if (order.invoice?.id) {
-                            // Fallback to enhanced order invoice data
-                            router.push(`/admin/invoices/${order.invoice.id}`)
+                            setInvoiceIdForPopup(String(order.invoice.id))
+                            setShowInvoicePopup(true)
                           } else {
                             toast({
                               title: "No Invoice",
@@ -4415,6 +4424,17 @@ export default function AdminOrderDetailsPage() {
             </div>
           </div>
         )}
+
+        <InvoiceViewPopup
+          isOpen={showInvoicePopup}
+          onClose={() => {
+            setShowInvoicePopup(false)
+            setInvoiceIdForPopup(null)
+            setInvoicePopupIsDraft(false)
+          }}
+          invoiceId={invoiceIdForPopup}
+          isDraft={invoicePopupIsDraft}
+        />
 
         {/* Success Modals for Communication Actions */}
         {showUpdateSuccess && (

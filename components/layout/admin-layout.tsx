@@ -35,6 +35,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { NotificationProvider } from "@/components/ui/simple-notification"
 import { SidebarCountsProvider, useSidebarCounts } from "@/contexts/sidebar-counts-context"
 import AdminSearchResults from "@/components/ui/admin-search-results"
+import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 
 interface AdminLayoutProps {
   children: React.ReactNode
@@ -60,6 +61,9 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
     customers: true,
     carriers: true,
   })
+  const [showInvoicePopup, setShowInvoicePopup] = useState(false)
+  const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
+  const [invoicePopupIsDraft, setInvoicePopupIsDraft] = useState(false)
 
   // Add RingCentral scripts for admin pages
   useEffect(() => {
@@ -240,7 +244,19 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
     }
   }
 
-  const handleResultClick = (href: string) => {
+  const handleResultClick = (result: string | { href: string; type?: string; id?: string; status?: string }) => {
+    const href = typeof result === "string" ? result : result.href
+    const type = typeof result === "string" ? undefined : result.type
+    const id = typeof result === "string" ? undefined : result.id
+    const status = typeof result === "string" ? undefined : result.status
+    if (type === "invoice" && id) {
+      setInvoiceIdForPopup(id)
+      setInvoicePopupIsDraft(status === "draft")
+      setShowInvoicePopup(true)
+      setIsSearchOpen(false)
+      setSearchQuery("")
+      return
+    }
     window.location.href = href
     setIsSearchOpen(false)
     setSearchQuery("")
@@ -620,7 +636,7 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
                             <div key={`${result.type}-${result.id}`}>
                               {/* Main result button */}
                               <button
-                                onClick={() => handleResultClick(result.href)}
+                                onClick={() => handleResultClick({ href: result.href, type: result.type, id: result.id, status: result.status })}
                                 className="w-full text-left px-4 py-3 hover:bg-gray-50 flex items-center space-x-3 border-b border-gray-100"
                               >
                                 <div className="flex-1 min-w-0">
@@ -818,6 +834,16 @@ function AdminLayoutInner({ children, currentPage = "dashboard" }: AdminLayoutPr
           </main>
         </div>
         </div>
+        <InvoiceViewPopup
+          isOpen={showInvoicePopup}
+          onClose={() => {
+            setShowInvoicePopup(false)
+            setInvoiceIdForPopup(null)
+            setInvoicePopupIsDraft(false)
+          }}
+          invoiceId={invoiceIdForPopup}
+          isDraft={invoicePopupIsDraft}
+        />
         <Toaster />
       </ImprovedAdminProtectedRoute>
     </NotificationProvider>

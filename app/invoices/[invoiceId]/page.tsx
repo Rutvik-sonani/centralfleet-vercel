@@ -27,8 +27,6 @@ import {
 import { getInvoiceById, Invoice as ApiInvoice } from "@/lib/api/invoices"
 import StripePayment from "@/components/payments/stripe-payment"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { generateInvoicePDF } from "@/lib/pdf-generator"
-import { generateInvoicePDFReact } from "@/lib/pdf-react"
 import Link from "next/link"
 
 interface DisplayInvoice {
@@ -470,24 +468,22 @@ export default function InvoiceDetailsPage() {
   }
 
   const handleDownloadPDF = async () => {
-    if (invoice) {
-      try {
-        // Fetch the full invoice data from API
-        const apiInvoice = await getInvoiceById(invoice.id)
-        if (!apiInvoice) {
-          alert('❌ Could not load invoice data')
-          return
-        }
-        
-        // Transform to PDF format
-        const pdfInvoice = transformInvoiceForPDF(apiInvoice, userBillingAddress)
-        
-        // Generate and download the PDF
-        await generateInvoicePDFReact(pdfInvoice)
-      } catch (error) {
-        console.error('Error generating PDF:', error)
-        alert('❌ Failed to generate PDF')
-      }
+    if (!invoice) return
+    const id = invoice?.number ?? invoice?.id ?? invoiceId
+    try {
+      const base = typeof window !== "undefined" ? window.location.origin : ""
+      const res = await fetch(`${base}/api/invoices/${encodeURIComponent(String(id))}/pdf`, { credentials: "include" })
+      if (!res.ok) throw new Error("PDF failed")
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `invoice-${id}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error("Error downloading PDF:", error)
+      alert("❌ Failed to download PDF")
     }
   }
 

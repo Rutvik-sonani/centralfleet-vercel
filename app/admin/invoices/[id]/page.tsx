@@ -238,9 +238,9 @@ export default function AdminInvoiceDetailsPage() {
         const urlParams = new URLSearchParams(window.location.search)
         const status = urlParams.get('status')
         
-        // If status=draft, fetch with the query parameter
+        // If status=draft, fetch with the query parameter (same API as invoice sidebar)
         const invoiceData = status === 'draft' 
-          ? await getInvoiceById(`${invoiceId}?status=draft`)
+          ? await getInvoiceById(invoiceId, { status: 'draft' })
           : await getInvoiceById(invoiceId)
         if (invoiceData) {
           setInvoice(invoiceData)
@@ -430,63 +430,22 @@ export default function AdminInvoiceDetailsPage() {
 
   const handleDownloadPDF = async () => {
     if (!invoice) return
-    
+    const invoiceId = invoice.invoice_id ?? String(invoice.id)
     setIsDownloading(true)
     try {
-      // Transform to PDF format
-      const pdfInvoice = await transformInvoiceForPDF(invoice)
-      
-      // Generate and download the PDF using React-PDF for pixel-perfect design
-      await generateInvoicePDFReact({
-        number: pdfInvoice.number,
-        issueDate: pdfInvoice.issueDate,
-        dueDate: pdfInvoice.dueDate,
-        subtotal: pdfInvoice.subtotal,
-        tax: pdfInvoice.tax,
-        taxRate: pdfInvoice.taxRate,
-        gstRate: pdfInvoice.gstRate,
-        gstAmount: pdfInvoice.gstAmount,
-        qstRate: pdfInvoice.qstRate,
-        qstAmount: pdfInvoice.qstAmount,
-        hstRate: pdfInvoice.hstRate,
-        hstAmount: pdfInvoice.hstAmount,
-        pstRate: pdfInvoice.pstRate,
-        pstAmount: pdfInvoice.pstAmount,
-        amount: pdfInvoice.amount,
-        customer: {
-          name: pdfInvoice.customer.name,
-          company: pdfInvoice.customer.company,
-          phone: (pdfInvoice.customer as any).phone || 'N/A',
-          email: (pdfInvoice.customer as any).email || 'N/A',
-          billingAddress: {
-            street: pdfInvoice.customer.billingAddress.street,
-            city: pdfInvoice.customer.billingAddress.city,
-            province: pdfInvoice.customer.billingAddress.province,
-            postalCode: pdfInvoice.customer.billingAddress.postalCode,
-          },
-        },
-        company: {
-          name: pdfInvoice.company.name,
-          address: {
-            street: pdfInvoice.company.address.street,
-            city: pdfInvoice.company.address.city,
-            province: pdfInvoice.company.address.province,
-            postalCode: pdfInvoice.company.address.postalCode,
-          },
-          phone: pdfInvoice.company.phone,
-          email: pdfInvoice.company.email,
-          taxId: (pdfInvoice.company as any).taxId || 'N/A',
-        },
-        lineItems: pdfInvoice.lineItems,
-        pickupLocation: pdfInvoice.pickupLocation,
-        deliveryLocation: pdfInvoice.deliveryLocation,
-        vehicles: pdfInvoice.vehicles,
-        order: pdfInvoice.order,
-      })
-      
+      const base = typeof window !== "undefined" ? window.location.origin : ""
+      const res = await fetch(`${base}/api/admin/invoices/${encodeURIComponent(invoiceId)}/pdf`)
+      if (!res.ok) throw new Error("PDF failed")
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `invoice-${invoiceId}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
     } catch (error) {
-      console.error('Error generating PDF:', error)
-      alert(`❌ Failed to generate PDF for invoice ${invoice.invoice_id}`)
+      console.error("Error downloading PDF:", error)
+      alert(`❌ Failed to download PDF for invoice ${invoiceId}`)
     } finally {
       setIsDownloading(false)
     }

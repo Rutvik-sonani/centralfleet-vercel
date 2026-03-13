@@ -127,9 +127,23 @@ export default function InvoiceDetailsModal({ isOpen, onClose, invoiceId, onView
     }
   }
 
-  const handleDownloadPDF = () => {
-    // In real implementation, this would generate and download the PDF
-    console.log("Downloading PDF for invoice:", invoiceId)
+  const handleDownloadPDF = async () => {
+    if (!invoiceId) return
+    try {
+      const base = typeof window !== "undefined" ? window.location.origin : ""
+      const res = await fetch(`${base}/api/invoices/${encodeURIComponent(invoiceId)}/pdf`, { credentials: "include" })
+      if (!res.ok) throw new Error("PDF failed")
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `invoice-${invoiceId}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error("Error downloading PDF:", error)
+      alert("Failed to download PDF")
+    }
   }
 
   const handlePayNow = () => {
