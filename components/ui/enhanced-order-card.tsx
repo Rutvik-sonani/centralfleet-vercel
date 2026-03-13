@@ -146,7 +146,7 @@ export default function EnhancedOrderCard({
         </div>
         <div className="space-y-1">
           <p className="text-sm font-medium text-gray-900">
-            {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+            {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}{order.vehicle.type ? ` ${order.vehicle.type}` : ''}
           </p>
           <p className="text-xs text-gray-500">
             Order Date: {order.orderDate} • Est. Delivery: {order.estimatedDelivery}

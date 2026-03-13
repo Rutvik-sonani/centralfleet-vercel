@@ -259,7 +259,7 @@ export async function POST(request: NextRequest) {
         quoteId: quote.quoteId || '',
         pickupLocation: data.pickup_address,
         deliveryLocation: data.delivery_address,
-        vehicleDetails: data.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+        vehicleDetails: data.vehicles.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', '),
         customerPortalLink: portalLink
       })
       

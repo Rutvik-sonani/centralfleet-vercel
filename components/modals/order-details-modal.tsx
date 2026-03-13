@@ -106,7 +106,7 @@ export default function OrderDetailsModal({ isOpen, onClose, orderId }: OrderDet
               <div>
                 <DialogTitle className="text-2xl font-bold text-gray-900">{orderData.id}</DialogTitle>
                 <p className="text-gray-600 mt-1">
-                  {orderData.vehicle.year} {orderData.vehicle.make} {orderData.vehicle.model}
+                  {orderData.vehicle.year} {orderData.vehicle.make} {orderData.vehicle.model}{orderData.vehicle.type ? ` ${orderData.vehicle.type}` : ''}
                 </p>
                 <p className="text-sm text-gray-500">
                   Order Date: {orderData.orderDate} • Est. Delivery: {orderData.estimatedDelivery}
@@ -186,7 +186,7 @@ export default function OrderDetailsModal({ isOpen, onClose, orderId }: OrderDet
                   <div>
                     <p className="text-sm font-medium text-gray-500">Year, Make, Model</p>
                     <p className="text-lg font-semibold text-gray-900">
-                      {orderData.vehicle.year} {orderData.vehicle.make} {orderData.vehicle.model}
+                      {orderData.vehicle.year} {orderData.vehicle.make} {orderData.vehicle.model}{orderData.vehicle.type ? ` ${orderData.vehicle.type}` : ''}
                     </p>
                   </div>
                   <div>

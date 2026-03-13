@@ -839,7 +839,7 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
     if (vehicleSpecific) {
       lineItems.push({
         description: 'Vehicle Transport Service',
-        details: `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model} - ${vehicleSpecific.transportType} Transport${vehicleSpecific.vin ? ` (VIN: ${vehicleSpecific.vin})` : ''}`,
+        details: `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}${vehicleSpecific.type ? ` ${vehicleSpecific.type}` : ''} - ${vehicleSpecific.transportType} Transport${vehicleSpecific.vin ? ` (VIN: ${vehicleSpecific.vin})` : ''}`.trim(),
         quantity: 1,
         unit_price: subtotal,
         total_price: subtotal
@@ -1538,7 +1538,7 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
     
     // Create line items
     const lineItems = [{
-      description: `Vehicle Transport - ${vehicleSpecific ? `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : 'Vehicle'}`,
+      description: `Vehicle Transport - ${vehicleSpecific ? `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}${vehicleSpecific.type ? ` ${vehicleSpecific.type}` : ''}`.trim() : 'Vehicle'}`,
       details: `Transport from ${order.quote.pickupCity || 'Pickup Location'} to ${order.quote.deliveryCity || 'Delivery Location'}`,
       quantity: 1,
       unit_price: subtotal,
@@ -1564,7 +1564,7 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
       pst_amount: pstAmount,
       total_amount: totalAmount,
       terms: 'Payment is due within 30 days of invoice date. Late payments may incur additional fees. All services are subject to our Terms of Service. Insurance coverage: $100,000 per vehicle.',
-      notes: `Draft invoice for order ${order.orderId}${vehicleSpecific ? ` - ${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}` : ''}`,
+      notes: `Draft invoice for order ${order.orderId}${vehicleSpecific ? ` - ${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}${vehicleSpecific.type ? ` ${vehicleSpecific.type}` : ''}`.trim() : ''}`,
       from_company_name: 'Central Fleet Transport',
       from_street_address: '456 Transport Way',
       from_city: 'Montreal',

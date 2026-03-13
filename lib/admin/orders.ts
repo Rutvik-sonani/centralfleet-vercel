@@ -659,7 +659,7 @@ export async function updateOrderStatus(
         
         // Get order details for email
         const orderDetails = {
-          vehicle: updatedOrder.quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}`).join(', ') || 'Vehicle',
+          vehicle: updatedOrder.quote?.vehicles?.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', ') || 'Vehicle',
           pickupLocation: updatedOrder.quote?.pickupAddress ? 
             `${updatedOrder.quote.pickupCity}, ${updatedOrder.quote.pickupState}` : 'TBD',
           deliveryLocation: updatedOrder.quote?.deliveryAddress ? 

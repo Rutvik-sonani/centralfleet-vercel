@@ -884,7 +884,7 @@ function AdminRatesContent() {
                           {visibleColumns.vehicle && (
                             <td className="py-3 px-6">
                               <p className="text-sm font-medium text-gray-900 leading-tight whitespace-nowrap">
-                                {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}` : 'Multiple Vehicles'}
+                                {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}${rate.vehicle.type ? ` ${rate.vehicle.type}` : ''}`.trim() : 'Multiple Vehicles'}
                               </p>
                             </td>
                           )}
@@ -1001,7 +1001,7 @@ function AdminRatesContent() {
                             <Car className="h-4 w-4 text-blue-600 mr-2" />
                             <div>
                               <p className="text-xs text-gray-700">
-                                {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}` : 'Multiple Vehicles'}
+                                {rate.vehicle ? `${rate.vehicle.year} ${rate.vehicle.make} ${rate.vehicle.model}${rate.vehicle.type ? ` ${rate.vehicle.type}` : ''}`.trim() : 'Multiple Vehicles'}
                               </p>
                               <p className="text-xs text-gray-500">{rate.equipment}</p>
                             </div>

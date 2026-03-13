@@ -383,7 +383,7 @@ export default function CarrierUpdateDatesPage() {
                   {order.quote?.vehicles?.length > 0 ? (
                     order.quote.vehicles.map((vehicle, index) => (
                       <p key={index} className="text-sm">
-                        {vehicle.year} {vehicle.make} {vehicle.model} ({vehicle.condition})
+                        {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''} ({vehicle.condition})
                       </p>
                     ))
                   ) : (

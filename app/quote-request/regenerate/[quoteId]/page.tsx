@@ -915,7 +915,7 @@ export default function RegenerateQuotePage() {
                 try {
                   const formData = new FormData()
                   formData.append('file', vehicle.releaseForm)
-                  formData.append('name', `Release form for ${vehicle.year} ${vehicle.make} ${vehicle.model}`)
+                  formData.append('name', `Release form for ${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.type ? ` ${vehicle.type}` : ''}`.trim())
                   formData.append('type', 'OTHER')
                   formData.append('vehicle_id', createdVehicle.id.toString())
                   

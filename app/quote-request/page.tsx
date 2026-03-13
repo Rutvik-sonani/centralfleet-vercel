@@ -2281,7 +2281,7 @@ export default function QuoteRequestPage() {
                                   <div>
                                     <p className="font-medium text-gray-700 mb-1 text-xs md:text-sm">Vehicle Details</p>
                                     <p className="text-gray-900 font-medium text-sm md:text-base">
-                                      {data.vehicle.year} {data.vehicle.make} {data.vehicle.model}
+                                      {data.vehicle.year} {data.vehicle.make} {data.vehicle.model}{data.vehicle.type ? ` ${data.vehicle.type}` : ''}
                                     </p>
                                     <p className="text-xs text-gray-500 break-all">VIN: {data.vehicle.vin}</p>
                                   </div>
@@ -2700,7 +2700,7 @@ export default function QuoteRequestPage() {
                               }
 
                               acc[groupKey].vehicles.push(
-                                `${data.vehicle.year} ${data.vehicle.make} ${data.vehicle.model}`,
+                                `${data.vehicle.year} ${data.vehicle.make} ${data.vehicle.model}${data.vehicle.type ? ` ${data.vehicle.type}` : ''}`.trim(),
                               )
                               return acc
                             },
@@ -2844,7 +2844,7 @@ export default function QuoteRequestPage() {
                                   <div className="flex flex-wrap gap-1">
                                     {quote.vehicles.map((vehicle, vIndex) => (
                                       <Badge key={vIndex} variant="outline" className="text-xs">
-                                        {vehicle.year} {vehicle.make} {vehicle.model}
+                                        {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                       </Badge>
                                     ))}
                                   </div>
@@ -3073,7 +3073,7 @@ export default function QuoteRequestPage() {
                               <div className="flex flex-wrap gap-1">
                                 {quote.vehicles.map((vehicle, vIndex) => (
                                   <Badge key={vIndex} variant="secondary" className="text-xs">
-                                    {vehicle.year} {vehicle.make} {vehicle.model}
+                                    {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                   </Badge>
                                 ))}
                               </div>

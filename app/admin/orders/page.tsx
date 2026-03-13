@@ -1168,7 +1168,7 @@ function AdminOrdersContent() {
                                     return vehicle ? (
                                       <>
                                         <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
-                                          {vehicle.year} {vehicle.make} {vehicle.model}
+                                          {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                         </p>
                                         {vehicle.vin && (
                                           <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
@@ -1360,7 +1360,7 @@ function AdminOrdersContent() {
                                  </div>
                                  <div>
                                    <p className="text-xs text-gray-700">
-                                     {vehicle.year} {vehicle.make} {vehicle.model}
+                                     {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                    </p>
                                    {vehicle.vin && (
                                      <p className="text-xs text-gray-500">VIN: {vehicle.vin.slice(-6)}</p>

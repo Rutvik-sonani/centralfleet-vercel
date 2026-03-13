@@ -37,7 +37,7 @@ import { generateInvoicePDFReact } from "@/lib/pdf-react"
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
   const vehicleInfo = invoice.order?.quote?.vehicles?.[0] 
-    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
+    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}${invoice.order.quote.vehicles[0].type ? ` ${invoice.order.quote.vehicles[0].type}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = invoice.order?.quote 
@@ -134,7 +134,7 @@ const getDateRangePresets = () => {
 // Helper function to transform API invoice data to PDF format
 const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: any) => {
   const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
-    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
+    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}${apiInvoice.order.quote.vehicles[0].type ? ` ${apiInvoice.order.quote.vehicles[0].type}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = apiInvoice.order?.quote 

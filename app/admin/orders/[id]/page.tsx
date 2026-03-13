@@ -1289,7 +1289,7 @@ export default function AdminOrderDetailsPage() {
         )
         setEmailSubject(`Regarding Your Transport Order ${enhancedOrder.id}`)
         setEmailMessage(
-          `Hi ${enhancedOrder.customer.contact},\n\nI wanted to reach out regarding your transport order ${enhancedOrder.id} for the ${enhancedOrder.vehicle.year} ${enhancedOrder.vehicle.make} ${enhancedOrder.vehicle.model}.\n\n[Add your message here]\n\nBest regards,\n${enhancedOrder.assignedVA}\nCentral Fleet Transport`,
+          `Hi ${enhancedOrder.customer.contact},\n\nI wanted to reach out regarding your transport order ${enhancedOrder.id} for the ${enhancedOrder.vehicle.year} ${enhancedOrder.vehicle.make} ${enhancedOrder.vehicle.model}${enhancedOrder.vehicle.type ? ` ${enhancedOrder.vehicle.type}` : ''}.\n\n[Add your message here]\n\nBest regards,\n${enhancedOrder.assignedVA}\nCentral Fleet Transport`,
         )
         setCarrierSubject(`Order ${enhancedOrder.id} - ${enhancedOrder.carrier?.name || "Carrier"}`)
         setCarrierMessage(`Please confirm pickup schedule for ${enhancedOrder.id}`)
@@ -2411,7 +2411,7 @@ export default function AdminOrderDetailsPage() {
               </div>
 
               <p className="text-lg text-gray-700">
-                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}{order.vehicle.type ? ` ${order.vehicle.type}` : ''}
                 <span className="text-gray-500 mx-2">•</span>
                 <span className="text-gray-600">
                   {order.route.from} → {order.route.to}
@@ -2687,7 +2687,7 @@ export default function AdminOrderDetailsPage() {
                           </div>
                         ) : (
                           <p className="text-lg font-semibold text-gray-900">
-                            {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                            {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}{order.vehicle.type ? ` ${order.vehicle.type}` : ''}
                           </p>
                         )}
                       </div>

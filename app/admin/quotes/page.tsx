@@ -990,8 +990,8 @@ function AdminQuotesContent() {
                                 <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
                                   {quote.vehicles && quote.vehicles.length > 0 ? (
                                     quote.vehicles.length === 1
-                                      ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
-                                      : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`
+                                      ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}${quote.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}`.trim()
+                                      : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}${quote.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}`.trim() + ` +${quote.vehicles.length - 1} more`
                                   ) : 'No vehicles'}
                                 </p>
                                 <div className="flex items-center text-xs text-gray-500 leading-tight">
@@ -1233,7 +1233,7 @@ function AdminQuotesContent() {
                                <Car className="h-4 w-4 text-blue-600 mr-2" />
                                <div>
                                  <p className="text-xs text-gray-700">
-                                   {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                   {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}{quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}
                                  </p>
                                  {quote.vehicles.length > 1 && (
                                    <p className="text-xs text-gray-500">+{quote.vehicles.length - 1} more vehicles</p>

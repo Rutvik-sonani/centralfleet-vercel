@@ -1182,7 +1182,7 @@ export default function AdminInvoiceDetailsPage() {
       lineItems: specificVehicle ? [
         {
           description: `Vehicle Transport Service`,
-          details: `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}`,
+          details: `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}${specificVehicle.type ? ` ${specificVehicle.type}` : ''}`.trim(),
           quantity: 1,
           unitPrice: apiInvoice.subtotal,
           total: apiInvoice.subtotal,
@@ -1231,7 +1231,7 @@ export default function AdminInvoiceDetailsPage() {
     : invoice?.order?.quote?.vehicles?.[0]
 
   const vehicleInfo = specificVehicle 
-    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}`
+    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}${specificVehicle.type ? ` ${specificVehicle.type}` : ''}`.trim()
     : 'Vehicle Info N/A'
 
   const vehicleVin = specificVehicle?.vin || 'VIN not available'

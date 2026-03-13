@@ -1214,7 +1214,7 @@ I hope this message finds you well. I wanted to follow up on the quote request w
 
 Quote ID: ${quote?.id}
 Route: ${quote?.route.pickup.address}, ${quote?.route.pickup.city}, ${quote?.route.pickup.state} ${quote?.route.pickup.zip} → ${quote?.route.delivery.address}, ${quote?.route.delivery.city}, ${quote?.route.delivery.state} ${quote?.route.delivery.zip}
-Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}
+Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}${quote?.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}
 Pickup Date: ${quote?.route.pickup.date}
 
 We're still looking for competitive rates for this shipment and would appreciate your quote at your earliest convenience.
@@ -1232,7 +1232,7 @@ URGENT FOLLOW-UP - Quote Request ${quote?.id}
 We need your quote for this time-sensitive shipment:
 • Route: ${quote?.route.pickup.address}, ${quote?.route.pickup.city}, ${quote?.route.pickup.state} ${quote?.route.pickup.zip} → ${quote?.route.delivery.address}, ${quote?.route.delivery.city}, ${quote?.route.delivery.state} ${quote?.route.delivery.zip}
 • Pickup: ${quote?.route.pickup.date}
-• Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}
+• Vehicle: ${quote?.vehicles[0]?.year} ${quote?.vehicles[0]?.make} ${quote?.vehicles[0]?.model}${quote?.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}${quote?.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}
 
 Please respond within the next 2 hours if possible.
 
@@ -3572,8 +3572,8 @@ Central Fleet Team`,
               <p className="text-lg text-gray-700">
                 {quote.vehicles && quote.vehicles.length > 0 ? (
                   quote.vehicles.length === 1
-                    ? `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model}`
-                    : `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model} +${quote.vehicles.length - 1} more`
+                    ? `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model}${quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}`.trim()
+                    : `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model}${quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}`.trim() + ` +${quote.vehicles.length - 1} more`
                 ) : 'No vehicles specified'}
                 <span className="text-gray-500 mx-2">•</span>
                 <span className="text-gray-600">
@@ -3973,7 +3973,7 @@ Central Fleet Team`,
                                     className="mr-2"
                                   />
                                   <span className="text-sm text-blue-800">
-                                    Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
+                                    Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                   </span>
                                 </label>
                               ))}
@@ -4012,7 +4012,7 @@ Central Fleet Team`,
                             }`}>
                             <div className="flex items-center justify-between mb-3">
                               <h4 className="font-medium text-gray-900">
-                                Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}
+                                Vehicle #{index + 1}: {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                               </h4>
                               <Badge variant="outline" className="text-xs">
                                 {vehicle.transportType}

@@ -94,7 +94,7 @@ export default function MobileOrderCard({
                 <Badge className={`status-badge ${getStatusColor(order.status)} text-xs`}>{order.statusLabel}</Badge>
               </div>
               <p className="text-sm text-gray-600">
-                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+                {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}{order.vehicle.type ? ` ${order.vehicle.type}` : ''}
               </p>
               <p className="text-xs text-gray-500">VIN: ...{order.vehicle.vin.slice(-6)}</p>
             </div>

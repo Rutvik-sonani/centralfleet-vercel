@@ -144,7 +144,7 @@ export async function sendMissedDeliveryNotifications(): Promise<MissedDeliveryR
 
         // Prepare email data
         const vehicleDetails = order.quote.vehicles
-          .map(v => `${v.year} ${v.make} ${v.model}`)
+          .map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim())
           .join(', ')
 
         const pickupLocation = `${order.quote.pickupCity || 'Unknown'}, ${order.quote.pickupState || 'Unknown'}`
@@ -331,7 +331,7 @@ export async function sendMissedDeliveryNotificationForOrder(orderIdentifier: st
 
     // Prepare email data
     const vehicleDetails = order.quote.vehicles
-      .map(v => `${v.year} ${v.make} ${v.model}`)
+      .map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim())
       .join(', ')
 
     const pickupLocation = `${order.quote.pickupCity || 'Unknown'}, ${order.quote.pickupState || 'Unknown'}`

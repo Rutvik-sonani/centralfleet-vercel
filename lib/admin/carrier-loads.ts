@@ -197,7 +197,7 @@ export async function getCarrierActiveLoads(
       orderId: order.orderId,
       route: `${order.quote.pickupCity}, ${order.quote.pickupState} → ${order.quote.deliveryCity}, ${order.quote.deliveryState}`,
       vehicle: order.quote.vehicles.length > 0 ? 
-        `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}` : 
+        `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}${order.quote.vehicles[0].type ? ` ${order.quote.vehicles[0].type}` : ''}`.trim() : 
         'Vehicle details not specified',
       status: mapOrderStatusToLoadStatus(order.status),
       pickupDate: order.estimatedPickupDate?.toISOString().split('T')[0] || order.quote.pickupDate?.toISOString().split('T')[0] || '',

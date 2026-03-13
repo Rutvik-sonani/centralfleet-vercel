@@ -69,7 +69,7 @@ prisma.$use(async (params, next) => {
                 quoteId: result.quoteId,
                 pickupLocation: `${quoteData.pickupCity}, ${quoteData.pickupState}`,
                 deliveryLocation: `${quoteData.deliveryCity}, ${quoteData.deliveryState}`,
-                vehicleDetails: quoteData.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                vehicleDetails: quoteData.vehicles.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', '),
                 customerPortalLink: `${process.env.NEXT_PUBLIC_BASE_URL}/dashboard`,
               }
             })
@@ -155,7 +155,7 @@ prisma.$use(async (params, next) => {
                     customerEmail: quoteData.user.email,
                     customerName: quoteData.user.firstName || 'Customer',
                     quoteId: quoteData.quoteId,
-                    vehicleDetails: quoteData.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                    vehicleDetails: quoteData.vehicles.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', '),
                     pickupCity: quoteData.pickupCity,
                     pickupState: quoteData.pickupState,
                     deliveryCity: quoteData.deliveryCity,
@@ -270,7 +270,7 @@ prisma.$use(async (params, next) => {
                 deliveryState: requestData.quote.deliveryState,
                 pickupAddress: requestData.quote.pickupAddress,
                 deliveryAddress: requestData.quote.deliveryAddress,
-                vehicleDetails: requestData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                vehicleDetails: requestData.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', '),
                 pickupLocation: `${requestData.quote.pickupAddress}, ${requestData.quote.pickupCity}, ${requestData.quote.pickupState}`,
                 deliveryLocation: `${requestData.quote.deliveryAddress}, ${requestData.quote.deliveryCity}, ${requestData.quote.deliveryState}`,
                 carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${requestData.quote.quoteId}/${requestData.carrier.id}`,
@@ -828,7 +828,7 @@ prisma.$use(async (params, next) => {
                 amountPaid: `$${invoiceData.totalAmount.toFixed(2)}`,
                 paymentDate: result.paidDate?.toLocaleDateString() || new Date().toLocaleDateString(),
                 paymentMethod: result.paymentMethod || 'Credit Card',
-                vehicleDetails: invoiceData.order.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}`).join(', '),
+                vehicleDetails: invoiceData.order.quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', '),
               }
             })
             

@@ -407,9 +407,9 @@ export default function OrderDetailsPage() {
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 {order.vehicle ? 
-                  `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}` :
+                  `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}${order.vehicle.type ? ` ${order.vehicle.type}` : ''}`.trim() :
                   order.quote?.vehicles?.[0] ? 
-                    `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}` :
+                    `${order.quote.vehicles[0].year} ${order.quote.vehicles[0].make} ${order.quote.vehicles[0].model}${order.quote.vehicles[0].type ? ` ${order.quote.vehicles[0].type}` : ''}`.trim() :
                     'Vehicle information not available'
                 }
               </p>
@@ -546,7 +546,7 @@ export default function OrderDetailsPage() {
                       <div>
                         <p className="text-sm font-medium text-gray-500">Vehicle</p>
                         <p className="text-lg font-semibold text-gray-900">
-                          {vehicle.year} {vehicle.make} {vehicle.model}
+                          {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                         </p>
                       </div>
                       <div>

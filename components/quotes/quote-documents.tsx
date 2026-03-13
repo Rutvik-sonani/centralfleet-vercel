@@ -649,7 +649,7 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
                 <SelectContent>
                   {vehicles.map((vehicle) => (
                     <SelectItem key={vehicle.id} value={vehicle.id.toString()}>
-                      {vehicle.year} {vehicle.make} {vehicle.model}
+                      {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -112,7 +112,7 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
   // Extract vehicle information - try multiple sources
   const vehicle = apiInvoice.order?.vehicle || apiInvoice.order?.quote?.vehicles?.[0]
   const vehicleInfo = vehicle 
-    ? `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+    ? `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.type ? ` ${vehicle.type}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = apiInvoice.order?.quote 
@@ -162,7 +162,7 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice) => {
     pstAmount: (apiInvoice as any).pst_amount || 0,
     lineItems: apiInvoice.order?.quote?.vehicles && apiInvoice.order.quote.vehicles.length > 1 ? 
       apiInvoice.order.quote.vehicles.map((v, index) => ({
-        description: `Vehicle Transport Service (${v.year} ${v.make} ${v.model})`,
+        description: `Vehicle Transport Service (${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''})`.trim(),
         details: `Quantity: 1`,
         quantity: 1,
         unitPrice: apiInvoice.subtotal / (apiInvoice.order?.quote?.vehicles?.length || 1),
@@ -315,7 +315,7 @@ export default function AdminInvoicesPage() {
       filtered = filtered.filter((invoice) => {
         const customerName = invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''
         const vehicleInfo = invoice.order?.vehicle 
-          ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}`
+          ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}${invoice.order.vehicle.type ? ` ${invoice.order.vehicle.type}` : ''}`.trim()
           : ''
         const vinLast6 = invoice.order?.vehicle?.vin?.slice(-6) || ''
         
@@ -1293,7 +1293,7 @@ export default function AdminInvoicesPage() {
                               <div className="space-y-0.5">
                                 <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
                                   {invoice.order?.quote?.vehicles?.[0] 
-                                    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}`
+                                    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}${invoice.order.quote.vehicles[0].type ? ` ${invoice.order.quote.vehicles[0].type}` : ''}`.trim()
                                     : 'N/A'
                                   }
                                 </p>

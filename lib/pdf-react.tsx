@@ -399,7 +399,7 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
             <Text style={styles.sectionTitle}>Vehicle Details:</Text>
             <Text style={styles.customerInfo}>
               {data.vehicles.map((vehicle, index) => 
-                `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`
+                `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.type ? ` ${vehicle.type}` : ''}${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`.trim()
               ).join('\n')}
             </Text>
           </View>

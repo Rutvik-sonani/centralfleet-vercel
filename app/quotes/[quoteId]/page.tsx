@@ -808,7 +808,7 @@ export default function QuoteDetailsPage() {
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 {quote.vehicles.length === 1
-                  ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}`
+                  ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}${quote.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}`.trim()
                   : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model} +${quote.vehicles.length - 1} more`}
               </p>
               <p className="text-sm text-gray-500">
@@ -966,7 +966,7 @@ export default function QuoteDetailsPage() {
                     <div>
                       <p className="text-sm font-medium text-gray-500">Vehicle</p>
                       <p className="text-lg font-semibold text-gray-900">
-                        {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}
+                        {quote.vehicles[0]?.year} {quote.vehicles[0]?.make} {quote.vehicles[0]?.model}{quote.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}
                       </p>
                     </div>
                     <div>
@@ -989,7 +989,7 @@ export default function QuoteDetailsPage() {
                       <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
                         <div className="flex items-center justify-between mb-3">
                           <h4 className="text-lg font-semibold text-gray-900">
-                            {vehicle.year} {vehicle.make} {vehicle.model}
+                            {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                           </h4>
                           <Badge variant="outline" className="text-xs">
                             Vehicle #{index + 1}

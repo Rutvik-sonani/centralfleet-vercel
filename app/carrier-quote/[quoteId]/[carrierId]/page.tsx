@@ -344,7 +344,7 @@ export default function CarrierQuotePage() {
                 <div key={vehicle.id} className="border rounded-lg p-4 bg-gray-50">
                   <div className="flex items-center justify-between mb-3">
                     <h4 className="text-lg font-semibold text-gray-900">
-                      {vehicle.year} {vehicle.make} {vehicle.model}
+                      {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                     </h4>
                     <Badge variant="outline" className="text-xs">
                       Vehicle #{index + 1}

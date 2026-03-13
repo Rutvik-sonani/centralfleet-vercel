@@ -587,7 +587,7 @@ function OrdersContent() {
                                     return vehicle ? (
                                       <>
                                         <p className="text-xs font-medium text-gray-900 truncate">
-                                          {vehicle.year} {vehicle.make} {vehicle.model}
+                                          {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                         </p>
                                         <p className="text-xs text-gray-500 truncate">
                                           VIN: {vehicle.vin || "N/A"}
@@ -708,7 +708,7 @@ function OrdersContent() {
                               return vehicle ? (
                                 <>
                                   <p className="text-sm font-medium text-gray-900">
-                                    {vehicle.year} {vehicle.make} {vehicle.model}
+                                    {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                   </p>
                                   <p className="text-xs text-gray-600">VIN: {vehicle.vin || "N/A"}</p>
                                 </>
@@ -874,7 +874,7 @@ function OrdersContent() {
                                   return vehicle ? (
                                     <>
                                       <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
-                                        {vehicle.year} {vehicle.make} {vehicle.model}
+                                        {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                       </p>
                                       <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
                                         VIN: {vehicle.vin || "N/A"}
@@ -1010,7 +1010,7 @@ function OrdersContent() {
                                 </div>
                                 <div>
                                   <p className="text-xs text-gray-700">
-                                    {vehicle.year} {vehicle.make} {vehicle.model}
+                                    {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                   </p>
                                   {vehicle.vin && (
                                     <p className="text-xs text-gray-500">VIN: {vehicle.vin.slice(-6)}</p>

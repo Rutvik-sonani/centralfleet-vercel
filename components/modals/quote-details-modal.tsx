@@ -194,8 +194,8 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
               </div>
               <p className="text-sm text-gray-600">
                 {selectedQuote.vehicles.length === 1
-                  ? `${selectedQuote.vehicles[0]?.year} ${selectedQuote.vehicles[0]?.make} ${selectedQuote.vehicles[0]?.model}`
-                  : `${selectedQuote.vehicles[0]?.year} ${selectedQuote.vehicles[0]?.make} ${selectedQuote.vehicles[0]?.model} +${selectedQuote.vehicles.length - 1} more`}
+                  ? `${selectedQuote.vehicles[0]?.year} ${selectedQuote.vehicles[0]?.make} ${selectedQuote.vehicles[0]?.model}${selectedQuote.vehicles[0]?.type ? ` ${selectedQuote.vehicles[0].type}` : ''}`.trim()
+                  : `${selectedQuote.vehicles[0]?.year} ${selectedQuote.vehicles[0]?.make} ${selectedQuote.vehicles[0]?.model}${selectedQuote.vehicles[0]?.type ? ` ${selectedQuote.vehicles[0].type}` : ''}`.trim() + ` +${selectedQuote.vehicles.length - 1} more`}
               </p>
               <p className="text-xs text-gray-500 mt-1">
                 Quote Date: {selectedQuote.requestDate}
@@ -292,7 +292,7 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
                       <div key={vehicle.id} className="border rounded p-2 bg-gray-50">
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-xs font-medium text-gray-900">
-                            {vehicle.year} {vehicle.make} {vehicle.model}
+                            {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                           </span>
                           <Badge variant="outline" className="text-xs px-1 py-0">
                             #{index + 1}

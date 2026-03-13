@@ -103,7 +103,7 @@ interface DisplayInvoice {
 // Helper function to transform API data to PDF format
 const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any) => {
   const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
-    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}`
+    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}${apiInvoice.order.quote.vehicles[0].type ? ` ${apiInvoice.order.quote.vehicles[0].type}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = apiInvoice.order?.quote 
@@ -222,7 +222,7 @@ const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?:
     : apiInvoice.order?.quote?.vehicles?.[0]
   
   const vehicleInfo = specificVehicle
-    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}`
+    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}${specificVehicle.type ? ` ${specificVehicle.type}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const vehicleVin = specificVehicle?.vin || ''

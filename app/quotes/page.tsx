@@ -916,7 +916,7 @@ export default function QuotesPage() {
                               >
                                 <div className="space-y-1">
                                   <p className="text-xs font-medium text-gray-900 truncate">
-                                    {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                    {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}{quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}
                                     {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1}`}
                                   </p>
                                   <p className="text-xs text-gray-500 truncate">
@@ -1048,7 +1048,7 @@ export default function QuotesPage() {
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Vehicle</p>
                             <p className="text-sm font-medium text-gray-900">
-                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}{quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}
                               {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
                             </p>
                             <p className="text-xs text-gray-600">VIN: {quote.vehicles[0].vin}</p>
@@ -1277,7 +1277,7 @@ export default function QuotesPage() {
                         >
                           <div className="space-y-0.5">
                             <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
-                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                              {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}{quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}
                               {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
                             </p>
                             <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
@@ -1475,7 +1475,7 @@ export default function QuotesPage() {
                             </div>
                             <div>
                               <p className="text-xs text-gray-700">
-                                {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}
+                                {quote.vehicles[0].year} {quote.vehicles[0].make} {quote.vehicles[0].model}{quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}
                                 {quote.vehicles.length > 1 && ` +${quote.vehicles.length - 1} more`}
                               </p>
                               <p className="text-xs text-gray-500">VIN: {quote.vehicles[0].vin}</p>
