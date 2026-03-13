@@ -1709,9 +1709,9 @@ export default function QuoteRequestPage() {
                       <div className="flex items-center justify-between">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm text-green-800 font-medium truncate">
-                            {selectedUser.name || selectedUser.email}
-                            {selectedUser.company_name && (
-                              <span className="text-xs text-green-700 ml-2">({selectedUser.company_name})</span>
+                            {selectedUser.company_name || 'No company'}
+                            {(selectedUser.name || selectedUser.email) && (
+                              <span className="text-xs text-green-700 ml-2">({selectedUser.name || selectedUser.email})</span>
                             )}
                           </p>
                         </div>

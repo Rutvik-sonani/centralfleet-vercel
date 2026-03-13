@@ -113,7 +113,7 @@ export default function UserSearchDropdown({
   }
 
   const displayValue = selectedUser 
-    ? `${selectedUser.name || selectedUser.email} ${selectedUser.company_name ? `(${selectedUser.company_name})` : ''}`
+    ? `${selectedUser.company_name || 'No company'} ${selectedUser.name || selectedUser.email ? `(${selectedUser.name || selectedUser.email})` : ''}`
     : ""
 
   return (
