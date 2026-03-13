@@ -1329,7 +1329,7 @@ export default function RegenerateQuotePage() {
                         )}
                         <p className="text-xs text-gray-500 mt-1 flex items-center">
                           <Info className="h-3 w-3 mr-1" />
-                          VIN will auto-decode year, make, and model
+                          VIN will auto-decode year, make, model, and type
                         </p>
                       </div>
 

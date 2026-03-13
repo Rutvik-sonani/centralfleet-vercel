@@ -716,6 +716,7 @@ export async function PATCH(
             year: parseInt(vehicle.year),
             make: vehicle.make,
             model: vehicle.model,
+            type: vehicle.type ?? '',
             vin: vehicle.vin || null,
             condition: vehicle.condition ? vehicle.condition.toUpperCase() : 'RUNNING',
             transportType: vehicle.transport_type ? vehicle.transport_type.toUpperCase() : 'OPEN'
@@ -769,7 +770,7 @@ export async function PATCH(
       
       // Validate required vehicle fields
       const vehicle = data.vehicle
-      const requiredFields = ['year', 'make', 'model']
+      const requiredFields = ['year', 'make', 'model', 'type']
       
       for (const field of requiredFields) {
         if (!vehicle[field]) {
@@ -788,6 +789,7 @@ export async function PATCH(
             year: parseInt(vehicle.year),
             make: vehicle.make,
             model: vehicle.model,
+            type: vehicle.type ?? '',
             vin: vehicle.vin || null,
             condition: vehicle.condition ? vehicle.condition.toUpperCase() : 'RUNNING',
             transportType: vehicle.transport_type ? vehicle.transport_type.toUpperCase() : 'OPEN'

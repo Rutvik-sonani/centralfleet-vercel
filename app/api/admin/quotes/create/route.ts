@@ -97,9 +97,9 @@ export async function POST(request: NextRequest) {
     
     // Validate each vehicle
     for (const vehicle of normalizedData.vehicles) {
-      if (!vehicle.year || !vehicle.make || !vehicle.model) {
+      if (!vehicle.year || !vehicle.make || !vehicle.model || !vehicle.type) {
         return NextResponse.json(
-          { error: 'Vehicle year, make, and model are required' },
+          { error: 'Vehicle year, make, model, and type are required' },
           { status: 400 }
         )
       }

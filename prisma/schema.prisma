@@ -147,6 +147,7 @@ model QuoteVehicle {
   year          Int
   make          String            @db.VarChar(50)
   model         String            @db.VarChar(50)
+  type          String            @default("") @db.VarChar(50)
   condition     VehicleCondition  @default(RUNNING)
   transportType TransportType     @default(OPEN) @map("transport_type")
   createdAt     DateTime          @default(now()) @map("created_at")

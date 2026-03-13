@@ -40,16 +40,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Extract Year, Make, Model from the results
+    // Extract Year, Make, Model, Type (Body Class) from the results
     const results = data.Results
     const vehicleData = {
       year: '',
       make: '',
       model: '',
+      type: '',
       errors: [] as string[]
     }
 
-    // Find specific fields
+    // Find specific fields (NHTSA uses "Body Class" or "Vehicle Type" for vehicle type)
     results.forEach((result: any) => {
       if (result.Variable === 'Model Year' && result.Value) {
         vehicleData.year = result.Value
@@ -57,6 +58,10 @@ export async function POST(request: NextRequest) {
         vehicleData.make = result.Value
       } else if (result.Variable === 'Model' && result.Value) {
         vehicleData.model = result.Value
+      } else if (result.Variable === 'Body Class' && result.Value) {
+        vehicleData.type = vehicleData.type || result.Value
+      } else if (result.Variable === 'Vehicle Type' && result.Value) {
+        vehicleData.type = vehicleData.type || result.Value
       }
     })
 
@@ -95,7 +100,8 @@ export async function POST(request: NextRequest) {
       vehicle: {
         year: vehicleData.year || '',
         make: vehicleData.make || '',
-        model: vehicleData.model || 'Not Available'
+        model: vehicleData.model || 'Not Available',
+        type: vehicleData.type || ''
       },
       warnings: vehicleData.errors.length > 0 ? vehicleData.errors : undefined
     })

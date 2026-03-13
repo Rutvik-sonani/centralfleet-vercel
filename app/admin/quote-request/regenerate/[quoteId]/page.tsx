@@ -1279,7 +1279,7 @@ export default function AdminRegenerateQuotePage() {
                       )}
                       <p className="text-xs text-gray-500 mt-1 flex items-center">
                         <Info className="h-3 w-3 mr-1" />
-                        VIN will auto-decode year, make, and model
+                        VIN will auto-decode year, make, model, and type
                         </p>
                       </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">

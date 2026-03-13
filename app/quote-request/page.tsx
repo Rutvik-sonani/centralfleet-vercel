@@ -48,6 +48,7 @@ interface Vehicle {
   year?: string
   make?: string
   model?: string
+  type?: string
   condition: "running" | "non-running" | ""
   transportType: "open" | "enclosed" | ""
   documents?: File[]
@@ -86,6 +87,7 @@ interface ExtractedData {
     year: string
     make: string
     model: string
+    type?: string
   }
   pickup: {
     address: string
@@ -108,6 +110,7 @@ interface QuoteGroup {
     year: string
     make: string
     model: string
+    type?: string
   }>
   estimatedPrice: number
   quoteNumber: string
@@ -143,6 +146,8 @@ const carMakes = [
   "Volkswagen",
   "Volvo",
 ]
+
+const vehicleTypes = ["Sedan", "SUV", "Pick-up"]
 
 const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
 
@@ -358,6 +363,7 @@ const initialStandardFormData: StandardFormData = {
       year: "",
       make: "",
       model: "",
+      type: "",
       condition: "running",
       transportType: "open",
       documents: [],
@@ -566,6 +572,10 @@ export default function QuoteRequestPage() {
         newErrors[`vehicle_${index}_model`] = "Model must be at least 2 characters"
       }
       
+      if (!validateRequired(vehicle.type)) {
+        newErrors[`vehicle_${index}_type`] = "Type is required"
+      }
+      
       if (!vehicle.condition) {
         newErrors[`vehicle_${index}_condition`] = "Vehicle condition is required"
       }
@@ -609,6 +619,7 @@ export default function QuoteRequestPage() {
       year: "",
       make: "",
       model: "",
+      type: "",
       condition: "running",
       transportType: "open",
       documents: [],
@@ -698,7 +709,17 @@ export default function QuoteRequestPage() {
             ...updatedVehicles[index],
             year: data.vehicle.year,
             make: finalMake,
-            model: data.vehicle.model
+            model: data.vehicle.model,
+            type: (() => {
+              const apiType = (data.vehicle.type ?? '').trim()
+              if (!apiType) return updatedVehicles[index].type ?? ''
+              const lower = apiType.toLowerCase()
+              const matched = vehicleTypes.find(t => t.toLowerCase() === lower || lower.includes(t.toLowerCase()))
+                ?? (lower.includes('pick') || lower.includes('truck') || lower.includes('cab') ? 'Pick-up' : null)
+                ?? (lower.includes('suv') || lower.includes('utility') ? 'SUV' : null)
+                ?? (lower.includes('sedan') || lower.includes('saloon') ? 'Sedan' : null)
+              return matched ?? updatedVehicles[index].type ?? ''
+            })()
           }
           
           return { ...prev, vehicles: updatedVehicles }
@@ -711,6 +732,7 @@ export default function QuoteRequestPage() {
           delete newErrors[`vehicle_${index}_year`]
           delete newErrors[`vehicle_${index}_make`]
           delete newErrors[`vehicle_${index}_model`]
+          delete newErrors[`vehicle_${index}_type`]
           delete newErrors[`vin_lookup_${index}`]
           return newErrors
         })
@@ -941,12 +963,13 @@ export default function QuoteRequestPage() {
         special_instructions: standardFormData.specialInstructions || undefined,
         
         vehicles: standardFormData.vehicles
-          .filter(v => v.year && v.make && v.model) // Only include complete vehicles
+          .filter(v => v.year && v.make && v.model && v.type) // Only include complete vehicles
           .map(v => ({
             vin: v.vin || undefined,
             year: parseInt(v.year!),
             make: v.make!,
             model: v.model!,
+            type: v.type!,
             condition: v.condition as 'running' | 'non-running',
             transport_type: v.transportType as 'open' | 'enclosed'
           }))
@@ -1762,11 +1785,11 @@ export default function QuoteRequestPage() {
                             )}
                             <p className="text-xs text-gray-500 mt-1 flex items-center">
                               <Info className="h-3 w-3 mr-1" />
-                              VIN will auto-decode year, make, and model
+                              VIN will auto-decode year, make, model, and type
                             </p>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                             <div>
                               <Label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">Year</Label>
                               <div className="mt-1">
@@ -1815,6 +1838,25 @@ export default function QuoteRequestPage() {
                               />
                               {errors[`vehicle_${index}_model`] && (
                                 <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_model`]}</p>
+                              )}
+                            </div>
+
+                            <div className="sm:col-span-2 lg:col-span-1">
+                              <Label className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">Type</Label>
+                              <div className="mt-1">
+                                <SearchableDropdown
+                                  options={vehicleTypes}
+                                  value={vehicle.type ?? ""}
+                                  onChange={(value) => updateVehicle(index, "type", value)}
+                                  placeholder="Select type"
+                                  className={`h-9 sm:h-10 ${errors[`vehicle_${index}_type`] ? "border-red-500" : ""}`}
+                                  error={!!errors[`vehicle_${index}_type`]}
+                                  validationType="text"
+                                  maxLength={30}
+                                />
+                              </div>
+                              {errors[`vehicle_${index}_type`] && (
+                                <p className="text-red-500 text-xs mt-1">{errors[`vehicle_${index}_type`]}</p>
                               )}
                             </div>
                           </div>

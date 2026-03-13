@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
         year: parseInt(v.year),
         make: v.make,
         model: v.model,
+        type: v.type ?? '',
         condition: v.condition,
         transport_type: v.transport_type
       }))

@@ -765,6 +765,7 @@ export async function updateQuoteVehicles(
     year: number
     make: string
     model: string
+    type?: string
     vin?: string
     condition: string
     transport_type: string
@@ -786,6 +787,7 @@ export async function updateQuoteVehicles(
         year: vehicle.year,
         make: vehicle.make,
         model: vehicle.model,
+        type: vehicle.type ?? '',
         vin: vehicle.vin || null,
         condition: vehicle.condition.toUpperCase() as any,
         transportType: vehicle.transport_type.toUpperCase() as any

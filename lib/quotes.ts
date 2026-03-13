@@ -82,6 +82,7 @@ export interface CreateQuoteData {
     year: number
     make: string
     model: string
+    type: string
     condition: 'running' | 'non-running'
     transport_type: 'open' | 'enclosed'
   }[]
@@ -174,6 +175,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
             year: vehicle.year,
             make: vehicle.make,
             model: vehicle.model,
+            type: vehicle.type,
             condition: vehicle.condition,
             transportType: vehicle.transport_type
           })
@@ -185,6 +187,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
               year: vehicle.year,
               make: vehicle.make,
               model: vehicle.model,
+              type: vehicle.type || '',
               condition: vehicle.condition === 'running' ? 'RUNNING' : 'NON_RUNNING',
               transportType: vehicle.transport_type === 'open' ? 'OPEN' : 'ENCLOSED'
             }
