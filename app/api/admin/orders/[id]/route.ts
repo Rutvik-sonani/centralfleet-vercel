@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateOrderStatus, updateOrderCarrier, deleteOrder } from '@/lib/admin/orders'
 import { getOrderById } from '@/lib/orders'
-import { getOrderNotes } from '@/lib/admin/order-notes'
+import { getOrderNotes, createOrderNote } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 
@@ -427,6 +427,9 @@ export async function PATCH(
       }
 
       // Update order with new data
+      const toDateOnly = (d: Date | string | null | undefined): string | null =>
+        d ? new Date(d).toISOString().split('T')[0] : null
+
       await prisma.order.update({
         where: { id: orderId },
         data: {
@@ -434,13 +437,48 @@ export async function PATCH(
           carrierCost: orderData.carrierCost ? parseFloat(orderData.carrierCost) : null,
           margin: orderData.margin ? parseFloat(orderData.margin) : null,
           marginPercentage: orderData.marginPercent ? parseFloat(orderData.marginPercent) : null,
-          // Update actual dates if they exist, otherwise update estimated dates
           ...(orderData.actualPickupDate && { actualPickupDate: new Date(orderData.actualPickupDate) }),
           ...(orderData.actualDeliveryDate && { actualDeliveryDate: new Date(orderData.actualDeliveryDate) }),
           ...(orderData.pickupDate && !orderData.actualPickupDate && { estimatedPickupDate: new Date(orderData.pickupDate) }),
           ...(orderData.deliveryDate && !orderData.actualDeliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
         }
       })
+
+      // Log estimated date changes for "original vs updated" display
+      if (orderData.pickupDate && !orderData.actualPickupDate) {
+        const oldVal = toDateOnly(currentOrder.estimatedPickupDate)
+        const newVal = toDateOnly(orderData.pickupDate)
+        if (oldVal !== newVal) {
+          await createOrderNote({
+            orderId,
+            content: `Estimated pickup date ${oldVal ? `changed from ${oldVal} to ` : 'set to '}${newVal}.`,
+            type: 'SYSTEM_UPDATE',
+            authorId: author_id ?? undefined,
+            authorName: author_name || 'Admin',
+            activityType: 'estimated_pickup_update',
+            oldValue: oldVal ?? undefined,
+            newValue: newVal ?? undefined,
+            isInternal: true
+          })
+        }
+      }
+      if (orderData.deliveryDate && !orderData.actualDeliveryDate) {
+        const oldVal = toDateOnly(currentOrder.estimatedDeliveryDate)
+        const newVal = toDateOnly(orderData.deliveryDate)
+        if (oldVal !== newVal) {
+          await createOrderNote({
+            orderId,
+            content: `Estimated delivery date ${oldVal ? `changed from ${oldVal} to ` : 'set to '}${newVal}.`,
+            type: 'SYSTEM_UPDATE',
+            authorId: author_id ?? undefined,
+            authorName: author_name || 'Admin',
+            activityType: 'estimated_delivery_update',
+            oldValue: oldVal ?? undefined,
+            newValue: newVal ?? undefined,
+            isInternal: true
+          })
+        }
+      }
       
       // Get the complete updated order with all relationships (same as GET endpoint)
       updatedOrder = await getOrderById(orderId)

@@ -2,7 +2,7 @@ import { prisma, setMiddlewareBypass } from '../prisma'
 import { Prisma } from '@prisma/client'
 import { OrderStatus } from '@prisma/client'
 import { Order } from '../orders'
-import { logStatusChange } from './order-notes'
+import { logStatusChange, createOrderNote } from './order-notes'
 
 /** Valid OrderStatus enum values for filtering (matches Prisma schema) */
 const VALID_ORDER_STATUSES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED']
@@ -648,6 +648,44 @@ export async function updateOrderStatus(
         invoices: true // Include the invoices for this order
       }
     })
+
+    // Log estimated date changes for "original vs updated" display (only when value actually changed)
+    const toDateOnly = (d: Date | string | null): string | null =>
+      d ? new Date(d).toISOString().split('T')[0] : null
+    if (trackingData?.estimated_pickup_date !== undefined) {
+      const oldVal = toDateOnly(currentOrder.estimatedPickupDate)
+      const newVal = toDateOnly(trackingData.estimated_pickup_date ? new Date(trackingData.estimated_pickup_date) : null)
+      if (oldVal !== newVal) {
+        await createOrderNote({
+          orderId,
+          content: `Estimated pickup date ${oldVal ? `changed from ${oldVal} to ` : 'set to '}${newVal || 'TBD'}.`,
+          type: 'SYSTEM_UPDATE',
+          authorId: authorId ?? undefined,
+          authorName: authorName || 'System',
+          activityType: 'estimated_pickup_update',
+          oldValue: oldVal ?? undefined,
+          newValue: newVal ?? undefined,
+          isInternal: true
+        })
+      }
+    }
+    if (trackingData?.estimated_delivery_date !== undefined) {
+      const oldVal = toDateOnly(currentOrder.estimatedDeliveryDate)
+      const newVal = toDateOnly(trackingData.estimated_delivery_date ? new Date(trackingData.estimated_delivery_date) : null)
+      if (oldVal !== newVal) {
+        await createOrderNote({
+          orderId,
+          content: `Estimated delivery date ${oldVal ? `changed from ${oldVal} to ` : 'set to '}${newVal || 'TBD'}.`,
+          type: 'SYSTEM_UPDATE',
+          authorId: authorId ?? undefined,
+          authorName: authorName || 'System',
+          activityType: 'estimated_delivery_update',
+          oldValue: oldVal ?? undefined,
+          newValue: newVal ?? undefined,
+          isInternal: true
+        })
+      }
+    }
 
     // Note: Invoice generation is now handled manually by admin through the UI
     // No automatic invoice creation during dispatch

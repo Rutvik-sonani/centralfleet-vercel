@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { createOrderNote } from '@/lib/admin/order-notes'
 
 export async function POST(
   request: NextRequest,
@@ -102,6 +103,9 @@ export async function POST(
       updateData.estimatedPickupDate = new Date(newPickupDate)
     }
 
+    const toDateOnly = (d: Date | string | null | undefined): string | null =>
+      d ? new Date(d).toISOString().split('T')[0] : null
+
     const updatedOrder = await prisma.order.update({
       where: { orderId: orderId },
       data: updateData
@@ -126,6 +130,38 @@ export async function POST(
         isInternal: true
       }
     })
+
+    // Log estimated date changes for "original vs updated" display on admin timeline
+    if (newPickupDate) {
+      const oldVal = toDateOnly(order.estimatedPickupDate)
+      const newVal = toDateOnly(newPickupDate)
+      if (oldVal !== newVal) {
+        await createOrderNote({
+          orderId: order.id,
+          content: `Carrier updated estimated pickup date from ${oldVal || 'TBD'} to ${newVal}.`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'Carrier (Date Update)',
+          activityType: 'estimated_pickup_update',
+          oldValue: oldVal ?? undefined,
+          newValue: newVal ?? undefined,
+          isInternal: true
+        })
+      }
+    }
+    const oldDeliveryVal = toDateOnly(order.estimatedDeliveryDate)
+    const newDeliveryVal = toDateOnly(deliveryDate)
+    if (oldDeliveryVal !== newDeliveryVal) {
+      await createOrderNote({
+        orderId: order.id,
+        content: `Carrier updated estimated delivery date from ${oldDeliveryVal || 'TBD'} to ${newDeliveryVal}.`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'Carrier (Date Update)',
+        activityType: 'estimated_delivery_update',
+        oldValue: oldDeliveryVal ?? undefined,
+        newValue: newDeliveryVal ?? undefined,
+        isInternal: true
+      })
+    }
 
     // TODO: Send notification to admin/dispatch team about the date change
     // This could be implemented as an email notification or in-app notification

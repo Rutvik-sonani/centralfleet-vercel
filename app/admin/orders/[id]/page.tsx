@@ -950,6 +950,105 @@ const isPickupDateMissed = (order: EnhancedOrder): boolean => {
   return pickupDate < today
 }
 
+/** Date-only string (YYYY-MM-DD) for comparison */
+const toDateOnly = (d: Date | string | null | undefined): string | null =>
+  d ? new Date(d).toISOString().split('T')[0] : null
+
+/**
+ * Display config for Est. Pickup:
+ * - Original est. = from notes (first estimated_pickup_update note: oldValue ?? newValue).
+ * - Current/Updated = from DB (estimatedPickupDate).
+ * - Actual = from DB (actual_pickup_date).
+ */
+function getEstPickupDisplay(adminOrder: {
+  estimatedPickupDate?: string | Date | null
+  actual_pickup_date?: string | null
+  internalNotes?: Array<{ activityType?: string; oldValue?: string | null; newValue?: string | null; createdAt?: string }>
+}): {
+  showOriginalAndUpdated: boolean
+  originalFormatted: string | null
+  updatedFormatted: string | null
+  singleFormatted: string | null
+  isLate: boolean
+  showActual: boolean
+  actualFormatted: string | null
+  actualTime?: string
+} {
+  const notes = adminOrder.internalNotes || []
+  const pickupNotes = notes
+    .filter((n: { activityType?: string }) => n.activityType === 'estimated_pickup_update')
+    .sort((a: { createdAt?: string }, b: { createdAt?: string }) =>
+      new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+    )
+  const firstNote = pickupNotes[0] as { oldValue?: string | null; newValue?: string | null } | undefined
+  const originalDateStr = firstNote ? (firstNote.oldValue ?? firstNote.newValue ?? null) : null
+  const currentDateStr = toDateOnly(adminOrder.estimatedPickupDate)
+  const todayStr = toDateOnly(new Date())!
+  const originalInPast = originalDateStr ? originalDateStr < todayStr : false
+  const showOriginalAndUpdated = Boolean(originalInPast && currentDateStr && currentDateStr !== originalDateStr)
+  const isLate = currentDateStr ? currentDateStr < todayStr : false
+  const actualDateStr = adminOrder.actual_pickup_date ? toDateOnly(adminOrder.actual_pickup_date) : null
+  const showActual = Boolean(actualDateStr)
+
+  return {
+    showOriginalAndUpdated,
+    originalFormatted: originalDateStr ? formatTimelineDate(originalDateStr) : null,
+    updatedFormatted: currentDateStr ? formatTimelineDate(currentDateStr) : null,
+    singleFormatted: currentDateStr ? formatTimelineDate(currentDateStr) : null,
+    isLate,
+    showActual,
+    actualFormatted: actualDateStr && adminOrder.actual_pickup_date ? formatTimelineDate(adminOrder.actual_pickup_date) : null,
+    actualTime: showActual && adminOrder.actual_pickup_date ? formatTimelineTime(adminOrder.actual_pickup_date) : undefined
+  }
+}
+
+/**
+ * Display config for Est. Delivery: same as pickup.
+ * - Original = from notes (first estimated_delivery_update note).
+ * - Current/Updated = from DB (estimatedDeliveryDate). Actual = from DB (actual_delivery_date).
+ */
+function getEstDeliveryDisplay(adminOrder: {
+  estimatedDeliveryDate?: string | Date | null
+  actual_delivery_date?: string | null
+  internalNotes?: Array<{ activityType?: string; oldValue?: string | null; newValue?: string | null; createdAt?: string }>
+}): {
+  showOriginalAndUpdated: boolean
+  originalFormatted: string | null
+  updatedFormatted: string | null
+  singleFormatted: string | null
+  isLate: boolean
+  showActual: boolean
+  actualFormatted: string | null
+  actualTime?: string
+} {
+  const notes = adminOrder.internalNotes || []
+  const deliveryNotes = notes
+    .filter((n: { activityType?: string }) => n.activityType === 'estimated_delivery_update')
+    .sort((a: { createdAt?: string }, b: { createdAt?: string }) =>
+      new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+    )
+  const firstNote = deliveryNotes[0] as { oldValue?: string | null; newValue?: string | null } | undefined
+  const originalDateStr = firstNote ? (firstNote.oldValue ?? firstNote.newValue ?? null) : null
+  const currentDateStr = toDateOnly(adminOrder.estimatedDeliveryDate)
+  const todayStr = toDateOnly(new Date())!
+  const originalInPast = originalDateStr ? originalDateStr < todayStr : false
+  const showOriginalAndUpdated = Boolean(originalInPast && currentDateStr && currentDateStr !== originalDateStr)
+  const isLate = currentDateStr ? currentDateStr < todayStr : false
+  const actualDateStr = adminOrder.actual_delivery_date ? toDateOnly(adminOrder.actual_delivery_date) : null
+  const showActual = Boolean(actualDateStr)
+
+  return {
+    showOriginalAndUpdated,
+    originalFormatted: originalDateStr ? formatTimelineDate(originalDateStr) : null,
+    updatedFormatted: currentDateStr ? formatTimelineDate(currentDateStr) : null,
+    singleFormatted: currentDateStr ? formatTimelineDate(currentDateStr) : null,
+    isLate,
+    showActual,
+    actualFormatted: actualDateStr && adminOrder.actual_delivery_date ? formatTimelineDate(adminOrder.actual_delivery_date) : null,
+    actualTime: showActual && adminOrder.actual_delivery_date ? formatTimelineTime(adminOrder.actual_delivery_date) : undefined
+  }
+}
+
 // Helper function to check if estimated delivery date is missed
 const isDeliveryDateMissed = (order: EnhancedOrder): boolean => {
   // Only check for in_transit status (which means picked up but not yet delivered)
@@ -2516,24 +2615,56 @@ export default function AdminOrderDetailsPage() {
                                 color: '#f33e3e'
                               } : {}}
                             >
-                              {step.step}
+                              {step.step === "Awaiting Pickup" && adminOrder && getEstPickupDisplay(adminOrder).showOriginalAndUpdated
+                                ? `${step.step} (late)`
+                                : step.step}
                             </p>
-                            {step.date && (
+                            {step.date && !(step.step === "Awaiting Pickup" && adminOrder && getEstPickupDisplay(adminOrder).showActual) && (
                               <p className="text-xs text-gray-500 mt-1">
                                 {step.date}
                                 {step.time && ` at ${step.time}`}
                               </p>
                             )}
-                            {step.step === "Awaiting Pickup" && adminOrder.estimatedPickupDate && !adminOrder.actual_pickup_date && (
-                              <p className="text-xs text-gray-500 mt-1">
-                                Est. Pickup: {formatTimelineDate(adminOrder.estimatedPickupDate)}
-                              </p>
-                            )}
-                            {step.step === "Delivered" && adminOrder.estimatedDeliveryDate && !adminOrder.actual_delivery_date && (
-                              <p className="text-xs text-gray-500 mt-1">
-                                Est. Delivery: {formatTimelineDate(adminOrder.estimatedDeliveryDate)}
-                              </p>
-                            )}
+                            {step.step === "Awaiting Pickup" && adminOrder && (() => {
+                              const pickupDisplay = getEstPickupDisplay(adminOrder)
+                              if (!pickupDisplay.singleFormatted && !pickupDisplay.showActual) return null
+                              return (
+                                <div className="text-xs text-gray-500 mt-1 space-y-0.5">
+                                  {pickupDisplay.showOriginalAndUpdated && pickupDisplay.originalFormatted && (
+                                    <p>Original est. pickup: {pickupDisplay.originalFormatted}</p>
+                                  )}
+                                  {pickupDisplay.showOriginalAndUpdated && pickupDisplay.updatedFormatted && (
+                                    <p>Updated est. pickup: {pickupDisplay.updatedFormatted}</p>
+                                  )}
+                                  {!pickupDisplay.showOriginalAndUpdated && pickupDisplay.singleFormatted && (
+                                    <p>Est. Pickup: {pickupDisplay.singleFormatted}{pickupDisplay.isLate ? ' (late)' : ''}</p>
+                                  )}
+                                  {pickupDisplay.showActual && pickupDisplay.actualFormatted && (
+                                    <p>Actual pickup: {pickupDisplay.actualFormatted}{pickupDisplay.actualTime ? ` at ${pickupDisplay.actualTime}` : ''}</p>
+                                  )}
+                                </div>
+                              )
+                            })()}
+                            {step.step === "Delivered" && adminOrder && (() => {
+                              const deliveryDisplay = getEstDeliveryDisplay(adminOrder)
+                              if (!deliveryDisplay.singleFormatted && !deliveryDisplay.showActual) return null
+                              return (
+                                <div className="text-xs text-gray-500 mt-1 space-y-0.5">
+                                  {deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.originalFormatted && (
+                                    <p>Original est. delivery: {deliveryDisplay.originalFormatted} (late)</p>
+                                  )}
+                                  {deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.updatedFormatted && (
+                                    <p>Updated est. delivery: {deliveryDisplay.updatedFormatted}</p>
+                                  )}
+                                  {!deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.singleFormatted && (
+                                    <p>Est. Delivery: {deliveryDisplay.singleFormatted}{deliveryDisplay.isLate ? ' (late)' : ''}</p>
+                                  )}
+                                  {deliveryDisplay.showActual && deliveryDisplay.actualFormatted && (
+                                    <p>Actual delivery: {deliveryDisplay.actualFormatted}{deliveryDisplay.actualTime ? ` at ${deliveryDisplay.actualTime}` : ''}</p>
+                                  )}
+                                </div>
+                              )
+                            })()}
                             {step.step === "Dispatched" && adminOrder?.dispatch_instructions && (
                               <p className="text-xs text-gray-600 mt-1">{adminOrder.dispatch_instructions}</p>
                             )}
