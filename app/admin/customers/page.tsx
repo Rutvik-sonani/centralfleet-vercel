@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -61,7 +61,7 @@ interface Customer {
   payment_method?: string
 }
 
-export default function AdminCustomersPage() {
+function AdminCustomersPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -567,5 +567,13 @@ export default function AdminCustomersPage() {
         )}
       </div>
     </AdminLayout>
+  )
+}
+
+export default function AdminCustomersPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><div className="text-gray-500">Loading customers...</div></div>}>
+      <AdminCustomersPageContent />
+    </Suspense>
   )
 }
