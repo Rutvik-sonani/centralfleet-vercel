@@ -24,7 +24,7 @@ import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals
 import OrderDocuments from "@/components/orders/order-documents"
 import ConfirmationDialog from "@/components/modals/confirmation-dialog"
 import { useToast } from "@/hooks/use-toast"
-import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime } from "@/lib/utils/date-time"
+import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime, formatForInput } from "@/lib/utils/date-time"
 import {
   ArrowLeft,
   MapPin,
@@ -613,13 +613,13 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
       distance: 'Not calculated',
       pickup: {
         address: `${adminOrder.quote?.pickupAddress || ''}, ${adminOrder.quote?.pickupCity || ''}, ${adminOrder.quote?.pickupState || ''} ${adminOrder.quote?.pickupZip || ''}`.replace(/,\s*,/g, ',').trim(),
-        date: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD',
+        date: adminOrder.estimatedPickupDate ? formatTimelineDate(adminOrder.estimatedPickupDate) : 'TBD',
         contact: adminOrder.quote?.pickupContactName || `${adminOrder.user?.firstName || ''} ${adminOrder.user?.lastName || ''}`.trim() || 'Unknown',
         phone: adminOrder.quote?.pickupContactPhone || '-',
       },
       delivery: {
         address: `${adminOrder.quote?.deliveryAddress || ''}, ${adminOrder.quote?.deliveryCity || ''}, ${adminOrder.quote?.deliveryState || ''} ${adminOrder.quote?.deliveryZip || ''}`.replace(/,\s*,/g, ',').trim(),
-        date: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : 'TBD',
+        date: adminOrder.estimatedDeliveryDate ? formatTimelineDate(adminOrder.estimatedDeliveryDate) : 'TBD',
         contact: adminOrder.quote?.deliveryContactName || `${adminOrder.user?.firstName || ''} ${adminOrder.user?.lastName || ''}`.trim() || 'Unknown',
         phone: adminOrder.quote?.deliveryContactPhone || '-',
       },
@@ -632,8 +632,8 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     margin: parseInt(adminOrder.margin) == 0 ? 0 : parseInt(adminOrder.margin) || undefined,
     marginPercent: parseFloat(adminOrder.marginPercentage) == 0 ? 0 : parseFloat(adminOrder.marginPercentage) || undefined,
     requestDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-    pickupDate: adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : null,
-    deliveryDate: adminOrder.estimatedDeliveryDate ? new Date(adminOrder.estimatedDeliveryDate).toISOString().split('T')[0] : null,
+    pickupDate: adminOrder.estimatedPickupDate ? formatForInput(adminOrder.estimatedPickupDate) : null,
+    deliveryDate: adminOrder.estimatedDeliveryDate ? formatForInput(adminOrder.estimatedDeliveryDate) : null,
     actualPickupDate: adminOrder.actual_pickup_date 
       ? new Date(adminOrder.actual_pickup_date).toISOString().split('T')[0] 
       : adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' 
@@ -2526,12 +2526,12 @@ export default function AdminOrderDetailsPage() {
                             )}
                             {step.step === "Awaiting Pickup" && adminOrder.estimatedPickupDate && !adminOrder.actual_pickup_date && (
                               <p className="text-xs text-gray-500 mt-1">
-                                Est. Pickup: {new Date(adminOrder.estimatedPickupDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                                Est. Pickup: {formatTimelineDate(adminOrder.estimatedPickupDate)}
                               </p>
                             )}
                             {step.step === "Delivered" && adminOrder.estimatedDeliveryDate && !adminOrder.actual_delivery_date && (
                               <p className="text-xs text-gray-500 mt-1">
-                                Est. Delivery: {new Date(adminOrder.estimatedDeliveryDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+                                Est. Delivery: {formatTimelineDate(adminOrder.estimatedDeliveryDate)}
                               </p>
                             )}
                             {step.step === "Dispatched" && adminOrder?.dispatch_instructions && (

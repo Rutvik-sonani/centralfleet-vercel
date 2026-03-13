@@ -22,15 +22,6 @@ export function formatDateTime(
   if (!date) return ''
   
   try {
-    // Handle string dates that might not include time
-    const dateObj = typeof date === 'string' 
-      ? (date.includes('T') ? new Date(date) : new Date(date + 'T12:00:00'))
-      : new Date(date)
-    
-    if (isNaN(dateObj.getTime())) {
-      return typeof date === 'string' ? date : ''
-    }
-    
     const {
       includeTime = true,
       includeSeconds = false,
@@ -38,6 +29,17 @@ export function formatDateTime(
       includeTimezone = false,
       relative = false
     } = options
+
+    // For date-only display, use local calendar day so we don't show "day behind" in western timezones
+    const dateObj = includeTime
+      ? (typeof date === 'string'
+          ? (date.includes('T') ? new Date(date) : new Date(date + 'T12:00:00'))
+          : new Date(date))
+      : (parseDateForDisplay(date) ?? new Date(NaN))
+
+    if (isNaN(dateObj.getTime())) {
+      return typeof date === 'string' ? date : ''
+    }
     
     // For relative formatting (like "2 hours ago")
     if (relative) {
@@ -160,36 +162,46 @@ export function formatDisplayDate(date: string | Date | null | undefined): strin
 }
 
 /**
- * Format for timeline entries
+ * Parse a date for display so the calendar day doesn't shift in timezones behind UTC.
+ * Date-only values (YYYY-MM-DD or UTC midnight) are parsed as local noon so the displayed day is correct.
  */
-export function formatTimelineDate(date: string | Date | null | undefined): string {
-  if (!date) return ''
-  
+function parseDateForDisplay(date: string | Date | null | undefined): Date | null {
+  if (date == null) return null
   try {
-    const dateObj = new Date(date)
-    if (isNaN(dateObj.getTime())) return ''
-    
-    return dateObj.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    })
-  } catch (error) {
-    console.warn('Timeline date formatting error:', error)
-    return ''
+    const dateObj = typeof date === 'string' ? new Date(date) : new Date(date.getTime())
+    if (isNaN(dateObj.getTime())) return null
+    const iso = dateObj.toISOString()
+    const datePart = iso.split('T')[0]
+    if (datePart && /^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      return new Date(datePart + 'T12:00:00')
+    }
+    return dateObj
+  } catch {
+    return null
   }
 }
 
 /**
- * Format for timeline time entries
+ * Format for timeline entries (date only). Uses local calendar day to avoid "day behind" in western timezones.
+ */
+export function formatTimelineDate(date: string | Date | null | undefined): string {
+  const dateObj = parseDateForDisplay(date)
+  if (!dateObj) return ''
+  return dateObj.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  })
+}
+
+/**
+ * Format for timeline time entries.
  */
 export function formatTimelineTime(date: string | Date | null | undefined): string {
   if (!date) return ''
-  
   try {
     const dateObj = new Date(date)
     if (isNaN(dateObj.getTime())) return ''
-    
     return dateObj.toLocaleTimeString('en-US', {
       hour: 'numeric',
       minute: '2-digit',
@@ -233,19 +245,15 @@ export function formatCurrency(amount: number | null | undefined): string {
 }
 
 /**
- * Format for input fields (YYYY-MM-DD)
+ * Format for input fields (YYYY-MM-DD). Uses local calendar day so the value doesn't shift timezone.
  */
 export function formatForInput(date: string | Date | null | undefined): string {
-  if (!date) return ''
-  
-  try {
-    const dateObj = new Date(date)
-    if (isNaN(dateObj.getTime())) return ''
-    return dateObj.toISOString().split('T')[0]
-  } catch (error) {
-    console.warn('Input formatting error:', error)
-    return ''
-  }
+  const dateObj = parseDateForDisplay(date)
+  if (!dateObj) return ''
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const d = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
 /**
