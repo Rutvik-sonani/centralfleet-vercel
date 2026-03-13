@@ -175,9 +175,9 @@ export default function UserSearchDropdown({
                       <div className="flex items-start justify-between">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center space-x-2 mb-1">
-                            <User className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                            <Building2 className="h-4 w-4 text-gray-400 flex-shrink-0" />
                             <p className="text-sm font-medium text-gray-900 truncate">
-                              {user.name || 'No name'}
+                              {user.company_name || 'No company name'}
                             </p>
                             <Badge variant="secondary" className="text-xs">
                               ID: {user.id}
@@ -185,6 +185,12 @@ export default function UserSearchDropdown({
                           </div>
                           
                           <div className="space-y-1">
+                            {user.name && (
+                              <div className="flex items-center space-x-2">
+                                <User className="h-3 w-3 text-gray-400" />
+                                <p className="text-xs text-gray-600 truncate">{user.name}</p>
+                              </div>
+                            )}
                             <div className="flex items-center space-x-2">
                               <Mail className="h-3 w-3 text-gray-400" />
                               <p className="text-xs text-gray-600 truncate">{user.email}</p>
@@ -194,13 +200,6 @@ export default function UserSearchDropdown({
                               <div className="flex items-center space-x-2">
                                 <Phone className="h-3 w-3 text-gray-400" />
                                 <p className="text-xs text-gray-600">{user.phone}</p>
-                              </div>
-                            )}
-                            
-                            {user.company_name && (
-                              <div className="flex items-center space-x-2">
-                                <Building2 className="h-3 w-3 text-gray-400" />
-                                <p className="text-xs text-gray-600 truncate">{user.company_name}</p>
                               </div>
                             )}
                           </div>
