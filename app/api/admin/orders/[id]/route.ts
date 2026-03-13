@@ -482,6 +482,9 @@ export async function PATCH(
       
       // Get the complete updated order with all relationships (same as GET endpoint)
       updatedOrder = await getOrderById(orderId)
+      // Include fresh internalNotes so timeline "Original / Updated" delivery reflects the note we just created
+      const notes = await getOrderNotes(orderId)
+      updatedOrder = { ...updatedOrder, internalNotes: notes }
 
       // Create automatic internal note for order summary updates
       const changes = []

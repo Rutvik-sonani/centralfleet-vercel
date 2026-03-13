@@ -978,10 +978,10 @@ function getEstPickupDisplay(adminOrder: {
   const pickupNotes = notes
     .filter((n: { activityType?: string }) => n.activityType === 'estimated_pickup_update')
     .sort((a: { createdAt?: string }, b: { createdAt?: string }) =>
-      new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+      new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
     )
-  const firstNote = pickupNotes[0] as { oldValue?: string | null; newValue?: string | null } | undefined
-  const originalDateStr = firstNote ? (firstNote.oldValue ?? firstNote.newValue ?? null) : null
+  const latestNote = pickupNotes[0] as { oldValue?: string | null; newValue?: string | null } | undefined
+  const originalDateStr = latestNote ? (latestNote.oldValue ?? latestNote.newValue ?? null) : null
   const currentDateStr = toDateOnly(adminOrder.estimatedPickupDate)
   const todayStr = toDateOnly(new Date())!
   const originalInPast = originalDateStr ? originalDateStr < todayStr : false
@@ -1004,13 +1004,14 @@ function getEstPickupDisplay(adminOrder: {
 
 /**
  * Display config for Est. Delivery: same as pickup.
- * - Original = from notes (first estimated_delivery_update note).
- * - Current/Updated = from DB (estimatedDeliveryDate). Actual = from DB (actual_delivery_date).
+ * - Original = from the most recent estimated_delivery_update note's oldValue (date before last update).
+ * - Current/Updated = from DB. Show Original+Updated only when that original date had passed.
  */
 function getEstDeliveryDisplay(adminOrder: {
   estimatedDeliveryDate?: string | Date | null
+  estimated_delivery_date?: string | null
   actual_delivery_date?: string | null
-  internalNotes?: Array<{ activityType?: string; oldValue?: string | null; newValue?: string | null; createdAt?: string }>
+  internalNotes?: Array<{ activityType?: string; activity_type?: string; oldValue?: string | null; newValue?: string | null; old_value?: string | null; new_value?: string | null; createdAt?: string }>
 }): {
   showOriginalAndUpdated: boolean
   originalFormatted: string | null
@@ -1022,17 +1023,21 @@ function getEstDeliveryDisplay(adminOrder: {
   actualTime?: string
 } {
   const notes = adminOrder.internalNotes || []
+  const isDeliveryUpdateNote = (n: { activityType?: string; activity_type?: string }) =>
+    n.activityType === 'estimated_delivery_update' || (n as { activity_type?: string }).activity_type === 'estimated_delivery_update'
   const deliveryNotes = notes
-    .filter((n: { activityType?: string }) => n.activityType === 'estimated_delivery_update')
+    .filter(isDeliveryUpdateNote)
     .sort((a: { createdAt?: string }, b: { createdAt?: string }) =>
-      new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+      new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
     )
-  const firstNote = deliveryNotes[0] as { oldValue?: string | null; newValue?: string | null } | undefined
-  const originalDateStr = firstNote ? (firstNote.oldValue ?? firstNote.newValue ?? null) : null
-  const currentDateStr = toDateOnly(adminOrder.estimatedDeliveryDate)
+  const latestNote = deliveryNotes[0] as { oldValue?: string | null; newValue?: string | null; old_value?: string | null; new_value?: string | null } | undefined
+  const originalDateStr = latestNote
+    ? (latestNote.oldValue ?? (latestNote as { old_value?: string | null }).old_value ?? latestNote.newValue ?? (latestNote as { new_value?: string | null }).new_value ?? null)
+    : null
+  const currentDateStr = toDateOnly(adminOrder.estimatedDeliveryDate ?? adminOrder.estimated_delivery_date)
   const todayStr = toDateOnly(new Date())!
   const originalInPast = originalDateStr ? originalDateStr < todayStr : false
-  const showOriginalAndUpdated = Boolean(originalInPast && currentDateStr && currentDateStr !== originalDateStr)
+  const showOriginalAndUpdated = Boolean(originalDateStr && originalInPast && currentDateStr && currentDateStr !== originalDateStr)
   const isLate = currentDateStr ? currentDateStr < todayStr : false
   const actualDateStr = adminOrder.actual_delivery_date ? toDateOnly(adminOrder.actual_delivery_date) : null
   const showActual = Boolean(actualDateStr)
@@ -1644,7 +1649,7 @@ export default function AdminOrderDetailsPage() {
 
         const result = await response.json()
 
-        // Update local state with backend response
+        // Update local state with backend response and refetch so timeline gets latest notes (Original/Updated delivery)
         if (result.order) {
           const updatedOrder = convertToEnhancedOrder(result)
           setOrder({...order, ...updatedOrder})
@@ -1656,6 +1661,14 @@ export default function AdminOrderDetailsPage() {
           }
           if (updatedOrder.deliveryDate) {
             setDeliveryDate(updatedOrder.deliveryDate)
+          }
+
+          // Refetch order so internalNotes (and timeline Original/Updated) are guaranteed up to date
+          const refreshRes = await fetch(`/api/admin/orders/${orderId}`)
+          const refreshData = await refreshRes.json()
+          if (refreshData.success && refreshData.order) {
+            setAdminOrder(refreshData.order)
+            setOrder(convertToEnhancedOrder(refreshData))
           }
         }
 
@@ -2617,9 +2630,11 @@ export default function AdminOrderDetailsPage() {
                             >
                               {step.step === "Awaiting Pickup" && adminOrder && getEstPickupDisplay(adminOrder).showOriginalAndUpdated
                                 ? `${step.step} (late)`
-                                : step.step}
+                                : step.step === "Delivered" && adminOrder && getEstDeliveryDisplay(adminOrder).showOriginalAndUpdated
+                                  ? `${step.step} (late)`
+                                  : step.step}
                             </p>
-                            {step.date && !(step.step === "Awaiting Pickup" && adminOrder && getEstPickupDisplay(adminOrder).showActual) && (
+                            {step.date && !(step.step === "Awaiting Pickup" && adminOrder && getEstPickupDisplay(adminOrder).showActual) && !(step.step === "Delivered" && adminOrder && getEstDeliveryDisplay(adminOrder).showActual) && (
                               <p className="text-xs text-gray-500 mt-1">
                                 {step.date}
                                 {step.time && ` at ${step.time}`}
@@ -2651,7 +2666,7 @@ export default function AdminOrderDetailsPage() {
                               return (
                                 <div className="text-xs text-gray-500 mt-1 space-y-0.5">
                                   {deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.originalFormatted && (
-                                    <p>Original est. delivery: {deliveryDisplay.originalFormatted} (late)</p>
+                                    <p>Original est. delivery: {deliveryDisplay.originalFormatted}</p>
                                   )}
                                   {deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.updatedFormatted && (
                                     <p>Updated est. delivery: {deliveryDisplay.updatedFormatted}</p>
