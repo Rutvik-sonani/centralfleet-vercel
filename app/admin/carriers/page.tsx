@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect, useCallback } from "react"
+import { useState, useMemo, useEffect, useCallback, Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -300,7 +300,7 @@ const carriersData: Carrier[] = [
   }
 ]
 
-export default function CarriersPage() {
+function CarriersPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [carriers, setCarriers] = useState<Carrier[]>([])
@@ -1511,5 +1511,13 @@ export default function CarriersPage() {
         )}
       </div>
     </AdminLayout>
+  )
+}
+
+export default function CarriersPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><div className="text-gray-500">Loading carriers...</div></div>}>
+      <CarriersPageContent />
+    </Suspense>
   )
 }
