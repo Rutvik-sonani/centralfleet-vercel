@@ -80,11 +80,22 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
     
     // Add additional filters
     if (filters.search) {
+      const search = filters.search
       whereClause.OR = [
-        { firstName: { contains: filters.search, mode: 'insensitive' } },
-        { lastName: { contains: filters.search, mode: 'insensitive' } },
-        { email: { contains: filters.search, mode: 'insensitive' } },
-        { company: { contains: filters.search, mode: 'insensitive' } }
+        // Basic identity
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { company: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+        // Address: match on any linked Address row's flat address string
+        {
+          addresses: {
+            some: {
+              address: { contains: search, mode: 'insensitive' }
+            }
+          }
+        }
       ]
     }
     
