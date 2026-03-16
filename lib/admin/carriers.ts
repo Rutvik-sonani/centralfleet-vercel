@@ -177,6 +177,15 @@ export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise
   try {
     const whereClause = buildCarrierWhereClause(filters, false) as Prisma.CarrierWhereInput
 
+    // Add equipment/coverage/specialties/certifications partial match via raw SQL (Prisma array filters are exact-only)
+    if (filters.search?.trim()) {
+      const arrayMatchIds = await getCarrierIdsWithArrayFieldContaining(filters.search)
+      if (arrayMatchIds.length > 0) {
+        const orList = Array.isArray(whereClause.OR) ? whereClause.OR : []
+        whereClause.OR = [...orList, { id: { in: arrayMatchIds } }]
+      }
+    }
+
     // Build order by clause
     const orderBy: any = {}
     const sortBy = filters.sort_by || 'createdAt'
@@ -472,16 +481,49 @@ function buildCarrierWhereClause(filters: AdminCarrierFilters = {}, forStats = f
     }
   }
   if (filters.search) {
+    const search = filters.search.trim()
+    // Search only carrier details, contact, and address/location.
     whereClause.OR = [
-      { name: { contains: filters.search, mode: 'insensitive' } },
-      { dotNumber: { contains: filters.search, mode: 'insensitive' } },
-      { mcNumber: { contains: filters.search, mode: 'insensitive' } },
-      { contactName: { contains: filters.search, mode: 'insensitive' } },
-      { contactEmail: { contains: filters.search, mode: 'insensitive' } },
-      { contactPhone: { contains: filters.search, mode: 'insensitive' } }
+      // Carrier details
+      { name: { contains: search, mode: 'insensitive' } },
+      { dotNumber: { contains: search, mode: 'insensitive' } },
+      { mcNumber: { contains: search, mode: 'insensitive' } },
+      { businessType: { contains: search, mode: 'insensitive' } },
+      { website: { contains: search, mode: 'insensitive' } },
+      // Contact
+      { contactName: { contains: search, mode: 'insensitive' } },
+      { contactTitle: { contains: search, mode: 'insensitive' } },
+      { contactEmail: { contains: search, mode: 'insensitive' } },
+      { contactPhone: { contains: search, mode: 'insensitive' } },
+      { contactMobile: { contains: search, mode: 'insensitive' } },
+      // Address / location
+      { streetAddress: { contains: search, mode: 'insensitive' } },
+      { city: { contains: search, mode: 'insensitive' } },
+      { province: { contains: search, mode: 'insensitive' } },
+      { postalCode: { contains: search, mode: 'insensitive' } },
+      { country: { contains: search, mode: 'insensitive' } }
     ]
   }
   return whereClause
+}
+
+/** Get carrier IDs where any array field (equipment, coverage, specialties, certifications) contains the search string (case-insensitive). */
+async function getCarrierIdsWithArrayFieldContaining(search: string): Promise<string[]> {
+  if (!search?.trim()) return []
+  const pattern = `%${search.trim().replace(/%/g, '\\%').replace(/_/g, '\\_')}%`
+  try {
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT id FROM carriers
+      WHERE equipment_types::text ILIKE ${pattern}
+         OR coverage_areas::text ILIKE ${pattern}
+         OR specialties::text ILIKE ${pattern}
+         OR certifications::text ILIKE ${pattern}
+    `
+    return rows.map((r: { id: string }) => r.id)
+  } catch (e) {
+    console.error('getCarrierIdsWithArrayFieldContaining error:', e)
+    return []
+  }
 }
 
 // Get carrier statistics. Optional filters apply the same search/equipment/location/etc. as the list (status is ignored for tab counts).
@@ -492,6 +534,14 @@ export async function getCarrierStats(filters?: Partial<AdminCarrierFilters>): P
     startOfMonth.setHours(0, 0, 0, 0)
 
     const baseWhere = buildCarrierWhereClause({ ...filters }, true)
+
+    if (filters?.search?.trim()) {
+      const arrayMatchIds = await getCarrierIdsWithArrayFieldContaining(filters.search)
+      if (arrayMatchIds.length > 0) {
+        const orList = Array.isArray(baseWhere.OR) ? baseWhere.OR : []
+        baseWhere.OR = [...orList, { id: { in: arrayMatchIds } }]
+      }
+    }
 
     const [
       totalCarriers,
