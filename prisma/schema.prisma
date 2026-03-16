@@ -410,6 +410,7 @@ model Carrier {
   carrierQuotes     CarrierQuote[]
   orders            Order[]
   carrierNotes      CarrierNote[]
+  rates             Rate[]          @relation("CarrierRates")
 
   @@index([dotNumber])
   @@index([mcNumber])
@@ -425,7 +426,7 @@ model Rate {
   id            String          @id @default(cuid()) @db.VarChar(30)
   rateId        String          @unique @map("rate_id") @db.VarChar(30)
   carrierId     String?         @map("carrier_id") @db.VarChar(255)
-  carrier       Carrier?        @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  carrier       Carrier?        @relation("CarrierRates", fields: [carrierId], references: [id], onDelete: Cascade)
   carrierName   String          @map("carrier_name") @db.VarChar(255)
   sourceType    RateSourceType  @map("source_type")
   fromCity      String          @map("from_city") @db.VarChar(100)
