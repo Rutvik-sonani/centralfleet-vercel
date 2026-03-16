@@ -70,16 +70,17 @@ export async function GET(request: NextRequest) {
       ]
     } : {}
 
-    // Get users (excluding admins from the results)
+    // Get users: only customer parent accounts (no admins, no org sub-users)
     const [users, total] = await Promise.all([
       prisma.user.findMany({
         where: {
           AND: [
             searchCondition,
             {
-              role: {
-                not: 'ADMIN' // Exclude admin users from search results
-              }
+              role: 'CUSTOMER',
+            },
+            {
+              parentUserId: null,
             }
           ]
         },
@@ -110,9 +111,10 @@ export async function GET(request: NextRequest) {
           AND: [
             searchCondition,
             {
-              role: {
-                not: 'ADMIN'
-              }
+              role: 'CUSTOMER',
+            },
+            {
+              parentUserId: null,
             }
           ]
         }
