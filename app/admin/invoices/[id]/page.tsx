@@ -218,10 +218,10 @@ export default function AdminInvoiceDetailsPage() {
 
   const [fromAddressForm, setFromAddressForm] = useState({
     company_name: 'Central Fleet Transport',
-    street_address: '456 Transport Way',
-    city: 'Montreal',
+    street_address: '1680 Bd Marie-Victorin',
+    city: 'Longueuil',
     province: 'QC',
-    postal_code: 'H3B 2Y7',
+    postal_code: 'J4G 1A5',
     country: 'Canada',
     phone: '(514) 556-3597',
     email: 'billing@centralfleet.ca',
@@ -336,10 +336,10 @@ export default function AdminInvoiceDetailsPage() {
           // Initialize From address form with invoice data or defaults
           setFromAddressForm({
             company_name: (invoiceData as any).fromCompanyName || 'Central Fleet Transport',
-            street_address: (invoiceData as any).fromStreetAddress || '456 Transport Way',
-            city: (invoiceData as any).fromCity || 'Montreal',
+            street_address: (invoiceData as any).fromStreetAddress || '1680 Bd Marie-Victorin',
+            city: (invoiceData as any).fromCity || 'Longueuil',
             province: (invoiceData as any).fromProvince || 'QC',
-            postal_code: (invoiceData as any).fromPostalCode || 'H3B 2Y7',
+            postal_code: (invoiceData as any).fromPostalCode || 'J4G 1A5',
             country: (invoiceData as any).fromCountry || 'Canada',
             phone: (invoiceData as any).fromPhone || '(514) 556-3597',
             email: (invoiceData as any).fromEmail || 'billing@centralfleet.ca',
@@ -970,10 +970,10 @@ export default function AdminInvoiceDetailsPage() {
         case 'fromAddress':
           setFromAddressForm({
             company_name: (invoice as any).fromCompanyName || 'Central Fleet Transport',
-            street_address: (invoice as any).fromStreetAddress || '456 Transport Way',
-            city: (invoice as any).fromCity || 'Montreal',
+            street_address: (invoice as any).fromStreetAddress || '1680 Bd Marie-Victorin',
+            city: (invoice as any).fromCity || 'Longueuil',
             province: (invoice as any).fromProvince || 'QC',
-            postal_code: (invoice as any).fromPostalCode || 'H3B 2Y7',
+            postal_code: (invoice as any).fromPostalCode || 'J4G 1A5',
             country: (invoice as any).fromCountry || 'Canada',
             phone: (invoice as any).fromPhone || '(514) 556-3597',
             email: (invoice as any).fromEmail || 'billing@centralfleet.ca',
@@ -1129,10 +1129,10 @@ export default function AdminInvoiceDetailsPage() {
       company: {
         name: (apiInvoice as any).fromCompanyName || 'Central Fleet Transport',
         address: {
-          street: (apiInvoice as any).fromStreetAddress || '456 Transport Way',
-          city: (apiInvoice as any).fromCity || 'Montreal',
+          street: (apiInvoice as any).fromStreetAddress || '1680 Bd Marie-Victorin',
+          city: (apiInvoice as any).fromCity || 'Longueuil',
           province: (apiInvoice as any).fromProvince || 'QC',
-          postalCode: (apiInvoice as any).fromPostalCode || 'H3B 2Y7',
+          postalCode: (apiInvoice as any).fromPostalCode || 'J4G 1A5',
         },
         phone: (apiInvoice as any).fromPhone || '(514) 556-3597',
         email: (apiInvoice as any).fromEmail || 'info@centralfleet.ca',

@@ -151,10 +151,10 @@ const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any
     company: {
       name: apiInvoice.fromCompanyName || 'Central Fleet Transport',
       address: {
-        street: apiInvoice.fromStreetAddress || '456 Transport Way',
-        city: apiInvoice.fromCity || 'Montreal',
+        street: apiInvoice.fromStreetAddress || '1680 Bd Marie-Victorin',
+        city: apiInvoice.fromCity || 'Longueuil',
         province: apiInvoice.fromProvince || 'QC',
-        postalCode: apiInvoice.fromPostalCode || 'H3B 2Y7',
+        postalCode: apiInvoice.fromPostalCode || 'J4G 1A5',
         country: apiInvoice.fromCountry || 'Canada',
       },
       phone: apiInvoice.fromPhone || '(514) 556-3597',
@@ -683,10 +683,10 @@ export default function InvoiceDetailsPage() {
                     <div className="space-y-2">
                       <p className="text-sm md:text-base font-medium text-gray-900">{invoice.company.name}</p>
                       <div className="text-xs md:text-sm text-gray-600">
-                        <p>{invoice.company.address.street != 'N/A' ? invoice.company.address.street : '456 Transport Way'}</p>
+                        <p>{invoice.company.address.street != 'N/A' ? invoice.company.address.street : '1680 Bd Marie-Victorin'}</p>
                         <p>
-                          {invoice.company.address.city != 'N/A' ? invoice.company.address.city : 'Montreal'}, {invoice.company.address.province != 'N/A' ? invoice.company.address.province : 'QC'} {" "}
-                          {invoice.company.address.postalCode != 'N/A' ? invoice.company.address.postalCode : 'H3Z 2Y7'}
+                          {invoice.company.address.city != 'N/A' ? invoice.company.address.city : 'Longueuil'}, {invoice.company.address.province != 'N/A' ? invoice.company.address.province : 'QC'} {" "}
+                          {invoice.company.address.postalCode != 'N/A' ? invoice.company.address.postalCode : 'J4G 1A5'}
                         </p>
                         <p>{invoice.company.address.country != 'N/A' ? invoice.company.address.country : 'Canada'}</p>
                       </div>
