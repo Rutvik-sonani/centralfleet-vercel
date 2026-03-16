@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Menu, X } from "lucide-react"
 import { AuthButton } from "@/components/auth/auth-button"
@@ -41,7 +42,14 @@ export function Header() {
           {/* Logo */}
           <div className="flex items-center">
             <Link href={"/"}>
-              <div className="text-2xl font-bold gradient-text">Central Fleet</div>
+              <Image
+                src="/centralfleet.jpeg"
+                alt="Central Fleet"
+                width={180}
+                height={60}
+                priority
+                className="h-10 w-auto"
+              />
             </Link>
           </div>
 
