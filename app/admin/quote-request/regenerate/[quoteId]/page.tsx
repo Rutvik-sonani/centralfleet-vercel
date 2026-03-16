@@ -148,7 +148,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
   // Handle input focus
   const handleInputFocus = () => {
-    setSearchTerm(inputValue)
+    setSearchTerm("")
     setIsOpen(true)
   }
 
