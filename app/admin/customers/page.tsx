@@ -243,7 +243,7 @@ function AdminCustomersPageContent() {
   const filteredCustomers = customers
 
   return (
-    <AdminLayout>
+    <AdminLayout currentPage="customers">
       <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
