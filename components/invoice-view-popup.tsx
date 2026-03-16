@@ -225,7 +225,11 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
     setDownloading(true)
     try {
       const base = typeof window !== "undefined" ? window.location.origin : ""
-      const res = await fetch(`${base}/api/admin/invoices/${encodeURIComponent(invoiceId)}/pdf`)
+      const isAdminRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/admin")
+      const pdfPath = isAdminRoute
+        ? `/api/admin/invoices/${encodeURIComponent(invoiceId)}/pdf`
+        : `/api/invoices/${encodeURIComponent(invoiceId)}/pdf`
+      const res = await fetch(`${base}${pdfPath}`)
       if (!res.ok) throw new Error("PDF failed")
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
@@ -275,7 +279,7 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
             )}
           </div>
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {showProcessPayment && data && !isDraft && (
+            {data && (
               <Button
                 size="sm"
                 variant="outline"
