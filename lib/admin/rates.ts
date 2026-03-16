@@ -12,24 +12,25 @@ export async function getRateStats(): Promise<RateStats> {
   try {
     const now = new Date()
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
     
-    // Total rates count
-    const totalRates = await prisma.carrierQuote.count()
+    // Total rates count from Rate model
+    const totalRates = await prisma.rate.count()
     
-    // Active rates (valid and not used)
-    const activeRates = await prisma.carrierQuote.count({
+    // Active rates (valid or no expiry)
+    const activeRates = await prisma.rate.count({
       where: {
-        selectedForCustomer: false,
-        validUntil: {
-          gt: now
-        }
+        OR: [
+          { validUntil: null },
+          { validUntil: { gt: now } }
+        ]
       }
     })
 
-    // Fresh quotes (received in last 24 hours)
-    const freshQuotes = await prisma.carrierQuote.count({
+    // Fresh rates (created in last 24 hours)
+    const freshQuotes = await prisma.rate.count({
       where: {
-        receivedAt: {
+        createdAt: {
           gte: yesterday
         }
       }
@@ -65,27 +66,28 @@ export async function getRateStats(): Promise<RateStats> {
       avgResponseTime = Math.round(totalResponseTime / recentRequests.length / (1000 * 60 * 60)) // Convert to hours
     }
 
-    // Calculate success rate (quotes that received responses)
-    const totalRequests = await prisma.carrierQuoteRequest.count({
+    // Success rate: percentage of rates created in last 30 days that are still active
+    const totalRatesLast30 = await prisma.rate.count({
       where: {
-        sentAt: {
-          gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) // Last 7 days
+        createdAt: {
+          gte: thirtyDaysAgo
         }
       }
     })
 
-    const successfulRequests = await prisma.carrierQuoteRequest.count({
+    const successfulRatesLast30 = await prisma.rate.count({
       where: {
-        sentAt: {
-          gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) // Last 7 days
+        createdAt: {
+          gte: thirtyDaysAgo
         },
-        responseReceivedAt: {
-          not: null
-        }
+        OR: [
+          { validUntil: null },
+          { validUntil: { gt: now } }
+        ]
       }
     })
 
-    const successRate = totalRequests > 0 ? Math.round((successfulRequests / totalRequests) * 100) : 0
+    const successRate = totalRatesLast30 > 0 ? Math.round((successfulRatesLast30 / totalRatesLast30) * 100) : 0
 
     return {
       total_rates: totalRates,

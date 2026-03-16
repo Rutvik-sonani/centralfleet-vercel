@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     const validOnly = searchParams.get('valid_only') === 'true'
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '10')
-    const sortBy = searchParams.get('sort_by') || 'receivedAt'
+    const sortBy = searchParams.get('sort_by') || 'createdAt'
     const sortOrder = searchParams.get('sort_order') || 'desc'
     
     // Advanced filter parameters
@@ -41,73 +41,44 @@ export async function GET(request: NextRequest) {
     const validTo = searchParams.get('valid_to')
     const expiryType = searchParams.get('expiry_type')
 
-    // Validate sort field to prevent Prisma errors
-    const validSortFields = ['receivedAt', 'createdAt', 'updatedAt', 'carrierAmount', 'validUntil', 'status']
-    const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'receivedAt'
+    // Validate sort field to prevent Prisma errors (fields from Rate model)
+    const validSortFields = ['createdAt', 'updatedAt', 'basePrice', 'totalRate', 'validUntil']
+    const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'createdAt'
 
-    // Build where clause
+    // Build where clause for Rate
     const whereClause: any = {}
     
-    // Filter by search term (carrier name, quote ID, route)
+    // Filter by search term (carrier name, route cities)
     if (search) {
       whereClause.OR = [
         {
-          carrier: {
-            name: {
-              contains: search,
-              mode: 'insensitive'
-            }
+          carrierName: {
+            contains: search,
+            mode: 'insensitive'
           }
         },
         {
-          quote: {
-            quoteId: {
-              contains: search,
-              mode: 'insensitive'
-            }
+          fromCity: {
+            contains: search,
+            mode: 'insensitive'
           }
         },
         {
-          OR: [
-            {
-              quote: {
-                pickupCity: {
-                  contains: search,
-                  mode: 'insensitive'
-                }
-              }
-            },
-            {
-              quote: {
-                deliveryCity: {
-                  contains: search,
-                  mode: 'insensitive'
-                }
-              }
-            }
-          ]
+          toCity: {
+            contains: search,
+            mode: 'insensitive'
+          }
         }
       ]
     }
 
-    // Filter by status
-    if (status !== 'all') {
-    const statusMapping: Record<string, string> = {
-      'fresh': 'RECEIVED',
-      'active': 'APPROVED',
-      'used': 'SELECTED',
-      'expired': 'EXPIRED'
-    }
-      whereClause.status = statusMapping[status] || status.toUpperCase()
-    }
+    // Note: status for UI is derived from validity and not stored as enum on Rate
 
-    // Note: Carrier filtering is handled below in the advanced filters section
-
-    // Filter by equipment type (multiple types)
+    // Filter by equipment type (multiple types on Rate)
     if (equipmentType) {
       const types = equipmentType.split(',').map(type => type.trim().toUpperCase())
       if (types.length > 0) {
-        whereClause.transportType = {
+        whereClause.equipmentType = {
           in: types
         }
       }
@@ -121,14 +92,14 @@ export async function GET(request: NextRequest) {
     }
 
     // Advanced filters
-    // Price range filter
+    // Price range filter (on totalRate)
     if (minPrice || maxPrice) {
-      whereClause.carrierAmount = {}
+      whereClause.totalRate = {}
       if (minPrice) {
-        whereClause.carrierAmount.gte = parseFloat(minPrice)
+        whereClause.totalRate.gte = parseFloat(minPrice)
       }
       if (maxPrice) {
-        whereClause.carrierAmount.lte = parseFloat(maxPrice)
+        whereClause.totalRate.lte = parseFloat(maxPrice)
       }
     }
 
@@ -161,7 +132,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Route filter (multiple routes)
+    // Route filter (multiple routes) using Rate.fromCity/fromState/toCity/toState
     if (routeFilter) {
       console.log('Original route filter:', routeFilter)
       // The route filter comes as URL encoded: "Thornhill%2C+ON+%E2%86%92+St.+John%27s%2C+NL+A1C+1H7"
@@ -206,47 +177,31 @@ export async function GET(request: NextRequest) {
             console.log('Parsed route parts:', { fromCity, fromState, toCity, toState })
             
             // The issue is that we're only matching "ON" and "St. John's" instead of the full route
-            // We need to match the full route format, not just parts
-            
-            // For the route "Thornhill, ON → St. John's, NL A1C 1H7"
-            // We need to match the full route format, not just parts
-            // The issue is that we're only matching "ON" and "St. John's" instead of the full route
-            
-            // We need to match the full route format, not just parts
-            // The problem is that the route parsing is not handling the full route format correctly
             return {
               AND: [
                 {
-                  quote: {
-                    pickupCity: {
-                      contains: fromCity,
-                      mode: 'insensitive'
-                    }
+                  fromCity: {
+                    contains: fromCity,
+                    mode: 'insensitive'
                   }
                 },
                 {
-                  quote: {
-                    deliveryCity: {
-                      contains: toCity,
-                      mode: 'insensitive'
-                    }
+                  toCity: {
+                    contains: toCity,
+                    mode: 'insensitive'
                   }
                 },
                 // Match state if provided - this is crucial for the route matching
                 ...(fromState ? [{
-                  quote: {
-                    pickupState: {
-                      contains: fromState,
-                      mode: 'insensitive'
-                    }
+                  fromState: {
+                    contains: fromState,
+                    mode: 'insensitive'
                   }
                 }] : []),
                 ...(toState ? [{
-                  quote: {
-                    deliveryState: {
-                      contains: toState,
-                      mode: 'insensitive'
-                    }
+                  toState: {
+                    contains: toState,
+                    mode: 'insensitive'
                   }
                 }] : [])
               ]
@@ -269,28 +224,24 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // From/To location filtering (separate from route filter)
+    // From/To location filtering (separate from route filter) on Rate.fromCity/toCity
     if (fromLocation || toLocation) {
       const locationConditions = []
       
       if (fromLocation) {
         locationConditions.push({
-          quote: {
-            pickupCity: {
-              contains: fromLocation,
-              mode: 'insensitive'
-            }
+          fromCity: {
+            contains: fromLocation,
+            mode: 'insensitive'
           }
         })
       }
       
       if (toLocation) {
         locationConditions.push({
-          quote: {
-            deliveryCity: {
-              contains: toLocation,
-              mode: 'insensitive'
-            }
+          toCity: {
+            contains: toLocation,
+            mode: 'insensitive'
           }
         })
       }
@@ -309,31 +260,12 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Carrier filter (multiple carriers by name)
+    // Carrier filter (multiple carriers by name) on Rate.carrierName
     if (carrierId) {
       const carrierNames = carrierId.split(',').map(name => name.trim())
       if (carrierNames.length > 0) {
-        whereClause.carrier = {
-          name: {
-            in: carrierNames
-          }
-        }
-      }
-    }
-
-    // Status filter (multiple statuses)
-    if (status && status !== 'all') {
-      const statuses = status.split(',').map(s => s.trim())
-      if (statuses.length > 0) {
-        const statusMapping: Record<string, string> = {
-          'fresh': 'RECEIVED',
-          'active': 'APPROVED', 
-          'used': 'SELECTED',
-          'expired': 'EXPIRED'
-        }
-        const mappedStatuses = statuses.map(s => statusMapping[s] || s.toUpperCase())
-        whereClause.status = {
-          in: mappedStatuses
+        whereClause.carrierName = {
+          in: carrierNames
         }
       }
     }
@@ -341,64 +273,14 @@ export async function GET(request: NextRequest) {
     // Debug: Log the final where clause
     console.log('Final where clause:', JSON.stringify(whereClause, null, 2))
     
-    // Get total count
-    const totalCount = await prisma.carrierQuote.count({
+    // Get total count from Rate
+    const totalCount = await prisma.rate.count({
       where: whereClause
     })
 
-    // Get rates with relations
-    const carrierQuotes = await prisma.carrierQuote.findMany({
+    // Get rates
+    const rates = await prisma.rate.findMany({
       where: whereClause,
-      include: {
-        carrier: {
-          select: {
-            id: true,
-            name: true,
-            rating: true,
-            performanceScore: true,
-            onTimeRate: true,
-            preferred: true
-          }
-        },
-        quote: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                company: true
-              }
-            },
-            vehicles: {
-              select: {
-                id: true,
-                year: true,
-                make: true,
-                model: true,
-                condition: true,
-                transportType: true
-              }
-            }
-          }
-        },
-        contactPerson: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true
-          }
-        },
-        reviewedByAdmin: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true
-          }
-        }
-      },
       orderBy: {
         [finalSortBy]: sortOrder as 'asc' | 'desc'
       },
@@ -406,70 +288,63 @@ export async function GET(request: NextRequest) {
       take: limit
     })
 
-    // Transform data for rates view
-    const transformedRates = carrierQuotes.map(quote => {
-      const vehicle = quote.quote.vehicles[0]
-      const route = {
-        from: `${quote.quote.pickupCity}, ${quote.quote.pickupState}`,
-        to: `${quote.quote.deliveryCity}, ${quote.quote.deliveryState}`
-      }
-      
-      // Calculate validity status
+    // Transform Rate records into AdminRate shape expected by frontend
+    const transformedRates = rates.map(rate => {
       const now = new Date()
-      const validUntil = quote.validUntil ? new Date(quote.validUntil) : null
+      const validUntil = rate.validUntil ? new Date(rate.validUntil) : null
       const daysLeft = validUntil ? Math.ceil((validUntil.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null
-      
-      let rateStatus = 'active'
-      if (quote.selectedForCustomer) {
-        rateStatus = 'used'
-      } else if (validUntil && validUntil < now) {
-        rateStatus = 'expired'
-      } else if (quote.status === 'RECEIVED') {
-        rateStatus = 'fresh'
+
+      // Status logic:
+      // - expired: validUntil in the past
+      // - expiring_soon: validUntil in the future but within 7 days
+      // - active: everything else (including no expiry)
+      let uiStatus: 'active' | 'expiring_soon' | 'expired' = 'active'
+      if (validUntil && validUntil < now) {
+        uiStatus = 'expired'
+      } else if (validUntil && daysLeft !== null && daysLeft <= 7) {
+        uiStatus = 'expiring_soon'
       }
 
       return {
-        id: quote.id,
-        rate_id: quote.carrierQuoteId,
+        id: rate.id,
+        rate_id: rate.rateId,
         carrier: {
-          id: quote.carrier.id,
-          name: quote.carrier.name,
-          rating: quote.carrier.rating,
-          performance_score: quote.carrier.performanceScore,
-          on_time_rate: quote.carrier.onTimeRate,
-          preferred: quote.carrier.preferred
+          id: rate.carrierId ?? '',
+          name: rate.carrierName,
+          rating: 0,
+          performance_score: 0,
+          on_time_rate: 0,
+          preferred: false
         },
-        route,
-        vehicle: vehicle ? {
-          year: vehicle.year,
-          make: vehicle.make,
-          model: vehicle.model,
-          condition: vehicle.condition
-        } : null,
-        equipment: quote.transportType || 'OPEN',
-        price: Number(quote.carrierAmount),
-        customer_price: Number(quote.customerAmount),
-        margin: Number(quote.margin),
-        margin_percentage: Number(quote.marginPercentage),
-        valid_until: quote.validUntil?.toISOString(),
+        route: {
+          from: `${rate.fromCity}, ${rate.fromState}`,
+          to: `${rate.toCity}, ${rate.toState}`
+        },
+        vehicle: null,
+        equipment: rate.equipmentType,
+        price: Number(rate.totalRate),
+        customer_price: Number(rate.totalRate),
+        margin: Number(rate.totalRate) - Number(rate.basePrice),
+        margin_percentage: 0,
+        valid_until: rate.validUntil?.toISOString() ?? null,
         days_left: daysLeft,
-        source: quote.carrierRequest?.priority === 'HIGH' ? 'Customer RFQ' : 'Market Research',
-        status: rateStatus,
-        quote_id: quote.quote.quoteId,
+        source: rate.sourceType,
+        status: uiStatus,
+        quote_id: '',
         customer: {
-          name: `${quote.quote.user.firstName} ${quote.quote.user.lastName}`,
-          company: quote.quote.user.company
+          name: '',
+          company: ''
         },
-        contact_person: quote.contactPerson,
-        payment_terms: quote.paymentTerms,
-        transit_days: quote.transitDays,
-        estimated_pickup: quote.estimatedPickupDate?.toISOString(),
-        estimated_delivery: quote.estimatedDeliveryDate?.toISOString(),
-        received_at: quote.receivedAt.toISOString(),
-        updated_at: quote.updatedAt.toISOString(),
-        notes: quote.adminNotes,
-        selected: quote.selectedForCustomer,
-        selected_at: quote.selectedAt?.toISOString()
+        contact_person: null,
+        payment_terms: null,
+        transit_days: null,
+        estimated_pickup: null,
+        estimated_delivery: null,
+        received_at: rate.createdAt.toISOString(),
+        updated_at: rate.updatedAt.toISOString(),
+        notes: null,
+        selected: false,
+        selected_at: null
       }
     })
 
@@ -528,21 +403,22 @@ async function getRateStats() {
   try {
     const now = new Date()
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
     
-    // Active rates (valid and not used)
-    const activeRates = await prisma.carrierQuote.count({
+    // Active rates (valid or no expiry) from Rate model
+    const activeRates = await prisma.rate.count({
       where: {
-        selectedForCustomer: false,
-        validUntil: {
-          gt: now
-        }
+        OR: [
+          { validUntil: null },
+          { validUntil: { gt: now } }
+        ]
       }
     })
 
-    // Fresh quotes (received in last 24 hours)
-    const freshQuotes = await prisma.carrierQuote.count({
+    // Fresh rates (created in last 24 hours)
+    const freshQuotes = await prisma.rate.count({
       where: {
-        receivedAt: {
+        createdAt: {
           gte: yesterday
         }
       }
@@ -577,25 +453,28 @@ async function getRateStats() {
       avgResponseTime = Math.round((totalResponseTime / recentRequests.length) * 10) / 10
     }
 
-    // Success rate (quotes that resulted in orders)
-    const totalQuotes = await prisma.carrierQuote.count({
+    // Success rate: percentage of rates from last 30 days that are still active
+    const totalRatesLast30 = await prisma.rate.count({
       where: {
         createdAt: {
-          gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) // Last 30 days
+          gte: thirtyDaysAgo
         }
       }
     })
 
-    const successfulQuotes = await prisma.carrierQuote.count({
+    const successfulRatesLast30 = await prisma.rate.count({
       where: {
-        selectedForCustomer: true,
         createdAt: {
-          gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) // Last 30 days
-        }
+          gte: thirtyDaysAgo
+        },
+        OR: [
+          { validUntil: null },
+          { validUntil: { gt: now } }
+        ]
       }
     })
 
-    const successRate = totalQuotes > 0 ? Math.round((successfulQuotes / totalQuotes) * 100) : 0
+    const successRate = totalRatesLast30 > 0 ? Math.round((successfulRatesLast30 / totalRatesLast30) * 100) : 0
 
     return {
       active_rates: activeRates,
