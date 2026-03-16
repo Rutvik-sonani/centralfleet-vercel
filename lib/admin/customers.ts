@@ -141,7 +141,13 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
             invoices: true
           }
         },
-        invoices: true
+        invoices: true,
+        addresses: {
+          orderBy: [
+            { isMain: 'desc' },
+            { createdAt: 'asc' }
+          ]
+        }
       },
       orderBy,
       take: filters.limit,
@@ -1188,6 +1194,28 @@ async function transformUserToCustomer(user: any): Promise<Customer> {
   // Get last order date
   const lastOrder = user.orders?.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
   const lastOrderDate = lastOrder ? lastOrder.createdAt.toISOString() : undefined
+
+  // Derive a primary address for list view.
+  // Priority: main Address row -> any Address row -> billingAddress JSON on user.
+  let addressLine: string | undefined
+  let city: string | undefined
+  let state: string | undefined
+  let zip: string | undefined
+  const addresses = user.addresses || []
+  if (addresses.length > 0) {
+    const mainAddress = addresses.find((a: any) => a.isMain) || addresses[0]
+    addressLine = mainAddress.address || undefined
+    if (mainAddress.placeDetails) {
+      city = mainAddress.placeDetails.city || undefined
+      state = mainAddress.placeDetails.province || undefined
+      zip = mainAddress.placeDetails.postalCode || undefined
+    }
+  } else if (user.billingAddress) {
+    addressLine = user.billingAddress.address || undefined
+    city = user.billingAddress.city || undefined
+    state = user.billingAddress.province || undefined
+    zip = user.billingAddress.postalCode || undefined
+  }
   
   return {
     id: user.id,
@@ -1195,6 +1223,10 @@ async function transformUserToCustomer(user: any): Promise<Customer> {
     last_name: user.lastName,
     email: user.email,
     company: user.company,
+    address: addressLine,
+    city,
+    state,
+    zip,
     status,
     total_quotes: totalQuotes,
     total_orders: totalOrders,
