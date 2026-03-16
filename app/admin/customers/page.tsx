@@ -408,83 +408,105 @@ function AdminCustomersPageContent() {
                 </Button>
               </div>
             ) : !error ? (
-              <div className="space-y-4">
-                {filteredCustomers.map((customer) => (
-                  <div key={customer.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
-                    <div className="flex items-center space-x-4">
-                      <div className="h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center">
-                        <Building className="h-5 w-5 text-blue-600" />
-                      </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-gray-50 text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                      <th className="py-2 px-3 text-left">Customer</th>
+                      <th className="py-2 px-3 text-left">Contact</th>
+                      <th className="py-2 px-3 text-left">Address</th>
+                      <th className="py-2 px-3 text-right">Quotes / Orders</th>
+                      <th className="py-2 px-3 text-right">Spend</th>
+                      <th className="py-2 px-3 text-right">Joined</th>
+                      <th className="py-2 px-3 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredCustomers.map((customer) => {
+                      const fullAddressParts = [
+                        customer.address,
+                        [customer.city, customer.state].filter(Boolean).join(", "),
+                        customer.zip,
+                      ].filter(Boolean)
+                      const fullAddress = fullAddressParts.join(" · ")
 
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <h3 className="font-semibold text-gray-900">
-                            {customer.company}
-                          </h3>
-                          <Badge className={getCustomerTypeColor(customer.customer_type)}>
-                            {customer.customer_type}
-                          </Badge>
-                          <Badge className={getStatusColor(customer.status)}>
-                            {customer.status}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center space-x-4 text-sm text-gray-500 mt-1">
-                          <span className="flex items-center">
-                            <Mail className="h-3 w-3 mr-1" />
-                            {customer.email}
-                          </span>
-                          {customer.phone && (
-                            <span className="flex items-center">
-                              <Phone className="h-3 w-3 mr-1" />
-                              {customer.phone}
-                            </span>
-                          )}
-                          {customer.first_name && customer.last_name && (
-                            <span className="flex items-center">
-                              {/* <Building className="h-3 w-3 mr-1" /> */}
-                              <User className="h-3 w-3 mr-1" />
-                              {customer.first_name} {customer.last_name}
-                            </span>
-                          )}
-                          {customer.city && customer.state && (
-                            <span className="flex items-center">
-                              <MapPin className="h-3 w-3 mr-1" />
-                              {customer.city}, {customer.state}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-6">
-                      <div className="text-right text-sm">
-                        <p className="font-medium">{customer.total_quotes} quotes</p>
-                        <p className="text-gray-500">{customer.total_orders} orders</p>
-                      </div>
-
-                      <div className="text-right text-sm">
-                        <p className="font-medium">{formatCurrency(customer.total_spent)}</p>
-                        <p className="text-gray-500">Total spent</p>
-                      </div>
-
-                      <div className="text-right text-sm">
-                        <p className="font-medium">{formatCurrency(customer.avg_order_value)}</p>
-                        <p className="text-gray-500">Avg order</p>
-                      </div>
-
-                      <div className="text-right text-sm">
-                        <p className="text-gray-500">Joined</p>
-                        <p className="font-medium">{formatDate(customer.created_at)}</p>
-                      </div>
-
-                      <div className="flex items-center space-x-2">
-                        <Button variant="ghost" size="sm" onClick={() => router.push("/admin/customers/" + customer.id)}>
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                      return (
+                        <tr key={customer.id} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-3 px-3 align-top">
+                            <div className="flex items-center space-x-3">
+                              <div className="h-9 w-9 bg-blue-100 rounded-full flex items-center justify-center">
+                                <Building className="h-4 w-4 text-blue-600" />
+                              </div>
+                              <div>
+                                <div className="flex items-center space-x-2">
+                                  <span className="font-semibold text-gray-900">
+                                    {customer.company || `${customer.first_name} ${customer.last_name}`.trim() || "—"}
+                                  </span>
+                                  <Badge className={getCustomerTypeColor(customer.customer_type)}>
+                                    {customer.customer_type}
+                                  </Badge>
+                                  <Badge className={getStatusColor(customer.status)}>
+                                    {customer.status}
+                                  </Badge>
+                                </div>
+                                <div className="text-xs text-gray-500 mt-1">
+                                  ID {customer.id}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 align-top">
+                            <div className="space-y-1 text-xs text-gray-700">
+                              <div className="flex items-center">
+                                <Mail className="h-3 w-3 mr-1 text-gray-400" />
+                                <span className="truncate">{customer.email}</span>
+                              </div>
+                              {customer.phone && (
+                                <div className="flex items-center">
+                                  <Phone className="h-3 w-3 mr-1 text-gray-400" />
+                                  <span>{customer.phone}</span>
+                                </div>
+                              )}
+                              {customer.first_name && customer.last_name && (
+                                <div className="flex items-center">
+                                  <User className="h-3 w-3 mr-1 text-gray-400" />
+                                  <span>{customer.first_name} {customer.last_name}</span>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 align-top">
+                            <div className="flex items-start text-xs text-gray-700">
+                              <MapPin className="h-3 w-3 mr-1 mt-0.5 text-gray-400" />
+                              <span>{fullAddress || "—"}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 align-top text-right text-xs">
+                            <div className="font-medium text-gray-900">{customer.total_quotes} quotes</div>
+                            <div className="text-gray-500">{customer.total_orders} orders</div>
+                          </td>
+                          <td className="py-3 px-3 align-top text-right text-xs">
+                            <div className="font-medium text-gray-900">{formatCurrency(customer.total_spent)}</div>
+                            <div className="text-gray-500">Avg {formatCurrency(customer.avg_order_value)}</div>
+                          </td>
+                          <td className="py-3 px-3 align-top text-right text-xs">
+                            <div className="text-gray-500">Joined</div>
+                            <div className="font-medium text-gray-900">{formatDate(customer.created_at)}</div>
+                          </td>
+                          <td className="py-3 px-3 align-top text-center">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => router.push("/admin/customers/" + customer.id)}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
             ) : null}
           </CardContent>
