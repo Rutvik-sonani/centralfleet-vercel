@@ -421,6 +421,42 @@ model Carrier {
   @@map("carriers")
 }
 
+model Rate {
+  id            String          @id @default(cuid()) @db.VarChar(30)
+  rateId        String          @unique @map("rate_id") @db.VarChar(30)
+  carrierId     String?         @map("carrier_id") @db.VarChar(255)
+  carrier       Carrier?        @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  carrierName   String          @map("carrier_name") @db.VarChar(255)
+  sourceType    RateSourceType  @map("source_type")
+  fromCity      String          @map("from_city") @db.VarChar(100)
+  fromState     String          @map("from_state") @db.VarChar(100)
+  fromAddress   String?         @map("from_address") @db.VarChar(500)
+  fromCityLat   Decimal?        @map("from_city_lat") @db.Decimal(10, 7)
+  fromCityLng   Decimal?        @map("from_city_lng") @db.Decimal(10, 7)
+  toCity        String          @map("to_city") @db.VarChar(100)
+  toState       String          @map("to_state") @db.VarChar(100)
+  toAddress     String?         @map("to_address") @db.VarChar(500)
+  toCityLat     Decimal?        @map("to_city_lat") @db.Decimal(10, 7)
+  toCityLng     Decimal?        @map("to_city_lng") @db.Decimal(10, 7)
+  fromLat       Decimal?        @map("from_lat") @db.Decimal(10, 7)
+  fromLng       Decimal?        @map("from_lng") @db.Decimal(10, 7)
+  toLat         Decimal?        @map("to_lat") @db.Decimal(10, 7)
+  toLng         Decimal?        @map("to_lng") @db.Decimal(10, 7)
+  vehicleType   String?         @map("vehicle_type") @db.VarChar(100)
+  equipmentType String          @map("equipment_type") @db.VarChar(100)
+  basePrice     Decimal         @map("base_price") @db.Decimal(10, 2)
+  fuelSurcharge Decimal         @default(0) @map("fuel_surcharge") @db.Decimal(10, 2)
+  totalRate     Decimal         @map("total_rate") @db.Decimal(10, 2)
+  validUntil    DateTime?       @map("valid_until")
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  @@index([carrierId])
+  @@index([fromCity, fromState, toCity, toState])
+  @@index([validUntil])
+  @@map("rates")
+}
+
 model CarrierContact {
   id               String                @id @default(cuid()) @db.VarChar(30)
   carrierId        String                @map("carrier_id") @db.VarChar(255)
@@ -1066,6 +1102,12 @@ enum CarrierStatus {
   INACTIVE  @map("inactive")
   PENDING   @map("pending")
   SUSPENDED @map("suspended")
+}
+
+enum RateSourceType {
+  QUOTE         @map("quote")
+  MANUAL_UPLOAD @map("manual_upload")
+  PRICE_SHEET   @map("price_sheet")
 }
 
 enum ContactType {
