@@ -48,6 +48,7 @@ export interface AdminRate {
     model: string
     condition: string
   } | null
+  vehicle_type: string | null
   equipment: string
   price: number
   customer_price: number

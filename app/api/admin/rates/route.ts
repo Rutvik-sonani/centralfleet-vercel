@@ -48,31 +48,20 @@ export async function GET(request: NextRequest) {
     // Build where clause for Rate
     const whereClause: any = {}
     
-    // Filter by search term (carrier name, route cities)
+    // Filter by search term (all visible columns: rateId, carrier, route cities/states, vehicle type, equipment)
     if (search) {
+      const searchLower = search.trim()
       whereClause.OR = [
-        {
-          carrierName: {
-            contains: search,
-            mode: 'insensitive'
-          }
-        },
-        {
-          fromCity: {
-            contains: search,
-            mode: 'insensitive'
-          }
-        },
-        {
-          toCity: {
-            contains: search,
-            mode: 'insensitive'
-          }
-        }
+        { rateId: { contains: searchLower, mode: 'insensitive' } },
+        { carrierName: { contains: searchLower, mode: 'insensitive' } },
+        { fromCity: { contains: searchLower, mode: 'insensitive' } },
+        { fromState: { contains: searchLower, mode: 'insensitive' } },
+        { toCity: { contains: searchLower, mode: 'insensitive' } },
+        { toState: { contains: searchLower, mode: 'insensitive' } },
+        { vehicleType: { contains: searchLower, mode: 'insensitive' } },
+        { equipmentType: { contains: searchLower, mode: 'insensitive' } }
       ]
     }
-
-    // Note: status for UI is derived from validity and not stored as enum on Rate
 
     // Filter by equipment type (multiple types on Rate)
     if (equipmentType) {
@@ -270,6 +259,24 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Status filter last (derived from validUntil) so it is not overwritten by route/location AND
+    if (status && status !== 'all') {
+      const now = new Date()
+      const nowPlus7 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+      let statusCondition: { validUntil?: unknown; OR?: unknown[] } = {}
+      if (status === 'expired') {
+        statusCondition = { validUntil: { lt: now } }
+      } else if (status === 'expiring_soon') {
+        statusCondition = { validUntil: { gte: now, lte: nowPlus7 } }
+      } else if (status === 'active') {
+        statusCondition = { OR: [{ validUntil: null }, { validUntil: { gt: nowPlus7 } }] }
+      }
+      if (Object.keys(statusCondition).length > 0) {
+        whereClause.AND = Array.isArray(whereClause.AND) ? whereClause.AND : []
+        whereClause.AND.push(statusCondition)
+      }
+    }
+
     // Debug: Log the final where clause
     console.log('Final where clause:', JSON.stringify(whereClause, null, 2))
     
@@ -321,6 +328,8 @@ export async function GET(request: NextRequest) {
           to: `${rate.toCity}, ${rate.toState}`
         },
         vehicle: null,
+        vehicle_type: rate.vehicleType ?? null,
+        vehicleType: rate.vehicleType ?? null,
         equipment: rate.equipmentType,
         price: Number(rate.totalRate),
         customer_price: Number(rate.totalRate),

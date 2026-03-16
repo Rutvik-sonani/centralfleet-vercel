@@ -17,13 +17,15 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded }: UploadRatesMod
   const [isUploading, setIsUploading] = useState(false)
 
   const handleDownloadTemplate = () => {
-    // Simple template: Carrier Name, Pick Up Location, Drop Location, Vehicle Type, Equipment Type, Base Price, Fuel Surcharge, Total Rate, Valid Until
+    // Template must match: Carrier Name, Pickup Location, Drop Location, Vehicle Type, Equipment Type, Base Price, Fuel Surcharge, Total Rate, Valid Until
     const header =
-      "carrier_name,pickup_location,drop_location,vehicle_type,equipment_type,base_price,fuel_surcharge,total_rate,valid_until\n"
-    const example =
-      // fuel_surcharge is a percentage, here 26% on base price 1800 => total_rate 2268
-      "Reliable Transport Co.,Toronto, ON,Montreal, QC,SUV,Enclosed,1800,26,2268,2026-03-31\n"
-    const csvContent = header + example
+      "Carrier Name,Pickup Location,Drop Location,Vehicle Type,Equipment Type,Base Price,Fuel Surcharge,Total Rate,Valid Until\n"
+    // Use quoted locations so "City, ST" parses as one column; fuel_surcharge is percentage (e.g. 26% on base 495 => total 623.7)
+    const example1 =
+      "Test FastMove Logistics,\"Edmundston, NB\",\"Hawkesbury, ON\",SUV,Enclosed,495,26,623.7,2026-04-10\n"
+    const example2 =
+      "Test Prime Carrier Ltd,\"Edmundston, NB\",\"Montreal, QC\",Sedan,Open,420,24,520.8,2026-04-15\n"
+    const csvContent = header + example1 + example2
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
     const url = window.URL.createObjectURL(blob)
