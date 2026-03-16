@@ -12,6 +12,7 @@ import DashboardLayout from "@/components/layout/admin-layout"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useAdminRates, useRateStats, type AdminRate } from "@/lib/api/admin-rates"
 import AdvancedFilters from "@/components/admin/advanced-filters"
+import { UploadRatesModal } from "@/components/admin/upload-rates-modal"
 import { toast } from "sonner"
 import {
   Search,
@@ -135,6 +136,7 @@ function AdminRatesContent() {
   const [routeFilter, setRouteFilter] = useState(() => searchParams?.get('route') || "")
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  const [showUploadModal, setShowUploadModal] = useState(false)
   
   // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState({
@@ -408,6 +410,16 @@ function AdminRatesContent() {
             <h1 className="text-2xl font-bold text-gray-900">Rates & Carrier Quotes</h1>
             <p className="text-gray-600 mt-1">Manage carrier rates and pricing intelligence</p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="bg-transparent"
+              onClick={() => setShowUploadModal(true)}
+            >
+              <Table className="h-4 w-4 mr-2" />
+              Upload Rates
+            </Button>
+          </div>
         </div>
 
         {/* Summary Cards */}
@@ -506,7 +518,16 @@ function AdminRatesContent() {
                 </div>
               </div>
             </CardContent>
-          </Card>
+        </Card>
+
+        <UploadRatesModal
+          isOpen={showUploadModal}
+          onClose={() => setShowUploadModal(false)}
+          onUploaded={() => {
+            refresh()
+            refreshStats()
+          }}
+        />
         </div>
 
         {/* Enhanced Filters */}
