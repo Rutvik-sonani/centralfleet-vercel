@@ -115,10 +115,10 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
   const company = {
     name: (apiInvoice as { fromCompanyName?: string }).fromCompanyName || 'Central Fleet Transport',
     address: {
-      street: (apiInvoice as { fromStreetAddress?: string }).fromStreetAddress || '456 Transport Way',
-      city: (apiInvoice as { fromCity?: string }).fromCity || 'Montreal',
+      street: (apiInvoice as { fromStreetAddress?: string }).fromStreetAddress || '1680 Bd Marie-Victorin',
+      city: (apiInvoice as { fromCity?: string }).fromCity || 'Longueuil',
       province: (apiInvoice as { fromProvince?: string }).fromProvince || 'QC',
-      postalCode: (apiInvoice as { fromPostalCode?: string }).fromPostalCode || 'H3B 2Y7',
+      postalCode: (apiInvoice as { fromPostalCode?: string }).fromPostalCode || 'J4G 1A5',
     },
     phone: (apiInvoice as { fromPhone?: string }).fromPhone || '(514) 556-3597',
     email: (apiInvoice as { fromEmail?: string }).fromEmail || 'billing@centralfleet.ca',

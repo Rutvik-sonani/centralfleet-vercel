@@ -76,10 +76,10 @@ const invoiceData = {
   company: {
     name: "Central Fleet Transport",
     address: {
-      street: "456 Transport Way",
-      city: "Montreal",
+      street: "1680 Bd Marie-Victorin",
+      city: "Longueuil",
       province: "QC",
-      postalCode: "H3B 2Y7",
+      postalCode: "J4G 1A5",
       country: "Canada",
     },
     phone: "(514) 556-3597",
