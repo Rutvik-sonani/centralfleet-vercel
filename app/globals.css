@@ -212,3 +212,19 @@
     opacity: 1 !important;
   }
 }
+
+/* Invoice popup: prevent space-y from adding top margin to fixed overlay/backdrop */
+.space-y-6 > :not([hidden]) ~ .fixed:not([hidden]) {
+  margin-top: 0px !important;
+}
+.fixed.inset-0.bg-black\/40.transition-opacity.duration-200.touch-none.opacity-100 {
+  margin-top: 0px !important;
+}
+
+/* Invoice popup: prevent space-y from adding top margin to fixed overlay/backdrop */
+.space-y-8 > :not([hidden]) ~ .fixed:not([hidden]) {
+  margin-top: 0px !important;
+}
+.fixed.inset-0.bg-black\/40.transition-opacity.duration-200.touch-none.opacity-100 {
+  margin-top: 0px !important;
+}
