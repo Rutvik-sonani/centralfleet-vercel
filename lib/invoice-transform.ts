@@ -112,17 +112,18 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
   ].filter(Boolean)
   const customerDetails = customerDetailsParts.length > 0 ? customerDetailsParts.join('\n') : (customerName !== 'Customer' ? customerName : '—')
 
+  // Company block is static across all invoices for consistency with design.
   const company = {
-    name: (apiInvoice as { fromCompanyName?: string }).fromCompanyName || 'Central Fleet Transport',
+    name: 'Central Fleet Transport',
     address: {
-      street: (apiInvoice as { fromStreetAddress?: string }).fromStreetAddress || '1680 Bd Marie-Victorin',
-      city: (apiInvoice as { fromCity?: string }).fromCity || 'Longueuil',
-      province: (apiInvoice as { fromProvince?: string }).fromProvince || 'QC',
-      postalCode: (apiInvoice as { fromPostalCode?: string }).fromPostalCode || 'J4G 1A5',
+      street: '1680 Bd Marie-Victorin',
+      city: 'Longueuil',
+      province: 'QC',
+      postalCode: 'J4G 1A5',
     },
-    phone: (apiInvoice as { fromPhone?: string }).fromPhone || '(514) 556-3597',
-    email: (apiInvoice as { fromEmail?: string }).fromEmail || 'billing@centralfleet.ca',
-    taxId: (apiInvoice as { fromTaxId?: string }).fromTaxId || '123456789 RT0001',
+    phone: '(514) 556-3597',
+    email: 'billing@centralfleet.ca',
+    taxId: '123456789 RT0001',
   }
 
   const vehicles = apiInvoice.order?.quote?.vehicles || (apiInvoice.order?.vehicle ? [apiInvoice.order.vehicle] : [])
