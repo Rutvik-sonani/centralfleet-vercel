@@ -191,6 +191,9 @@ const generateTimeline = (order: Order) => {
     ]
   }
 
+  const estimatedPickup = order.estimated_pickup_date ?? undefined
+  const estimatedDelivery = order.estimated_delivery_date ?? undefined
+
   const timeline = [
     {
       step: "Order Received",
@@ -204,24 +207,45 @@ const generateTimeline = (order: Order) => {
       completed: order.status !== 'pending',
       date: order.status !== 'pending' ? formatTimelineDate(order.updated_at) : null,
       time: order.status !== 'pending' ? formatTimelineTime(order.updated_at) : null,
+      current: false
+    },
+    {
+      step: "Order Awaiting Pickup",
+      completed: ['in_transit', 'delivered'].includes(order.status),
+      date: ['in_transit', 'delivered'].includes(order.status)
+        ? (order.actual_pickup_date ? formatTimelineDate(order.actual_pickup_date) : null)
+        : (estimatedPickup ? `Est. pickup ${formatTimelineDate(estimatedPickup)}` : null),
+      time: order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
       current: order.status === 'confirmed'
     },
     {
       step: "In Transit",
-      completed: ['in_transit', 'delivered'].includes(order.status),
-      date: order.actual_pickup_date ? formatTimelineDate(order.actual_pickup_date) : null,
+      completed: order.status === 'delivered',
+      date: ['in_transit', 'delivered'].includes(order.status)
+        ? (order.actual_pickup_date
+            ? `Picked up ${formatTimelineDate(order.actual_pickup_date)}`
+            : estimatedDelivery
+              ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}`
+              : null)
+        : (estimatedDelivery ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}` : null),
       time: order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
       current: order.status === 'in_transit'
     },
     {
       step: "Delivered",
       completed: order.status === 'delivered',
-      date: order.actual_delivery_date ? formatTimelineDate(order.actual_delivery_date) : null,
+      date: order.status === 'delivered'
+        ? (order.actual_delivery_date
+            ? formatTimelineDate(order.actual_delivery_date)
+            : estimatedDelivery
+              ? formatTimelineDate(estimatedDelivery)
+              : null)
+        : (estimatedDelivery ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}` : null),
       time: order.actual_delivery_date ? formatTimelineTime(order.actual_delivery_date) : null,
       current: order.status === 'delivered'
     }
   ]
-  
+
   return timeline
 }
 
