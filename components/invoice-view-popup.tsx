@@ -424,7 +424,7 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
                         Process Payment
                       </Button>
                     </DialogTrigger>
-                    <DialogContent className="sm:max-w-md">
+                    <DialogContent className="sm:max-w-md z-[110]" overlayClassName="z-[110]">
                       <DialogHeader>
                         <DialogTitle>Process Payment</DialogTitle>
                       </DialogHeader>
