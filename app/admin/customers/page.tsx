@@ -102,8 +102,48 @@ function AdminCustomersPageContent() {
     router.push(`/admin/customers${q ? `?${q}` : ""}`, { scroll: false })
   }, [router, searchParams])
 
+  // Fetch customers when filters/page change. Ignore stale responses so UI reflects latest search.
   useEffect(() => {
-    loadCustomers()
+    let cancelled = false
+
+    const load = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const params = new URLSearchParams({
+          limit: itemsPerPage.toString(),
+          offset: ((currentPage - 1) * itemsPerPage).toString(),
+          sort_by: 'created_at',
+          sort_order: 'desc'
+        })
+        if (searchTerm) params.append('search', searchTerm)
+        if (statusFilter !== 'all') params.append('status', statusFilter)
+        if (customerTypeFilter !== 'all') params.append('customer_type', customerTypeFilter)
+
+        const response = await fetch(`/api/admin/customers?${params}`)
+        const data = await response.json()
+
+        if (cancelled) return
+        if (!data.success) {
+          throw new Error(data.error || 'Failed to fetch customers')
+        }
+        setCustomers(data.customers || [])
+        setTotalCustomers(data.total || 0)
+      } catch (err) {
+        if (cancelled) return
+        const errorMessage = err instanceof Error ? err.message : 'An error occurred'
+        setError(errorMessage)
+        console.error('Failed to load customers:', err)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    load()
+    return () => {
+      cancelled = true
+    }
   }, [statusFilter, customerTypeFilter, searchTerm, currentPage])
 
   useEffect(() => {
@@ -115,14 +155,12 @@ function AdminCustomersPageContent() {
       setLoading(true)
       setError(null)
 
-      // Build query parameters
       const params = new URLSearchParams({
         limit: itemsPerPage.toString(),
         offset: ((currentPage - 1) * itemsPerPage).toString(),
         sort_by: 'created_at',
         sort_order: 'desc'
       })
-
       if (searchTerm) params.append('search', searchTerm)
       if (statusFilter !== 'all') params.append('status', statusFilter)
       if (customerTypeFilter !== 'all') params.append('customer_type', customerTypeFilter)
@@ -133,10 +171,8 @@ function AdminCustomersPageContent() {
       if (!data.success) {
         throw new Error(data.error || 'Failed to fetch customers')
       }
-
       setCustomers(data.customers || [])
       setTotalCustomers(data.total || 0)
-
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred'
       setError(errorMessage)

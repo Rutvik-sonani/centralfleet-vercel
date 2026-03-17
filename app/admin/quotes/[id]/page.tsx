@@ -346,6 +346,7 @@ export default function AdminQuoteDetailsPage() {
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [carrierSearchTerm, setCarrierSearchTerm] = useState('')
+  const carrierSearchTermRef = useRef('')
   const [showCarrierDropdown, setShowCarrierDropdown] = useState(false)
   const [modalCarriers, setModalCarriers] = useState<Carrier[]>([])
   const [modalCarrierLoading, setModalCarrierLoading] = useState(false)
@@ -543,7 +544,12 @@ export default function AdminQuoteDetailsPage() {
     search: carrierFilters.search || undefined
   })
 
-  // Search all carriers for manual quote modal (not limited to paginated results)
+  // Keep ref in sync so we can ignore stale carrier search responses
+  useEffect(() => {
+    carrierSearchTermRef.current = carrierSearchTerm
+  }, [carrierSearchTerm])
+
+  // Search all carriers for manual quote modal (not limited to paginated results). Only apply result if still the current search.
   const searchCarriersForModal = useCallback(async (searchTerm: string) => {
     if (!searchTerm.trim()) {
       setModalCarriers([])
@@ -552,10 +558,10 @@ export default function AdminQuoteDetailsPage() {
 
     setModalCarrierLoading(true)
     try {
-      // Fetch carriers without pagination limit, with search parameter
       const response = await fetch(`/api/admin/carriers?search=${encodeURIComponent(searchTerm)}&limit=50&status=active`)
       const data = await response.json()
 
+      if (carrierSearchTermRef.current !== searchTerm) return
       if (data.success) {
         setModalCarriers(data.carriers || [])
       } else {
@@ -563,10 +569,11 @@ export default function AdminQuoteDetailsPage() {
         setModalCarriers([])
       }
     } catch (error) {
+      if (carrierSearchTermRef.current !== searchTerm) return
       console.error('Error searching carriers:', error)
       setModalCarriers([])
     } finally {
-      setModalCarrierLoading(false)
+      if (carrierSearchTermRef.current === searchTerm) setModalCarrierLoading(false)
     }
   }, [])
 
@@ -574,7 +581,7 @@ export default function AdminQuoteDetailsPage() {
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       searchCarriersForModal(carrierSearchTerm)
-    }, 300) // 300ms debounce
+    }, 300)
 
     return () => clearTimeout(timeoutId)
   }, [carrierSearchTerm, searchCarriersForModal])

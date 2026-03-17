@@ -445,46 +445,54 @@ function CarriersPageContent() {
     return filters
   }
 
-  // Load carriers data with server-side pagination
+  // Load carriers data with server-side pagination. Ignore stale responses so UI reflects latest search/filters.
   useEffect(() => {
+    let cancelled = false
+
     const loadCarriers = async () => {
       try {
         setIsLoading(true)
-        
+
         // Import API client dynamically to avoid SSR issues
         const { CarrierAPI } = await import('@/lib/api/carriers')
-        
+
         // Build filters for current page and settings
         const filters = buildApiFilters()
         const response = await CarrierAPI.getCarriers(filters)
-        
+
+        if (cancelled) return
         if (response.success) {
           // Calculate real active loads for current page carriers
           const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(response.carriers)
+          if (cancelled) return
           setCarriers(carriersWithActiveLoads)
           setTotalCarriers(response.total)
         } else {
           console.error('API returned error:', response.error)
-          // Fallback to mock data with calculated active loads
           const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
+          if (cancelled) return
           setCarriers(carriersWithActiveLoads)
           setTotalCarriers(carriersData.length)
           setIsUsingMockData(true)
         }
       } catch (error) {
+        if (cancelled) return
         console.error('Error loading carriers:', error)
         console.warn('Falling back to mock data due to API error')
-        // Fallback to mock data with calculated active loads
         const carriersWithActiveLoads = await calculateActiveLoadsForCarriers(carriersData)
+        if (cancelled) return
         setCarriers(carriersWithActiveLoads)
         setTotalCarriers(carriersData.length)
         setIsUsingMockData(true)
       } finally {
-        setIsLoading(false)
+        if (!cancelled) setIsLoading(false)
       }
     }
 
     loadCarriers()
+    return () => {
+      cancelled = true
+    }
   }, [currentPage, pageSize, searchTerm, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder])
 
   // Load carrier stats with same filters as list so status tab counts match current search/equipment/location

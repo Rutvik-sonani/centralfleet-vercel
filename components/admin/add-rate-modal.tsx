@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -15,9 +15,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import GoogleMapsCityAutocomplete from "@/components/ui/google-maps-city-autocomplete"
-import { Upload, X } from "lucide-react"
+import { Upload, X, ChevronDown, Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+
+const CARRIER_SEARCH_DEBOUNCE_MS = 300
+const CARRIER_SEARCH_MIN_LENGTH = 2
+const CARRIER_LIST_LIMIT = 20
 
 interface AddRateModalProps {
   isOpen: boolean
@@ -25,16 +30,12 @@ interface AddRateModalProps {
   onSaved?: () => void
 }
 
-const carriers = [
-  "Reliable Transport Co.",
-  "Express Logistics",
-  "Coast to Coast Transport",
-  "Swift Transport Solutions",
-  "Northern Freight Lines",
-  "Prairie Express",
-]
-
 const vehicleTypes = ["SUV", "Sedan", "Pick-up"]
+
+interface CarrierOption {
+  id: string
+  name: string
+}
 
 export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
   const { toast } = useToast()
@@ -52,6 +53,55 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
   })
   const [attachments, setAttachments] = useState<File[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [carrierDropdownOpen, setCarrierDropdownOpen] = useState(false)
+  const [carrierOptions, setCarrierOptions] = useState<CarrierOption[]>([])
+  const [carrierSearchLoading, setCarrierSearchLoading] = useState(false)
+  const carrierSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const fetchCarriers = useCallback(async (query: string) => {
+    if (!query || query.length < CARRIER_SEARCH_MIN_LENGTH) {
+      setCarrierOptions([])
+      return
+    }
+    setCarrierSearchLoading(true)
+    try {
+      const res = await fetch(
+        `/api/admin/carriers?search=${encodeURIComponent(query)}&limit=${CARRIER_LIST_LIMIT}&status=active`
+      )
+      const data = await res.json()
+      if (data.success && Array.isArray(data.carriers)) {
+        setCarrierOptions(
+          data.carriers.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))
+        )
+      } else {
+        setCarrierOptions([])
+      }
+    } catch {
+      setCarrierOptions([])
+    } finally {
+      setCarrierSearchLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const q = formData.carrier.trim()
+    if (carrierSearchTimeoutRef.current) {
+      clearTimeout(carrierSearchTimeoutRef.current)
+      carrierSearchTimeoutRef.current = null
+    }
+    if (q.length < CARRIER_SEARCH_MIN_LENGTH) {
+      setCarrierOptions([])
+      setCarrierSearchLoading(false)
+      return
+    }
+    carrierSearchTimeoutRef.current = setTimeout(() => {
+      carrierSearchTimeoutRef.current = null
+      fetchCarriers(q)
+    }, CARRIER_SEARCH_DEBOUNCE_MS)
+    return () => {
+      if (carrierSearchTimeoutRef.current) clearTimeout(carrierSearchTimeoutRef.current)
+    }
+  }, [formData.carrier, fetchCarriers])
 
   const handleInputChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -151,21 +201,66 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
         </DialogHeader>
 
         <div className="space-y-6">
-          {/* Carrier */}
+          {/* Carrier: search from API or type manually */}
           <div>
             <Label htmlFor="carrier">Carrier *</Label>
-            <Select value={formData.carrier} onValueChange={(value) => handleInputChange("carrier", value)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select carrier" />
-              </SelectTrigger>
-              <SelectContent>
-                {carriers.map((carrier) => (
-                  <SelectItem key={carrier} value={carrier}>
-                    {carrier}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover open={carrierDropdownOpen} onOpenChange={setCarrierDropdownOpen}>
+              <PopoverTrigger asChild>
+                <div className="relative">
+                  <Input
+                    id="carrier"
+                    type="text"
+                    placeholder="Search or type carrier name"
+                    value={formData.carrier}
+                    onChange={(e) => handleInputChange("carrier", e.target.value)}
+                    onFocus={() => setCarrierDropdownOpen(true)}
+                    onBlur={() => setTimeout(() => setCarrierDropdownOpen(false), 200)}
+                    className="pr-9"
+                    autoComplete="off"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
+                    {carrierSearchLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4" />
+                    )}
+                  </span>
+                </div>
+              </PopoverTrigger>
+              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                {formData.carrier.trim().length < CARRIER_SEARCH_MIN_LENGTH ? (
+                  <p className="py-3 px-3 text-sm text-muted-foreground">
+                    Type at least {CARRIER_SEARCH_MIN_LENGTH} characters to search carriers.
+                  </p>
+                ) : carrierSearchLoading ? (
+                  <p className="py-3 px-3 text-sm text-muted-foreground flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Searching…
+                  </p>
+                ) : carrierOptions.length === 0 ? (
+                  <p className="py-3 px-3 text-sm text-muted-foreground">
+                    No carriers found. You can use the text above as the carrier name.
+                  </p>
+                ) : (
+                  <ul className="max-h-[220px] overflow-y-auto py-1">
+                    {carrierOptions.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          className="w-full text-left px-3 py-2 text-sm hover:bg-accent focus:bg-accent focus:outline-none"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            handleInputChange("carrier", c.name)
+                            setCarrierDropdownOpen(false)
+                          }}
+                        >
+                          {c.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Route Information */}
