@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getInvoiceById, getInvoiceByInvoiceId } from '@/lib/invoices'
-import { transformInvoiceForView } from '@/lib/invoice-transform'
-import { generateInvoicePDFHTML } from '@/lib/invoice-pdf-html'
-import { generatePDFFromHTML } from '@/lib/pdf-puppeteer'
+import { transformInvoiceToReactPDF } from '@/lib/invoice-to-react-pdf'
+import { generateInvoicePDFBuffer } from '@/lib/pdf-react'
 import { requireAdmin } from '@/lib/middleware/auth'
 
 export async function GET(
@@ -27,16 +26,14 @@ export async function GET(
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 })
     }
 
-    const viewData = transformInvoiceForView(invoice as Parameters<typeof transformInvoiceForView>[0])
-    const baseUrl = request.nextUrl.origin
-    const html = generateInvoicePDFHTML(viewData, baseUrl)
-    const pdf = await generatePDFFromHTML(html)
+    const pdfData = transformInvoiceToReactPDF(invoice)
+    const pdf = await generateInvoicePDFBuffer(pdfData)
 
     return new NextResponse(pdf, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="invoice-${viewData.number}.pdf"`,
+        'Content-Disposition': `attachment; filename="invoice-${pdfData.number}.pdf"`,
         'Content-Length': String(pdf.length),
       },
     })

@@ -79,6 +79,8 @@ export type ReactPDFInvoice = {
   pstRate?: number
   pstAmount?: number
   terms?: string[]
+  /** For new green design: fuel surcharge amount (display only) */
+  fuelSurcharge?: number
 }    
 
 export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<void> {
@@ -319,168 +321,218 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
 }
 
 /**
- * Server-side version that returns a Buffer for email attachments
+ * Server-side PDF: pixel-perfect match to invoice-view-popup (INVOICE_VIEW_CSS).
+ * Vertical spacing scaled by V so the full layout fits on one A4 page (841pt height).
  */
+const GREEN = '#1E6B3A'
+const GREEN_LIGHT = '#EEF6F1'
+const CHARCOAL = '#1A1A1A'
+const BODY_TEXT = '#3D3D3D'
+const MUTED = '#6B6B6B'
+const BORDER = '#E2E6E4'
+const SURFACE = '#F7F9F8'
+const BADGE_BORDER = '#C2DDD0'
+const FOOTER_LEGAL = '#ABABAB'
+
+/** Scale vertical padding/margins so content fits one A4 (595×841pt). Popup values × V. */
+const V = 0.88
+
+function currency(v: number) {
+  return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
 export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<Buffer> {
   const reactPdf = await import('@react-pdf/renderer')
   const { pdf, Document, Page, Text, View, StyleSheet } = reactPdf
 
-  const styles = StyleSheet.create({
-    page: { paddingTop: 28, paddingHorizontal: 28, paddingBottom: 28, fontSize: 10, fontFamily: 'Helvetica', color: '#111827' },
-    header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 30 },
-    companyInfo: { flex: 1 },
-    companyName: { fontSize: 18, fontWeight: 'bold', color: '#1f2937', marginBottom: 8 },
-    companyAddress: { fontSize: 10, color: '#6b7280', lineHeight: 1.4 },
-    invoiceInfo: { alignItems: 'flex-end' },
-    invoiceTitle: { fontSize: 24, fontWeight: 'bold', color: '#1f2937', marginBottom: 8 },
-    invoiceDetails: { fontSize: 10, color: '#6b7280', lineHeight: 1.4 },
-    customerSection: { marginBottom: 20 },
-    sectionTitle: { fontSize: 12, fontWeight: 'bold', color: '#1f2937', marginBottom: 8 },
-    customerInfo: { fontSize: 10, color: '#374151', lineHeight: 1.4 },
-    table: { marginTop: 20, marginBottom: 20 },
-    tableHeader: { flexDirection: 'row', backgroundColor: '#f3f4f6', paddingVertical: 8, paddingHorizontal: 12 },
-    tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#e5e7eb', paddingVertical: 8, paddingHorizontal: 12 },
-    tableCell: { fontSize: 10, color: '#374151' },
-    tableHeaderCell: { fontSize: 10, fontWeight: 'bold', color: '#1f2937' },
-    colDescription: { flex: 3 },
-    colQuantity: { flex: 1, textAlign: 'right' },
-    colUnitPrice: { flex: 1, textAlign: 'right' },
-    colTotal: { flex: 1, textAlign: 'right' },
-    totalsSection: { alignItems: 'flex-end', marginTop: 20 },
-    totalRow: { flexDirection: 'row', justifyContent: 'space-between', width: 200, marginBottom: 4 },
-    totalLabel: { fontSize: 10, color: '#6b7280' },
-    totalValue: { fontSize: 10, fontWeight: 'bold', color: '#1f2937' },
-    grandTotalRow: { flexDirection: 'row', justifyContent: 'space-between', width: 200, borderTopWidth: 1, borderTopColor: '#d1d5db', paddingTop: 8, marginTop: 8 },
-    grandTotalLabel: { fontSize: 12, fontWeight: 'bold', color: '#1f2937' },
-    grandTotalValue: { fontSize: 12, fontWeight: 'bold', color: '#1f2937' },
-    footer: { marginTop: 40, fontSize: 9, color: '#6b7280', textAlign: 'center', lineHeight: 1.4 }
+  const fuelSurchargeAmount = data.fuelSurcharge ?? 0
+  const transportRows = data.lineItems.map((item, i) => {
+    const v = data.vehicles?.[i]
+    return {
+      vehicleName: v ? `${v.year} ${v.make} ${v.model}`.trim() : item.description,
+      vin: v?.vin ?? '—',
+      serviceLabel: 'Vehicle Transport',
+      amount: currency(item.total),
+    }
   })
+  if (transportRows.length === 0) {
+    transportRows.push({
+      vehicleName: data.vehicles?.[0] ? `${data.vehicles[0].year} ${data.vehicles[0].make} ${data.vehicles[0].model}`.trim() : 'Vehicle',
+      vin: data.vehicles?.[0]?.vin ?? '—',
+      serviceLabel: 'Vehicle Transport',
+      amount: currency(data.subtotal),
+    })
+  }
+
+  const styles = StyleSheet.create({
+    page: { padding: 0, margin: 0, fontSize: 13, fontFamily: 'Helvetica', color: BODY_TEXT },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingTop: Math.round(36 * V), paddingBottom: Math.round(28 * V), paddingHorizontal: 48, borderBottomWidth: 2, borderBottomColor: GREEN },
+    logoPlaceholder: { minHeight: 44 },
+    logoText: { fontSize: 20, fontWeight: 700, color: GREEN },
+    companyBlock: { textAlign: 'right', alignItems: 'flex-end', maxWidth: 260 },
+    companyName: { fontSize: 15, fontWeight: 700, color: CHARCOAL, marginBottom: 6, letterSpacing: -0.2, textAlign: 'right' },
+    companyDetails: { fontSize: 12, color: MUTED, lineHeight: 1.75, textAlign: 'right' },
+    titleBand: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: Math.round(24 * V), paddingBottom: Math.round(20 * V), paddingHorizontal: 48, borderBottomWidth: 1, borderBottomColor: BORDER },
+    invLabel: { fontSize: 28, fontWeight: 700, color: CHARCOAL, letterSpacing: 0.5, textTransform: 'uppercase' },
+    invNumberBadge: { marginTop: 6, paddingVertical: 3, paddingHorizontal: 10, backgroundColor: GREEN_LIGHT, borderWidth: 1, borderColor: BADGE_BORDER, borderRadius: 20, fontSize: 11.5, fontWeight: 600, color: GREEN, letterSpacing: 0.3, alignSelf: 'flex-start' },
+    metaBlock: { alignItems: 'flex-end' },
+    metaRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4, gap: 16 },
+    metaLabel: { fontSize: 11, fontWeight: 500, textTransform: 'uppercase', letterSpacing: 0.6, color: MUTED, minWidth: 110, textAlign: 'right' },
+    metaValue: { fontSize: 12.5, fontWeight: 600, color: GREEN, minWidth: 110, textAlign: 'right' },
+    metaValueDue: { fontSize: 12.5, fontWeight: 600, color: GREEN, minWidth: 110, textAlign: 'right' },
+    infoGrid: { flexDirection: 'row', paddingHorizontal: 48, marginTop: Math.round(28 * V), marginBottom: 0 },
+    infoCell: { flex: 1, paddingRight: 24, paddingBottom: Math.round(24 * V), borderRightWidth: 1, borderRightColor: BORDER },
+    infoCellMid: { flex: 1, paddingLeft: 24, paddingRight: 24, paddingBottom: Math.round(24 * V), borderRightWidth: 1, borderRightColor: BORDER },
+    infoCellLast: { flex: 1, paddingLeft: 24, paddingBottom: Math.round(24 * V) },
+    infoCellLabel: { fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8, color: GREEN, marginBottom: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: GREEN_LIGHT },
+    infoCellName: { fontSize: 13, fontWeight: 600, color: CHARCOAL, marginBottom: 3, lineHeight: 1.4 },
+    infoCellDetail: { fontSize: 12, color: BODY_TEXT, lineHeight: 1.65 },
+    divider: { height: 1, backgroundColor: BORDER, marginVertical: Math.round(24 * V), marginHorizontal: 48 },
+    tableWrap: { paddingHorizontal: 48, marginBottom: Math.round(28 * V) },
+    tableSectionLabel: { fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8, color: GREEN, marginBottom: 12 },
+    tableHeaderRow: { flexDirection: 'row', borderBottomWidth: 2, borderBottomColor: GREEN, paddingBottom: 10 },
+    thVehicle: { width: '22%', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: MUTED },
+    thVin: { width: '28%', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: MUTED },
+    thService: { width: '36%', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: MUTED },
+    thAmount: { width: '14%', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: MUTED, textAlign: 'right' },
+    tableRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: BORDER, paddingVertical: 11 },
+    tableRowCompact: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: BORDER, paddingVertical: 6 },
+    tdVehicle: { width: '22%', fontSize: 12.5, fontWeight: 600, color: CHARCOAL },
+    tdVin: { width: '28%', fontSize: 11.5, fontFamily: 'Courier', color: BODY_TEXT, letterSpacing: 0.3 },
+    tdService: { width: '36%' },
+    serviceBadge: { fontSize: 11, fontWeight: 500, color: GREEN, backgroundColor: GREEN_LIGHT, paddingVertical: 2, paddingHorizontal: 8, alignSelf: 'flex-start', borderRadius: 3 },
+    tdAmount: { width: '14%', fontSize: 12.5, fontWeight: 500, color: BODY_TEXT, textAlign: 'right' },
+    surchargeRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: BORDER, paddingVertical: 6 },
+    surchargeMuted: { fontSize: 12, color: MUTED, fontFamily: 'Helvetica' },
+    surchargeLabelCell: { width: '50%', fontSize: 12, color: MUTED },
+    totalsWrap: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 48, marginBottom: Math.round(36 * V) },
+    totalsBox: { width: 260 },
+    totalsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: BORDER, fontSize: 12.5 },
+    totalsLabel: { color: MUTED, fontWeight: 400 },
+    totalsValue: { fontWeight: 500, color: BODY_TEXT },
+    totalsTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: GREEN_LIGHT, borderLeftWidth: 3, borderLeftColor: GREEN, borderRadius: 4 },
+    totalsTotalLabel: { fontSize: 13, fontWeight: 700, color: CHARCOAL, textTransform: 'uppercase', letterSpacing: 0.5 },
+    totalsTotalValue: { fontSize: 16, fontWeight: 700, color: GREEN },
+    footer: { backgroundColor: SURFACE, borderTopWidth: 2, borderTopColor: GREEN, paddingVertical: Math.round(18 * V), paddingHorizontal: 48, alignItems: 'center' },
+    footerText: { fontSize: 11.5, color: MUTED, textAlign: 'center', lineHeight: 1.7 },
+    footerLegal: { marginTop: 6, fontSize: 10.5, color: FOOTER_LEGAL, textAlign: 'center' },
+  })
+
+  const billToDetails = [
+    data.customer.company && data.customer.company !== data.customer.name ? data.customer.company : null,
+    data.customer.billingAddress.street,
+    [data.customer.billingAddress.city, data.customer.billingAddress.province, data.customer.billingAddress.postalCode].filter(Boolean).join(', '),
+    data.customer.phone ? `Phone: ${data.customer.phone}` : null,
+    data.customer.email ? `Email: ${data.customer.email}` : null,
+  ].filter(Boolean).join('\n') || '—'
+
+  const pickupName = data.pickupLocation ? [data.pickupLocation.city, data.pickupLocation.state].filter(Boolean).join(', ') || 'Pickup' : '—'
+  const pickupDetails = data.pickupLocation ? [data.pickupLocation.address, [data.pickupLocation.city, data.pickupLocation.state, data.pickupLocation.zip].filter(Boolean).join(', ')].filter(Boolean).join('\n') || '—' : '—'
+  const deliveryName = data.deliveryLocation ? [data.deliveryLocation.city, data.deliveryLocation.state].filter(Boolean).join(', ') || 'Delivery' : '—'
+  const deliveryDetails = data.deliveryLocation ? [data.deliveryLocation.address, [data.deliveryLocation.city, data.deliveryLocation.state, data.deliveryLocation.zip].filter(Boolean).join(', ')].filter(Boolean).join('\n') || '—' : '—'
+
+  const taxLabel = data.gstRate != null ? `GST (${(data.gstRate).toFixed(2)}%)` : data.hstRate != null ? `HST (${(data.hstRate).toFixed(2)}%)` : `Tax (${(data.taxRate || 0).toFixed(1)}%)`
 
   const InvoiceDoc = () => (
     <Document>
-      <Page size="A4" style={styles.page}>
-        {/* Header */}
+      <Page size="A4" style={styles.page} wrap={false}>
         <View style={styles.header}>
-          <View style={styles.companyInfo}>
+          <View style={styles.logoPlaceholder}><Text style={styles.logoText}>Central Fleet</Text></View>
+          <View style={styles.companyBlock}>
             <Text style={styles.companyName}>{data.company.name}</Text>
-            <Text style={styles.companyAddress}>
+            <Text style={styles.companyDetails}>
               {data.company.address.street}{'\n'}
               {data.company.address.city}, {data.company.address.province} {data.company.address.postalCode}{'\n'}
-              Phone: {data.company.phone}{'\n'}
-              Email: {data.company.email}{'\n'}
-              Tax ID: {data.company.taxId}
-            </Text>
-          </View>
-          <View style={styles.invoiceInfo}>
-            <Text style={styles.invoiceTitle}>INVOICE</Text>
-            <Text style={styles.invoiceDetails}>
-              Invoice #: {data.number}{'\n'}
-              Issue Date: {data.issueDate}{'\n'}
-              Due Date: {data.dueDate}
+              {data.company.phone}{'\n'}
+              {data.company.email}
             </Text>
           </View>
         </View>
 
-        {/* Customer Information */}
-        <View style={styles.customerSection}>
-          <Text style={styles.sectionTitle}>Bill To:</Text>
-          <Text style={styles.customerInfo}>
-            {data.customer.name}{data.customer.company ? `\n${data.customer.company}` : ''}{'\n'}
-            {data.customer.billingAddress.street}{'\n'}
-            {data.customer.billingAddress.city}, {data.customer.billingAddress.province} {data.customer.billingAddress.postalCode}{'\n'}
-            {data.customer.phone ? `Phone: ${data.customer.phone}` : ''}{'\n'}
-            {data.customer.email ? `Email: ${data.customer.email}` : ''}
-          </Text>
+        <View style={styles.titleBand}>
+          <View>
+            <Text style={styles.invLabel}>Invoice</Text>
+            <View style={styles.invNumberBadge}><Text>{data.number}</Text></View>
+          </View>
+          <View style={styles.metaBlock}>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Invoice Date</Text>
+              <Text style={styles.metaValue}>{data.issueDate}</Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Due Date</Text>
+              <Text style={styles.metaValueDue}>{data.dueDate}</Text>
+            </View>
+          </View>
         </View>
 
-        {/* Vehicle and Route Information */}
-        {data.vehicles && data.vehicles.length > 0 && (
-          <View style={styles.customerSection}>
-            <Text style={styles.sectionTitle}>Vehicle Details:</Text>
-            <Text style={styles.customerInfo}>
-              {data.vehicles.map((vehicle, index) => 
-                `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.type ? ` ${vehicle.type}` : ''}${vehicle.vin ? ` (VIN: ${vehicle.vin})` : ''}`.trim()
-              ).join('\n')}
-            </Text>
+        <View style={styles.infoGrid}>
+          <View style={styles.infoCell}>
+            <Text style={styles.infoCellLabel}>Bill To</Text>
+            <Text style={styles.infoCellName}>{data.customer.company || data.customer.name}</Text>
+            <Text style={styles.infoCellDetail}>{billToDetails}</Text>
           </View>
-        )}
+          <View style={styles.infoCellMid}>
+            <Text style={styles.infoCellLabel}>Pickup Location</Text>
+            <Text style={styles.infoCellName}>{pickupName}</Text>
+            <Text style={styles.infoCellDetail}>{pickupDetails}</Text>
+          </View>
+          <View style={styles.infoCellLast}>
+            <Text style={styles.infoCellLabel}>Delivery Location</Text>
+            <Text style={styles.infoCellName}>{deliveryName}</Text>
+            <Text style={styles.infoCellDetail}>{deliveryDetails}</Text>
+          </View>
+        </View>
 
-        {data.pickupLocation && data.deliveryLocation && (
-          <View style={styles.customerSection}>
-            <Text style={styles.sectionTitle}>Transport Route:</Text>
-            <Text style={styles.customerInfo}>
-              From: {data.pickupLocation.address}, {data.pickupLocation.city}, {data.pickupLocation.state} {data.pickupLocation.zip}{'\n'}
-              To: {data.deliveryLocation.address}, {data.deliveryLocation.city}, {data.deliveryLocation.state} {data.deliveryLocation.zip}
-            </Text>
+        <View style={styles.divider} />
+        <View style={styles.tableWrap}>
+          <Text style={styles.tableSectionLabel}>Transport Services</Text>
+          <View style={styles.tableHeaderRow}>
+            <Text style={styles.thVehicle}>Vehicle</Text>
+            <Text style={styles.thVin}>VIN</Text>
+            <Text style={styles.thService}>Service Type</Text>
+            <Text style={styles.thAmount}>Amount</Text>
           </View>
-        )}
-
-        {/* Line Items Table */}
-        <View style={styles.table}>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableHeaderCell, styles.colDescription]}>Description</Text>
-            <Text style={[styles.tableHeaderCell, styles.colQuantity]}>Qty</Text>
-            <Text style={[styles.tableHeaderCell, styles.colUnitPrice]}>Unit Price</Text>
-            <Text style={[styles.tableHeaderCell, styles.colTotal]}>Total</Text>
-          </View>
-          {data.lineItems.map((item, index) => (
-            <View key={index} style={styles.tableRow}>
-              <View style={styles.colDescription}>
-                <Text style={styles.tableCell}>{item.description}</Text>
-                {item.details && <Text style={[styles.tableCell, { fontSize: 9, color: '#6b7280' }]}>{item.details}</Text>}
-              </View>
-              <Text style={[styles.tableCell, styles.colQuantity]}>{item.quantity}</Text>
-              <Text style={[styles.tableCell, styles.colUnitPrice]}>${item.unitPrice.toFixed(2)}</Text>
-              <Text style={[styles.tableCell, styles.colTotal]}>${item.total.toFixed(2)}</Text>
+          {transportRows.map((row, i) => (
+            <View key={i} style={transportRows.length > 6 ? styles.tableRowCompact : styles.tableRow}>
+              <Text style={styles.tdVehicle}>{row.vehicleName}</Text>
+              <Text style={styles.tdVin}>{row.vin}</Text>
+              <View style={styles.tdService}><Text style={styles.serviceBadge}>{row.serviceLabel}</Text></View>
+              <Text style={styles.tdAmount}>{row.amount}</Text>
             </View>
           ))}
-        </View>
-
-        {/* Totals */}
-        <View style={styles.totalsSection}>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Subtotal:</Text>
-            <Text style={styles.totalValue}>${data.subtotal.toFixed(2)}</Text>
-          </View>
-          {data.tax > 0 && (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Tax ({data.taxRate}%):</Text>
-              <Text style={styles.totalValue}>${data.tax.toFixed(2)}</Text>
-            </View>
-          )}
-          {data.gstAmount && data.gstAmount > 0 && (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>GST ({data.gstRate}%):</Text>
-              <Text style={styles.totalValue}>${data.gstAmount.toFixed(2)}</Text>
-            </View>
-          )}
-          {data.qstAmount && data.qstAmount > 0 && (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>QST ({data.qstRate}%):</Text>
-              <Text style={styles.totalValue}>${data.qstAmount.toFixed(2)}</Text>
-            </View>
-          )}
-          {data.hstAmount && data.hstAmount > 0 && (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>HST ({data.hstRate}%):</Text>
-              <Text style={styles.totalValue}>${data.hstAmount.toFixed(2)}</Text>
-            </View>
-          )}
-          {data.pstAmount && data.pstAmount > 0 && (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>PST ({data.pstRate}%):</Text>
-              <Text style={styles.totalValue}>${data.pstAmount.toFixed(2)}</Text>
-            </View>
-          )}
-          <View style={styles.grandTotalRow}>
-            <Text style={styles.grandTotalLabel}>Total:</Text>
-            <Text style={styles.grandTotalValue}>${data.amount.toFixed(2)}</Text>
+          <View style={styles.surchargeRow}>
+            <Text style={[styles.surchargeLabelCell, styles.surchargeMuted]}>Fuel Surcharge</Text>
+            <View style={styles.tdService}></View>
+            <Text style={styles.tdAmount}>{currency(fuelSurchargeAmount)}</Text>
           </View>
         </View>
 
-        <Text style={styles.footer}>
-          If you have any questions concerning this invoice, please contact. Accounting at {data.company.phone} or email us at {data.company.email}
-        </Text>
+        <View style={styles.totalsWrap}>
+          <View style={styles.totalsBox}>
+            <View style={styles.totalsRow}>
+              <Text style={styles.totalsLabel}>Subtotal</Text>
+              <Text style={styles.totalsValue}>{currency(data.subtotal)}</Text>
+            </View>
+            <View style={styles.totalsRow}>
+              <Text style={styles.totalsLabel}>{taxLabel}</Text>
+              <Text style={styles.totalsValue}>{currency(data.tax)}</Text>
+            </View>
+            <View style={styles.totalsTotal}>
+              <Text style={styles.totalsTotalLabel}>Total Due</Text>
+              <Text style={styles.totalsTotalValue}>{currency(data.amount)}</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            Questions about this invoice? Contact our accounting team at <Text style={{ fontWeight: 600, color: BODY_TEXT }}>{data.company.phone}</Text> or email <Text style={{ color: GREEN, fontWeight: 500 }}>{data.company.email}</Text>
+          </Text>
+          <Text style={styles.footerLegal}>
+            Payment is due within 30 days of the invoice date. {data.company.name} — {data.company.address.city}, {data.company.address.province}
+          </Text>
+        </View>
       </Page>
     </Document>
   )

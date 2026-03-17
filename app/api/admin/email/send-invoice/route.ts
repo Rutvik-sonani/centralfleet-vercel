@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { emailQueueService } from '@/lib/services/email-queue-service'
 import { prisma } from '@/lib/prisma'
-import { generateInvoicePDFWithPuppeteer } from '@/lib/pdf-puppeteer'
+import { generateInvoicePDFBuffer } from '@/lib/pdf-react'
 /**
  * API endpoint to send invoice email to customer
  * POST /api/email/send-invoice
@@ -228,7 +228,7 @@ export async function POST(request: NextRequest) {
       }
 
 
-      pdfBuffer = await generateInvoicePDFWithPuppeteer(pdfData)
+      pdfBuffer = await generateInvoicePDFBuffer(pdfData)
       console.log(`[SEND INVOICE EMAIL API] PDF generated successfully, size: ${pdfBuffer.length} bytes`)
     } catch (pdfError) {
       console.error(`[SEND INVOICE EMAIL API] Failed to generate PDF:`, pdfError)

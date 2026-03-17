@@ -1,4 +1,51 @@
+/**
+ * PDF generation (invoice download, etc.).
+ *
+ * On Linux servers, Puppeteer's bundled Chrome can fail with missing libs (e.g. libatk-1.0.so.0).
+ * Options:
+ * 1) Use system Chromium: install chromium-browser (e.g. apt install chromium-browser) so that
+ *    /usr/bin/chromium exists; this module will use it automatically. Or set CHROMIUM_PATH.
+ * 2) Use an external PDF service: set PDF_SERVICE_URL to a Gotenberg base URL (e.g. http://gotenberg:3000).
+ *    If Puppeteer fails, we fall back to POSTing HTML to Gotenberg and return the PDF.
+ */
 import puppeteer from 'puppeteer'
+import { existsSync } from 'fs'
+
+/** Optional path to system Chromium (avoids bundled Chrome missing libs on Linux). Set CHROMIUM_PATH. */
+function getChromiumExecutablePath(): string | undefined {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH
+  const candidates = [
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/snap/bin/chromium',
+  ]
+  for (const p of candidates) {
+    if (existsSync(p)) return p
+  }
+  return undefined
+}
+
+/**
+ * Generate PDF from HTML via external service (e.g. Gotenberg).
+ * Set PDF_SERVICE_URL (e.g. http://localhost:3000 for Gotenberg).
+ * Gotenberg: POST /forms/chromium/convert/html with form field "files" = HTML file.
+ */
+async function generatePDFViaService(html: string): Promise<Buffer> {
+  const baseUrl = process.env.PDF_SERVICE_URL?.replace(/\/$/, '')
+  if (!baseUrl) throw new Error('PDF_SERVICE_URL is not set')
+  const url = `${baseUrl}/forms/chromium/convert/html`
+  const form = new FormData()
+  form.append('files', new Blob([html], { type: 'text/html' }), 'index.html')
+  const res = await fetch(url, { method: 'POST', body: form })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(`PDF service failed: ${res.status} ${text}`)
+  }
+  const arrayBuffer = await res.arrayBuffer()
+  return Buffer.from(arrayBuffer)
+}
 
 export interface PuppeteerInvoice {
   id: string
@@ -78,54 +125,75 @@ const A4_WIDTH_PX = 794
 const A4_HEIGHT_PX = 1123
 
 export async function generatePDFFromHTML(html: string): Promise<Buffer> {
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
-  })
+  const executablePath = getChromiumExecutablePath()
   try {
-    const page = await browser.newPage()
-    await page.setViewport({ width: A4_WIDTH_PX, height: A4_HEIGHT_PX })
-    // Use 'load' (not 'networkidle0') so we don't wait for all network to go idle —
-    // external resources (fonts, logo) can keep connections open and cause 30s timeouts.
-    await page.setContent(html, { waitUntil: 'load', timeout: 12000 })
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: { top: '0.25in', right: '0.25in', bottom: '0.25in', left: '0.25in' }
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      ...(executablePath ? { executablePath } : {}),
     })
-    return Buffer.from(pdf)
-  } finally {
-    await browser.close()
+    try {
+      const page = await browser.newPage()
+      await page.setViewport({ width: A4_WIDTH_PX, height: A4_HEIGHT_PX })
+      await page.setContent(html, { waitUntil: 'load', timeout: 12000 })
+      const pdf = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: { top: '0.25in', right: '0.25in', bottom: '0.25in', left: '0.25in' }
+      })
+      return Buffer.from(pdf)
+    } finally {
+      await browser.close()
+    }
+  } catch (puppeteerError) {
+    if (process.env.PDF_SERVICE_URL) {
+      try {
+        return await generatePDFViaService(html)
+      } catch (serviceError) {
+        console.error('PDF service fallback failed:', serviceError)
+        throw puppeteerError
+      }
+    }
+    throw puppeteerError
   }
 }
 
 export async function generateInvoicePDFWithPuppeteer(invoice: PuppeteerInvoice): Promise<Buffer> {
-  const browser = await puppeteer.launch({
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
-  })
-  
+  const html = generateInvoiceHTML(invoice)
+  const executablePath = getChromiumExecutablePath()
   try {
-    const page = await browser.newPage()
-    
-    const html = generateInvoiceHTML(invoice)
-    
-    await page.setContent(html, { waitUntil: 'load', timeout: 12000 })
-    
-    const pdf = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: {
-        top: '0.5in',
-        right: '0.5in',
-        bottom: '0.5in',
-        left: '0.5in'
-      }
+    const browser = await puppeteer.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+      ...(executablePath ? { executablePath } : {}),
     })
-    
-    return Buffer.from(pdf)
-  } finally {
-    await browser.close()
+    try {
+      const page = await browser.newPage()
+      await page.setContent(html, { waitUntil: 'load', timeout: 12000 })
+      const pdf = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        margin: {
+          top: '0.5in',
+          right: '0.5in',
+          bottom: '0.5in',
+          left: '0.5in'
+        }
+      })
+      return Buffer.from(pdf)
+    } finally {
+      await browser.close()
+    }
+  } catch (puppeteerError) {
+    if (process.env.PDF_SERVICE_URL) {
+      try {
+        return await generatePDFViaService(html)
+      } catch (serviceError) {
+        console.error('PDF service fallback failed:', serviceError)
+        throw puppeteerError
+      }
+    }
+    throw puppeteerError
   }
 }
 
