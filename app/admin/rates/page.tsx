@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import DashboardLayout from "@/components/layout/admin-layout"
 import { useAdminRates, useRateStats, type AdminRate } from "@/lib/api/admin-rates"
 import { UploadRatesModal } from "@/components/admin/upload-rates-modal"
+import { AddRateModal } from "@/components/admin/add-rate-modal"
 import {
   Search,
   MapPin,
@@ -73,7 +74,7 @@ function AdminRatesContent() {
     route: searchParams?.get("route") || "",
   }
 
-  const { rates, pagination, loading, error, updateFilters, goToPage, clearFilters: apiClearFilters, refresh } = useAdminRates(initialFilters)
+  const { rates, pagination, counts, loading, error, updateFilters, goToPage, clearFilters: apiClearFilters, refresh } = useAdminRates(initialFilters)
   const { stats, loading: statsLoading, error: statsError, refresh: refreshStats } = useRateStats()
 
   const [searchTerm, setSearchTerm] = useState(initialFilters.search)
@@ -81,12 +82,14 @@ function AdminRatesContent() {
   const [carrierFilter, setCarrierFilter] = useState(initialFilters.carrier_id)
   const [routeFilter, setRouteFilter] = useState(initialFilters.route)
   const [showUploadModal, setShowUploadModal] = useState(false)
+  const [showAddRateModal, setShowAddRateModal] = useState(false)
 
+  // Use filtered counts from list API when available (matches search/carrier/route); else use global stats
   const filterCounts = {
-    all: pagination?.total_items ?? rates.length,
-    active: rates.filter((r) => r.status === "active").length,
-    expiring_soon: rates.filter((r) => r.status === "expiring_soon").length,
-    expired: rates.filter((r) => r.status === "expired").length,
+    all: counts?.all ?? pagination?.total_items ?? rates.length,
+    active: counts?.active ?? stats?.active_rates ?? 0,
+    expiring_soon: counts?.expiring_soon ?? stats?.expiring_soon_rates ?? 0,
+    expired: counts?.expired ?? stats?.expired_rates ?? 0,
   }
 
   const uniqueCarriers = Array.from(new Set(rates.map((r) => r.carrier.name))).filter(Boolean).sort()
@@ -172,10 +175,24 @@ function AdminRatesContent() {
             <h1 className="text-2xl font-bold text-gray-900">Rates & Carrier Quotes</h1>
             <p className="text-gray-600 mt-1">Manage carrier rates and pricing intelligence</p>
           </div>
-          <Button variant="outline" className="bg-transparent" onClick={() => setShowUploadModal(true)}>
-            Upload Rates
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" className="bg-transparent" onClick={() => setShowAddRateModal(true)}>
+              Add Rate
+            </Button>
+            <Button variant="outline" className="bg-transparent" onClick={() => setShowUploadModal(true)}>
+              Upload Rates
+            </Button>
+          </div>
         </div>
+
+        <AddRateModal
+          isOpen={showAddRateModal}
+          onClose={() => setShowAddRateModal(false)}
+          onSaved={() => {
+            refresh()
+            refreshStats()
+          }}
+        />
 
         <UploadRatesModal
           isOpen={showUploadModal}

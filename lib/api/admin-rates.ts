@@ -14,6 +14,12 @@ export interface AdminRatesResponse {
       has_next_page: boolean
       has_prev_page: boolean
     }
+    counts?: {
+      all: number
+      active: number
+      expiring_soon: number
+      expired: number
+    }
     filters: {
       search: string
       status: string
@@ -57,7 +63,7 @@ export interface AdminRate {
   valid_until: string | null
   days_left: number | null
   source: string
-  status: 'fresh' | 'active' | 'used' | 'expired'
+  status: 'fresh' | 'active' | 'expiring_soon' | 'used' | 'expired'
   quote_id: string
   customer: {
     name: string
@@ -84,6 +90,8 @@ export interface RateStatsResponse {
   success: boolean
   stats: {
     active_rates: number
+    expiring_soon_rates: number
+    expired_rates: number
     fresh_quotes: number
     avg_response_time: number
     success_rate: number
@@ -188,6 +196,7 @@ export async function createManualRate(rateData: CreateRateData): Promise<Create
 export function useAdminRates(initialFilters: RateFilters = {}) {
   const [rates, setRates] = useState<AdminRate[]>([])
   const [pagination, setPagination] = useState<AdminRatesResponse['data']['pagination'] | null>(null)
+  const [counts, setCounts] = useState<AdminRatesResponse['data']['counts'] | null>(null)
   const [filters, setFiltersState] = useState<AdminRatesResponse['data']['filters'] | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -203,6 +212,7 @@ export function useAdminRates(initialFilters: RateFilters = {}) {
       
       setRates(response.data.rates)
       setPagination(response.data.pagination)
+      setCounts(response.data.counts ?? null)
       setFiltersState(response.data.filters)
       
       if (newFilters) {
@@ -277,6 +287,7 @@ export function useAdminRates(initialFilters: RateFilters = {}) {
     // Data
     rates,
     pagination,
+    counts,
     filters,
     currentFilters,
     

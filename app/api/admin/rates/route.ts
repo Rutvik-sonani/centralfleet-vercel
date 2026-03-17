@@ -259,31 +259,42 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Status filter last (derived from validUntil) so it is not overwritten by route/location AND
-    if (status && status !== 'all') {
-      const now = new Date()
-      const nowPlus7 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-      let statusCondition: { validUntil?: unknown; OR?: unknown[] } = {}
-      if (status === 'expired') {
-        statusCondition = { validUntil: { lt: now } }
-      } else if (status === 'expiring_soon') {
-        statusCondition = { validUntil: { gte: now, lte: nowPlus7 } }
-      } else if (status === 'active') {
-        statusCondition = { OR: [{ validUntil: null }, { validUntil: { gt: nowPlus7 } }] }
-      }
-      if (Object.keys(statusCondition).length > 0) {
-        whereClause.AND = Array.isArray(whereClause.AND) ? whereClause.AND : []
-        whereClause.AND.push(statusCondition)
-      }
+    const now = new Date()
+    const nowPlus7 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+    const statusConditions = {
+      active: { OR: [{ validUntil: null }, { validUntil: { gt: nowPlus7 } }] } as const,
+      expiring_soon: { validUntil: { gte: now, lte: nowPlus7 } } as const,
+      expired: { validUntil: { lt: now } } as const
     }
 
-    // Debug: Log the final where clause
-    console.log('Final where clause:', JSON.stringify(whereClause, null, 2))
-    
-    // Get total count from Rate
+    // Base where (no status) for filtered tab counts
+    const baseWhere = JSON.parse(JSON.stringify(whereClause))
+
+    // Status filter for list query
+    if (status && status !== 'all') {
+      const statusCondition = status === 'expired' ? statusConditions.expired
+        : status === 'expiring_soon' ? statusConditions.expiring_soon
+        : statusConditions.active
+      whereClause.AND = Array.isArray(whereClause.AND) ? whereClause.AND : []
+      whereClause.AND.push(statusCondition)
+    }
+
+    // Get total count for current list (with status filter)
     const totalCount = await prisma.rate.count({
       where: whereClause
     })
+
+    // Per-status counts for the same filters (so tabs match filtered results)
+    const addStatusToBase = (cond: object) => ({
+      ...baseWhere,
+      AND: [...(Array.isArray(baseWhere.AND) ? baseWhere.AND : []), cond]
+    })
+    const [countAll, countActive, countExpiringSoon, countExpired] = await Promise.all([
+      prisma.rate.count({ where: baseWhere }),
+      prisma.rate.count({ where: addStatusToBase(statusConditions.active) }),
+      prisma.rate.count({ where: addStatusToBase(statusConditions.expiring_soon) }),
+      prisma.rate.count({ where: addStatusToBase(statusConditions.expired) })
+    ])
 
     // Get rates
     const rates = await prisma.rate.findMany({
@@ -374,6 +385,12 @@ export async function GET(request: NextRequest) {
           has_next_page: hasNextPage,
           has_prev_page: hasPrevPage
         },
+        counts: {
+          all: countAll,
+          active: countActive,
+          expiring_soon: countExpiringSoon,
+          expired: countExpired
+        },
         filters: {
           search,
           status,
@@ -414,13 +431,29 @@ async function getRateStats() {
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
     
-    // Active rates (valid or no expiry) from Rate model
+    const nowPlus7 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+
+    // Active rates (valid or no expiry) from Rate model - matches "Active" tab
     const activeRates = await prisma.rate.count({
       where: {
         OR: [
           { validUntil: null },
           { validUntil: { gt: now } }
         ]
+      }
+    })
+
+    // Expiring soon (validUntil within next 7 days) - for status tab count
+    const expiringSoonRates = await prisma.rate.count({
+      where: {
+        validUntil: { gte: now, lte: nowPlus7 }
+      }
+    })
+
+    // Expired (validUntil in the past) - for status tab count
+    const expiredRates = await prisma.rate.count({
+      where: {
+        validUntil: { lt: now }
       }
     })
 
@@ -487,6 +520,8 @@ async function getRateStats() {
 
     return {
       active_rates: activeRates,
+      expiring_soon_rates: expiringSoonRates,
+      expired_rates: expiredRates,
       fresh_quotes: freshQuotes,
       avg_response_time: avgResponseTime,
       success_rate: successRate
@@ -496,6 +531,8 @@ async function getRateStats() {
     console.error('Error calculating rate stats:', error)
     return {
       active_rates: 0,
+      expiring_soon_rates: 0,
+      expired_rates: 0,
       fresh_quotes: 0,
       avg_response_time: 2,
       success_rate: 0
