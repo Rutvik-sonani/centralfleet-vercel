@@ -336,6 +336,14 @@ const SURFACE = '#F7F9F8'
 const BADGE_BORDER = '#C2DDD0'
 const FOOTER_LEGAL = '#ABABAB'
 
+/** Fixed company address for PDF download (header and footer). */
+const PDF_COMPANY = {
+  name: 'Central Fleet Transport',
+  address: { street: '1680 Bd Marie-Victorin', city: 'Longueuil', province: 'QC', postalCode: 'J4G 1A5' },
+  phone: '(514) 556-3597',
+  email: 'billing@centralfleet.ca',
+}
+
 /** Scale vertical padding/margins so content fits one A4 (595×841pt). Popup values × V. */
 const V = 0.88
 
@@ -482,12 +490,12 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
             {logoSrc ? <Image src={logoSrc} style={styles.logoImage} /> : <Text style={styles.logoText}>Central Fleet</Text>}
           </View>
           <View style={styles.companyBlock}>
-            <Text style={styles.companyName}>{data.company.name}</Text>
+            <Text style={styles.companyName}>{PDF_COMPANY.name}</Text>
             <Text style={styles.companyDetails}>
-              {data.company.address.street}{'\n'}
-              {data.company.address.city}, {data.company.address.province} {data.company.address.postalCode}{'\n'}
-              {data.company.phone}{'\n'}
-              {data.company.email}
+              {PDF_COMPANY.address.street}{'\n'}
+              {PDF_COMPANY.address.city}, {PDF_COMPANY.address.province} {PDF_COMPANY.address.postalCode}{'\n'}
+              {PDF_COMPANY.phone}{'\n'}
+              {PDF_COMPANY.email}
             </Text>
           </View>
         </View>
@@ -570,10 +578,10 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Questions about this invoice? Contact our accounting team at <Text style={{ fontWeight: 600, color: BODY_TEXT }}>{data.company.phone}</Text> or email <Text style={{ color: GREEN, fontWeight: 500 }}>{data.company.email}</Text>
+            Questions about this invoice? Contact our accounting team at <Text style={{ fontWeight: 600, color: BODY_TEXT }}>{PDF_COMPANY.phone}</Text> or email <Text style={{ color: GREEN, fontWeight: 500 }}>{PDF_COMPANY.email}</Text>
           </Text>
           <Text style={styles.footerLegal}>
-            Payment is due within 30 days of the invoice date. {data.company.name} — {data.company.address.city}, {data.company.address.province}
+            Payment is due within 30 days of the invoice date. {PDF_COMPANY.name} — {PDF_COMPANY.address.city}, {PDF_COMPANY.address.province}
           </Text>
         </View>
       </Page>
