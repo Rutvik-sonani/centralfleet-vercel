@@ -4,11 +4,12 @@ import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Download, X, CreditCard, CheckCircle } from "lucide-react"
+import { Loader2, Download, X, CreditCard, CheckCircle, FileText, Landmark } from "lucide-react"
 import { getInvoiceById, updateInvoiceStatus } from "@/lib/api/invoices"
+import StripePayment from "@/components/payments/stripe-payment"
 import type { Invoice } from "@/lib/api/invoices"
 import { transformInvoiceForView } from "@/lib/invoice-transform"
 import { cn } from "@/lib/utils"
@@ -128,16 +129,19 @@ interface InvoiceViewPopupProps {
   onPaymentProcessed?: () => void
   /** When false, hide Process Payment and Download PDF (e.g. customer portal) */
   showProcessPayment?: boolean
+  /** When true, show customer payment methods (Pay with Stripe, Pay by Check, Bank Transfer) like invoice detail page */
+  showCustomerPaymentMethods?: boolean
 }
 
 const LOGO_SRC = "/centralfleet.jpeg"
 
-export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymentProcessed, showProcessPayment = true }: InvoiceViewPopupProps) {
+export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymentProcessed, showProcessPayment = true, showCustomerPaymentMethods = false }: InvoiceViewPopupProps) {
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+  const [isStripeModalOpen, setIsStripeModalOpen] = useState(false)
   const [isSavingPayment, setIsSavingPayment] = useState(false)
   const [paymentForm, setPaymentForm] = useState({
     amount: "",
@@ -218,6 +222,43 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
     } finally {
       setIsSavingPayment(false)
     }
+  }
+
+  const handleCustomerPaymentMethod = (method: string) => {
+    if (method === "stripe") {
+      setIsStripeModalOpen(true)
+      return
+    }
+    const paymentInfo: Record<string, { name: string; description: string; processing: string }> = {
+      check: {
+        name: "Check Payment",
+        description: "Mail a check to our office address. Please include invoice number in memo.",
+        processing: "5-7 business days",
+      },
+      bank_transfer: {
+        name: "Bank Transfer (ACH)",
+        description: "Direct bank transfer. Contact us for banking details.",
+        processing: "1-3 business days",
+      },
+    }
+    const info = paymentInfo[method]
+    if (info && invoice) {
+      alert(
+        `Payment Method: ${info.name}\n\n${info.description}\n\nProcessing Time: ${info.processing}\n\nInvoice: ${invoice.invoice_id}\nAmount: $${invoice.total_amount?.toLocaleString()}\n\nContact billing@centralfleet.ca to complete.`
+      )
+    }
+  }
+
+  const handleStripePaymentSuccess = () => {
+    setIsStripeModalOpen(false)
+    if (invoiceId) {
+      getInvoiceById(invoiceId)
+        .then((updated) => {
+          if (updated) setInvoice(updated)
+        })
+        .catch(() => {})
+    }
+    onPaymentProcessed?.()
   }
 
   const handleDownloadPDF = async () => {
@@ -415,6 +456,46 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
                   </footer>
                 </div>
               </div>
+              {showCustomerPaymentMethods && !isDraft && invoice && invoice.status !== "paid" && invoice.status !== "cancelled" && invoice.status !== "draft" && (
+                <div className="mt-4 px-4 pb-4 space-y-3">
+                  <p className="text-sm font-medium text-gray-700">Payment Methods</p>
+                  <p className="text-lg font-bold text-green-600">
+                    {formatCurrency(invoice.total_amount ?? 0)}
+                  </p>
+                  <Button
+                    onClick={() => handleCustomerPaymentMethod("stripe")}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white justify-between text-sm"
+                  >
+                    <div className="flex items-center">
+                      <CreditCard className="h-4 w-4 mr-2" />
+                      <span>Pay with Stripe</span>
+                    </div>
+                    <span className="text-xs">Instant</span>
+                  </Button>
+                  <Button
+                    onClick={() => handleCustomerPaymentMethod("check")}
+                    variant="outline"
+                    className="w-full justify-between hover:bg-gray-50 text-sm"
+                  >
+                    <div className="flex items-center">
+                      <FileText className="h-4 w-4 mr-2" />
+                      <span>Pay by Check</span>
+                    </div>
+                    <span className="text-xs text-gray-500">5-7 days</span>
+                  </Button>
+                  <Button
+                    onClick={() => handleCustomerPaymentMethod("bank_transfer")}
+                    variant="outline"
+                    className="w-full justify-between hover:bg-gray-50 text-sm"
+                  >
+                    <div className="flex items-center">
+                      <Landmark className="h-4 w-4 mr-2" />
+                      <span>Bank Transfer</span>
+                    </div>
+                    <span className="text-xs text-gray-500">1-3 days</span>
+                  </Button>
+                </div>
+              )}
               {showProcessPayment && !isDraft && invoice && invoice.status !== "paid" && invoice.status !== "cancelled" && invoice.status !== "draft" && (
                 <div className="mt-4 px-4 pb-4">
                   <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
@@ -494,6 +575,27 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
           )}
         </div>
       </aside>
+
+      {/* Stripe payment modal (customer) - above popup */}
+      {showCustomerPaymentMethods && invoice && (
+        <Dialog open={isStripeModalOpen} onOpenChange={setIsStripeModalOpen}>
+          <DialogContent className="max-w-lg z-[110]" overlayClassName="z-[110]">
+            <DialogHeader>
+              <DialogTitle>Pay Invoice {invoice.invoice_id}</DialogTitle>
+              <DialogDescription>
+                Complete your payment securely using Stripe. Your payment information is encrypted and secure.
+              </DialogDescription>
+            </DialogHeader>
+            <StripePayment
+              invoiceId={invoice.invoice_id}
+              amount={invoice.total_amount ?? 0}
+              currency="CAD"
+              onSuccess={handleStripePaymentSuccess}
+              onCancel={() => setIsStripeModalOpen(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   )
 }

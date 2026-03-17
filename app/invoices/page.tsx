@@ -1235,6 +1235,8 @@ export default function InvoicesPage() {
         }}
         invoiceId={invoiceIdForPopup}
         showProcessPayment={false}
+        showCustomerPaymentMethods={true}
+        onPaymentProcessed={loadData}
       />
     </DashboardLayout>
   )
