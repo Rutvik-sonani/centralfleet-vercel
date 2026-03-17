@@ -197,6 +197,15 @@ function parseCsv(content: string): ParsedRateRow[] {
   return rows
 }
 
+/**
+ * Upload flow (chunked, not one bulk):
+ * 1. Parse CSV → rows in memory.
+ * 2. Resolve carriers once: get all unique carrier names from CSV, one DB search for those names
+ *    (case-insensitive), build id+name maps. No per-row carrier search (same idea as geocode cache).
+ * 3. For each row: geocode pickup/drop (cached, throttled) and get carrierId/name from maps; build rate records.
+ * 4. Insert rates in small chunks with a short delay between chunks to avoid
+ *    DB "too many clients" / connection pool issues and parameter limits.
+ */
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
@@ -219,21 +228,36 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Preload carriers by name for optional carrierId resolution
-    const carrierNames = Array.from(new Set(parsedRows.map((r) => r.carrierName)))
-    const carriers = await prisma.carrier.findMany({
-      where: {
-        name: { in: carrierNames },
-      },
-      select: { id: true, name: true },
-    })
+    // Carrier resolution: same idea as geocode — one lookup per unique value, no per-row search.
+    // Many rows share the same carrier name; resolve all unique names once, then use a map in the row loop.
+    const uniqueCsvCarrierNames = Array.from(new Set(parsedRows.map((r) => r.carrierName.trim()).filter(Boolean)))
+    const carrierIdByCsvName = new Map<string, string>()
+    const carrierNameByCsvName = new Map<string, string>()
 
-    const carrierMap = new Map<string, string>()
-    for (const c of carriers) {
-      carrierMap.set(c.name, c.id)
+    if (uniqueCsvCarrierNames.length > 0) {
+      const carriers = await prisma.carrier.findMany({
+        where: {
+          OR: uniqueCsvCarrierNames.map((name) => ({
+            name: { equals: name, mode: 'insensitive' },
+          })),
+        },
+        select: { id: true, name: true },
+      })
+      const carrierByNormalizedName = new Map<string, { id: string; name: string }>()
+      for (const c of carriers) {
+        carrierByNormalizedName.set(c.name.toLowerCase().trim(), c)
+      }
+      for (const csvName of uniqueCsvCarrierNames) {
+        const normalized = csvName.toLowerCase().trim()
+        const match = carrierByNormalizedName.get(normalized)
+        if (match) {
+          carrierIdByCsvName.set(csvName, match.id)
+          carrierNameByCsvName.set(csvName, match.name)
+        }
+      }
     }
 
-    // Geocode cache to avoid repeated external calls for the same city/state pair
+    // Geocode cache: one lookup per unique location, no per-row external call (same pattern as carrier above).
     const geoCache = new Map<string, GeocodeResult | null>()
 
     // Prepare records for bulk insert
@@ -273,12 +297,14 @@ export async function POST(req: NextRequest) {
         geocodeLocation(dropLocation, geoCache),
       ])
 
-      const carrierId = carrierMap.get(row.carrierName) || undefined
+      const csvCarrierName = row.carrierName.trim()
+      const carrierId = carrierIdByCsvName.get(csvCarrierName) ?? undefined
+      const carrierName = carrierNameByCsvName.get(csvCarrierName) ?? csvCarrierName
 
       rateRecords.push({
         rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
         carrierId,
-        carrierName: row.carrierName,
+        carrierName,
         sourceType: RateSourceType.PRICE_SHEET,
         fromCity: row.pickupCity,
         fromState: row.pickupState,
@@ -303,22 +329,23 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Bulk insert in chunks to avoid hitting parameter limits on very large CSVs
-    const createdIds: string[] = []
-    const chunkSize = 500
+    // Insert in chunks (not one big bulk) to avoid:
+    // - DB parameter/query size limits
+    // - "too many clients" / connection pool exhaustion
+    const UPLOAD_CHUNK_SIZE = 100
+    const UPLOAD_CHUNK_DELAY_MS = 80
 
-    for (let i = 0; i < rateRecords.length; i += chunkSize) {
-      const chunk = rateRecords.slice(i, i + chunkSize)
-      await prisma.rate.createMany({
-        data: chunk,
-      })
-      // We don't get IDs from createMany; return count instead
+    for (let i = 0; i < rateRecords.length; i += UPLOAD_CHUNK_SIZE) {
+      const chunk = rateRecords.slice(i, i + UPLOAD_CHUNK_SIZE)
+      await prisma.rate.createMany({ data: chunk })
+      if (i + UPLOAD_CHUNK_SIZE < rateRecords.length && UPLOAD_CHUNK_DELAY_MS > 0) {
+        await new Promise((r) => setTimeout(r, UPLOAD_CHUNK_DELAY_MS))
+      }
     }
 
     return NextResponse.json({
       success: true,
       created_count: rateRecords.length,
-      rate_ids: createdIds,
     })
   } catch (error: any) {
     console.error('Error processing rates upload:', error)

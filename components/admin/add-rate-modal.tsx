@@ -39,6 +39,7 @@ interface CarrierOption {
 
 export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
   const { toast } = useToast()
+  const carrierInputRef = useRef<HTMLInputElement>(null)
   const [formData, setFormData] = useState({
     carrier: "",
     originCity: "",
@@ -57,18 +58,27 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
   const [carrierOptions, setCarrierOptions] = useState<CarrierOption[]>([])
   const [carrierSearchLoading, setCarrierSearchLoading] = useState(false)
   const carrierSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const carrierSearchRequestSeqRef = useRef(0)
+  const carrierSearchAbortRef = useRef<AbortController | null>(null)
 
   const fetchCarriers = useCallback(async (query: string) => {
     if (!query || query.length < CARRIER_SEARCH_MIN_LENGTH) {
       setCarrierOptions([])
       return
     }
+    const requestSeq = ++carrierSearchRequestSeqRef.current
+    carrierSearchAbortRef.current?.abort()
+    const controller = new AbortController()
+    carrierSearchAbortRef.current = controller
+
     setCarrierSearchLoading(true)
     try {
       const res = await fetch(
-        `/api/admin/carriers?search=${encodeURIComponent(query)}&limit=${CARRIER_LIST_LIMIT}&status=active`
+        `/api/admin/carriers?search=${encodeURIComponent(query)}&limit=${CARRIER_LIST_LIMIT}&status=active`,
+        { signal: controller.signal }
       )
       const data = await res.json()
+      if (carrierSearchRequestSeqRef.current !== requestSeq) return
       if (data.success && Array.isArray(data.carriers)) {
         setCarrierOptions(
           data.carriers.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))
@@ -76,10 +86,12 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
       } else {
         setCarrierOptions([])
       }
-    } catch {
+    } catch (e) {
+      if (controller.signal.aborted) return
+      if (carrierSearchRequestSeqRef.current !== requestSeq) return
       setCarrierOptions([])
     } finally {
-      setCarrierSearchLoading(false)
+      if (carrierSearchRequestSeqRef.current === requestSeq) setCarrierSearchLoading(false)
     }
   }, [])
 
@@ -209,12 +221,15 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
                 <div className="relative">
                   <Input
                     id="carrier"
+                    ref={carrierInputRef}
                     type="text"
                     placeholder="Search or type carrier name"
                     value={formData.carrier}
                     onChange={(e) => handleInputChange("carrier", e.target.value)}
                     onFocus={() => setCarrierDropdownOpen(true)}
-                    onBlur={() => setTimeout(() => setCarrierDropdownOpen(false), 200)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setCarrierDropdownOpen(false)
+                    }}
                     className="pr-9"
                     autoComplete="off"
                   />
@@ -227,7 +242,17 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
                   </span>
                 </div>
               </PopoverTrigger>
-              <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+              <PopoverContent
+                className="w-[var(--radix-popover-trigger-width)] p-0"
+                align="start"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onInteractOutside={(e) => {
+                  // Keep dropdown open when interacting with the input itself
+                  if (carrierInputRef.current && carrierInputRef.current.contains(e.target as Node)) {
+                    e.preventDefault()
+                  }
+                }}
+              >
                 {formData.carrier.trim().length < CARRIER_SEARCH_MIN_LENGTH ? (
                   <p className="py-3 px-3 text-sm text-muted-foreground">
                     Type at least {CARRIER_SEARCH_MIN_LENGTH} characters to search carriers.
@@ -252,6 +277,7 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
                             handleInputChange("carrier", c.name)
                             setCarrierDropdownOpen(false)
                           }}
+                          onClick={() => carrierInputRef.current?.focus()}
                         >
                           {c.name}
                         </button>
