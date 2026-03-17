@@ -1254,6 +1254,7 @@ async function transformUserToCustomer(user: any): Promise<Customer> {
     first_name: user.firstName,
     last_name: user.lastName,
     email: user.email,
+    phone: user.phone ?? undefined,
     company: user.company,
     address: addressLine,
     city,

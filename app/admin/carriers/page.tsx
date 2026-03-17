@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useEffect, useCallback, Suspense } from "react"
+import { useState, useMemo, useEffect, useCallback, useRef, Suspense } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -307,6 +307,9 @@ function CarriersPageContent() {
   const [totalCarriers, setTotalCarriers] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState(() => searchParams?.get("search") ?? "")
+  /** Debounced value used for API/URL - avoids request per keystroke and prevents count flicker */
+  const [searchApplied, setSearchApplied] = useState(() => searchParams?.get("search") ?? "")
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [statusFilter, setStatusFilter] = useState(() => searchParams?.get("status") ?? "all")
   const [equipmentFilter, setEquipmentFilter] = useState(() => searchParams?.get("equipment") ?? "all")
   const [locationFilter, setLocationFilter] = useState(() => searchParams?.get("location") ?? "all")
@@ -438,14 +441,32 @@ function CarriersPageContent() {
     if (preferredFilter !== "all") {
       filters.preferred = preferredFilter === "preferred"
     }
-    if (searchTerm.trim()) {
-      filters.search = searchTerm.trim()
+    if (searchApplied.trim()) {
+      filters.search = searchApplied.trim()
     }
 
     return filters
   }
 
-  // Load carriers data with server-side pagination. Ignore stale responses so UI reflects latest search/filters.
+  // Debounce search: update searchApplied and URL after user stops typing (avoids count flicker)
+  const SEARCH_DEBOUNCE_MS = 400
+  useEffect(() => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current)
+      searchDebounceRef.current = null
+    }
+    if (searchTerm === searchApplied) return
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null
+      setSearchApplied(searchTerm)
+      updateUrlParams({ search: searchTerm || null, page: 1 })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+    }
+  }, [searchTerm])
+
+  // Load carriers data with server-side pagination. Uses searchApplied so only one request after typing stops.
   useEffect(() => {
     let cancelled = false
 
@@ -456,7 +477,7 @@ function CarriersPageContent() {
         // Import API client dynamically to avoid SSR issues
         const { CarrierAPI } = await import('@/lib/api/carriers')
 
-        // Build filters for current page and settings
+        // Build filters for current page and settings (uses searchApplied)
         const filters = buildApiFilters()
         const response = await CarrierAPI.getCarriers(filters)
 
@@ -493,7 +514,7 @@ function CarriersPageContent() {
     return () => {
       cancelled = true
     }
-  }, [currentPage, pageSize, searchTerm, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder])
+  }, [currentPage, pageSize, searchApplied, statusFilter, equipmentFilter, locationFilter, performanceFilter, preferredFilter, sortBy, sortOrder])
 
   // Load carrier stats with same filters as list so status tab counts match current search/equipment/location
   useEffect(() => {
@@ -501,7 +522,7 @@ function CarriersPageContent() {
       try {
         const { CarrierAPI } = await import('@/lib/api/carriers')
         const statsFilters: Record<string, string | number | boolean | undefined> = {}
-        if (searchTerm.trim()) statsFilters.search = searchTerm.trim()
+        if (searchApplied.trim()) statsFilters.search = searchApplied.trim()
         if (equipmentFilter !== "all") statsFilters.equipment_type = equipmentFilter
         if (locationFilter !== "all") statsFilters.coverage_area = locationFilter
         if (performanceFilter !== "all") statsFilters.performance_level = performanceFilter
@@ -526,7 +547,7 @@ function CarriersPageContent() {
     }
 
     loadStatsData()
-  }, [searchTerm, equipmentFilter, locationFilter, performanceFilter, preferredFilter])
+  }, [searchApplied, equipmentFilter, locationFilter, performanceFilter, preferredFilter])
 
   // Calculate pagination info (server-side pagination)
   const totalPages = Math.ceil(totalCarriers / pageSize)
@@ -539,11 +560,12 @@ function CarriersPageContent() {
   const handleSearch = (term: string) => {
     setSearchTerm(term)
     setCurrentPage(1)
-    updateUrlParams({ search: term || null, page: 1 })
+    // URL and API update after debounce in useEffect
   }
 
   const clearFilters = () => {
     setSearchTerm("")
+    setSearchApplied("")
     setStatusFilter("all")
     setEquipmentFilter("all")
     setLocationFilter("all")

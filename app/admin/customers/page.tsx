@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, Suspense } from "react"
+import { useState, useEffect, useCallback, useRef, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -68,6 +68,8 @@ function AdminCustomersPageContent() {
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState(() => searchParams?.get("search") ?? "")
+  /** Debounced value used for API/URL - avoids request per keystroke and prevents count flicker (507→49→37→2) */
+  const [searchApplied, setSearchApplied] = useState(() => searchParams?.get("search") ?? "")
   const [statusFilter, setStatusFilter] = useState(() => searchParams?.get("status") ?? "all")
   const [customerTypeFilter, setCustomerTypeFilter] = useState(() => searchParams?.get("customer_type") ?? "all")
   const [currentPage, setCurrentPage] = useState(() => {
@@ -76,6 +78,9 @@ function AdminCustomersPageContent() {
   })
   const [totalCustomers, setTotalCustomers] = useState(0)
   const [error, setError] = useState<string | null>(null)
+
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const fetchAbortRef = useRef<AbortController | null>(null)
 
   const itemsPerPage = 20
   const totalPages = Math.ceil(totalCustomers / itemsPerPage)
@@ -102,9 +107,29 @@ function AdminCustomersPageContent() {
     router.push(`/admin/customers${q ? `?${q}` : ""}`, { scroll: false })
   }, [router, searchParams])
 
-  // Fetch customers when filters/page change. Ignore stale responses so UI reflects latest search.
+  // Debounce search: update searchApplied and URL after user stops typing (avoids 507→49→37→2 flicker)
+  const SEARCH_DEBOUNCE_MS = 400
   useEffect(() => {
-    let cancelled = false
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current)
+      searchDebounceRef.current = null
+    }
+    if (searchTerm === searchApplied) return
+    searchDebounceRef.current = setTimeout(() => {
+      searchDebounceRef.current = null
+      setSearchApplied(searchTerm)
+      updateUrlParams({ search: searchTerm || null, page: 1 })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+    }
+  }, [searchTerm])
+
+  // Fetch customers when applied search/filters/page change. AbortController prevents stale responses.
+  useEffect(() => {
+    fetchAbortRef.current?.abort()
+    const controller = new AbortController()
+    fetchAbortRef.current = controller
 
     const load = async () => {
       try {
@@ -117,34 +142,34 @@ function AdminCustomersPageContent() {
           sort_by: 'created_at',
           sort_order: 'desc'
         })
-        if (searchTerm) params.append('search', searchTerm)
+        if (searchApplied) params.append('search', searchApplied)
         if (statusFilter !== 'all') params.append('status', statusFilter)
         if (customerTypeFilter !== 'all') params.append('customer_type', customerTypeFilter)
 
-        const response = await fetch(`/api/admin/customers?${params}`)
+        const response = await fetch(`/api/admin/customers?${params}`, { signal: controller.signal })
         const data = await response.json()
 
-        if (cancelled) return
+        if (controller.signal.aborted) return
         if (!data.success) {
           throw new Error(data.error || 'Failed to fetch customers')
         }
         setCustomers(data.customers || [])
         setTotalCustomers(data.total || 0)
       } catch (err) {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         const errorMessage = err instanceof Error ? err.message : 'An error occurred'
         setError(errorMessage)
         console.error('Failed to load customers:', err)
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       }
     }
 
     load()
     return () => {
-      cancelled = true
+      controller.abort()
     }
-  }, [statusFilter, customerTypeFilter, searchTerm, currentPage])
+  }, [statusFilter, customerTypeFilter, searchApplied, currentPage])
 
   useEffect(() => {
     loadStats()
@@ -217,6 +242,7 @@ function AdminCustomersPageContent() {
 
   const clearFilters = () => {
     setSearchTerm("")
+    setSearchApplied("")
     setStatusFilter("all")
     setCustomerTypeFilter("all")
     setCurrentPage(1)
@@ -226,7 +252,7 @@ function AdminCustomersPageContent() {
   const handleSearchChange = (value: string) => {
     setSearchTerm(value)
     setCurrentPage(1)
-    updateUrlParams({ search: value || null, page: 1 })
+    // URL and API update after debounce in useEffect
   }
 
   const handleStatusChange = (value: string) => {
@@ -494,18 +520,16 @@ function AdminCustomersPageContent() {
                           <td className="py-3 px-3 align-top">
                             <div className="space-y-1 text-xs text-gray-700">
                               <div className="flex items-center">
-                                <Mail className="h-3 w-3 mr-1 text-gray-400" />
+                                <Mail className="h-3 w-3 mr-1 text-gray-400 shrink-0" />
                                 <span className="truncate">{customer.email}</span>
                               </div>
-                              {customer.phone && (
-                                <div className="flex items-center">
-                                  <Phone className="h-3 w-3 mr-1 text-gray-400" />
-                                  <span>{customer.phone}</span>
-                                </div>
-                              )}
+                              <div className="flex items-center">
+                                <Phone className="h-3 w-3 mr-1 text-gray-400 shrink-0" />
+                                <span>{customer.phone || "—"}</span>
+                              </div>
                               {customer.first_name && customer.last_name && (
                                 <div className="flex items-center">
-                                  <User className="h-3 w-3 mr-1 text-gray-400" />
+                                  <User className="h-3 w-3 mr-1 text-gray-400 shrink-0" />
                                   <span>{customer.first_name} {customer.last_name}</span>
                                 </div>
                               )}
