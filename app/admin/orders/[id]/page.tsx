@@ -1497,6 +1497,7 @@ export default function AdminOrderDetailsPage() {
             year: order.vehicle.year || "",
             make: order.vehicle.make || "",
             model: order.vehicle.model || "",
+            type: order.vehicle.type || "",
             vin: order.vehicle.vin || "",
             condition: order.vehicle.condition || "",
             transportType: order.vehicle.transportType || "",
@@ -1697,6 +1698,7 @@ export default function AdminOrderDetailsPage() {
               year: editValues.year,
               make: editValues.make,
               model: editValues.model,
+              type: editValues.type ?? "",
               vin: editValues.vin,
               condition: editValues.condition,
               transportType: editValues.transportType,
@@ -2853,6 +2855,19 @@ export default function AdminOrderDetailsPage() {
                           />
                         ) : (
                           <p className="text-sm text-gray-900 font-mono">{order.vehicle.vin}</p>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                        {editingSection === "vehicle" ? (
+                          <Input
+                            value={editValues.type || ""}
+                            onChange={(e) => setEditValues({ ...editValues, type: e.target.value })}
+                            onKeyDown={handleKeyDown}
+                            placeholder="e.g. SUV, Truck, Sedan"
+                          />
+                        ) : (
+                          <p className="text-sm text-gray-900">{order.vehicle.type || "—"}</p>
                         )}
                       </div>
                       <div>

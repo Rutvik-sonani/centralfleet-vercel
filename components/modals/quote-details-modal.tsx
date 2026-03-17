@@ -277,6 +277,10 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
                       <span className="font-mono">{selectedQuote.vehicles[0]?.vin}</span>
                     </div>
                     <div className="flex justify-between">
+                      <span className="text-gray-500">Vehicle Type:</span>
+                      <span>{selectedQuote.vehicles[0]?.type || "—"}</span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-gray-500">Condition:</span>
                       <span>{selectedQuote.vehicles[0]?.condition}</span>
                     </div>
@@ -302,6 +306,10 @@ const QuoteDetailsModal = ({ isOpen, onClose, selectedQuote }: QuoteDetailsModal
                           <div className="flex justify-between">
                             <span className="text-gray-500">VIN:</span>
                             <span className="font-mono">{vehicle.vin}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-500">Vehicle Type:</span>
+                            <span>{vehicle.type || "—"}</span>
                           </div>
                           <div className="flex justify-between">
                             <span className="text-gray-500">Condition:</span>

@@ -352,6 +352,14 @@ export default function CarrierQuotePage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div>
+                      <p className="font-medium text-gray-500">VIN</p>
+                      <p className="text-gray-900 font-mono">{vehicle.vin || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-gray-500">Vehicle Type</p>
+                      <p className="text-gray-900">{vehicle.type || "—"}</p>
+                    </div>
+                    <div>
                       <p className="font-medium text-gray-500">Condition</p>
                       <p className="text-gray-900 capitalize">{vehicle.condition}</p>
                     </div>

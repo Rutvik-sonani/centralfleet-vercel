@@ -651,6 +651,7 @@ export interface UpdateVehicleData {
   year?: number | string
   make?: string
   model?: string
+  type?: string
   vin?: string
   condition?: string
   transportType?: string
@@ -701,6 +702,11 @@ export async function updateOrderVehicle(
     if (vehicleData.model !== undefined && vehicleData.model !== currentVehicle.model) {
       updateData.model = vehicleData.model
       changes.push(`Model: ${currentVehicle.model} → ${vehicleData.model}`)
+    }
+    
+    if (vehicleData.type !== undefined && vehicleData.type !== (currentVehicle as any).type) {
+      updateData.type = vehicleData.type
+      changes.push(`Vehicle Type: ${(currentVehicle as any).type || 'N/A'} → ${vehicleData.type}`)
     }
     
     if (vehicleData.vin !== undefined && vehicleData.vin !== currentVehicle.vin) {

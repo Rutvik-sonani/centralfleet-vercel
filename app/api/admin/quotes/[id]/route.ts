@@ -770,7 +770,7 @@ export async function PATCH(
       
       // Validate required vehicle fields
       const vehicle = data.vehicle
-      const requiredFields = ['year', 'make', 'model', 'type']
+      const requiredFields = ['year', 'make', 'model']
       
       for (const field of requiredFields) {
         if (!vehicle[field]) {

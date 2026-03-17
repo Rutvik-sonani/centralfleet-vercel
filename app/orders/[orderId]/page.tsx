@@ -557,6 +557,10 @@ export default function OrderDetailsPage() {
                         <p className="text-sm text-gray-900 font-mono">{vehicle.vin || 'Not provided'}</p>
                       </div>
                       <div>
+                        <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                        <p className="text-sm text-gray-900">{vehicle.type || "—"}</p>
+                      </div>
+                      <div>
                         <p className="text-sm font-medium text-gray-500">Condition</p>
                         <p className="text-sm text-gray-900 capitalize">{vehicle.condition.replace('_', ' ')}</p>
                       </div>

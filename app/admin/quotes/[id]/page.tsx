@@ -149,6 +149,7 @@ interface Quote {
     year: string
     make: string
     model: string
+    type?: string
     vin: string
     condition: string
     transportType: string
@@ -391,6 +392,7 @@ export default function AdminQuoteDetailsPage() {
     year: "",
     make: "",
     model: "",
+    type: "",
     vin: "",
     condition: "",
     transportType: "",
@@ -1903,6 +1905,7 @@ Central Fleet Team`,
           year: vehicle.year || "",
           make: vehicle.make || "",
           model: vehicle.model || "",
+          type: vehicle.type || "",
           vin: vehicle.vin || "",
           condition: vehicle.condition || "",
           transportType: vehicle.transportType || "",
@@ -2020,6 +2023,7 @@ Central Fleet Team`,
           year: editValues.year,
           make: editValues.make,
           model: editValues.model,
+          type: editValues.type ?? "",
           vin: editValues.vin,
           condition: editValues.condition,
           transport_type: editValues.transportType
@@ -2128,6 +2132,7 @@ Central Fleet Team`,
       year: "",
       make: "",
       model: "",
+      type: "",
       vin: "",
       condition: "",
       transportType: "",
@@ -3022,6 +3027,7 @@ Central Fleet Team`,
       year: String(vehicle.year || 'Unknown'),
       make: vehicle.make || 'Unknown',
       model: vehicle.model || 'Unknown',
+      type: vehicle.type ?? '',
       vin: vehicle.vin || 'No VIN',
       condition: vehicle.condition || 'unknown',
       transportType: vehicle.transport_type || vehicle.transportType || 'open'
@@ -3904,6 +3910,19 @@ Central Fleet Team`,
                           )}
                         </div>
                         <div>
+                          <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                          {editingSection === "vehicle" ? (
+                            <Input
+                              value={editValues.type || ""}
+                              onChange={(e) => setEditValues({ ...editValues, type: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="e.g. SUV, Truck, Sedan"
+                            />
+                          ) : (
+                            <p className="text-sm text-gray-900">{quote.vehicles[0]?.type || "—"}</p>
+                          )}
+                        </div>
+                        <div>
                           <p className="text-sm font-medium text-gray-500">Condition</p>
                           {editingSection === "vehicle" ? (
                             <Select
@@ -3965,6 +3984,7 @@ Central Fleet Team`,
                                         year: selectedVehicle.year || "",
                                         make: selectedVehicle.make || "",
                                         model: selectedVehicle.model || "",
+                                        type: selectedVehicle.type || "",
                                         vin: selectedVehicle.vin || "",
                                         condition: selectedVehicle.condition || "",
                                         transportType: selectedVehicle.transportType || "",
@@ -3991,6 +4011,7 @@ Central Fleet Team`,
                                       year: "",
                                       make: "",
                                       model: "",
+                                      type: "",
                                       vin: "",
                                       condition: "",
                                       transportType: "",
@@ -4054,6 +4075,14 @@ Central Fleet Team`,
                                   />
                                 </div>
                                 <div>
+                                  <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                                  <Input
+                                    value={editValues.type || ""}
+                                    onChange={(e) => setEditValues({ ...editValues, type: e.target.value })}
+                                    placeholder="e.g. SUV, Truck, Sedan"
+                                  />
+                                </div>
+                                <div>
                                   <p className="text-sm font-medium text-gray-500">Condition</p>
                                   <Select
                                     value={editValues.condition || ""}
@@ -4093,8 +4122,16 @@ Central Fleet Team`,
                                   <p className="text-gray-900 font-mono">{vehicle.vin}</p>
                                 </div>
                                 <div>
+                                  <p className="font-medium text-gray-500">Vehicle Type</p>
+                                  <p className="text-gray-900">{vehicle.type || "—"}</p>
+                                </div>
+                                <div>
                                   <p className="font-medium text-gray-500">Condition</p>
                                   <p className="text-gray-900 capitalize">{vehicle.condition}</p>
+                                </div>
+                                <div>
+                                  <p className="font-medium text-gray-500">Transport Type</p>
+                                  <p className="text-gray-900 capitalize">{vehicle.transportType}</p>
                                 </div>
                               </div>
                             )}
@@ -4141,6 +4178,14 @@ Central Fleet Team`,
                                   onChange={(e) => setEditValues({ ...editValues, vin: e.target.value })}
                                   placeholder="VIN (optional)"
                                   className="font-mono"
+                                />
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                                <Input
+                                  value={editValues.type || ""}
+                                  onChange={(e) => setEditValues({ ...editValues, type: e.target.value })}
+                                  placeholder="e.g. SUV, Truck, Sedan"
                                 />
                               </div>
                               <div>

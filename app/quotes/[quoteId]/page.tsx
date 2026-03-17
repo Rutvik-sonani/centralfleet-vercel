@@ -974,6 +974,10 @@ export default function QuoteDetailsPage() {
                       <p className="text-sm text-gray-900 font-mono">{quote.vehicles[0]?.vin}</p>
                     </div>
                     <div>
+                      <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                      <p className="text-sm text-gray-900">{quote.vehicles[0]?.type || "—"}</p>
+                    </div>
+                    <div>
                       <p className="text-sm font-medium text-gray-500">Condition</p>
                       <p className="text-sm text-gray-900 capitalize">{quote.vehicles[0]?.condition}</p>
                     </div>
@@ -995,10 +999,14 @@ export default function QuoteDetailsPage() {
                             Vehicle #{index + 1}
                           </Badge>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                           <div>
                             <p className="font-medium text-gray-500">VIN</p>
                             <p className="text-gray-900 font-mono">{vehicle.vin}</p>
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-500">Vehicle Type</p>
+                            <p className="text-gray-900">{vehicle.type || "—"}</p>
                           </div>
                           <div>
                             <p className="font-medium text-gray-500">Condition</p>

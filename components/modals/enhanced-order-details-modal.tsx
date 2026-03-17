@@ -283,6 +283,10 @@ const EnhancedOrderDetailsModal = ({ isOpen, onClose, orderId }: EnhancedOrderDe
                     <p className="text-sm font-medium text-gray-500">VIN</p>
                     <p className="text-sm text-gray-900 font-mono">{orderData.vehicle.vin}</p>
                   </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Vehicle Type</p>
+                    <p className="text-sm text-gray-900">{orderData.vehicle.type || "—"}</p>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-sm font-medium text-gray-500">Condition</p>

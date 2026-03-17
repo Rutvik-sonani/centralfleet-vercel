@@ -220,6 +220,10 @@ export default function EnhancedOrderCard({
                     <span className="font-mono">{order.vehicle.vin}</span>
                   </div>
                   <div className="flex justify-between">
+                    <span>Vehicle Type:</span>
+                    <span>{order.vehicle?.type ?? "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
                     <span>Condition:</span>
                     <span>{order.vehicle.condition}</span>
                   </div>

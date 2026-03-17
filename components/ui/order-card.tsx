@@ -137,7 +137,10 @@ export default function OrderCard({
           <Package className="h-4 w-4 text-gray-500 mt-0.5 flex-shrink-0" />
           <div className="flex-1">
             <p className="text-sm text-gray-900">
-              {order.vehicle?.year} {order.vehicle?.make} {order.vehicle?.model}{order.vehicle?.type ? ` ${order.vehicle.type}` : ''}
+              {order.vehicle?.year} {order.vehicle?.make} {order.vehicle?.model}
+            </p>
+            <p className="text-xs text-gray-500">
+              Vehicle Type: {order.vehicle?.type || "—"}
             </p>
             <p className="text-xs text-gray-500">
               VIN: {order.vehicle?.vin || "N/A"}
