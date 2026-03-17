@@ -224,11 +224,6 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
     }
   }
 
-  const handleInputFocus = () => {
-    setIsOpen(true)
-    setSearchTerm("")
-  }
-
   return (
     <div className="relative" ref={dropdownRef}>
       <div className="relative">
@@ -236,7 +231,6 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
           ref={inputRef}
           value={inputValue}
           onChange={handleInputChange}
-          onFocus={handleInputFocus}
           onFocus={handleInputFocus}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
