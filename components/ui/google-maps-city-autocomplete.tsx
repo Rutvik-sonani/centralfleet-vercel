@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MapPin } from "lucide-react"
@@ -56,8 +56,20 @@ export default function GoogleMapsCityAutocomplete({
   const inputRef = useRef<HTMLInputElement>(null)
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
   const pacObserverRef = useRef<MutationObserver | null>(null)
+  const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [showPopularDropdown, setShowPopularDropdown] = useState(false)
+
+  const setPacContainersActive = useCallback((active: boolean) => {
+    if (typeof document === "undefined") return
+    document.querySelectorAll(".pac-container").forEach((container) => {
+      const el = container as HTMLElement
+      // Keep zIndex high so it shows over dialogs when active, but disable it when not focused
+      el.style.zIndex = "9999"
+      el.style.visibility = active ? "" : "hidden"
+      el.style.pointerEvents = active ? "auto" : "none"
+    })
+  }, [])
 
   useEffect(() => {
     const initializeAutocomplete = async () => {
@@ -93,16 +105,18 @@ export default function GoogleMapsCityAutocomplete({
           }
         })
 
-        // Ensure Google's .pac-container dropdown appears above modals
+        // Ensure Google's .pac-container has correct z-index when it appears. Do NOT set
+        // visibility/pointerEvents here — those are controlled by focus/blur so the dropdown
+        // shows when the city input is focused and hides when another field is focused.
         const stylePacContainer = () => {
-          const containers = document.querySelectorAll(".pac-container")
-          containers.forEach((container) => {
-            const el = container as HTMLElement
-            el.style.zIndex = "9999"
-            el.style.pointerEvents = "auto"
+          document.querySelectorAll(".pac-container").forEach((container) => {
+            (container as HTMLElement).style.zIndex = "9999"
           })
         }
-        setTimeout(stylePacContainer, 100)
+        setTimeout(() => {
+          stylePacContainer()
+          setPacContainersActive(false)
+        }, 100)
         const observer = new MutationObserver(stylePacContainer)
         observer.observe(document.body, { childList: true, subtree: true })
         pacObserverRef.current = observer
@@ -115,6 +129,10 @@ export default function GoogleMapsCityAutocomplete({
 
     initializeAutocomplete()
     return () => {
+      if (blurTimeoutRef.current) {
+        clearTimeout(blurTimeoutRef.current)
+        blurTimeoutRef.current = null
+      }
       if (autocompleteRef.current) {
         google.maps.event.clearInstanceListeners(autocompleteRef.current)
       }
@@ -126,16 +144,30 @@ export default function GoogleMapsCityAutocomplete({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value
     onChange(newValue)
-    // Hide popular dropdown when user types so Google's dropdown can show
     if (newValue.length > 0) setShowPopularDropdown(false)
+    // Keep Google's dropdown visible while typing (in case it was hidden by another control)
+    if (inputRef.current && document.activeElement === inputRef.current) {
+      setPacContainersActive(true)
+    }
   }
 
   const handleInputFocus = () => {
+    if (blurTimeoutRef.current) {
+      clearTimeout(blurTimeoutRef.current)
+      blurTimeoutRef.current = null
+    }
+    setPacContainersActive(true)
+    // Google creates .pac-container asynchronously; show it again after a short delay so suggestions appear
+    setTimeout(() => setPacContainersActive(true), 150)
     if (!value || value.length === 0) setShowPopularDropdown(true)
   }
 
   const handleInputBlur = () => {
     setTimeout(() => setShowPopularDropdown(false), 200)
+    // Delay hiding a bit so clicking a suggestion still works.
+    blurTimeoutRef.current = setTimeout(() => {
+      setPacContainersActive(false)
+    }, 250)
   }
 
   const handlePopularClick = (cityState: string) => {
@@ -145,7 +177,7 @@ export default function GoogleMapsCityAutocomplete({
   }
 
   return (
-    <div className={className}>
+    <div className={className} data-city-autocomplete>
       <Label htmlFor={id} className="text-sm font-medium text-gray-700">
         {label} {required && "*"}
       </Label>
@@ -169,7 +201,6 @@ export default function GoogleMapsCityAutocomplete({
         {showPopularDropdown && !isLoading && (
           <div
             className="absolute z-[9999] w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg overflow-hidden"
-            style={{ top: "100%" }}
           >
             <div className="max-h-60 overflow-y-auto py-1">
               {POPULAR_CITIES.map((cityState) => (

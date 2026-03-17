@@ -62,6 +62,24 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
   const carrierSearchRequestSeqRef = useRef(0)
   const carrierSearchAbortRef = useRef<AbortController | null>(null)
 
+  const hideCityDropdownWhenSelectOpens = useCallback(() => {
+    if (typeof document === "undefined") return
+    // Blur the focused element (e.g. Destination City) so city dropdown state is cleared
+    const active = document.activeElement as HTMLElement | null
+    if (active?.tagName === "INPUT" && active.closest("[data-city-autocomplete]")) {
+      active.blur()
+    }
+    const hide = () => {
+      document.querySelectorAll(".pac-container").forEach((el) => {
+        const html = el as HTMLElement
+        html.style.visibility = "hidden"
+        html.style.pointerEvents = "none"
+      })
+    }
+    hide()
+    requestAnimationFrame(hide)
+  }, [])
+
   useEffect(() => {
     if (isOpen && defaultCarrierName) {
       setFormData((prev) => ({ ...prev, carrier: defaultCarrierName }))
@@ -337,11 +355,17 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="vehicleType">Vehicle Type *</Label>
-                <Select value={formData.vehicleType} onValueChange={(value) => handleInputChange("vehicleType", value)}>
+                <Select
+                  value={formData.vehicleType}
+                  onValueChange={(value) => handleInputChange("vehicleType", value)}
+                  onOpenChange={(open) => {
+                    if (open) hideCityDropdownWhenSelectOpens()
+                  }}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Select vehicle type" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="z-[10000]">
                     {vehicleTypes.map((type) => (
                       <SelectItem key={type} value={type}>
                         {type}
@@ -352,11 +376,17 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
               </div>
               <div>
                 <Label htmlFor="equipment">Equipment Type</Label>
-                <Select value={formData.equipment} onValueChange={(value) => handleInputChange("equipment", value)}>
+                <Select
+                  value={formData.equipment}
+                  onValueChange={(value) => handleInputChange("equipment", value)}
+                  onOpenChange={(open) => {
+                    if (open) hideCityDropdownWhenSelectOpens()
+                  }}
+                >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="z-[10000]">
                     <SelectItem value="open">Open</SelectItem>
                     <SelectItem value="enclosed">Enclosed</SelectItem>
                   </SelectContent>
