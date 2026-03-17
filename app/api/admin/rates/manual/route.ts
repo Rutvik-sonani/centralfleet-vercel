@@ -1,7 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
+
+async function geocodeLocation(location: string): Promise<{ lat: number; lng: number } | null> {
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY
+  if (!apiKey || !location?.trim()) return null
+  try {
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(location.trim())}&key=${apiKey}`
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const data = await res.json()
+    const loc = data.results?.[0]?.geometry?.location
+    if (typeof loc?.lat !== 'number' || typeof loc?.lng !== 'number') return null
+    return { lat: loc.lat, lng: loc.lng }
+  } catch {
+    return null
+  }
+}
 
 /** Parse "City, ST" into { city, state } */
 function parseCityState(location: string): { city: string; state: string } {
@@ -14,6 +31,19 @@ function parseCityState(location: string): { city: string; state: string } {
     city: trimmed.slice(0, commaIdx).trim() || 'Unknown',
     state: trimmed.slice(commaIdx + 1).trim(),
   }
+}
+
+async function updatedByDisplay(): Promise<string> {
+  try {
+    const { user } = await getAuth()
+    if (user?.firstName || user?.lastName) {
+      return [user.firstName, user.lastName].filter(Boolean).join(' ').trim()
+    }
+    if (user?.email) return user.email
+  } catch {
+    // ignore
+  }
+  return 'System'
 }
 
 export async function POST(request: NextRequest) {
@@ -54,26 +84,104 @@ export async function POST(request: NextRequest) {
 
     const from = parseCityState(originCity)
     const to = parseCityState(destinationCity)
-    const base = Number(baseRate)
-    const fuel = Number(fuelSurcharge)
+    const base = Number.isNaN(Number(baseRate)) ? total : Number(baseRate)
+    const fuel = Number.isNaN(Number(fuelSurcharge)) ? 0 : Number(fuelSurcharge)
     const equipmentType = (equipment === 'enclosed' ? 'ENCLOSED' : 'OPEN') as string
-    const rateId = `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    const carrierNameTrimmed = carrierName.trim()
+    const vehicleTypeVal = (vehicleType || '').trim() || null
+    const updatedBy = await updatedByDisplay()
 
+    const [fromGeo, toGeo] = await Promise.all([
+      geocodeLocation(originCity.trim()),
+      geocodeLocation(destinationCity.trim()),
+    ])
+
+    const existing = await prisma.rate.findFirst({
+      where: {
+        carrierName: carrierNameTrimmed,
+        fromCity: from.city,
+        fromState: from.state,
+        toCity: to.city,
+        toState: to.state,
+        vehicleType: vehicleTypeVal,
+      },
+    })
+
+    if (existing) {
+      const prevBase = Number(existing.basePrice)
+      const prevFuel = Number(existing.fuelSurcharge)
+      const prevTotal = Number(existing.totalRate)
+      const baseChanged = prevBase !== base || prevFuel !== fuel || prevTotal !== total
+      const newBase = base
+      const newFuel = fuel
+      const newTotal = total
+
+      const updated = await prisma.rate.update({
+        where: { id: existing.id },
+        data: {
+          fromAddress: originCity.trim(),
+          toAddress: destinationCity.trim(),
+          fromCityLat: fromGeo?.lat ?? undefined,
+          fromCityLng: fromGeo?.lng ?? undefined,
+          toCityLat: toGeo?.lat ?? undefined,
+          toCityLng: toGeo?.lng ?? undefined,
+          equipmentType: equipmentType || 'OPEN',
+          basePrice: newBase,
+          fuelSurcharge: newFuel,
+          totalRate: newTotal,
+          validUntil: validUntilDate,
+        },
+      })
+
+      if (baseChanged) {
+        await prisma.rateChangeHistory.create({
+          data: {
+            rateId: existing.rateId,
+            carrierName: carrierNameTrimmed,
+            fromCity: from.city,
+            fromState: from.state,
+            toCity: to.city,
+            toState: to.state,
+            vehicleType: vehicleTypeVal,
+            prevBasePrice: prevBase,
+            newBasePrice: newBase,
+            prevFuelSurcharge: prevFuel,
+            newFuelSurcharge: newFuel,
+            prevTotalRate: prevTotal,
+            newTotalRate: newTotal,
+            updatedBy,
+          },
+        })
+      }
+
+      return NextResponse.json({
+        success: true,
+        rate_id: updated.rateId,
+        id: updated.id,
+        updated: true,
+      })
+    }
+
+    const rateId = `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
     const rate = await prisma.rate.create({
       data: {
         rateId,
-        carrierName: carrierName.trim(),
+        carrierName: carrierNameTrimmed,
         sourceType: RateSourceType.MANUAL_UPLOAD,
         fromCity: from.city,
         fromState: from.state,
         fromAddress: originCity.trim(),
+        fromCityLat: fromGeo?.lat ?? undefined,
+        fromCityLng: fromGeo?.lng ?? undefined,
         toCity: to.city,
         toState: to.state,
         toAddress: destinationCity.trim(),
-        vehicleType: (vehicleType || '').trim() || null,
+        toCityLat: toGeo?.lat ?? undefined,
+        toCityLng: toGeo?.lng ?? undefined,
+        vehicleType: vehicleTypeVal,
         equipmentType: equipmentType || 'OPEN',
-        basePrice: Number.isNaN(base) ? total : base,
-        fuelSurcharge: Number.isNaN(fuel) ? 0 : fuel,
+        basePrice: base,
+        fuelSurcharge: fuel,
         totalRate: total,
         validUntil: validUntilDate,
       },
@@ -85,9 +193,9 @@ export async function POST(request: NextRequest) {
       id: rate.id,
     })
   } catch (err) {
-    console.error('Manual rate create error:', err)
+    console.error('Manual rate create/update error:', err)
     return NextResponse.json(
-      { error: 'Failed to create rate', details: err instanceof Error ? err.message : 'Unknown error' },
+      { error: 'Failed to create/update rate', details: err instanceof Error ? err.message : 'Unknown error' },
       { status: 500 },
     )
   }

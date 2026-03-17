@@ -9,18 +9,38 @@ interface UploadRatesModalProps {
   isOpen: boolean
   onClose: () => void
   onUploaded?: () => void
+  /** When set (e.g. upload from carrier page), template has no Carrier Name column and all rows use this carrier. */
+  fixedCarrierName?: string
+  /** When set with fixedCarrierName, rates are stored with this carrier ID. */
+  fixedCarrierId?: string
 }
 
-export function UploadRatesModal({ isOpen, onClose, onUploaded }: UploadRatesModalProps) {
+export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName, fixedCarrierId }: UploadRatesModalProps) {
   const [file, setFile] = useState<File | null>(null)
   const [rowsCount, setRowsCount] = useState<number>(0)
   const [isUploading, setIsUploading] = useState(false)
 
   const handleDownloadTemplate = () => {
-    // Template must match: Carrier Name, Pickup Location, Drop Location, Vehicle Type, Equipment Type, Base Price, Fuel Surcharge, Total Rate, Valid Until
+    if (fixedCarrierName) {
+      // No carrier column — Pickup, Drop, Vehicle, Equipment, Base, Fuel, Total, Valid Until
+      const header = "Pickup Location,Drop Location,Vehicle Type,Equipment Type,Base Price,Fuel Surcharge,Total Rate,Valid Until\n"
+      const example1 = "\"Edmundston, NB\",\"Hawkesbury, ON\",SUV,Enclosed,495,26,623.7,2026-04-10\n"
+      const example2 = "\"Edmundston, NB\",\"Montreal, QC\",Sedan,Open,420,24,520.8,2026-04-15\n"
+      const csvContent = header + example1 + example2
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.setAttribute("download", "rates-template.csv")
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+      return
+    }
+    // With carrier column
     const header =
       "Carrier Name,Pickup Location,Drop Location,Vehicle Type,Equipment Type,Base Price,Fuel Surcharge,Total Rate,Valid Until\n"
-    // Use quoted locations so "City, ST" parses as one column; fuel_surcharge is percentage (e.g. 26% on base 495 => total 623.7)
     const example1 =
       "Test FastMove Logistics,\"Edmundston, NB\",\"Hawkesbury, ON\",SUV,Enclosed,495,26,623.7,2026-04-10\n"
     const example2 =
@@ -68,6 +88,8 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded }: UploadRatesMod
       setIsUploading(true)
       const formData = new FormData()
       formData.append("file", file)
+      if (fixedCarrierName) formData.append("carrier_name", fixedCarrierName)
+      if (fixedCarrierId) formData.append("carrier_id", fixedCarrierId)
 
       const response = await fetch("/api/admin/rates/upload", {
         method: "POST",
@@ -95,7 +117,11 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded }: UploadRatesMod
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Upload Carrier Rates</DialogTitle>
-          <DialogDescription>Import carrier pricing in bulk using a CSV file.</DialogDescription>
+          <DialogDescription>
+            {fixedCarrierName
+              ? `Import rates for this carrier in bulk. Template has no carrier column — all rows will use ${fixedCarrierName}.`
+              : "Import carrier pricing in bulk using a CSV file."}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -103,7 +129,9 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded }: UploadRatesMod
           <div className="flex items-center justify-between rounded-md border border-dashed border-gray-200 bg-gray-50 px-4 py-3">
             <div>
               <p className="text-sm font-medium text-gray-900">Download Example CSV</p>
-              <p className="text-xs text-gray-500">Use this template to format your file correctly before uploading.</p>
+              <p className="text-xs text-gray-500">
+                {fixedCarrierName ? "Template has no carrier column (carrier is already selected)." : "Use this template to format your file correctly before uploading."}
+              </p>
             </div>
             <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
               <Download className="h-4 w-4 mr-2" />

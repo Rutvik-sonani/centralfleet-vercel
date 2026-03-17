@@ -77,6 +77,8 @@ model User {
   parentUser                                                           User?                    @relation("OrganizationUsers", fields: [parentUserId], references: [id])
   organizationUsers                                                    User[]                   @relation("OrganizationUsers")
   carrierNotes                                                         CarrierNote[]
+  carriersLastPricingUpdated                                           Carrier[]                 @relation("CarrierLastPricingUpdatedBy")
+  fuelSurchargeHistoryUpdates                                          CarrierFuelSurchargeHistory[] @relation("FuelSurchargeHistoryUpdatedBy")
   customerNotes                                                        CustomerNote[]
   authoredCustomerNotes                                                CustomerNote[]           @relation("CustomerNoteAuthor")
   customerDocuments                                                    CustomerDocument[]
@@ -404,6 +406,13 @@ model Carrier {
   createdAt         DateTime              @default(now()) @map("created_at")
   updatedAt         DateTime              @updatedAt @map("updated_at")
   carrierExternalId String?               @map("carrier_external_id") @db.VarChar(20)
+  fuelSurchargeType       FuelSurchargeType    @default(NA) @map("fuel_surcharge_type")
+  fuelSurcharge           Decimal?             @map("fuel_surcharge") @db.Decimal(5, 2)
+  fuelSurchargeEffectiveDate DateTime?         @map("fuel_surcharge_effective_date") @db.Date
+  fuelSurchargeNotes       String?             @map("fuel_surcharge_notes") @db.VarChar(500)
+  includeFuelSurchargeInBasePrice Boolean      @default(false) @map("include_fuel_surcharge_in_base_price")
+  lastPricingUpdatedAt    DateTime?            @map("last_pricing_updated_at")
+  lastPricingUpdatedById  Int?                 @map("last_pricing_updated_by_id")
   contacts          CarrierContact[]
   documents         CarrierDocument[]
   carrierRequests   CarrierQuoteRequest[]
@@ -411,6 +420,8 @@ model Carrier {
   orders            Order[]
   carrierNotes      CarrierNote[]
   rates             Rate[]          @relation("CarrierRates")
+  fuelSurchargeHistory CarrierFuelSurchargeHistory[]
+  lastPricingUpdatedBy User?          @relation("CarrierLastPricingUpdatedBy", fields: [lastPricingUpdatedById], references: [id])
 
   @@index([dotNumber])
   @@index([mcNumber])
@@ -420,6 +431,23 @@ model Carrier {
   @@index([province])
   @@index([createdAt])
   @@map("carriers")
+}
+
+model CarrierFuelSurchargeHistory {
+  id                String            @id @default(cuid()) @db.VarChar(30)
+  carrierId         String            @map("carrier_id") @db.VarChar(255)
+  fuelSurchargeType FuelSurchargeType @map("fuel_surcharge_type")
+  fuelSurcharge     Decimal?          @map("fuel_surcharge") @db.Decimal(5, 2)
+  effectiveDate     DateTime          @map("effective_date") @db.Date
+  notes             String?           @db.VarChar(500)
+  updatedByUserId   Int?              @map("updated_by_user_id")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  carrier           Carrier          @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  updatedByUser     User?            @relation("FuelSurchargeHistoryUpdatedBy", fields: [updatedByUserId], references: [id])
+
+  @@index([carrierId])
+  @@index([effectiveDate])
+  @@map("carrier_fuel_surcharge_history")
 }
 
 model Rate {
@@ -456,6 +484,29 @@ model Rate {
   @@index([fromCity, fromState, toCity, toState])
   @@index([validUntil])
   @@map("rates")
+}
+
+model RateChangeHistory {
+  id                String    @id @default(cuid()) @db.VarChar(30)
+  rateId            String    @map("rate_id") @db.VarChar(30)
+  carrierName       String    @map("carrier_name") @db.VarChar(255)
+  changedAt         DateTime  @default(now()) @map("changed_at")
+  fromCity          String    @map("from_city") @db.VarChar(100)
+  fromState         String    @map("from_state") @db.VarChar(100)
+  toCity            String    @map("to_city") @db.VarChar(100)
+  toState           String    @map("to_state") @db.VarChar(100)
+  vehicleType       String?   @map("vehicle_type") @db.VarChar(100)
+  prevBasePrice     Decimal?  @map("prev_base_price") @db.Decimal(10, 2)
+  newBasePrice      Decimal   @map("new_base_price") @db.Decimal(10, 2)
+  prevFuelSurcharge Decimal?  @map("prev_fuel_surcharge") @db.Decimal(10, 2)
+  newFuelSurcharge  Decimal   @map("new_fuel_surcharge") @db.Decimal(10, 2)
+  prevTotalRate     Decimal?  @map("prev_total_rate") @db.Decimal(10, 2)
+  newTotalRate      Decimal   @map("new_total_rate") @db.Decimal(10, 2)
+  updatedBy         String    @map("updated_by") @db.VarChar(255)
+
+  @@index([carrierName])
+  @@index([changedAt])
+  @@map("rate_change_history")
 }
 
 model CarrierContact {
@@ -1109,6 +1160,12 @@ enum RateSourceType {
   QUOTE         @map("quote")
   MANUAL_UPLOAD @map("manual_upload")
   PRICE_SHEET   @map("price_sheet")
+}
+
+enum FuelSurchargeType {
+  NA                @map("na")
+  PERCENTAGE_BASED  @map("percentage_based")
+  INCLUDED_IN_BASE  @map("included_in_base")
 }
 
 enum ContactType {

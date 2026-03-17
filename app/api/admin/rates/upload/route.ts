@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getAuth } from '@/lib/auth'
+import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
 
 interface ParsedRateRow {
@@ -92,7 +94,37 @@ async function geocodeLocation(
   }
 }
 
-function parseCsv(content: string): ParsedRateRow[] {
+/** Parse CSV line respecting quoted fields */
+function parseCsvLine(line: string): string[] {
+  const result: string[] = []
+  let current = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (char === ',' && !inQuotes) {
+      result.push(current.trim())
+      current = ''
+    } else {
+      current += char
+    }
+  }
+  if (current.length > 0) result.push(current.trim())
+  return result
+}
+
+/**
+ * Parse CSV into rate rows.
+ * When fixedCarrierName is set: expect 8 columns (no carrier) - Pickup, Drop, Vehicle, Equipment, Base, Fuel, Total, Valid Until.
+ * Otherwise: expect 9 columns - Carrier Name, Pickup, Drop, Vehicle, Equipment, Base, Fuel, Total, Valid Until.
+ */
+function parseCsv(content: string, fixedCarrierName?: string): ParsedRateRow[] {
   const lines = content
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -100,67 +132,34 @@ function parseCsv(content: string): ParsedRateRow[] {
 
   if (lines.length <= 1) return []
 
-  // Skip header (first line). Expected columns:
-  // Carrier Name, Pickup Location, Drop Location, Vehicle Type, Equipment Type,
-  // Base Price, Fuel Surcharge, Total Rate, Valid Until
   const dataLines = lines.slice(1)
   const rows: ParsedRateRow[] = []
-
-  // Minimal CSV line parser that respects double-quoted fields
-  const parseCsvLine = (line: string): string[] => {
-    const result: string[] = []
-    let current = ''
-    let inQuotes = false
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i]
-
-      if (char === '"') {
-        // Handle escaped double quote ("")
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"'
-          i++
-        } else {
-          inQuotes = !inQuotes
-        }
-      } else if (char === ',' && !inQuotes) {
-        result.push(current.trim())
-        current = ''
-      } else {
-        current += char
-      }
-    }
-
-    if (current.length > 0) {
-      result.push(current.trim())
-    }
-
-    return result
-  }
+  const hasCarrierColumn = fixedCarrierName === undefined || fixedCarrierName === ''
+  const minCols = hasCarrierColumn ? 9 : 8
 
   for (const line of dataLines) {
     const cols = parseCsvLine(line)
 
-    if (cols.length < 9) {
-      console.warn('Skipping malformed CSV line (expected >= 9 columns):', line)
+    if (cols.length < minCols) {
+      console.warn(`Skipping malformed CSV line (expected >= ${minCols} columns):`, line)
       continue
     }
 
-    const carrierName = cols[0].trim()
-    const pickupLocation = cols[1].trim()
-    const dropLocation = cols[2].trim()
-    const vehicleType = cols[3].trim()
-    const equipmentType = cols[4].trim()
-
-    const basePrice = Number(cols[5])
-    const fuelSurcharge = Number(cols[6])
-    const totalRate = Number(cols[7])
-    const validUntilRaw = cols[8].trim()
+    // When fixedCarrierName is set: accept 8 cols (no carrier) or 9 cols (carrier column ignored)
+    const off = hasCarrierColumn ? 0 : (cols.length >= 9 ? 1 : 0)
+    const carrierName = hasCarrierColumn ? cols[0].trim() : (fixedCarrierName ?? '').trim()
+    const pickupLocation = (hasCarrierColumn ? cols[1] : cols[0 + off])?.trim() ?? ''
+    const dropLocation = (hasCarrierColumn ? cols[2] : cols[1 + off])?.trim() ?? ''
+    const vehicleType = (hasCarrierColumn ? cols[3] : cols[2 + off])?.trim() ?? ''
+    const equipmentType = (hasCarrierColumn ? cols[4] : cols[3 + off])?.trim() ?? ''
+    const basePrice = Number(hasCarrierColumn ? cols[5] : cols[4 + off])
+    const fuelSurcharge = Number(hasCarrierColumn ? cols[6] : cols[5 + off])
+    const totalRate = Number(hasCarrierColumn ? cols[7] : cols[6 + off])
+    const validUntilRaw = (hasCarrierColumn ? cols[8] : cols[7 + off] ?? '').trim()
 
     const { city: pickupCity, state: pickupState } = splitLocation(pickupLocation)
     const { city: dropCity, state: dropState } = splitLocation(dropLocation)
 
-    // Require key fields, but allow state to be empty if not provided
     if (!carrierName || !pickupCity || !dropCity || !equipmentType) {
       console.warn('Skipping CSV line with missing required fields:', line)
       continue
@@ -174,9 +173,7 @@ function parseCsv(content: string): ParsedRateRow[] {
     let validUntil: Date | null = null
     if (validUntilRaw) {
       const d = new Date(validUntilRaw)
-      if (!Number.isNaN(d.getTime())) {
-        validUntil = d
-      }
+      if (!Number.isNaN(d.getTime())) validUntil = d
     }
 
     rows.push({
@@ -197,16 +194,34 @@ function parseCsv(content: string): ParsedRateRow[] {
   return rows
 }
 
+function rateKey(carrierName: string, fromCity: string, fromState: string, toCity: string, toState: string, vehicleType: string | null): string {
+  return `${carrierName}|${fromCity}|${fromState}|${toCity}|${toState}|${vehicleType ?? ''}`
+}
+
+async function updatedByDisplay(): Promise<string> {
+  try {
+    const { user } = await getAuth()
+    if (user?.firstName || user?.lastName) {
+      return [user.firstName, user.lastName].filter(Boolean).join(' ').trim()
+    }
+    if (user?.email) return user.email
+  } catch {
+    // ignore
+  }
+  return 'System'
+}
+
 /**
  * Upload flow (chunked, not one bulk):
  * 1. Parse CSV → rows in memory.
- * 2. Resolve carriers once: get all unique carrier names from CSV, one DB search for those names
- *    (case-insensitive), build id+name maps. No per-row carrier search (same idea as geocode cache).
- * 3. For each row: geocode pickup/drop (cached, throttled) and get carrierId/name from maps; build rate records.
- * 4. Insert rates in small chunks with a short delay between chunks to avoid
- *    DB "too many clients" / connection pool issues and parameter limits.
+ * 2. Resolve carriers once; build existing-rate lookup by carrier+route+vehicle.
+ * 3. For each row: if existing rate → update (and record rate change history if base/fuel/total changed); else → create.
+ * 4. Insert new rates in chunks; perform updates one-by-one with history.
  */
 export async function POST(req: NextRequest) {
+  const authError = await requireAdmin(req)
+  if (authError) return authError
+
   try {
     const formData = await req.formData()
     const file = formData.get('file')
@@ -219,7 +234,9 @@ export async function POST(req: NextRequest) {
     }
 
     const text = await file.text()
-    const parsedRows = parseCsv(text)
+    const fixedCarrierName = formData.get('carrier_name')?.toString()?.trim() || undefined
+    const fixedCarrierId = formData.get('carrier_id')?.toString()?.trim() || undefined
+    const parsedRows = parseCsv(text, fixedCarrierName)
 
     if (parsedRows.length === 0) {
       return NextResponse.json(
@@ -228,13 +245,21 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Carrier resolution: same idea as geocode — one lookup per unique value, no per-row search.
-    // Many rows share the same carrier name; resolve all unique names once, then use a map in the row loop.
+    const updatedBy = await updatedByDisplay()
+
+    // Carrier resolution: when fixed carrier_id/name (upload from carrier page), use them; else resolve by name from CSV.
     const uniqueCsvCarrierNames = Array.from(new Set(parsedRows.map((r) => r.carrierName.trim()).filter(Boolean)))
     const carrierIdByCsvName = new Map<string, string>()
     const carrierNameByCsvName = new Map<string, string>()
+    const resolvedCarrierNames = new Set<string>()
 
-    if (uniqueCsvCarrierNames.length > 0) {
+    if (fixedCarrierId && fixedCarrierName && uniqueCsvCarrierNames.length > 0) {
+      for (const csvName of uniqueCsvCarrierNames) {
+        carrierIdByCsvName.set(csvName, fixedCarrierId)
+        carrierNameByCsvName.set(csvName, fixedCarrierName)
+        resolvedCarrierNames.add(fixedCarrierName)
+      }
+    } else if (uniqueCsvCarrierNames.length > 0) {
       const carriers = await prisma.carrier.findMany({
         where: {
           OR: uniqueCsvCarrierNames.map((name) => ({
@@ -253,15 +278,42 @@ export async function POST(req: NextRequest) {
         if (match) {
           carrierIdByCsvName.set(csvName, match.id)
           carrierNameByCsvName.set(csvName, match.name)
+          resolvedCarrierNames.add(match.name)
+        } else {
+          carrierNameByCsvName.set(csvName, csvName)
+          resolvedCarrierNames.add(csvName)
         }
       }
     }
 
-    // Geocode cache: one lookup per unique location, no per-row external call (same pattern as carrier above).
+    // Load existing rates for these carriers; key by carrier+route+vehicle for match
+    const existingRatesList = resolvedCarrierNames.size > 0
+      ? await prisma.rate.findMany({
+          where: { carrierName: { in: Array.from(resolvedCarrierNames) } },
+          select: {
+            id: true,
+            rateId: true,
+            carrierName: true,
+            fromCity: true,
+            fromState: true,
+            toCity: true,
+            toState: true,
+            vehicleType: true,
+            basePrice: true,
+            fuelSurcharge: true,
+            totalRate: true,
+          },
+        })
+      : []
+    const existingByKey = new Map<string, (typeof existingRatesList)[0]>()
+    for (const r of existingRatesList) {
+      const key = rateKey(r.carrierName, r.fromCity, r.fromState, r.toCity, r.toState, r.vehicleType)
+      existingByKey.set(key, r)
+    }
+
     const geoCache = new Map<string, GeocodeResult | null>()
 
-    // Prepare records for bulk insert
-    const rateRecords: {
+    type RateRecord = {
       rateId: string
       carrierId?: string
       carrierName: string
@@ -286,7 +338,23 @@ export async function POST(req: NextRequest) {
       fuelSurcharge: number
       totalRate: number
       validUntil: Date | null
-    }[] = []
+    }
+
+    const rateRecords: RateRecord[] = []
+    const updates: Array<{
+      rate: (typeof existingRatesList)[0]
+      row: ParsedRateRow
+      carrierId?: string
+      carrierName: string
+      fromAddress: string
+      toAddress: string
+      fromCityLat: number | null
+      fromCityLng: number | null
+      toCityLat: number | null
+      toCityLng: number | null
+      equipmentType: string
+      validUntil: Date | null
+    }> = []
 
     for (const row of parsedRows) {
       const pickupLocation = `${row.pickupCity}, ${row.pickupState}`
@@ -300,6 +368,27 @@ export async function POST(req: NextRequest) {
       const csvCarrierName = row.carrierName.trim()
       const carrierId = carrierIdByCsvName.get(csvCarrierName) ?? undefined
       const carrierName = carrierNameByCsvName.get(csvCarrierName) ?? csvCarrierName
+      const vehicleTypeVal = row.vehicleType?.trim() || null
+      const key = rateKey(carrierName, row.pickupCity, row.pickupState, row.dropCity, row.dropState, vehicleTypeVal)
+      const existing = existingByKey.get(key)
+
+      if (existing) {
+        updates.push({
+          rate: existing,
+          row,
+          carrierId,
+          carrierName,
+          fromAddress: pickupLocation,
+          toAddress: dropLocation,
+          fromCityLat: fromGeo ? fromGeo.lat : null,
+          fromCityLng: fromGeo ? fromGeo.lng : null,
+          toCityLat: toGeo ? toGeo.lat : null,
+          toCityLng: toGeo ? toGeo.lng : null,
+          equipmentType: row.equipmentType,
+          validUntil: row.validUntil,
+        })
+        continue
+      }
 
       rateRecords.push({
         rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
@@ -320,7 +409,7 @@ export async function POST(req: NextRequest) {
         toCityLng: toGeo ? toGeo.lng : null,
         toLat: null,
         toLng: null,
-        vehicleType: row.vehicleType || null,
+        vehicleType: vehicleTypeVal,
         equipmentType: row.equipmentType,
         basePrice: row.basePrice,
         fuelSurcharge: row.fuelSurcharge,
@@ -329,9 +418,56 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Insert in chunks (not one big bulk) to avoid:
-    // - DB parameter/query size limits
-    // - "too many clients" / connection pool exhaustion
+    let updatedCount = 0
+    for (const u of updates) {
+      const prevBase = Number(u.rate.basePrice)
+      const prevFuel = Number(u.rate.fuelSurcharge)
+      const prevTotal = Number(u.rate.totalRate)
+      const newBase = u.row.basePrice
+      const newFuel = u.row.fuelSurcharge
+      const newTotal = u.row.totalRate
+      const priceChanged = prevBase !== newBase || prevFuel !== newFuel || prevTotal !== newTotal
+
+      await prisma.rate.update({
+        where: { id: u.rate.id },
+        data: {
+          fromAddress: u.fromAddress,
+          toAddress: u.toAddress,
+          fromCityLat: u.fromCityLat,
+          fromCityLng: u.fromCityLng,
+          toCityLat: u.toCityLat,
+          toCityLng: u.toCityLng,
+          equipmentType: u.equipmentType,
+          basePrice: newBase,
+          fuelSurcharge: newFuel,
+          totalRate: newTotal,
+          validUntil: u.validUntil,
+        },
+      })
+
+      if (priceChanged) {
+        await prisma.rateChangeHistory.create({
+          data: {
+            rateId: u.rate.rateId,
+            carrierName: u.carrierName,
+            fromCity: u.rate.fromCity,
+            fromState: u.rate.fromState,
+            toCity: u.rate.toCity,
+            toState: u.rate.toState,
+            vehicleType: u.rate.vehicleType,
+            prevBasePrice: prevBase,
+            newBasePrice: newBase,
+            prevFuelSurcharge: prevFuel,
+            newFuelSurcharge: newFuel,
+            prevTotalRate: prevTotal,
+            newTotalRate: newTotal,
+            updatedBy,
+          },
+        })
+      }
+      updatedCount++
+    }
+
     const UPLOAD_CHUNK_SIZE = 100
     const UPLOAD_CHUNK_DELAY_MS = 80
 
@@ -346,6 +482,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       created_count: rateRecords.length,
+      updated_count: updatedCount,
     })
   } catch (error: any) {
     console.error('Error processing rates upload:', error)

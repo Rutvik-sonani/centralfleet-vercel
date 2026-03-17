@@ -80,15 +80,13 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
     
     // Add additional filters
     if (filters.search) {
-      const search = filters.search
-      whereClause.OR = [
-        // Basic identity
+      const search = (filters.search || '').trim()
+      const baseConditions: Prisma.UserWhereInput[] = [
         { firstName: { contains: search, mode: 'insensitive' } },
         { lastName: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
         { company: { contains: search, mode: 'insensitive' } },
         { phone: { contains: search, mode: 'insensitive' } },
-        // Address: match on any linked Address row's flat address string
         {
           addresses: {
             some: {
@@ -97,6 +95,29 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
           }
         }
       ]
+      // Multi-word search: also match when every word matches at least one field (e.g. "Marc-Andre Mongeon" → firstName + lastName)
+      const words = search.split(/\s+/).filter(Boolean)
+      if (words.length > 1) {
+        baseConditions.push({
+          AND: words.map((word) => ({
+            OR: [
+              { firstName: { contains: word, mode: 'insensitive' } },
+              { lastName: { contains: word, mode: 'insensitive' } },
+              { email: { contains: word, mode: 'insensitive' } },
+              { company: { contains: word, mode: 'insensitive' } },
+              { phone: { contains: word, mode: 'insensitive' } },
+              {
+                addresses: {
+                  some: {
+                    address: { contains: word, mode: 'insensitive' }
+                  }
+                }
+              }
+            ]
+          }))
+        })
+      }
+      whereClause.OR = baseConditions
     }
     
     if (filters.date_range) {

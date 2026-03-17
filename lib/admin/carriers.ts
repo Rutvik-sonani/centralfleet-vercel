@@ -71,6 +71,15 @@ export interface Carrier {
   payment_terms: string
   credit_score: string
   rate_per_mile?: number
+
+  // Pricing / Fuel surcharge
+  fuel_surcharge_type?: 'NA' | 'PERCENTAGE_BASED' | 'INCLUDED_IN_BASE'
+  fuel_surcharge?: number
+  fuel_surcharge_effective_date?: string
+  fuel_surcharge_notes?: string
+  include_fuel_surcharge_in_base_price?: boolean
+  last_pricing_updated_at?: string
+  last_pricing_updated_by_name?: string
   
   // Status & Flags
   status: 'active' | 'inactive' | 'pending' | 'suspended'
@@ -257,7 +266,10 @@ export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise
 export async function getCarrierById(carrierId: string): Promise<Carrier | null> {
   try {
     const carrier = await prisma.carrier.findUnique({
-      where: { id: carrierId }
+      where: { id: carrierId },
+      include: {
+        lastPricingUpdatedBy: { select: { firstName: true, lastName: true } }
+      }
     })
     
     if (!carrier) {
@@ -806,6 +818,14 @@ function transformCarrierToFrontend(carrier: any, contacts: any[] = []): Carrier
     payment_terms: carrier.paymentTerms,
     credit_score: carrier.creditScore || '',
     rate_per_mile: carrier.ratePerMile,
+
+    fuel_surcharge_type: carrier.fuelSurchargeType || undefined,
+    fuel_surcharge: carrier.fuelSurcharge != null ? Number(carrier.fuelSurcharge) : undefined,
+    fuel_surcharge_effective_date: carrier.fuelSurchargeEffectiveDate ? carrier.fuelSurchargeEffectiveDate.toISOString().split('T')[0] : undefined,
+    fuel_surcharge_notes: carrier.fuelSurchargeNotes || undefined,
+    include_fuel_surcharge_in_base_price: carrier.includeFuelSurchargeInBasePrice ?? false,
+    last_pricing_updated_at: carrier.lastPricingUpdatedAt ? carrier.lastPricingUpdatedAt.toISOString() : undefined,
+    last_pricing_updated_by_name: carrier.lastPricingUpdatedBy ? `${carrier.lastPricingUpdatedBy.firstName || ''} ${carrier.lastPricingUpdatedBy.lastName || ''}`.trim() : undefined,
     
     status: carrier.status.toLowerCase() as any,
     preferred: carrier.preferred || false,

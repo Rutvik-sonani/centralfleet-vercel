@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     const fromLocation = searchParams.get('from_location') || ''
     const toLocation = searchParams.get('to_location') || ''
     const equipmentType = searchParams.get('equipment_type') || ''
+    const vehicleType = searchParams.get('vehicle_type') || ''
     const validOnly = searchParams.get('valid_only') === 'true'
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '10')
@@ -71,6 +72,10 @@ export async function GET(request: NextRequest) {
           in: types
         }
       }
+    }
+
+    if (vehicleType) {
+      whereClause.vehicleType = { contains: vehicleType.trim(), mode: 'insensitive' }
     }
 
     // Filter by valid rates only
@@ -342,6 +347,8 @@ export async function GET(request: NextRequest) {
         vehicle_type: rate.vehicleType ?? null,
         vehicleType: rate.vehicleType ?? null,
         equipment: rate.equipmentType,
+        base_price: Number(rate.basePrice),
+        fuel_surcharge: rate.fuelSurcharge != null ? Number(rate.fuelSurcharge) : null,
         price: Number(rate.totalRate),
         customer_price: Number(rate.totalRate),
         margin: Number(rate.totalRate) - Number(rate.basePrice),
@@ -399,6 +406,7 @@ export async function GET(request: NextRequest) {
           from_location: fromLocation,
           to_location: toLocation,
           equipment_type: equipmentType,
+          vehicle_type: vehicleType,
           valid_only: validOnly,
           sort_by: finalSortBy,
           sort_order: sortOrder,

@@ -11,6 +11,7 @@ import DashboardLayout from "@/components/layout/admin-layout"
 import { useAdminRates, useRateStats, type AdminRate } from "@/lib/api/admin-rates"
 import { UploadRatesModal } from "@/components/admin/upload-rates-modal"
 import { AddRateModal } from "@/components/admin/add-rate-modal"
+import { EditRateModal } from "@/components/admin/edit-rate-modal"
 import {
   Search,
   MapPin,
@@ -27,6 +28,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  Pencil,
 } from "lucide-react"
 
 function getStatusColorClass(status: string) {
@@ -83,6 +85,7 @@ function AdminRatesContent() {
   const [routeFilter, setRouteFilter] = useState(initialFilters.route)
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showAddRateModal, setShowAddRateModal] = useState(false)
+  const [rateToEdit, setRateToEdit] = useState<AdminRate | null>(null)
 
   // Use filtered counts from list API when available (matches search/carrier/route); else use global stats
   const filterCounts = {
@@ -201,6 +204,13 @@ function AdminRatesContent() {
             refresh()
             refreshStats()
           }}
+        />
+
+        <EditRateModal
+          open={!!rateToEdit}
+          onOpenChange={(open) => !open && setRateToEdit(null)}
+          rate={rateToEdit ? { id: rateToEdit.id, base_price: rateToEdit.base_price, fuel_surcharge: rateToEdit.fuel_surcharge ?? undefined, route: rateToEdit.route, vehicle_type: rateToEdit.vehicle_type ?? undefined } : null}
+          onSaved={() => { refresh(); refreshStats(); setRateToEdit(null) }}
         />
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -431,15 +441,27 @@ function AdminRatesContent() {
                             </Badge>
                           </td>
                           <td className="py-3 px-6 whitespace-nowrap">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 px-3 text-xs"
-                              onClick={() => router.push(`/admin/rates/${rate.id}`)}
-                            >
-                              <Eye className="h-3 w-3 mr-1" />
-                              View
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs"
+                                onClick={() => setRateToEdit(rate)}
+                                title="Edit rate"
+                              >
+                                <Pencil className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs"
+                                onClick={() => router.push(`/admin/rates/${rate.id}`)}
+                              >
+                                <Eye className="h-3 w-3 mr-1" />
+                                View
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       )

@@ -1,0 +1,122 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { getAuth } from '@/lib/auth'
+import { requireAdmin } from '@/lib/middleware/auth'
+
+async function updatedByDisplay(): Promise<string> {
+  try {
+    const { user } = await getAuth()
+    if (user?.firstName || user?.lastName) {
+      return [user.firstName, user.lastName].filter(Boolean).join(' ').trim()
+    }
+    if (user?.email) return user.email
+  } catch {
+    // ignore
+  }
+  return 'System'
+}
+
+/**
+ * PATCH /api/admin/rates/[id] - Update a rate's base price and/or fuel surcharge; total is recalculated.
+ */
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+
+  try {
+    const { id: rateId } = await params
+    if (!rateId) {
+      return NextResponse.json({ error: 'Rate ID required' }, { status: 400 })
+    }
+
+    const rate = await prisma.rate.findUnique({
+      where: { id: rateId },
+      select: {
+        id: true,
+        rateId: true,
+        carrierName: true,
+        fromCity: true,
+        fromState: true,
+        toCity: true,
+        toState: true,
+        vehicleType: true,
+        basePrice: true,
+        fuelSurcharge: true,
+        totalRate: true,
+      },
+    })
+
+    if (!rate) {
+      return NextResponse.json({ error: 'Rate not found' }, { status: 404 })
+    }
+
+    const body = await request.json()
+    const basePrice = body.basePrice !== undefined ? Number(body.basePrice) : Number(rate.basePrice)
+    const fuelSurcharge = body.fuelSurcharge !== undefined ? Number(body.fuelSurcharge) : Number(rate.fuelSurcharge)
+
+    if (Number.isNaN(basePrice) || basePrice < 0) {
+      return NextResponse.json({ error: 'Invalid base price' }, { status: 400 })
+    }
+    if (Number.isNaN(fuelSurcharge) || fuelSurcharge < 0) {
+      return NextResponse.json({ error: 'Invalid fuel surcharge' }, { status: 400 })
+    }
+
+    const totalRate = Math.round(basePrice * (1 + fuelSurcharge / 100) * 100) / 100
+
+    const prevBase = Number(rate.basePrice)
+    const prevFuel = Number(rate.fuelSurcharge)
+    const prevTotal = Number(rate.totalRate)
+    const priceChanged = prevBase !== basePrice || prevFuel !== fuelSurcharge || prevTotal !== totalRate
+
+    const updated = await prisma.rate.update({
+      where: { id: rateId },
+      data: {
+        basePrice,
+        fuelSurcharge,
+        totalRate,
+      },
+    })
+
+    if (priceChanged) {
+      const updatedBy = await updatedByDisplay()
+      await prisma.rateChangeHistory.create({
+        data: {
+          rateId: rate.rateId,
+          carrierName: rate.carrierName,
+          fromCity: rate.fromCity,
+          fromState: rate.fromState,
+          toCity: rate.toCity,
+          toState: rate.toState,
+          vehicleType: rate.vehicleType,
+          prevBasePrice: prevBase,
+          newBasePrice: basePrice,
+          prevFuelSurcharge: prevFuel,
+          newFuelSurcharge: fuelSurcharge,
+          prevTotalRate: prevTotal,
+          newTotalRate: totalRate,
+          updatedBy,
+        },
+      })
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: updated.id,
+        rate_id: updated.rateId,
+        base_price: Number(updated.basePrice),
+        fuel_surcharge: Number(updated.fuelSurcharge),
+        total_rate: Number(updated.totalRate),
+      },
+    })
+  } catch (err) {
+    console.error('Rate PATCH error:', err)
+    return NextResponse.json(
+      { success: false, error: 'Failed to update rate', details: err instanceof Error ? err.message : 'Unknown error' },
+      { status: 500 },
+    )
+  }
+}

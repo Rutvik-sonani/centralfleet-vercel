@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -33,12 +33,28 @@ import {
   User,
   Save,
   X,
+  Pencil,
+  DollarSign,
+  TrendingUp,
+  Calendar,
+  History,
+  Search,
+  Upload,
+  Loader2,
+  MoreVertical,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/admin-layout"
 import { CarrierAPI } from "@/lib/api/carriers"
 import { getAllOrders } from "@/lib/api/orders"
 import DocumentsManager from "@/components/carrier/DocumentsManager"
 import { Textarea } from "@/components/ui/textarea"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import Link from "next/link"
+import { UploadRatesModal } from "@/components/admin/upload-rates-modal"
+import { AddRateModal } from "@/components/admin/add-rate-modal"
+import { EditRateModal } from "@/components/admin/edit-rate-modal"
 
 interface Contact {
   id: string
@@ -74,6 +90,13 @@ interface Carrier {
   activeLoads: number
   availableCapacity: number
   contacts: Contact[]
+  fuel_surcharge_type?: "NA" | "PERCENTAGE_BASED" | "INCLUDED_IN_BASE"
+  fuel_surcharge?: number
+  fuel_surcharge_effective_date?: string
+  fuel_surcharge_notes?: string
+  include_fuel_surcharge_in_base_price?: boolean
+  last_pricing_updated_at?: string
+  last_pricing_updated_by_name?: string
 }
 
 interface QuoteHistory {
@@ -154,6 +177,75 @@ export default function CarrierDetailPage() {
   const [newArea, setNewArea] = useState("") // Declare the setNewArea variable
   const [avgResponseTime, setAvgResponseTime] = useState<string>('2.1hrs')
 
+  const [editPricingOpen, setEditPricingOpen] = useState(false)
+  const [pricingStats, setPricingStats] = useState<{
+    current_fuel_surcharge: number | null
+    effective_date: string | null
+    avg_base_rate: number | null
+    rates_count: number
+    rate_updates_this_quarter: number
+    last_pricing_update: string | null
+    last_pricing_updated_by_name: string | null
+  } | null>(null)
+  const [pricingHistory, setPricingHistory] = useState<Array<{
+    id: string
+    fuel_surcharge_type: string
+    fuel_surcharge: number | null
+    effective_date: string
+    notes: string | null
+    updated_by_name: string | null
+    created_at: string
+  }>>([])
+  const [rateChangeHistory, setRateChangeHistory] = useState<Array<{
+    id: string
+    changedAt: string
+    route: string
+    vehicleType: string | null
+    prevBasePrice: number | null
+    newBasePrice: number
+    prevFuelSurcharge: number | null
+    newFuelSurcharge: number
+    prevTotalRate: number | null
+    newTotalRate: number
+    updatedBy: string
+  }>>([])
+  const [rateChangeHistoryLoading, setRateChangeHistoryLoading] = useState(false)
+  const [rateChangeHistoryPage, setRateChangeHistoryPage] = useState(1)
+  const [rateChangeHistoryPagination, setRateChangeHistoryPagination] = useState<{
+    current_page: number
+    per_page: number
+    total_items: number
+    total_pages: number
+    has_next_page: boolean
+    has_prev_page: boolean
+  } | null>(null)
+  const [pricingForm, setPricingForm] = useState({
+    fuelSurchargeType: "PERCENTAGE_BASED" as "NA" | "PERCENTAGE_BASED" | "INCLUDED_IN_BASE",
+    fuelSurcharge: "",
+    effectiveDate: "",
+    notes: "",
+    includeFuelSurchargeInBasePrice: false,
+  })
+  const [savingPricing, setSavingPricing] = useState(false)
+
+  const [carrierRates, setCarrierRates] = useState<any[]>([])
+  const [carrierRatesLoading, setCarrierRatesLoading] = useState(false)
+  const [ratesSearch, setRatesSearch] = useState("")
+  const [ratesSearchDebounced, setRatesSearchDebounced] = useState("")
+  const [ratesVehicleFilter, setRatesVehicleFilter] = useState("all")
+  const [ratesPage, setRatesPage] = useState(1)
+  const [ratesPagination, setRatesPagination] = useState<{
+    current_page: number
+    per_page: number
+    total_items: number
+    total_pages: number
+    has_next_page: boolean
+    has_prev_page: boolean
+  } | null>(null)
+  const [showRatesUploadModal, setShowRatesUploadModal] = useState(false)
+  const [showRatesAddModal, setShowRatesAddModal] = useState(false)
+  const [rateToEdit, setRateToEdit] = useState<any>(null)
+
   const router = useRouter()
 
   const handleBack = () => {
@@ -174,6 +266,165 @@ export default function CarrierDetailPage() {
 
   const handleViewQuoteDetails = (quoteId: string) => {
     router.push(`/admin/quotes/${quoteId}`)
+  }
+
+  const loadPricing = useCallback(async () => {
+    if (!carrierId) return
+    try {
+      const res = await fetch(`/api/admin/carriers/${carrierId}/pricing`)
+      const data = await res.json()
+      if (data.success && data.stats) setPricingStats(data.stats)
+    } catch {
+      setPricingStats(null)
+    }
+  }, [carrierId])
+
+  const loadPricingHistory = useCallback(async () => {
+    if (!carrierId) return
+    try {
+      const res = await fetch(`/api/admin/carriers/${carrierId}/pricing/history`)
+      const data = await res.json()
+      if (data.success && data.history) setPricingHistory(data.history)
+    } catch {
+      setPricingHistory([])
+    }
+  }, [carrierId])
+
+  const loadRateChangeHistory = useCallback(async () => {
+    if (!carrier?.name) return
+    setRateChangeHistoryLoading(true)
+    try {
+      const res = await fetch(`/api/admin/rates/history?carrier_id=${encodeURIComponent(carrier.name)}&limit=20&page=${rateChangeHistoryPage}`)
+      const data = await res.json()
+      if (data.success && data.data?.history) {
+        setRateChangeHistory(data.data.history)
+        setRateChangeHistoryPagination(data.data.pagination ?? null)
+      } else {
+        setRateChangeHistory([])
+        setRateChangeHistoryPagination(null)
+      }
+    } catch {
+      setRateChangeHistory([])
+      setRateChangeHistoryPagination(null)
+    } finally {
+      setRateChangeHistoryLoading(false)
+    }
+  }, [carrier?.name, rateChangeHistoryPage])
+
+  useEffect(() => {
+    if (carrier?.name) loadRateChangeHistory()
+  }, [carrier?.name, loadRateChangeHistory])
+
+  const openEditPricing = () => {
+    if (!carrier) return
+    setPricingForm({
+      fuelSurchargeType: (carrier.fuel_surcharge_type || "PERCENTAGE_BASED") as "NA" | "PERCENTAGE_BASED" | "INCLUDED_IN_BASE",
+      fuelSurcharge: carrier.fuel_surcharge != null ? String(carrier.fuel_surcharge) : "",
+      effectiveDate: carrier.fuel_surcharge_effective_date || new Date().toISOString().split("T")[0],
+      notes: carrier.fuel_surcharge_notes || "",
+      includeFuelSurchargeInBasePrice: carrier.include_fuel_surcharge_in_base_price ?? false,
+    })
+    setEditPricingOpen(true)
+  }
+
+  const savePricing = async () => {
+    if (!carrierId) return
+    setSavingPricing(true)
+    try {
+      const res = await fetch(`/api/admin/carriers/${carrierId}/pricing`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fuelSurchargeType: pricingForm.fuelSurchargeType,
+          fuelSurcharge: pricingForm.fuelSurcharge ? parseFloat(pricingForm.fuelSurcharge) : null,
+          effectiveDate: pricingForm.effectiveDate || undefined,
+          notes: pricingForm.notes || undefined,
+          includeFuelSurchargeInBasePrice: pricingForm.includeFuelSurchargeInBasePrice,
+        }),
+      })
+      const data = await res.json()
+      if (!data.success) throw new Error(data.error || "Failed to save")
+      setEditPricingOpen(false)
+      loadPricing()
+      loadPricingHistory()
+      const carrierRes = await CarrierAPI.getCarrierAdmin(carrierId)
+      if (carrierRes.success && carrier) {
+        const c = carrierRes.carrier
+        setCarrier({
+          ...carrier,
+          fuel_surcharge_type: c.fuel_surcharge_type,
+          fuel_surcharge: c.fuel_surcharge,
+          fuel_surcharge_effective_date: c.fuel_surcharge_effective_date,
+          fuel_surcharge_notes: c.fuel_surcharge_notes,
+          include_fuel_surcharge_in_base_price: c.include_fuel_surcharge_in_base_price,
+          last_pricing_updated_at: c.last_pricing_updated_at,
+          last_pricing_updated_by_name: c.last_pricing_updated_by_name,
+        })
+      }
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to save pricing")
+    } finally {
+      setSavingPricing(false)
+    }
+  }
+
+  const [ratesPerPage, setRatesPerPage] = useState(20)
+
+  const loadCarrierRates = useCallback(async () => {
+    if (!carrier?.name) return
+    setCarrierRatesLoading(true)
+    try {
+      const params = new URLSearchParams()
+      params.set("carrier_id", carrier.name)
+      params.set("limit", String(ratesPerPage))
+      params.set("page", String(ratesPage))
+      if (ratesSearchDebounced.trim()) params.set("search", ratesSearchDebounced.trim())
+      if (ratesVehicleFilter && ratesVehicleFilter !== "all") params.set("vehicle_type", ratesVehicleFilter)
+      const res = await fetch(`/api/admin/rates?${params.toString()}`)
+      const data = await res.json()
+      if (data.success && data.data?.rates) {
+        setCarrierRates(data.data.rates)
+        setRatesPagination(data.data.pagination ?? null)
+      } else {
+        setCarrierRates([])
+        setRatesPagination(null)
+      }
+    } catch {
+      setCarrierRates([])
+      setRatesPagination(null)
+    } finally {
+      setCarrierRatesLoading(false)
+    }
+  }, [carrier?.name, ratesSearchDebounced, ratesVehicleFilter, ratesPage, ratesPerPage])
+
+  useEffect(() => {
+    const t = setTimeout(() => setRatesSearchDebounced(ratesSearch), 300)
+    return () => clearTimeout(t)
+  }, [ratesSearch])
+
+  useEffect(() => {
+    setRatesPage(1)
+  }, [ratesSearchDebounced, ratesVehicleFilter])
+
+  const handleRatesPageChange = (page: number) => {
+    setRatesPage(Math.max(1, page))
+  }
+
+  const handleRatesPageSizeChange = (size: number) => {
+    setRatesPerPage(size)
+    setRatesPage(1)
+  }
+
+  useEffect(() => {
+    if (carrier?.name) loadCarrierRates()
+  }, [carrier?.name, loadCarrierRates])
+
+  const getRateSourceLabel = (source: string) => {
+    const s = String(source || "").toUpperCase()
+    if (s === "PRICE_SHEET") return "Price Sheet"
+    if (s === "MANUAL_UPLOAD") return "Manual Upload"
+    if (s === "QUOTE") return "Quote"
+    return source || "—"
   }
 
   const handleAddContact = () => {
@@ -726,8 +977,23 @@ export default function CarrierDetailPage() {
                 isPrimary: true,
               },
             ],
+            fuel_surcharge_type: apiCarrier.fuel_surcharge_type,
+            fuel_surcharge: apiCarrier.fuel_surcharge,
+            fuel_surcharge_effective_date: apiCarrier.fuel_surcharge_effective_date,
+            fuel_surcharge_notes: apiCarrier.fuel_surcharge_notes,
+            include_fuel_surcharge_in_base_price: apiCarrier.include_fuel_surcharge_in_base_price,
+            last_pricing_updated_at: apiCarrier.last_pricing_updated_at,
+            last_pricing_updated_by_name: apiCarrier.last_pricing_updated_by_name,
           }
           setCarrier(transformedCarrier)
+          const [pricingRes, historyRes] = await Promise.all([
+            fetch(`/api/admin/carriers/${carrierId}/pricing`),
+            fetch(`/api/admin/carriers/${carrierId}/pricing/history`),
+          ])
+          const pricingData = await pricingRes.json()
+          const historyData = await historyRes.json()
+          if (pricingData.success && pricingData.stats) setPricingStats(pricingData.stats)
+          if (historyData.success && historyData.history) setPricingHistory(historyData.history)
         }
 
         // Transform quote history (quotesResponse already loaded in parallel above)
@@ -1164,6 +1430,8 @@ export default function CarrierDetailPage() {
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="quote-history">Quote History</TabsTrigger>
             <TabsTrigger value="active-loads">Active Loads</TabsTrigger>
+            <TabsTrigger value="rates">Rates</TabsTrigger>
+            <TabsTrigger value="pricing-history">Pricing History</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -1434,6 +1702,61 @@ export default function CarrierDetailPage() {
               </Card>
             </div>
 
+            {/* Pricing Settings - full width after Contact | Company row (match reference design) */}
+            <Card className="border border-gray-200 bg-white">
+              <CardHeader className="pb-4">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xl font-bold text-gray-900">Pricing Settings</CardTitle>
+                  <Button variant="outline" size="sm" onClick={openEditPricing} className="bg-gray-50 border-gray-300 text-gray-700 hover:bg-gray-100">
+                    <Pencil className="h-4 w-4 mr-2" />
+                    Edit Pricing Settings
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-0">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500 mb-1">Fuel Surcharge Type</p>
+                    <p className="text-base font-medium text-gray-900">
+                      {carrier?.fuel_surcharge_type === "NA"
+                        ? "N/A"
+                        : carrier?.fuel_surcharge_type === "INCLUDED_IN_BASE"
+                          ? "Included In Base"
+                          : carrier?.fuel_surcharge_type === "PERCENTAGE_BASED"
+                            ? "Percentage Based"
+                            : "N/A"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500 mb-1">Current Fuel Surcharge %</p>
+                    <p className="text-base font-medium text-gray-900">
+                      {carrier?.fuel_surcharge != null ? `${carrier.fuel_surcharge}%` : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500 mb-1">Effective Date</p>
+                    <p className="text-base font-medium text-gray-900">
+                      {carrier?.fuel_surcharge_effective_date || "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500 mb-1">Last Updated</p>
+                    <p className="text-base font-medium text-gray-900">
+                      {carrier?.last_pricing_updated_at
+                        ? `${new Date(carrier.last_pricing_updated_at).toLocaleDateString()}${carrier.last_pricing_updated_by_name ? ` by ${carrier.last_pricing_updated_by_name}` : ""}`
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-500 mb-1">Notes</p>
+                  <div className="rounded-md border border-gray-200 bg-blue-50/80 px-3 py-2.5">
+                    <p className="text-sm text-gray-800">{carrier?.fuel_surcharge_notes || "—"}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             {/* Coverage Areas */}
             <Card>
               <CardHeader>
@@ -1537,6 +1860,66 @@ export default function CarrierDetailPage() {
                     </div>
                   </div>
                 )}
+              </CardContent>
+            </Card>
+
+            {/* Documents Section - in Overview only */}
+            <div className="mt-4">
+              <DocumentsManager carrierId={carrierId} />
+            </div>
+
+            {/* Internal Notes Section - in Overview only */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Internal Notes</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="border rounded-lg p-4 bg-gray-50">
+                    <div className="flex gap-3">
+                      <Textarea
+                        placeholder="Add a note about this carrier..."
+                        value={newNote}
+                        onChange={(e) => setNewNote(e.target.value)}
+                        rows={3}
+                        className="flex-1"
+                      />
+                      <Button
+                        onClick={handleAddNote}
+                        disabled={!newNote.trim()}
+                        size="sm"
+                        className="bg-blue-600 hover:bg-blue-700"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add Note
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {notes && notes.length > 0 ? (
+                      notes.map((note) => (
+                        <div key={note.id} className="border rounded-lg p-4 bg-white">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-gray-900">{note.authorName || 'System'}</span>
+                              <Badge variant="outline" className="text-xs bg-gray-50">
+                                {note.type === 'MANUAL' ? 'Note' : note.type}
+                              </Badge>
+                            </div>
+                            <span className="text-xs text-gray-500">{note.timestamp}</span>
+                          </div>
+                          <p className="text-sm text-gray-700">{note.content}</p>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                        <p>No internal notes yet.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -1757,67 +2140,459 @@ export default function CarrierDetailPage() {
             </Card>
           </TabsContent>
 
-        </Tabs>
-
-        {/* Documents Section */}
-        <div className="mt-6">
-          <DocumentsManager carrierId={carrierId} />
-        </div>
-
-        {/* Internal Notes Section - Below Tabs */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Internal Notes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="border rounded-lg p-4 bg-gray-50">
-                <div className="flex gap-3">
-                  <Textarea
-                    placeholder="Add a note about this carrier..."
-                    value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    rows={3}
-                    className="flex-1"
+          <TabsContent value="rates" className="space-y-4">
+            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search rates by route..."
+                    value={ratesSearch}
+                    onChange={(e) => setRatesSearch(e.target.value)}
+                    className="pl-9"
                   />
-                  <Button
-                    onClick={handleAddNote}
-                    disabled={!newNote.trim()}
-                    size="sm"
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Note
-                  </Button>
                 </div>
+                <Select value={ratesVehicleFilter} onValueChange={setRatesVehicleFilter}>
+                  <SelectTrigger className="w-full sm:w-[180px]">
+                    <SelectValue placeholder="All Vehicles" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Vehicles</SelectItem>
+                    {Array.from(new Set(carrierRates.map((r: any) => r.vehicle_type || r.vehicleType).filter(Boolean))).sort().map((vt: string) => (
+                      <SelectItem key={vt} value={vt}>{vt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-
-              <div className="space-y-3">
-                {notes && notes.length > 0 ? (
-                  notes.map((note) => (
-                    <div key={note.id} className="border rounded-lg p-4 bg-white">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-900">{note.authorName || 'System'}</span>
-                          <Badge variant="outline" className="text-xs bg-gray-50">
-                            {note.type === 'MANUAL' ? 'Note' : note.type}
-                          </Badge>
-                        </div>
-                        <span className="text-xs text-gray-500">{note.timestamp}</span>
-                      </div>
-                      <p className="text-sm text-gray-700">{note.content}</p>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8 text-gray-500">
-                    <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                    <p>No internal notes yet.</p>
-                  </div>
-                )}
+              <div className="flex gap-2 w-full sm:w-auto">
+                <Button variant="outline" onClick={() => setShowRatesUploadModal(true)}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Import CSV
+                </Button>
+                <Button onClick={() => setShowRatesAddModal(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Rate
+                </Button>
               </div>
             </div>
-          </CardContent>
-        </Card>
+
+            <Card>
+              <div className="overflow-x-auto">
+                {carrierRatesLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="font-medium">ROUTE</TableHead>
+                        <TableHead className="font-medium">PICKUP</TableHead>
+                        <TableHead className="font-medium">DELIVERY</TableHead>
+                        <TableHead className="font-medium">VEHICLE TYPE</TableHead>
+                        <TableHead className="font-medium">BASE</TableHead>
+                        <TableHead className="font-medium">FUEL %</TableHead>
+                        <TableHead className="font-medium">TOTAL</TableHead>
+                        <TableHead className="font-medium">VALID FROM</TableHead>
+                        <TableHead className="font-medium">LAST UPDATED</TableHead>
+                        <TableHead className="font-medium">SOURCE</TableHead>
+                        <TableHead className="font-medium w-[60px]">ACTIONS</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {carrierRates.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={11} className="text-center text-muted-foreground py-8">
+                            No rates found. Use &quot;Add Rate&quot; or &quot;Import CSV&quot; to add rates.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        carrierRates.map((rate: any) => {
+                          const from = (rate.route?.from ?? `${rate.fromCity ?? ""}, ${rate.fromState ?? ""}`.trim()) || "—"
+                          const to = (rate.route?.to ?? `${rate.toCity ?? ""}, ${rate.toState ?? ""}`.trim()) || "—"
+                          const routeLabel = `${from} → ${to}`
+                          const vehicleType = rate.vehicle_type ?? rate.vehicleType ?? "—"
+                          const base = rate.base_price ?? rate.basePrice ?? 0
+                          const fuelPct = rate.fuel_surcharge ?? rate.fuelSurcharge ?? pricingStats?.current_fuel_surcharge ?? 0
+                          const total = rate.price ?? rate.totalRate ?? 0
+                          const validFrom = rate.received_at ? new Date(rate.received_at).toISOString().slice(0, 10) : "—"
+                          const lastUpdated = rate.updated_at ? new Date(rate.updated_at).toISOString().slice(0, 10) : "—"
+                          return (
+                            <TableRow key={rate.id}>
+                              <TableCell className="font-medium">{routeLabel}</TableCell>
+                              <TableCell>{from}</TableCell>
+                              <TableCell>{to}</TableCell>
+                              <TableCell>
+                                <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+                                  {vehicleType}
+                                </span>
+                              </TableCell>
+                              <TableCell>${Number(base).toLocaleString()}</TableCell>
+                              <TableCell>{fuelPct != null ? `${fuelPct}%` : "—"}</TableCell>
+                              <TableCell className="font-bold">${Number(total).toLocaleString()}</TableCell>
+                              <TableCell>{validFrom}</TableCell>
+                              <TableCell>{lastUpdated}</TableCell>
+                              <TableCell>
+                                <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+                                  {getRateSourceLabel(rate.source ?? rate.sourceType ?? "")}
+                                </span>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8"
+                                    onClick={() => setRateToEdit({
+                                      id: rate.id,
+                                      base_price: rate.base_price ?? rate.basePrice,
+                                      fuel_surcharge: rate.fuel_surcharge ?? rate.fuelSurcharge,
+                                      route: rate.route,
+                                      vehicle_type: rate.vehicle_type ?? rate.vehicleType,
+                                    })}
+                                    title="Edit rate"
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                                    <Link href={`/admin/rates?carrier=${encodeURIComponent(carrier?.name ?? "")}&highlight=${rate.id}`} title="View in rates">
+                                      <MoreVertical className="h-4 w-4" />
+                                    </Link>
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+              <CardFooter className="border-t pt-4">
+                <p className="text-sm text-muted-foreground">
+                  % Fuel % is inherited from carrier pricing settings. Current: {pricingStats?.current_fuel_surcharge != null ? `${pricingStats.current_fuel_surcharge}%` : "—"}
+                </p>
+              </CardFooter>
+            </Card>
+
+            {ratesPagination && ratesPagination.total_items > 0 && (
+              <Card className="bg-white border border-gray-200 rounded-xl shadow-sm">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm text-gray-600">
+                        Showing {((ratesPagination.current_page - 1) * ratesPagination.per_page) + 1} to {Math.min(ratesPagination.current_page * ratesPagination.per_page, ratesPagination.total_items)} of {ratesPagination.total_items} rates
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-600">Show:</span>
+                        <Select value={String(ratesPerPage)} onValueChange={(v) => handleRatesPageSizeChange(parseInt(v))} disabled={carrierRatesLoading}>
+                          <SelectTrigger className="w-20 h-8 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="10">10</SelectItem>
+                            <SelectItem value="20">20</SelectItem>
+                            <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <span className="text-sm text-gray-600">per page</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Button variant="outline" size="sm" onClick={() => handleRatesPageChange(ratesPagination.current_page - 1)} disabled={!ratesPagination.has_prev_page || carrierRatesLoading} className="h-8 px-3">
+                        <ChevronLeft className="h-3 w-3" /> Previous
+                      </Button>
+                      {Array.from({ length: Math.min(5, ratesPagination.total_pages) }, (_, i) => {
+                        const pageNum = ratesPagination.total_pages <= 5 ? i + 1 : ratesPagination.current_page <= 3 ? i + 1 : ratesPagination.current_page >= ratesPagination.total_pages - 2 ? ratesPagination.total_pages - 4 + i : ratesPagination.current_page - 2 + i
+                        return (
+                          <Button key={pageNum} variant={ratesPagination.current_page === pageNum ? "default" : "outline"} size="sm" onClick={() => handleRatesPageChange(pageNum)} disabled={carrierRatesLoading} className="h-8 w-8 p-0 text-xs">
+                            {pageNum}
+                          </Button>
+                        )
+                      })}
+                      <Button variant="outline" size="sm" onClick={() => handleRatesPageChange(ratesPagination.current_page + 1)} disabled={!ratesPagination.has_next_page || carrierRatesLoading} className="h-8 px-3">
+                        Next <ChevronRight className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <UploadRatesModal
+              isOpen={showRatesUploadModal}
+              onClose={() => setShowRatesUploadModal(false)}
+              onUploaded={() => { setShowRatesUploadModal(false); loadCarrierRates() }}
+              fixedCarrierName={carrier?.name ?? undefined}
+              fixedCarrierId={carrier?.id ?? undefined}
+            />
+            <AddRateModal
+              isOpen={showRatesAddModal}
+              onClose={() => setShowRatesAddModal(false)}
+              onSaved={() => { setShowRatesAddModal(false); loadCarrierRates(); loadRateChangeHistory() }}
+              defaultCarrierName={carrier?.name ?? undefined}
+              lockCarrier
+            />
+            <EditRateModal
+              open={!!rateToEdit}
+              onOpenChange={(open) => !open && setRateToEdit(null)}
+              rate={rateToEdit}
+              onSaved={() => { loadCarrierRates(); loadRateChangeHistory(); setRateToEdit(null) }}
+            />
+          </TabsContent>
+
+          <TabsContent value="pricing-history" className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="pt-6">
+                  <p className="text-sm font-medium text-muted-foreground">Current Fuel Surcharge</p>
+                  <p className="text-2xl font-bold">
+                    {pricingStats?.current_fuel_surcharge != null ? `${pricingStats.current_fuel_surcharge}%` : "—"}
+                  </p>
+                  {pricingStats?.effective_date && (
+                    <p className="text-xs text-muted-foreground mt-1">Effective {pricingStats.effective_date}</p>
+                  )}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <p className="text-sm font-medium text-muted-foreground">Avg Base Rate</p>
+                  <p className="text-2xl font-bold">
+                    {pricingStats?.avg_base_rate != null ? `$${Number(pricingStats.avg_base_rate).toLocaleString()}` : "—"}
+                  </p>
+                  {pricingStats && pricingStats.rates_count > 0 && (
+                    <p className="text-xs text-muted-foreground mt-1">Across {pricingStats.rates_count} rates</p>
+                  )}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <p className="text-sm font-medium text-muted-foreground">Rate Updates This Quarter</p>
+                  <p className="text-2xl font-bold">{pricingStats?.rate_updates_this_quarter ?? "—"}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Q{Math.floor(new Date().getMonth() / 3) + 1} {new Date().getFullYear()}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="pt-6">
+                  <p className="text-sm font-medium text-muted-foreground">Last Pricing Update</p>
+                  <p className="text-2xl font-bold">{pricingStats?.last_pricing_update || "—"}</p>
+                  {pricingStats?.last_pricing_updated_by_name && (
+                    <p className="text-xs text-muted-foreground mt-1">By {pricingStats.last_pricing_updated_by_name}</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+            <Card>
+              <CardHeader>
+                <CardTitle>% Fuel Surcharge History</CardTitle>
+                <CardDescription>Changes to fuel surcharge over time</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {pricingHistory.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No fuel surcharge history yet.</p>
+                ) : (
+                  <ul className="space-y-4">
+                    {pricingHistory.map((entry, idx) => (
+                      <li key={entry.id} className="flex gap-4">
+                        <div className={`flex-shrink-0 w-3 h-3 rounded-full mt-1.5 ${idx === 0 ? "bg-blue-600" : "bg-gray-300"}`} />
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium">
+                              {new Date(entry.effective_date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                            </span>
+                            {entry.fuel_surcharge != null && (
+                              <Badge variant={idx === 0 ? "default" : "secondary"}>
+                                {entry.fuel_surcharge}%
+                              </Badge>
+                            )}
+                          </div>
+                          {(entry.updated_by_name || entry.notes) && (
+                            <p className="text-sm text-muted-foreground mt-0.5">
+                              {entry.updated_by_name && `Updated by ${entry.updated_by_name}`}
+                              {entry.updated_by_name && entry.notes && " • "}
+                              {entry.notes}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Clock className="h-5 w-5 text-muted-foreground" />
+                  <CardTitle>Rate Change History</CardTitle>
+                </div>
+                <CardDescription>Individual rate changes over time (base price, fuel %, total)</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {rateChangeHistoryLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : rateChangeHistory.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No rate change history yet. Changes when you add or update manual rates will appear here.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="font-medium">DATE</TableHead>
+                          <TableHead className="font-medium">ROUTE</TableHead>
+                          <TableHead className="font-medium">VEHICLE</TableHead>
+                          <TableHead className="font-medium">PREV BASE</TableHead>
+                          <TableHead className="font-medium">NEW BASE</TableHead>
+                          <TableHead className="font-medium">PREV FUEL %</TableHead>
+                          <TableHead className="font-medium">NEW FUEL %</TableHead>
+                          <TableHead className="font-medium">PREV TOTAL</TableHead>
+                          <TableHead className="font-medium">NEW TOTAL</TableHead>
+                          <TableHead className="font-medium">UPDATED BY</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {rateChangeHistory.map((h) => (
+                          <TableRow key={h.id}>
+                            <TableCell>{new Date(h.changedAt).toISOString().slice(0, 10)}</TableCell>
+                            <TableCell>{h.route}</TableCell>
+                            <TableCell>
+                              <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+                                {h.vehicleType ?? "—"}
+                              </span>
+                            </TableCell>
+                            <TableCell>{h.prevBasePrice != null ? `$${Number(h.prevBasePrice).toLocaleString()}` : "—"}</TableCell>
+                            <TableCell className="font-bold">${Number(h.newBasePrice).toLocaleString()}</TableCell>
+                            <TableCell>{h.prevFuelSurcharge != null ? `${h.prevFuelSurcharge}%` : "—"}</TableCell>
+                            <TableCell className="font-bold">{h.newFuelSurcharge}%</TableCell>
+                            <TableCell>{h.prevTotalRate != null ? `$${Number(h.prevTotalRate).toLocaleString()}` : "—"}</TableCell>
+                            <TableCell className="font-bold">${Number(h.newTotalRate).toLocaleString()}</TableCell>
+                            <TableCell>{h.updatedBy}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+                {rateChangeHistoryPagination && rateChangeHistoryPagination.total_items > 0 && rateChangeHistoryPagination.total_pages > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {(rateChangeHistoryPagination.current_page - 1) * rateChangeHistoryPagination.per_page + 1}–
+                      {Math.min(rateChangeHistoryPagination.current_page * rateChangeHistoryPagination.per_page, rateChangeHistoryPagination.total_items)} of {rateChangeHistoryPagination.total_items}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!rateChangeHistoryPagination.has_prev_page || rateChangeHistoryLoading}
+                        onClick={() => setRateChangeHistoryPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft className="h-3 w-3 mr-1" /> Previous
+                      </Button>
+                      <span className="text-sm text-muted-foreground px-2">
+                        Page {rateChangeHistoryPagination.current_page} of {rateChangeHistoryPagination.total_pages}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!rateChangeHistoryPagination.has_next_page || rateChangeHistoryLoading}
+                        onClick={() => setRateChangeHistoryPage((p) => p + 1)}
+                      >
+                        Next <ChevronRight className="h-3 w-3 ml-1" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+        </Tabs>
+
+        {/* Edit Pricing Settings modal - image 2 & 3 */}
+        <Dialog open={editPricingOpen} onOpenChange={setEditPricingOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Edit Pricing Settings</DialogTitle>
+              <CardDescription>
+                Update fuel surcharge settings for {carrier?.name || "this carrier"}.
+              </CardDescription>
+            </DialogHeader>
+            <div className="space-y-4 pt-2">
+              <div>
+                <Label>Fuel Surcharge Type</Label>
+                <Select
+                  value={pricingForm.fuelSurchargeType}
+                  onValueChange={(v) => setPricingForm({ ...pricingForm, fuelSurchargeType: v as "NA" | "PERCENTAGE_BASED" | "INCLUDED_IN_BASE" })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NA">N/A</SelectItem>
+                    <SelectItem value="PERCENTAGE_BASED">Percentage Based</SelectItem>
+                    <SelectItem value="INCLUDED_IN_BASE">Included In Base</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {pricingForm.fuelSurchargeType === "PERCENTAGE_BASED" && (
+                <div>
+                  <Label>Current Fuel Surcharge %</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={pricingForm.fuelSurcharge}
+                      onChange={(e) => setPricingForm({ ...pricingForm, fuelSurcharge: e.target.value })}
+                      placeholder="e.g. 26"
+                    />
+                    <span className="text-muted-foreground">%</span>
+                  </div>
+                </div>
+              )}
+              <div>
+                <Label>Effective Date</Label>
+                <Input
+                  type="date"
+                  value={pricingForm.effectiveDate}
+                  onChange={(e) => setPricingForm({ ...pricingForm, effectiveDate: e.target.value })}
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="includeFuelInBase"
+                  checked={pricingForm.includeFuelSurchargeInBasePrice}
+                  onCheckedChange={(checked) => setPricingForm({ ...pricingForm, includeFuelSurchargeInBasePrice: !!checked })}
+                />
+                <Label htmlFor="includeFuelInBase" className="text-sm font-normal">
+                  Include fuel surcharge in base price
+                </Label>
+              </div>
+              <div>
+                <Label>Notes (optional)</Label>
+                <Textarea
+                  value={pricingForm.notes}
+                  onChange={(e) => setPricingForm({ ...pricingForm, notes: e.target.value })}
+                  placeholder="e.g. Standard fuel surcharge for Q1 2026"
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setEditPricingOpen(false)} disabled={savingPricing}>
+                Cancel
+              </Button>
+              <Button onClick={savePricing} disabled={savingPricing}>
+                {savingPricing ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Add Contact Modal */}

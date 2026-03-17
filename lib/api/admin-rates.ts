@@ -56,6 +56,8 @@ export interface AdminRate {
   } | null
   vehicle_type: string | null
   equipment: string
+  base_price?: number
+  fuel_surcharge?: number
   price: number
   customer_price: number
   margin: number

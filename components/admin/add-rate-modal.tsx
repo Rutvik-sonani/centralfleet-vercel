@@ -5,7 +5,6 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import {
   Dialog,
   DialogContent,
@@ -17,7 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import GoogleMapsCityAutocomplete from "@/components/ui/google-maps-city-autocomplete"
-import { Upload, X, ChevronDown, Loader2 } from "lucide-react"
+import { ChevronDown, Loader2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 const CARRIER_SEARCH_DEBOUNCE_MS = 300
@@ -28,6 +27,10 @@ interface AddRateModalProps {
   isOpen: boolean
   onClose: () => void
   onSaved?: () => void
+  /** When set, carrier field is pre-filled (e.g. when opening from carrier detail Rates tab). */
+  defaultCarrierName?: string
+  /** When true, carrier is fixed and cannot be edited/searched. */
+  lockCarrier?: boolean
 }
 
 const vehicleTypes = ["SUV", "Sedan", "Pick-up"]
@@ -37,11 +40,11 @@ interface CarrierOption {
   name: string
 }
 
-export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
+export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, lockCarrier }: AddRateModalProps) {
   const { toast } = useToast()
   const carrierInputRef = useRef<HTMLInputElement>(null)
   const [formData, setFormData] = useState({
-    carrier: "",
+    carrier: defaultCarrierName ?? "",
     originCity: "",
     destinationCity: "",
     vehicleType: "",
@@ -50,9 +53,7 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
     fuelSurcharge: "",
     totalRate: "",
     validUntil: "",
-    notes: "",
   })
-  const [attachments, setAttachments] = useState<File[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [carrierDropdownOpen, setCarrierDropdownOpen] = useState(false)
   const [carrierOptions, setCarrierOptions] = useState<CarrierOption[]>([])
@@ -60,6 +61,14 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
   const carrierSearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const carrierSearchRequestSeqRef = useRef(0)
   const carrierSearchAbortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    if (isOpen && defaultCarrierName) {
+      setFormData((prev) => ({ ...prev, carrier: defaultCarrierName }))
+    }
+  }, [isOpen, defaultCarrierName])
+
+  const isCarrierLocked = Boolean(lockCarrier && defaultCarrierName)
 
   const fetchCarriers = useCallback(async (query: string) => {
     if (!query || query.length < CARRIER_SEARCH_MIN_LENGTH) {
@@ -96,6 +105,12 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
   }, [])
 
   useEffect(() => {
+    if (isCarrierLocked) {
+      setCarrierOptions([])
+      setCarrierSearchLoading(false)
+      setCarrierDropdownOpen(false)
+      return
+    }
     const q = formData.carrier.trim()
     if (carrierSearchTimeoutRef.current) {
       clearTimeout(carrierSearchTimeoutRef.current)
@@ -127,15 +142,6 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
     }
   }
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || [])
-    setAttachments((prev) => [...prev, ...files])
-  }
-
-  const removeAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index))
-  }
-
   const resetForm = () => {
     setFormData({
       carrier: "",
@@ -147,9 +153,7 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
       fuelSurcharge: "",
       totalRate: "",
       validUntil: "",
-      notes: "",
     })
-    setAttachments([])
   }
 
   const handleSubmit = async () => {
@@ -165,9 +169,14 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
           vehicleType: formData.vehicleType,
           equipment: formData.equipment,
           baseRate: formData.baseRate ? Number(formData.baseRate) : undefined,
-          fuelSurcharge: formData.baseRate && formData.totalRate
-            ? Number((Number(formData.totalRate) - Number(formData.baseRate)).toFixed(2))
-            : undefined,
+          fuelSurcharge: (() => {
+            const fuelStr = formData.fuelSurcharge?.trim()
+            if (fuelStr && !Number.isNaN(Number(fuelStr))) return Number(fuelStr)
+            const base = Number(formData.baseRate)
+            const total = Number(formData.totalRate)
+            if (base > 0 && total >= base) return Number((((total - base) / base) * 100).toFixed(2))
+            return undefined
+          })(),
           totalRate: formData.totalRate ? Number(formData.totalRate) : undefined,
           validUntil: formData.validUntil || undefined,
         }),
@@ -206,7 +215,13 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        onInteractOutside={(e) => {
+          const target = e.target as HTMLElement
+          if (target.closest?.(".pac-container")) e.preventDefault()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Add Manual Rate</DialogTitle>
           <DialogDescription>Enter rate information manually from carrier communication.</DialogDescription>
@@ -216,77 +231,81 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
           {/* Carrier: search from API or type manually */}
           <div>
             <Label htmlFor="carrier">Carrier *</Label>
-            <Popover open={carrierDropdownOpen} onOpenChange={setCarrierDropdownOpen}>
-              <PopoverTrigger asChild>
-                <div className="relative">
-                  <Input
-                    id="carrier"
-                    ref={carrierInputRef}
-                    type="text"
-                    placeholder="Search or type carrier name"
-                    value={formData.carrier}
-                    onChange={(e) => handleInputChange("carrier", e.target.value)}
-                    onFocus={() => setCarrierDropdownOpen(true)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setCarrierDropdownOpen(false)
-                    }}
-                    className="pr-9"
-                    autoComplete="off"
-                  />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
-                    {carrierSearchLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </span>
-                </div>
-              </PopoverTrigger>
-              <PopoverContent
-                className="w-[var(--radix-popover-trigger-width)] p-0"
-                align="start"
-                onOpenAutoFocus={(e) => e.preventDefault()}
-                onInteractOutside={(e) => {
-                  // Keep dropdown open when interacting with the input itself
-                  if (carrierInputRef.current && carrierInputRef.current.contains(e.target as Node)) {
-                    e.preventDefault()
-                  }
-                }}
-              >
-                {formData.carrier.trim().length < CARRIER_SEARCH_MIN_LENGTH ? (
-                  <p className="py-3 px-3 text-sm text-muted-foreground">
-                    Type at least {CARRIER_SEARCH_MIN_LENGTH} characters to search carriers.
-                  </p>
-                ) : carrierSearchLoading ? (
-                  <p className="py-3 px-3 text-sm text-muted-foreground flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Searching…
-                  </p>
-                ) : carrierOptions.length === 0 ? (
-                  <p className="py-3 px-3 text-sm text-muted-foreground">
-                    No carriers found. You can use the text above as the carrier name.
-                  </p>
-                ) : (
-                  <ul className="max-h-[220px] overflow-y-auto py-1">
-                    {carrierOptions.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          type="button"
-                          className="w-full text-left px-3 py-2 text-sm hover:bg-accent focus:bg-accent focus:outline-none"
-                          onMouseDown={(e) => {
-                            e.preventDefault()
-                            handleInputChange("carrier", c.name)
-                            setCarrierDropdownOpen(false)
-                          }}
-                          onClick={() => carrierInputRef.current?.focus()}
-                        >
-                          {c.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </PopoverContent>
-            </Popover>
+            {isCarrierLocked ? (
+              <Input id="carrier" type="text" value={formData.carrier} disabled />
+            ) : (
+              <Popover open={carrierDropdownOpen} onOpenChange={setCarrierDropdownOpen}>
+                <PopoverTrigger asChild>
+                  <div className="relative">
+                    <Input
+                      id="carrier"
+                      ref={carrierInputRef}
+                      type="text"
+                      placeholder="Search or type carrier name"
+                      value={formData.carrier}
+                      onChange={(e) => handleInputChange("carrier", e.target.value)}
+                      onFocus={() => setCarrierDropdownOpen(true)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setCarrierDropdownOpen(false)
+                      }}
+                      className="pr-9"
+                      autoComplete="off"
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground">
+                      {carrierSearchLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </span>
+                  </div>
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-[var(--radix-popover-trigger-width)] p-0"
+                  align="start"
+                  onOpenAutoFocus={(e) => e.preventDefault()}
+                  onInteractOutside={(e) => {
+                    // Keep dropdown open when interacting with the input itself
+                    if (carrierInputRef.current && carrierInputRef.current.contains(e.target as Node)) {
+                      e.preventDefault()
+                    }
+                  }}
+                >
+                  {formData.carrier.trim().length < CARRIER_SEARCH_MIN_LENGTH ? (
+                    <p className="py-3 px-3 text-sm text-muted-foreground">
+                      Type at least {CARRIER_SEARCH_MIN_LENGTH} characters to search carriers.
+                    </p>
+                  ) : carrierSearchLoading ? (
+                    <p className="py-3 px-3 text-sm text-muted-foreground flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Searching…
+                    </p>
+                  ) : carrierOptions.length === 0 ? (
+                    <p className="py-3 px-3 text-sm text-muted-foreground">
+                      No carriers found. You can use the text above as the carrier name.
+                    </p>
+                  ) : (
+                    <ul className="max-h-[220px] overflow-y-auto py-1">
+                      {carrierOptions.map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-accent focus:bg-accent focus:outline-none"
+                            onMouseDown={(e) => {
+                              e.preventDefault()
+                              handleInputChange("carrier", c.name)
+                              setCarrierDropdownOpen(false)
+                            }}
+                            onClick={() => carrierInputRef.current?.focus()}
+                          >
+                            {c.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
 
           {/* Route Information */}
@@ -396,52 +415,6 @@ export function AddRateModal({ isOpen, onClose, onSaved }: AddRateModalProps) {
               onChange={(e) => setFormData({ ...formData, validUntil: e.target.value })}
               className="w-full mt-1"
             />
-          </div>
-
-          {/* Notes */}
-          <div>
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea
-              id="notes"
-              placeholder="Additional notes about this rate..."
-              value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              rows={3}
-            />
-          </div>
-
-          {/* File Attachments */}
-          <div className="space-y-3">
-            <Label>Attachments</Label>
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
-              <div className="text-center">
-                <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                <p className="text-sm text-gray-600 mb-2">Upload rate sheets, emails, or other documents</p>
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                  id="file-upload"
-                />
-                <Button variant="outline" size="sm" onClick={() => document.getElementById("file-upload")?.click()}>
-                  Choose Files
-                </Button>
-              </div>
-            </div>
-            {attachments.length > 0 && (
-              <div className="space-y-2">
-                {attachments.map((file, index) => (
-                  <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-                    <span className="text-sm text-gray-700">{file.name}</span>
-                    <Button variant="ghost" size="sm" onClick={() => removeAttachment(index)}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
 
