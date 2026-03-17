@@ -85,7 +85,9 @@ export async function generatePDFFromHTML(html: string): Promise<Buffer> {
   try {
     const page = await browser.newPage()
     await page.setViewport({ width: A4_WIDTH_PX, height: A4_HEIGHT_PX })
-    await page.setContent(html, { waitUntil: 'networkidle0' })
+    // Use 'load' (not 'networkidle0') so we don't wait for all network to go idle —
+    // external resources (fonts, logo) can keep connections open and cause 30s timeouts.
+    await page.setContent(html, { waitUntil: 'load', timeout: 12000 })
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -108,7 +110,7 @@ export async function generateInvoicePDFWithPuppeteer(invoice: PuppeteerInvoice)
     
     const html = generateInvoiceHTML(invoice)
     
-    await page.setContent(html, { waitUntil: 'networkidle0' })
+    await page.setContent(html, { waitUntil: 'load', timeout: 12000 })
     
     const pdf = await page.pdf({
       format: 'A4',
