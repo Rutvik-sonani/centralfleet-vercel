@@ -5,5 +5,6 @@ declare module '@react-pdf/renderer' {
   export const Text: any
   export const View: any
   export const StyleSheet: any
+  export const Image: any
 }
 

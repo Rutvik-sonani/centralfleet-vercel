@@ -2,6 +2,8 @@
   React-PDF based generator for pixel-accurate invoice PDFs without relying on DOM capture.
   This avoids CSP/CDN issues and works entirely in the client using @react-pdf/renderer.
 */
+import path from 'path'
+import { existsSync, readFileSync } from 'fs'
 
 export type ReactPDFInvoice = {
   number: string
@@ -341,10 +343,48 @@ function currency(v: number) {
   return `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+const LOGO_FILENAMES = ['centralfleet.jpeg', 'centralfleet.jpg']
+
+/** Resolve project root: cwd when run from repo root, or one level up from this file (lib -> project). */
+function getProjectRoot(): string {
+  const cwd = process.cwd()
+  if (typeof __dirname !== 'undefined') {
+    const fromLib = path.resolve(__dirname, '..')
+    if (existsSync(path.join(fromLib, 'public'))) return fromLib
+  }
+  return cwd
+}
+
+function getLogoPath(): string | null {
+  const projectRoot = getProjectRoot()
+  const publicDir = path.join(projectRoot, 'public')
+  for (const name of LOGO_FILENAMES) {
+    const p = path.join(publicDir, name)
+    if (existsSync(p)) return path.resolve(p)
+  }
+  return null
+}
+
+/** Embed logo as base64 data URL so React-PDF Image works reliably (no file:// or path issues). */
+function getLogoDataUrl(): string | null {
+  const filePath = getLogoPath()
+  if (!filePath) return null
+  try {
+    const buffer = readFileSync(filePath)
+    const ext = path.extname(filePath).toLowerCase()
+    const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.png' ? 'image/png' : 'image/jpeg'
+    const base64 = buffer.toString('base64')
+    return `data:${mime};base64,${base64}`
+  } catch {
+    return null
+  }
+}
+
 export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<Buffer> {
   const reactPdf = await import('@react-pdf/renderer')
-  const { pdf, Document, Page, Text, View, StyleSheet } = reactPdf
+  const { pdf, Document, Page, Text, View, StyleSheet, Image } = reactPdf
 
+  const logoSrc = getLogoDataUrl()
   const fuelSurchargeAmount = data.fuelSurcharge ?? 0
   const transportRows = data.lineItems.map((item, i) => {
     const v = data.vehicles?.[i]
@@ -368,6 +408,7 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
     page: { padding: 0, margin: 0, fontSize: 13, fontFamily: 'Helvetica', color: BODY_TEXT },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingTop: Math.round(36 * V), paddingBottom: Math.round(28 * V), paddingHorizontal: 48, borderBottomWidth: 2, borderBottomColor: GREEN },
     logoPlaceholder: { minHeight: 44 },
+    logoImage: { height: 80, width: 'auto' },
     logoText: { fontSize: 20, fontWeight: 700, color: GREEN },
     companyBlock: { textAlign: 'right', alignItems: 'flex-end', maxWidth: 260 },
     companyName: { fontSize: 15, fontWeight: 700, color: CHARCOAL, marginBottom: 6, letterSpacing: -0.2, textAlign: 'right' },
@@ -437,7 +478,9 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
     <Document>
       <Page size="A4" style={styles.page} wrap={false}>
         <View style={styles.header}>
-          <View style={styles.logoPlaceholder}><Text style={styles.logoText}>Central Fleet</Text></View>
+          <View style={styles.logoPlaceholder}>
+            {logoSrc ? <Image src={logoSrc} style={styles.logoImage} /> : <Text style={styles.logoText}>Central Fleet</Text>}
+          </View>
           <View style={styles.companyBlock}>
             <Text style={styles.companyName}>{data.company.name}</Text>
             <Text style={styles.companyDetails}>
