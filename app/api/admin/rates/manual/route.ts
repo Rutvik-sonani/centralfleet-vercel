@@ -121,6 +121,7 @@ export async function POST(request: NextRequest) {
         toCity: to.city,
         toState: to.state,
         vehicleType: vehicleTypeVal,
+        deletedAt: null,
       },
     })
 

@@ -27,8 +27,8 @@ export async function POST(
     }
 
     // Get carrier details
-    const carrier = await prisma.carrier.findUnique({
-      where: { id: carrierId },
+    const carrier = await prisma.carrier.findFirst({
+      where: { id: carrierId, deletedAt: null },
       select: {
         id: true,
         name: true,

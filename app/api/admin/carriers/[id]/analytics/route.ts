@@ -52,8 +52,8 @@ export async function GET(
     const dateRange = getDateRange(period)
 
     // Verify carrier exists
-    const carrier = await prisma.carrier.findUnique({
-      where: { id: carrierId }
+    const carrier = await prisma.carrier.findFirst({
+      where: { id: carrierId, deletedAt: null }
     })
 
     if (!carrier) {

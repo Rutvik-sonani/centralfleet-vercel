@@ -26,10 +26,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.log('Regenerating link for customer ID:', customerId)
 
     // Get the customer/user data
-    const user = await prisma.user.findUnique({
+    const user = await prisma.user.findFirst({
       where: { 
         id: customerId,
-        role: 'CUSTOMER'
+        role: 'CUSTOMER',
+        deletedAt: null,
       }
     })
 

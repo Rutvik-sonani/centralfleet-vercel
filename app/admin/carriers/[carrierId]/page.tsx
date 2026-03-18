@@ -44,8 +44,11 @@ import {
   MoreVertical,
   ChevronLeft,
   ChevronRight,
+  Trash2,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/admin-layout"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
+import { useToast } from "@/hooks/use-toast"
 import { CarrierAPI } from "@/lib/api/carriers"
 import { getAllOrders } from "@/lib/api/orders"
 import DocumentsManager from "@/components/carrier/DocumentsManager"
@@ -247,9 +250,15 @@ export default function CarrierDetailPage() {
   const [rateToEdit, setRateToEdit] = useState<any>(null)
 
   const router = useRouter()
+  const { toast } = useToast()
+  const [deleteCarrierOpen, setDeleteCarrierOpen] = useState(false)
 
   const handleBack = () => {
     router.push("/admin/carriers")
+  }
+
+  const handleDeleteCarrier = async () => {
+    setDeleteCarrierOpen(true)
   }
 
   const handleViewAllOrders = () => {
@@ -1282,6 +1291,25 @@ export default function CarrierDetailPage() {
   return (
     <DashboardLayout currentPage="carriers">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteCarrierOpen}
+          onOpenChange={setDeleteCarrierOpen}
+          title="Delete carrier?"
+          description="This will soft-delete (hide) the carrier and all its rates."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            const res = await fetch(`/api/admin/carriers/${carrierId}`, { method: "DELETE" })
+            const data = await res.json()
+            if (!res.ok || !data.success) {
+              toast({ title: "Delete failed", description: data?.error || "Failed to delete carrier", variant: "destructive" })
+              return
+            }
+            toast({ title: "Deleted", description: "Carrier deleted." })
+            router.push("/admin/carriers")
+          }}
+        />
         {/* Page Header */}
         <div className="bg-white rounded-lg border p-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -1362,6 +1390,14 @@ export default function CarrierDetailPage() {
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Carriers
+              </Button>
+              <Button
+                onClick={handleDeleteCarrier}
+                variant="outline"
+                className="border-red-200 text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete
               </Button>
             </div>
           </div>

@@ -266,7 +266,7 @@ export async function getAllCarriers(filters: AdminCarrierFilters = {}): Promise
 export async function getCarrierById(carrierId: string): Promise<Carrier | null> {
   try {
     const carrier = await prisma.carrier.findUnique({
-      where: { id: carrierId },
+      where: { id: carrierId, deletedAt: null },
       include: {
         lastPricingUpdatedBy: { select: { firstName: true, lastName: true } }
       }
@@ -451,11 +451,26 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
 }
 
 // Delete carrier
-export async function deleteCarrier(carrierId: string): Promise<boolean> {
+export async function deleteCarrier(carrierId: string, deletedById?: number): Promise<boolean> {
   try {
-    await prisma.carrier.delete({
-      where: { id: carrierId }
-    })
+    const now = new Date()
+    await prisma.$transaction([
+      prisma.carrier.update({
+        where: { id: carrierId },
+        data: {
+          deletedAt: now,
+          deletedById: deletedById ?? null,
+        },
+      }),
+      // Soft-delete all rates for this carrier as well.
+      prisma.rate.updateMany({
+        where: { carrierId, deletedAt: null },
+        data: {
+          deletedAt: now,
+          deletedById: deletedById ?? null,
+        },
+      }),
+    ])
     
     return true
   } catch (error) {
@@ -468,6 +483,7 @@ export async function deleteCarrier(carrierId: string): Promise<boolean> {
 // When forStats is true, status is omitted so counts can be computed per status with same filters.
 function buildCarrierWhereClause(filters: AdminCarrierFilters = {}, forStats = false): Record<string, unknown> {
   const whereClause: any = {}
+  whereClause.deletedAt = null
   if (!forStats && filters.status) {
     whereClause.status = filters.status.toUpperCase()
   }

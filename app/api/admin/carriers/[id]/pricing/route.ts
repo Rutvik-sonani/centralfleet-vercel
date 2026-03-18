@@ -22,6 +22,7 @@ export async function GET(
       select: {
         id: true,
         name: true,
+        deletedAt: true,
         fuelSurchargeType: true,
         fuelSurcharge: true,
         fuelSurchargeEffectiveDate: true,
@@ -33,6 +34,9 @@ export async function GET(
     })
 
     if (!carrier) {
+      return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
+    }
+    if (carrier.deletedAt) {
       return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
     }
 
@@ -133,6 +137,7 @@ export async function PATCH(
     const current = await prisma.carrier.findUnique({
       where: { id: carrierId },
       select: {
+        deletedAt: true,
         fuelSurchargeType: true,
         fuelSurcharge: true,
         fuelSurchargeEffectiveDate: true,
@@ -141,6 +146,9 @@ export async function PATCH(
       },
     })
     if (!current) {
+      return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
+    }
+    if (current.deletedAt) {
       return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
     }
 
@@ -182,7 +190,7 @@ export async function PATCH(
       const carrierName = updated.name
       const updatedByUser = user?.firstName || user?.lastName ? [user.firstName, user.lastName].filter(Boolean).join(' ').trim() : (user?.email ?? 'System')
       const rates = await prisma.rate.findMany({
-        where: { OR: [{ carrierId }, { carrierName: carrierName }] },
+        where: { OR: [{ carrierId }, { carrierName: carrierName }], deletedAt: null },
         select: { id: true, rateId: true, carrierName: true, fromCity: true, fromState: true, toCity: true, toState: true, vehicleType: true, basePrice: true, fuelSurcharge: true, totalRate: true },
       })
       for (const rate of rates) {

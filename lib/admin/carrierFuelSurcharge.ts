@@ -84,7 +84,7 @@ export async function syncCarrierFuelSurchargeFromRate(
   ])
 
   const rates = await prisma.rate.findMany({
-    where: { OR: [{ carrierId: carrier.id }, { carrierName: carrier.name }] },
+    where: { OR: [{ carrierId: carrier.id }, { carrierName: carrier.name }], deletedAt: null },
     select: {
       id: true,
       rateId: true,

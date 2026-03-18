@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getDetailedCustomer, updateCustomer } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(
   request: NextRequest,
@@ -49,6 +50,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+
   try {
     const { id } = await params
     const customerId = parseInt(id)
@@ -143,5 +147,43 @@ export async function PUT(
       { success: false, error: 'Internal server error' },
       { status: 500 }
     )
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+
+  try {
+    const { id } = await params
+    const customerId = parseInt(id)
+
+    if (isNaN(customerId)) {
+      return NextResponse.json({ success: false, error: 'Invalid customer ID' }, { status: 400 })
+    }
+
+    const { user } = await getAuth()
+    const deletedById = user?.id ? parseInt(String(user.id), 10) : undefined
+    const now = new Date()
+
+    // Soft-delete main customer and any organization sub-users under it.
+    const orgUsers = await prisma.user.findMany({
+      where: { parentUserId: customerId, deletedAt: null },
+      select: { id: true },
+    })
+    const ids = [customerId, ...orgUsers.map((u) => u.id)]
+
+    await prisma.user.updateMany({
+      where: { id: { in: ids }, deletedAt: null },
+      data: { deletedAt: now, deletedById: Number.isNaN(deletedById as number) ? null : (deletedById as number) },
+    })
+
+    return NextResponse.json({ success: true, message: 'Customer deleted successfully' })
+  } catch (error) {
+    console.error('Admin delete customer error:', error)
+    return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
 }

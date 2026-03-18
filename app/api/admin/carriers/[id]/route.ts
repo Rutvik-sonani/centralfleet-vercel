@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCarrierById, updateCarrier, deleteCarrier } from '@/lib/admin/carriers'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(
   request: NextRequest,
@@ -81,7 +82,10 @@ export async function PUT(
     }
     
     // Get current carrier for comparison
-    const currentCarrier = await prisma.carrier.findUnique({ where: { id: carrierId } })
+    const currentCarrier = await prisma.carrier.findUnique({ where: { id: carrierId }, select: { id: true, status: true, deletedAt: true } })
+    if (currentCarrier?.deletedAt) {
+      return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
+    }
 
     const updatedCarrier = await updateCarrier(carrierId, data)
     
@@ -155,7 +159,10 @@ export async function PATCH(
     }
 
     // Get current carrier for comparison
-    const currentCarrier = await prisma.carrier.findUnique({ where: { id: carrierId } })
+    const currentCarrier = await prisma.carrier.findUnique({ where: { id: carrierId }, select: { id: true, status: true, deletedAt: true } })
+    if (currentCarrier?.deletedAt) {
+      return NextResponse.json({ error: 'Carrier not found' }, { status: 404 })
+    }
 
     // For PATCH, we only update provided fields
     const updatedCarrier = await updateCarrier(carrierId, data)
@@ -250,6 +257,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+
   try {
     const { id: carrierId } = await params
     
@@ -260,7 +270,9 @@ export async function DELETE(
       )
     }
     
-    const deleted = await deleteCarrier(carrierId)
+    const { user } = await getAuth()
+    const userId = user?.id ? parseInt(String(user.id), 10) : undefined
+    const deleted = await deleteCarrier(carrierId, Number.isNaN(userId as number) ? undefined : (userId as number))
     
     if (!deleted) {
       return NextResponse.json(

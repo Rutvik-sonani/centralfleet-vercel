@@ -41,8 +41,11 @@ import {
   Clock,
   RefreshCw,
   Loader2,
+  Trash2,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/admin-layout"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
+import { useToast } from "@/hooks/use-toast"
 import Breadcrumbs from "@/components/navigation/breadcrumbs"
 import AddContactModal from "@/components/modals/add-contact-modal"
 import MessageContactModal from "@/components/modals/message-contact-modal"
@@ -160,6 +163,8 @@ export default function CustomerDetailPage() {
   const [loading, setLoading] = useState(true)
 
   const router = useRouter()
+  const { toast } = useToast()
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   // Edit states
   const [editingContact, setEditingContact] = useState<string | null>(null)
@@ -211,6 +216,10 @@ export default function CustomerDetailPage() {
 
   const handleBack = () => {
     router.push("/admin/customers")
+  }
+
+  const handleDeleteCustomer = async () => {
+    setDeleteOpen(true)
   }
 
   const handleViewAllOrders = () => {
@@ -960,6 +969,25 @@ export default function CustomerDetailPage() {
   return (
     <DashboardLayout currentPage="customers">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title="Delete customer?"
+          description="This will soft-delete (hide) the customer and their organization users."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            const res = await fetch(`/api/admin/customers/${customerId}`, { method: "DELETE" })
+            const data = await res.json()
+            if (!res.ok || !data.success) {
+              toast({ title: "Delete failed", description: data?.error || "Failed to delete customer", variant: "destructive" })
+              return
+            }
+            toast({ title: "Deleted", description: "Customer deleted." })
+            router.push("/admin/customers")
+          }}
+        />
         {/* Breadcrumbs */}
         <Breadcrumbs
           items={[
@@ -995,6 +1023,14 @@ export default function CustomerDetailPage() {
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Customers
+              </Button>
+              <Button
+                onClick={handleDeleteCustomer}
+                variant="outline"
+                className="border-red-200 text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete
               </Button>
               {/* <Button onClick={handleRegenerateLink} variant="outline" className="text-orange-600 hover:text-orange-700 hover:bg-orange-50">
                 <RefreshCw className="h-4 w-4 mr-2" />

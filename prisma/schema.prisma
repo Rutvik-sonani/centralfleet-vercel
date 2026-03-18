@@ -17,6 +17,8 @@ model User {
   role                                                                 Role                     @default(CUSTOMER)
   createdAt                                                            DateTime                 @default(now()) @map("created_at")
   updatedAt                                                            DateTime                 @updatedAt @map("updated_at")
+  deletedAt                                                            DateTime?                @map("deleted_at")
+  deletedById                                                          Int?                     @map("deleted_by_id")
   accountManager                                                       String?                  @map("account_manager") @db.VarChar(255)
   activeOrders                                                         Int                      @default(0) @map("active_orders")
   activeQuotes                                                         Int                      @default(0) @map("active_quotes")
@@ -405,6 +407,8 @@ model Carrier {
   notes             String?
   createdAt         DateTime              @default(now()) @map("created_at")
   updatedAt         DateTime              @updatedAt @map("updated_at")
+  deletedAt         DateTime?             @map("deleted_at")
+  deletedById       Int?                  @map("deleted_by_id")
   carrierExternalId String?               @map("carrier_external_id") @db.VarChar(20)
   fuelSurchargeType       FuelSurchargeType    @default(NA) @map("fuel_surcharge_type")
   fuelSurcharge           Decimal?             @map("fuel_surcharge") @db.Decimal(5, 2)
@@ -430,6 +434,7 @@ model Carrier {
   @@index([verified])
   @@index([province])
   @@index([createdAt])
+  @@index([deletedAt])
   @@map("carriers")
 }
 
@@ -479,10 +484,13 @@ model Rate {
   validUntil    DateTime?       @map("valid_until")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
+  deletedAt     DateTime?       @map("deleted_at")
+  deletedById   Int?            @map("deleted_by_id")
 
   @@index([carrierId])
   @@index([fromCity, fromState, toCity, toState])
   @@index([validUntil])
+  @@index([deletedAt])
   @@map("rates")
 }
 

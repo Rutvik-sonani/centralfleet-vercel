@@ -10,6 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import AdminLayout from "@/components/layout/admin-layout"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
+import { useToast } from "@/hooks/use-toast"
 import {
   Search,
   Filter,
@@ -301,6 +303,7 @@ const carriersData: Carrier[] = [
 ]
 
 function CarriersPageContent() {
+  const { toast } = useToast()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [carriers, setCarriers] = useState<Carrier[]>([])
@@ -316,6 +319,8 @@ function CarriersPageContent() {
   const [performanceFilter, setPerformanceFilter] = useState(() => searchParams?.get("performance") ?? "all")
   const [preferredFilter, setPreferredFilter] = useState(() => searchParams?.get("preferred") ?? "all")
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteIds, setDeleteIds] = useState<string[]>([])
   const [sortBy, setSortBy] = useState("name")
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc")
   const [viewMode, setViewMode] = useState<"grid" | "list">("list")
@@ -717,6 +722,10 @@ function CarriersPageContent() {
       case "export":
         alert(`Exporting ${selectedCarriers.length} carriers...`)
         break
+      case "delete":
+        setDeleteIds(selectedCarriers)
+        setDeleteDialogOpen(true)
+        break
       case "update_status":
         alert(`Updating status for ${selectedCarriers.length} carriers...`)
         break
@@ -735,6 +744,33 @@ function CarriersPageContent() {
   return (
     <AdminLayout currentPage="carriers">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          title={`Delete ${deleteIds.length} carrier(s)?`}
+          description="This will soft-delete (hide) the selected carriers and all their rates."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            const ids = deleteIds
+            if (ids.length === 0) return
+            const res = await fetch("/api/admin/carriers/bulk-delete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ids }),
+            })
+            const data = await res.json()
+            if (!res.ok || !data.success) {
+              toast({ title: "Delete failed", description: data?.error || "Failed to delete carriers", variant: "destructive" })
+              return
+            }
+            toast({ title: "Deleted", description: `${data.deleted_carriers ?? ids.length} carrier(s) deleted.` })
+            setSelectedCarriers([])
+            setDeleteIds([])
+            await fetchCarriers()
+          }}
+        />
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -966,6 +1002,13 @@ function CarriersPageContent() {
                   >
                     <Download className="h-4 w-4" />
                     Export
+                  </button>
+                  <button 
+                    onClick={() => handleBulkAction("delete")}
+                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-red-200 bg-white hover:bg-red-50 text-red-700 h-9 rounded-md px-3"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete
                   </button>
                   <button 
                     onClick={() => setSelectedCarriers([])}

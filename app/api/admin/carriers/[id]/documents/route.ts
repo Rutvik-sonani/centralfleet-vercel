@@ -18,8 +18,8 @@ export async function GET(
     const carrierId = params.id
 
     // Verify carrier exists
-    const carrier = await prisma.carrier.findUnique({
-      where: { id: carrierId }
+    const carrier = await prisma.carrier.findFirst({
+      where: { id: carrierId, deletedAt: null }
     })
 
     if (!carrier) {
@@ -62,8 +62,8 @@ export async function POST(
     const carrierId = params.id
 
     // Verify carrier exists
-    const carrier = await prisma.carrier.findUnique({
-      where: { id: carrierId }
+    const carrier = await prisma.carrier.findFirst({
+      where: { id: carrierId, deletedAt: null }
     })
 
     if (!carrier) {

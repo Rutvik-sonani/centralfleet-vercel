@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import AdminLayout from "@/components/layout/admin-layout"
 import { EditRateModal } from "@/components/admin/edit-rate-modal"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
+import { useToast } from "@/hooks/use-toast"
 import {
   ArrowLeft,
   MapPin,
@@ -25,6 +27,7 @@ import {
   Mail,
   Star,
   Car,
+  Trash2,
 } from "lucide-react"
 
 interface RateDetail {
@@ -120,6 +123,8 @@ export default function RateDetailPage() {
   const router = useRouter()
   const params = useParams()
   const rateId = params?.rateId as string
+  const { toast } = useToast()
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [rate, setRate] = useState<RateDetail | null>(null)
   const [carrier, setCarrier] = useState<CarrierInfo | null>(null)
   const [history, setHistory] = useState<RateHistoryEntry[]>([])
@@ -128,6 +133,10 @@ export default function RateDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [showEditModal, setShowEditModal] = useState(false)
   const [activeTab, setActiveTab] = useState("overview")
+
+  const handleDelete = async () => {
+    setDeleteOpen(true)
+  }
 
   useEffect(() => {
     if (!rateId) return
@@ -416,15 +425,44 @@ export default function RateDetailPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title="Delete rate?"
+          description="This will soft-delete (hide) the rate."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            const res = await fetch(`/api/admin/rates/${rateId}`, { method: "DELETE" })
+            const data = await res.json()
+            if (!res.ok || !data.success) {
+              toast({ title: "Delete failed", description: data?.error || "Failed to delete rate", variant: "destructive" })
+              return
+            }
+            toast({ title: "Deleted", description: "Rate deleted." })
+            router.push("/admin/rates")
+          }}
+        />
         <div className="flex items-center justify-between">
           <Button variant="ghost" onClick={() => router.push("/admin/rates")} className="flex items-center">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Rates
           </Button>
-          <Button onClick={() => setShowEditModal(true)} className="flex items-center">
-            <Pencil className="h-4 w-4 mr-2" />
-            Edit Rate
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={handleDelete}
+              className="flex items-center border-red-200 text-red-700 hover:bg-red-50"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete
+            </Button>
+            <Button onClick={() => setShowEditModal(true)} className="flex items-center">
+              <Pencil className="h-4 w-4 mr-2" />
+              Edit Rate
+            </Button>
+          </div>
         </div>
 
         <Card>

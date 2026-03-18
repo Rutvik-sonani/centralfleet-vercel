@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'createdAt'
 
     // Build where clause for Rate
-    const whereClause: any = {}
+    const whereClause: any = { deletedAt: null }
     
     // Filter by search term (all visible columns: rateId, carrier, route cities/states, vehicle type, equipment)
     if (search) {
@@ -444,6 +444,7 @@ async function getRateStats() {
     // Active rates (valid or no expiry) from Rate model - matches "Active" tab
     const activeRates = await prisma.rate.count({
       where: {
+        deletedAt: null,
         OR: [
           { validUntil: null },
           { validUntil: { gt: now } }
@@ -454,6 +455,7 @@ async function getRateStats() {
     // Expiring soon (validUntil within next 7 days) - for status tab count
     const expiringSoonRates = await prisma.rate.count({
       where: {
+        deletedAt: null,
         validUntil: { gte: now, lte: nowPlus7 }
       }
     })
@@ -461,6 +463,7 @@ async function getRateStats() {
     // Expired (validUntil in the past) - for status tab count
     const expiredRates = await prisma.rate.count({
       where: {
+        deletedAt: null,
         validUntil: { lt: now }
       }
     })
@@ -468,6 +471,7 @@ async function getRateStats() {
     // Fresh rates (created in last 24 hours)
     const freshQuotes = await prisma.rate.count({
       where: {
+        deletedAt: null,
         createdAt: {
           gte: yesterday
         }
@@ -506,6 +510,7 @@ async function getRateStats() {
     // Success rate: percentage of rates from last 30 days that are still active
     const totalRatesLast30 = await prisma.rate.count({
       where: {
+        deletedAt: null,
         createdAt: {
           gte: thirtyDaysAgo
         }
@@ -514,6 +519,7 @@ async function getRateStats() {
 
     const successfulRatesLast30 = await prisma.rate.count({
       where: {
+        deletedAt: null,
         createdAt: {
           gte: thirtyDaysAgo
         },

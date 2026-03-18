@@ -12,6 +12,8 @@ import { useAdminRates, useRateStats, type AdminRate } from "@/lib/api/admin-rat
 import { UploadRatesModal } from "@/components/admin/upload-rates-modal"
 import { AddRateModal } from "@/components/admin/add-rate-modal"
 import { EditRateModal } from "@/components/admin/edit-rate-modal"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
+import { useToast } from "@/hooks/use-toast"
 import {
   Search,
   MapPin,
@@ -29,6 +31,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Pencil,
+  Trash2,
 } from "lucide-react"
 
 function getStatusColorClass(status: string) {
@@ -67,6 +70,7 @@ function getValidUntilDisplay(validUntil: string | null, daysLeft: number | null
 function AdminRatesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { toast } = useToast()
   const initialFilters = {
     page: parseInt(searchParams?.get("page") || "1", 10),
     limit: parseInt(searchParams?.get("limit") || "10", 10),
@@ -86,6 +90,10 @@ function AdminRatesContent() {
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [showAddRateModal, setShowAddRateModal] = useState(false)
   const [rateToEdit, setRateToEdit] = useState<AdminRate | null>(null)
+  const [selectedRates, setSelectedRates] = useState<string[]>([])
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteIds, setDeleteIds] = useState<string[]>([])
+  const [deleteMode, setDeleteMode] = useState<"single" | "bulk">("bulk")
 
   // Use filtered counts from list API when available (matches search/carrier/route); else use global stats
   const filterCounts = {
@@ -97,6 +105,24 @@ function AdminRatesContent() {
 
   const uniqueCarriers = Array.from(new Set(rates.map((r) => r.carrier.name))).filter(Boolean).sort()
   const uniqueRoutes = Array.from(new Set(rates.map((r) => `${r.route.from} → ${r.route.to}`))).sort()
+
+  const toggleRateSelected = (id: string) => {
+    setSelectedRates((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+  const clearSelectedRates = () => setSelectedRates([])
+
+  const openBulkDelete = () => {
+    if (selectedRates.length === 0) return
+    setDeleteMode("bulk")
+    setDeleteIds(selectedRates)
+    setDeleteOpen(true)
+  }
+
+  const openSingleDelete = (id: string) => {
+    setDeleteMode("single")
+    setDeleteIds([id])
+    setDeleteOpen(true)
+  }
 
   const updateUrlParams = (updates: Record<string, string | number | null>) => {
     const params = new URLSearchParams(searchParams?.toString() || "")
@@ -173,6 +199,44 @@ function AdminRatesContent() {
   return (
     <DashboardLayout currentPage="rates">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title={deleteMode === "bulk" ? `Delete ${deleteIds.length} rate(s)?` : "Delete rate?"}
+          description="This will soft-delete (hide) the selected rate(s)."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            if (deleteIds.length === 0) return
+            if (deleteMode === "bulk") {
+              const res = await fetch("/api/admin/rates/bulk-delete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ids: deleteIds }),
+              })
+              const data = await res.json()
+              if (!res.ok || !data.success) {
+                toast({ title: "Delete failed", description: data?.error || "Failed to delete rates", variant: "destructive" })
+                return
+              }
+              toast({ title: "Deleted", description: `${deleteIds.length} rate(s) deleted.` })
+            } else {
+              const id = deleteIds[0]
+              const res = await fetch(`/api/admin/rates/${id}`, { method: "DELETE" })
+              const data = await res.json()
+              if (!res.ok || !data.success) {
+                toast({ title: "Delete failed", description: data?.error || "Failed to delete rate", variant: "destructive" })
+                return
+              }
+              toast({ title: "Deleted", description: "Rate deleted." })
+            }
+            clearSelectedRates()
+            setDeleteIds([])
+            refresh()
+            refreshStats()
+          }}
+        />
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Rates & Carrier Quotes</h1>
@@ -362,6 +426,26 @@ function AdminRatesContent() {
             <CardTitle>Rates {!loading && pagination ? `(${pagination.total_items})` : ""}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            {selectedRates.length > 0 && (
+              <div className="p-4 border-b border-gray-200 bg-blue-50 flex items-center justify-between">
+                <div className="text-sm font-medium text-blue-900">{selectedRates.length} rates selected</div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="border-red-200 text-red-700 hover:bg-red-50"
+                    onClick={openBulkDelete}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete selected
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={clearSelectedRates}>
+                    <X className="h-4 w-4 mr-2" />
+                    Clear
+                  </Button>
+                </div>
+              </div>
+            )}
             {loading ? (
               <div className="flex justify-center py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -384,6 +468,16 @@ function AdminRatesContent() {
                 <table className="w-full min-w-[1280px]">
                   <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap w-[36px]">
+                        <input
+                          type="checkbox"
+                          checked={rates.length > 0 && selectedRates.length === rates.length}
+                          onChange={() => {
+                            if (selectedRates.length === rates.length) clearSelectedRates()
+                            else setSelectedRates(rates.map((r) => r.id))
+                          }}
+                        />
+                      </th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Rate ID</th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Carrier</th>
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Route</th>
@@ -401,6 +495,13 @@ function AdminRatesContent() {
                       const validInfo = getValidUntilDisplay(rate.valid_until, rate.days_left)
                       return (
                         <tr key={rate.id} className="hover:bg-gray-50">
+                          <td className="py-3 px-6">
+                            <input
+                              type="checkbox"
+                              checked={selectedRates.includes(rate.id)}
+                              onChange={() => toggleRateSelected(rate.id)}
+                            />
+                          </td>
                           <td className="py-3 px-6">
                             <div className="flex flex-col">
                               <span className="text-sm font-medium text-blue-600 leading-tight">{rate.rate_id}</span>
@@ -460,6 +561,15 @@ function AdminRatesContent() {
                               >
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs border-red-200 text-red-700 hover:bg-red-50"
+                                onClick={() => openSingleDelete(rate.id)}
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
                               </Button>
                             </div>
                           </td>

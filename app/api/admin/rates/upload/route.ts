@@ -377,11 +377,12 @@ export async function POST(req: NextRequest) {
       }
     } else if (uniqueCsvCarrierNames.length > 0) {
       const carriers = await prisma.carrier.findMany({
-        where: {
+        where: ({
           OR: uniqueCsvCarrierNames.map((name) => ({
             name: { equals: name, mode: 'insensitive' },
           })),
-        },
+          deletedAt: null,
+        } as any),
         select: { id: true, name: true },
       })
       const carrierByNormalizedName = new Map<string, { id: string; name: string }>()
@@ -405,7 +406,7 @@ export async function POST(req: NextRequest) {
     // Load existing rates for these carriers; key by carrier+route+vehicle for match
     const existingRatesList = resolvedCarrierNames.size > 0
       ? await prisma.rate.findMany({
-          where: { carrierName: { in: Array.from(resolvedCarrierNames) } },
+          where: ({ carrierName: { in: Array.from(resolvedCarrierNames) }, deletedAt: null } as any),
           select: {
             id: true,
             rateId: true,

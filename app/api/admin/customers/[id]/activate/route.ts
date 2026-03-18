@@ -22,8 +22,8 @@ export async function POST(
     }
 
     // Find the customer and all their organization users
-    const customer = await prisma.user.findUnique({
-      where: { id: customerId },
+    const customer = await prisma.user.findFirst({
+      where: { id: customerId, deletedAt: null },
       include: {
         organizationUsers: {
           select: {

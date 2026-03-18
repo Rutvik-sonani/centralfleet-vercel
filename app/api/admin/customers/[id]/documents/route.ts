@@ -20,8 +20,8 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid customer ID' }, { status: 400 })
     }
 
-    const customer = await prisma.user.findUnique({
-      where: { id: customerId }
+    const customer = await prisma.user.findFirst({
+      where: { id: customerId, deletedAt: null }
     })
 
     if (!customer) {
@@ -72,8 +72,8 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid customer ID' }, { status: 400 })
     }
 
-    const customer = await prisma.user.findUnique({
-      where: { id: customerId }
+    const customer = await prisma.user.findFirst({
+      where: { id: customerId, deletedAt: null }
     })
 
     if (!customer) {

@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import AdminLayout from "@/components/layout/admin-layout"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
+import { useToast } from "@/hooks/use-toast"
 import {
   Search,
   Filter,
@@ -64,7 +66,12 @@ interface Customer {
 function AdminCustomersPageContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { toast } = useToast()
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [selectedCustomers, setSelectedCustomers] = useState<number[]>([])
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteIds, setDeleteIds] = useState<number[]>([])
+  const [deleteMode, setDeleteMode] = useState<"single" | "bulk">("bulk")
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState(() => searchParams?.get("search") ?? "")
@@ -84,6 +91,24 @@ function AdminCustomersPageContent() {
 
   const itemsPerPage = 20
   const totalPages = Math.ceil(totalCustomers / itemsPerPage)
+
+  const toggleCustomerSelected = (id: number) => {
+    setSelectedCustomers((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+  const clearSelectedCustomers = () => setSelectedCustomers([])
+
+  const openBulkDelete = () => {
+    if (selectedCustomers.length === 0) return
+    setDeleteMode("bulk")
+    setDeleteIds(selectedCustomers)
+    setDeleteDialogOpen(true)
+  }
+
+  const openSingleDelete = (id: number) => {
+    setDeleteMode("single")
+    setDeleteIds([id])
+    setDeleteDialogOpen(true)
+  }
 
   const updateUrlParams = useCallback((params: { search?: string | null; status?: string | null; customer_type?: string | null; page?: number }) => {
     const next = new URLSearchParams(searchParams?.toString() ?? "")
@@ -307,6 +332,43 @@ function AdminCustomersPageContent() {
   return (
     <AdminLayout currentPage="customers">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          title={deleteMode === "bulk" ? `Delete ${deleteIds.length} customer(s)?` : "Delete customer?"}
+          description="This will soft-delete (hide) the customer(s) and their organization users."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            if (deleteIds.length === 0) return
+            if (deleteMode === "bulk") {
+              const res = await fetch("/api/admin/customers/bulk-delete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ids: deleteIds }),
+              })
+              const data = await res.json()
+              if (!res.ok || !data.success) {
+                toast({ title: "Delete failed", description: data?.error || "Failed to delete customers", variant: "destructive" })
+                return
+              }
+              toast({ title: "Deleted", description: `${deleteIds.length} customer(s) deleted.` })
+            } else {
+              const id = deleteIds[0]
+              const res = await fetch(`/api/admin/customers/${id}`, { method: "DELETE" })
+              const data = await res.json()
+              if (!res.ok || !data.success) {
+                toast({ title: "Delete failed", description: data?.error || "Failed to delete customer", variant: "destructive" })
+                return
+              }
+              toast({ title: "Deleted", description: "Customer deleted." })
+            }
+            clearSelectedCustomers()
+            setDeleteIds([])
+            await loadCustomers()
+          }}
+        />
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
@@ -440,6 +502,28 @@ function AdminCustomersPageContent() {
             <CardTitle>Customers ({totalCustomers})</CardTitle>
           </CardHeader>
           <CardContent>
+            {selectedCustomers.length > 0 && (
+              <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 flex items-center justify-between">
+                <div className="text-sm font-medium text-blue-900">
+                  {selectedCustomers.length} customers selected
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="border-red-200 text-red-700 hover:bg-red-50"
+                    onClick={openBulkDelete}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete selected
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={clearSelectedCustomers}>
+                    <X className="h-4 w-4 mr-2" />
+                    Clear
+                  </Button>
+                </div>
+              </div>
+            )}
             {error && (
               <div className="text-center py-8">
                 <p className="text-red-600 mb-4">{error}</p>
@@ -474,6 +558,16 @@ function AdminCustomersPageContent() {
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="border-b bg-gray-50 text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                      <th className="py-2 px-3 text-left w-[36px]">
+                        <input
+                          type="checkbox"
+                          checked={filteredCustomers.length > 0 && selectedCustomers.length === filteredCustomers.length}
+                          onChange={() => {
+                            if (selectedCustomers.length === filteredCustomers.length) clearSelectedCustomers()
+                            else setSelectedCustomers(filteredCustomers.map((c) => c.id))
+                          }}
+                        />
+                      </th>
                       <th className="py-2 px-3 text-left">Customer</th>
                       <th className="py-2 px-3 text-left">Contact</th>
                       <th className="py-2 px-3 text-left">Address</th>
@@ -494,6 +588,13 @@ function AdminCustomersPageContent() {
 
                       return (
                         <tr key={customer.id} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-3 px-3 align-top">
+                            <input
+                              type="checkbox"
+                              checked={selectedCustomers.includes(customer.id)}
+                              onChange={() => toggleCustomerSelected(customer.id)}
+                            />
+                          </td>
                           <td className="py-3 px-3 align-top">
                             <div className="flex items-center space-x-3">
                               <div className="h-9 w-9 bg-blue-100 rounded-full flex items-center justify-center">
@@ -554,13 +655,24 @@ function AdminCustomersPageContent() {
                             <div className="font-medium text-gray-900">{formatDate(customer.created_at)}</div>
                           </td>
                           <td className="py-3 px-3 align-top text-center">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => router.push("/admin/customers/" + customer.id)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => router.push("/admin/customers/" + customer.id)}
+                                title="View"
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openSingleDelete(customer.id)}
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4 text-red-600" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       )

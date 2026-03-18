@@ -190,3 +190,47 @@ export async function PATCH(
     )
   }
 }
+
+/**
+ * DELETE /api/admin/rates/[id] - Soft delete a rate.
+ */
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+
+  try {
+    const { id: rateId } = await params
+    if (!rateId) {
+      return NextResponse.json({ success: false, error: 'Rate ID required' }, { status: 400 })
+    }
+
+    const existing = await prisma.rate.findUnique({
+      where: { id: rateId },
+      select: { id: true, deletedAt: true },
+    })
+    if (!existing || existing.deletedAt) {
+      return NextResponse.json({ success: false, error: 'Rate not found' }, { status: 404 })
+    }
+
+    const { user } = await getAuth()
+    const deletedById = user?.id ? parseInt(String(user.id), 10) : undefined
+    await prisma.rate.update({
+      where: { id: rateId },
+      data: {
+        deletedAt: new Date(),
+        deletedById: Number.isNaN(deletedById as number) ? null : (deletedById as number),
+      },
+    })
+
+    return NextResponse.json({ success: true, message: 'Rate deleted successfully' })
+  } catch (err) {
+    console.error('Rate DELETE error:', err)
+    return NextResponse.json(
+      { success: false, error: 'Failed to delete rate', details: err instanceof Error ? err.message : 'Unknown error' },
+      { status: 500 },
+    )
+  }
+}
