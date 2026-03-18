@@ -164,10 +164,10 @@ export default function GoogleMapsCityAutocomplete({
 
   const handleInputBlur = () => {
     setTimeout(() => setShowPopularDropdown(false), 200)
-    // Delay hiding a bit so clicking a suggestion still works.
+    // Short delay so clicking a suggestion still works; then hide Google panel so it doesn't block Vehicle Type etc.
     blurTimeoutRef.current = setTimeout(() => {
       setPacContainersActive(false)
-    }, 250)
+    }, 120)
   }
 
   const handlePopularClick = (cityState: string) => {
