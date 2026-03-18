@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
+import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
 
 interface ParsedRateRow {
   carrierName: string
@@ -309,6 +310,32 @@ export async function POST(req: NextRequest) {
     for (const r of existingRatesList) {
       const key = rateKey(r.carrierName, r.fromCity, r.fromState, r.toCity, r.toState, r.vehicleType)
       existingByKey.set(key, r)
+    }
+
+    const firstFuelByResolvedName = new Map<string, number>()
+    const carrierIdByResolvedName = new Map<string, string>()
+    for (const row of parsedRows) {
+      const csvName = row.carrierName.trim()
+      const resolvedName = carrierNameByCsvName.get(csvName) ?? csvName
+      if (!firstFuelByResolvedName.has(resolvedName)) {
+        firstFuelByResolvedName.set(resolvedName, row.fuelSurcharge)
+      }
+      const cid = carrierIdByCsvName.get(csvName)
+      if (cid && !carrierIdByResolvedName.has(resolvedName)) {
+        carrierIdByResolvedName.set(resolvedName, cid)
+      }
+    }
+    const { user } = await getAuth()
+    const uploadUserId =
+      user?.id != null ? parseInt(String(user.id), 10) : undefined
+    for (const [resolvedName, fuel] of firstFuelByResolvedName) {
+      await syncCarrierFuelSurchargeFromRate({
+        carrierId: carrierIdByResolvedName.get(resolvedName) ?? undefined,
+        carrierName: resolvedName,
+        incomingFuelSurchargePercent: fuel,
+        updatedByDisplay: updatedBy,
+        userId: Number.isNaN(uploadUserId as number) ? undefined : (uploadUserId as number),
+      })
     }
 
     const geoCache = new Map<string, GeocodeResult | null>()

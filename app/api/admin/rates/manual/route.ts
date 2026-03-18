@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
+import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
 
 async function geocodeLocation(location: string): Promise<{ lat: number; lng: number } | null> {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY
@@ -90,6 +91,22 @@ export async function POST(request: NextRequest) {
     const carrierNameTrimmed = carrierName.trim()
     const vehicleTypeVal = (vehicleType || '').trim() || null
     const updatedBy = await updatedByDisplay()
+
+    const carrier = await prisma.carrier.findFirst({
+      where: { name: { equals: carrierNameTrimmed, mode: 'insensitive' } },
+      select: { id: true, name: true },
+    })
+    if (carrier) {
+      const { user } = await getAuth()
+      const userId = user?.id != null ? parseInt(String(user.id), 10) : undefined
+      await syncCarrierFuelSurchargeFromRate({
+        carrierId: carrier.id,
+        carrierName: carrier.name,
+        incomingFuelSurchargePercent: fuel,
+        updatedByDisplay: updatedBy,
+        userId: Number.isNaN(userId as number) ? undefined : (userId as number),
+      })
+    }
 
     const [fromGeo, toGeo] = await Promise.all([
       geocodeLocation(originCity.trim()),
