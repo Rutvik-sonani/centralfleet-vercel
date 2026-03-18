@@ -98,6 +98,7 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
   const [mappingError, setMappingError] = useState<string | null>(null)
   const [showOptionalMapping, setShowOptionalMapping] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
+  const [fileInputKey, setFileInputKey] = useState(0)
 
   const handleDownloadTemplate = () => {
     if (fixedCarrierName) {
@@ -146,6 +147,7 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
       setMapping({})
       setMappingError(null)
       setStep(1)
+      setFileInputKey((k) => k + 1)
       return
     }
     setFile(selected)
@@ -274,6 +276,12 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
     setStep(1)
     setShowOptionalMapping(false)
     setMappingError(null)
+    setFile(null)
+    setRowsCount(0)
+    setCsvHeaders([])
+    setMapping({})
+    setAutoMapping({})
+    setFileInputKey((k) => k + 1)
     onClose()
   }
 
@@ -319,7 +327,7 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
                 <label className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 cursor-pointer">
                   <Upload className="h-4 w-4 mr-2" />
                   Browse Files
-                  <input type="file" accept=".csv" className="hidden" onChange={handleFileChange} />
+                  <input key={fileInputKey} type="file" accept=".csv" className="hidden" onChange={handleFileChange} />
                 </label>
               </div>
 
@@ -340,6 +348,7 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
                         setMappingError(null)
                         setShowOptionalMapping(false)
                         setStep(1)
+                        setFileInputKey((k) => k + 1)
                       }}
                     >
                       <X className="h-3 w-3" />

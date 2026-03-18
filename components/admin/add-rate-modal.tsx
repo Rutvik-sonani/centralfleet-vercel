@@ -145,7 +145,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
 
   const resetForm = () => {
     setFormData({
-      carrier: "",
+      carrier: defaultCarrierName ?? "",
       originCity: "",
       destinationCity: "",
       vehicleType: "",
@@ -155,6 +155,14 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
       totalRate: "",
       validUntil: "",
     })
+    setCarrierDropdownOpen(false)
+    setCarrierOptions([])
+    setCarrierSearchLoading(false)
+  }
+
+  const handleClose = () => {
+    resetForm()
+    onClose()
   }
 
   const handleSubmit = async () => {
@@ -215,7 +223,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
     formData.validUntil
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent
         className="max-w-2xl max-h-[90vh] overflow-y-auto"
         onInteractOutside={(e) => {
@@ -428,7 +436,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="outline" onClick={handleClose} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button
