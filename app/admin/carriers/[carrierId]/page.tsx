@@ -2196,7 +2196,7 @@ export default function CarrierDetailPage() {
                         <TableHead className="font-medium">VALID FROM</TableHead>
                         <TableHead className="font-medium">LAST UPDATED</TableHead>
                         <TableHead className="font-medium">SOURCE</TableHead>
-                        <TableHead className="font-medium w-[60px]">ACTIONS</TableHead>
+                        <TableHead className="font-medium w-[140px]">ACTIONS</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -2255,8 +2255,11 @@ export default function CarrierDetailPage() {
                                     <Pencil className="h-4 w-4" />
                                   </Button>
                                   <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                    <Link href={`/admin/rates?carrier=${encodeURIComponent(carrier?.name ?? "")}&highlight=${rate.id}`} title="View in rates">
-                                      <MoreVertical className="h-4 w-4" />
+                                    <Link
+                                      href={`/admin/rates?carrier=${encodeURIComponent(carrier?.name ?? "")}&highlight=${rate.id}`}
+                                      title="View rate"
+                                    >
+                                      <Eye className="h-4 w-4" />
                                     </Link>
                                   </Button>
                                 </div>
