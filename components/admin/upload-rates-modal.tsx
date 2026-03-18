@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Upload, Download, FileSpreadsheet, X } from "lucide-react"
+import { Upload, Download, FileSpreadsheet, X, Loader2 } from "lucide-react"
 
 interface UploadRatesModalProps {
   isOpen: boolean
@@ -189,7 +189,14 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
               disabled={!file || isUploading}
               onClick={handleUpload}
             >
-              {`Import ${rowsCount || 0} Rates`}
+              {isUploading ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Importing...
+                </>
+              ) : (
+                `Import ${rowsCount || 0} Rates`
+              )}
             </Button>
           </div>
         </div>
