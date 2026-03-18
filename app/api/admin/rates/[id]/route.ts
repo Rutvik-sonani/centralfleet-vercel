@@ -17,6 +17,76 @@ async function updatedByDisplay(): Promise<string> {
 }
 
 /**
+ * GET /api/admin/rates/[id] - Fetch a single rate by id for detail view.
+ */
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const authError = await requireAdmin(_request)
+  if (authError) return authError
+
+  try {
+    const { id: rateId } = await params
+    if (!rateId) {
+      return NextResponse.json({ error: 'Rate ID required' }, { status: 400 })
+    }
+
+    const rate = await prisma.rate.findUnique({
+      where: { id: rateId },
+    })
+
+    if (!rate) {
+      return NextResponse.json({ error: 'Rate not found' }, { status: 404 })
+    }
+
+    const now = new Date()
+    const validUntil = rate.validUntil ? new Date(rate.validUntil) : null
+    const daysLeft = validUntil ? Math.ceil((validUntil.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null
+    let uiStatus: 'active' | 'expiring_soon' | 'expired' = 'active'
+    if (validUntil && validUntil < now) {
+      uiStatus = 'expired'
+    } else if (validUntil && daysLeft !== null && daysLeft <= 7) {
+      uiStatus = 'expiring_soon'
+    }
+
+    const data = {
+      id: rate.id,
+      rate_id: rate.rateId,
+      carrier_id: rate.carrierId,
+      carrier_name: rate.carrierName,
+      source_type: rate.sourceType,
+      route: {
+        from: `${rate.fromCity}, ${rate.fromState}`,
+        to: `${rate.toCity}, ${rate.toState}`,
+        from_city: rate.fromCity,
+        from_state: rate.fromState,
+        to_city: rate.toCity,
+        to_state: rate.toState,
+      },
+      vehicle_type: rate.vehicleType ?? null,
+      equipment_type: rate.equipmentType,
+      base_price: Number(rate.basePrice),
+      fuel_surcharge: rate.fuelSurcharge != null ? Number(rate.fuelSurcharge) : 0,
+      total_rate: Number(rate.totalRate),
+      valid_until: rate.validUntil?.toISOString() ?? null,
+      days_left: daysLeft,
+      status: uiStatus,
+      created_at: rate.createdAt.toISOString(),
+      updated_at: rate.updatedAt.toISOString(),
+    }
+
+    return NextResponse.json({ success: true, data })
+  } catch (err) {
+    console.error('Rate GET error:', err)
+    return NextResponse.json(
+      { success: false, error: 'Failed to fetch rate', details: err instanceof Error ? err.message : 'Unknown error' },
+      { status: 500 },
+    )
+  }
+}
+
+/**
  * PATCH /api/admin/rates/[id] - Update a rate's base price and/or fuel surcharge; total is recalculated.
  */
 export async function PATCH(

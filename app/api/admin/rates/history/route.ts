@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 
-/** GET /api/admin/rates/history?carrier_id=...&limit=20&page=1
- * Returns rate change history (base price, fuel surcharge, total) for a carrier.
+/** GET /api/admin/rates/history?carrier_id=...|rate_id=...&limit=20&page=1
+ * Returns rate change history. Filter by carrier_id (carrierName) or rate_id.
  */
 export async function GET(request: NextRequest) {
   const authError = await requireAdmin(request)
@@ -12,14 +12,19 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const carrierId = searchParams.get('carrier_id') || ''
+    const rateIdParam = searchParams.get('rate_id') || ''
     const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 100)
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
 
-    if (!carrierId.trim()) {
+    const where: { carrierName?: string; rateId?: string } = {}
+    if (rateIdParam.trim()) {
+      where.rateId = rateIdParam.trim()
+    } else if (carrierId.trim()) {
+      where.carrierName = carrierId.trim()
+    }
+    if (Object.keys(where).length === 0) {
       return NextResponse.json({ success: true, data: { history: [], pagination: { current_page: 1, per_page: limit, total_items: 0, total_pages: 0, has_next_page: false, has_prev_page: false } } })
     }
-
-    const where = { carrierName: carrierId.trim() }
     const [totalCount, history] = await Promise.all([
       prisma.rateChangeHistory.count({ where }),
       prisma.rateChangeHistory.findMany({
