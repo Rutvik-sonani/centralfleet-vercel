@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import AdminLayout from "@/components/layout/admin-layout"
-import { EditRateModal } from "@/components/admin/edit-rate-modal"
+import EditableField from "@/components/admin/editable-field"
 import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
 import { useToast } from "@/hooks/use-toast"
 import {
@@ -19,7 +19,6 @@ import {
   DollarSign,
   FileText,
   Loader2,
-  Pencil,
   MessageSquare,
   FileStack,
   Clock,
@@ -131,11 +130,38 @@ export default function RateDetailPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showEditModal, setShowEditModal] = useState(false)
   const [activeTab, setActiveTab] = useState("overview")
 
   const handleDelete = async () => {
     setDeleteOpen(true)
+  }
+
+  const saveRatePricing = async (next: { basePrice?: number; fuelSurcharge?: number }) => {
+    if (!rateId) return false
+    const payload: any = {}
+    if (next.basePrice !== undefined) payload.basePrice = next.basePrice
+    if (next.fuelSurcharge !== undefined) payload.fuelSurcharge = next.fuelSurcharge
+    try {
+      const res = await fetch(`/api/admin/rates/${rateId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) return false
+      setRate((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          base_price: data.data.base_price,
+          fuel_surcharge: data.data.fuel_surcharge,
+          total_rate: data.data.total_rate,
+        }
+      })
+      return true
+    } catch {
+      return false
+    }
   }
 
   useEffect(() => {
@@ -240,15 +266,6 @@ export default function RateDetailPage() {
       cancelled = true
     }
   }, [activeTab, rate?.carrier_name])
-
-  const handleRateUpdated = () => {
-    if (!rateId) return
-    fetch(`/api/admin/rates/${rateId}`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success) setRate(json.data)
-      })
-  }
 
   if (loading) {
     return (
@@ -458,10 +475,6 @@ export default function RateDetailPage() {
               <Trash2 className="h-4 w-4 mr-2" />
               Delete
             </Button>
-            <Button onClick={() => setShowEditModal(true)} className="flex items-center">
-              <Pencil className="h-4 w-4 mr-2" />
-              Edit Rate
-            </Button>
           </div>
         </div>
 
@@ -611,15 +624,28 @@ export default function RateDetailPage() {
                     <div className="space-y-3">
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-gray-600">Base Rate</span>
-                        <span className="text-sm font-medium text-gray-900">
-                          ${rate.base_price.toLocaleString()}
-                        </span>
+                        <EditableField
+                          value={String(rate.base_price)}
+                          displayPrefix="$"
+                          onSave={async (newValue) => {
+                            const v = Number.parseFloat(newValue)
+                            if (Number.isNaN(v) || v < 0) return false
+                            return await saveRatePricing({ basePrice: v })
+                          }}
+                        />
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-gray-600">{fuelDisplay.label}</span>
-                        <span className="text-sm font-medium text-gray-900">
-                          ${fuelDisplay.amount.toFixed(2)}
-                        </span>
+                        <EditableField
+                          value={String(rate.fuel_surcharge)}
+                          displayPrefix=""
+                          onSave={async (newValue) => {
+                            const v = Number.parseFloat(newValue)
+                            if (Number.isNaN(v) || v < 0) return false
+                            return await saveRatePricing({ fuelSurcharge: v })
+                          }}
+                          placeholder="Fuel %"
+                        />
                       </div>
                       <div className="border-t border-gray-200 pt-3">
                         <div className="flex justify-between items-center">
@@ -737,23 +763,6 @@ export default function RateDetailPage() {
         </Tabs>
       </div>
 
-      <EditRateModal
-        open={showEditModal}
-        onOpenChange={setShowEditModal}
-        rate={
-          rate
-            ? {
-                id: rate.id,
-                base_price: rate.base_price,
-                fuel_surcharge: rate.fuel_surcharge,
-                totalRate: rate.total_rate,
-                route: { from: rate.route.from, to: rate.route.to },
-                vehicle_type: rate.vehicle_type ?? undefined,
-              }
-            : null
-        }
-        onSaved={handleRateUpdated}
-      />
     </AdminLayout>
   )
 }
