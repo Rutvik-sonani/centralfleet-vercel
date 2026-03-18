@@ -13,13 +13,15 @@ export async function getRateStats(): Promise<RateStats> {
     const now = new Date()
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+    const baseWhere = { deletedAt: null as Date | null }
     
     // Total rates count from Rate model
-    const totalRates = await prisma.rate.count()
+    const totalRates = await prisma.rate.count({ where: baseWhere })
     
     // Active rates (valid or no expiry)
     const activeRates = await prisma.rate.count({
       where: {
+        ...baseWhere,
         OR: [
           { validUntil: null },
           { validUntil: { gt: now } }
@@ -30,6 +32,7 @@ export async function getRateStats(): Promise<RateStats> {
     // Fresh rates (created in last 24 hours)
     const freshQuotes = await prisma.rate.count({
       where: {
+        ...baseWhere,
         createdAt: {
           gte: yesterday
         }
@@ -69,6 +72,7 @@ export async function getRateStats(): Promise<RateStats> {
     // Success rate: percentage of rates created in last 30 days that are still active
     const totalRatesLast30 = await prisma.rate.count({
       where: {
+        ...baseWhere,
         createdAt: {
           gte: thirtyDaysAgo
         }
@@ -77,6 +81,7 @@ export async function getRateStats(): Promise<RateStats> {
 
     const successfulRatesLast30 = await prisma.rate.count({
       where: {
+        ...baseWhere,
         createdAt: {
           gte: thirtyDaysAgo
         },
