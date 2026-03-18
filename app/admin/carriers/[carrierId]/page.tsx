@@ -227,7 +227,6 @@ export default function CarrierDetailPage() {
     fuelSurcharge: "",
     effectiveDate: "",
     notes: "",
-    includeFuelSurchargeInBasePrice: false,
   })
   const [savingPricing, setSavingPricing] = useState(false)
 
@@ -331,7 +330,6 @@ export default function CarrierDetailPage() {
       fuelSurcharge: carrier.fuel_surcharge != null ? String(carrier.fuel_surcharge) : "",
       effectiveDate: carrier.fuel_surcharge_effective_date || new Date().toISOString().split("T")[0],
       notes: carrier.fuel_surcharge_notes || "",
-      includeFuelSurchargeInBasePrice: carrier.include_fuel_surcharge_in_base_price ?? false,
     })
     setEditPricingOpen(true)
   }
@@ -348,7 +346,6 @@ export default function CarrierDetailPage() {
           fuelSurcharge: pricingForm.fuelSurcharge ? parseFloat(pricingForm.fuelSurcharge) : null,
           effectiveDate: pricingForm.effectiveDate || undefined,
           notes: pricingForm.notes || undefined,
-          includeFuelSurchargeInBasePrice: pricingForm.includeFuelSurchargeInBasePrice,
         }),
       })
       const data = await res.json()
@@ -2601,16 +2598,6 @@ export default function CarrierDetailPage() {
                   value={pricingForm.effectiveDate}
                   onChange={(e) => setPricingForm({ ...pricingForm, effectiveDate: e.target.value })}
                 />
-              </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="includeFuelInBase"
-                  checked={pricingForm.includeFuelSurchargeInBasePrice}
-                  onCheckedChange={(checked) => setPricingForm({ ...pricingForm, includeFuelSurchargeInBasePrice: !!checked })}
-                />
-                <Label htmlFor="includeFuelInBase" className="text-sm font-normal">
-                  Include fuel surcharge in base price
-                </Label>
               </div>
               <div>
                 <Label>Notes (optional)</Label>
