@@ -204,6 +204,11 @@ export default function CustomerDetailPage() {
 
   // Loading states
   const [resettingPassword, setResettingPassword] = useState<string | null>(null)
+  const [updatePasswordOpen, setUpdatePasswordOpen] = useState(false)
+  const [updatingPassword, setUpdatingPassword] = useState(false)
+  const [updatePasswordContact, setUpdatePasswordContact] = useState<Contact | null>(null)
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmNewPassword, setConfirmNewPassword] = useState("")
   const [revokingAccess, setRevokingAccess] = useState<string | null>(null)
   const [givingAccess, setGivingAccess] = useState<string | null>(null)
   const [suspendingOrganization, setSuspendingOrganization] = useState(false)
@@ -609,6 +614,71 @@ export default function CustomerDetailPage() {
       alert('Failed to reset password. Please try again.')
     } finally {
       setResettingPassword(null)
+    }
+  }
+
+  const openUpdatePassword = (contact: Contact) => {
+    setUpdatePasswordContact(contact)
+    setNewPassword("")
+    setConfirmNewPassword("")
+    setUpdatePasswordOpen(true)
+  }
+
+  const handleUpdatePassword = async () => {
+    if (!updatePasswordContact) return
+    if (!newPassword || newPassword.length < 8) {
+      toast({
+        title: "Invalid password",
+        description: "Password must be at least 8 characters.",
+        variant: "destructive",
+      })
+      return
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast({
+        title: "Passwords do not match",
+        description: "Please re-check and try again.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    const userId = updatePasswordContact.id.startsWith("customer-")
+      ? updatePasswordContact.id.replace("customer-", "")
+      : updatePasswordContact.id
+
+    setUpdatingPassword(true)
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/update-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        toast({
+          title: "Update failed",
+          description: data?.error || "Failed to update password.",
+          variant: "destructive",
+        })
+        return
+      }
+      toast({
+        title: "Password updated",
+        description: updatePasswordContact.email ? `Password updated for ${updatePasswordContact.email}.` : "Password updated.",
+      })
+      setUpdatePasswordOpen(false)
+      setUpdatePasswordContact(null)
+      setNewPassword("")
+      setConfirmNewPassword("")
+    } catch (e) {
+      toast({
+        title: "Update failed",
+        description: e instanceof Error ? e.message : "Failed to update password.",
+        variant: "destructive",
+      })
+    } finally {
+      setUpdatingPassword(false)
     }
   }
 
@@ -1266,6 +1336,10 @@ export default function CustomerDetailPage() {
                                     </>
                                   )}
                                 </Button>
+                                <Button variant="outline" size="sm" onClick={() => openUpdatePassword(contact)}>
+                                  <Key className="h-4 w-4 mr-1" />
+                                  Update Password
+                                </Button>
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -1900,6 +1974,65 @@ export default function CustomerDetailPage() {
           onSave={handleSaveSection}
         />
       )}
+
+      {/* Update Password Modal */}
+      <Dialog
+        open={updatePasswordOpen}
+        onOpenChange={(open) => {
+          if (updatingPassword) return
+          setUpdatePasswordOpen(open)
+          if (!open) {
+            setUpdatePasswordContact(null)
+            setNewPassword("")
+            setConfirmNewPassword("")
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Update Password</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="space-y-2">
+              <Label>New password</Label>
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                autoComplete="new-password"
+                disabled={updatingPassword}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Confirm password</Label>
+              <Input
+                type="password"
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                placeholder="Re-enter password"
+                autoComplete="new-password"
+                disabled={updatingPassword}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setUpdatePasswordOpen(false)} disabled={updatingPassword}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpdatePassword} disabled={updatingPassword}>
+              {updatingPassword ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                "Update"
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Contact Modal */}
       {addContactModalOpen && (
