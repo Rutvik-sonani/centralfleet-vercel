@@ -99,6 +99,8 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
   const [showOptionalMapping, setShowOptionalMapping] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
   const [fileInputKey, setFileInputKey] = useState(0)
+  const [isDragOver, setIsDragOver] = useState(false)
+  const [fileError, setFileError] = useState<string | null>(null)
 
   const handleDownloadTemplate = () => {
     if (fixedCarrierName) {
@@ -138,18 +140,28 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
     window.URL.revokeObjectURL(url)
   }
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = event.target.files?.[0]
-    if (!selected) {
-      setFile(null)
-      setRowsCount(0)
-      setCsvHeaders([])
-      setMapping({})
-      setMappingError(null)
-      setStep(1)
-      setFileInputKey((k) => k + 1)
+  const resetSelectedFile = () => {
+    setFile(null)
+    setRowsCount(0)
+    setCsvHeaders([])
+    setMapping({})
+    setAutoMapping({})
+    setMappingError(null)
+    setFileError(null)
+    setShowOptionalMapping(false)
+    setStep(1)
+    setFileInputKey((k) => k + 1)
+  }
+
+  const processSelectedFile = (selected: File) => {
+    const nameOk = selected.name.toLowerCase().endsWith(".csv")
+    const typeOk = !selected.type || selected.type === "text/csv" || selected.type === "application/vnd.ms-excel"
+    if (!nameOk && !typeOk) {
+      setFileError("Please upload a valid .csv file.")
       return
     }
+
+    setFileError(null)
     setFile(selected)
     setMappingError(null)
     setStep(1)
@@ -165,7 +177,6 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
         return
       }
       const lines = text.trim().split(/\r?\n/).filter(Boolean)
-      // subtract header if present
       setRowsCount(Math.max(lines.length - 1, 0))
       const headerLine = lines[0] ?? ""
       const headers = parseCsvLine(headerLine).map((h) => h.replace(/^"|"$/g, "").trim()).filter(Boolean)
@@ -175,6 +186,15 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
       setMapping(suggested)
     }
     reader.readAsText(selected)
+  }
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = event.target.files?.[0]
+    if (!selected) {
+      resetSelectedFile()
+      return
+    }
+    processSelectedFile(selected)
   }
 
   const requiredFields: Array<{ key: FieldKey; label: string; required: boolean }> = [
@@ -276,12 +296,7 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
     setStep(1)
     setShowOptionalMapping(false)
     setMappingError(null)
-    setFile(null)
-    setRowsCount(0)
-    setCsvHeaders([])
-    setMapping({})
-    setAutoMapping({})
-    setFileInputKey((k) => k + 1)
+    resetSelectedFile()
     onClose()
   }
 
@@ -314,14 +329,42 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
 
           {/* Step 1: Choose file */}
           {step === 1 && (
-            <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center">
+            <div
+              className={`rounded-lg border border-dashed px-4 py-6 text-center transition-colors ${
+                isDragOver ? "border-blue-400 bg-blue-50" : "border-gray-300 bg-white"
+              }`}
+              onDragEnter={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setIsDragOver(true)
+              }}
+              onDragOver={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setIsDragOver(true)
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setIsDragOver(false)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setIsDragOver(false)
+                const dropped = e.dataTransfer.files?.[0]
+                if (dropped) processSelectedFile(dropped)
+              }}
+            >
               <div className="flex justify-center mb-3">
                 <div className="rounded-full bg-blue-50 p-3">
                   <FileSpreadsheet className="h-6 w-6 text-blue-600" />
                 </div>
               </div>
               <p className="text-sm font-medium text-gray-900">Step 1: Choose CSV file</p>
-              <p className="text-xs text-gray-500 mb-4">Browse and select a .csv file to continue</p>
+              <p className="text-xs text-gray-500 mb-4">
+                Drag & drop a .csv file here, or browse to select one.
+              </p>
 
               <div className="flex justify-center">
                 <label className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 cursor-pointer">
@@ -332,6 +375,11 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
               </div>
 
               <p className="mt-3 text-xs text-gray-400">Accepted format: .csv</p>
+              {fileError && (
+                <div className="mt-3 text-xs text-red-600">
+                  {fileError}
+                </div>
+              )}
 
               {file && (
                 <div className="mt-4 flex items-center justify-center space-x-2 text-xs text-gray-700">
@@ -341,14 +389,7 @@ export function UploadRatesModal({ isOpen, onClose, onUploaded, fixedCarrierName
                       type="button"
                       className="ml-1 text-gray-400 hover:text-gray-600"
                       onClick={() => {
-                        setFile(null)
-                        setRowsCount(0)
-                        setCsvHeaders([])
-                        setMapping({})
-                        setMappingError(null)
-                        setShowOptionalMapping(false)
-                        setStep(1)
-                        setFileInputKey((k) => k + 1)
+                        resetSelectedFile()
                       }}
                     >
                       <X className="h-3 w-3" />
