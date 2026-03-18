@@ -19,6 +19,19 @@ interface ParsedRateRow {
   validUntil: Date | null
 }
 
+type FieldKey =
+  | 'carrierName'
+  | 'pickupLocation'
+  | 'dropLocation'
+  | 'vehicleType'
+  | 'equipmentType'
+  | 'basePrice'
+  | 'fuelSurcharge'
+  | 'totalRate'
+  | 'validUntil'
+
+type FieldMapping = Partial<Record<FieldKey, string>>
+
 interface GeocodeResult {
   lat: number
   lng: number
@@ -120,6 +133,22 @@ function parseCsvLine(line: string): string[] {
   return result
 }
 
+function unquote(s: string): string {
+  const t = (s ?? '').trim()
+  if (t.startsWith('"') && t.endsWith('"') && t.length >= 2) {
+    return t.slice(1, -1).replace(/""/g, '"')
+  }
+  return t
+}
+
+function getByMapping(cols: string[], headerIndex: Map<string, number>, mapping: FieldMapping, key: FieldKey): string {
+  const header = mapping[key]
+  if (!header) return ''
+  const idx = headerIndex.get(header)
+  if (idx === undefined) return ''
+  return unquote(cols[idx] ?? '')
+}
+
 /**
  * Parse CSV into rate rows.
  * When fixedCarrierName is set: expect 8 columns (no carrier) - Pickup, Drop, Vehicle, Equipment, Base, Fuel, Total, Valid Until.
@@ -157,6 +186,80 @@ function parseCsv(content: string, fixedCarrierName?: string): ParsedRateRow[] {
     const fuelSurcharge = Number(hasCarrierColumn ? cols[6] : cols[5 + off])
     const totalRate = Number(hasCarrierColumn ? cols[7] : cols[6 + off])
     const validUntilRaw = (hasCarrierColumn ? cols[8] : cols[7 + off] ?? '').trim()
+
+    const { city: pickupCity, state: pickupState } = splitLocation(pickupLocation)
+    const { city: dropCity, state: dropState } = splitLocation(dropLocation)
+
+    if (!carrierName || !pickupCity || !dropCity || !equipmentType) {
+      console.warn('Skipping CSV line with missing required fields:', line)
+      continue
+    }
+
+    if (Number.isNaN(basePrice) || Number.isNaN(fuelSurcharge) || Number.isNaN(totalRate)) {
+      console.warn('Skipping CSV line with invalid numeric values:', line)
+      continue
+    }
+
+    let validUntil: Date | null = null
+    if (validUntilRaw) {
+      const d = new Date(validUntilRaw)
+      if (!Number.isNaN(d.getTime())) validUntil = d
+    }
+
+    rows.push({
+      carrierName,
+      pickupCity,
+      pickupState,
+      dropCity,
+      dropState,
+      vehicleType,
+      equipmentType,
+      basePrice,
+      fuelSurcharge,
+      totalRate,
+      validUntil,
+    })
+  }
+
+  return rows
+}
+
+/** Parse CSV using a header-based mapping (field mapping scenario). */
+function parseCsvWithMapping(content: string, mapping: FieldMapping, fixedCarrierName?: string): ParsedRateRow[] {
+  const lines = content
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0)
+
+  if (lines.length <= 1) return []
+
+  const headers = parseCsvLine(lines[0]).map((h) => unquote(h).trim())
+  const headerIndex = new Map<string, number>()
+  headers.forEach((h, i) => headerIndex.set(h, i))
+
+  const rows: ParsedRateRow[] = []
+  const dataLines = lines.slice(1)
+
+  for (const line of dataLines) {
+    const cols = parseCsvLine(line)
+
+    const carrierName = fixedCarrierName
+      ? fixedCarrierName.trim()
+      : getByMapping(cols, headerIndex, mapping, 'carrierName').trim()
+
+    const pickupLocation = getByMapping(cols, headerIndex, mapping, 'pickupLocation').trim()
+    const dropLocation = getByMapping(cols, headerIndex, mapping, 'dropLocation').trim()
+    const vehicleType = getByMapping(cols, headerIndex, mapping, 'vehicleType').trim()
+    const equipmentType = getByMapping(cols, headerIndex, mapping, 'equipmentType').trim()
+
+    const basePriceRaw = getByMapping(cols, headerIndex, mapping, 'basePrice')
+    const fuelRaw = getByMapping(cols, headerIndex, mapping, 'fuelSurcharge')
+    const totalRaw = getByMapping(cols, headerIndex, mapping, 'totalRate')
+    const validUntilRaw = getByMapping(cols, headerIndex, mapping, 'validUntil').trim()
+
+    const basePrice = Number(basePriceRaw)
+    const fuelSurcharge = Number(fuelRaw)
+    const totalRate = Number(totalRaw)
 
     const { city: pickupCity, state: pickupState } = splitLocation(pickupLocation)
     const { city: dropCity, state: dropState } = splitLocation(dropLocation)
@@ -237,7 +340,19 @@ export async function POST(req: NextRequest) {
     const text = await file.text()
     const fixedCarrierName = formData.get('carrier_name')?.toString()?.trim() || undefined
     const fixedCarrierId = formData.get('carrier_id')?.toString()?.trim() || undefined
-    const parsedRows = parseCsv(text, fixedCarrierName)
+    let parsedRows: ParsedRateRow[] = []
+    const mappingRaw = formData.get('mapping')?.toString()
+    if (mappingRaw) {
+      try {
+        const mapping = JSON.parse(mappingRaw) as FieldMapping
+        parsedRows = parseCsvWithMapping(text, mapping, fixedCarrierName)
+      } catch (e) {
+        console.warn('Invalid mapping JSON; falling back to default CSV parsing')
+        parsedRows = parseCsv(text, fixedCarrierName)
+      }
+    } else {
+      parsedRows = parseCsv(text, fixedCarrierName)
+    }
 
     if (parsedRows.length === 0) {
       return NextResponse.json(
