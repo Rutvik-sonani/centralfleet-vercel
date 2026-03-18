@@ -29,7 +29,7 @@ export async function GET(
     const pdfData = transformInvoiceToReactPDF(invoice)
     const pdf = await generateInvoicePDFBuffer(pdfData)
 
-    return new NextResponse(pdf, {
+    return new NextResponse(Uint8Array.from(pdf), {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',

@@ -226,7 +226,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData()
     const file = formData.get('file')
 
-    if (!file || !(file instanceof File)) {
+    if (!file || !(file instanceof Blob)) {
       return NextResponse.json(
         { success: false, error: 'Missing CSV file in "file" field' },
         { status: 400 },
