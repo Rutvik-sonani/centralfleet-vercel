@@ -545,31 +545,21 @@ function AdminRatesContent() {
                             <div className="flex items-center gap-1">
                               <Button
                                 variant="outline"
-                                size="sm"
-                                className="h-8 px-3 text-xs"
-                                onClick={() => setRateToEdit(rate)}
-                                title="Edit rate"
-                              >
-                                <Pencil className="h-3 w-3 mr-1" />
-                                Edit
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 px-3 text-xs"
+                                size="icon"
+                                className="h-8 w-8"
                                 onClick={() => router.push(`/admin/rates/${rate.id}`)}
+                                title="View"
                               >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
+                                <Eye className="h-4 w-4" />
                               </Button>
                               <Button
                                 variant="outline"
-                                size="sm"
-                                className="h-8 px-3 text-xs border-red-200 text-red-700 hover:bg-red-50"
+                                size="icon"
+                                className="h-8 w-8 border-red-200 text-red-700 hover:bg-red-50"
                                 onClick={() => openSingleDelete(rate.id)}
+                                title="Delete"
                               >
-                                <Trash2 className="h-3 w-3 mr-1" />
-                                Delete
+                                <Trash2 className="h-4 w-4" />
                               </Button>
                             </div>
                           </td>
