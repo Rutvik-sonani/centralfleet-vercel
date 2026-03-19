@@ -1,12 +1,12 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Truck, X, Loader2, Plus } from "lucide-react"
 
 interface CarrierQuote {
@@ -69,6 +69,12 @@ interface DispatchInterfaceModalProps {
   order: any
   adminOrder: any
   onDispatch: (dispatchData: any) => void
+}
+
+interface ManualCarrier {
+  id: string
+  name: string
+  dotNumber?: string
 }
 
 // Fetch real carrier data from API
@@ -301,6 +307,19 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isDispatching, setIsDispatching] = useState(false)
+  const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
+  const [isAddingManualQuote, setIsAddingManualQuote] = useState(false)
+  const [manualQuoteError, setManualQuoteError] = useState<string | null>(null)
+  const [manualCarrierSearchTerm, setManualCarrierSearchTerm] = useState("")
+  const [showManualCarrierDropdown, setShowManualCarrierDropdown] = useState(false)
+  const [manualCarriers, setManualCarriers] = useState<ManualCarrier[]>([])
+  const [manualQuoteData, setManualQuoteData] = useState({
+    carrierId: "",
+    carrierName: "",
+    quoteAmount: 0,
+    transitTime: "",
+    notes: "",
+  })
   // Email notification defaults: carrier notified, customer email off (do not sync from adminOrder —
   // those flags reflect saved order prefs and were overriding these UI defaults).
   const [notifyCustomerOnDispatch, setNotifyCustomerOnDispatch] = useState(false)
@@ -318,44 +337,136 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const handleCarrierSelectionChange = (carrierId: string) => {
     setSelectedDispatchCarrier(carrierId);
 
-    // Find the selected carrier quote data
-    const selectedQuote = order.quote.carrierQuotes.find((q: any) => q.id === carrierId);
-    if (selectedQuote) {
-      const selectedCarrier = availableCarriers.find(carrier => carrier.id === carrierId);
-      if (selectedCarrier) {
-        // First check if dates exist in the database (from order or adminOrder)
-        let initialPickupDate = "";
-        let initialDeliveryDate = "";
+    const selectedCarrier = availableCarriers.find((carrier) => carrier.id === carrierId);
+    if (!selectedCarrier) return;
 
-        // Check for existing dates in order data
-        if (order.pickupDate) {
-          initialPickupDate = order.pickupDate;
-        } else if (adminOrder?.pickup_date) {
-          initialPickupDate = adminOrder.pickup_date;
-        }
+    // First check if dates exist in the database (from order or adminOrder)
+    let initialPickupDate = "";
+    let initialDeliveryDate = "";
 
-        if (order.deliveryDate) {
-          initialDeliveryDate = order.deliveryDate;
-        } else if (adminOrder?.delivery_date) {
-          initialDeliveryDate = adminOrder.delivery_date;
-        }
+    // Check for existing dates in order data
+    if (order.pickupDate) {
+      initialPickupDate = order.pickupDate;
+    } else if (adminOrder?.pickup_date) {
+      initialPickupDate = adminOrder.pickup_date;
+    }
 
-        // If no dates found in database, calculate from transit days
-        if (!initialPickupDate || !initialDeliveryDate) {
-          const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
-          if (!initialPickupDate) {
-            initialPickupDate = calculatedDates.pickupDate;
-          }
-          if (!initialDeliveryDate) {
-            initialDeliveryDate = calculatedDates.deliveryDate;
-          }
-        }
+    if (order.deliveryDate) {
+      initialDeliveryDate = order.deliveryDate;
+    } else if (adminOrder?.delivery_date) {
+      initialDeliveryDate = adminOrder.delivery_date;
+    }
 
-        setDispatchPickupDate(initialPickupDate);
-        setDispatchDeliveryDate(initialDeliveryDate);
+    // If no dates found in database, calculate from transit days
+    if (!initialPickupDate || !initialDeliveryDate) {
+      const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+      if (!initialPickupDate) {
+        initialPickupDate = calculatedDates.pickupDate;
+      }
+      if (!initialDeliveryDate) {
+        initialDeliveryDate = calculatedDates.deliveryDate;
       }
     }
+
+    setDispatchPickupDate(initialPickupDate);
+    setDispatchDeliveryDate(initialDeliveryDate);
   };
+
+  const handleManualCarrierSelection = (carrierId: string, carrierName: string) => {
+    setManualQuoteData((prev) => ({
+      ...prev,
+      carrierId,
+      carrierName,
+    }))
+    setManualCarrierSearchTerm(carrierName)
+    setShowManualCarrierDropdown(false)
+  }
+
+  const parseTransitDays = (transitTime: string): string => {
+    const rangeMatch = transitTime.match(/(\d+)\s*-\s*(\d+)/)
+    if (rangeMatch) return rangeMatch[2]
+    const singleMatch = transitTime.match(/(\d+)/)
+    return singleMatch ? singleMatch[1] : "5"
+  }
+
+  const handleAddManualQuote = async () => {
+    if (!manualQuoteData.carrierId || !manualQuoteData.quoteAmount || !manualQuoteData.transitTime) {
+      setManualQuoteError("Carrier, quote amount, and transit time are required.")
+      return
+    }
+
+    const quoteIdentifier = order.quote?.id || order.quote?.quoteId || order.quoteId
+    if (!quoteIdentifier) {
+      setManualQuoteError("Unable to find quote ID for this order.")
+      return
+    }
+
+    try {
+      setIsAddingManualQuote(true)
+      setManualQuoteError(null)
+
+      const response = await fetch("/api/admin/manual-quotes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          quoteId: quoteIdentifier,
+          carrierId: manualQuoteData.carrierId,
+          carrierAmount: manualQuoteData.quoteAmount,
+          customerAmount: order.customerPrice || manualQuoteData.quoteAmount,
+          transitDays: parseTransitDays(manualQuoteData.transitTime),
+          transportType: "OPEN",
+          paymentTerms: "Net 30",
+          adminNotes: manualQuoteData.notes || "Manual quote entry from dispatch modal",
+          responseMessage: manualQuoteData.notes || "Manual quote entry by admin",
+        }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || "Failed to create manual quote")
+      }
+
+      const selectedCarrierMeta = manualCarriers.find((c) => c.id === manualQuoteData.carrierId)
+      const newCarrier: CarrierQuote = {
+        id: result.data?.id || `MQ-${Date.now()}`,
+        name: manualQuoteData.carrierName,
+        rating: 4.5,
+        onTimeRate: 95,
+        dotNumber: selectedCarrierMeta?.dotNumber || "N/A",
+        contactPhone: "Not available",
+        contactEmail: "Not available",
+        status: "available",
+        quote: {
+          price: manualQuoteData.quoteAmount,
+          pickupDate: "TBD",
+          deliveryDate: "TBD",
+          validUntil: "TBD",
+          transitDays: manualQuoteData.transitTime,
+        },
+      }
+
+      setAvailableCarriers((prev) => [newCarrier, ...prev])
+      handleCarrierSelectionChange(newCarrier.id)
+
+      setShowManualQuoteModal(false)
+      setManualQuoteData({
+        carrierId: "",
+        carrierName: "",
+        quoteAmount: 0,
+        transitTime: "",
+        notes: "",
+      })
+      setManualCarrierSearchTerm("")
+      setShowManualCarrierDropdown(false)
+    } catch (err: any) {
+      console.error("Error adding manual quote:", err)
+      setManualQuoteError(err?.message || "Failed to add manual quote.")
+    } finally {
+      setIsAddingManualQuote(false)
+    }
+  }
 
   // Load carrier quotes when modal opens
   useEffect(() => {
@@ -463,6 +574,31 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     loadCarrierQuotes();
   }, [order?.quote?.carrierQuotes, order?.quote?.selectedCarrierQuoteId, isOpen]);
 
+  useEffect(() => {
+    const loadManualCarriers = async () => {
+      if (!showManualQuoteModal) return
+      try {
+        const response = await fetch("/api/admin/carriers?limit=200")
+        const result = await response.json()
+        if (response.ok && result?.success) {
+          const carriers = (result.carriers || []).map((carrier: any) => ({
+            id: carrier.id,
+            name: carrier.name,
+            dotNumber: carrier.dotNumber || carrier.dot_number || "",
+          }))
+          setManualCarriers(carriers)
+        } else {
+          setManualCarriers([])
+        }
+      } catch (err) {
+        console.error("Error loading carriers for manual quote:", err)
+        setManualCarriers([])
+      }
+    }
+
+    loadManualCarriers()
+  }, [showManualQuoteModal])
+
   // Removed conflicting date calculation useEffect - dates are now properly calculated 
   // in the carrier selection handler and initial load effect
 
@@ -523,6 +659,11 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
 
   if (!isOpen || !order) return null
 
+  const filteredCarriersForManual = manualCarriers.filter((carrier) =>
+    carrier.name.toLowerCase().includes(manualCarrierSearchTerm.toLowerCase()) ||
+    (carrier.dotNumber || "").toLowerCase().includes(manualCarrierSearchTerm.toLowerCase()),
+  )
+
   // Debug: Log order data to see what's available
   console.log('Dispatch Modal - Order data:', {
     orderId: order.id,
@@ -574,12 +715,18 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-medium text-gray-900">Select Carrier</h3>
-              <Link href={`/admin/quotes/${order.quote?.quoteId || order.quoteId || order.quote?.id}#rate`}>
-                <Button variant="outline" size="sm" className="flex items-center gap-2">
-                  <Plus className="h-4 w-4" />
-                  New Quote Carrier
-                </Button>
-              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2"
+                onClick={() => {
+                  setManualQuoteError(null)
+                  setShowManualQuoteModal(true)
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                New Quote Carrier
+              </Button>
             </div>
             {loading ? (
               <div className="flex items-center justify-center py-8">
@@ -798,6 +945,115 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={showManualQuoteModal}
+        onOpenChange={(open) => {
+          setShowManualQuoteModal(open)
+          if (!open) {
+            setManualQuoteError(null)
+            setShowManualCarrierDropdown(false)
+            setManualCarrierSearchTerm("")
+            setManualQuoteData({
+              carrierId: "",
+              carrierName: "",
+              quoteAmount: 0,
+              transitTime: "",
+              notes: "",
+            })
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Manual Quote</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="manualCarrierSearch">Carrier</Label>
+              <div className="relative">
+                <Input
+                  id="manualCarrierSearch"
+                  value={manualCarrierSearchTerm}
+                  onChange={(e) => {
+                    setManualCarrierSearchTerm(e.target.value)
+                    setShowManualCarrierDropdown(true)
+                  }}
+                  onFocus={() => setShowManualCarrierDropdown(true)}
+                  placeholder="Search and select carrier..."
+                />
+                {showManualCarrierDropdown && manualCarrierSearchTerm && (
+                  <div className="absolute z-20 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                    {filteredCarriersForManual.length > 0 ? (
+                      filteredCarriersForManual.map((carrier) => (
+                        <div
+                          key={carrier.id}
+                          className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
+                          onClick={() => handleManualCarrierSelection(carrier.id, carrier.name)}
+                        >
+                          <div className="font-medium text-gray-900">{carrier.name}</div>
+                          <div className="text-sm text-gray-500">{carrier.dotNumber || "No DOT"}</div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="px-3 py-2 text-gray-500">No carriers found</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="manualQuoteAmount">Quote Amount ($)</Label>
+              <Input
+                id="manualQuoteAmount"
+                type="number"
+                value={manualQuoteData.quoteAmount || ""}
+                onChange={(e) =>
+                  setManualQuoteData({ ...manualQuoteData, quoteAmount: Number.parseFloat(e.target.value) || 0 })
+                }
+                placeholder="Enter quote amount"
+              />
+            </div>
+            <div>
+              <Label htmlFor="manualTransitTime">Transit Time</Label>
+              <Input
+                id="manualTransitTime"
+                value={manualQuoteData.transitTime}
+                onChange={(e) => setManualQuoteData({ ...manualQuoteData, transitTime: e.target.value })}
+                placeholder="e.g., 3-5 days"
+              />
+            </div>
+            <div>
+              <Label htmlFor="manualNotes">Notes (Optional)</Label>
+              <Textarea
+                id="manualNotes"
+                value={manualQuoteData.notes}
+                onChange={(e) => setManualQuoteData({ ...manualQuoteData, notes: e.target.value })}
+                placeholder="Add any notes about this manual quote..."
+                rows={3}
+              />
+            </div>
+
+            {manualQuoteError && <p className="text-sm text-red-600">{manualQuoteError}</p>}
+
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setShowManualQuoteModal(false)} disabled={isAddingManualQuote}>
+                Cancel
+              </Button>
+              <Button onClick={handleAddManualQuote} className="bg-blue-600 hover:bg-blue-700" disabled={isAddingManualQuote}>
+                {isAddingManualQuote ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  "Add Quote"
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
