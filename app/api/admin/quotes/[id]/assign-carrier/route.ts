@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
-import { PrismaClient } from "@prisma/client"
 import { getAuth } from "@/lib/auth"
 import CarrierAssignmentService from "@/lib/admin/carrier-assignment"
 import { requireAdmin } from '@/lib/middleware/auth'
-
-const prisma = new PrismaClient()
+import { prisma } from "@/lib/prisma"
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
@@ -22,19 +20,20 @@ export async function POST(
     
     // TODO: Add proper admin role check when admin users are created
 
+    const { id: routeId } = await params
     let quoteId: number
     
     // Check if id is a quote_id string (starts with QTE-) or numeric id
-    if (params.id.startsWith('QTE-')) {
+    if (routeId.startsWith('QTE-')) {
       // First, get the quote to find its numeric ID
       const { getQuoteByQuoteId } = await import('@/lib/quotes')
-      const quote = await getQuoteByQuoteId(params.id)
+      const quote = await getQuoteByQuoteId(routeId)
       if (!quote) {
         return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
       }
       quoteId = quote.id
     } else {
-      quoteId = parseInt(params.id)
+      quoteId = parseInt(routeId)
       if (isNaN(quoteId)) {
         return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
       }
@@ -101,7 +100,7 @@ export async function POST(
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
@@ -115,19 +114,20 @@ export async function DELETE(
     
     // TODO: Add proper admin role check when admin users are created
 
+    const { id: routeId } = await params
     let quoteId: number
     
     // Check if id is a quote_id string (starts with QTE-) or numeric id
-    if (params.id.startsWith('QTE-')) {
+    if (routeId.startsWith('QTE-')) {
       // First, get the quote to find its numeric ID
       const { getQuoteByQuoteId } = await import('@/lib/quotes')
-      const quote = await getQuoteByQuoteId(params.id)
+      const quote = await getQuoteByQuoteId(routeId)
       if (!quote) {
         return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
       }
       quoteId = quote.id
     } else {
-      quoteId = parseInt(params.id)
+      quoteId = parseInt(routeId)
       if (isNaN(quoteId)) {
         return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
       }
@@ -182,7 +182,7 @@ export async function DELETE(
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
@@ -196,19 +196,20 @@ export async function GET(
     
     // TODO: Add proper admin role check when admin users are created
 
+    const { id: routeId } = await params
     let quoteId: number
     
     // Check if id is a quote_id string (starts with QTE-) or numeric id
-    if (params.id.startsWith('QTE-')) {
+    if (routeId.startsWith('QTE-')) {
       // First, get the quote to find its numeric ID
       const { getQuoteByQuoteId } = await import('@/lib/quotes')
-      const quote = await getQuoteByQuoteId(params.id)
+      const quote = await getQuoteByQuoteId(routeId)
       if (!quote) {
         return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
       }
       quoteId = quote.id
     } else {
-      quoteId = parseInt(params.id)
+      quoteId = parseInt(routeId)
       if (isNaN(quoteId)) {
         return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
       }

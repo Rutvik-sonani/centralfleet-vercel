@@ -258,6 +258,21 @@ interface ReceivedQuote {
   }
 }
 
+interface HistoricalRateSignal {
+  id: string
+  carrierName: string
+  totalRate: number
+  basePrice: number | null
+  fuelSurcharge: number | null
+  vehicleType: string
+  from: string
+  to: string
+  updatedAt: string
+  matchType: "exact" | "near" | "reverse"
+  pickupDistanceKm: number | null
+  dropoffDistanceKm: number | null
+}
+
 interface EmailTemplate {
   id: string
   name: string
@@ -531,6 +546,8 @@ export default function AdminQuoteDetailsPage() {
     verified: false,
     search: ''
   })
+  const [historicalRateSignals, setHistoricalRateSignals] = useState<HistoricalRateSignal[]>([])
+  const [historicalRatesLoading, setHistoricalRatesLoading] = useState(false)
 
   // Initialize live carriers hook with pagination
   const carriersHook = useCarriers({
@@ -543,6 +560,80 @@ export default function AdminQuoteDetailsPage() {
     verified: carrierFilters.verified || undefined,
     search: carrierFilters.search || undefined
   })
+
+  const historicalVehicleType = quote?.vehicles?.[0]?.type || ""
+  const historicalRouteFrom = quote?.route?.from || ""
+  const historicalRouteTo = quote?.route?.to || ""
+  const historicalPickupCity = quote?.route?.pickup?.city || ""
+  const historicalPickupState = quote?.route?.pickup?.state || ""
+  const historicalDeliveryCity = quote?.route?.delivery?.city || ""
+  const historicalDeliveryState = quote?.route?.delivery?.state || ""
+
+  useEffect(() => {
+    const loadHistoricalRateSignals = async () => {
+      if (!historicalRouteFrom || !historicalRouteTo) {
+        setHistoricalRateSignals([])
+        return
+      }
+
+      setHistoricalRatesLoading(true)
+      try {
+        const params = new URLSearchParams({
+          pickup_city: historicalPickupCity,
+          pickup_state: historicalPickupState,
+          delivery_city: historicalDeliveryCity,
+          delivery_state: historicalDeliveryState,
+          limit: "12",
+          min_km: "30",
+          max_km: "40",
+        })
+
+        if (historicalVehicleType) {
+          params.set("vehicle_type", historicalVehicleType)
+        }
+
+        const response = await fetch(`/api/admin/rates/signals?${params.toString()}`)
+        const data = await response.json()
+
+        if (!response.ok || !data?.success) {
+          setHistoricalRateSignals([])
+          return
+        }
+
+        const nextSignals: HistoricalRateSignal[] = (data?.data?.signals || []).slice(0, 8).map((signal: any) => ({
+          id: signal.id,
+          carrierName: signal.carrierName || "Unknown Carrier",
+          totalRate: Number(signal.totalRate || 0),
+          basePrice: typeof signal.basePrice === "number" ? signal.basePrice : null,
+          fuelSurcharge: typeof signal.fuelSurcharge === "number" ? signal.fuelSurcharge : null,
+          vehicleType: signal.vehicleType || "N/A",
+          from: signal.from || "",
+          to: signal.to || "",
+          updatedAt: signal.updatedAt || "",
+          matchType: signal.matchType || "near",
+          pickupDistanceKm: typeof signal.pickupDistanceKm === "number" ? signal.pickupDistanceKm : null,
+          dropoffDistanceKm: typeof signal.dropoffDistanceKm === "number" ? signal.dropoffDistanceKm : null,
+        }))
+
+        setHistoricalRateSignals(nextSignals)
+      } catch (error) {
+        console.error("Failed to load historical rate signals:", error)
+        setHistoricalRateSignals([])
+      } finally {
+        setHistoricalRatesLoading(false)
+      }
+    }
+
+    loadHistoricalRateSignals()
+  }, [
+    historicalRouteFrom,
+    historicalRouteTo,
+    historicalPickupCity,
+    historicalPickupState,
+    historicalDeliveryCity,
+    historicalDeliveryState,
+    historicalVehicleType,
+  ])
 
   // Keep ref in sync so we can ignore stale carrier search responses
   useEffect(() => {
@@ -4919,6 +5010,85 @@ Central Fleet Team`,
           </TabsContent>
 
           <TabsContent value="rate-sourcing" className="space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">
+                    Price Board ({historicalRateSignals.length} signal{historicalRateSignals.length === 1 ? "" : "s"})
+                  </CardTitle>
+                  {quote && !isQuoteReadonly(quote.status) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setShowManualQuoteModal(true)}
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      Add Manual
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {historicalRatesLoading ? (
+                  <div className="flex items-center justify-center py-6 text-sm text-gray-600">
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Loading historical rates...
+                  </div>
+                ) : historicalRateSignals.length === 0 ? (
+                  <div className="py-6 text-sm text-gray-500">
+                    No historical rates found for this lane yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                    {historicalRateSignals.map((signal) => {
+                      const matchBadgeClass =
+                        signal.matchType === "exact"
+                          ? "bg-green-100 text-green-800"
+                          : signal.matchType === "reverse"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-blue-100 text-blue-800"
+                      const matchLabel =
+                        signal.matchType === "exact"
+                          ? "Exact Match"
+                          : signal.matchType === "reverse"
+                            ? "Reverse Route"
+                            : "Near Match"
+                      const pickupDistanceText =
+                        signal.pickupDistanceKm != null ? `Pickup +${signal.pickupDistanceKm.toFixed(1)} km` : null
+                      const dropoffDistanceText =
+                        signal.dropoffDistanceKm != null ? `Dropoff +${signal.dropoffDistanceKm.toFixed(1)} km` : null
+                      const nearDistanceText = [pickupDistanceText, dropoffDistanceText].filter(Boolean).join(" • ")
+
+                      return (
+                        <div key={signal.id} className="rounded-lg border border-gray-200 bg-white p-4">
+                          <p className="text-base font-semibold text-gray-900">{signal.carrierName}</p>
+                          <p className="text-3xl font-bold text-gray-900 mt-2">${signal.totalRate.toLocaleString()}</p>
+                          <p className="mt-1 text-sm text-gray-600">
+                            Base ${signal.basePrice?.toLocaleString() ?? "N/A"} • Fuel{" "}
+                            {signal.fuelSurcharge != null ? `${signal.fuelSurcharge}%` : "N/A"}
+                          </p>
+                          <p className="mt-1 text-sm text-gray-600">Vehicle: {signal.vehicleType}</p>
+                          <p className="mt-1 text-sm text-gray-700">{signal.from} → {signal.to}</p>
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <Badge className={matchBadgeClass}>{matchLabel}</Badge>
+                            <span className="text-xs text-gray-500">
+                              {signal.updatedAt ? format(new Date(signal.updatedAt), "MMM d, yyyy") : "Unknown"}
+                            </span>
+                          </div>
+                          {signal.matchType === "near" && nearDistanceText && (
+                            <p className="mt-2 text-xs text-blue-700">{nearDistanceText}</p>
+                          )}
+                          {signal.matchType === "near" && !nearDistanceText && (
+                            <p className="mt-2 text-xs text-blue-700">Within 30-40 km nearby band</p>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
             <div className="grid grid-cols-6 gap-6">
               {/* Main Content - Left Side (3/4 width) */}
               <div className="col-span-4">

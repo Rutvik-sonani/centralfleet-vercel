@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client"
 import { calculateMargin, calculateProfit } from "@/lib/carrier-cost"
-
-const prisma = new PrismaClient()
+import { prisma } from "@/lib/prisma"
 
 export interface AssignmentValidationResult {
   isValid: boolean
