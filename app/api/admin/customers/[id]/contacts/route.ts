@@ -210,12 +210,34 @@ export async function PUT(
       )
     }
 
-    // Get current contact for comparison
-    const currentContact = await prisma.customerContact.findUnique({
-      where: { id: parseInt(contactId) }
+    // Support both organization-user IDs ("123") and primary-contact IDs ("customer-123")
+    const normalizedContactId = (() => {
+      if (typeof contactId === 'string' && contactId.startsWith('customer-')) {
+        return parseInt(contactId.replace('customer-', ''))
+      }
+      return parseInt(String(contactId))
+    })()
+
+    if (isNaN(normalizedContactId)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid contact ID format' },
+        { status: 400 }
+      )
+    }
+
+    // Get current user values for comparison notes
+    const currentContact = await prisma.user.findUnique({
+      where: { id: normalizedContactId },
+      select: {
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        organizationRole: true
+      }
     })
 
-    const contact = await updateCustomerContact(parseInt(contactId), contactData)
+    const contact = await updateCustomerContact(normalizedContactId, contactData)
     
     if (!contact || !currentContact) {
       return NextResponse.json(
@@ -240,8 +262,22 @@ export async function PUT(
     const notePromises = []
     for (const [key, label] of Object.entries(fieldLabels)) {
       if (!(key in contactData)) continue
-      const oldVal = formatValue((currentContact as any)[key])
-      const newVal = formatValue(contactData[key])
+      let oldVal = ''
+      let newVal = ''
+
+      if (key === 'name') {
+        oldVal = formatValue(`${currentContact.firstName || ''} ${currentContact.lastName || ''}`.trim())
+        newVal = formatValue(contactData.name)
+      } else if (key === 'role') {
+        oldVal = formatValue(currentContact.organizationRole)
+        newVal = formatValue(contactData.role)
+      } else if (key === 'email') {
+        oldVal = formatValue(currentContact.email)
+        newVal = formatValue(contactData.email)
+      } else if (key === 'phone') {
+        oldVal = formatValue(currentContact.phone)
+        newVal = formatValue(contactData.phone)
+      }
       
       if (oldVal !== newVal) {
         notePromises.push(prisma.customerNote.create({
