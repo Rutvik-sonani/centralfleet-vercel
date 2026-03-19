@@ -149,6 +149,11 @@ prisma.$use(async (params, next) => {
                 let templateData: any
 
                 if (newStatus === 'SENT') {
+                  if (!shouldEmailCustomer) {
+                    console.log(`[PRISMA MIDDLEWARE] Email notification disabled for quote ${quoteData.quoteId}`)
+                    return
+                  }
+
                   // Quote Ready/Sent to Customer
                   templateType = 'quote_ready'
                   templateData = {

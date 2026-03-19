@@ -369,6 +369,7 @@ export default function AdminQuoteDetailsPage() {
   const [showMap, setShowMap] = useState(false)
   const [showSendQuoteConfirmation, setShowSendQuoteConfirmation] = useState(false)
   const [isSendingQuote, setIsSendingQuote] = useState(false)
+  const [sendQuoteNotifyEmail, setSendQuoteNotifyEmail] = useState(true)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
   const [isCancellingQuote, setIsCancellingQuote] = useState(false)
   const [newNote, setNewNote] = useState('')
@@ -1338,6 +1339,7 @@ Central Fleet Team`,
     }
 
     // Show confirmation modal first
+    setSendQuoteNotifyEmail(true)
     setShowSendQuoteConfirmation(true)
   }
 
@@ -1353,7 +1355,8 @@ Central Fleet Team`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          status: 'sent'
+          status: 'sent',
+          notifyEmail: sendQuoteNotifyEmail
         }),
       })
 
@@ -7133,6 +7136,19 @@ Central Fleet Team`,
                     <span className="text-blue-900 font-medium">{quote?.pricing?.validUntil || "No expiry set"}</span>
                   </div>
                 </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="sendQuoteNotifyEmail"
+                  checked={sendQuoteNotifyEmail}
+                  onChange={(e) => setSendQuoteNotifyEmail(e.target.checked)}
+                  disabled={isSendingQuote}
+                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <Label htmlFor="sendQuoteNotifyEmail" className="text-sm text-gray-700">
+                  Send email notification to customer
+                </Label>
               </div>
               <p className="text-sm text-gray-600">The quote will be sent to {quote?.customer?.email} and the status will be updated to "Awaiting Response".</p>
 

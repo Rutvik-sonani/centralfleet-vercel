@@ -176,7 +176,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData, content, author_id, author_name } = data
+    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData, notifyEmail, content, author_id, author_name } = data
     
     // Helper to write a system note for this quote
     const writeQuoteSystemNote = async (quoteIdNum: number, content: string, activityType?: string) => {
@@ -245,16 +245,17 @@ export async function PATCH(
           message = 'Quote rejected successfully'
         }
         
-        // Store notifyEmail value BEFORE status change for quote acceptance
-        if (status === 'quote_accepted' && acceptanceData) {
+        // Store notifyEmail value BEFORE status change for quote acceptance / send flow
+        if ((status === 'quote_accepted' && acceptanceData) || (status === 'sent' && typeof notifyEmail === 'boolean')) {
+          const shouldNotifyEmail = status === 'quote_accepted' ? acceptanceData.notifyEmail : notifyEmail
           try {
             await prisma.quote.update({
               where: { id: numericId },
               data: { 
-                emailNotificationSent: acceptanceData.notifyEmail 
+                emailNotificationSent: shouldNotifyEmail
               }
             })
-            console.log(`[API /admin/quotes/[id]] Stored notifyEmail value for quote ${numericId}: ${acceptanceData.notifyEmail}`)
+            console.log(`[API /admin/quotes/[id]] Stored notifyEmail value for quote ${numericId}: ${shouldNotifyEmail}`)
           } catch (emailError) {
             console.error('[API /admin/quotes/[id]] Error storing notifyEmail value:', emailError)
           }
