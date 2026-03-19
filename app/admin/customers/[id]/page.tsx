@@ -1312,10 +1312,6 @@ export default function CustomerDetailPage() {
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            {/* <Button variant="outline" size="sm" onClick={() => handleMessageContact(contact)}>
-                              <MessageSquare className="h-4 w-4 mr-1" />
-                              Message
-                            </Button> */}
                             {contact.hasPortalAccess ? (
                               <>
                                 <Button
@@ -1528,7 +1524,6 @@ export default function CustomerDetailPage() {
               </CardContent>
             </Card>
           </TabsContent>
-
           <TabsContent value="current-activity" className="space-y-4">
             <Card>
               <CardHeader>
