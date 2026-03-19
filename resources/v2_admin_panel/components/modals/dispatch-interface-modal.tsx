@@ -76,12 +76,12 @@ async function fetchCarrierQuote(carrierQuoteId: string): Promise<RealCarrierDat
   try {
     const response = await fetch(`/api/admin/carrier-quotes/${carrierQuoteId}`);
     const result = await response.json();
-    
+
     if (!response.ok || !result.success) {
       console.error('Failed to fetch carrier quote:', result.error);
       return null;
     }
-    
+
     return result.data;
   } catch (error) {
     console.error('Error fetching carrier quote:', error);
@@ -92,7 +92,7 @@ async function fetchCarrierQuote(carrierQuoteId: string): Promise<RealCarrierDat
 // Transform carrier quote data to CarrierQuote format for modal
 function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number = 1, orderCarrierCost?: number): CarrierQuote {
   const primaryContact = carrierQuoteData.carrier.contacts.find((c: any) => c.isPrimary) || carrierQuoteData.carrier.contacts[0] || {};
-  
+
   // Use stored order carrier cost if available, otherwise calculate per-vehicle cost
   let perVehicleCarrierCost: number;
   if (orderCarrierCost !== undefined && orderCarrierCost !== null) {
@@ -104,7 +104,7 @@ function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number =
     const totalCarrierCost = Number(carrierQuoteData.carrierAmount) || 0;
     perVehicleCarrierCost = vehicleCount > 0 ? Math.round(totalCarrierCost / vehicleCount) : totalCarrierCost;
   }
-  
+
   return {
     id: carrierQuoteData.id,
     name: carrierQuoteData.carrier.name,
@@ -140,7 +140,7 @@ function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number =
 // Transform real carrier data to CarrierQuote format (keep for backward compatibility)
 function transformCarrierData(realData: RealCarrierData): CarrierQuote {
   const primaryContact = realData.carrier.contacts.find(c => c.isPrimary) || realData.carrier.contacts[0] || {};
-  
+
   return {
     id: realData.id,
     name: realData.carrier.name,
@@ -190,7 +190,7 @@ const getStatusColor = (status: string) => {
 // Helper function to extract number of days from transit days string
 function extractTransitDays(transitDaysString: string): number {
   if (!transitDaysString) return 5;
-  
+
   try {
     // Handle ranges like "6-7 days" - take the maximum for realistic delivery expectations
     const rangeMatch = transitDaysString.match(/(\d+)-(\d+)/);
@@ -198,14 +198,14 @@ function extractTransitDays(transitDaysString: string): number {
       const maxDays = parseInt(rangeMatch[2]);
       return isNaN(maxDays) ? 5 : maxDays;
     }
-    
+
     // Handle single numbers like "5 days"
     const singleMatch = transitDaysString.match(/(\d+)/);
     if (singleMatch) {
       const days = parseInt(singleMatch[1]);
       return isNaN(days) ? 5 : days;
     }
-    
+
     // Default to 5 days if can't parse
     return 5;
   } catch (error) {
@@ -217,11 +217,11 @@ function extractTransitDays(transitDaysString: string): number {
 // Helper function to add days to a date
 function addDaysToDate(dateString: string, days: number): string {
   if (!dateString || isNaN(days)) return '';
-  
+
   try {
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return '';
-    
+
     date.setDate(date.getDate() + days);
     return date.toISOString().split('T')[0]; // Return YYYY-MM-DD format
   } catch (error) {
@@ -233,14 +233,14 @@ function addDaysToDate(dateString: string, days: number): string {
 // Helper function to add business days to a date (excluding weekends)
 function addBusinessDaysToDate(startDate: string, businessDays: number): string {
   if (!startDate || isNaN(businessDays)) return '';
-  
+
   try {
     const date = new Date(startDate);
     if (isNaN(date.getTime())) return '';
-    
+
     let daysAdded = 0;
     let currentDate = new Date(date);
-    
+
     while (daysAdded < businessDays) {
       currentDate.setDate(currentDate.getDate() + 1);
       const dayOfWeek = currentDate.getDay();
@@ -249,7 +249,7 @@ function addBusinessDaysToDate(startDate: string, businessDays: number): string 
         daysAdded++;
       }
     }
-    
+
     return currentDate.toISOString().split('T')[0];
   } catch (error) {
     console.error('Error adding business days to date:', error);
@@ -261,11 +261,11 @@ function addBusinessDaysToDate(startDate: string, businessDays: number): string 
 function calculateDispatchDates(transitDaysString: string): { pickupDate: string; deliveryDate: string } {
   const today = new Date();
   const todayString = today.toISOString().split('T')[0];
-  
+
   // Extract min and max transit days from string like "3-5 days" or "5 days"
   let minDays = 3;
   let maxDays = 5;
-  
+
   try {
     const rangeMatch = transitDaysString.match(/(\d+)-(\d+)/);
     if (rangeMatch) {
@@ -282,18 +282,18 @@ function calculateDispatchDates(transitDaysString: string): { pickupDate: string
   } catch (error) {
     console.error('Error parsing transit days:', error);
   }
-  
+
   // Calculate pickup date: today + minimum transit days (business days)
   const pickupDate = addBusinessDaysToDate(todayString, minDays);
-  
+
   // Calculate delivery date: today + maximum transit days (business days)
   const deliveryDate = addBusinessDaysToDate(todayString, maxDays);
-  
+
   return { pickupDate, deliveryDate };
 }
 
 export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispatch, adminOrder }: DispatchInterfaceModalProps) {
-  const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("") 
+  const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("")
   const [dispatchInstructions, setDispatchInstructions] = useState("")
   const [dispatchPickupDate, setDispatchPickupDate] = useState("")
   const [dispatchDeliveryDate, setDispatchDeliveryDate] = useState("")
@@ -301,26 +301,23 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isDispatching, setIsDispatching] = useState(false)
-  // Email notification controls - initialize from order data
-  const [notifyCustomerOnDispatch, setNotifyCustomerOnDispatch] = useState(
-    adminOrder?.emailCustomerOnStatusChange !== false
-  )
-  const [notifyCarrierOnDispatch, setNotifyCarrierOnDispatch] = useState(
-    adminOrder?.emailCarrierOnStatusChange === true
-  )
+  // Email notification defaults: carrier notified, customer email off (do not sync from adminOrder —
+  // those flags reflect saved order prefs and were overriding these UI defaults).
+  const [notifyCustomerOnDispatch, setNotifyCustomerOnDispatch] = useState(false)
+  const [notifyCarrierOnDispatch, setNotifyCarrierOnDispatch] = useState(true)
 
-  // Update email settings when adminOrder data changes
+  // Reset to product defaults every time the modal opens
   useEffect(() => {
-    if (adminOrder) {
-      setNotifyCustomerOnDispatch(adminOrder.emailCustomerOnStatusChange !== false)
-      setNotifyCarrierOnDispatch(adminOrder.emailCarrierOnStatusChange === true)
+    if (isOpen) {
+      setNotifyCarrierOnDispatch(true)
+      setNotifyCustomerOnDispatch(false)
     }
-  }, [adminOrder?.emailCustomerOnStatusChange, adminOrder?.emailCarrierOnStatusChange])
+  }, [isOpen])
 
   // Handler for carrier selection change
   const handleCarrierSelectionChange = (carrierId: string) => {
     setSelectedDispatchCarrier(carrierId);
-    
+
     // Find the selected carrier quote data
     const selectedQuote = order.quote.carrierQuotes.find((q: any) => q.id === carrierId);
     if (selectedQuote) {
@@ -329,20 +326,20 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         // First check if dates exist in the database (from order or adminOrder)
         let initialPickupDate = "";
         let initialDeliveryDate = "";
-        
+
         // Check for existing dates in order data
         if (order.pickupDate) {
           initialPickupDate = order.pickupDate;
         } else if (adminOrder?.pickup_date) {
           initialPickupDate = adminOrder.pickup_date;
         }
-        
+
         if (order.deliveryDate) {
           initialDeliveryDate = order.deliveryDate;
         } else if (adminOrder?.delivery_date) {
           initialDeliveryDate = adminOrder.delivery_date;
         }
-        
+
         // If no dates found in database, calculate from transit days
         if (!initialPickupDate || !initialDeliveryDate) {
           const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
@@ -353,7 +350,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             initialDeliveryDate = calculatedDates.deliveryDate;
           }
         }
-        
+
         setDispatchPickupDate(initialPickupDate);
         setDispatchDeliveryDate(initialDeliveryDate);
       }
@@ -372,15 +369,15 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         setSelectedDispatchCarrier("");
         return;
       }
-      
+
       setLoading(true);
       setError(null);
-      
+
       try {
         // Get vehicle count from quote for per-vehicle calculation
         // For individual orders, we need to get the total vehicle count from the original quote
         const vehicleCount = order.quote?.vehicles?.length || 1;
-        
+
         // Transform all carrier quotes with vehicle count
         // Use stored order carrier cost if available (indicates this order has been processed)
         const transformedCarriers = order.quote.carrierQuotes
@@ -389,55 +386,55 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             // If order has a stored carrier cost, use it instead of recalculating
             // This ensures consistency with the Order Summary display
             return transformCarrierQuoteData(
-              quote, 
-              vehicleCount, 
+              quote,
+              vehicleCount,
               order.carrierCost // Use stored cost if available, undefined otherwise
             );
           });
-        
+
         if (transformedCarriers.length > 0) {
           setAvailableCarriers(transformedCarriers);
-          
+
           // Enhanced carrier selection logic:
           // 1. First priority: Use selected carrier from quote if available
           // 2. Second priority: Use cheapest available carrier
           const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId;
-          let selectedCarrier = selectedCarrierQuoteId 
+          let selectedCarrier = selectedCarrierQuoteId
             ? transformedCarriers.find((carrier: CarrierQuote) => carrier.id === selectedCarrierQuoteId)
             : null;
-          
+
           // If no selected carrier found, choose the cheapest one
           if (!selectedCarrier && transformedCarriers.length > 0) {
             selectedCarrier = transformedCarriers.reduce((cheapest: CarrierQuote, current: CarrierQuote) => {
               return current.quote.price < cheapest.quote.price ? current : cheapest;
             });
           }
-          
+
           // Fallback to first carrier if still no selection
           if (!selectedCarrier) {
             selectedCarrier = transformedCarriers[0];
           }
-          
+
           if (selectedCarrier) {
             setSelectedDispatchCarrier(selectedCarrier.id);
-            
+
             // First check if dates exist in the database (from order or adminOrder)
             let initialPickupDate = "";
             let initialDeliveryDate = "";
-            
+
             // Check for existing dates in order data
             if (order.pickupDate) {
               initialPickupDate = order.pickupDate;
             } else if (adminOrder?.pickup_date) {
               initialPickupDate = adminOrder.pickup_date;
             }
-            
+
             if (order.deliveryDate) {
               initialDeliveryDate = order.deliveryDate;
             } else if (adminOrder?.delivery_date) {
               initialDeliveryDate = adminOrder.delivery_date;
             }
-            
+
             // If no dates found in database, calculate from transit days
             if (!initialPickupDate || !initialDeliveryDate) {
               const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
@@ -448,7 +445,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                 initialDeliveryDate = calculatedDates.deliveryDate;
               }
             }
-            
+
             setDispatchPickupDate(initialPickupDate);
             setDispatchDeliveryDate(initialDeliveryDate);
           }
@@ -462,10 +459,10 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         setLoading(false);
       }
     }
-    
+
     loadCarrierQuotes();
   }, [order?.quote?.carrierQuotes, order?.quote?.selectedCarrierQuoteId, isOpen]);
-  
+
   // Removed conflicting date calculation useEffect - dates are now properly calculated 
   // in the carrier selection handler and initial load effect
 
@@ -476,7 +473,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     if (!selectedCarrier) return
 
     setIsDispatching(true)
-    
+
     try {
       const dispatchData = {
         carrier: {
@@ -504,7 +501,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
               carrierCost = Math.round(carrierPrice / vehicleCount);
             }
           }
-          
+
           return carrierCost;
         })(),
         pickupDate: dispatchPickupDate,
@@ -577,7 +574,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           <div>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-medium text-gray-900">Select Carrier</h3>
-               <Link href={`/admin/quotes/${order.quote?.quoteId || order.quoteId || order.quote?.id}#rate`}>
+              <Link href={`/admin/quotes/${order.quote?.quoteId || order.quoteId || order.quote?.id}#rate`}>
                 <Button variant="outline" size="sm" className="flex items-center gap-2">
                   <Plus className="h-4 w-4" />
                   New Quote Carrier
@@ -598,116 +595,115 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <p className="text-yellow-800">No carrier quotes available for this order.</p>
                 <p className="text-yellow-600 text-sm mt-1">
-                  {order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0 
-                    ? "Please check the carrier quote data format." 
+                  {order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0
+                    ? "Please check the carrier quote data format."
                     : "No carrier quotes have been received yet."}
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {availableCarriers.map((carrier) => (
-                <div
-                  key={carrier.id}
-                  className={`border rounded-lg p-4 cursor-pointer transition-all ${
-                    selectedDispatchCarrier === carrier.id
+                  <div
+                    key={carrier.id}
+                    className={`border rounded-lg p-4 cursor-pointer transition-all ${selectedDispatchCarrier === carrier.id
                       ? "border-blue-500 bg-blue-50"
                       : "border-gray-200 hover:border-gray-300"
-                  }`}
-                  onClick={() => handleCarrierSelectionChange(carrier.id)}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <input
-                          type="radio"
-                          checked={selectedDispatchCarrier === carrier.id}
-                          onChange={() => handleCarrierSelectionChange(carrier.id)}
-                          className="text-blue-600 focus:ring-blue-500"
-                        />
-                        <h4 className="font-medium text-gray-900">{carrier.name}</h4>
-                        <Badge className={`${getStatusColor(carrier.status)} text-xs px-2 py-1`}>
-                          {carrier.status}
-                        </Badge>
+                      }`}
+                    onClick={() => handleCarrierSelectionChange(carrier.id)}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <input
+                            type="radio"
+                            checked={selectedDispatchCarrier === carrier.id}
+                            onChange={() => handleCarrierSelectionChange(carrier.id)}
+                            className="text-blue-600 focus:ring-blue-500"
+                          />
+                          <h4 className="font-medium text-gray-900">{carrier.name}</h4>
+                          <Badge className={`${getStatusColor(carrier.status)} text-xs px-2 py-1`}>
+                            {carrier.status}
+                          </Badge>
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      {(() => {
-                        // Calculate per-vehicle pricing for individual orders from multi-vehicle quotes
-                        let perVehiclePrice = carrier.quote.price;
-
-                        let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
-                        if (vehicleCount > 1) {
-                          perVehiclePrice = Math.round(carrier.quote.price / vehicleCount);
-                        }
-                        
-                        // If customer price is higher, this likely indicates a multi-vehicle quote
-                        // where carrier cost needs to be divided by vehicle count
-                        const customerPrice = order.customerPrice || 0;
-                        const carrierPrice = carrier.quote.price;
-                        
-                        // Detect multi-vehicle scenario: if customer price / carrier price ratio suggests 2 vehicles
-                        if (customerPrice > 0 && carrierPrice > 0) {
-                          const priceRatio = customerPrice / carrierPrice;
-                          // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
-                          // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
-                          if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
-                            perVehiclePrice = Math.round(carrierPrice / vehicleCount);
-                          }
-                        }
-                        
-
-                        return (
-                          <p className="text-lg font-bold text-gray-900">
-                            ${perVehiclePrice.toLocaleString()}
-                          </p>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                  <div className="text-sm flex items-center space-x-6">
-                    <div className="flex items-center space-x-2">
-                      <span className="text-gray-500 font-medium">Transit Days:</span>
-                      <span className="font-semibold">{carrier.quote.transitDays}</span>
-                    </div>
-                    {order.customerPrice && (
-                      <div className="flex items-center space-x-2">
-                        <span className="text-gray-500 font-medium">Margin:</span>
+                      <div className="text-right">
                         {(() => {
-                          // Apply same multi-vehicle detection logic as pricing display
-                          let perVehicleCarrierPrice = carrier.quote.price;
+                          // Calculate per-vehicle pricing for individual orders from multi-vehicle quotes
+                          let perVehiclePrice = carrier.quote.price;
+
                           let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
                           if (vehicleCount > 1) {
-                            perVehicleCarrierPrice = Math.round(carrier.quote.price / vehicleCount);
+                            perVehiclePrice = Math.round(carrier.quote.price / vehicleCount);
                           }
-                          const perVehicleCustomerPrice = order.customerPrice;
-                          
-                          // Detect and adjust for multi-vehicle scenario
+
+                          // If customer price is higher, this likely indicates a multi-vehicle quote
+                          // where carrier cost needs to be divided by vehicle count
                           const customerPrice = order.customerPrice || 0;
                           const carrierPrice = carrier.quote.price;
-                          
+
+                          // Detect multi-vehicle scenario: if customer price / carrier price ratio suggests 2 vehicles
                           if (customerPrice > 0 && carrierPrice > 0) {
                             const priceRatio = customerPrice / carrierPrice;
                             // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
                             // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
                             if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
-                              perVehicleCarrierPrice = Math.round(carrierPrice / vehicleCount);
+                              perVehiclePrice = Math.round(carrierPrice / vehicleCount);
                             }
                           }
-                          
-                          const perVehicleMargin = perVehicleCustomerPrice - perVehicleCarrierPrice;
-                          const marginPercentage = Math.round((perVehicleMargin / perVehicleCustomerPrice) * 100);
-                          
+
+
                           return (
-                            <span className="font-semibold text-green-600">
-                              ${perVehicleMargin.toLocaleString()} ({marginPercentage}%)
-                            </span>
+                            <p className="text-lg font-bold text-gray-900">
+                              ${perVehiclePrice.toLocaleString()}
+                            </p>
                           );
                         })()}
                       </div>
-                    )}
+                    </div>
+                    <div className="text-sm flex items-center space-x-6">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-gray-500 font-medium">Transit Days:</span>
+                        <span className="font-semibold">{carrier.quote.transitDays}</span>
+                      </div>
+                      {order.customerPrice && (
+                        <div className="flex items-center space-x-2">
+                          <span className="text-gray-500 font-medium">Margin:</span>
+                          {(() => {
+                            // Apply same multi-vehicle detection logic as pricing display
+                            let perVehicleCarrierPrice = carrier.quote.price;
+                            let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
+                            if (vehicleCount > 1) {
+                              perVehicleCarrierPrice = Math.round(carrier.quote.price / vehicleCount);
+                            }
+                            const perVehicleCustomerPrice = order.customerPrice;
+
+                            // Detect and adjust for multi-vehicle scenario
+                            const customerPrice = order.customerPrice || 0;
+                            const carrierPrice = carrier.quote.price;
+
+                            if (customerPrice > 0 && carrierPrice > 0) {
+                              const priceRatio = customerPrice / carrierPrice;
+                              // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
+                              // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
+                              if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
+                                perVehicleCarrierPrice = Math.round(carrierPrice / vehicleCount);
+                              }
+                            }
+
+                            const perVehicleMargin = perVehicleCustomerPrice - perVehicleCarrierPrice;
+                            const marginPercentage = Math.round((perVehicleMargin / perVehicleCustomerPrice) * 100);
+
+                            return (
+                              <span className="font-semibold text-green-600">
+                                ${perVehicleMargin.toLocaleString()} ({marginPercentage}%)
+                              </span>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
               </div>
             )}
           </div>
@@ -758,18 +754,6 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
               <div className="flex items-center space-x-2">
                 <input
                   type="checkbox"
-                  id="notifyCustomerOnDispatch"
-                  checked={notifyCustomerOnDispatch}
-                  onChange={(e) => setNotifyCustomerOnDispatch(e.target.checked)}
-                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <Label htmlFor="notifyCustomerOnDispatch" className="text-sm font-normal">
-                  Send dispatch confirmation to customer
-                </Label>
-              </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
                   id="notifyCarrierOnDispatch"
                   checked={notifyCarrierOnDispatch}
                   onChange={(e) => setNotifyCarrierOnDispatch(e.target.checked)}
@@ -777,6 +761,18 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                 />
                 <Label htmlFor="notifyCarrierOnDispatch" className="text-sm font-normal">
                   Notify assigned carrier
+                </Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="notifyCustomerOnDispatch"
+                  checked={notifyCustomerOnDispatch}
+                  onChange={(e) => setNotifyCustomerOnDispatch(e.target.checked)}
+                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <Label htmlFor="notifyCustomerOnDispatch" className="text-sm font-normal">
+                  Send dispatch confirmation to customer
                 </Label>
               </div>
             </div>
@@ -787,8 +783,8 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button 
-              onClick={handleDispatch} 
+            <Button
+              onClick={handleDispatch}
               disabled={loading || error !== null || availableCarriers.length === 0 || isDispatching || !selectedDispatchCarrier}
               className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
             >
