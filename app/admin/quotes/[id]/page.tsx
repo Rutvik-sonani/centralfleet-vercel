@@ -260,6 +260,7 @@ interface ReceivedQuote {
 
 interface HistoricalRateSignal {
   id: string
+  carrierId?: string | null
   carrierName: string
   totalRate: number
   basePrice: number | null
@@ -548,6 +549,16 @@ export default function AdminQuoteDetailsPage() {
   })
   const [historicalRateSignals, setHistoricalRateSignals] = useState<HistoricalRateSignal[]>([])
   const [historicalRatesLoading, setHistoricalRatesLoading] = useState(false)
+  const [showAvailabilityDialog, setShowAvailabilityDialog] = useState(false)
+  const [availabilitySignal, setAvailabilitySignal] = useState<HistoricalRateSignal | null>(null)
+  const [availabilityCarrierId, setAvailabilityCarrierId] = useState<string>('')
+  const [availabilityProposedRate, setAvailabilityProposedRate] = useState<string>('')
+  const [availabilityMessage, setAvailabilityMessage] = useState<string>('')
+  // Hidden advanced controls (kept for compatibility with existing JSX block)
+  const [availabilityRequestDeadline, setAvailabilityRequestDeadline] = useState<string>('')
+  const [availabilityRequestPriority, setAvailabilityRequestPriority] = useState<'low' | 'normal' | 'high' | 'urgent'>('normal')
+  const [availabilityConfirmOnly, setAvailabilityConfirmOnly] = useState<boolean>(false)
+  const [isSendingAvailabilityRequest, setIsSendingAvailabilityRequest] = useState(false)
 
   // Initialize live carriers hook with pagination
   const carriersHook = useCarriers({
@@ -602,6 +613,7 @@ export default function AdminQuoteDetailsPage() {
 
         const nextSignals: HistoricalRateSignal[] = (data?.data?.signals || []).slice(0, 8).map((signal: any) => ({
           id: signal.id,
+          carrierId: signal.carrierId ?? null,
           carrierName: signal.carrierName || "Unknown Carrier",
           totalRate: Number(signal.totalRate || 0),
           basePrice: typeof signal.basePrice === "number" ? signal.basePrice : null,
@@ -5082,6 +5094,22 @@ Central Fleet Team`,
                           {signal.matchType === "near" && !nearDistanceText && (
                             <p className="mt-2 text-xs text-blue-700">Within 30-40 km nearby band</p>
                           )}
+                          <div className="mt-3">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full h-8 text-xs bg-transparent"
+                              onClick={async () => {
+                                setAvailabilitySignal(signal)
+                                setAvailabilityCarrierId(signal.carrierId ? String(signal.carrierId) : '')
+                                setAvailabilityProposedRate(String(signal.totalRate))
+                                setAvailabilityMessage('')
+                                setShowAvailabilityDialog(true)
+                              }}
+                            >
+                              Request Availability
+                            </Button>
+                          </div>
                         </div>
                       )
                     })}
@@ -6367,6 +6395,318 @@ Central Fleet Team`,
           </DialogContent>
         </Dialog>
 
+        {/* Request Availability Dialog */}
+        <Dialog
+          open={showAvailabilityDialog}
+          onOpenChange={(open) => {
+            setShowAvailabilityDialog(open)
+            if (!open) {
+              setAvailabilitySignal(null)
+              setAvailabilityCarrierId('')
+              setAvailabilityProposedRate('')
+              setAvailabilityMessage('')
+              setIsSendingAvailabilityRequest(false)
+            }
+          }}
+        >
+          <DialogContent className="max-w-xl">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-semibold">Request Availability</DialogTitle>
+              <DialogDescription className="text-gray-600">
+                Send this route to the carrier to confirm if they can complete the shipment at this price or provide an updated quote.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6 py-2">
+              {/* Carrier */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">Carrier</Label>
+                  <div className="relative">
+                    <Truck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+                    <div className="h-11 border border-gray-200 rounded-md bg-white pl-10 pr-3 flex items-center text-sm font-medium text-gray-900">
+                      {availabilitySignal?.carrierName || '-'}
+                    </div>
+                  </div>
+              </div>
+
+              {/* Current Route */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">Current Route</Label>
+                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                  <div className="flex items-center gap-2 text-sm text-gray-700">
+                    <MapPin className="h-4 w-4 text-gray-500" />
+                    <span>
+                      {quote
+                        ? `${quote.route.pickup.city}, ${quote.route.pickup.state} → ${quote.route.delivery.city}, ${quote.route.delivery.state}`
+                        : '-'}
+                    </span>
+                  </div>
+                  <div className="mt-2 text-xs text-gray-600">
+                    {quote?.vehicles?.[0]
+                      ? `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model}${quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}`
+                      : ''}
+                  </div>
+                </div>
+              </div>
+
+              {/* Historical Reference */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">Historical Reference</Label>
+                <div className="border border-blue-100 bg-blue-50 rounded-lg p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-blue-800 text-sm">$</span>
+                        <span className="text-blue-900 font-semibold text-lg">
+                          {availabilitySignal ? availabilitySignal.totalRate.toLocaleString() : '-'}
+                        </span>
+                      </div>
+                      {availabilitySignal && (
+                        <div className="text-xs text-gray-600">
+                          {availabilitySignal.from} → {availabilitySignal.to}
+                        </div>
+                      )}
+                    </div>
+
+                    {availabilitySignal && (
+                      <Badge
+                        className={
+                          availabilitySignal.matchType === 'exact'
+                            ? 'bg-green-100 text-green-800'
+                            : availabilitySignal.matchType === 'reverse'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-blue-100 text-blue-800'
+                        }
+                      >
+                        {availabilitySignal.matchType === 'exact'
+                          ? 'Exact Match'
+                          : availabilitySignal.matchType === 'reverse'
+                            ? 'Reverse Route'
+                            : 'Near Match'}
+                      </Badge>
+                    )}
+                  </div>
+
+                  {availabilitySignal?.updatedAt && (
+                    <div className="mt-3 flex items-center gap-2 text-xs text-gray-700">
+                      <Clock className="h-3.5 w-3.5 text-gray-600" />
+                      Received {format(new Date(availabilitySignal.updatedAt), 'MMM d, yyyy')}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Request Controls (same as Request Quote) */}
+              <div className="space-y-4 hidden">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-gray-600" />
+                  <h3 className="text-sm font-medium text-gray-900">Response Deadline</h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="availability-response-deadline">Deadline Date & Time</Label>
+                    <Input
+                      id="availability-response-deadline"
+                      type="datetime-local"
+                      value={availabilityRequestDeadline}
+                      onChange={(e) => setAvailabilityRequestDeadline(e.target.value)}
+                      className="w-full"
+                      min={new Date(Date.now() + 3600000).toISOString().slice(0, 16)}
+                    />
+                    <p className="text-xs text-gray-500">
+                      Minimum 1 hour from now. Recommended: 24 hours.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="availability-request-priority">Request Priority</Label>
+                    <Select
+                      value={availabilityRequestPriority}
+                      onValueChange={(value: 'low' | 'normal' | 'high' | 'urgent') =>
+                        setAvailabilityRequestPriority(value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select priority" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">
+                          Low (48+ hours)
+                        </SelectItem>
+                        <SelectItem value="normal">
+                          Normal (24+ hours)
+                        </SelectItem>
+                        <SelectItem value="high">
+                          High (24 hours)
+                        </SelectItem>
+                        <SelectItem value="urgent">
+                          Urgent (Same day)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-2 pt-2">
+                  <Checkbox
+                    id="availability-confirm-only"
+                    checked={availabilityConfirmOnly}
+                    onCheckedChange={(checked) => setAvailabilityConfirmOnly(Boolean(checked))}
+                  />
+                  <Label htmlFor="availability-confirm-only" className="text-sm">
+                    Carrier must confirm the exact proposed rate (no updated quote)
+                  </Label>
+                </div>
+              </div>
+
+              {/* Proposed Rate */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">Proposed Rate</Label>
+                <div className="relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</div>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="pl-8"
+                    value={availabilityProposedRate}
+                    onChange={(e) => setAvailabilityProposedRate(e.target.value)}
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+
+              {/* Message */}
+              <div className="space-y-3">
+                <Label className="text-sm font-medium text-gray-700">Message to Carrier (optional)</Label>
+                <Textarea
+                  value={availabilityMessage}
+                  onChange={(e) => setAvailabilityMessage(e.target.value)}
+                  placeholder="Can you confirm if you can complete this shipment at the rate above? If not, please provide an updated quote."
+                  rows={4}
+                />
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+              <Button variant="outline" onClick={() => setShowAvailabilityDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                className="bg-blue-600 hover:bg-blue-700"
+                disabled={
+                  isSendingAvailabilityRequest ||
+                  !adminId ||
+                  !quote?.id ||
+                  !availabilitySignal ||
+                  !availabilityProposedRate ||
+                  Number.isNaN(parseFloat(availabilityProposedRate)) ||
+                  parseFloat(availabilityProposedRate) <= 0
+                }
+                onClick={async () => {
+                  if (!adminId || !quote?.id || !availabilitySignal) return
+
+                  // Prefer carrierId from rate API. If missing (null in DB), resolve once by carrierName.
+                  let carrierIdToUse = availabilityCarrierId
+                  if (!carrierIdToUse && availabilitySignal.carrierName) {
+                    const normalized = availabilitySignal.carrierName.trim().toLowerCase()
+                    const matchInLoaded = carriersHook.carriers.find(c => c.name?.trim().toLowerCase() === normalized)
+                    carrierIdToUse = matchInLoaded?.id || ''
+
+                    if (!carrierIdToUse) {
+                      try {
+                        const response = await fetch(
+                          `/api/admin/carriers?search=${encodeURIComponent(availabilitySignal.carrierName)}&limit=50&status=active`
+                        )
+                        const data = await response.json()
+                        if (data?.success && Array.isArray(data.carriers)) {
+                          const exact = (data.carriers as Carrier[]).find(
+                            c => c.name?.trim().toLowerCase() === normalized
+                          )
+                          carrierIdToUse = exact?.id || data.carriers[0]?.id || ''
+                        }
+                      } catch (e) {
+                        console.error('Failed to resolve carrierId for availability request:', e)
+                      }
+                    }
+                  }
+
+                  if (!carrierIdToUse) {
+                    toast({
+                      title: 'Carrier not found',
+                      description: 'Could not resolve the carrier ID for this historical rate signal.',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
+
+                  const proposed = parseFloat(availabilityProposedRate)
+                  if (!Number.isFinite(proposed) || proposed <= 0) {
+                    toast({ title: 'Validation Error', description: 'Please enter a valid proposed rate.', variant: 'destructive' })
+                    return
+                  }
+
+                  setIsSendingAvailabilityRequest(true)
+                  try {
+                    const received = availabilitySignal.updatedAt
+                      ? format(new Date(availabilitySignal.updatedAt), 'MMM d, yyyy')
+                      : ''
+
+                    const matchLabel =
+                      availabilitySignal.matchType === 'exact'
+                        ? 'Exact Match'
+                        : availabilitySignal.matchType === 'reverse'
+                          ? 'Reverse Route'
+                          : 'Near Match'
+
+                    const defaultMessage =
+                      `Can you confirm if you can complete this shipment at the rate above ($${proposed.toLocaleString()})? ` +
+                      `If not, please provide an updated quote. ` +
+                      `Historical reference: ${availabilitySignal.from} → ${availabilitySignal.to} (${matchLabel}, received ${received}).`
+
+                    const requestConfig = {
+                      carrierIds: [carrierIdToUse],
+                      requestedAmount: proposed,
+                      requestDeadline: new Date(Date.now() + (24 * 3600000)).toISOString(),
+                      priority: 'NORMAL' as const,
+                      pickupFlexibility: 1,
+                      deliveryFlexibility: 1,
+                      requestMessage: availabilityMessage.trim() ? availabilityMessage : defaultMessage,
+                      sendByEmail: true,
+                    }
+
+                    await carrierRequestsHook.sendRequests(
+                      quote.id as any,
+                      requestConfig as any,
+                      adminId
+                    )
+
+                    setShowAvailabilityDialog(false)
+                  } catch (e) {
+                    console.error('Error sending availability request:', e)
+                    toast({ title: 'Error', description: 'Failed to send availability request.', variant: 'destructive' })
+                  } finally {
+                    setIsSendingAvailabilityRequest(false)
+                  }
+                }}
+              >
+                {isSendingAvailabilityRequest ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Send Availability Request
+                  </>
+                )}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
         {/* Follow-up Email Dialog */}
         <Dialog open={showFollowUpDialog} onOpenChange={setShowFollowUpDialog}>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -6551,7 +6891,7 @@ Central Fleet Team`,
 
             <div className="space-y-6 py-4">
               {/* Carrier Selection */}
-              <div className="space-y-4">
+              <div className="space-y-4 hidden">
                 <div className="flex items-center gap-2">
                   <Building className="h-4 w-4 text-gray-600" />
                   <h3 className="text-sm font-medium text-gray-900">Select Carriers</h3>

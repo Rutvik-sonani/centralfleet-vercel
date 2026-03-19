@@ -12,8 +12,8 @@ function normalizeCity(value: string) {
     .trim()
 }
 
-function cityKey(city: string, state: string) {
-  return `${normalizeCity(city)}|${state.toUpperCase()}`
+function cityKey(city: string) {
+  return normalizeCity(city)
 }
 
 export async function GET(request: NextRequest) {
@@ -27,113 +27,75 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const pickupCity = (searchParams.get("pickup_city") || "").trim()
-    const pickupState = (searchParams.get("pickup_state") || "").trim().toUpperCase()
+    const pickupState = (searchParams.get("pickup_state") || "").trim() // optional; matching is city-only
     const deliveryCity = (searchParams.get("delivery_city") || "").trim()
-    const deliveryState = (searchParams.get("delivery_state") || "").trim().toUpperCase()
+    const deliveryState = (searchParams.get("delivery_state") || "").trim() // optional; matching is city-only
     const vehicleType = (searchParams.get("vehicle_type") || "").trim()
     const minKm = Number(searchParams.get("min_km") || 30)
     const maxKm = Number(searchParams.get("max_km") || 40)
     const limit = Math.max(1, Math.min(50, Number(searchParams.get("limit") || 8)))
 
-    if (!pickupCity || !pickupState || !deliveryCity || !deliveryState) {
+    if (!pickupCity || !deliveryCity) {
       return NextResponse.json(
-        { success: false, error: "pickup/delivery city and state are required" },
+        { success: false, error: "pickup/delivery city are required" },
         { status: 400 }
       )
     }
 
     const pickupNormalized = normalizeCity(pickupCity)
     const deliveryNormalized = normalizeCity(deliveryCity)
-    const pickupStateUpper = pickupState.toUpperCase()
-    const deliveryStateUpper = deliveryState.toUpperCase()
-
-    const [pickupRef, deliveryRef] = await Promise.all([
-      db.city.findUnique({
-        where: {
-          unique_city_normalized_state_country: {
-            normalizedName: pickupNormalized,
-            stateCode: pickupStateUpper,
-            countryCode: "CA",
-          },
-        },
-        select: { id: true },
-      }),
-      db.city.findUnique({
-        where: {
-          unique_city_normalized_state_country: {
-            normalizedName: deliveryNormalized,
-            stateCode: deliveryStateUpper,
-            countryCode: "CA",
-          },
-        },
-        select: { id: true },
-      }),
-    ])
 
     const pickupDistanceMap = new Map<string, number>()
     const deliveryDistanceMap = new Map<string, number>()
 
-    if (pickupRef?.id) {
-      const pickupCityWithNeighbors = await db.city.findUnique({
-        where: { id: pickupRef.id },
+    // City-only matching: we ignore state codes for tagging.
+    // If the same city name exists in multiple provinces, we merge neighbors and keep the smallest distance.
+    const [pickupCityCandidates, deliveryCityCandidates] = await Promise.all([
+      db.city.findMany({
+        where: { normalizedName: pickupNormalized, countryCode: "CA" },
         select: {
           neighborsFrom: {
             where: {
-              distanceKm: {
-                gte: minKm,
-                lte: maxKm,
-              },
+              distanceKm: { gte: minKm, lte: maxKm },
             },
             select: {
               distanceKm: true,
-              neighborCity: {
-                select: {
-                  name: true,
-                  stateCode: true,
-                },
-              },
+              neighborCity: { select: { name: true } },
             },
           },
         },
-      })
+      }),
+      db.city.findMany({
+        where: { normalizedName: deliveryNormalized, countryCode: "CA" },
+        select: {
+          neighborsFrom: {
+            where: {
+              distanceKm: { gte: minKm, lte: maxKm },
+            },
+            select: {
+              distanceKm: true,
+              neighborCity: { select: { name: true } },
+            },
+          },
+        },
+      }),
+    ])
 
-      for (const n of pickupCityWithNeighbors?.neighborsFrom || []) {
-        pickupDistanceMap.set(
-          cityKey(n.neighborCity.name, n.neighborCity.stateCode),
-          Number(n.distanceKm)
-        )
+    for (const c of pickupCityCandidates) {
+      for (const n of c.neighborsFrom || []) {
+        const key = cityKey(n.neighborCity.name)
+        const distance = Number(n.distanceKm)
+        const prev = pickupDistanceMap.get(key)
+        if (prev == null || distance < prev) pickupDistanceMap.set(key, distance)
       }
     }
 
-    if (deliveryRef?.id) {
-      const deliveryCityWithNeighbors = await db.city.findUnique({
-        where: { id: deliveryRef.id },
-        select: {
-          neighborsFrom: {
-            where: {
-              distanceKm: {
-                gte: minKm,
-                lte: maxKm,
-              },
-            },
-            select: {
-              distanceKm: true,
-              neighborCity: {
-                select: {
-                  name: true,
-                  stateCode: true,
-                },
-              },
-            },
-          },
-        },
-      })
-
-      for (const n of deliveryCityWithNeighbors?.neighborsFrom || []) {
-        deliveryDistanceMap.set(
-          cityKey(n.neighborCity.name, n.neighborCity.stateCode),
-          Number(n.distanceKm)
-        )
+    for (const c of deliveryCityCandidates) {
+      for (const n of c.neighborsFrom || []) {
+        const key = cityKey(n.neighborCity.name)
+        const distance = Number(n.distanceKm)
+        const prev = deliveryDistanceMap.get(key)
+        if (prev == null || distance < prev) deliveryDistanceMap.set(key, distance)
       }
     }
 
@@ -148,6 +110,7 @@ export async function GET(request: NextRequest) {
       take: 400,
       select: {
         id: true,
+        carrierId: true,
         carrierName: true,
         fromCity: true,
         fromState: true,
@@ -163,15 +126,13 @@ export async function GET(request: NextRequest) {
 
     const scored = rates
       .map((rate: any) => {
-        const fromKey = cityKey(rate.fromCity, rate.fromState)
-        const toKey = cityKey(rate.toCity, rate.toState)
+        const fromKey = cityKey(rate.fromCity)
+        const toKey = cityKey(rate.toCity)
 
         const isExact =
-          fromKey === cityKey(pickupCity, pickupStateUpper) &&
-          toKey === cityKey(deliveryCity, deliveryStateUpper)
+          fromKey === pickupNormalized && toKey === deliveryNormalized
         const isReverse =
-          fromKey === cityKey(deliveryCity, deliveryStateUpper) &&
-          toKey === cityKey(pickupCity, pickupStateUpper)
+          fromKey === deliveryNormalized && toKey === pickupNormalized
 
         // For NEAR matches, only show true neighbor distance values from city_neighbors.
         // Do not force 0 for exact-side equality, which makes Near cards misleading.
@@ -190,6 +151,7 @@ export async function GET(request: NextRequest) {
           updatedAtMs: new Date(rate.updatedAt).getTime(),
           payload: {
             id: rate.id,
+            carrierId: rate.carrierId,
             carrierName: rate.carrierName,
             totalRate: Number(rate.totalRate),
             basePrice: Number(rate.basePrice),
