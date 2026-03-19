@@ -11,6 +11,7 @@ import { Truck, X, Loader2, Plus } from "lucide-react"
 
 interface CarrierQuote {
   id: string
+  carrierId?: string
   name: string
   rating: number
   onTimeRate: number
@@ -113,6 +114,7 @@ function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number =
 
   return {
     id: carrierQuoteData.id,
+    carrierId: carrierQuoteData.carrier?.id || carrierQuoteData.carrierId || undefined,
     name: carrierQuoteData.carrier.name,
     rating: carrierQuoteData.carrier.rating || 4.5,
     onTimeRate: carrierQuoteData.carrier.onTimeRate || 95,
@@ -149,6 +151,7 @@ function transformCarrierData(realData: RealCarrierData): CarrierQuote {
 
   return {
     id: realData.id,
+    carrierId: (realData as any).carrier?.id || undefined,
     name: realData.carrier.name,
     rating: realData.carrier.rating || 4.5,
     onTimeRate: realData.carrier.onTimeRate || 95,
@@ -176,6 +179,22 @@ function transformCarrierData(realData: RealCarrierData): CarrierQuote {
       transitDays: `${realData.service.transitDays} days`,
     },
   };
+}
+
+function dedupeCarrierQuotesByCarrier(carriers: CarrierQuote[]): CarrierQuote[] {
+  const byCarrier = new Map<string, CarrierQuote>()
+  const fallbackByName = new Map<string, CarrierQuote>()
+
+  for (const carrier of carriers) {
+    const keyById = carrier.carrierId || ""
+    if (keyById) {
+      byCarrier.set(keyById, carrier)
+    } else {
+      fallbackByName.set(carrier.name.trim().toLowerCase(), carrier)
+    }
+  }
+
+  return [...byCarrier.values(), ...fallbackByName.values()]
 }
 
 const getStatusColor = (status: string) => {
@@ -313,6 +332,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
   const [manualCarrierSearchTerm, setManualCarrierSearchTerm] = useState("")
   const [showManualCarrierDropdown, setShowManualCarrierDropdown] = useState(false)
   const [manualCarriers, setManualCarriers] = useState<ManualCarrier[]>([])
+  const [isManualCarriersLoading, setIsManualCarriersLoading] = useState(false)
   const [manualQuoteData, setManualQuoteData] = useState({
     carrierId: "",
     carrierName: "",
@@ -431,6 +451,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
       const selectedCarrierMeta = manualCarriers.find((c) => c.id === manualQuoteData.carrierId)
       const newCarrier: CarrierQuote = {
         id: result.data?.id || `MQ-${Date.now()}`,
+        carrierId: manualQuoteData.carrierId,
         name: manualQuoteData.carrierName,
         rating: 4.5,
         onTimeRate: 95,
@@ -447,7 +468,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         },
       }
 
-      setAvailableCarriers((prev) => [newCarrier, ...prev])
+      setAvailableCarriers((prev) => dedupeCarrierQuotesByCarrier([newCarrier, ...prev]))
       handleCarrierSelectionChange(newCarrier.id)
 
       setShowManualQuoteModal(false)
@@ -504,19 +525,20 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           });
 
         if (transformedCarriers.length > 0) {
-          setAvailableCarriers(transformedCarriers);
+          const dedupedCarriers = dedupeCarrierQuotesByCarrier(transformedCarriers)
+          setAvailableCarriers(dedupedCarriers);
 
           // Enhanced carrier selection logic:
           // 1. First priority: Use selected carrier from quote if available
           // 2. Second priority: Use cheapest available carrier
           const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId;
           let selectedCarrier = selectedCarrierQuoteId
-            ? transformedCarriers.find((carrier: CarrierQuote) => carrier.id === selectedCarrierQuoteId)
+            ? dedupedCarriers.find((carrier: CarrierQuote) => carrier.id === selectedCarrierQuoteId)
             : null;
 
           // If no selected carrier found, choose the cheapest one
-          if (!selectedCarrier && transformedCarriers.length > 0) {
-            selectedCarrier = transformedCarriers.reduce((cheapest: CarrierQuote, current: CarrierQuote) => {
+          if (!selectedCarrier && dedupedCarriers.length > 0) {
+            selectedCarrier = dedupedCarriers.reduce((cheapest: CarrierQuote, current: CarrierQuote) => {
               return current.quote.price < cheapest.quote.price ? current : cheapest;
             });
           }
@@ -578,6 +600,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     const loadManualCarriers = async () => {
       if (!showManualQuoteModal) return
       try {
+        setIsManualCarriersLoading(true)
         const response = await fetch("/api/admin/carriers?limit=200")
         const result = await response.json()
         if (response.ok && result?.success) {
@@ -593,6 +616,8 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
       } catch (err) {
         console.error("Error loading carriers for manual quote:", err)
         setManualCarriers([])
+      } finally {
+        setIsManualCarriersLoading(false)
       }
     }
 
@@ -984,7 +1009,12 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
                 />
                 {showManualCarrierDropdown && manualCarrierSearchTerm && (
                   <div className="absolute z-20 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-48 overflow-y-auto">
-                    {filteredCarriersForManual.length > 0 ? (
+                    {isManualCarriersLoading ? (
+                      <div className="px-3 py-2 text-gray-500 flex items-center">
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Searching carriers...
+                      </div>
+                    ) : filteredCarriersForManual.length > 0 ? (
                       filteredCarriersForManual.map((carrier) => (
                         <div
                           key={carrier.id}
