@@ -175,6 +175,9 @@ export default function CustomerDetailPage() {
   const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null)
   const [editSectionModalOpen, setEditSectionModalOpen] = useState(false)
   const [editingSection, setEditingSection] = useState<string>("")
+  const [editingCompanyName, setEditingCompanyName] = useState(false)
+  const [companyNameDraft, setCompanyNameDraft] = useState("")
+  const [isSavingCompanyName, setIsSavingCompanyName] = useState(false)
 
   // Invoice management states
   const [selectedInvoices, setSelectedInvoices] = useState<string[]>([])
@@ -438,6 +441,51 @@ export default function CustomerDetailPage() {
     
     setEditSectionModalOpen(false)
     setEditingSection("")
+  }
+
+  const startEditingCompanyName = () => {
+    if (!customer) return
+    setCompanyNameDraft(customer.name || "")
+    setEditingCompanyName(true)
+  }
+
+  const cancelEditingCompanyName = () => {
+    setEditingCompanyName(false)
+    setCompanyNameDraft("")
+  }
+
+  const saveCompanyName = async () => {
+    if (!customer) return
+    const trimmedName = companyNameDraft.trim()
+    if (!trimmedName) {
+      alert("Company name is required")
+      return
+    }
+
+    try {
+      setIsSavingCompanyName(true)
+      const response = await fetch(`/api/admin/customers/${customerId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ company: trimmedName }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to update company name")
+      }
+
+      setCustomer((prev) => (prev ? { ...prev, name: trimmedName } : prev))
+      setEditingCompanyName(false)
+      setCompanyNameDraft("")
+    } catch (error) {
+      console.error("Error updating company name:", error)
+      alert("Failed to update company name. Please try again.")
+    } finally {
+      setIsSavingCompanyName(false)
+    }
   }
 
   // Invoice management functions
@@ -1071,7 +1119,50 @@ export default function CustomerDetailPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-2xl font-bold text-gray-900">{customer.name}</h1>
+                {editingCompanyName ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={companyNameDraft}
+                      onChange={(e) => setCompanyNameDraft(e.target.value)}
+                      className="h-9 w-72 font-semibold"
+                      disabled={isSavingCompanyName}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          saveCompanyName()
+                        }
+                        if (e.key === "Escape") {
+                          e.preventDefault()
+                          cancelEditingCompanyName()
+                        }
+                      }}
+                      autoFocus
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={saveCompanyName}
+                      disabled={isSavingCompanyName}
+                    >
+                      {isSavingCompanyName ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={cancelEditingCompanyName}
+                      disabled={isSavingCompanyName}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-2xl font-bold text-gray-900">{customer.name}</h1>
+                    <Button variant="ghost" size="sm" onClick={startEditingCompanyName}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
                 <Badge className={getStatusColor(customer.status)}>
                   {getTypeIcon(customer.type)}
                   <span className="ml-1">{customer.type.charAt(0).toUpperCase() + customer.type.slice(1)}</span>
