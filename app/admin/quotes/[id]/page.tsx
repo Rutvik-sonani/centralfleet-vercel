@@ -652,7 +652,7 @@ export default function AdminQuoteDetailsPage() {
     const matchRank = (m: HistoricalRateSignal["matchType"]) =>
       m === "exact" ? 0 : m === "near" ? 1 : m === "reverse" ? 2 : 99
 
-    const bestByKey = new Map<string, HistoricalRateSignal>()
+    const bestByKey = new globalThis.Map<string, HistoricalRateSignal>()
     for (const s of historicalRateSignals || []) {
       // Dedupe primarily by carrier name.
       // In your data, `carrierId` can be missing on some historical signals; users still expect one card per carrier name.
