@@ -6409,17 +6409,17 @@ Central Fleet Team`,
             }
           }}
         >
-          <DialogContent className="max-w-xl">
-            <DialogHeader>
+          <DialogContent className="w-[95vw] max-w-xl p-0 overflow-hidden flex flex-col">
+            <DialogHeader className="px-4 sm:px-6 pt-5 pb-2 shrink-0">
               <DialogTitle className="text-xl font-semibold">Request Availability</DialogTitle>
               <DialogDescription className="text-gray-600">
                 Send this route to the carrier to confirm if they can complete the shipment at this price or provide an updated quote.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-6 py-2">
+            <div className="space-y-4 py-2 px-4 sm:px-6">
               {/* Carrier */}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Label className="text-sm font-medium text-gray-700">Carrier</Label>
                   <div className="relative">
                     <Truck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
@@ -6430,9 +6430,9 @@ Central Fleet Team`,
               </div>
 
               {/* Current Route */}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Label className="text-sm font-medium text-gray-700">Current Route</Label>
-                <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <div className="border border-gray-200 rounded-lg p-2.5 bg-gray-50">
                   <div className="flex items-center gap-2 text-sm text-gray-700">
                     <MapPin className="h-4 w-4 text-gray-500" />
                     <span>
@@ -6441,7 +6441,7 @@ Central Fleet Team`,
                         : '-'}
                     </span>
                   </div>
-                  <div className="mt-2 text-xs text-gray-600">
+                  <div className="mt-1 text-xs text-gray-600">
                     {quote?.vehicles?.[0]
                       ? `${quote.vehicles[0].year} ${quote.vehicles[0].make} ${quote.vehicles[0].model}${quote.vehicles[0].type ? ` ${quote.vehicles[0].type}` : ''}`
                       : ''}
@@ -6450,9 +6450,9 @@ Central Fleet Team`,
               </div>
 
               {/* Historical Reference */}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Label className="text-sm font-medium text-gray-700">Historical Reference</Label>
-                <div className="border border-blue-100 bg-blue-50 rounded-lg p-3">
+                <div className="border border-blue-100 bg-blue-50 rounded-lg p-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-baseline gap-1">
@@ -6488,7 +6488,7 @@ Central Fleet Team`,
                   </div>
 
                   {availabilitySignal?.updatedAt && (
-                    <div className="mt-3 flex items-center gap-2 text-xs text-gray-700">
+                    <div className="mt-2 flex items-center gap-2 text-xs text-gray-700">
                       <Clock className="h-3.5 w-3.5 text-gray-600" />
                       Received {format(new Date(availabilitySignal.updatedAt), 'MMM d, yyyy')}
                     </div>
@@ -6560,7 +6560,7 @@ Central Fleet Team`,
               </div>
 
               {/* Proposed Rate */}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Label className="text-sm font-medium text-gray-700">Proposed Rate</Label>
                 <div className="relative">
                   <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">$</div>
@@ -6577,19 +6577,19 @@ Central Fleet Team`,
               </div>
 
               {/* Message */}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <Label className="text-sm font-medium text-gray-700">Message to Carrier (optional)</Label>
                 <Textarea
                   value={availabilityMessage}
                   onChange={(e) => setAvailabilityMessage(e.target.value)}
                   placeholder="Can you confirm if you can complete this shipment at the rate above? If not, please provide an updated quote."
-                  rows={4}
+                  rows={2}
                 />
               </div>
             </div>
 
             {/* Actions */}
-            <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+            <div className="px-4 sm:px-6 py-3 border-t border-gray-200 bg-white shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
               <Button variant="outline" onClick={() => setShowAvailabilityDialog(false)}>
                 Cancel
               </Button>
