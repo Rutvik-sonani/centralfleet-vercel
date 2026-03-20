@@ -196,6 +196,75 @@ Thank you,
 Central Fleet Dispatch Team`
   },
 
+  // 1b. Availability Confirmation Request to Carrier
+  {
+    id: 'carrier_availability_request',
+    name: 'Carrier Availability Check',
+    subject: 'Availability Check – [QUOTE_ID] – [PICKUP_CITY], [PICKUP_STATE] to [DELIVERY_CITY], [DELIVERY_STATE]',
+    category: 'carrier',
+    trigger: 'Admin sends request availability from historical signal card.',
+    htmlBody: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Hello [CARRIER_NAME],</h2>
+        <p>Please confirm if you can complete this shipment at the proposed rate below.</p>
+        <p style="margin-top: 0;">If not, please submit your updated quote using the second button.</p>
+
+        <div style="background: #f5f5f5; padding: 16px; border-radius: 8px; margin: 16px 0;">
+          <p><strong>Vehicle(s):</strong> [VEHICLE_DETAILS]</p>
+          <p><strong>Pickup:</strong> [PICKUP_ADDRESS]</p>
+          <p><strong>Delivery:</strong> [DELIVERY_ADDRESS]</p>
+        </div>
+
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px; border-radius: 8px; margin: 16px 0;">
+          <p style="margin: 0; color: #1e3a8a;"><strong>Proposed Rate:</strong> $[REQUESTED_AMOUNT]</p>
+          <p style="margin: 8px 0 0; color: #1e3a8a;"><strong>Scenario:</strong> [REQUEST_MESSAGE]</p>
+        </div>
+
+        <div style="text-align: center; margin: 24px 0;">
+          <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
+            <tr>
+              <td style="padding-right: 12px;">
+                <a
+                  href="[CARRIER_QUOTE_LINK_CONFIRM]"
+                  style="background: #16a34a; color: white; padding: 12px 20px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 600;"
+                >Done at this Price</a>
+              </td>
+              <td>
+                <a
+                  href="[CARRIER_QUOTE_LINK_UPDATE]"
+                  style="background: #2563eb; color: white; padding: 12px 20px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 600;"
+                >Update Quote Price</a>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <p>Thank you,<br><strong>Central Fleet Dispatch Team</strong></p>
+      </div>
+    `,
+    textBody: `Hello [CARRIER_NAME],
+
+Please confirm if you can complete this shipment at the proposed rate below.
+If not, please submit your updated quote using the second option.
+
+Vehicle(s): [VEHICLE_DETAILS]
+Pickup: [PICKUP_ADDRESS]
+Delivery: [DELIVERY_ADDRESS]
+
+Proposed Rate: $[REQUESTED_AMOUNT]
+Scenario:
+[REQUEST_MESSAGE]
+
+1) Done at this Price:
+[CARRIER_QUOTE_LINK_CONFIRM]
+
+2) Update Quote Price:
+[CARRIER_QUOTE_LINK_UPDATE]
+
+Thank you,
+Central Fleet Dispatch Team`
+  },
+
   // 2. Quote Request Confirmation to Customer
   {
     id: 'quote_request_confirmation',
@@ -1898,6 +1967,60 @@ export class EmailTemplateService {
         PICKUP_ADDRESS: data.pickupLocation,
         DELIVERY_ADDRESS: data.deliveryLocation,
         CARRIER_QUOTE_LINK: data.carrierQuoteLink,
+      },
+    });
+  }
+
+  /**
+   * Send availability check request to carrier
+   */
+  async sendAvailabilityRequestToCarrier(data: {
+    carrierEmail: string;
+    carrierName: string;
+    quoteId: string;
+    pickupLocation: string;
+    deliveryLocation: string;
+    vehicleDetails: string;
+    carrierQuoteLink: string;
+    requestMessage?: string;
+    requestedAmount?: string | null;
+  }): Promise<EmailResult> {
+    const parseLocation = (location: string | undefined | null) => {
+      if (!location) return { city: 'Location TBD', state: '' };
+      const parts = location.split(', ');
+      return {
+        city: parts[0] || location,
+        state: parts[1] || ''
+      };
+    };
+
+    const pickup = parseLocation(data.pickupLocation);
+    const delivery = parseLocation(data.deliveryLocation);
+
+    const safeRequestedAmount = data.requestedAmount ? String(data.requestedAmount) : '';
+    const carrierQuoteLinkBase = data.carrierQuoteLink;
+    const carrierQuoteLinkConfirm = safeRequestedAmount
+      ? `${carrierQuoteLinkBase}?mode=confirm&prefillAmount=${encodeURIComponent(safeRequestedAmount)}`
+      : `${carrierQuoteLinkBase}?mode=confirm`;
+    const carrierQuoteLinkUpdate = `${carrierQuoteLinkBase}?mode=update`;
+
+    return this.sendEmail({
+      templateId: 'carrier_availability_request',
+      to: data.carrierEmail,
+      variables: {
+        CARRIER_NAME: data.carrierName,
+        QUOTE_ID: data.quoteId,
+        VEHICLE_DETAILS: data.vehicleDetails,
+        PICKUP_CITY: pickup.city,
+        PICKUP_STATE: pickup.state,
+        DELIVERY_CITY: delivery.city,
+        DELIVERY_STATE: delivery.state,
+        PICKUP_ADDRESS: data.pickupLocation,
+        DELIVERY_ADDRESS: data.deliveryLocation,
+        CARRIER_QUOTE_LINK_CONFIRM: carrierQuoteLinkConfirm,
+        CARRIER_QUOTE_LINK_UPDATE: carrierQuoteLinkUpdate,
+        REQUEST_MESSAGE: data.requestMessage || 'Please confirm availability for this shipment or provide an updated quote.',
+        REQUESTED_AMOUNT: data.requestedAmount || safeRequestedAmount || '0',
       },
     });
   }

@@ -6673,6 +6673,7 @@ Central Fleet Team`,
                       pickupFlexibility: 1,
                       deliveryFlexibility: 1,
                       requestMessage: availabilityMessage.trim() ? availabilityMessage : defaultMessage,
+                      internalNotes: '[REQUEST_TYPE:AVAILABILITY_CHECK]',
                       sendByEmail: true,
                     }
 

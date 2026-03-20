@@ -208,6 +208,9 @@ export class EmailQueueService {
         case 'carrier_quote_request':
           emailResult = await emailTemplateService.sendQuoteRequestToCarrier(templateData)
           break
+        case 'carrier_availability_request':
+          emailResult = await emailTemplateService.sendAvailabilityRequestToCarrier(templateData)
+          break
         case 'quote_ready':
           emailResult = await emailTemplateService.sendQuoteReadyToCustomer(templateData)
           break

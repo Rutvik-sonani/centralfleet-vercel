@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { emailQueueService } from '@/lib/services/email-queue-service'
 
 // GET /api/admin/carrier-requests - List all carrier quote requests with filters
 export async function GET(request: NextRequest) {
@@ -319,6 +320,7 @@ export async function POST(request: NextRequest) {
 
     // Create request records
     const requests = []
+    let resentAvailabilityEmails = 0
     const emailJobs = []
 
     for (const carrier of carriers) {
@@ -334,6 +336,61 @@ export async function POST(request: NextRequest) {
 
       if (existingRequest) {
         console.log(`Request already exists for carrier ${carrier.id}`)
+
+        const isAvailabilityRequest =
+          typeof internalNotes === 'string' &&
+          internalNotes.includes('[REQUEST_TYPE:AVAILABILITY_CHECK]')
+
+        // Availability checks must still send an email even when request row already exists.
+        const carrierRecipientEmail = carrier.contacts[0]?.email || carrier.contactEmail || null
+        if (isAvailabilityRequest && sendByEmail && carrierRecipientEmail) {
+          console.log(`Availability re-send path triggered for existing request ${existingRequest.id}`)
+          try {
+            await prisma.carrierQuoteRequest.update({
+              where: { id: existingRequest.id },
+              data: {
+                requestMessage,
+                internalNotes,
+                updatedAt: new Date(),
+              },
+            })
+
+            const emailResult = await emailQueueService.queueEmail({
+              recipientEmail: carrierRecipientEmail,
+              templateType: 'carrier_availability_request',
+              relatedEntityType: 'carrier_request',
+              relatedEntityId: existingRequest.id,
+              templateData: {
+                carrierEmail: carrierRecipientEmail,
+                carrierName: carrier.name || 'Carrier',
+                quoteId: quote.quoteId,
+              requestedAmount: requestedAmount != null ? String(requestedAmount) : null,
+                pickupCity: quote.pickupCity,
+                pickupState: quote.pickupState,
+                deliveryCity: quote.deliveryCity,
+                deliveryState: quote.deliveryState,
+                pickupAddress: quote.pickupAddress,
+                deliveryAddress: quote.deliveryAddress,
+                vehicleDetails: quote.vehicles.map(v => `${v.year} ${v.make} ${v.model}${v.type ? ` ${v.type}` : ''}`.trim()).join(', '),
+                pickupLocation: `${quote.pickupAddress}, ${quote.pickupCity}, ${quote.pickupState}`,
+                deliveryLocation: `${quote.deliveryAddress}, ${quote.deliveryCity}, ${quote.deliveryState}`,
+                carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${quote.quoteId}/${carrier.id}`,
+                requestMessage: requestMessage || '',
+              }
+            })
+
+            if (emailResult.success && !emailResult.skipped) {
+              resentAvailabilityEmails += 1
+              console.log(`Availability email queued for existing request ${existingRequest.id}`)
+            } else {
+              console.warn(`Availability email not sent for existing request ${existingRequest.id}:`, emailResult.reason || emailResult.error)
+            }
+          } catch (availabilityEmailError) {
+            console.error(`Failed to send availability email for existing request ${existingRequest.id}:`, availabilityEmailError)
+          }
+        } else if (isAvailabilityRequest && sendByEmail && !carrierRecipientEmail) {
+          console.warn(`Availability request skipped: no carrier email found for carrier ${carrier.id}`)
+        }
         continue
       }
 
@@ -408,6 +465,7 @@ export async function POST(request: NextRequest) {
       data: {
         requestsSent: requests.length,
         emailsQueued: emailJobs.length,
+        resentAvailabilityEmails,
         requests: requests.map(req => ({
           id: req.id,
           requestId: req.requestId,
@@ -416,7 +474,7 @@ export async function POST(request: NextRequest) {
           sentAt: req.sentAt
         }))
       },
-      message: `Successfully sent ${requests.length} quote requests to carriers`
+      message: `Successfully sent ${requests.length} quote requests to carriers${resentAvailabilityEmails > 0 ? ` and re-sent ${resentAvailabilityEmails} availability email(s)` : ''}`
     })
 
   } catch (error) {
