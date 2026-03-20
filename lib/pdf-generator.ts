@@ -419,30 +419,60 @@ export async function generateInvoicePDFBuffer(invoice: PDFInvoice): Promise<Buf
   }
   
   // GST
-  if (invoice.gstAmount && invoice.gstAmount > 0) {
-    doc.text(`GST (${invoice.gstRate}%)`, totalsX, currentY)
-    doc.text(`$${invoice.gstAmount.toLocaleString()}`, totalsX + 60, currentY)
+  const gstRate = (invoice as any).gstRate ?? 0
+  const qstRate = (invoice as any).qstRate ?? 0
+  const hstRate = (invoice as any).hstRate ?? 0
+  const pstRate = (invoice as any).pstRate ?? 0
+
+  const gstAmountComputed =
+    gstRate > 0
+      ? (invoice as any).gstAmount && (invoice as any).gstAmount > 0
+        ? (invoice as any).gstAmount
+        : (invoice.subtotal * gstRate) / 100
+      : 0
+  const qstAmountComputed =
+    qstRate > 0
+      ? (invoice as any).qstAmount && (invoice as any).qstAmount > 0
+        ? (invoice as any).qstAmount
+        : (invoice.subtotal * qstRate) / 100
+      : 0
+  const hstAmountComputed =
+    hstRate > 0
+      ? (invoice as any).hstAmount && (invoice as any).hstAmount > 0
+        ? (invoice as any).hstAmount
+        : (invoice.subtotal * hstRate) / 100
+      : 0
+  const pstAmountComputed =
+    pstRate > 0
+      ? (invoice as any).pstAmount && (invoice as any).pstAmount > 0
+        ? (invoice as any).pstAmount
+        : (invoice.subtotal * pstRate) / 100
+      : 0
+
+  if (gstAmountComputed > 0) {
+    doc.text(`GST (${gstRate}%)`, totalsX, currentY)
+    doc.text(`$${gstAmountComputed.toLocaleString()}`, totalsX + 60, currentY)
     currentY += 8
   }
   
   // QST
-  if (invoice.qstAmount && invoice.qstAmount > 0) {
-    doc.text(`QST (${invoice.qstRate}%)`, totalsX, currentY)
-    doc.text(`$${invoice.qstAmount.toLocaleString()}`, totalsX + 60, currentY)
+  if (qstAmountComputed > 0) {
+    doc.text(`QST (${qstRate}%)`, totalsX, currentY)
+    doc.text(`$${qstAmountComputed.toLocaleString()}`, totalsX + 60, currentY)
     currentY += 8
   }
   
   // HST
-  if (invoice.hstAmount && invoice.hstAmount > 0) {
-    doc.text(`HST (${invoice.hstRate}%)`, totalsX, currentY)
-    doc.text(`$${invoice.hstAmount.toLocaleString()}`, totalsX + 60, currentY)
+  if (hstAmountComputed > 0) {
+    doc.text(`HST (${hstRate}%)`, totalsX, currentY)
+    doc.text(`$${hstAmountComputed.toLocaleString()}`, totalsX + 60, currentY)
     currentY += 8
   }
   
   // PST
-  if (invoice.pstAmount && invoice.pstAmount > 0) {
-    doc.text(`PST (${invoice.pstRate}%)`, totalsX, currentY)
-    doc.text(`$${invoice.pstAmount.toLocaleString()}`, totalsX + 60, currentY)
+  if (pstAmountComputed > 0) {
+    doc.text(`PST (${pstRate}%)`, totalsX, currentY)
+    doc.text(`$${pstAmountComputed.toLocaleString()}`, totalsX + 60, currentY)
     currentY += 8
   }
   

@@ -1105,7 +1105,8 @@ export default function AdminInvoiceDetailsPage() {
       }),
       subtotal: apiInvoice.subtotal,
       tax: apiInvoice.tax_amount,
-      taxRate: (apiInvoice.tax_rate || ((apiInvoice as any).gst_rate || 0) + ((apiInvoice as any).pst_rate || 0)) * 100,
+      // DB stores tax rates as percentages (e.g. 13 for 13%), so do not scale by 100 here.
+      taxRate: apiInvoice.tax_rate || ((apiInvoice as any).gst_rate || 0) + ((apiInvoice as any).pst_rate || 0),
       gstRate: (apiInvoice as any).gst_rate || 0,
       gstAmount: (apiInvoice as any).gst_amount || 0,
       qstRate: (apiInvoice as any).qst_rate || 0,

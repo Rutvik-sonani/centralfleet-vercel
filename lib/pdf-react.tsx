@@ -264,47 +264,63 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
               <Text style={styles.totalsLabel}>SUBTOTAL</Text>
               <Text style={styles.totalsAmount}>{currency(data.subtotal)}</Text>
             </View>
-            
-            {/* GST Row */}
-            {data.gstRate && data.gstAmount && data.gstRate > 0 && (
-              <View style={styles.totalsRow}>
-                <Text style={styles.totalsLabel}>{`GST (${data.gstRate.toFixed(2)}%)`}</Text>
-                <Text style={styles.totalsAmount}>{currency(data.gstAmount)}</Text>
-              </View>
-            )}
-            
-            {/* QST Row */}
-            {data.qstRate && data.qstAmount && data.qstRate > 0 && (
-              <View style={styles.totalsRow}>
-                <Text style={styles.totalsLabel}>{`QST (${data.qstRate.toFixed(2)}%)`}</Text>
-                <Text style={styles.totalsAmount}>{currency(data.qstAmount)}</Text>
-              </View>
-            )}
-            
-            {/* HST Row */}
-            {data.hstRate && data.hstAmount && data.hstRate > 0 && (
-              <View style={styles.totalsRow}>
-                <Text style={styles.totalsLabel}>{`HST (${data.hstRate.toFixed(2)}%)`}</Text>
-                <Text style={styles.totalsAmount}>{currency(data.hstAmount)}</Text>
-              </View>
-            )}
-            
-            {/* PST Row */}
-            {data.pstRate && data.pstAmount && data.pstRate > 0 && (
-              <View style={styles.totalsRow}>
-                <Text style={styles.totalsLabel}>{`PST (${data.pstRate.toFixed(2)}%)`}</Text>
-                <Text style={styles.totalsAmount}>{currency(data.pstAmount)}</Text>
-              </View>
-            )}
-            
-            {/* Fallback Tax Row */}
-            {(!data.gstRate && !data.qstRate && !data.hstRate && !data.pstRate) || 
-             (data.tax > 0 && !(data.gstAmount || data.qstAmount || data.hstAmount || data.pstAmount)) ? (
-              <View style={styles.totalsRow}>
-                <Text style={styles.totalsLabel}>{`Tax (${(data.taxRate || 0).toFixed(2)}%)`}</Text>
-                <Text style={styles.totalsAmount}>{currency(data.tax)}</Text>
-              </View>
-            ) : null}
+
+            {/* Tax rows (DB rates are stored as percents, e.g. 13 for 13%).
+                If an invoice record is missing breakdown amounts, compute them from (subtotal * rate / 100)
+                so the correct HST/GST label always appears. */}
+            {(() => {
+              const computeAmount = (rate?: number, amount?: number) => {
+                const r = rate ?? 0
+                if (r <= 0) return 0
+                if (amount != null && amount > 0) return amount
+                return (data.subtotal * r) / 100
+              }
+
+              const gstAmt = computeAmount(data.gstRate, data.gstAmount)
+              const qstAmt = computeAmount(data.qstRate, data.qstAmount)
+              const hstAmt = computeAmount(data.hstRate, data.hstAmount)
+              const pstAmt = computeAmount(data.pstRate, data.pstAmount)
+
+              return (
+                <>
+                  {data.gstRate != null && data.gstRate > 0 && gstAmt > 0 && (
+                    <View style={styles.totalsRow}>
+                      <Text style={styles.totalsLabel}>{`GST (${data.gstRate.toFixed(2)}%)`}</Text>
+                      <Text style={styles.totalsAmount}>{currency(gstAmt)}</Text>
+                    </View>
+                  )}
+                  {data.qstRate != null && data.qstRate > 0 && qstAmt > 0 && (
+                    <View style={styles.totalsRow}>
+                      <Text style={styles.totalsLabel}>{`QST (${data.qstRate.toFixed(2)}%)`}</Text>
+                      <Text style={styles.totalsAmount}>{currency(qstAmt)}</Text>
+                    </View>
+                  )}
+                  {data.hstRate != null && data.hstRate > 0 && hstAmt > 0 && (
+                    <View style={styles.totalsRow}>
+                      <Text style={styles.totalsLabel}>{`HST (${data.hstRate.toFixed(2)}%)`}</Text>
+                      <Text style={styles.totalsAmount}>{currency(hstAmt)}</Text>
+                    </View>
+                  )}
+                  {data.pstRate != null && data.pstRate > 0 && pstAmt > 0 && (
+                    <View style={styles.totalsRow}>
+                      <Text style={styles.totalsLabel}>{`PST (${data.pstRate.toFixed(2)}%)`}</Text>
+                      <Text style={styles.totalsAmount}>{currency(pstAmt)}</Text>
+                    </View>
+                  )}
+
+                  {((data.gstRate ?? 0) <= 0 &&
+                    (data.qstRate ?? 0) <= 0 &&
+                    (data.hstRate ?? 0) <= 0 &&
+                    (data.pstRate ?? 0) <= 0) ||
+                  (data.tax > 0 && !(gstAmt || qstAmt || hstAmt || pstAmt)) ? (
+                    <View style={styles.totalsRow}>
+                      <Text style={styles.totalsLabel}>{`Tax (${(data.taxRate || 0).toFixed(2)}%)`}</Text>
+                      <Text style={styles.totalsAmount}>{currency(data.tax)}</Text>
+                    </View>
+                  ) : null}
+                </>
+              )
+            })()}
             
             {/* TOTAL Row with blue background */}
             <View style={styles.totalBarRow}>

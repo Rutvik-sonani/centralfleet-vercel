@@ -67,7 +67,7 @@ export function transformInvoiceToReactPDF(apiInvoice: Invoice): ReactPDFInvoice
     }),
     subtotal: inv.subtotal,
     tax: inv.tax_amount,
-    taxRate: (inv.tax_rate || 0) * 100,
+    taxRate: inv.tax_rate || 0,
     amount: inv.total_amount,
     customer: {
       name: inv.customer
@@ -142,13 +142,14 @@ export function transformInvoiceToReactPDF(apiInvoice: Invoice): ReactPDFInvoice
       route: quote ? `${quote.pickupCity}, ${quote.pickupState} → ${quote.deliveryCity}, ${quote.deliveryState}` : 'N/A',
       vehicleId: inv.order?.vehicleId,
     },
-    gstRate: inv.gst_rate != null ? inv.gst_rate * 100 : undefined,
+    // DB stores gst_rate as percent (e.g. 13 for 13%), renderer expects percent for labeling.
+    gstRate: inv.gst_rate != null ? inv.gst_rate : undefined,
     gstAmount: inv.gst_amount,
-    qstRate: inv.qst_rate != null ? inv.qst_rate * 100 : undefined,
+    qstRate: inv.qst_rate != null ? inv.qst_rate : undefined,
     qstAmount: inv.qst_amount,
-    hstRate: inv.hst_rate != null ? inv.hst_rate * 100 : undefined,
+    hstRate: inv.hst_rate != null ? inv.hst_rate : undefined,
     hstAmount: inv.hst_amount,
-    pstRate: inv.pst_rate != null ? inv.pst_rate * 100 : undefined,
+    pstRate: inv.pst_rate != null ? inv.pst_rate : undefined,
     pstAmount: inv.pst_amount,
     fuelSurcharge: Number((inv as { fuel_surcharge?: number }).fuel_surcharge ?? 0),
   }
