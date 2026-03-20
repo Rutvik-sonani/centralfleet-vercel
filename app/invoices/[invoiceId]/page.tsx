@@ -856,7 +856,24 @@ export default function InvoiceDetailsPage() {
                     </div>
                     {(() => {
                       const elements = [];
-                      if (invoice.gstRate && invoice.gstAmount && invoice.gstRate > 0 && Number(invoice.gstAmount) > 0) {
+                      // Some invoices store the tax amount under `gst_amount` even when HST is applied,
+                      // so infer the active tax type from the effective rate.
+                      const subtotalNum = Number(invoice.subtotal) || 0;
+                      const taxAmountNum = Number(invoice.tax) || 0;
+                      const inferredTaxRate =
+                        subtotalNum > 0 ? (taxAmountNum / subtotalNum) * 100 : 0;
+                      const shouldShowHst =
+                        Number(invoice.hstRate) > 0 || (inferredTaxRate >= 14.5 && inferredTaxRate <= 15.5);
+                      const hstRateToDisplay =
+                        Number(invoice.hstRate) > 0 ? Number(invoice.hstRate) : shouldShowHst ? 15 : inferredTaxRate;
+
+                      if (
+                        !shouldShowHst &&
+                        invoice.gstRate &&
+                        invoice.gstAmount &&
+                        invoice.gstRate > 0 &&
+                        Number(invoice.gstAmount) > 0
+                      ) {
                         elements.push(
                           <div key="gst" className="flex justify-between text-sm">
                             <span className="text-gray-600">GST ({invoice.gstRate}%):</span>
@@ -864,7 +881,13 @@ export default function InvoiceDetailsPage() {
                           </div>
                         );
                       }
-                      if (invoice.qstRate && invoice.qstAmount && invoice.qstRate > 0 && Number(invoice.qstAmount) > 0) {
+                      if (
+                        !shouldShowHst &&
+                        invoice.qstRate &&
+                        invoice.qstAmount &&
+                        invoice.qstRate > 0 &&
+                        Number(invoice.qstAmount) > 0
+                      ) {
                         elements.push(
                           <div key="qst" className="flex justify-between text-sm">
                             <span className="text-gray-600">QST ({invoice.qstRate}%):</span>
@@ -872,15 +895,21 @@ export default function InvoiceDetailsPage() {
                           </div>
                         );
                       }
-                      if (invoice.hstRate && invoice.hstAmount && invoice.hstRate > 0 && Number(invoice.hstAmount) > 0) {
+                      if (shouldShowHst && taxAmountNum > 0) {
                         elements.push(
                           <div key="hst" className="flex justify-between text-sm">
-                            <span className="text-gray-600">HST ({invoice.hstRate}%):</span>
-                            <span className="text-gray-900">${Number(invoice.hstAmount).toLocaleString()}</span>
+                            <span className="text-gray-600">HST ({hstRateToDisplay.toFixed(2)}%):</span>
+                            <span className="text-gray-900">${taxAmountNum.toLocaleString()}</span>
                           </div>
                         );
                       }
-                      if (invoice.pstRate && invoice.pstAmount && invoice.pstRate > 0 && Number(invoice.pstAmount) > 0) {
+                      if (
+                        !shouldShowHst &&
+                        invoice.pstRate &&
+                        invoice.pstAmount &&
+                        invoice.pstRate > 0 &&
+                        Number(invoice.pstAmount) > 0
+                      ) {
                         elements.push(
                           <div key="pst" className="flex justify-between text-sm">
                             <span className="text-gray-600">PST ({invoice.pstRate}%):</span>
@@ -888,8 +917,8 @@ export default function InvoiceDetailsPage() {
                           </div>
                         );
                       }
-                      if ((!invoice.gstRate && !invoice.qstRate && !invoice.hstRate && !invoice.pstRate) ||
-                         (invoice.tax > 0 && !(invoice.gstAmount || invoice.qstAmount || invoice.hstAmount || invoice.pstAmount))) {
+                      // Fallback: if we couldn't render GST/QST/HST/PST breakdown rows, show the combined Tax row.
+                      if (elements.length === 0 && invoice.tax > 0) {
                         elements.push(
                           <div key="tax" className="flex justify-between text-sm">
                             <span className="text-gray-600">Tax ({invoice.taxRate}%):</span>

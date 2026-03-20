@@ -525,7 +525,19 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
   // Note: we intentionally render only the full formatted address line
   // (see pickupDetails/deliveryDetails) to avoid duplicate city headings.
 
-  const taxLabel = data.gstRate != null ? `GST (${(data.gstRate).toFixed(2)}%)` : data.hstRate != null ? `HST (${(data.hstRate).toFixed(2)}%)` : `Tax (${(data.taxRate || 0).toFixed(1)}%)`
+  // Pick the label that matches the active tax jurisdiction.
+  // Important: `gstRate` may still be populated in the DB as a default (e.g. 5),
+  // so we must not show GST unless GST is actually > 0.
+  const taxLabel =
+    data.hstRate != null && data.hstRate > 0
+      ? `HST (${data.hstRate.toFixed(2)}%)`
+      : data.gstRate != null && data.gstRate > 0
+        ? `GST (${data.gstRate.toFixed(2)}%)`
+        : data.qstRate != null && data.qstRate > 0
+          ? `QST (${data.qstRate.toFixed(2)}%)`
+          : data.pstRate != null && data.pstRate > 0
+            ? `PST (${data.pstRate.toFixed(2)}%)`
+            : `Tax (${(data.taxRate || 0).toFixed(1)}%)`
 
   const InvoiceDoc = () => (
     <Document>
@@ -631,7 +643,32 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
     </Document>
   )
 
-  const pdfBuffer = await pdf(<InvoiceDoc />).toBuffer()
-  return pdfBuffer
+  const pdfRaw: any = await pdf(<InvoiceDoc />).toBuffer()
+
+  // Depending on @react-pdf/renderer runtime/version, `.toBuffer()` may return:
+  // - a Node.js `Buffer` (best case)
+  // - a `Uint8Array` / array-like
+  // - a `PDFDocument`/stream-like object (not directly convertible via `Buffer.from`)
+  if (Buffer.isBuffer(pdfRaw)) return pdfRaw
+  if (pdfRaw instanceof Uint8Array) return Buffer.from(pdfRaw)
+  if (Array.isArray(pdfRaw)) return Buffer.from(pdfRaw)
+
+  // If we got a stream-like PDFDocument, collect its chunks into a Buffer.
+  if (pdfRaw && typeof pdfRaw.on === 'function') {
+    return await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Buffer[] = []
+      pdfRaw.on('data', (chunk: any) => {
+        try {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+        } catch (e) {
+          reject(e)
+        }
+      })
+      pdfRaw.on('end', () => resolve(Buffer.concat(chunks)))
+      pdfRaw.on('error', reject)
+    })
+  }
+
+  throw new Error(`Unexpected PDF output type: ${pdfRaw?.constructor?.name ?? typeof pdfRaw}`)
 }
 

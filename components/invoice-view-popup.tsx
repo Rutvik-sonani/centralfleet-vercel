@@ -273,6 +273,9 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
       const res = await fetch(`${base}${pdfPath}`)
       if (!res.ok) throw new Error("PDF failed")
       const blob = await res.blob()
+      if (!blob || blob.size === 0) {
+        throw new Error("PDF response was empty (0B)")
+      }
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url

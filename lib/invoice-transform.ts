@@ -166,23 +166,49 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
     return Number.isInteger(r) ? `${r}` : `${r}`
   }
 
-  const gstRate = (apiInvoice as { gst_rate?: number }).gst_rate ?? 0
-  const hstRate = (apiInvoice as { hst_rate?: number }).hst_rate ?? 0
-  const pstRate = (apiInvoice as { pst_rate?: number }).pst_rate ?? 0
-  const qstRate = (apiInvoice as { qst_rate?: number }).qst_rate ?? 0
+  // Prisma may return Decimal instances; normalize everything to plain numbers.
+  const toNum = (v: any): number => {
+    if (v == null) return 0
+    if (typeof v === 'number') return v
+    if (typeof v === 'string') return parseFloat(v) || 0
+    if (typeof v === 'object') {
+      if (typeof (v as any).toNumber === 'function') return (v as any).toNumber()
+      // Prisma Decimal often stringifies to the numeric value.
+      if (typeof (v as any).toString === 'function') {
+        const s = (v as any).toString()
+        const n = parseFloat(s)
+        if (Number.isFinite(n)) return n
+      }
+    }
+    const n = Number(v)
+    return Number.isFinite(n) ? n : 0
+  }
+
+  const taxSource = apiInvoice as any
+  // Support both snake_case and camelCase payloads.
+  const gstRate = toNum(taxSource.gst_rate ?? taxSource.gstRate)
+  const hstRate = toNum(taxSource.hst_rate ?? taxSource.hstRate)
+  const pstRate = toNum(taxSource.pst_rate ?? taxSource.pstRate)
+  const qstRate = toNum(taxSource.qst_rate ?? taxSource.qstRate)
+  const taxRate = toNum(taxSource.tax_rate ?? taxSource.taxRate)
+  const subtotalNum = toNum(taxSource.subtotal)
+  const taxAmountNum = toNum(taxSource.tax_amount ?? taxSource.taxAmount)
+  const effectiveTaxRate = subtotalNum > 0 ? (taxAmountNum / subtotalNum) * 100 : 0
+  const inferredHstRate = effectiveTaxRate >= 14.5 && effectiveTaxRate <= 15.5 ? 15 : 0
+  const hstRateForLabel = hstRate > 0 ? hstRate : inferredHstRate
 
   // Rates are stored in DB as percents (e.g. 13 for 13%).
-  // Prefer the first non-zero jurisdiction rate to avoid showing "GST (0%)" when HST was applied.
+  // If HST is applied, prefer HST even when hst_rate is missing but effective tax is ~15%.
   const taxLabel =
-    gstRate > 0
-      ? `GST (${formatPercentValue(gstRate)}%)`
-      : hstRate > 0
-        ? `HST (${formatPercentValue(hstRate)}%)`
+    hstRateForLabel > 0
+      ? `HST (${formatPercentValue(hstRateForLabel)}%)`
+      : gstRate > 0
+        ? `GST (${formatPercentValue(gstRate)}%)`
         : pstRate > 0
           ? `PST (${formatPercentValue(pstRate)}%)`
           : qstRate > 0
             ? `QST (${formatPercentValue(qstRate)}%)`
-            : `Tax (${(apiInvoice.tax_rate || 0).toFixed(1)}%)`
+            : `Tax (${taxRate.toFixed(1)}%)`
 
   return {
     number: apiInvoice.invoice_id,
@@ -200,7 +226,7 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
     tax: apiInvoice.tax_amount,
     // DB stores tax_rate/gst_rate/etc as *percent* values (e.g. 13 for 13%)
     // so we keep them as-is for UI/PDF display.
-    taxRate: apiInvoice.tax_rate || 0,
+    taxRate,
     amount: apiInvoice.total_amount,
     customer: {
       name: customerName,

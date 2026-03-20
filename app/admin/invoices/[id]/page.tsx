@@ -437,6 +437,9 @@ export default function AdminInvoiceDetailsPage() {
       const res = await fetch(`${base}/api/admin/invoices/${encodeURIComponent(invoiceId)}/pdf`)
       if (!res.ok) throw new Error("PDF failed")
       const blob = await res.blob()
+      if (!blob || blob.size === 0) {
+        throw new Error("PDF response was empty (0B)")
+      }
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -634,7 +637,10 @@ export default function AdminInvoiceDetailsPage() {
                 </View>
                 
                 {/* GST Row */}
-                {pdfInvoice.gstRate && pdfInvoice.gstAmount && pdfInvoice.gstRate > 0 && (
+                {pdfInvoice.gstRate &&
+                  pdfInvoice.gstAmount &&
+                  pdfInvoice.gstRate > 0 &&
+                  (!pdfInvoice.hstRate || pdfInvoice.hstRate <= 0) && (
                   <View style={styles.totalsRow}>
                     <Text style={styles.totalsLabel}>{`GST (${pdfInvoice.gstRate.toFixed(2)}%)`}</Text>
                     <Text style={styles.totalsAmount}>{currency(pdfInvoice.gstAmount)}</Text>
@@ -642,7 +648,10 @@ export default function AdminInvoiceDetailsPage() {
                 )}
                 
                 {/* QST Row */}
-                {pdfInvoice.qstRate && pdfInvoice.qstAmount && pdfInvoice.qstRate > 0 && (
+                {pdfInvoice.qstRate &&
+                  pdfInvoice.qstAmount &&
+                  pdfInvoice.qstRate > 0 &&
+                  (!pdfInvoice.hstRate || pdfInvoice.hstRate <= 0) && (
                   <View style={styles.totalsRow}>
                     <Text style={styles.totalsLabel}>{`QST (${pdfInvoice.qstRate.toFixed(2)}%)`}</Text>
                     <Text style={styles.totalsAmount}>{currency(pdfInvoice.qstAmount)}</Text>
@@ -658,7 +667,10 @@ export default function AdminInvoiceDetailsPage() {
                 )}
                 
                 {/* PST Row */}
-                {pdfInvoice.pstRate && pdfInvoice.pstAmount && pdfInvoice.pstRate > 0 && (
+                {pdfInvoice.pstRate &&
+                  pdfInvoice.pstAmount &&
+                  pdfInvoice.pstRate > 0 &&
+                  (!pdfInvoice.hstRate || pdfInvoice.hstRate <= 0) && (
                   <View style={styles.totalsRow}>
                     <Text style={styles.totalsLabel}>{`PST (${pdfInvoice.pstRate.toFixed(2)}%)`}</Text>
                     <Text style={styles.totalsAmount}>{currency(pdfInvoice.pstAmount)}</Text>
@@ -1095,6 +1107,80 @@ export default function AdminInvoiceDetailsPage() {
       zip: (apiInvoice.order.quote as any).deliveryZip || ''
     } : null
     
+    // Tax precedence: if HST is applied, hide/show only HST to avoid "GST (5%)" labels
+    // that can remain populated in the DB even when HST is the active tax jurisdiction.
+    const gstRate = (apiInvoice as any).gst_rate || 0
+    const pstRate = (apiInvoice as any).pst_rate || 0
+    const qstRate = (apiInvoice as any).qst_rate || 0
+    const hstRate = (apiInvoice as any).hst_rate || 0
+
+    const gstAmountDb = (apiInvoice as any).gst_amount || 0
+    const pstAmountDb = (apiInvoice as any).pst_amount || 0
+    const qstAmountDb = (apiInvoice as any).qst_amount || 0
+    const hstAmountDb = (apiInvoice as any).hst_amount || 0
+
+    // Prisma may return Decimal instances; normalize everything to plain numbers.
+    const toNum = (v: any): number => {
+      if (v == null) return 0
+      if (typeof v === 'number') return v
+      if (typeof v === 'string') return parseFloat(v) || 0
+      if (typeof v === 'object') {
+        if (typeof (v as any).toNumber === 'function') return (v as any).toNumber()
+        // Prisma Decimal often stringifies to the numeric value.
+        if (typeof (v as any).toString === 'function') {
+          const s = (v as any).toString()
+          const n = parseFloat(s)
+          if (Number.isFinite(n)) return n
+        }
+      }
+      const n = Number(v)
+      return Number.isFinite(n) ? n : 0
+    }
+
+    const gstRateNum = toNum(gstRate)
+    const pstRateNum = toNum(pstRate)
+    const qstRateNum = toNum(qstRate)
+    const hstRateNum = toNum(hstRate)
+
+    const gstAmountNum = toNum(gstAmountDb)
+    const pstAmountNum = toNum(pstAmountDb)
+    const qstAmountNum = toNum(qstAmountDb)
+    const hstAmountNum = toNum(hstAmountDb)
+
+    const computeAmount = (rate: number, amountDb: number) => {
+      if (rate <= 0) return 0
+      if (amountDb > 0) return amountDb
+      return (apiInvoice.subtotal * rate) / 100
+    }
+
+    const resolved = (() => {
+      if (hstRateNum > 0) {
+        return {
+          gstRate: undefined,
+          gstAmount: 0,
+          qstRate: undefined,
+          qstAmount: 0,
+          pstRate: undefined,
+          pstAmount: 0,
+          hstRate: hstRateNum,
+          hstAmount:
+            computeAmount(hstRateNum, hstAmountNum) ||
+            (apiInvoice.tax_amount || (apiInvoice.subtotal * hstRateNum) / 100),
+        }
+      }
+
+      return {
+        gstRate: gstRateNum,
+        gstAmount: computeAmount(gstRateNum, gstAmountNum),
+        qstRate: qstRateNum,
+        qstAmount: computeAmount(qstRateNum, qstAmountNum),
+        hstRate: hstRateNum,
+        hstAmount: computeAmount(hstRateNum, hstAmountNum),
+        pstRate: pstRateNum,
+        pstAmount: computeAmount(pstRateNum, pstAmountNum),
+      }
+    })()
+
     return {
       number: apiInvoice.invoice_id,
       issueDate: new Date(apiInvoice.issue_date).toLocaleDateString('en-US', { 
@@ -1107,14 +1193,14 @@ export default function AdminInvoiceDetailsPage() {
       tax: apiInvoice.tax_amount,
       // DB stores tax rates as percentages (e.g. 13 for 13%), so do not scale by 100 here.
       taxRate: apiInvoice.tax_rate || ((apiInvoice as any).gst_rate || 0) + ((apiInvoice as any).pst_rate || 0),
-      gstRate: (apiInvoice as any).gst_rate || 0,
-      gstAmount: (apiInvoice as any).gst_amount || 0,
-      qstRate: (apiInvoice as any).qst_rate || 0,
-      qstAmount: (apiInvoice as any).qst_amount || 0,
-      hstRate: (apiInvoice as any).hst_rate || 0,
-      hstAmount: (apiInvoice as any).hst_amount || 0,
-      pstRate: (apiInvoice as any).pst_rate || 0,
-      pstAmount: (apiInvoice as any).pst_amount || 0,
+      gstRate: resolved.gstRate,
+      gstAmount: resolved.gstAmount,
+      qstRate: resolved.qstRate,
+      qstAmount: resolved.qstAmount,
+      hstRate: resolved.hstRate,
+      hstAmount: resolved.hstAmount,
+      pstRate: resolved.pstRate,
+      pstAmount: resolved.pstAmount,
       amount: apiInvoice.total_amount,
       customer: {
         name: apiInvoice.customer ? `${apiInvoice.customer.first_name} ${apiInvoice.customer.last_name}` : 
