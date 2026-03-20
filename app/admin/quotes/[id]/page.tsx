@@ -457,7 +457,18 @@ export default function AdminQuoteDetailsPage() {
   const [showSendRequestDialog, setShowSendRequestDialog] = useState(false)
   const [showQuoteRequestsSuccessModal, setShowQuoteRequestsSuccessModal] = useState(false)
   const [sentCarrierNames, setSentCarrierNames] = useState<string[]>([])
-  const [carrierRequestStatuses, setCarrierRequestStatuses] = useState<Record<string, { status: string, requestId: string, sentAt: string }>>({})
+  const [carrierRequestStatuses, setCarrierRequestStatuses] = useState<
+    Record<
+      string,
+      {
+        status: string
+        requestId: string
+        sentAt: string
+        internalNotes?: string | null
+        isAvailabilityRequest?: boolean
+      }
+    >
+  >({})
 
   // Accept/Decline Quote Modal States
   const [showAcceptQuoteModal, setShowAcceptQuoteModal] = useState(false)
@@ -547,6 +558,16 @@ export default function AdminQuoteDetailsPage() {
     verified: false,
     search: ''
   })
+  type LaneInsightFilter =
+    | "all"
+    | "quote_received"
+    | "has_history"
+    | "recommended"
+    | "not_contacted"
+    | "quote_requested"
+  const [laneInsightFilter, setLaneInsightFilter] = useState<LaneInsightFilter>("all")
+  const [laneSortMode, setLaneSortMode] = useState<"best_match" | "performance">("best_match")
+
   const [historicalRateSignals, setHistoricalRateSignals] = useState<HistoricalRateSignal[]>([])
   const [historicalRatesLoading, setHistoricalRatesLoading] = useState(false)
   const [showAvailabilityDialog, setShowAvailabilityDialog] = useState(false)
@@ -579,6 +600,162 @@ export default function AdminQuoteDetailsPage() {
   const historicalPickupState = quote?.route?.pickup?.state || ""
   const historicalDeliveryCity = quote?.route?.delivery?.city || ""
   const historicalDeliveryState = quote?.route?.delivery?.state || ""
+
+  const receivedCarrierIds = useMemo(() => {
+    const set = new Set<string>()
+    for (const q of carrierQuotesHook.quotes || []) {
+      const id = q?.carrierId ?? q?.carrier?.id ?? null
+      if (id != null) set.add(String(id))
+    }
+    return set
+  }, [carrierQuotesHook.quotes])
+
+  const historicalCarrierIds = useMemo(() => {
+    const set = new Set<string>()
+    for (const s of historicalRateSignals || []) {
+      if (s?.carrierId != null) set.add(String(s.carrierId))
+    }
+    return set
+  }, [historicalRateSignals])
+
+  const historicalTotalRange = (() => {
+    const historicalTotals = (historicalRateSignals || [])
+      .map((s) => (s?.totalRate != null ? Number(s.totalRate) : NaN))
+      .filter((n) => Number.isFinite(n) && n > 0)
+
+    // Received quotes can have different field names depending on API shape.
+    const receivedTotals = (carrierQuotesHook.quotes || [])
+      .map((q: any) => {
+        const v = q?.carrierAmount ?? q?.quoteAmount ?? q?.carrier?.quoteAmount ?? null
+        return v != null ? Number(v) : NaN
+      })
+      .filter((n: number) => Number.isFinite(n) && n > 0)
+
+    const totals = [...historicalTotals, ...receivedTotals]
+    if (totals.length === 0) return null
+    const min = Math.min(...totals)
+    const max = Math.max(...totals)
+    return { min, max }
+  })()
+
+  // Price Board often contains multiple historical signals for the same carrier.
+  // For the UI we want a single card per carrier (id when available, otherwise name).
+  const priceBoardHistoricalSignals = useMemo(() => {
+    const normalizeName = (name: any) =>
+      (name ?? "")
+        .toString()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+
+    const matchRank = (m: HistoricalRateSignal["matchType"]) =>
+      m === "exact" ? 0 : m === "near" ? 1 : m === "reverse" ? 2 : 99
+
+    const bestByKey = new Map<string, HistoricalRateSignal>()
+    for (const s of historicalRateSignals || []) {
+      // Dedupe primarily by carrier name.
+      // In your data, `carrierId` can be missing on some historical signals; users still expect one card per carrier name.
+      const nameKey = normalizeName(s.carrierName)
+      const key = nameKey.length > 0 ? `name:${nameKey}` : `sig:${s.id}`
+
+      const prev = bestByKey.get(key)
+      if (!prev) {
+        bestByKey.set(key, s)
+        continue
+      }
+
+      const curRank = matchRank(s.matchType)
+      const prevRank = matchRank(prev.matchType)
+
+      const curUpdated = s.updatedAt ? new Date(s.updatedAt).getTime() : 0
+      const prevUpdated = prev.updatedAt ? new Date(prev.updatedAt).getTime() : 0
+
+      // Prefer exact > near > reverse, then most recently updated.
+      if (curRank < prevRank || (curRank === prevRank && curUpdated > prevUpdated)) {
+        bestByKey.set(key, s)
+      }
+    }
+
+    return Array.from(bestByKey.values()).sort((a, b) => {
+      const rA = matchRank(a.matchType)
+      const rB = matchRank(b.matchType)
+      if (rA !== rB) return rA - rB
+      const tA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0
+      const tB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0
+      return tB - tA
+    })
+  }, [historicalRateSignals])
+
+  const avgTransitDays = useMemo(() => {
+    const days = (carrierQuotesHook.quotes || [])
+      .map((q: any) => (q?.transitDays != null ? Number(q.transitDays) : null))
+      .filter((d: any) => d != null && Number.isFinite(d) && d > 0)
+    if (days.length === 0) return null
+    return Math.round(days.reduce((a: number, b: number) => a + b, 0) / days.length)
+  }, [carrierQuotesHook.quotes])
+
+  const laneCarriers = useMemo(() => {
+    const baseList = carriersHook.carriers || []
+
+    const isQuoteReceived = (c: any) => receivedCarrierIds.has(String(c.id))
+    const isHasHistory = (c: any) => historicalCarrierIds.has(String(c.id))
+    const isRecommended = (c: any) => recommendedCarrierIds.has(String(c.id))
+    const isNotContacted = (c: any) => !carrierRequestStatuses[c.id]
+    const isQuoteRequested = (c: any) => !!carrierRequestStatuses[c.id]
+
+    let filtered = baseList
+    switch (laneInsightFilter) {
+      case "quote_received":
+        filtered = baseList.filter(isQuoteReceived)
+        break
+      case "has_history":
+        filtered = baseList.filter(isHasHistory)
+        break
+      case "recommended":
+        filtered = baseList.filter(isRecommended)
+        break
+      case "not_contacted":
+        filtered = baseList.filter(isNotContacted)
+        break
+      case "quote_requested":
+        filtered = baseList.filter(isQuoteRequested)
+        break
+      case "all":
+      default:
+        filtered = baseList
+        break
+    }
+
+    if (laneSortMode === "best_match") {
+      const rankForCarrier = (carrierId: string) => {
+        const signals = (historicalRateSignals || []).filter((s) => s?.carrierId != null && String(s.carrierId) === carrierId)
+        if (!signals.length) return { rank: 999, dist: Infinity, updated: 0 }
+        const weight = (m: any) => (m === "exact" ? 0 : m === "near" ? 1 : 2)
+        let best = { rank: Infinity, dist: Infinity, updated: 0 }
+        for (const s of signals) {
+          const r = weight(s.matchType)
+          const distCandidates = [s.pickupDistanceKm, s.dropoffDistanceKm].filter((x) => x != null) as number[]
+          const dist = distCandidates.length ? Math.min(...distCandidates) : 0
+          const updated = s.updatedAt ? new Date(s.updatedAt).getTime() : 0
+          if (r < best.rank || (r === best.rank && dist < best.dist) || (r === best.rank && dist === best.dist && updated > best.updated)) {
+            best = { rank: r, dist, updated }
+          }
+        }
+        return best
+      }
+
+      filtered = [...filtered].sort((a: any, b: any) => {
+        const ar = rankForCarrier(String(a.id))
+        const br = rankForCarrier(String(b.id))
+        if (ar.rank !== br.rank) return ar.rank - br.rank
+        if (ar.dist !== br.dist) return ar.dist - br.dist
+        return br.updated - ar.updated
+      })
+    }
+
+    return filtered
+  }, [carriersHook.carriers, laneInsightFilter, laneSortMode, receivedCarrierIds, historicalCarrierIds, carrierRequestStatuses, historicalRateSignals, recommendedCarrierIds])
 
   useEffect(() => {
     const loadHistoricalRateSignals = async () => {
@@ -1397,12 +1574,14 @@ Central Fleet Team`,
         const data = await response.json();
 
         if (data.success && data.data.requests) {
-          const statusMap: Record<string, { status: string, requestId: string, sentAt: string }> = {};
+          const statusMap: Record<string, { status: string, requestId: string, sentAt: string, internalNotes?: string | null, isAvailabilityRequest?: boolean }> = {};
           data.data.requests.forEach((request: any) => {
             statusMap[request.carrier.id] = {
               status: request.status,
               requestId: request.requestId,
-              sentAt: request.sentAt
+              sentAt: request.sentAt,
+              internalNotes: request.internalNotes,
+              isAvailabilityRequest: request.isAvailabilityRequest
             };
           });
           setCarrierRequestStatuses(statusMap);
@@ -2723,12 +2902,14 @@ Central Fleet Team`,
         const data = await response.json();
 
         if (data.success && data.data.requests) {
-          const statusMap: Record<string, { status: string, requestId: string, sentAt: string }> = {};
+          const statusMap: Record<string, { status: string, requestId: string, sentAt: string, internalNotes?: string | null, isAvailabilityRequest?: boolean }> = {};
           data.data.requests.forEach((request: any) => {
             statusMap[request.carrier.id] = {
               status: request.status,
               requestId: request.requestId,
-              sentAt: request.sentAt
+              sentAt: request.sentAt,
+              internalNotes: request.internalNotes,
+              isAvailabilityRequest: request.isAvailabilityRequest
             };
           });
           setCarrierRequestStatuses(statusMap);
@@ -5026,7 +5207,19 @@ Central Fleet Team`,
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-lg">
-                    Price Board ({historicalRateSignals.length} signal{historicalRateSignals.length === 1 ? "" : "s"})
+                    Price Board ({priceBoardHistoricalSignals.length + (() => {
+                      const receivedQuotes = carrierQuotesHook.quotes || []
+                      const matchedCarrierIds = new Set(
+                        priceBoardHistoricalSignals
+                          .map((s) => s.carrierId)
+                          .filter((id) => id != null)
+                          .map((id) => String(id))
+                      )
+                      return receivedQuotes.filter((q: any) => {
+                        const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
+                        return qCarrierId != null && !matchedCarrierIds.has(String(qCarrierId))
+                      }).length
+                    })()} cards)
                   </CardTitle>
                   {quote && !isQuoteReadonly(quote.status) && (
                     <Button
@@ -5047,13 +5240,13 @@ Central Fleet Team`,
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     Loading historical rates...
                   </div>
-                ) : historicalRateSignals.length === 0 ? (
+                ) : priceBoardHistoricalSignals.length === 0 && (carrierQuotesHook.quotes?.length ?? 0) === 0 ? (
                   <div className="py-6 text-sm text-gray-500">
-                    No historical rates found for this lane yet.
+                    No historical rates or received quotes found for this lane yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                    {historicalRateSignals.map((signal) => {
+                    {priceBoardHistoricalSignals.map((signal) => {
                       const matchBadgeClass =
                         signal.matchType === "exact"
                           ? "bg-green-100 text-green-800"
@@ -5072,12 +5265,76 @@ Central Fleet Team`,
                         signal.dropoffDistanceKm != null ? `Dropoff +${signal.dropoffDistanceKm.toFixed(1)} km` : null
                       const nearDistanceText = [pickupDistanceText, dropoffDistanceText].filter(Boolean).join(" • ")
 
+                      const receivedQuoteForSignal = carrierQuotesHook.quotes?.find((q: any) => {
+                        const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
+                        const normalizeName = (name: any) =>
+                          (name ?? "")
+                            .toString()
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, " ")
+                            .replace(/\s+/g, " ")
+                            .trim()
+
+                        const qCarrierName = normalizeName(q?.carrier?.name ?? q?.carrierName ?? "")
+                        const sCarrierName = normalizeName(signal.carrierName ?? "")
+
+                        const tokenMatch = (needle: string, haystack: string) => {
+                          if (!needle || !haystack) return false
+                          const nTokens = needle.split(" ").filter(Boolean)
+                          const h = haystack
+                          if (nTokens.length === 0) return false
+                          // If the historical name is short, require full include;
+                          // otherwise require each token to be found.
+                          if (nTokens.length <= 2) return h.includes(needle) || needle.includes(h)
+                          return nTokens.every((t) => h.includes(t))
+                        }
+
+                        const matchById =
+                          signal.carrierId != null &&
+                          qCarrierId != null &&
+                          String(qCarrierId) === String(signal.carrierId)
+
+                        const matchByName =
+                          !!qCarrierName &&
+                          !!sCarrierName &&
+                          (qCarrierName === sCarrierName ||
+                            qCarrierName.includes(sCarrierName) ||
+                            sCarrierName.includes(qCarrierName) ||
+                            tokenMatch(sCarrierName, qCarrierName) ||
+                            tokenMatch(qCarrierName, sCarrierName))
+
+                        // Merge received quotes into the right price cards.
+                        // If IDs don't match (or are missing), carrier name is a safe fallback.
+                        return matchById || matchByName
+                      })
+                      const hasReceivedQuote = !!receivedQuoteForSignal
+                      const availabilitySent =
+                        signal.carrierId != null && carrierRequestStatuses[String(signal.carrierId)]?.isAvailabilityRequest
+                      const isSelected = hasReceivedQuote && selectedReceivedQuote === receivedQuoteForSignal.id
+                      const displayRate =
+                        hasReceivedQuote && receivedQuoteForSignal?.carrierAmount != null
+                          ? Number(receivedQuoteForSignal.carrierAmount)
+                          : signal.totalRate
+                      const receivedUpdatedAtText =
+                        hasReceivedQuote
+                          ? receivedQuoteForSignal?.receivedAt
+                            ? format(new Date(receivedQuoteForSignal.receivedAt), "MMM d, yyyy")
+                            : "Received"
+                          : signal.updatedAt
+                            ? format(new Date(signal.updatedAt), "MMM d, yyyy")
+                            : "Unknown"
+
                       return (
-                        <div key={signal.id} className="rounded-lg border border-gray-200 bg-white p-4">
+                        <div
+                          key={signal.id}
+                          className={`rounded-lg p-4 ${
+                            isSelected ? "border-2 border-gray-300 bg-gray-50" : "border border-gray-200 bg-white"
+                          }`}
+                        >
                           <p className="text-base font-semibold text-gray-900">{signal.carrierName}</p>
-                          <p className="text-3xl font-bold text-gray-900 mt-2">${signal.totalRate.toLocaleString()}</p>
+                          <p className="text-3xl font-bold text-gray-900 mt-2">${displayRate.toLocaleString()}</p>
                           <p className="mt-1 text-sm text-gray-600">
-                            Base ${signal.basePrice?.toLocaleString() ?? "N/A"} • Fuel{" "}
+                            Base $${signal.basePrice?.toLocaleString() ?? "N/A"} • Fuel{" "}
                             {signal.fuelSurcharge != null ? `${signal.fuelSurcharge}%` : "N/A"}
                           </p>
                           <p className="mt-1 text-sm text-gray-600">Vehicle: {signal.vehicleType}</p>
@@ -5085,7 +5342,7 @@ Central Fleet Team`,
                           <div className="mt-3 flex items-center justify-between gap-2">
                             <Badge className={matchBadgeClass}>{matchLabel}</Badge>
                             <span className="text-xs text-gray-500">
-                              {signal.updatedAt ? format(new Date(signal.updatedAt), "MMM d, yyyy") : "Unknown"}
+                              {receivedUpdatedAtText}
                             </span>
                           </div>
                           {signal.matchType === "near" && nearDistanceText && (
@@ -5095,31 +5352,197 @@ Central Fleet Team`,
                             <p className="mt-2 text-xs text-blue-700">Within 30-40 km nearby band</p>
                           )}
                           <div className="mt-3">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="w-full h-8 text-xs bg-transparent"
-                              onClick={async () => {
-                                setAvailabilitySignal(signal)
-                                setAvailabilityCarrierId(signal.carrierId ? String(signal.carrierId) : '')
-                                setAvailabilityProposedRate(String(signal.totalRate))
-                                setAvailabilityMessage('')
-                                setShowAvailabilityDialog(true)
-                              }}
-                            >
-                              Request Availability
-                            </Button>
+                            {hasReceivedQuote ? (
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs bg-transparent border-gray-300"
+                                  disabled={quote ? isQuoteReadonly(quote.status) : false}
+                                  onClick={() => handleEditReceivedQuote(receivedQuoteForSignal)}
+                                >
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant={isSelected ? "outline" : "default"}
+                                  size="sm"
+                                  className="h-8 text-xs w-full"
+                                  disabled={
+                                    processingReceivedQuoteId === receivedQuoteForSignal.id ||
+                                    (quote && isQuoteReadonly(quote.status))
+                                  }
+                                  onClick={() => handleSelectReceivedQuote(receivedQuoteForSignal.id)}
+                                >
+                                  {processingReceivedQuoteId === receivedQuoteForSignal.id ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      Updating...
+                                    </>
+                                  ) : isSelected ? (
+                                    <>
+                                      <X className="w-4 h-4 mr-2" />
+                                      Cancel
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Check className="w-4 h-4 mr-2" />
+                                      Select
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full h-8 text-xs bg-transparent"
+                                disabled={availabilitySent}
+                                onClick={async () => {
+                                  setAvailabilitySignal(signal)
+                                  setAvailabilityCarrierId(signal.carrierId ? String(signal.carrierId) : '')
+                                  setAvailabilityProposedRate(String(signal.totalRate))
+                                  setAvailabilityMessage('')
+                                  setShowAvailabilityDialog(true)
+                                }}
+                              >
+                                {availabilitySent ? 'Availability Sent' : 'Request Availability'}
+                              </Button>
+                            )}
                           </div>
                         </div>
                       )
                     })}
+                    {(() => {
+                      const receivedQuotes = carrierQuotesHook.quotes || []
+                      const matchedCarrierIds = new Set(
+                        priceBoardHistoricalSignals
+                          .map((s) => s.carrierId)
+                          .filter((id) => id != null)
+                          .map((id) => String(id))
+                      )
+
+                      const normalizeName = (name: any) =>
+                        (name ?? "")
+                          .toString()
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, " ")
+                          .replace(/\s+/g, " ")
+                          .trim()
+
+                      const historicalNameNorms = priceBoardHistoricalSignals
+                        .map((s) => normalizeName(s.carrierName))
+                        .filter((n) => n.length > 0)
+
+                      const extraReceivedQuotes = receivedQuotes.filter((q: any) => {
+                        const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
+                        const qCarrierName = normalizeName(q?.carrier?.name ?? q?.carrierName ?? "")
+
+                        const tokenMatch = (needle: string, haystack: string) => {
+                          if (!needle || !haystack) return false
+                          const nTokens = needle.split(" ").filter(Boolean)
+                          if (nTokens.length === 0) return false
+                          if (nTokens.length <= 2) return haystack.includes(needle) || needle.includes(haystack)
+                          return nTokens.every((t) => haystack.includes(t))
+                        }
+
+                        // Exclude quotes already shown in the historical-signal cards (by id OR by name).
+                        if (qCarrierId != null && matchedCarrierIds.has(String(qCarrierId))) return false
+                        if (qCarrierName) {
+                          const hasNameMatch = historicalNameNorms.some((n) => {
+                            return (
+                              qCarrierName === n ||
+                              qCarrierName.includes(n) ||
+                              n.includes(qCarrierName) ||
+                              tokenMatch(n, qCarrierName) ||
+                              tokenMatch(qCarrierName, n)
+                            )
+                          })
+                          if (hasNameMatch) return false
+                        }
+                        return true
+                      })
+
+                      return extraReceivedQuotes.map((receivedQuote: any) => {
+                        const isSelected = selectedReceivedQuote === receivedQuote.id
+                        const displayRate =
+                          receivedQuote?.carrierAmount != null ? Number(receivedQuote.carrierAmount) : 0
+                        const receivedUpdatedAtText = receivedQuote?.receivedAt
+                          ? format(new Date(receivedQuote.receivedAt), "MMM d, yyyy")
+                          : "Received"
+
+                        return (
+                          <div
+                            key={`received-${receivedQuote.id}`}
+                            className={`rounded-lg p-4 ${
+                              isSelected ? "border-2 border-gray-300 bg-gray-50" : "border border-gray-200 bg-white"
+                            }`}
+                          >
+                            <p className="text-base font-semibold text-gray-900">{receivedQuote.carrier?.name || receivedQuote.carrierName || "Unknown Carrier"}</p>
+                            <p className="text-3xl font-bold text-gray-900 mt-2">${displayRate.toLocaleString()}</p>
+                            <p className="mt-1 text-sm text-gray-600">
+                              Base $${receivedQuote.customerPrice != null ? Number(receivedQuote.customerPrice).toLocaleString() : "N/A"} • Fuel N/A
+                            </p>
+                            <p className="mt-1 text-sm text-gray-600">Vehicle: {historicalVehicleType || "N/A"}</p>
+                            <p className="mt-1 text-sm text-gray-700">{historicalRouteFrom} → {historicalRouteTo}</p>
+
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <Badge className="bg-gray-100 text-gray-700">Received Quote</Badge>
+                              <span className="text-xs text-gray-500">{receivedUpdatedAtText}</span>
+                            </div>
+
+                            <div className="mt-3">
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs bg-transparent border-gray-300"
+                                  disabled={quote ? isQuoteReadonly(quote.status) : false}
+                                  onClick={() => handleEditReceivedQuote(receivedQuote)}
+                                >
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant={isSelected ? "outline" : "default"}
+                                  size="sm"
+                                  className="h-8 text-xs w-full"
+                                  disabled={
+                                    processingReceivedQuoteId === receivedQuote.id ||
+                                    (quote && isQuoteReadonly(quote.status))
+                                  }
+                                  onClick={() => handleSelectReceivedQuote(receivedQuote.id)}
+                                >
+                                  {processingReceivedQuoteId === receivedQuote.id ? (
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      Updating...
+                                    </>
+                                  ) : isSelected ? (
+                                    <>
+                                      <X className="w-4 h-4 mr-2" />
+                                      Cancel
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Check className="w-4 h-4 mr-2" />
+                                      Select
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })
+                    })()}
                   </div>
                 )}
               </CardContent>
             </Card>
-            <div className="grid grid-cols-6 gap-6">
+            <div className="space-y-6">
               {/* Main Content - Left Side (3/4 width) */}
-              <div className="col-span-4">
+              <div className="w-full">
                 <Card>
                   <CardHeader>
                     <div className="flex items-center justify-between">
@@ -5185,63 +5608,134 @@ Central Fleet Team`,
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
-                      {/* Search and Sort */}
-                      <div className="flex gap-4">
-                        <div className="flex-1">
-                          <div className="relative">
+                      {/* Lane Insights Header */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-3 text-xs text-gray-600 border border-gray-200 bg-gray-50 rounded-md px-3 py-2">
+                          <div className="flex items-center gap-2 whitespace-nowrap">
+                            <span>Typical price:</span>
+                            <span className="font-medium text-gray-900">
+                              {historicalTotalRange
+                                ? `$${historicalTotalRange.min.toLocaleString()} – $${historicalTotalRange.max.toLocaleString()}`
+                                : "N/A"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 whitespace-nowrap">
+                            <span className="text-gray-300">|</span>
+                            <span>Avg transit:</span>
+                            <span className="font-medium text-gray-900">{avgTransitDays ?? "N/A"} days</span>
+                            <span className="text-gray-300">|</span>
+                            <span>Historical rates:</span>
+                            <span className="font-medium text-gray-900">{historicalRateSignals.length}</span>
+                            <span className="text-gray-300">|</span>
+                            <span>Active carriers:</span>
+                            <span className="font-medium text-gray-900">{carriersHook.total}</span>
+                          </div>
+                        </div>
+
+                        {/* Filter Pills */}
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { key: "all" as const, label: "All" },
+                            { key: "quote_received" as const, label: "Quote Received" },
+                            { key: "has_history" as const, label: "Has History" },
+                            { key: "recommended" as const, label: "Recommended" },
+                            { key: "not_contacted" as const, label: "Not Contacted" },
+                            { key: "quote_requested" as const, label: "Quote Requested" },
+                          ].map((pill) => {
+                            const allCount = carriersHook.total || carriersHook.carriers.length
+                            const receivedCount = receivedCarrierIds.size
+                            const historyCount = historicalCarrierIds.size
+                            const recommendedCount = carriersHook.carriers.filter((c) => recommendedCarrierIds.has(String(c.id))).length
+                            const notContactedCount = carriersHook.carriers.filter((c) => !carrierRequestStatuses[c.id]).length
+                            const quoteRequestedCount = carriersHook.carriers.filter((c) => !!carrierRequestStatuses[c.id]).length
+
+                            const count =
+                              pill.key === "all"
+                                ? allCount
+                                : pill.key === "quote_received"
+                                  ? receivedCount
+                                  : pill.key === "has_history"
+                                    ? historyCount
+                                    : pill.key === "recommended"
+                                      ? recommendedCount
+                                      : pill.key === "not_contacted"
+                                        ? notContactedCount
+                                        : quoteRequestedCount
+
+                            return (
+                              <Button
+                                key={pill.key}
+                                variant={laneInsightFilter === pill.key ? "default" : "outline"}
+                                size="sm"
+                                className="h-8 text-xs"
+                                onClick={() => {
+                                  setLaneInsightFilter(pill.key)
+                                  setCarrierCurrentPage(1)
+                                }}
+                              >
+                                {pill.label} ({count})
+                              </Button>
+                            )
+                          })}
+                        </div>
+
+                        {/* Search + Controls */}
+                        <div className="flex items-center gap-3">
+                          <div className="relative flex-1">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                             <Input
-                              placeholder="Search carriers..."
+                              placeholder="Search carriers by name, DOT, number, location..."
                               value={carrierFilters.search}
                               onChange={(e) => {
-                                setCarrierFilters(prev => ({ ...prev, search: e.target.value }))
+                                setCarrierFilters((prev) => ({ ...prev, search: e.target.value }))
                                 setCarrierCurrentPage(1)
                               }}
                               className="pl-10"
                             />
                           </div>
-                        </div>
-                        <Select
-                          defaultValue="performance"
-                          onValueChange={(value) => {
-                            let sortBy, sortOrder
-                            if (value === 'performance') {
-                              sortBy = 'performance_score'
-                              sortOrder = 'desc'
-                            } else if (value === 'response') {
-                              sortBy = 'avg_response_time'
-                              sortOrder = 'asc' // Lower response time is better
-                            } else if (value === 'name') {
-                              sortBy = 'name'
-                              sortOrder = 'asc'
-                            } else if (value === 'rating') {
-                              sortBy = 'rating'
-                              sortOrder = 'desc'
-                            } else if (value === 'loads') {
-                              sortBy = 'total_loads'
-                              sortOrder = 'desc'
-                            } else if (value === 'last_active') {
-                              sortBy = 'last_load_date'
-                              sortOrder = 'desc'
-                            }
 
-                            // Trigger server-side sort
-                            carriersHook.sortCarriers(sortBy, sortOrder)
-                            setCarrierCurrentPage(1)
-                          }}
-                        >
-                          <SelectTrigger className="w-48">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="rating">Rating</SelectItem>
-                            <SelectItem value="performance">Performance Rate</SelectItem>
-                            <SelectItem value="response">Response Time</SelectItem>
-                            <SelectItem value="name">Name</SelectItem>
-                            <SelectItem value="loads">Total Loads</SelectItem>
-                            <SelectItem value="last_active">Last Active</SelectItem>
-                          </SelectContent>
-                        </Select>
+                          <Select
+                            value={laneSortMode}
+                            onValueChange={(v: any) => setLaneSortMode(v)}
+                          >
+                            <SelectTrigger className="w-44">
+                              <SelectValue placeholder="Best Match" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="best_match">Best Match</SelectItem>
+                              <SelectItem value="performance">Performance</SelectItem>
+                            </SelectContent>
+                          </Select>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={() => {
+                              const availableRecommended = carriersHook.carriers.filter(
+                                (c) => recommendedCarrierIds.has(String(c.id)) && !carrierRequestStatuses[c.id]
+                              )
+                              setSelectedCarriers(availableRecommended.map((c) => c.id))
+                            }}
+                            disabled={loadingRecommendations}
+                          >
+                            Select Recommended
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={() => {
+                              const availableFavorites = carriersHook.carriers.filter(
+                                (c) => c.preferred && !carrierRequestStatuses[c.id]
+                              )
+                              setSelectedCarriers(availableFavorites.map((c) => c.id))
+                            }}
+                          >
+                            Select Favorites
+                          </Button>
+                        </div>
                       </div>
 
                       {/* Bulk Actions */}
@@ -5292,11 +5786,11 @@ Central Fleet Team`,
                                 <input
                                   type="checkbox"
                                   checked={
-                                    carriersHook.carriers.filter(c => !carrierRequestStatuses[c.id]).length === selectedCarriers.length &&
-                                    carriersHook.carriers.filter(c => !carrierRequestStatuses[c.id]).length > 0
+                                    laneCarriers.filter((c: any) => !carrierRequestStatuses[c.id]).length === selectedCarriers.length &&
+                                    laneCarriers.filter((c: any) => !carrierRequestStatuses[c.id]).length > 0
                                   }
                                   onChange={() => {
-                                    const availableCarriers = carriersHook.carriers.filter(c => !carrierRequestStatuses[c.id])
+                                    const availableCarriers = laneCarriers.filter((c: any) => !carrierRequestStatuses[c.id])
                                     if (selectedCarriers.length === availableCarriers.length) {
                                       setSelectedCarriers([])
                                     } else {
@@ -5316,7 +5810,7 @@ Central Fleet Team`,
                                 Response Time
                               </th>
                               <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">
-                                Last Quote
+                                Pricing Info
                               </th>
                               <th className="text-left py-3 px-4 text-xs font-medium text-gray-500 uppercase">
                                 Status
@@ -5354,7 +5848,7 @@ Central Fleet Team`,
                                   </Button>
                                 </td>
                               </tr>
-                            ) : carriersHook.carriers.length === 0 ? (
+                            ) : laneCarriers.length === 0 ? (
                               <tr>
                                 <td colSpan={7} className="text-center py-8">
                                   <div className="text-gray-500">
@@ -5364,7 +5858,7 @@ Central Fleet Team`,
                                 </td>
                               </tr>
                             ) : (
-                              carriersHook.carriers.map((carrier) => {
+                              laneCarriers.map((carrier: any) => {
                                 // Helper function to get performance color
                                 const getPerformanceColor = (score: number) => {
                                   if (score >= 95) return { bg: 'bg-green-500', text: 'text-green-700' }
@@ -5477,15 +5971,68 @@ Central Fleet Team`,
                                       </p>
                                     </td>
                                     <td className="py-3 px-4">
-                                      {carrier.lastQuoteDate ? (
-                                        <div>
-                                          <p className="text-sm font-medium text-gray-900">
-                                            {new Date(carrier.lastQuoteDate).toLocaleDateString()}
-                                          </p>
-                                        </div>
-                                      ) : (
-                                        <span className="text-sm text-gray-400">No history</span>
-                                      )}
+                                      {(() => {
+                                        const carrierIdStr = String(carrier.id)
+                                        const receivedQuoteForCarrier = (carrierQuotesHook.quotes || []).find((q: any) => {
+                                          const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
+                                          return qCarrierId != null && String(qCarrierId) === carrierIdStr
+                                        })
+
+                                        const signalForCarrier = historicalRateSignals.find((s) => {
+                                          const sCarrierId = s?.carrierId ?? null
+                                          return sCarrierId != null && String(sCarrierId) === carrierIdStr
+                                        })
+
+                                        const hasSignal = !!signalForCarrier
+                                        const matchBadgeClass =
+                                          signalForCarrier?.matchType === "exact"
+                                            ? "bg-green-100 text-green-800"
+                                            : signalForCarrier?.matchType === "reverse"
+                                              ? "bg-amber-100 text-amber-800"
+                                              : "bg-blue-100 text-blue-800"
+
+                                        const matchLabel =
+                                          signalForCarrier?.matchType === "exact"
+                                            ? "Exact Match"
+                                            : signalForCarrier?.matchType === "reverse"
+                                              ? "Reverse Route"
+                                              : "Near Match"
+
+                                        const baseText =
+                                          signalForCarrier?.basePrice != null
+                                            ? `Base $${Number(signalForCarrier.basePrice).toLocaleString()}`
+                                            : `Base N/A`
+                                        const fuelText =
+                                          signalForCarrier?.fuelSurcharge != null
+                                            ? `Fuel ${signalForCarrier.fuelSurcharge}%`
+                                            : `Fuel N/A`
+                                        const vehicleText = signalForCarrier?.vehicleType ? `Vehicle: ${signalForCarrier.vehicleType}` : `Vehicle: N/A`
+
+                                        const amountToShow = receivedQuoteForCarrier?.carrierAmount != null
+                                          ? Number(receivedQuoteForCarrier.carrierAmount)
+                                          : signalForCarrier?.totalRate != null
+                                            ? Number(signalForCarrier.totalRate)
+                                            : null
+
+                                        if (amountToShow == null) {
+                                          return <span className="text-sm text-gray-400">No history</span>
+                                        }
+
+                                        return (
+                                          <div className="space-y-1">
+                                            <p className="text-xs font-medium text-gray-900">
+                                              {(receivedQuoteForCarrier ? "Total" : "Historical Total")}: ${amountToShow.toLocaleString()}
+                                            </p>
+                                            <p className="text-[11px] text-gray-600">
+                                              {baseText} • {fuelText}
+                                            </p>
+                                            <p className="text-[11px] text-gray-600">{vehicleText}</p>
+                                            {hasSignal && (
+                                              <Badge className={`mt-1 ${matchBadgeClass}`}>{matchLabel}</Badge>
+                                            )}
+                                          </div>
+                                        )
+                                      })()}
                                     </td>
                                     <td className="py-3 px-4">
                                       {hasBeenSent ? (
@@ -5662,8 +6209,8 @@ Central Fleet Team`,
                 </Card>
               </div>
 
-              {/* Sidebar - Right Side (1/4 width) */}
-              <div className="col-span-2 space-y-6">
+              {/* Sidebar - Right Side (moved into Price Board grid) */}
+              <div className="hidden">
                 {/* Received Quotes Section */}
                 <Card className="bg-white border border-gray-200">
                   <CardHeader className="pb-3">
@@ -6600,6 +7147,7 @@ Central Fleet Team`,
                   !adminId ||
                   !quote?.id ||
                   !availabilitySignal ||
+                  (availabilityCarrierId && carrierRequestStatuses[availabilityCarrierId]?.isAvailabilityRequest) ||
                   !availabilityProposedRate ||
                   Number.isNaN(parseFloat(availabilityProposedRate)) ||
                   parseFloat(availabilityProposedRate) <= 0
@@ -6682,6 +7230,37 @@ Central Fleet Team`,
                       requestConfig as any,
                       adminId
                     )
+
+                    // Refresh request statuses so the Price Board can show "Availability Sent"
+                    if (quote?.id) {
+                      const response = await fetch(`/api/admin/carrier-requests?quote_id=${quote.id}`)
+                      const data = await response.json()
+
+                      if (data?.success && Array.isArray(data?.data?.requests)) {
+                        const statusMap: Record<
+                          string,
+                          {
+                            status: string
+                            requestId: string
+                            sentAt: string
+                            internalNotes?: string | null
+                            isAvailabilityRequest?: boolean
+                          }
+                        > = {}
+
+                        data.data.requests.forEach((request: any) => {
+                          statusMap[request.carrier.id] = {
+                            status: request.status,
+                            requestId: request.requestId,
+                            sentAt: request.sentAt,
+                            internalNotes: request.internalNotes ?? null,
+                            isAvailabilityRequest: request.isAvailabilityRequest
+                          }
+                        })
+
+                        setCarrierRequestStatuses(statusMap)
+                      }
+                    }
 
                     setShowAvailabilityDialog(false)
                   } catch (e) {

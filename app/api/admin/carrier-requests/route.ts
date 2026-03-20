@@ -129,6 +129,12 @@ export async function GET(request: NextRequest) {
       requestId: request.requestId,
       status: request.status.toLowerCase(),
       priority: request.priority.toLowerCase(),
+      // Used to identify whether this carrier request was created as an availability check.
+      // The POST handler already re-sends the availability email when this marker is present.
+      internalNotes: request.internalNotes || null,
+      isAvailabilityRequest:
+        typeof request.internalNotes === 'string' &&
+        request.internalNotes.includes('[REQUEST_TYPE:AVAILABILITY_CHECK]'),
       
       // Quote info
       quote: {
