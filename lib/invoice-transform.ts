@@ -2,6 +2,7 @@
  * Shared transform: API Invoice -> view model for invoice popup and PDF (same design as invoice-INV-*.html).
  */
 import type { Invoice } from './api/invoices'
+import { formatAddressLine } from './format-address'
 
 export interface InvoiceViewData {
   number: string
@@ -69,25 +70,25 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
   const pickupLocation = apiInvoice.order?.quote
     ? {
         name: apiInvoice.order.quote.pickupAddress || 'Pickup address',
-        details: [
-          apiInvoice.order.quote.pickupCity,
-          apiInvoice.order.quote.pickupState,
-          (apiInvoice.order.quote as { pickupZip?: string }).pickupZip,
-        ]
-          .filter(Boolean)
-          .join(', '),
+        details: formatAddressLine({
+          address: apiInvoice.order.quote.pickupAddress,
+          city: apiInvoice.order.quote.pickupCity,
+          state: apiInvoice.order.quote.pickupState,
+          zip: (apiInvoice.order.quote as { pickupZip?: string }).pickupZip,
+          country: 'Canada',
+        }),
       }
     : { name: '—', details: '—' }
   const deliveryLocation = apiInvoice.order?.quote
     ? {
         name: apiInvoice.order.quote.deliveryAddress || 'Delivery address',
-        details: [
-          apiInvoice.order.quote.deliveryCity,
-          apiInvoice.order.quote.deliveryState,
-          (apiInvoice.order.quote as { deliveryZip?: string }).deliveryZip,
-        ]
-          .filter(Boolean)
-          .join(', '),
+        details: formatAddressLine({
+          address: apiInvoice.order.quote.deliveryAddress,
+          city: apiInvoice.order.quote.deliveryCity,
+          state: apiInvoice.order.quote.deliveryState,
+          zip: (apiInvoice.order.quote as { deliveryZip?: string }).deliveryZip,
+          country: 'Canada',
+        }),
       }
     : { name: '—', details: '—' }
 

@@ -548,7 +548,10 @@ export default function AdminInvoiceDetailsPage() {
                 {pdfInvoice.pickupLocation ? (
                   <View>
                     <Text>{pdfInvoice.pickupLocation.address}</Text>
-                    <Text>{pdfInvoice.pickupLocation.city}, {pdfInvoice.pickupLocation.state}{pdfInvoice.pickupLocation.zip ? ` ${pdfInvoice.pickupLocation.zip}` : ''}</Text>
+                    <Text>
+                      {pdfInvoice.pickupLocation.city}, {pdfInvoice.pickupLocation.state}
+                      {pdfInvoice.pickupLocation.zip ? ` ${pdfInvoice.pickupLocation.zip}` : ''}, Canada
+                    </Text>
                   </View>
                 ) : (
                   <Text>Pickup location not available</Text>
@@ -560,7 +563,10 @@ export default function AdminInvoiceDetailsPage() {
                 {pdfInvoice.deliveryLocation ? (
                   <View>
                     <Text>{pdfInvoice.deliveryLocation.address}</Text>
-                    <Text>{pdfInvoice.deliveryLocation.city}, {pdfInvoice.deliveryLocation.state}{pdfInvoice.deliveryLocation.zip ? ` ${pdfInvoice.deliveryLocation.zip}` : ''}</Text>
+                    <Text>
+                      {pdfInvoice.deliveryLocation.city}, {pdfInvoice.deliveryLocation.state}
+                      {pdfInvoice.deliveryLocation.zip ? ` ${pdfInvoice.deliveryLocation.zip}` : ''}, Canada
+                    </Text>
                   </View>
                 ) : (
                   <Text>Delivery location not available</Text>

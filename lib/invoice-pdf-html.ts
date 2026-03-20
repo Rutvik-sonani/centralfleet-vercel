@@ -140,12 +140,10 @@ export function generateInvoicePDFHTML(data: InvoiceViewData, baseUrl: string): 
       </div>
       <div class="inv-info-cell">
         <div class="inv-info-cell__label">Pickup Location</div>
-        <div class="inv-info-cell__name">${esc(data.pickupName)}</div>
         <div class="inv-info-cell__detail">${esc(data.pickupDetails)}</div>
       </div>
       <div class="inv-info-cell">
         <div class="inv-info-cell__label">Delivery Location</div>
-        <div class="inv-info-cell__name">${esc(data.deliveryName)}</div>
         <div class="inv-info-cell__detail">${esc(data.deliveryDetails)}</div>
       </div>
     </div>

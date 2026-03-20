@@ -4,6 +4,7 @@
 */
 import path from 'path'
 import { existsSync, readFileSync } from 'fs'
+import { formatAddressLine } from './format-address'
 
 export type ReactPDFInvoice = {
   number: string
@@ -50,12 +51,14 @@ export type ReactPDFInvoice = {
     city: string
     state: string
     zip: string
+    country?: string
   } | null
   deliveryLocation?: {
     address: string
     city: string
     state: string
     zip: string
+    country?: string
   } | null
   vehicles?: Array<{
     id: number
@@ -174,7 +177,11 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
             {data.pickupLocation ? (
               <View>
                 <Text>{data.pickupLocation.address}</Text>
-                <Text>{data.pickupLocation.city}, {data.pickupLocation.state}{data.pickupLocation.zip ? ` ${data.pickupLocation.zip}` : ''}</Text>
+                <Text>
+                  {data.pickupLocation.city}, {data.pickupLocation.state}
+                  {data.pickupLocation.zip ? ` ${data.pickupLocation.zip}` : ''}
+                  {data.pickupLocation.country ? `, ${data.pickupLocation.country}` : ''}
+                </Text>
               </View>
             ) : (
               <Text>Pickup location not available</Text>
@@ -186,7 +193,11 @@ export async function generateInvoicePDFReact(data: ReactPDFInvoice): Promise<vo
             {data.deliveryLocation ? (
               <View>
                 <Text>{data.deliveryLocation.address}</Text>
-                <Text>{data.deliveryLocation.city}, {data.deliveryLocation.state}{data.deliveryLocation.zip ? ` ${data.deliveryLocation.zip}` : ''}</Text>
+                <Text>
+                  {data.deliveryLocation.city}, {data.deliveryLocation.state}
+                  {data.deliveryLocation.zip ? ` ${data.deliveryLocation.zip}` : ''}
+                  {data.deliveryLocation.country ? `, ${data.deliveryLocation.country}` : ''}
+                </Text>
               </View>
             ) : (
               <Text>Delivery location not available</Text>
@@ -475,10 +486,28 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
     data.customer.email ? `Email: ${data.customer.email}` : null,
   ].filter(Boolean).join('\n') || '—'
 
-  const pickupName = data.pickupLocation ? [data.pickupLocation.city, data.pickupLocation.state].filter(Boolean).join(', ') || 'Pickup' : '—'
-  const pickupDetails = data.pickupLocation ? [data.pickupLocation.address, [data.pickupLocation.city, data.pickupLocation.state, data.pickupLocation.zip].filter(Boolean).join(', ')].filter(Boolean).join('\n') || '—' : '—'
-  const deliveryName = data.deliveryLocation ? [data.deliveryLocation.city, data.deliveryLocation.state].filter(Boolean).join(', ') || 'Delivery' : '—'
-  const deliveryDetails = data.deliveryLocation ? [data.deliveryLocation.address, [data.deliveryLocation.city, data.deliveryLocation.state, data.deliveryLocation.zip].filter(Boolean).join(', ')].filter(Boolean).join('\n') || '—' : '—'
+  const pickupFull = data.pickupLocation
+    ? formatAddressLine({
+        address: data.pickupLocation.address,
+        city: data.pickupLocation.city,
+        state: data.pickupLocation.state,
+        zip: data.pickupLocation.zip,
+        country: data.pickupLocation.country,
+      })
+    : '—'
+  const pickupDetails = pickupFull
+  const deliveryFull = data.deliveryLocation
+    ? formatAddressLine({
+        address: data.deliveryLocation.address,
+        city: data.deliveryLocation.city,
+        state: data.deliveryLocation.state,
+        zip: data.deliveryLocation.zip,
+        country: data.deliveryLocation.country,
+      })
+    : '—'
+  const deliveryDetails = deliveryFull
+  // Note: we intentionally render only the full formatted address line
+  // (see pickupDetails/deliveryDetails) to avoid duplicate city headings.
 
   const taxLabel = data.gstRate != null ? `GST (${(data.gstRate).toFixed(2)}%)` : data.hstRate != null ? `HST (${(data.hstRate).toFixed(2)}%)` : `Tax (${(data.taxRate || 0).toFixed(1)}%)`
 
@@ -525,12 +554,10 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
           </View>
           <View style={styles.infoCellMid}>
             <Text style={styles.infoCellLabel}>Pickup Location</Text>
-            <Text style={styles.infoCellName}>{pickupName}</Text>
             <Text style={styles.infoCellDetail}>{pickupDetails}</Text>
           </View>
           <View style={styles.infoCellLast}>
             <Text style={styles.infoCellLabel}>Delivery Location</Text>
-            <Text style={styles.infoCellName}>{deliveryName}</Text>
             <Text style={styles.infoCellDetail}>{deliveryDetails}</Text>
           </View>
         </View>

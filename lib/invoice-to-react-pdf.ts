@@ -36,6 +36,7 @@ export function transformInvoiceToReactPDF(apiInvoice: Invoice): ReactPDFInvoice
         city: quote.pickupCity || '',
         state: quote.pickupState || '',
         zip: (quote as { pickupZip?: string }).pickupZip || '',
+        country: 'Canada',
       }
     : null
 
@@ -45,6 +46,7 @@ export function transformInvoiceToReactPDF(apiInvoice: Invoice): ReactPDFInvoice
         city: quote.deliveryCity || '',
         state: quote.deliveryState || '',
         zip: (quote as { deliveryZip?: string }).deliveryZip || '',
+        country: 'Canada',
       }
     : null
 
