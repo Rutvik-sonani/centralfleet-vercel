@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -63,6 +63,7 @@ interface QuoteSubmission {
 export default function CarrierQuotePage() {
   const params = useParams()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const quoteId = params?.quoteId as string
   const carrierId = params?.carrierId as string
   
@@ -111,6 +112,35 @@ export default function CarrierQuotePage() {
 
     fetchQuote()
   }, [quoteId, carrierId])
+
+  // If admin includes a prefill link (from availability email), apply it here.
+  useEffect(() => {
+    if (!searchParams) return
+
+    const mode = searchParams.get("mode") || ""
+    const prefillAmount = searchParams.get("prefillAmount") || ""
+
+    if (prefillAmount) {
+      setSubmission((prev) => ({
+        ...prev,
+        quoteAmount: prev.quoteAmount ? prev.quoteAmount : prefillAmount,
+        notes:
+          mode === "confirm"
+            ? prev.notes
+              ? prev.notes
+              : `Confirming availability at proposed rate of $${prefillAmount}.`
+            : prev.notes,
+      }))
+    }
+
+    if (mode === "update") {
+      // Keep amount empty so carrier can enter an updated price.
+      setSubmission((prev) => ({
+        ...prev,
+        quoteAmount: prev.quoteAmount && prefillAmount ? prev.quoteAmount : "",
+      }))
+    }
+  }, [searchParams])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -259,10 +259,14 @@ prisma.$use(async (params, next) => {
           
           if (requestData?.carrier?.contactEmail && requestData?.quote) {
             console.log(`[PRISMA MIDDLEWARE] Sending carrier quote request for quote ${requestData.quote.quoteId}`)
+            const isAvailabilityRequest =
+              typeof requestData.internalNotes === 'string' &&
+              requestData.internalNotes.includes('[REQUEST_TYPE:AVAILABILITY_CHECK]')
+            const templateType = isAvailabilityRequest ? 'carrier_availability_request' : 'carrier_quote_request'
             
             const emailResult = await emailQueueService.queueEmail({
               recipientEmail: requestData.carrier.contactEmail,
-              templateType: 'carrier_quote_request',
+              templateType,
               relatedEntityType: 'carrier_request',
               relatedEntityId: result.id,
               templateData: {
@@ -279,6 +283,8 @@ prisma.$use(async (params, next) => {
                 pickupLocation: `${requestData.quote.pickupAddress}, ${requestData.quote.pickupCity}, ${requestData.quote.pickupState}`,
                 deliveryLocation: `${requestData.quote.deliveryAddress}, ${requestData.quote.deliveryCity}, ${requestData.quote.deliveryState}`,
                 carrierQuoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/carrier-quote/${requestData.quote.quoteId}/${requestData.carrier.id}`,
+                requestedAmount: requestData.requestedAmount != null ? requestData.requestedAmount.toString() : null,
+                requestMessage: requestData.requestMessage || '',
               }
             })
             
