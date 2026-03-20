@@ -389,12 +389,10 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
                     </div>
                     <div className="inv-info-cell">
                       <div className="inv-info-cell__label">Pickup Location</div>
-                      <div className="inv-info-cell__name">{data.pickupName}</div>
                       <div className="inv-info-cell__detail">{data.pickupDetails}</div>
                     </div>
                     <div className="inv-info-cell">
                       <div className="inv-info-cell__label">Delivery Location</div>
-                      <div className="inv-info-cell__name">{data.deliveryName}</div>
                       <div className="inv-info-cell__detail">{data.deliveryDetails}</div>
                     </div>
                   </div>

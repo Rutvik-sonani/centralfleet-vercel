@@ -2,6 +2,7 @@
  * Shared transform: API Invoice -> view model for invoice popup and PDF (same design as invoice-INV-*.html).
  */
 import type { Invoice } from './api/invoices'
+import { formatAddressLine } from './format-address'
 
 export interface InvoiceViewData {
   number: string
@@ -69,25 +70,25 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
   const pickupLocation = apiInvoice.order?.quote
     ? {
         name: apiInvoice.order.quote.pickupAddress || 'Pickup address',
-        details: [
-          apiInvoice.order.quote.pickupCity,
-          apiInvoice.order.quote.pickupState,
-          (apiInvoice.order.quote as { pickupZip?: string }).pickupZip,
-        ]
-          .filter(Boolean)
-          .join(', '),
+        details: formatAddressLine({
+          address: apiInvoice.order.quote.pickupAddress,
+          city: apiInvoice.order.quote.pickupCity,
+          state: apiInvoice.order.quote.pickupState,
+          zip: (apiInvoice.order.quote as { pickupZip?: string }).pickupZip,
+          country: 'Canada',
+        }),
       }
     : { name: '—', details: '—' }
   const deliveryLocation = apiInvoice.order?.quote
     ? {
         name: apiInvoice.order.quote.deliveryAddress || 'Delivery address',
-        details: [
-          apiInvoice.order.quote.deliveryCity,
-          apiInvoice.order.quote.deliveryState,
-          (apiInvoice.order.quote as { deliveryZip?: string }).deliveryZip,
-        ]
-          .filter(Boolean)
-          .join(', '),
+        details: formatAddressLine({
+          address: apiInvoice.order.quote.deliveryAddress,
+          city: apiInvoice.order.quote.deliveryCity,
+          state: apiInvoice.order.quote.deliveryState,
+          zip: (apiInvoice.order.quote as { deliveryZip?: string }).deliveryZip,
+          country: 'Canada',
+        }),
       }
     : { name: '—', details: '—' }
 
@@ -160,12 +161,28 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
             },
           ]
 
+  const formatPercentValue = (rate: number) => {
+    const r = Math.round(rate * 100) / 100
+    return Number.isInteger(r) ? `${r}` : `${r}`
+  }
+
+  const gstRate = (apiInvoice as { gst_rate?: number }).gst_rate ?? 0
+  const hstRate = (apiInvoice as { hst_rate?: number }).hst_rate ?? 0
+  const pstRate = (apiInvoice as { pst_rate?: number }).pst_rate ?? 0
+  const qstRate = (apiInvoice as { qst_rate?: number }).qst_rate ?? 0
+
+  // Rates are stored in DB as percents (e.g. 13 for 13%).
+  // Prefer the first non-zero jurisdiction rate to avoid showing "GST (0%)" when HST was applied.
   const taxLabel =
-    (apiInvoice as { gst_rate?: number }).gst_rate != null
-      ? `GST (${((apiInvoice as { gst_rate?: number }).gst_rate || 0) * 100}%)`
-      : (apiInvoice as { hst_rate?: number }).hst_rate != null
-        ? `HST (${((apiInvoice as { hst_rate?: number }).hst_rate || 0) * 100}%)`
-        : `Tax (${((apiInvoice.tax_rate || 0) * 100).toFixed(1)}%)`
+    gstRate > 0
+      ? `GST (${formatPercentValue(gstRate)}%)`
+      : hstRate > 0
+        ? `HST (${formatPercentValue(hstRate)}%)`
+        : pstRate > 0
+          ? `PST (${formatPercentValue(pstRate)}%)`
+          : qstRate > 0
+            ? `QST (${formatPercentValue(qstRate)}%)`
+            : `Tax (${(apiInvoice.tax_rate || 0).toFixed(1)}%)`
 
   return {
     number: apiInvoice.invoice_id,
@@ -181,7 +198,9 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
     }),
     subtotal: apiInvoice.subtotal,
     tax: apiInvoice.tax_amount,
-    taxRate: (apiInvoice.tax_rate || 0) * 100,
+    // DB stores tax_rate/gst_rate/etc as *percent* values (e.g. 13 for 13%)
+    // so we keep them as-is for UI/PDF display.
+    taxRate: apiInvoice.tax_rate || 0,
     amount: apiInvoice.total_amount,
     customer: {
       name: customerName,

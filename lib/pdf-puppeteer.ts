@@ -209,6 +209,21 @@ function generateInvoiceHTML(invoice: PuppeteerInvoice): string {
   const deliveryCity = invoice.deliveryLocation ? invoice.deliveryLocation.city : '';
   const deliveryState = invoice.deliveryLocation ? invoice.deliveryLocation.state : '';
   const deliveryZip = invoice.deliveryLocation ? invoice.deliveryLocation.zip : '';
+
+  // DB stores rates as percents (e.g. 13 for 13%), so convert with /100 when deriving amounts.
+  // If breakdown amounts are missing, compute them from (subtotal * rate / 100) to ensure correct labels appear.
+  const gstRate = (invoice as any).gstRate ?? 0
+  const qstRate = (invoice as any).qstRate ?? 0
+  const hstRate = (invoice as any).hstRate ?? 0
+  const pstRate = (invoice as any).pstRate ?? 0
+
+  const gstAmt = gstRate > 0 ? ((invoice as any).gstAmount && (invoice as any).gstAmount > 0 ? (invoice as any).gstAmount : (invoice.subtotal * gstRate) / 100) : 0
+  const qstAmt = qstRate > 0 ? ((invoice as any).qstAmount && (invoice as any).qstAmount > 0 ? (invoice as any).qstAmount : (invoice.subtotal * qstRate) / 100) : 0
+  const hstAmt = hstRate > 0 ? ((invoice as any).hstAmount && (invoice as any).hstAmount > 0 ? (invoice as any).hstAmount : (invoice.subtotal * hstRate) / 100) : 0
+  const pstAmt = pstRate > 0 ? ((invoice as any).pstAmount && (invoice as any).pstAmount > 0 ? (invoice as any).pstAmount : (invoice.subtotal * pstRate) / 100) : 0
+
+  const anyTaxAmt = Boolean(gstAmt || qstAmt || hstAmt || pstAmt)
+  const hasAnyRate = gstRate > 0 || qstRate > 0 || hstRate > 0 || pstRate > 0
   
   return `
     <!DOCTYPE html>
@@ -570,32 +585,31 @@ function generateInvoiceHTML(invoice: PuppeteerInvoice): string {
             <td>SUBTOTAL</td>
             <td class="text-right">${currency(invoice.subtotal)}</td>
           </tr>
-          ${invoice.gstRate && invoice.gstAmount && invoice.gstRate > 0 ? `
+          ${gstAmt > 0 ? `
             <tr class="total-row">
-              <td>GST (${invoice.gstRate.toFixed(2)}%)</td>
-              <td class="text-right">${currency(invoice.gstAmount)}</td>
+              <td>GST (${gstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(gstAmt)}</td>
             </tr>
           ` : ''}
-          ${invoice.qstRate && invoice.qstAmount && invoice.qstRate > 0 ? `
+          ${qstAmt > 0 ? `
             <tr class="total-row">
-              <td>QST (${invoice.qstRate.toFixed(2)}%)</td>
-              <td class="text-right">${currency(invoice.qstAmount)}</td>
+              <td>QST (${qstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(qstAmt)}</td>
             </tr>
           ` : ''}
-          ${invoice.hstRate && invoice.hstAmount && invoice.hstRate > 0 ? `
+          ${hstAmt > 0 ? `
             <tr class="total-row">
-              <td>HST (${invoice.hstRate.toFixed(2)}%)</td>
-              <td class="text-right">${currency(invoice.hstAmount)}</td>
+              <td>HST (${hstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(hstAmt)}</td>
             </tr>
           ` : ''}
-          ${invoice.pstRate && invoice.pstAmount && invoice.pstRate > 0 ? `
+          ${pstAmt > 0 ? `
             <tr class="total-row">
-              <td>PST (${invoice.pstRate.toFixed(2)}%)</td>
-              <td class="text-right">${currency(invoice.pstAmount)}</td>
+              <td>PST (${pstRate.toFixed(2)}%)</td>
+              <td class="text-right">${currency(pstAmt)}</td>
             </tr>
           ` : ''}
-          ${(!invoice.gstRate && !invoice.qstRate && !invoice.hstRate && !invoice.pstRate) || 
-            (invoice.tax > 0 && !(invoice.gstAmount || invoice.qstAmount || invoice.hstAmount || invoice.pstAmount)) ? `
+          ${(!hasAnyRate) || (invoice.tax > 0 && !anyTaxAmt) ? `
             <tr class="total-row">
               <td>Tax (${(invoice.taxRate || 0).toFixed(2)}%)</td>
               <td class="text-right">${currency(invoice.tax)}</td>
