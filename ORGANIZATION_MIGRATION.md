@@ -4,6 +4,37 @@
 
 This document outlines the migration from a single-user system to an organization-based multi-tenant model for the Central Fleet application.
 
+### Backfill from legacy `parent_user_id` (recommended after DB has org tables)
+
+If your legacy source database **still has** `users.parent_user_id` (and ideally `organization_name`, `organization_role`), run the new **2-DB** script:
+
+```bash
+# Set both URLs (source legacy DB and target new-schema DB)
+# OLD_DATABASE_URL=... (has parent_user_id)
+# NEW_DATABASE_URL=... (has organizations tables)
+    
+# Preview (default mode)
+npx tsx scripts/backfill-organizations-from-legacy-parent-users.ts
+
+# Apply
+APPLY=1 npx tsx scripts/backfill-organizations-from-legacy-parent-users.ts
+```
+
+Windows CMD example:
+
+```bat
+set "OLD_DATABASE_URL=postgresql://..."
+set "NEW_DATABASE_URL=postgresql://..."
+npx tsx scripts/backfill-organizations-from-legacy-parent-users.ts
+set "APPLY=1" && npx tsx scripts/backfill-organizations-from-legacy-parent-users.ts
+```
+
+This creates one `organizations` row per **root** user (`parent_user_id IS NULL`), sets `primary_user_id`, adds `organization_memberships` for root + children, then fills `organization_id` on quotes/orders/invoices/draft_invoices where null.
+
+If those columns were **already dropped**, restore from a backup (e.g. under `../`) into a database, run the script there, or re-import the columns from a dump before running.
+
+**Admin customer list** intentionally shows only **org primary** users or **standalone** users (no membership)—same spirit as the old `parent_user_id IS NULL` filter. Sub-users only appear inside the org’s customer detail, not as separate list rows.
+
 ## Current State
 
 - **Single-user model**: Each user operates independently
