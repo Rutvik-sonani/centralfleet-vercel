@@ -16,7 +16,7 @@ export interface OrganizationUser {
   lastName: string
   organizationRole: OrganizationRole
   createdAt: Date
-  lastLogin?: Date
+  lastLogin?: Date | null
   isEmailVerified: boolean
 }
 
@@ -26,40 +26,8 @@ export interface OrganizationUser {
  */
 export async function getOrganizationUserIds(userId: number): Promise<number[]> {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { 
-        parentUser: true, 
-        organizationUsers: { select: { id: true } } 
-      }
-    })
-    
-    if (!user) {
-      console.warn(`User ${userId} not found`)
-      return [userId] // Fallback to just the user ID
-    }
-    
-    // If user is organization owner (no parent)
-    if (!user.parentUserId) {
-      const userIds = [user.id, ...user.organizationUsers.map(u => u.id)]
-      console.log(`Organization owner ${userId} has access to users: ${userIds}`)
-      return userIds
-    }
-    
-    // If user is organization member, get all users in the organization
-    const parentUser = await prisma.user.findUnique({
-      where: { id: user.parentUserId },
-      include: { organizationUsers: { select: { id: true } } }
-    })
-    
-    if (!parentUser) {
-      console.warn(`Parent user ${user.parentUserId} not found for user ${userId}`)
-      return [userId]
-    }
-    
-    const userIds = [user.parentUserId, ...parentUser.organizationUsers.map(u => u.id)]
-    console.log(`Organization member ${userId} has access to users: ${userIds}`)
-    return userIds
+    // Temporary safe fallback while organization schema migration completes.
+    return [userId]
   } catch (error) {
     console.error('Error getting organization user IDs:', error)
     return [userId] // Fallback to just the user ID
@@ -73,47 +41,17 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { 
-        parentUser: {
-          select: {
-            id: true,
-            organizationName: true,
-            organizationUsers: {
-              select: { id: true }
-            }
-          }
-        },
-        organizationUsers: { 
-          select: { id: true } 
-        } 
-      }
+      select: { id: true, firstName: true, company: true }
     })
-    
     if (!user) return null
-    
-    // If user is organization owner
-    if (!user.parentUserId) {
-      return {
-        organizationId: user.id,
-        organizationName: user.organizationName || `${user.firstName}'s Organization`,
-        organizationRole: user.organizationRole,
-        userIds: [user.id, ...user.organizationUsers.map(u => u.id)],
-        totalUsers: 1 + user.organizationUsers.length
-      }
+
+    return {
+      organizationId: user.id,
+      organizationName: user.company || `${user.firstName}'s Organization`,
+      organizationRole: 'OWNER',
+      userIds: [user.id],
+      totalUsers: 1
     }
-    
-    // If user is organization member
-    if (user.parentUser) {
-      return {
-        organizationId: user.parentUser.id,
-        organizationName: user.organizationName || `Organization`,
-        organizationRole: user.organizationRole,
-        userIds: [user.parentUser.id, ...user.parentUser.organizationUsers.map(u => u.id)],
-        totalUsers: 1 + user.parentUser.organizationUsers.length
-      }
-    }
-    
-    return null
   } catch (error) {
     console.error('Error getting organization info:', error)
     return null

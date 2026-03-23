@@ -58,9 +58,8 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
   total: number
 }> {
   try {
-    // Build where clause - only get users where parentUserId is null (main accounts only, not organization sub-users)
+    // Build where clause using current schema (legacy parentUserId no longer exists)
     const whereClause: Prisma.UserWhereInput = {
-      parentUserId: null,
       deletedAt: null,
     }
 
@@ -203,10 +202,9 @@ export async function getCustomerStats(): Promise<CustomerStats> {
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
     
-    // Get all users with their related data - only main accounts (parentUserId is null)
+    // Get all users with their related data using current schema
     const customers = await prisma.user.findMany({
       where: {
-        parentUserId: null,
         deletedAt: null,
       },
       include: {

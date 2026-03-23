@@ -50,11 +50,6 @@ export async function getAuth() {
     if (!isNaN(userId)) {
       user = await prisma.user.findUnique({
         where: { id: userId },
-        include: {
-          parentUser: {
-            select: { id: true, organizationName: true }
-          }
-        }
       });
     }
 
@@ -249,11 +244,6 @@ export async function getUserByEmail(email: string): Promise<User | null> {
   try {
     const user = await prisma.user.findUnique({
       where: { email },
-      include: {
-        parentUser: {
-          select: { id: true, organizationName: true }
-        }
-      }
     });
 
     if (!user) {
