@@ -58,7 +58,9 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
 }> {
   try {
     // Build where clause
-    const whereClause: Prisma.OrderWhereInput = {}
+    const whereClause: Prisma.OrderWhereInput = {
+      deletedAt: null
+    }
     
     const statusFilter = toValidOrderStatus(filters.status)
     if (statusFilter) {
@@ -219,7 +221,11 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
             vehicles: true
           }
         },
-        invoices: true // Include the invoices for this order
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        } // Include active invoices for this order
       },
       orderBy,
       take: filters.limit,
@@ -263,7 +269,9 @@ export async function getOrderStats(filters?: {
     startOfMonth.setHours(0, 0, 0, 0)
     
     // Build where clause for filtering
-    const whereClause: Prisma.OrderWhereInput = {}
+    const whereClause: Prisma.OrderWhereInput = {
+      deletedAt: null
+    }
     
     if (filters?.quote_id) {
       whereClause.quote = {
@@ -384,8 +392,11 @@ export async function updateOrderCarrier(
     // Temporarily disable middleware for carrier updates to prevent query spam
     setMiddlewareBypass(true)
     // First get the order to find the associated quote
-    const currentOrder = await prisma.order.findUnique({
-      where: { id: orderId },
+    const currentOrder = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        deletedAt: null
+      },
       include: { 
         quote: {
           include: {
@@ -519,7 +530,11 @@ export async function updateOrderCarrier(
             vehicles: true
           }
         },
-        invoices: true, // Include the invoices for this order
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        }, // Include active invoices for this order
         assignedCarrierQuote: {
           include: {
             carrier: true
@@ -567,8 +582,11 @@ export async function updateOrderStatus(
 ): Promise<Order | null> {
   try {
     // Get current order to log the status change
-    const currentOrder = await prisma.order.findUnique({
-      where: { id: orderId }
+    const currentOrder = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        deletedAt: null
+      }
     })
 
     if (!currentOrder) {
@@ -645,7 +663,11 @@ export async function updateOrderStatus(
             vehicles: true
           }
         },
-        invoices: true // Include the invoices for this order
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        } // Include active invoices for this order
       }
     })
 
@@ -790,13 +812,47 @@ export async function updateOrderStatus(
   }
 }
 
-export async function deleteOrder(orderId: number): Promise<boolean> {
+export async function deleteOrder(orderId: number, actorId?: number | null): Promise<boolean> {
   try {
-    await prisma.order.delete({
-      where: { id: orderId }
+    const now = new Date()
+    const deletedById = typeof actorId === 'number' && !Number.isNaN(actorId) ? actorId : null
+
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
+        select: { id: true }
+      })
+
+      if (!order) {
+        return false
+      }
+
+      await tx.invoice.updateMany({
+        where: {
+          orderId,
+          deletedAt: null
+        },
+        data: {
+          deletedAt: now,
+          deletedById
+        }
+      })
+
+      await tx.order.update({
+        where: { id: orderId },
+        data: {
+          deletedAt: now,
+          deletedById
+        }
+      })
+
+      return true
     })
-    
-    return true
+
+    return result
   } catch (error) {
     console.error('Error deleting order:', error)
     return false
@@ -832,6 +888,7 @@ export async function getOrdersByDateRange(
   try {
     const orders = await prisma.order.findMany({
       where: {
+        deletedAt: null,
         createdAt: {
           gte: new Date(startDate),
           lte: new Date(endDate)
@@ -844,7 +901,11 @@ export async function getOrdersByDateRange(
             vehicles: true
           }
         },
-        invoices: true // Include the invoices for this order
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        } // Include active invoices for this order
       },
       orderBy: {
         createdAt: 'desc'

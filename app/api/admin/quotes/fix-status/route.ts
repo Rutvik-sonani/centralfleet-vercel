@@ -15,6 +15,7 @@ export async function POST(request: NextRequest) {
     const quotesToUpdate = await prisma.quote.findMany({
       where: {
         status: 'REQUESTED',
+        deletedAt: null,
         carrierRequests: {
           some: {}
         }

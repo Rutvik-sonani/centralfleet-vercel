@@ -37,7 +37,9 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
 }> {
   try {
     // Build where clause
-    const whereClause: Prisma.QuoteWhereInput = {}
+    const whereClause: Prisma.QuoteWhereInput = {
+      deletedAt: null
+    }
     
     if (filters.status) {
       whereClause.status = filters.status.toUpperCase() as any
@@ -138,7 +140,11 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       include: {
         user: true,
         vehicles: true,
-        orders: true,
+        orders: {
+          where: {
+            deletedAt: null
+          }
+        },
         carrierQuotes: {
           include: {
             carrier: true
@@ -294,24 +300,28 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       quotesThisMonth,
       revenueThisMonthResult
     ] = await Promise.all([
-      prisma.quote.count(),
-      prisma.quote.count({ where: { status: 'REQUESTED' } }),
-      prisma.quote.count({ where: { status: 'SENT' } }),
-      prisma.quote.count({ where: { status: 'ACCEPTED' } }),
-      prisma.quote.count({ where: { status: 'REJECTED' } }),
+      prisma.quote.count({ where: { deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'REQUESTED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'SENT', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'ACCEPTED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'REJECTED', deletedAt: null } }),
       prisma.quote.aggregate({
+        where: { deletedAt: null },
         _sum: { totalPrice: true }
       }),
       prisma.quote.aggregate({
+        where: { deletedAt: null },
         _avg: { totalPrice: true }
       }),
       prisma.quote.count({
         where: {
+          deletedAt: null,
           createdAt: { gte: startOfMonth }
         }
       }),
       prisma.quote.aggregate({
         where: {
+          deletedAt: null,
           createdAt: { gte: startOfMonth }
         },
         _sum: { totalPrice: true }
@@ -506,19 +516,70 @@ export async function updateQuoteStatus(
   }
 }
 
-export async function deleteQuote(quoteId: number): Promise<boolean> {
+export async function deleteQuote(quoteId: number, actorId?: number | null): Promise<boolean> {
   try {
-    await prisma.$transaction(async (tx) => {
-      // Delete related records first (Prisma handles this with cascade, but being explicit)
-      await tx.quoteAttachment.deleteMany({ where: { quoteId } })
-      await tx.quoteVehicle.deleteMany({ where: { quoteId } })
-      await tx.order.deleteMany({ where: { quoteId } })
-      
-      // Delete the quote
-      await tx.quote.delete({ where: { id: quoteId } })
+    const now = new Date()
+    const deletedById = typeof actorId === 'number' && !Number.isNaN(actorId) ? actorId : null
+
+    const result = await prisma.$transaction(async (tx) => {
+      const quote = await tx.quote.findFirst({
+        where: {
+          id: quoteId,
+          deletedAt: null
+        },
+        select: { id: true }
+      })
+
+      if (!quote) {
+        return false
+      }
+
+      const relatedOrders = await tx.order.findMany({
+        where: {
+          quoteId,
+          deletedAt: null
+        },
+        select: { id: true }
+      })
+
+      const relatedOrderIds = relatedOrders.map((order) => order.id)
+
+      if (relatedOrderIds.length > 0) {
+        await tx.invoice.updateMany({
+          where: {
+            orderId: { in: relatedOrderIds },
+            deletedAt: null
+          },
+          data: {
+            deletedAt: now,
+            deletedById
+          }
+        })
+
+        await tx.order.updateMany({
+          where: {
+            id: { in: relatedOrderIds },
+            deletedAt: null
+          },
+          data: {
+            deletedAt: now,
+            deletedById
+          }
+        })
+      }
+
+      await tx.quote.update({
+        where: { id: quoteId },
+        data: {
+          deletedAt: now,
+          deletedById
+        }
+      })
+
+      return true
     })
-    
-    return true
+
+    return result
   } catch (error) {
     console.error('Error deleting quote:', error)
     return false
@@ -860,6 +921,7 @@ export async function getQuotesByDateRange(
   try {
     const quotes = await prisma.quote.findMany({
       where: {
+        deletedAt: null,
         createdAt: {
           gte: new Date(startDate),
           lte: new Date(endDate)
@@ -1021,7 +1083,10 @@ export async function bulkAssignVA(
   
   try {
     const result = await prisma.quote.updateMany({
-      where: { id: { in: quoteIds } },
+      where: {
+        id: { in: quoteIds },
+        deletedAt: null
+      },
       data: {
         assignedVA,
         internalNotes: adminNotes || undefined,

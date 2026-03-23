@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAllQuotes, getQuoteStats, bulkUpdateQuoteStatus, getAvailableVAs, bulkAssignVA } from '@/lib/admin/quotes'
+import { getAllQuotes, getQuoteStats, bulkUpdateQuoteStatus, getAvailableVAs, bulkAssignVA, deleteQuote } from '@/lib/admin/quotes'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   // Require admin authentication (skip in development for testing)
@@ -49,7 +50,11 @@ export async function GET(request: NextRequest) {
     const { quotes, total } = await getAllQuotes(filters)
     
     // Get total count of all quotes (for "All" filter)
-    const totalAllQuotes = await prisma.quote.count()
+    const totalAllQuotes = await prisma.quote.count({
+      where: {
+        deletedAt: null
+      }
+    })
     
     // Calculate pagination metadata
     const totalPages = Math.ceil(total / limit)
@@ -104,13 +109,13 @@ async function getStatusCounts(): Promise<Record<string, number>> {
       acceptedCount,
       rejectedCount
     ] = await Promise.all([
-      prisma.quote.count({ where: { status: 'REQUESTED' } }),
-      prisma.quote.count({ where: { status: 'SOURCING_RATES' } }),
-      prisma.quote.count({ where: { status: 'READY_FOR_REVIEW' } }),
-      prisma.quote.count({ where: { status: 'CARRIER_ASSIGNED' } }),
-      prisma.quote.count({ where: { status: 'SENT' } }),
-      prisma.quote.count({ where: { status: 'ACCEPTED' } }),
-      prisma.quote.count({ where: { status: 'REJECTED' } })
+      prisma.quote.count({ where: { status: 'REQUESTED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'SOURCING_RATES', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'READY_FOR_REVIEW', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'CARRIER_ASSIGNED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'SENT', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'ACCEPTED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'REJECTED', deletedAt: null } })
     ])
     
     return {
@@ -205,10 +210,26 @@ export async function PATCH(request: NextRequest) {
           message: `Sent ${sentCount} quotes to customers`,
           updated_count: sentCount
         })
+
+      case 'bulk_delete':
+        const { user } = await getAuth()
+        const actorId = user?.id ? parseInt(String(user.id), 10) : undefined
+        let deletedCount = 0
+        for (const id of quote_ids) {
+          const numericId = Number(id)
+          if (Number.isNaN(numericId)) continue
+          const deleted = await deleteQuote(numericId, actorId)
+          if (deleted) deletedCount++
+        }
+        return NextResponse.json({
+          success: true,
+          message: `Soft-deleted ${deletedCount} quotes`,
+          deleted_count: deletedCount
+        })
         
       default:
         return NextResponse.json(
-          { error: 'Invalid action. Supported actions: bulk_update_status, bulk_assign_va, bulk_source_rates, bulk_send_quotes' },
+          { error: 'Invalid action. Supported actions: bulk_update_status, bulk_assign_va, bulk_source_rates, bulk_send_quotes, bulk_delete' },
           { status: 400 }
         )
     }

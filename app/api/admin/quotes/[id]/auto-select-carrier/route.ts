@@ -19,8 +19,11 @@ export async function POST(
     
     // Handle both quote_id (QTE-) and numeric id
     if (id.startsWith('QTE-')) {
-      const quote = await prisma.quote.findUnique({
-        where: { quoteId: id },
+      const quote = await prisma.quote.findFirst({
+        where: {
+          quoteId: id,
+          deletedAt: null
+        },
         select: { id: true }
       })
       if (!quote) {
@@ -47,8 +50,11 @@ export async function POST(
     } = body
 
     // Get current quote with vehicles and pricing
-    const currentQuote = await prisma.quote.findUnique({
-      where: { id: numericId },
+    const currentQuote = await prisma.quote.findFirst({
+      where: {
+        id: numericId,
+        deletedAt: null
+      },
       include: {
         vehicles: true,
         pricing: true
@@ -247,8 +253,11 @@ export async function GET(
     
     // Handle both quote_id (QTE-) and numeric id
     if (id.startsWith('QTE-')) {
-      const quote = await prisma.quote.findUnique({
-        where: { quoteId: id },
+      const quote = await prisma.quote.findFirst({
+        where: {
+          quoteId: id,
+          deletedAt: null
+        },
         select: { id: true }
       })
       if (!quote) {
@@ -266,6 +275,21 @@ export async function GET(
           { status: 400 }
         )
       }
+    }
+
+    const activeQuote = await prisma.quote.findFirst({
+      where: {
+        id: numericId,
+        deletedAt: null
+      },
+      select: { id: true }
+    })
+
+    if (!activeQuote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
     }
 
     // Get available carrier quotes with analysis

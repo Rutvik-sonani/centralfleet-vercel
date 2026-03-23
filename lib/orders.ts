@@ -427,8 +427,11 @@ export async function getOrdersByOrganization(
 
 export async function getOrderById(id: number): Promise<Order | null> {
   try {
-    const order = await prisma.order.findUnique({
-      where: { id },
+    const order = await prisma.order.findFirst({
+      where: {
+        id,
+        deletedAt: null
+      },
       include: {
         quote: {
           include: {
@@ -455,7 +458,11 @@ export async function getOrderById(id: number): Promise<Order | null> {
         },
         vehicle: true, // Include the specific vehicle for this order
         user: true,
-        invoices: true, // Include the invoices for this order
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        }, // Include active invoices for this order
         Carrier: {
           include: {
             contacts: true
@@ -486,8 +493,11 @@ export async function getOrderById(id: number): Promise<Order | null> {
 
 export async function getOrderByOrderId(orderId: string): Promise<Order | null> {
   try {
-    const order = await prisma.order.findUnique({
-      where: { orderId },
+    const order = await prisma.order.findFirst({
+      where: {
+        orderId,
+        deletedAt: null
+      },
       include: {
         quote: {
           include: {
@@ -514,7 +524,11 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
         },
         vehicle: true, // Include the specific vehicle for this order
         user: true,
-        invoices: true, // Include the invoices for this order
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        }, // Include active invoices for this order
         Carrier: true
       }
     })
@@ -1100,10 +1114,10 @@ export async function getOrderWithEnhancedDetails(
 ): Promise<EnhancedOrderDetails | null> {
   try {
     const whereClause = type === 'id' 
-      ? { id: identifier as number }
-      : { orderId: identifier as string }
+      ? { id: identifier as number, deletedAt: null as null }
+      : { orderId: identifier as string, deletedAt: null as null }
     
-    const order = await prisma.order.findUnique({
+    const order = await prisma.order.findFirst({
       where: whereClause,
       include: {
         quote: {
@@ -1113,7 +1127,11 @@ export async function getOrderWithEnhancedDetails(
         },
         vehicle: true,
         user: true,
-        invoices: true,
+        invoices: {
+          where: {
+            deletedAt: null
+          }
+        },
         Carrier: true
       }
     })

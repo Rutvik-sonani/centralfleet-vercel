@@ -27,7 +27,9 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
     } = filters
 
     // Build where clause
-    const whereClause: Prisma.InvoiceWhereInput = {}
+    const whereClause: Prisma.InvoiceWhereInput = {
+      deletedAt: null
+    }
 
     // Status filter
     if (status && status !== 'all') {
@@ -139,28 +141,31 @@ export async function getInvoiceStats() {
       unpaidAmountResult,
       thisMonthRevenueResult
     ] = await Promise.all([
-      prisma.invoice.count(),
-      prisma.invoice.count({ where: { status: 'UNPAID' } }),
-      prisma.invoice.count({ where: { status: 'PAID' } }),
-      prisma.invoice.count({ where: { status: 'OVERDUE' } }),
-      prisma.invoice.count({ where: { status: 'PROCESSING' } }),
-      prisma.invoice.count({ where: { status: 'CANCELLED' } }),
+      prisma.invoice.count({ where: { deletedAt: null } }),
+      prisma.invoice.count({ where: { status: 'UNPAID', deletedAt: null } }),
+      prisma.invoice.count({ where: { status: 'PAID', deletedAt: null } }),
+      prisma.invoice.count({ where: { status: 'OVERDUE', deletedAt: null } }),
+      prisma.invoice.count({ where: { status: 'PROCESSING', deletedAt: null } }),
+      prisma.invoice.count({ where: { status: 'CANCELLED', deletedAt: null } }),
       prisma.invoice.count({
         where: {
+          deletedAt: null,
           createdAt: {
             gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
           }
         }
       }),
       prisma.invoice.aggregate({
+        where: { deletedAt: null },
         _sum: { totalAmount: true }
       }),
       prisma.invoice.aggregate({
-        where: { status: { in: ['UNPAID', 'OVERDUE'] } },
+        where: { status: { in: ['UNPAID', 'OVERDUE'] }, deletedAt: null },
         _sum: { totalAmount: true }
       }),
       prisma.invoice.aggregate({
         where: {
+          deletedAt: null,
           status: 'PAID',
           paidDate: {
             gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
@@ -316,12 +321,23 @@ export async function bulkUpdateInvoiceStatus(
   }
 }
 
-export async function deleteInvoice(invoiceId: number): Promise<boolean> {
+export async function deleteInvoice(invoiceId: number, actorId?: number | null): Promise<boolean> {
   try {
-    await prisma.invoice.delete({
-      where: { id: invoiceId }
+    const now = new Date()
+    const deletedById = typeof actorId === 'number' && !Number.isNaN(actorId) ? actorId : null
+
+    const result = await prisma.invoice.updateMany({
+      where: {
+        id: invoiceId,
+        deletedAt: null
+      },
+      data: {
+        deletedAt: now,
+        deletedById
+      }
     })
-    return true
+
+    return result.count > 0
   } catch (error) {
     console.error('Error deleting invoice:', error)
     return false
@@ -334,6 +350,7 @@ export async function markOverdueInvoices(): Promise<number> {
     
     const result = await prisma.invoice.updateMany({
       where: {
+        deletedAt: null,
         status: 'UNPAID',
         dueDate: {
           lt: today
@@ -357,6 +374,7 @@ export async function getRevenueAnalytics(startDate: Date, endDate: Date) {
     const analytics = await prisma.invoice.groupBy({
       by: ['status'],
       where: {
+        deletedAt: null,
         issueDate: {
           gte: startDate,
           lte: endDate

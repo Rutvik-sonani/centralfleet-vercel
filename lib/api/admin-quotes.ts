@@ -112,7 +112,7 @@ export interface QuoteFilters {
 
 // Bulk Action Types
 export interface BulkActionRequest {
-  action: 'bulk_update_status' | 'bulk_assign_va' | 'bulk_source_rates' | 'bulk_send_quotes'
+  action: 'bulk_update_status' | 'bulk_assign_va' | 'bulk_source_rates' | 'bulk_send_quotes' | 'bulk_delete'
   quote_ids: number[]
   status?: string
   assigned_va?: string

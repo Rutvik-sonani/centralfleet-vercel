@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAllOrders, getOrderStats, bulkUpdateOrderStatus } from '@/lib/admin/orders'
+import { getAllOrders, getOrderStats, bulkUpdateOrderStatus, deleteOrder } from '@/lib/admin/orders'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   // Require admin authentication
@@ -107,6 +108,32 @@ export async function PATCH(request: NextRequest) {
         success: true,
         message: `Updated ${updatedCount} orders`,
         updated_count: updatedCount
+      })
+    }
+
+    if (action === 'bulk_delete') {
+      if (!order_ids || !Array.isArray(order_ids) || order_ids.length === 0) {
+        return NextResponse.json(
+          { error: 'order_ids array is required for bulk delete' },
+          { status: 400 }
+        )
+      }
+
+      const { user } = await getAuth()
+      const actorId = user?.id ? parseInt(String(user.id), 10) : undefined
+
+      let deletedCount = 0
+      for (const id of order_ids) {
+        const numericId = Number(id)
+        if (Number.isNaN(numericId)) continue
+        const deleted = await deleteOrder(numericId, actorId)
+        if (deleted) deletedCount++
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Soft-deleted ${deletedCount} orders`,
+        deleted_count: deletedCount
       })
     }
     

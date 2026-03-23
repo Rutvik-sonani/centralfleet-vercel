@@ -444,7 +444,8 @@ export async function getInvoicesByUserId(
     const organizationUserIds = await getOrganizationUserIds(userId)
     
     const whereClause: Prisma.InvoiceWhereInput = {
-      userId: { in: organizationUserIds }
+      userId: { in: organizationUserIds },
+      deletedAt: null
     }
     
     if (status && status !== 'all') {
@@ -504,8 +505,11 @@ export async function getInvoicesByUserId(
 
 export async function getInvoiceById(id: number): Promise<Invoice | null> {
   try {
-    const invoice = await prisma.invoice.findUnique({
-      where: { id },
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        id,
+        deletedAt: null
+      },
       include: {
         lineItems: true,
         invoiceNotes: {
@@ -550,8 +554,11 @@ export async function getInvoiceById(id: number): Promise<Invoice | null> {
 
 export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice | null> {
   try {
-    const invoice = await prisma.invoice.findUnique({
-      where: { invoiceId },
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        invoiceId,
+        deletedAt: null
+      },
       include: {
         lineItems: true,
         invoiceNotes: {
@@ -702,22 +709,22 @@ export async function getInvoiceSummary(userId: number) {
       unpaidAmountResult
     ] = await Promise.all([
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds } }
+        where: { userId: { in: organizationUserIds }, deletedAt: null }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'UNPAID' }
+        where: { userId: { in: organizationUserIds }, status: 'UNPAID', deletedAt: null }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'PAID' }
+        where: { userId: { in: organizationUserIds }, status: 'PAID', deletedAt: null }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'OVERDUE' }
+        where: { userId: { in: organizationUserIds }, status: 'OVERDUE', deletedAt: null }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'PROCESSING' }
+        where: { userId: { in: organizationUserIds }, status: 'PROCESSING', deletedAt: null }
       }),
       prisma.invoice.aggregate({
-        where: { userId: { in: organizationUserIds } },
+        where: { userId: { in: organizationUserIds }, deletedAt: null },
         _sum: {
           totalAmount: true
         }
@@ -725,6 +732,7 @@ export async function getInvoiceSummary(userId: number) {
       prisma.invoice.aggregate({
         where: { 
           userId: { in: organizationUserIds },
+          deletedAt: null,
           status: {
             in: ['UNPAID', 'OVERDUE']
           }
@@ -762,8 +770,11 @@ export async function getInvoiceSummary(userId: number) {
 export async function createInvoiceForOrder(orderId: number): Promise<Invoice | null> {
   try {
     // Get the order with quote and vehicle information
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+    const order = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        deletedAt: null
+      },
       include: {
         quote: {
           include: {
@@ -784,6 +795,7 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
     const existingInvoice = await prisma.invoice.findFirst({
       where: { 
         orderId,
+        deletedAt: null,
         status: { not: 'CANCELLED' }
       }
     })
@@ -1084,8 +1096,11 @@ export async function updateCustomerInfo(
 ): Promise<Invoice | null> {
   try {
     // Get invoice to find the associated user
-    const invoice = await prisma.invoice.findUnique({
-      where: { id: invoiceId },
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        id: invoiceId,
+        deletedAt: null
+      },
       include: { user: true }
     })
 
@@ -1477,8 +1492,11 @@ export async function getDraftInvoiceByDraftInvoiceId(draftInvoiceId: string): P
 export async function createDraftInvoiceForOrder(orderId: number): Promise<DraftInvoice | null> {
   try {
     // Get the order with quote and vehicle information
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+    const order = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        deletedAt: null
+      },
       include: {
         quote: {
           include: {
