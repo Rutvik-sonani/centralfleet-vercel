@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
       ]
     } : {}
 
-    // Get users: only customer parent accounts (no admins, no org sub-users)
+    // Get users: only customer users (no admins, schema-safe)
     const [users, total] = await Promise.all([
       prisma.user.findMany({
         where: {
@@ -79,9 +79,6 @@ export async function GET(request: NextRequest) {
             {
               role: 'CUSTOMER',
             },
-            {
-              parentUserId: null,
-            }
           ]
         },
         select: {
@@ -113,9 +110,6 @@ export async function GET(request: NextRequest) {
             {
               role: 'CUSTOMER',
             },
-            {
-              parentUserId: null,
-            }
           ]
         }
       })
@@ -145,8 +139,9 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Admin Users API error:', error)
+    const message = error instanceof Error ? error.message : String(error)
     return NextResponse.json(
-      { error: `Internal server error: ${error.message}` },
+      { error: `Internal server error: ${message}` },
       { status: 500 }
     )
   }

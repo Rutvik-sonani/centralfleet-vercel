@@ -13,6 +13,12 @@ interface User {
   organizationRole: "OWNER" | "ADMIN" | "MEMBER"
   organizationId: string
   organizationName: string
+  organizations?: Array<{
+    id: string
+    name: string
+    role: "OWNER" | "ADMIN" | "MEMBER"
+    isPrimary?: boolean
+  }>
   avatar?: string
 }
 
@@ -24,6 +30,7 @@ interface AuthContextType {
   logout: () => Promise<void>
   updateUser: (userData: Partial<User>) => void
   refreshUser: () => Promise<void>
+  switchOrganization: (organizationId: string) => Promise<{ success: boolean; error?: string }>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -266,6 +273,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const switchOrganization = async (organizationId: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetch('/api/profile/organization', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ organizationId }),
+      })
+
+      const data = await response.json()
+      if (!response.ok || !data.success) {
+        return { success: false, error: data.error || 'Failed to switch organization' }
+      }
+
+      await refreshUser()
+      return { success: true }
+    } catch (error) {
+      console.error('Failed to switch organization:', error)
+      return { success: false, error: 'Failed to switch organization' }
+    }
+  }
+
   const value: AuthContextType = {
     user,
     isLoading,
@@ -274,6 +303,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     updateUser,
     refreshUser,
+    switchOrganization,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

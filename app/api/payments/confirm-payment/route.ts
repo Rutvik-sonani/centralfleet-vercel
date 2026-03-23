@@ -3,6 +3,7 @@ import stripe from '@/lib/stripe'
 import { getAuth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { createPaymentNotification } from '@/lib/notifications'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
 
 export async function POST(request: NextRequest) {
   try {
@@ -70,8 +71,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Verify the invoice belongs to the authenticated user
-    if (invoice.userId !== parseInt(user.id)) {
+    // Verify the invoice belongs to the authenticated user's active organization
+    const userIdNum = parseInt(user.id)
+    const orgInfo = await getOrganizationInfo(userIdNum)
+    const organizationUserIds = await getOrganizationUserIds(userIdNum)
+    const hasOrgAccess = orgInfo
+      ? invoice.organizationId === orgInfo.organizationId
+      : organizationUserIds.includes(invoice.userId)
+
+    if (!hasOrgAccess) {
       return NextResponse.json(
         { error: 'Access denied' },
         { status: 403 }
@@ -96,7 +104,7 @@ export async function POST(request: NextRequest) {
     // Create payment notification
     try {
       await createPaymentNotification(
-        parseInt(user.id),
+        userIdNum,
         updatedInvoice.order?.orderId || '',
         invoiceId,
         'Payment Received',

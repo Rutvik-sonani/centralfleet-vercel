@@ -4,7 +4,8 @@ import {
   canManageOrganizationUsers,
   updateOrganizationUserRole,
   removeOrganizationUser,
-  validateOrganizationAccess
+  validateOrganizationAccess,
+  getOrganizationInfo
 } from '@/lib/organization'
 import { prisma } from '@/lib/prisma'
 
@@ -74,11 +75,19 @@ export async function PUT(
         )
       }
 
-      const success = await updateOrganizationUserRole(targetUserId, data.organizationRole)
+      const success = await updateOrganizationUserRole(userId, targetUserId, data.organizationRole)
       if (!success) {
         return NextResponse.json(
           { error: 'Failed to update user role' },
           { status: 500 }
+        )
+      }
+
+      const actorOrgInfo = await getOrganizationInfo(userId)
+      if (!actorOrgInfo) {
+        return NextResponse.json(
+          { error: 'Organization not found' },
+          { status: 404 }
         )
       }
 
@@ -90,10 +99,13 @@ export async function PUT(
           email: true,
           firstName: true,
           lastName: true,
-          organizationRole: true,
           createdAt: true,
           lastLogin: true,
-          isEmailVerified: true
+          isEmailVerified: true,
+          organizationMemberships: {
+            where: { organizationId: actorOrgInfo.organizationId },
+            select: { role: true }
+          }
         }
       })
 
@@ -101,7 +113,10 @@ export async function PUT(
 
       return NextResponse.json({
         success: true,
-        user: updatedUser,
+        user: updatedUser ? {
+          ...updatedUser,
+          organizationRole: updatedUser.organizationMemberships?.[0]?.role || 'MEMBER'
+        } : null,
         message: 'User role updated successfully'
       })
     }
@@ -177,10 +192,10 @@ export async function DELETE(
     // Get user info before removal for logging
     const targetUser = await prisma.user.findUnique({
       where: { id: targetUserId },
-      select: { email: true, organizationRole: true }
+      select: { email: true }
     })
 
-    const success = await removeOrganizationUser(targetUserId)
+    const success = await removeOrganizationUser(userId, targetUserId)
     if (!success) {
       return NextResponse.json(
         { error: 'Failed to remove user from organization' },

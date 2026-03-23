@@ -58,10 +58,13 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
   total: number
 }> {
   try {
-    // Build where clause - only get users where parentUserId is null (main accounts only, not organization sub-users)
+    // Build base where clause for organization-level customer accounts only.
+    // We scope to users that are primary for at least one organization.
     const whereClause: Prisma.UserWhereInput = {
-      parentUserId: null,
       deletedAt: null,
+      role: 'CUSTOMER',
+      // `primaryForOrganizations` exists in runtime schema but may be stale in TS generated types.
+      // Cast via `any` at query sites below to keep strict typing elsewhere.
     }
 
     // Status filter at DB level (User.status is CustomerStatus: ACTIVE, INACTIVE, SUSPENDED)
@@ -153,12 +156,20 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
         orderBy.createdAt = sortOrder
     }
     
-    // Get total count
-    const total = await prisma.user.count({ where: whereClause })
+    // Count organization-level customers
+    const total = await prisma.user.count({
+      where: {
+        ...(whereClause as any),
+        primaryForOrganizations: { some: {} }
+      } as any
+    })
     
     // Get users with relations to calculate aggregated data
     const users = await prisma.user.findMany({
-      where: whereClause,
+      where: {
+        ...(whereClause as any),
+        primaryForOrganizations: { some: {} }
+      } as any,
       include: {
         quotes: {
           include: {
@@ -203,12 +214,13 @@ export async function getCustomerStats(): Promise<CustomerStats> {
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
     
-    // Get all users with their related data - only main accounts (parentUserId is null)
+    // Get organization-level customer accounts only
     const customers = await prisma.user.findMany({
       where: {
-        parentUserId: null,
         deletedAt: null,
-      },
+        role: 'CUSTOMER',
+        primaryForOrganizations: { some: {} }
+      } as any,
       include: {
         quotes: true,
         orders: {
@@ -531,24 +543,6 @@ export async function getDetailedCustomer(customerId: number) {
         deletedAt: null,
       },
       include: {
-        organizationUsers: {
-          include: {
-            quotes: true,
-            orders: {
-              include: {
-                invoices: true
-              }
-            },
-            invoices: true,
-            addresses: {
-              orderBy: [
-                { isMain: 'desc' },
-                { isPersonal: 'desc' },
-                { createdAt: 'asc' }
-              ]
-            }
-          }
-        },
         customerActivities: {
           orderBy: { createdAt: 'desc' },
           take: 10
@@ -587,6 +581,48 @@ export async function getDetailedCustomer(customerId: number) {
       return null
     }
 
+    // Load child users via OrganizationMembership (current schema).
+    const orgWithMembers = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      include: {
+        memberships: {
+          select: {
+            portalStatus: true,
+            role: true,
+            userId: true,
+            user: {
+              include: {
+                quotes: true,
+                orders: {
+                  include: {
+                    invoices: true
+                  }
+                },
+                invoices: true,
+                addresses: {
+                  orderBy: [
+                    { isMain: 'desc' },
+                    { isPersonal: 'desc' },
+                    { createdAt: 'asc' }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    })
+
+    const memberships: any[] = orgWithMembers?.memberships || []
+    const ownerMembership = memberships.find((m: any) => m.userId === customerId)
+    const organizationUsers: any[] = memberships
+      .filter((m: any) => m.userId !== customerId)
+      .map((m: any) => ({
+      ...m.user,
+      organizationRole: m.role,
+      membershipPortalStatus: m.portalStatus,
+    }))
+
     // Initialize with main user's data
     let totalQuotes = user.quotes?.length || 0
     let totalOrders = user.orders?.length || 0
@@ -603,8 +639,8 @@ export async function getDetailedCustomer(customerId: number) {
     let allOrders = [...(user.orders || [])]
     let lastOrderDate: Date | null = null
 
-    // Add sub-users data
-    user.organizationUsers?.forEach((subUser: any) => {
+    // Add sub-users data (legacy field; currently empty array by default)
+    organizationUsers.forEach((subUser: any) => {
       // console.log('subUser', subUser)
       totalQuotes += subUser.quotes?.length || 0
       totalOrders += subUser.orders?.length || 0
@@ -659,7 +695,7 @@ export async function getDetailedCustomer(customerId: number) {
         lastLogin: user.lastLogin ? 
           Math.floor((Date.now() - new Date(user.lastLogin).getTime()) / (1000 * 60 * 60 * 24)) + ' days ago' : 
           'Never',
-        userCount: 1 + (user.organizationUsers.length || 0) // Main user + all organization users
+        userCount: 1 + (organizationUsers.length || 0) // Main user + all organization users
       },
       contacts: [
         // Customer as primary contact
@@ -670,17 +706,17 @@ export async function getDetailedCustomer(customerId: number) {
           phone: user.phone || '',
           email: user.email,
           isPrimary: true,
-          hasPortalAccess: user.portalStatus === 'ACTIVE'
+          hasPortalAccess: (ownerMembership?.portalStatus || user.portalStatus) === 'ACTIVE'
         },
         // Organization users as additional contacts
-        ...user.organizationUsers.map((orgUser) => ({
+        ...organizationUsers.map((orgUser: any) => ({
           id: orgUser.id.toString(),
           name: `${orgUser.firstName} ${orgUser.lastName}`,
           role: orgUser.organizationRole,
           phone: orgUser.phone || '',
           email: orgUser.email,
           isPrimary: false,
-          hasPortalAccess: orgUser.portalStatus === 'ACTIVE'
+          hasPortalAccess: orgUser.membershipPortalStatus === 'ACTIVE'
         }))
       ],
       savedAddresses: [
@@ -697,8 +733,8 @@ export async function getDetailedCustomer(customerId: number) {
           userName: `${user.firstName} ${user.lastName}`
         })),
         // Organization users addresses
-        ...user.organizationUsers.flatMap(orgUser => 
-          orgUser.addresses.map(address => ({
+        ...organizationUsers.flatMap((orgUser: any) => 
+          orgUser.addresses.map((address: any) => ({
             id: address.id.toString(),
             label: address.name,
             address: address.address,
@@ -871,24 +907,91 @@ export async function addCustomerContact(customerId: number, contactData: any): 
     const firstName = nameParts[0] || ''
     const lastName = nameParts.slice(1).join(' ') || ''
 
-    // Map role to organizationRole (admin or member only)
+    // Map incoming role to contact role (admin or member only).
+    // Note: we cannot store this on `User.organizationRole` because that field doesn't exist in the current Prisma schema.
     let organizationRole: 'ADMIN' | 'MEMBER' = 'MEMBER'
-    if (contactData.role && contactData.role.toLowerCase().includes('admin')) {
+    if (contactData.role && String(contactData.role).toLowerCase().includes('admin')) {
       organizationRole = 'ADMIN'
     }
 
-    // Create new organization user
-    const newUser = await prisma.user.create({
-      data: {
-        email: contactData.email,
-        firstName: firstName,
-        lastName: lastName,
-        company: parentOrg.company,
-        role: 'CUSTOMER',
-        parentUserId: customerId,
-        organizationRole: organizationRole,
-        phone: contactData.phone || '',
-        passwordHash: 'temp_password_hash', // In real app, generate proper hash
+    // Multi-org behavior: reuse existing user by email if present,
+    // otherwise create a new customer user.
+    const existingUser = await prisma.user.findUnique({
+      where: { email: String(contactData.email).toLowerCase() }
+    })
+
+    const targetUser = existingUser
+      ? await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            firstName: firstName || existingUser.firstName,
+            lastName: lastName || existingUser.lastName,
+            phone: contactData.phone || existingUser.phone,
+            company: parentOrg.company || existingUser.company,
+            role: 'CUSTOMER',
+            notificationPreferences: {
+              contactRole: organizationRole,
+              isContactUser: true,
+              isPrimaryContact: contactData.isPrimary || false,
+              contactTitle: contactData.title || 'Contact',
+            } as any,
+          }
+        })
+      : await prisma.user.create({
+          data: {
+            email: String(contactData.email).toLowerCase(),
+            firstName: firstName,
+            lastName: lastName,
+            company: parentOrg.company,
+            role: 'CUSTOMER',
+            phone: contactData.phone || '',
+            passwordHash: 'temp_password_hash', // In real app, generate proper hash
+            notificationPreferences: {
+              contactRole: organizationRole,
+              isContactUser: true,
+              isPrimaryContact: contactData.isPrimary || false,
+              contactTitle: contactData.title || 'Contact',
+            } as any,
+          }
+        })
+
+    // Ensure contact is linked to the customer's organization (current schema)
+    let organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      select: { id: true, primaryUserId: true }
+    })
+
+    // Backfill safety: if org doesn't exist yet for this customer, create it
+    if (!organization) {
+      organization = await (prisma as any).organization.create({
+        data: {
+          name: parentOrg.company || `Organization ${customerId}`,
+          primaryUserId: customerId,
+        },
+        select: { id: true, primaryUserId: true }
+      })
+
+      await (prisma as any).organizationMembership.create({
+        data: {
+          organizationId: organization.id,
+          userId: customerId,
+          role: 'OWNER'
+        }
+      })
+    }
+
+    await (prisma as any).organizationMembership.upsert({
+      where: {
+        organizationId_userId: {
+          organizationId: organization.id,
+          userId: targetUser.id
+        }
+      },
+      update: { role: organizationRole },
+      create: {
+        organizationId: organization.id,
+        userId: targetUser.id,
+        role: organizationRole
       }
     })
 
@@ -897,14 +1000,14 @@ export async function addCustomerContact(customerId: number, contactData: any): 
 
     // Return in expected CustomerContact format
     return {
-      id: newUser.id.toString(),
-      name: `${newUser.firstName} ${newUser.lastName}`,
-      role: newUser.organizationRole,
-      phone: newUser.phone || '',
-      email: newUser.email,
+      id: targetUser.id.toString(),
+      name: `${targetUser.firstName} ${targetUser.lastName}`,
+      role: organizationRole,
+      phone: targetUser.phone || '',
+      email: targetUser.email,
       isPrimary: false,
       customerId: customerId,
-      created_at: newUser.createdAt.toISOString()
+      created_at: targetUser.createdAt.toISOString()
     }
   } catch (error) {
     console.error('Error adding organization user:', error)
@@ -913,16 +1016,21 @@ export async function addCustomerContact(customerId: number, contactData: any): 
 }
 
 // Update customer contact
-export async function updateCustomerContact(contactId: number, contactData: any): Promise<CustomerContact | null> {
+export async function updateCustomerContact(
+  contactId: number,
+  contactData: any,
+  customerId: number
+): Promise<CustomerContact | null> {
   try {
     // Split name into firstName and lastName
     const nameParts = contactData.name.trim().split(' ')
     const firstName = nameParts[0] || ''
     const lastName = nameParts.slice(1).join(' ') || ''
 
-    // Map role to organizationRole (admin or member only)
+    // Map incoming role to contact role (admin or member only).
+    // Again: do not write to `User.organizationRole` (does not exist).
     let organizationRole: 'ADMIN' | 'MEMBER' = 'MEMBER'
-    if (contactData.role && contactData.role.toLowerCase().includes('admin')) {
+    if (contactData.role && String(contactData.role).toLowerCase().includes('admin')) {
       organizationRole = 'ADMIN'
     }
 
@@ -934,20 +1042,45 @@ export async function updateCustomerContact(contactId: number, contactData: any)
         firstName: firstName,
         lastName: lastName,
         phone: contactData.phone || '',
-        organizationRole: organizationRole,
+        notificationPreferences: {
+          // Persist contact role for UI display/notes.
+          contactRole: organizationRole,
+        } as any,
         updatedAt: new Date()
       }
     })
+
+    // Keep organization membership role in sync with contact role
+    const organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      select: { id: true }
+    })
+    if (organization) {
+      await (prisma as any).organizationMembership.upsert({
+        where: {
+          organizationId_userId: {
+            organizationId: organization.id,
+            userId: contactId
+          }
+        },
+        update: { role: organizationRole },
+        create: {
+          organizationId: organization.id,
+          userId: contactId,
+          role: organizationRole
+        }
+      })
+    }
 
     // Return in expected CustomerContact format
     return {
       id: updatedUser.id.toString(),
       name: `${updatedUser.firstName} ${updatedUser.lastName}`,
-      role: updatedUser.organizationRole,
+      role: organizationRole,
       phone: updatedUser.phone || '',
       email: updatedUser.email,
       isPrimary: false,
-      customerId: updatedUser.parentUserId || 0,
+      customerId,
       created_at: updatedUser.createdAt.toISOString()
     }
   } catch (error) {
@@ -1019,22 +1152,18 @@ export async function getCustomerOrders(customerId: number, options: {
   status?: string
 } = {}): Promise<CustomerOrder[]> {
   try {
-    // Get the customer and all their organization users
-    const customer = await prisma.user.findUnique({
-      where: { id: customerId },
-      include: {
-        organizationUsers: {
-          select: { id: true }
+    // Get all user IDs from organization memberships (main customer + child users)
+    const organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      select: {
+        memberships: {
+          select: { userId: true }
         }
       }
     })
 
-    if (!customer) {
-      return []
-    }
-
-    // Get all user IDs (main customer + organization users)
-    const userIds = [customerId, ...(customer.organizationUsers?.map(user => user.id) || [])]
+    const membershipUserIds = organization?.memberships?.map((m: any) => m.userId) || []
+    const userIds = Array.from(new Set([customerId, ...membershipUserIds]))
 
     // Get orders from all users in this customer/organization
     const whereClause: any = { 

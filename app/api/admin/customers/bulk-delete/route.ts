@@ -20,12 +20,9 @@ export async function POST(request: NextRequest) {
     const deletedByIdVal = Number.isNaN(deletedById as number) ? null : (deletedById as number)
     const now = new Date()
 
-    // Include organization sub-users as well.
-    const orgUsers = await prisma.user.findMany({
-      where: { parentUserId: { in: ids }, deletedAt: null } as any,
-      select: { id: true },
-    })
-    const allIds = Array.from(new Set([...ids, ...orgUsers.map((u) => u.id)]))
+    // Legacy implementation attempted to include sub-users via `parentUserId`.
+    // Since `parentUserId` no longer exists in the Prisma schema, delete only provided IDs.
+    const allIds = ids
 
     const res = await prisma.user.updateMany({
       where: { id: { in: allIds }, deletedAt: null } as any,

@@ -233,11 +233,11 @@ export async function PUT(
         lastName: true,
         email: true,
         phone: true,
-        organizationRole: true
+        notificationPreferences: true
       }
     })
 
-    const contact = await updateCustomerContact(normalizedContactId, contactData)
+    const contact = await updateCustomerContact(normalizedContactId, contactData, customerId)
     
     if (!contact || !currentContact) {
       return NextResponse.json(
@@ -269,7 +269,8 @@ export async function PUT(
         oldVal = formatValue(`${currentContact.firstName || ''} ${currentContact.lastName || ''}`.trim())
         newVal = formatValue(contactData.name)
       } else if (key === 'role') {
-        oldVal = formatValue(currentContact.organizationRole)
+        const pref = (currentContact.notificationPreferences || {}) as any
+        oldVal = formatValue(pref.contactRole)
         newVal = formatValue(contactData.role)
       } else if (key === 'email') {
         oldVal = formatValue(currentContact.email)

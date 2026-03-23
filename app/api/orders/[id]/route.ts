@@ -1,11 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getOrderById, getOrderByOrderId, updateOrderStatus, updateOrderVehicle, updateOrderRoute, getOrderWithEnhancedDetails } from '@/lib/orders'
+import { getAuth } from '@/lib/auth'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
+
+async function canAccessOrder(user: any, order: any): Promise<boolean> {
+  if (!user || !order) return false
+  if (user.role === 'ADMIN') return true
+
+  const userIdNum = parseInt(user.id)
+  const orgInfo = await getOrganizationInfo(userIdNum)
+  const organizationUserIds = await getOrganizationUserIds(userIdNum)
+
+  if (orgInfo && order.organizationId) {
+    return order.organizationId === orgInfo.organizationId
+  }
+
+  return organizationUserIds.includes(order.userId)
+}
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
     const { id } = await params
     const { searchParams } = new URL(request.url)
     const enhanced = searchParams.get('enhanced') === 'true'
@@ -38,6 +63,14 @@ export async function GET(
       return NextResponse.json(
         { error: 'Order not found' },
         { status: 404 }
+      )
+    }
+
+    const hasAccess = await canAccessOrder(user, order)
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
       )
     }
 
@@ -74,6 +107,14 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
     const { id } = await params
     const data = await request.json()
     
@@ -100,6 +141,22 @@ export async function PATCH(
       }
     }
     
+    const currentOrder = await getOrderById(numericId)
+    if (!currentOrder) {
+      return NextResponse.json(
+        { error: 'Order not found' },
+        { status: 404 }
+      )
+    }
+
+    const hasAccess = await canAccessOrder(user, currentOrder)
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
+
     let updatedOrder
     
     // Handle different update actions

@@ -44,6 +44,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MobileContainer, TouchTarget, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
 import { useCustomerCounts } from "@/hooks/use-customer-counts"
 import SearchResults from "@/components/ui/search-results"
@@ -54,7 +55,7 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children, currentPage = "dashboard" }: DashboardLayoutProps) {
-  const { user, logout } = useAuth()
+  const { user, logout, switchOrganization } = useAuth()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
   const [notificationCount, setNotificationCount] = useState(0)
@@ -64,6 +65,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const { isMobile } = useMobileOptimizations()
   const { counts: customerCounts, loading: countsLoading } = useCustomerCounts()
+  const [isSwitchingOrg, setIsSwitchingOrg] = useState(false)
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -76,6 +78,18 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const handleLogout = async () => {
     if (confirm("Are you sure you want to log out?")) {
       await logout()
+    }
+  }
+
+  const handleOrganizationChange = async (orgId: string) => {
+    if (!user || orgId === user.organizationId) return
+    setIsSwitchingOrg(true)
+    try {
+      await switchOrganization(orgId)
+      // Refresh current page data after org switch
+      window.location.reload()
+    } finally {
+      setIsSwitchingOrg(false)
     }
   }
 
@@ -317,6 +331,27 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                               {user?.organizationRole}
                             </span>
                           </div>
+                        {Array.isArray(user?.organizations) && user.organizations.length > 1 && (
+                          <div className="mt-3">
+                            <label className="block text-[11px] font-medium text-gray-500 mb-1">Switch organization</label>
+                            <Select
+                              value={user.organizationId}
+                              onValueChange={handleOrganizationChange}
+                              disabled={isSwitchingOrg}
+                            >
+                              <SelectTrigger className="h-8 w-full text-xs">
+                                <SelectValue placeholder="Select organization" />
+                              </SelectTrigger>
+                              <SelectContent className="z-[70]">
+                                {user.organizations.map((org) => (
+                                  <SelectItem key={org.id} value={org.id} className="text-xs">
+                                    {org.name} ({org.role})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
                         </div>
                         <Link
                           href="/profile"

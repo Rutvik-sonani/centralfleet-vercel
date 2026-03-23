@@ -50,11 +50,6 @@ export async function getAuth() {
     if (!isNaN(userId)) {
       user = await prisma.user.findUnique({
         where: { id: userId },
-        include: {
-          parentUser: {
-            select: { id: true, organizationName: true }
-          }
-        }
       });
     }
 
@@ -74,10 +69,24 @@ export async function getAuth() {
       return { user: null };
     }
 
+    // Membership-level access control: if this user participates in organizations,
+    // they must have at least one ACTIVE membership to keep a valid session.
+    const membershipCounts = await (prisma as any).organizationMembership.groupBy({
+      by: ['portalStatus'],
+      where: { userId: user.id },
+      _count: { _all: true }
+    })
+    const totalMemberships = membershipCounts.reduce((sum: number, row: any) => sum + row._count._all, 0)
+    const activeMemberships = membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0
+    if (totalMemberships > 0 && activeMemberships === 0) {
+      console.log(`Session invalidated for ${user.email}: No active organization memberships`);
+      return { user: null };
+    }
+
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
-    const organizationId = user.parentUserId || user.id;
-    const organizationName = user.organizationName || organizationInfo?.organizationName || `${user.firstName}'s Organization`;
+    const organizationId = organizationInfo?.organizationId || user.id;
+    const organizationName = organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
 
     return {
       user: {
@@ -230,6 +239,18 @@ export async function authenticateUser(email: string, password: string): Promise
       return null;
     }
 
+    const membershipCounts = await (prisma as any).organizationMembership.groupBy({
+      by: ['portalStatus'],
+      where: { userId: user.id },
+      _count: { _all: true }
+    })
+    const totalMemberships = membershipCounts.reduce((sum: number, row: any) => sum + row._count._all, 0)
+    const activeMemberships = membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0
+    if (totalMemberships > 0 && activeMemberships === 0) {
+      console.log(`Login blocked for ${email}: No active organization memberships`);
+      return null;
+    }
+
     return {
       ...user,
       id: user.id.toString(),
@@ -249,11 +270,6 @@ export async function getUserByEmail(email: string): Promise<User | null> {
   try {
     const user = await prisma.user.findUnique({
       where: { email },
-      include: {
-        parentUser: {
-          select: { id: true, organizationName: true }
-        }
-      }
     });
 
     if (!user) {
@@ -262,8 +278,8 @@ export async function getUserByEmail(email: string): Promise<User | null> {
 
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
-    const organizationId = user.parentUserId || user.id;
-    const organizationName = user.organizationName || organizationInfo?.organizationName || `${user.firstName}'s Organization`;
+    const organizationId = organizationInfo?.organizationId || user.id;
+    const organizationName = organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
 
     return {
       ...user,

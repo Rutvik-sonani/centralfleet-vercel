@@ -16,7 +16,7 @@ export interface OrganizationUser {
   lastName: string
   organizationRole: OrganizationRole
   createdAt: Date
-  lastLogin?: Date
+  lastLogin?: Date | null
   isEmailVerified: boolean
 }
 
@@ -26,40 +26,41 @@ export interface OrganizationUser {
  */
 export async function getOrganizationUserIds(userId: number): Promise<number[]> {
   try {
-    const user = await prisma.user.findUnique({
+    const currentUser = await prisma.user.findUnique({
       where: { id: userId },
-      include: { 
-        parentUser: true, 
-        organizationUsers: { select: { id: true } } 
-      }
+      select: { notificationPreferences: true }
     })
-    
-    if (!user) {
-      console.warn(`User ${userId} not found`)
-      return [userId] // Fallback to just the user ID
-    }
-    
-    // If user is organization owner (no parent)
-    if (!user.parentUserId) {
-      const userIds = [user.id, ...user.organizationUsers.map(u => u.id)]
-      console.log(`Organization owner ${userId} has access to users: ${userIds}`)
-      return userIds
-    }
-    
-    // If user is organization member, get all users in the organization
-    const parentUser = await prisma.user.findUnique({
-      where: { id: user.parentUserId },
-      include: { organizationUsers: { select: { id: true } } }
+
+    const preferredOrgIdRaw = (currentUser?.notificationPreferences as any)?.activeOrganizationId
+    const preferredOrgId = preferredOrgIdRaw ? parseInt(String(preferredOrgIdRaw), 10) : null
+
+    const myMemberships = await (prisma as any).organizationMembership.findMany({
+      where: { userId },
+      select: { organizationId: true, portalStatus: true }
     })
-    
-    if (!parentUser) {
-      console.warn(`Parent user ${user.parentUserId} not found for user ${userId}`)
+
+    if (!myMemberships?.length) {
       return [userId]
     }
-    
-    const userIds = [user.parentUserId, ...parentUser.organizationUsers.map(u => u.id)]
-    console.log(`Organization member ${userId} has access to users: ${userIds}`)
-    return userIds
+
+    const activeMemberships = myMemberships.filter((m: any) => m.portalStatus === 'ACTIVE')
+    if (!activeMemberships.length) {
+      return []
+    }
+
+    const allowedOrgIds = new Set<number>(activeMemberships.map((m: any) => m.organizationId))
+    const targetOrgId =
+      preferredOrgId && allowedOrgIds.has(preferredOrgId)
+        ? preferredOrgId
+        : activeMemberships[0].organizationId
+
+    const orgMembers = await (prisma as any).organizationMembership.findMany({
+      where: { organizationId: targetOrgId },
+      select: { userId: true }
+    })
+
+    const userIds = orgMembers.map((m: any) => m.userId)
+    return userIds.length ? userIds : [userId]
   } catch (error) {
     console.error('Error getting organization user IDs:', error)
     return [userId] // Fallback to just the user ID
@@ -71,49 +72,63 @@ export async function getOrganizationUserIds(userId: number): Promise<number[]> 
  */
 export async function getOrganizationInfo(userId: number): Promise<OrganizationInfo | null> {
   try {
-    const user = await prisma.user.findUnique({
+    const currentUser = await prisma.user.findUnique({
       where: { id: userId },
-      include: { 
-        parentUser: {
+      select: { id: true, firstName: true, company: true, notificationPreferences: true }
+    })
+    if (!currentUser) return null
+
+    const preferredOrgIdRaw = (currentUser.notificationPreferences as any)?.activeOrganizationId
+    const preferredOrgId = preferredOrgIdRaw ? parseInt(String(preferredOrgIdRaw), 10) : null
+
+    const memberships = await (prisma as any).organizationMembership.findMany({
+      where: { userId },
+      select: {
+        organizationId: true,
+        role: true,
+        portalStatus: true,
+        organization: {
           select: {
             id: true,
-            organizationName: true,
-            organizationUsers: {
-              select: { id: true }
-            }
+            name: true
           }
-        },
-        organizationUsers: { 
-          select: { id: true } 
-        } 
+        }
       }
     })
-    
-    if (!user) return null
-    
-    // If user is organization owner
-    if (!user.parentUserId) {
+
+    if (!memberships?.length) {
       return {
-        organizationId: user.id,
-        organizationName: user.organizationName || `${user.firstName}'s Organization`,
-        organizationRole: user.organizationRole,
-        userIds: [user.id, ...user.organizationUsers.map(u => u.id)],
-        totalUsers: 1 + user.organizationUsers.length
+        organizationId: currentUser.id,
+        organizationName: currentUser.company || `${currentUser.firstName}'s Organization`,
+        organizationRole: 'OWNER',
+        userIds: [currentUser.id],
+        totalUsers: 1
       }
     }
-    
-    // If user is organization member
-    if (user.parentUser) {
-      return {
-        organizationId: user.parentUser.id,
-        organizationName: user.organizationName || `Organization`,
-        organizationRole: user.organizationRole,
-        userIds: [user.parentUser.id, ...user.parentUser.organizationUsers.map(u => u.id)],
-        totalUsers: 1 + user.parentUser.organizationUsers.length
-      }
+
+    const activeMemberships = memberships.filter((m: any) => m.portalStatus === 'ACTIVE')
+    if (!activeMemberships.length) {
+      return null
     }
-    
-    return null
+
+    const selectedMembership =
+      (preferredOrgId
+        ? activeMemberships.find((m: any) => m.organizationId === preferredOrgId)
+        : null) || activeMemberships[0]
+
+    const orgMembers = await (prisma as any).organizationMembership.findMany({
+      where: { organizationId: selectedMembership.organizationId },
+      select: { userId: true }
+    })
+    const userIds = orgMembers.map((m: any) => m.userId)
+
+    return {
+      organizationId: selectedMembership.organization.id,
+      organizationName: selectedMembership.organization.name,
+      organizationRole: selectedMembership.role,
+      userIds,
+      totalUsers: userIds.length
+    }
   } catch (error) {
     console.error('Error getting organization info:', error)
     return null
@@ -125,27 +140,34 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
  */
 export async function getOrganizationUsers(userId: number): Promise<OrganizationUser[]> {
   try {
-    const userIds = await getOrganizationUserIds(userId)
-    
-    const users = await prisma.user.findMany({
-      where: { id: { in: userIds } },
+    const orgInfo = await getOrganizationInfo(userId)
+    if (!orgInfo) return []
+
+    const memberships = await (prisma as any).organizationMembership.findMany({
+      where: { organizationId: orgInfo.organizationId },
       select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        organizationRole: true,
-        createdAt: true,
-        lastLogin: true,
-        isEmailVerified: true
+        role: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            createdAt: true,
+            lastLogin: true,
+            isEmailVerified: true
+          }
+        }
       },
-      orderBy: [
-        { organizationRole: 'asc' }, // OWNER first, then ADMIN, then MEMBER
-        { firstName: 'asc' }
-      ]
+      orderBy: [{ role: 'asc' }]
     })
-    
-    return users
+
+    return memberships
+      .map((m: any) => ({
+        ...m.user,
+        organizationRole: m.role
+      }))
+      .sort((a: any, b: any) => a.firstName.localeCompare(b.firstName))
   } catch (error) {
     console.error('Error getting organization users:', error)
     return []
@@ -160,14 +182,9 @@ export async function hasOrganizationPermission(
   requiredRoles: OrganizationRole[]
 ): Promise<boolean> {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { organizationRole: true }
-    })
-    
-    if (!user) return false
-    
-    return requiredRoles.includes(user.organizationRole)
+    const info = await getOrganizationInfo(userId)
+    if (!info) return false
+    return requiredRoles.includes(info.organizationRole)
   } catch (error) {
     console.error('Error checking organization permission:', error)
     return false
@@ -193,24 +210,15 @@ export async function canViewOrganizationData(userId: number): Promise<boolean> 
  */
 export async function getOrganizationOwnerId(userId: number): Promise<number | null> {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { 
-        id: true,
-        parentUserId: true,
-        organizationRole: true 
-      }
+    const info = await getOrganizationInfo(userId)
+    if (!info) return null
+
+    const organization = await (prisma as any).organization.findUnique({
+      where: { id: info.organizationId },
+      select: { primaryUserId: true }
     })
-    
-    if (!user) return null
-    
-    // If user is organization owner
-    if (user.organizationRole === 'OWNER' && !user.parentUserId) {
-      return user.id
-    }
-    
-    // If user is organization member, return parent user ID
-    return user.parentUserId
+
+    return organization?.primaryUserId || null
   } catch (error) {
     console.error('Error getting organization owner ID:', error)
     return null
@@ -229,32 +237,87 @@ export async function createOrganizationUser(data: {
   organizationName: string
 }): Promise<OrganizationUser | null> {
   try {
-    const user = await prisma.user.create({
-      data: {
-        email: data.email,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        company: data.organizationName,
-        role: 'CUSTOMER', // Default role in the system
-        organizationRole: data.organizationRole || 'MEMBER',
-        organizationName: data.organizationName,
-        parentUserId: data.parentUserId,
-        isEmailVerified: false // Will need to verify email
+    // Resolve target organization from owner/primary user id
+    let organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: data.parentUserId },
+      select: { id: true }
+    })
+
+    if (!organization) {
+      organization = await (prisma as any).organization.create({
+        data: {
+          name: data.organizationName,
+          primaryUserId: data.parentUserId
+        },
+        select: { id: true }
+      })
+    }
+
+    // Reuse existing user by email for multi-org membership
+    const existing = await prisma.user.findUnique({
+      where: { email: data.email.toLowerCase() }
+    })
+
+    const user = existing
+      ? await prisma.user.update({
+          where: { id: existing.id },
+          data: {
+            firstName: data.firstName || existing.firstName,
+            lastName: data.lastName || existing.lastName,
+            company: data.organizationName || existing.company,
+            role: 'CUSTOMER'
+          },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            createdAt: true,
+            lastLogin: true,
+            isEmailVerified: true
+          }
+        })
+      : await prisma.user.create({
+          data: {
+            email: data.email.toLowerCase(),
+            firstName: data.firstName,
+            lastName: data.lastName,
+            company: data.organizationName,
+            role: 'CUSTOMER',
+            isEmailVerified: false
+          },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            createdAt: true,
+            lastLogin: true,
+            isEmailVerified: true
+          }
+        })
+
+    const role = data.organizationRole || 'MEMBER'
+    await (prisma as any).organizationMembership.upsert({
+      where: {
+        organizationId_userId: {
+          organizationId: organization.id,
+          userId: user.id
+        }
       },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        organizationRole: true,
-        createdAt: true,
-        lastLogin: true,
-        isEmailVerified: true
+      update: { role },
+      create: {
+        organizationId: organization.id,
+        userId: user.id,
+        role
       }
     })
-    
-    console.log(`Created organization user: ${user.email} (ID: ${user.id})`)
-    return user
+
+    console.log(`Created/linked organization user: ${user.email} (ID: ${user.id})`)
+    return {
+      ...user,
+      organizationRole: role
+    } as OrganizationUser
   } catch (error) {
     console.error('Error creating organization user:', error)
     return null
@@ -265,16 +328,23 @@ export async function createOrganizationUser(data: {
  * Update organization user role
  */
 export async function updateOrganizationUserRole(
+  contextUserId: number,
   userId: number, 
   newRole: OrganizationRole
 ): Promise<boolean> {
   try {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { organizationRole: newRole }
+    const orgInfo = await getOrganizationInfo(contextUserId)
+    if (!orgInfo) return false
+
+    await (prisma as any).organizationMembership.updateMany({
+      where: {
+        organizationId: orgInfo.organizationId,
+        userId
+      },
+      data: { role: newRole }
     })
-    
-    console.log(`Updated user ${userId} role to ${newRole}`)
+
+    console.log(`Updated membership role for user ${userId} to ${newRole}`)
     return true
   } catch (error) {
     console.error('Error updating organization user role:', error)
@@ -285,32 +355,28 @@ export async function updateOrganizationUserRole(
 /**
  * Remove user from organization (soft delete - set to inactive)
  */
-export async function removeOrganizationUser(userId: number): Promise<boolean> {
+export async function removeOrganizationUser(contextUserId: number, userId: number): Promise<boolean> {
   try {
-    // Don't allow removing organization owners
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { organizationRole: true, parentUserId: true }
+    const orgInfo = await getOrganizationInfo(contextUserId)
+    if (!orgInfo) return false
+
+    // Don't remove org owner through member removal flow
+    const org = await (prisma as any).organization.findUnique({
+      where: { id: orgInfo.organizationId },
+      select: { primaryUserId: true }
     })
-    
-    if (!user) return false
-    
-    if (user.organizationRole === 'OWNER' && !user.parentUserId) {
+    if (org?.primaryUserId === userId) {
       throw new Error('Cannot remove organization owner')
     }
-    
-    // For now, we'll set the user as inactive by clearing their parent relationship
-    // In production, you might want to actually delete the user or use a status field
-    await prisma.user.update({
-      where: { id: userId },
-      data: { 
-        parentUserId: null,
-        organizationRole: 'OWNER', // Reset to default
-        organizationName: null
+
+    await (prisma as any).organizationMembership.deleteMany({
+      where: {
+        organizationId: orgInfo.organizationId,
+        userId
       }
     })
-    
-    console.log(`Removed user ${userId} from organization`)
+
+    console.log(`Removed user ${userId} from organization ${orgInfo.organizationId}`)
     return true
   } catch (error) {
     console.error('Error removing organization user:', error)

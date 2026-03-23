@@ -72,10 +72,11 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
     }
     
     if (filters.organization_id) {
-      // Filter by organization: include the main user and all users in the organization
+      // Filter by organization using current schema
       whereClause.OR = [
-        { userId: filters.organization_id }, // Main organization user
-        { user: { parentUserId: filters.organization_id } } // All users in the organization
+        // Back-compat: some callers may still pass organization userId
+        { userId: filters.organization_id },
+        { organizationId: filters.organization_id },
       ]
     }
     
@@ -289,10 +290,11 @@ export async function getOrderStats(filters?: {
     }
     
     if (filters?.organization_id) {
-      // Filter by organization: include the main user and all users in the organization
+      // Filter by organization using current schema
       whereClause.OR = [
-        { userId: filters.organization_id }, // Main organization user
-        { user: { parentUserId: filters.organization_id } } // All users in the organization
+        // Back-compat: some callers may still pass organization userId
+        { userId: filters.organization_id },
+        { organizationId: filters.organization_id },
       ]
     }
     

@@ -1,11 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getQuoteById, getQuoteByQuoteId, updateQuoteStatus } from '@/lib/quotes'
+import { getAuth } from '@/lib/auth'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
+
+async function canAccessQuote(
+  user: any,
+  quote: any
+): Promise<boolean> {
+  if (!user || !quote) return false
+  if (user.role === 'ADMIN') return true
+
+  const userIdNum = parseInt(user.id)
+  const orgInfo = await getOrganizationInfo(userIdNum)
+  const organizationUserIds = await getOrganizationUserIds(userIdNum)
+
+  if (orgInfo && quote.organizationId) {
+    return quote.organizationId === orgInfo.organizationId
+  }
+
+  return organizationUserIds.includes(quote.userId)
+}
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
     const { id } = await params
     
     let quote
@@ -30,7 +58,15 @@ export async function GET(
         { status: 404 }
       )
     }
-    
+
+    const hasAccess = await canAccessQuote(user, quote)
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
+
     
     return NextResponse.json({
       success: true,
@@ -50,6 +86,14 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
     const { id } = await params
     const data = await request.json()
     
@@ -77,6 +121,22 @@ export async function PATCH(
     }
     
     const { status, pricing } = data
+
+    const currentQuote = await getQuoteById(numericId)
+    if (!currentQuote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
+    }
+
+    const hasAccess = await canAccessQuote(user, currentQuote)
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
     
     if (!status) {
       return NextResponse.json(

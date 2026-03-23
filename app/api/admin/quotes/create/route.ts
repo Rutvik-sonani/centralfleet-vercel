@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createQuote } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
 
 export async function POST(request: NextRequest) {
   try {
@@ -46,6 +47,24 @@ export async function POST(request: NextRequest) {
       )
     }
     console.log('Admin API: Creating quote for user ID:', selectedUserId)
+
+    // Resolve organization for selected user (prefer primary organization)
+    let organizationId: number | undefined = undefined
+    const primaryOrg = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: selectedUserId },
+      select: { id: true }
+    })
+    if (primaryOrg?.id) {
+      organizationId = primaryOrg.id
+    } else {
+      const membership = await (prisma as any).organizationMembership.findFirst({
+        where: { userId: selectedUserId },
+        select: { organizationId: true }
+      })
+      if (membership?.organizationId) {
+        organizationId = membership.organizationId
+      }
+    }
 
     // Normalize and validate data
     const normalizedData = { ...data }
@@ -106,9 +125,9 @@ export async function POST(request: NextRequest) {
     }
     
     console.log('Admin API: Creating quote with normalized data for user:', selectedUserId)
-    console.log('Admin API: Quote data:', JSON.stringify({ ...normalizedData, user_id: selectedUserId }, null, 2))
+    console.log('Admin API: Quote data:', JSON.stringify({ ...normalizedData, user_id: selectedUserId, organization_id: organizationId }, null, 2))
     
-    const quote = await createQuote({ ...normalizedData, user_id: selectedUserId })
+    const quote = await createQuote({ ...normalizedData, user_id: selectedUserId, organization_id: organizationId })
     
     if (!quote) {
       console.error('Admin API: Quote creation returned null')

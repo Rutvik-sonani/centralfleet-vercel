@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters } from '@/lib/admin/customers'
+import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters, addCustomerContact } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -162,6 +162,23 @@ export async function POST(request: NextRequest) {
 
     console.log('User created successfully without password:', newUser.id)
 
+    // Ensure organization + primary membership are created for this customer
+    const createdOrganization = await (prisma as any).organization.create({
+      data: {
+        name: company.trim(),
+        primaryUserId: parseInt(newUser.id),
+      },
+      select: { id: true }
+    })
+
+    await (prisma as any).organizationMembership.create({
+      data: {
+        organizationId: createdOrganization.id,
+        userId: parseInt(newUser.id),
+        role: 'OWNER'
+      }
+    })
+
     // Store billing address if provided
     if (billingAddress && billingAddress.address) {
       try {
@@ -226,7 +243,8 @@ export async function POST(request: NextRequest) {
         console.log('Storing contact users for customer:', newUser.id)
         console.log('Contacts data:', JSON.stringify(contacts, null, 2))
         
-        // Create contact users in the database
+        // Add contacts at organization level. This supports multi-org membership
+        // for an existing user with the same email.
         const contactPromises = contacts.map(async (contact, index) => {
           console.log(`Processing contact ${index + 1}:`, {
             name: contact.name,
@@ -234,40 +252,20 @@ export async function POST(request: NextRequest) {
             isPrimary: contact.isPrimary
           })
           
-          // Create contact user
-          const contactUser = await createUserWithoutPassword({
-            email: contact.email.toLowerCase(),
-            firstName: contact.name.split(' ')[0] || contact.name,
-            lastName: contact.name.split(' ').slice(1).join(' ') || '',
-            company: company.trim(), // Same company as main customer
-            role: 'CUSTOMER'
-          })
-
-          if (contactUser) {
-            // Update user with contact info (no billing address for contacts)
-            await prisma.user.update({
-              where: { id: parseInt(contactUser.id) },
-              data: {
-                // Link to main customer
-                parentUserId: parseInt(newUser.id),
-                // Store contact info in additional data
-                notificationPreferences: {
-                  isContactUser: true,
-                  isPrimaryContact: contact.isPrimary || false,
-                  contactTitle: contact.title || 'Contact'
-                }
-              }
-            })
-
-            return {
-              id: contactUser.id,
-              name: contact.name,
-              email: contact.email,
-              isPrimary: contact.isPrimary
-            }
+          // Skip if this contact is the same as the primary user we just created
+          if (contact.email?.toLowerCase() === newUser.email?.toLowerCase()) {
+            return null
           }
-          
-          return null
+
+          const addedContact = await addCustomerContact(parseInt(newUser.id), contact)
+          if (!addedContact) return null
+
+          return {
+            id: addedContact.id,
+            name: addedContact.name,
+            email: addedContact.email,
+            isPrimary: addedContact.isPrimary
+          }
         })
 
         const results = await Promise.all(contactPromises)

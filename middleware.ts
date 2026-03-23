@@ -121,9 +121,10 @@ export async function middleware(request: NextRequest) {
       return response;
     }
 
-    // Handle tokens without organization information - force re-authentication for enhanced security
-    if (!payload.organizationRole || !payload.organizationId) {
-      console.warn(`Middleware: Legacy token without organization info detected for ${pathname} at ${timestamp}, clearing cookie and forcing re-login`);
+    // Handle truly legacy tokens that do not include organization identity.
+    // organizationRole may be absent in newer org-membership model flows.
+    if (!payload.organizationId) {
+      console.warn(`Middleware: Legacy token without organizationId detected for ${pathname} at ${timestamp}, clearing cookie and forcing re-login`);
       
       if (pathname.startsWith('/api/')) {
         const response = NextResponse.json(

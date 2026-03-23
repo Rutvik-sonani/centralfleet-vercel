@@ -1,6 +1,6 @@
 import { prisma } from './prisma'
 import { Prisma, Order as PrismaOrder } from '@prisma/client'
-import { getOrganizationUserIds } from './organization'
+import { getOrganizationInfo, getOrganizationUserIds } from './organization'
 
 export interface Order extends PrismaOrder {
   vehicle_id?: number
@@ -117,6 +117,7 @@ export interface CarrierQuote {
 export interface CreateOrderData {
   quote_id: number
   user_id: number
+  organization_id?: number
   vehicle_id?: number // Track which specific vehicle this order is for
   carrier_name?: string
   carrier_contact?: string
@@ -215,6 +216,7 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
               orderId,
               quoteId: quote.id,
               userId: userId,
+              organizationId: quote.organizationId || null,
               vehicleId: vehicle.id,
               
               // Preserve pricing from quote
@@ -299,11 +301,19 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
         userId: data.user_id
       })
       
+      const sourceQuote = data.organization_id
+        ? null
+        : await tx.quote.findUnique({
+            where: { id: data.quote_id },
+            select: { organizationId: true }
+          })
+
       const order = await tx.order.create({
         data: {
           orderId,
           quoteId: data.quote_id,
           userId: data.user_id,
+          organizationId: data.organization_id || sourceQuote?.organizationId || null,
           vehicleId: data.vehicle_id,
           carrierName: data.carrier_name,
           carrierContact: data.carrier_contact,
@@ -363,11 +373,12 @@ export async function getOrdersByOrganization(
   }
 ): Promise<{ orders: Order[]; total: number }> {
   try {
+    const organizationInfo = await getOrganizationInfo(userId)
     const organizationUserIds = await getOrganizationUserIds(userId)
-    
-    const whereClause: Prisma.OrderWhereInput = {
-      userId: { in: organizationUserIds }
-    }
+
+    const whereClause: Prisma.OrderWhereInput = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
@@ -381,16 +392,21 @@ export async function getOrdersByOrganization(
     
     // Add search functionality
     if (options?.search) {
-      whereClause.OR = [
-        { orderId: { contains: options.search, mode: 'insensitive' } },
-        { trackingNumber: { contains: options.search, mode: 'insensitive' } },
-        { carrierName: { contains: options.search, mode: 'insensitive' } },
-        { quote: { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } } },
-        { quote: { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } } },
-        { quote: { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } } },
-        { vehicle: { vin: { contains: options.search, mode: 'insensitive' } } },
-        { vehicle: { make: { contains: options.search, mode: 'insensitive' } } },
-        { vehicle: { model: { contains: options.search, mode: 'insensitive' } } }
+      ;(whereClause as any).AND = [
+        ...((whereClause as any).AND || []),
+        {
+          OR: [
+            { orderId: { contains: options.search, mode: 'insensitive' } },
+            { trackingNumber: { contains: options.search, mode: 'insensitive' } },
+            { carrierName: { contains: options.search, mode: 'insensitive' } },
+            { quote: { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } } },
+            { quote: { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } } },
+            { quote: { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } } },
+            { vehicle: { vin: { contains: options.search, mode: 'insensitive' } } },
+            { vehicle: { make: { contains: options.search, mode: 'insensitive' } } },
+            { vehicle: { model: { contains: options.search, mode: 'insensitive' } } }
+          ]
+        }
       ]
     }
     
@@ -917,10 +933,13 @@ export async function getOrderSummaryByOrganization(userId: number, filters?: {
   search?: string
 }) {
   try {
+    const organizationInfo = await getOrganizationInfo(userId)
     const organizationUserIds = await getOrganizationUserIds(userId)
     
     // Build where clause for filtering
-    const whereClause: Prisma.OrderWhereInput = { userId: { in: organizationUserIds } }
+    const whereClause: Prisma.OrderWhereInput = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
     
     if (filters?.quote_id) {
       whereClause.quote = {
@@ -934,16 +953,21 @@ export async function getOrderSummaryByOrganization(userId: number, filters?: {
     
     // Add search functionality
     if (filters?.search) {
-      whereClause.OR = [
-        { orderId: { contains: filters.search, mode: 'insensitive' } },
-        { trackingNumber: { contains: filters.search, mode: 'insensitive' } },
-        { carrierName: { contains: filters.search, mode: 'insensitive' } },
-        { quote: { vehicles: { some: { vin: { contains: filters.search, mode: 'insensitive' } } } } },
-        { quote: { vehicles: { some: { make: { contains: filters.search, mode: 'insensitive' } } } } },
-        { quote: { vehicles: { some: { model: { contains: filters.search, mode: 'insensitive' } } } } },
-        { vehicle: { vin: { contains: filters.search, mode: 'insensitive' } } },
-        { vehicle: { make: { contains: filters.search, mode: 'insensitive' } } },
-        { vehicle: { model: { contains: filters.search, mode: 'insensitive' } } }
+      ;(whereClause as any).AND = [
+        ...((whereClause as any).AND || []),
+        {
+          OR: [
+            { orderId: { contains: filters.search, mode: 'insensitive' } },
+            { trackingNumber: { contains: filters.search, mode: 'insensitive' } },
+            { carrierName: { contains: filters.search, mode: 'insensitive' } },
+            { quote: { vehicles: { some: { vin: { contains: filters.search, mode: 'insensitive' } } } } },
+            { quote: { vehicles: { some: { make: { contains: filters.search, mode: 'insensitive' } } } } },
+            { quote: { vehicles: { some: { model: { contains: filters.search, mode: 'insensitive' } } } } },
+            { vehicle: { vin: { contains: filters.search, mode: 'insensitive' } } },
+            { vehicle: { make: { contains: filters.search, mode: 'insensitive' } } },
+            { vehicle: { model: { contains: filters.search, mode: 'insensitive' } } }
+          ]
+        }
       ]
     }
 

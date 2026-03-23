@@ -39,6 +39,36 @@ export async function GET(request: NextRequest) {
       ]
     })
 
+    // Multi-org: fetch memberships and derive active org from user prefs
+    const memberships = await (prisma as any).organizationMembership.findMany({
+      where: { userId: parseInt(user.id), portalStatus: 'ACTIVE' },
+      select: {
+        role: true,
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            primaryUserId: true
+          }
+        }
+      }
+    })
+
+    const organizations = memberships.map((m: any) => ({
+      id: String(m.organization.id),
+      name: m.organization.name,
+      role: m.role,
+      isPrimary: m.organization.primaryUserId === parseInt(user.id)
+    }))
+
+    const prefs = (user.notificationPreferences || {}) as any
+    const preferredOrgId = prefs?.activeOrganizationId ? String(prefs.activeOrganizationId) : null
+    const activeOrg =
+      organizations.find((o: any) => o.id === preferredOrgId) ||
+      organizations.find((o: any) => o.id === String(user.organizationId)) ||
+      organizations[0] ||
+      null
+
     console.log('Profile API: User found successfully with', addresses.length, 'addresses')
     return NextResponse.json({
       success: true,
@@ -53,9 +83,10 @@ export async function GET(request: NextRequest) {
         customerType: user.customerType,
         taxId: user.contactPerson, // Return taxId from contactPerson field
         role: user.role,
-        organizationRole: user.organizationRole, // Add organization role
-        organizationId: user.organizationId, // Add organization ID
-        organizationName: user.organizationName, // Add organization name
+        organizationRole: activeOrg?.role || user.organizationRole, // Add organization role
+        organizationId: activeOrg?.id || user.organizationId, // Add organization ID
+        organizationName: activeOrg?.name || user.organizationName, // Add organization name
+        organizations,
         billingAddress: user.billingAddress, // Include billing address
         notificationPreferences: user.notificationPreferences || defaultNotificationPreferences,
         created_at: user.created_at,
