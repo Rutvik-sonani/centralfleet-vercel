@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -1548,6 +1549,16 @@ export default function AdminQuoteDetailsPage() {
       message: getFollowUpTemplate('standard', carrier, quote),
     })
     setShowFollowUpModal(true)
+  }
+
+  const openManualQuoteForCarrier = (carrier: any) => {
+    setManualQuoteForm((prev) => ({
+      ...prev,
+      carrier: String(carrier.id)
+    }))
+    setCarrierSearchTerm(carrier.name || "")
+    setShowCarrierDropdown(false)
+    setShowManualQuoteModal(true)
   }
 
   const handleSendFollowUpToCarrier = async () => {
@@ -6206,6 +6217,23 @@ Central Fleet Team`,
                                             )}
                                           </>
                                         )}
+                                        <DropdownMenu>
+                                          <DropdownMenuTrigger asChild>
+                                            <Button
+                                              variant="ghost"
+                                              size="sm"
+                                              className="h-8 w-8 p-0"
+                                            >
+                                              <MoreHorizontal className="h-4 w-4" />
+                                            </Button>
+                                          </DropdownMenuTrigger>
+                                          <DropdownMenuContent align="end">
+                                            <DropdownMenuItem onClick={() => openManualQuoteForCarrier(carrier)}>
+                                              <Plus className="h-3 w-3 mr-2" />
+                                              Add Manual
+                                            </DropdownMenuItem>
+                                          </DropdownMenuContent>
+                                        </DropdownMenu>
                                         <Button
                                           variant="ghost"
                                           size="sm"
