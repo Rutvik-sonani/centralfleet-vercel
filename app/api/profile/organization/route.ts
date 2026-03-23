@@ -19,7 +19,8 @@ export async function POST(request: NextRequest) {
     const membership = await (prisma as any).organizationMembership.findFirst({
       where: {
         userId: parseInt(user.id),
-        organizationId
+        organizationId,
+        portalStatus: 'ACTIVE'
       },
       select: {
         role: true,

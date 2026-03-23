@@ -3,12 +3,13 @@ import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const authError = await requireAdmin(request)
   if (authError) return authError
 
   try {
-    const userId = parseInt(params.id, 10)
+    const { id } = await params
+    const userId = parseInt(id, 10)
     if (Number.isNaN(userId)) {
       return NextResponse.json({ success: false, error: 'Invalid user ID' }, { status: 400 })
     }

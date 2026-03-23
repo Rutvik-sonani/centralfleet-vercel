@@ -4,14 +4,17 @@ import { prisma } from '@/lib/prisma'
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
 
   try {
-    const userId = parseInt(params.id)
+    const { id } = await params
+    const userId = parseInt(id, 10)
+    const body = await request.json().catch(() => ({}))
+    const organizationPrimaryUserId = parseInt(String(body?.organizationPrimaryUserId || ''), 10)
     
     if (isNaN(userId)) {
       return NextResponse.json(
@@ -48,17 +51,49 @@ export async function POST(
       )
     }
 
-    // Check if user portal status is already inactive
-    if (user.portalStatus === 'INACTIVE') {
+    let targetMembership: { id: number; organizationId: number; portalStatus: string } | null = null
+    if (!Number.isNaN(organizationPrimaryUserId)) {
+      const org = await (prisma as any).organization.findFirst({
+        where: { primaryUserId: organizationPrimaryUserId },
+        select: { id: true }
+      })
+      if (!org) {
+        return NextResponse.json(
+          { success: false, error: 'Organization not found for this customer' },
+          { status: 404 }
+        )
+      }
+      targetMembership = await (prisma as any).organizationMembership.findFirst({
+        where: { userId, organizationId: org.id },
+        select: { id: true, organizationId: true, portalStatus: true }
+      })
+    } else {
+      const memberships = await (prisma as any).organizationMembership.findMany({
+        where: { userId },
+        select: { id: true, organizationId: true, portalStatus: true },
+        take: 2
+      })
+      if (memberships.length === 1) {
+        targetMembership = memberships[0]
+      }
+    }
+
+    if (!targetMembership) {
       return NextResponse.json(
-        { success: false, error: 'User portal access is already revoked' },
+        { success: false, error: 'Specify organizationPrimaryUserId for per-organization access changes' },
         { status: 400 }
       )
     }
 
-    // Revoke access by setting portalStatus to INACTIVE
-    await prisma.user.update({
-      where: { id: userId },
+    if (targetMembership.portalStatus === 'INACTIVE') {
+      return NextResponse.json({
+        success: true,
+        message: `Portal access was already revoked in organization #${targetMembership.organizationId}`
+      })
+    }
+
+    await (prisma as any).organizationMembership.update({
+      where: { id: targetMembership.id },
       data: {
         portalStatus: 'INACTIVE',
         updatedAt: new Date()
@@ -70,7 +105,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      message: `Access revoked successfully for ${user.firstName} ${user.lastName}. They will be logged out on their next request.`
+      message: `Access revoked for ${user.firstName} ${user.lastName} in organization #${targetMembership.organizationId}.`
     })
 
   } catch (error) {

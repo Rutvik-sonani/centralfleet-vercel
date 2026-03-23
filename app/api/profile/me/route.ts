@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
 
     // Multi-org: fetch memberships and derive active org from user prefs
     const memberships = await (prisma as any).organizationMembership.findMany({
-      where: { userId: parseInt(user.id) },
+      where: { userId: parseInt(user.id), portalStatus: 'ACTIVE' },
       select: {
         role: true,
         organization: {

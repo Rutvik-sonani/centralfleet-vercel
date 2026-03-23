@@ -46,6 +46,12 @@ type RootTarget = {
   orgName: string
 }
 
+type TargetUser = {
+  id: number
+  email: string | null
+  portal_status: 'active' | 'inactive' | 'suspended' | null
+}
+
 const oldUrl = process.env.OLD_DATABASE_URL || ''
 const newUrl = process.env.NEW_DATABASE_URL || process.env.DATABASE_URL || ''
 const apply = process.env.APPLY === '1' || process.env.APPLY === 'true'
@@ -176,10 +182,15 @@ async function main() {
       })
     }
 
-    const targetUsersRes = await newDb.query<{ id: number; email: string | null }>(
-      `SELECT id, email FROM users WHERE role='customer' AND deleted_at IS NULL`,
+    const targetUsersRes = await newDb.query<TargetUser>(
+      `SELECT id, email, portal_status::text AS portal_status
+       FROM users
+       WHERE role='customer' AND deleted_at IS NULL`,
     )
     const targetUserIdSet = new Set(targetUsersRes.rows.map((u) => u.id))
+    const targetUserPortalStatusById = new Map<number, 'active' | 'inactive' | 'suspended'>(
+      targetUsersRes.rows.map((u) => [u.id, (u.portal_status || 'active') as 'active' | 'inactive' | 'suspended']),
+    )
 
     const missingUsers = membershipPlans.filter((m) => !targetUserIdSet.has(m.userId))
     const rootMissingOnTarget = rootPlans.filter((r) => !targetUserIdSet.has(r.rootUserId))
@@ -258,10 +269,11 @@ async function main() {
         rootTargets.push({ rootUserId: r.rootUserId, orgId, orgName: r.orgName })
 
         await newDb.query(
-          `INSERT INTO organization_memberships (organization_id, user_id, role, created_at, updated_at)
-           VALUES ($1, $2, 'owner', NOW(), NOW())
-           ON CONFLICT (organization_id, user_id) DO NOTHING`,
-          [orgId, r.rootUserId],
+          `INSERT INTO organization_memberships (organization_id, user_id, role, portal_status, created_at, updated_at)
+           VALUES ($1, $2, 'owner', $3::"PortalStatus", NOW(), NOW())
+           ON CONFLICT (organization_id, user_id)
+           DO UPDATE SET role = EXCLUDED.role, portal_status = EXCLUDED.portal_status, updated_at = NOW()`,
+          [orgId, r.rootUserId, targetUserPortalStatusById.get(r.rootUserId) || 'active'],
         )
       }
 
@@ -272,11 +284,13 @@ async function main() {
         const orgId = rootToOrg.get(m.rootUserId)
         if (!orgId) continue
         const dbRole = m.role.toLowerCase()
+        const dbPortalStatus = targetUserPortalStatusById.get(m.userId) || 'active'
         await newDb.query(
-          `INSERT INTO organization_memberships (organization_id, user_id, role, created_at, updated_at)
-           VALUES ($1, $2, $3::\"OrganizationRole\", NOW(), NOW())
-           ON CONFLICT (organization_id, user_id) DO UPDATE SET role = EXCLUDED.role, updated_at = NOW()`,
-          [orgId, m.userId, dbRole],
+          `INSERT INTO organization_memberships (organization_id, user_id, role, portal_status, created_at, updated_at)
+           VALUES ($1, $2, $3::\"OrganizationRole\", $4::\"PortalStatus\", NOW(), NOW())
+           ON CONFLICT (organization_id, user_id)
+           DO UPDATE SET role = EXCLUDED.role, portal_status = EXCLUDED.portal_status, updated_at = NOW()`,
+          [orgId, m.userId, dbRole, dbPortalStatus],
         )
       }
 

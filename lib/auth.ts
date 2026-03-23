@@ -69,6 +69,20 @@ export async function getAuth() {
       return { user: null };
     }
 
+    // Membership-level access control: if this user participates in organizations,
+    // they must have at least one ACTIVE membership to keep a valid session.
+    const membershipCounts = await (prisma as any).organizationMembership.groupBy({
+      by: ['portalStatus'],
+      where: { userId: user.id },
+      _count: { _all: true }
+    })
+    const totalMemberships = membershipCounts.reduce((sum: number, row: any) => sum + row._count._all, 0)
+    const activeMemberships = membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0
+    if (totalMemberships > 0 && activeMemberships === 0) {
+      console.log(`Session invalidated for ${user.email}: No active organization memberships`);
+      return { user: null };
+    }
+
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
     const organizationId = organizationInfo?.organizationId || user.id;
@@ -222,6 +236,18 @@ export async function authenticateUser(email: string, password: string): Promise
     // Check if user's account is suspended
     if (user.status === 'SUSPENDED') {
       console.log(`Login blocked for ${email}: Account has been suspended`);
+      return null;
+    }
+
+    const membershipCounts = await (prisma as any).organizationMembership.groupBy({
+      by: ['portalStatus'],
+      where: { userId: user.id },
+      _count: { _all: true }
+    })
+    const totalMemberships = membershipCounts.reduce((sum: number, row: any) => sum + row._count._all, 0)
+    const activeMemberships = membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0
+    if (totalMemberships > 0 && activeMemberships === 0) {
+      console.log(`Login blocked for ${email}: No active organization memberships`);
       return null;
     }
 

@@ -36,18 +36,23 @@ export async function getOrganizationUserIds(userId: number): Promise<number[]> 
 
     const myMemberships = await (prisma as any).organizationMembership.findMany({
       where: { userId },
-      select: { organizationId: true }
+      select: { organizationId: true, portalStatus: true }
     })
 
     if (!myMemberships?.length) {
       return [userId]
     }
 
-    const allowedOrgIds = new Set<number>(myMemberships.map((m: any) => m.organizationId))
+    const activeMemberships = myMemberships.filter((m: any) => m.portalStatus === 'ACTIVE')
+    if (!activeMemberships.length) {
+      return []
+    }
+
+    const allowedOrgIds = new Set<number>(activeMemberships.map((m: any) => m.organizationId))
     const targetOrgId =
       preferredOrgId && allowedOrgIds.has(preferredOrgId)
         ? preferredOrgId
-        : myMemberships[0].organizationId
+        : activeMemberships[0].organizationId
 
     const orgMembers = await (prisma as any).organizationMembership.findMany({
       where: { organizationId: targetOrgId },
@@ -81,6 +86,7 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
       select: {
         organizationId: true,
         role: true,
+        portalStatus: true,
         organization: {
           select: {
             id: true,
@@ -100,10 +106,15 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
       }
     }
 
+    const activeMemberships = memberships.filter((m: any) => m.portalStatus === 'ACTIVE')
+    if (!activeMemberships.length) {
+      return null
+    }
+
     const selectedMembership =
       (preferredOrgId
-        ? memberships.find((m: any) => m.organizationId === preferredOrgId)
-        : null) || memberships[0]
+        ? activeMemberships.find((m: any) => m.organizationId === preferredOrgId)
+        : null) || activeMemberships[0]
 
     const orgMembers = await (prisma as any).organizationMembership.findMany({
       where: { organizationId: selectedMembership.organizationId },

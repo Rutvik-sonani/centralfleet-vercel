@@ -113,6 +113,7 @@ model OrganizationMembership {
   organizationId Int              @map("organization_id")
   userId         Int              @map("user_id")
   role           OrganizationRole @default(MEMBER)
+  portalStatus   PortalStatus     @default(ACTIVE) @map("portal_status")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -121,6 +122,7 @@ model OrganizationMembership {
   @@unique([organizationId, userId])
   @@index([userId])
   @@index([organizationId])
+  @@index([portalStatus])
   @@map("organization_memberships")
 }
 

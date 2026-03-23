@@ -44,6 +44,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MobileContainer, TouchTarget, useMobileOptimizations } from "@/components/ui/mobile-optimizations"
 import { useCustomerCounts } from "@/hooks/use-customer-counts"
 import SearchResults from "@/components/ui/search-results"
@@ -333,18 +334,22 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                         {Array.isArray(user?.organizations) && user.organizations.length > 1 && (
                           <div className="mt-3">
                             <label className="block text-[11px] font-medium text-gray-500 mb-1">Switch organization</label>
-                            <select
+                            <Select
                               value={user.organizationId}
-                              onChange={(e) => handleOrganizationChange(e.target.value)}
+                              onValueChange={handleOrganizationChange}
                               disabled={isSwitchingOrg}
-                              className="w-full text-xs border border-gray-200 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
-                              {user.organizations.map((org) => (
-                                <option key={org.id} value={org.id}>
-                                  {org.name} ({org.role})
-                                </option>
-                              ))}
-                            </select>
+                              <SelectTrigger className="h-8 w-full text-xs">
+                                <SelectValue placeholder="Select organization" />
+                              </SelectTrigger>
+                              <SelectContent className="z-[70]">
+                                {user.organizations.map((org) => (
+                                  <SelectItem key={org.id} value={org.id} className="text-xs">
+                                    {org.name} ({org.role})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
                         )}
                         </div>

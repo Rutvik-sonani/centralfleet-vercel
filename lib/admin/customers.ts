@@ -586,8 +586,10 @@ export async function getDetailedCustomer(customerId: number) {
       where: { primaryUserId: customerId },
       include: {
         memberships: {
-          where: { userId: { not: customerId } },
-          include: {
+          select: {
+            portalStatus: true,
+            role: true,
+            userId: true,
             user: {
               include: {
                 quotes: true,
@@ -611,9 +613,14 @@ export async function getDetailedCustomer(customerId: number) {
       }
     })
 
-    const organizationUsers: any[] = (orgWithMembers?.memberships || []).map((m: any) => ({
+    const memberships: any[] = orgWithMembers?.memberships || []
+    const ownerMembership = memberships.find((m: any) => m.userId === customerId)
+    const organizationUsers: any[] = memberships
+      .filter((m: any) => m.userId !== customerId)
+      .map((m: any) => ({
       ...m.user,
       organizationRole: m.role,
+      membershipPortalStatus: m.portalStatus,
     }))
 
     // Initialize with main user's data
@@ -699,7 +706,7 @@ export async function getDetailedCustomer(customerId: number) {
           phone: user.phone || '',
           email: user.email,
           isPrimary: true,
-          hasPortalAccess: user.portalStatus === 'ACTIVE'
+          hasPortalAccess: (ownerMembership?.portalStatus || user.portalStatus) === 'ACTIVE'
         },
         // Organization users as additional contacts
         ...organizationUsers.map((orgUser: any) => ({
@@ -709,7 +716,7 @@ export async function getDetailedCustomer(customerId: number) {
           phone: orgUser.phone || '',
           email: orgUser.email,
           isPrimary: false,
-          hasPortalAccess: orgUser.portalStatus === 'ACTIVE'
+          hasPortalAccess: orgUser.membershipPortalStatus === 'ACTIVE'
         }))
       ],
       savedAddresses: [

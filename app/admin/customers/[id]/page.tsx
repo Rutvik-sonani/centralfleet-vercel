@@ -748,6 +748,7 @@ export default function CustomerDetailPage() {
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ organizationPrimaryUserId: Number(customerId) }),
       })
 
       const data = await response.json()
@@ -785,6 +786,7 @@ export default function CustomerDetailPage() {
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ organizationPrimaryUserId: Number(customerId) }),
       })
 
       const data = await response.json()
