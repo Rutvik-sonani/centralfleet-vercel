@@ -94,7 +94,8 @@ import {
   Edit3,
   Loader2,
   Shield,
-  AlertTriangle
+  AlertTriangle,
+  Copy
 } from "lucide-react"
 
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
@@ -341,6 +342,26 @@ const getStatusSpecificQuotes = (
   return mockQuotes
 }
 
+const cleanValue = (value?: string | null): string => (value || "").trim()
+
+const buildVehicleName = (vehicle?: {
+  year?: string
+  make?: string
+  model?: string
+  type?: string
+} | null): string => {
+  if (!vehicle) return "N/A"
+  const name = [cleanValue(vehicle.year), cleanValue(vehicle.make), cleanValue(vehicle.model), cleanValue(vehicle.type)]
+    .filter(Boolean)
+    .join(" ")
+  return name || "N/A"
+}
+
+const buildCityState = (city?: string | null, state?: string | null): string => {
+  const value = [cleanValue(city), cleanValue(state)].filter(Boolean).join(", ")
+  return value || "N/A"
+}
+
 export default function AdminQuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
@@ -434,6 +455,57 @@ export default function AdminQuoteDetailsPage() {
     responseMessage: '',
     adminNotes: ''
   })
+
+  const handleCopyDetails = useCallback(async () => {
+    if (!quote) return
+
+    const vehicles = Array.isArray(quote.vehicles) ? quote.vehicles : []
+    const pickupAddress = cleanValue(quote.route?.pickup?.address) || cleanValue((quote as any)?.pickup_address) || "N/A"
+    const dropoffAddress = cleanValue(quote.route?.delivery?.address) || cleanValue((quote as any)?.delivery_address) || "N/A"
+
+    const originCity = cleanValue(quote.route?.pickup?.city) || cleanValue((quote as any)?.pickup_city)
+    const originState = cleanValue(quote.route?.pickup?.state) || cleanValue((quote as any)?.pickup_state)
+    const destinationCity = cleanValue(quote.route?.delivery?.city) || cleanValue((quote as any)?.delivery_city)
+    const destinationState = cleanValue(quote.route?.delivery?.state) || cleanValue((quote as any)?.delivery_state)
+
+    const routeLine = `${buildCityState(originCity, originState)} \u2192 ${buildCityState(destinationCity, destinationState)}`
+
+    const vehicleSection =
+      vehicles.length <= 1
+        ? [
+            `Vehicle: ${buildVehicleName(vehicles[0])}`,
+            `VIN: ${cleanValue(vehicles[0]?.vin) || "N/A"}`,
+          ].join("\n")
+        : vehicles
+            .map(
+              (vehicle, index) =>
+                `Vehicle ${index + 1}: ${buildVehicleName(vehicle)}\nVIN: ${cleanValue(vehicle?.vin) || "N/A"}`
+            )
+            .join("\n\n")
+
+    const copyText = [
+      vehicleSection,
+      "",
+      "Pickup Address:",
+      pickupAddress,
+      "",
+      "Drop-off Address:",
+      dropoffAddress,
+      "",
+      "Route:",
+      routeLine,
+    ].join("\n")
+
+    try {
+      await navigator.clipboard.writeText(copyText.trim())
+      toast({
+        title: "Success",
+        description: "Copied successfully",
+      })
+    } catch {
+      window.alert("Copied successfully")
+    }
+  }, [quote, toast])
 
   // Edit Received Quote Modal States
   const [showEditReceivedQuoteModal, setShowEditReceivedQuoteModal] = useState(false)
@@ -3924,6 +3996,15 @@ Central Fleet Team`,
                   </Button>
                 ) : null
               })()}
+              <Button
+                onClick={handleCopyDetails}
+                variant="outline"
+                size="sm"
+                className="bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+              >
+                <Copy className="h-4 w-4 mr-2" />
+                Copy Details
+              </Button>
               <Link
                 href="/admin/quotes"
                 className="inline-flex items-center px-4 py-2 border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors font-medium text-sm"
