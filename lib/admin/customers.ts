@@ -907,25 +907,46 @@ export async function addCustomerContact(customerId: number, contactData: any): 
       organizationRole = 'ADMIN'
     }
 
-    // Create new organization user
-    const newUser = await prisma.user.create({
-      data: {
-        email: contactData.email,
-        firstName: firstName,
-        lastName: lastName,
-        company: parentOrg.company,
-        role: 'CUSTOMER',
-        phone: contactData.phone || '',
-        passwordHash: 'temp_password_hash', // In real app, generate proper hash
-        notificationPreferences: {
-          // Store legacy "contact role" for UI notes + display.
-          contactRole: organizationRole,
-          isContactUser: true,
-          isPrimaryContact: contactData.isPrimary || false,
-          contactTitle: contactData.title || 'Contact',
-        } as any,
-      }
+    // Multi-org behavior: reuse existing user by email if present,
+    // otherwise create a new customer user.
+    const existingUser = await prisma.user.findUnique({
+      where: { email: String(contactData.email).toLowerCase() }
     })
+
+    const targetUser = existingUser
+      ? await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            firstName: firstName || existingUser.firstName,
+            lastName: lastName || existingUser.lastName,
+            phone: contactData.phone || existingUser.phone,
+            company: parentOrg.company || existingUser.company,
+            role: 'CUSTOMER',
+            notificationPreferences: {
+              contactRole: organizationRole,
+              isContactUser: true,
+              isPrimaryContact: contactData.isPrimary || false,
+              contactTitle: contactData.title || 'Contact',
+            } as any,
+          }
+        })
+      : await prisma.user.create({
+          data: {
+            email: String(contactData.email).toLowerCase(),
+            firstName: firstName,
+            lastName: lastName,
+            company: parentOrg.company,
+            role: 'CUSTOMER',
+            phone: contactData.phone || '',
+            passwordHash: 'temp_password_hash', // In real app, generate proper hash
+            notificationPreferences: {
+              contactRole: organizationRole,
+              isContactUser: true,
+              isPrimaryContact: contactData.isPrimary || false,
+              contactTitle: contactData.title || 'Contact',
+            } as any,
+          }
+        })
 
     // Ensure contact is linked to the customer's organization (current schema)
     let organization = await (prisma as any).organization.findFirst({
@@ -952,10 +973,17 @@ export async function addCustomerContact(customerId: number, contactData: any): 
       })
     }
 
-    await (prisma as any).organizationMembership.create({
-      data: {
+    await (prisma as any).organizationMembership.upsert({
+      where: {
+        organizationId_userId: {
+          organizationId: organization.id,
+          userId: targetUser.id
+        }
+      },
+      update: { role: organizationRole },
+      create: {
         organizationId: organization.id,
-        userId: newUser.id,
+        userId: targetUser.id,
         role: organizationRole
       }
     })
@@ -965,14 +993,14 @@ export async function addCustomerContact(customerId: number, contactData: any): 
 
     // Return in expected CustomerContact format
     return {
-      id: newUser.id.toString(),
-      name: `${newUser.firstName} ${newUser.lastName}`,
+      id: targetUser.id.toString(),
+      name: `${targetUser.firstName} ${targetUser.lastName}`,
       role: organizationRole,
-      phone: newUser.phone || '',
-      email: newUser.email,
+      phone: targetUser.phone || '',
+      email: targetUser.email,
       isPrimary: false,
       customerId: customerId,
-      created_at: newUser.createdAt.toISOString()
+      created_at: targetUser.createdAt.toISOString()
     }
   } catch (error) {
     console.error('Error adding organization user:', error)

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters } from '@/lib/admin/customers'
+import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters, addCustomerContact } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -243,7 +243,8 @@ export async function POST(request: NextRequest) {
         console.log('Storing contact users for customer:', newUser.id)
         console.log('Contacts data:', JSON.stringify(contacts, null, 2))
         
-        // Create contact users in the database
+        // Add contacts at organization level. This supports multi-org membership
+        // for an existing user with the same email.
         const contactPromises = contacts.map(async (contact, index) => {
           console.log(`Processing contact ${index + 1}:`, {
             name: contact.name,
@@ -256,55 +257,15 @@ export async function POST(request: NextRequest) {
             return null
           }
 
-          // Create contact user
-          const contactUser = await createUserWithoutPassword({
-            email: contact.email.toLowerCase(),
-            firstName: contact.name.split(' ')[0] || contact.name,
-            lastName: contact.name.split(' ').slice(1).join(' ') || '',
-            company: company.trim(), // Same company as main customer
-            role: 'CUSTOMER'
-          })
+          const addedContact = await addCustomerContact(parseInt(newUser.id), contact)
+          if (!addedContact) return null
 
-          if (contactUser) {
-            // Map contact role into a persisted JSON field.
-            // The old implementation stored this via `User.organizationRole` + `parentUserId`, which no longer exists in the current schema.
-            let organizationRole: 'ADMIN' | 'MEMBER' = 'MEMBER'
-            if (contact.role && String(contact.role).toLowerCase().includes('admin')) {
-              organizationRole = 'ADMIN'
-            }
-
-            // Update user with contact info (no billing address for contacts)
-            await prisma.user.update({
-              where: { id: parseInt(contactUser.id) },
-              data: {
-                // Store contact info in additional data
-                notificationPreferences: {
-                  isContactUser: true,
-                  isPrimaryContact: contact.isPrimary || false,
-                  contactTitle: contact.title || 'Contact',
-                  contactRole: organizationRole,
-                }
-              }
-            })
-
-            // Add org membership for this contact user
-            await (prisma as any).organizationMembership.create({
-              data: {
-                organizationId: createdOrganization.id,
-                userId: parseInt(contactUser.id),
-                role: organizationRole
-              }
-            })
-
-            return {
-              id: contactUser.id,
-              name: contact.name,
-              email: contact.email,
-              isPrimary: contact.isPrimary
-            }
+          return {
+            id: addedContact.id,
+            name: addedContact.name,
+            email: addedContact.email,
+            isPrimary: addedContact.isPrimary
           }
-          
-          return null
         })
 
         const results = await Promise.all(contactPromises)
