@@ -54,7 +54,7 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children, currentPage = "dashboard" }: DashboardLayoutProps) {
-  const { user, logout } = useAuth()
+  const { user, logout, switchOrganization } = useAuth()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
   const [notificationCount, setNotificationCount] = useState(0)
@@ -64,6 +64,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
   const { isMobile } = useMobileOptimizations()
   const { counts: customerCounts, loading: countsLoading } = useCustomerCounts()
+  const [isSwitchingOrg, setIsSwitchingOrg] = useState(false)
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -76,6 +77,18 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const handleLogout = async () => {
     if (confirm("Are you sure you want to log out?")) {
       await logout()
+    }
+  }
+
+  const handleOrganizationChange = async (orgId: string) => {
+    if (!user || orgId === user.organizationId) return
+    setIsSwitchingOrg(true)
+    try {
+      await switchOrganization(orgId)
+      // Refresh current page data after org switch
+      window.location.reload()
+    } finally {
+      setIsSwitchingOrg(false)
     }
   }
 
@@ -317,6 +330,23 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
                               {user?.organizationRole}
                             </span>
                           </div>
+                        {Array.isArray(user?.organizations) && user.organizations.length > 1 && (
+                          <div className="mt-3">
+                            <label className="block text-[11px] font-medium text-gray-500 mb-1">Switch organization</label>
+                            <select
+                              value={user.organizationId}
+                              onChange={(e) => handleOrganizationChange(e.target.value)}
+                              disabled={isSwitchingOrg}
+                              className="w-full text-xs border border-gray-200 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                              {user.organizations.map((org) => (
+                                <option key={org.id} value={org.id}>
+                                  {org.name} ({org.role})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                         </div>
                         <Link
                           href="/profile"
