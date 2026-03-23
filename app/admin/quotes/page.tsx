@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 import DashboardLayout from "@/components/layout/admin-layout";
 import { useAdminQuotes, useQuoteStats, AdminQuote } from "@/lib/api/admin-quotes"
@@ -114,6 +115,29 @@ const getQuoteDurationInfo = (createdAt?: string, updatedAt?: string, status?: s
   }
 }
 
+const formatVehicleName = (vehicle: AdminQuote["vehicles"][number] | undefined) => {
+  if (!vehicle) return "No vehicle data"
+  return `${vehicle.year} ${vehicle.make} ${vehicle.model}${vehicle.type ? ` ${vehicle.type}` : ""}`.trim()
+}
+
+const formatCityState = (city?: string, state?: string) => {
+  const parts = [city, state].filter(Boolean)
+  return parts.length ? parts.join(", ") : "N/A"
+}
+
+const getQuoteRouteSummary = (quote: AdminQuote) => {
+  const pickup = formatCityState(
+    quote.pickup_city || quote.route?.pickup?.city,
+    quote.pickup_state || quote.route?.pickup?.state
+  )
+  const delivery = formatCityState(
+    quote.delivery_city || quote.route?.delivery?.city,
+    quote.delivery_state || quote.route?.delivery?.state
+  )
+
+  return `${pickup} \u2192 ${delivery}`
+}
+
 function AdminQuotesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -152,6 +176,7 @@ function AdminQuotesContent() {
   // Local state for UI
   const [selectedQuotes, setSelectedQuotes] = useState<string[]>([])
   const [viewMode, setViewMode] = useState<"table" | "tiles">("table")
+  const [openVehiclePopover, setOpenVehiclePopover] = useState<string | number | null>(null)
   const [searchTerm, setSearchTerm] = useState(() => searchParams?.get('search') || "")
   const [statusFilter, setStatusFilter] = useState(() => searchParams?.get('status') || "all")
   const [vaFilter, setVaFilter] = useState(() => searchParams?.get('assigned_va') || "all")
@@ -982,26 +1007,55 @@ function AdminQuotesContent() {
                         )}
                         {visibleColumns.vehicle && (
                           <td className="py-3 px-6">
-                            <Link
-                              href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                              className="block"
-                            >
-                              <div className="space-y-0.5">
-                                <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[160px]">
-                                  {quote.vehicles && quote.vehicles.length > 0 ? (
-                                    quote.vehicles.length === 1
-                                      ? `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}${quote.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}`.trim()
-                                      : `${quote.vehicles[0]?.year} ${quote.vehicles[0]?.make} ${quote.vehicles[0]?.model}${quote.vehicles[0]?.type ? ` ${quote.vehicles[0].type}` : ''}`.trim() + ` +${quote.vehicles.length - 1} more`
-                                  ) : 'No vehicles'}
+                            <div className="space-y-1.5">
+                              <Link
+                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                className="block"
+                              >
+                                <p className="text-sm font-semibold text-gray-900 leading-tight">
+                                  {formatVehicleName(quote.vehicles?.[0])}
                                 </p>
-                                <div className="flex items-center text-xs text-gray-500 leading-tight">
-                                  <Car className="h-3 w-3 mr-1" />
-                                  <span>
-                                    {quote.vehicles?.length || 0} vehicle{(quote.vehicles?.length || 0) !== 1 ? "s" : ""}
-                                  </span>
-                                </div>
-                              </div>
-                            </Link>
+                                <p className="text-xs text-gray-500 leading-tight">
+                                  VIN: {quote.vehicles?.[0]?.vin || "N/A"}
+                                </p>
+                              </Link>
+                              {(quote.vehicles?.length || 0) > 1 && (
+                                <Popover
+                                  open={openVehiclePopover === (quote.quote_id || quote.id)}
+                                  onOpenChange={(open) =>
+                                    setOpenVehiclePopover(open ? (quote.quote_id || quote.id) : null)
+                                  }
+                                >
+                                  <PopoverTrigger asChild>
+                                    <button
+                                      type="button"
+                                      className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors"
+                                    >
+                                      +{(quote.vehicles?.length || 1) - 1} more vehicle{(quote.vehicles?.length || 0) - 1 > 1 ? "s" : ""}
+                                    </button>
+                                  </PopoverTrigger>
+                                  <PopoverContent align="start" className="w-[320px] p-0">
+                                    <div className="p-3 border-b border-gray-100">
+                                      <p className="text-sm font-semibold text-gray-900">
+                                        All Vehicles ({quote.vehicles?.length || 0})
+                                      </p>
+                                    </div>
+                                    <div className="max-h-72 overflow-y-auto">
+                                      {quote.vehicles?.map((vehicle, index) => (
+                                        <div key={`${quote.quote_id || quote.id}-vehicle-${index}`} className="px-3 py-3 border-b border-gray-100 last:border-b-0">
+                                          <p className="text-sm font-medium text-gray-900">
+                                            {index + 1}. {formatVehicleName(vehicle)}
+                                          </p>
+                                          <p className="text-xs text-gray-500 mt-0.5">
+                                            VIN: {vehicle.vin || "N/A"}
+                                          </p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </PopoverContent>
+                                </Popover>
+                              )}
+                            </div>
                           </td>
                         )}
                         {visibleColumns.route && (
@@ -1013,22 +1067,8 @@ function AdminQuotesContent() {
                               <div className="space-y-0.5">
                                 <div className="flex items-center text-sm text-gray-600 leading-tight">
                                   <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                  <span 
-                                    className="truncate max-w-[140px] cursor-help" 
-                                    title={`${quote.pickup_address && quote.pickup_city ? (
-                                      `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''}`
-                                    ) : quote.route?.pickup?.address || quote.pickup_city || 'N/A'} → ${
-                                      quote.delivery_address && quote.delivery_city ? (
-                                        `${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
-                                      ) : quote.route?.delivery?.address || quote.delivery_city || 'N/A'
-                                    }`}
-                                  >
-                                    {quote.pickup_address && quote.pickup_city ? (
-                                      `${quote.pickup_address}, ${quote.pickup_city}, ${quote.pickup_state} ${quote.pickup_zip || ''} → ${quote.delivery_address}, ${quote.delivery_city}, ${quote.delivery_state} ${quote.delivery_zip || ''}`
-                                    ) : quote.route ? 
-                                      `${quote.route.from} → ${quote.route.to}` : 
-                                      `${quote.pickup_city || 'N/A'} → ${quote.delivery_city || 'N/A'}`
-                                    }
+                                  <span className="whitespace-normal break-words">
+                                    {getQuoteRouteSummary(quote)}
                                   </span>
                                 </div>
                               </div>
