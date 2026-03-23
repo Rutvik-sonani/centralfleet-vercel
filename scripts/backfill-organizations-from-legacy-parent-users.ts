@@ -56,6 +56,8 @@ const oldUrl = process.env.OLD_DATABASE_URL || ''
 const newUrl = process.env.NEW_DATABASE_URL || process.env.DATABASE_URL || ''
 const apply = process.env.APPLY === '1' || process.env.APPLY === 'true'
 const disableSsl = process.env.PGSSL_DISABLE === '1' || process.env.PGSSL_DISABLE === 'true'
+const oldDisableSsl = process.env.OLD_PGSSL_DISABLE === '1' || process.env.OLD_PGSSL_DISABLE === 'true'
+const newDisableSsl = process.env.NEW_PGSSL_DISABLE === '1' || process.env.NEW_PGSSL_DISABLE === 'true'
 
 function asRole(raw: string | null | undefined): 'OWNER' | 'ADMIN' | 'MEMBER' {
   const val = (raw || '').toLowerCase().trim()
@@ -83,6 +85,27 @@ function maskUrl(url: string): string {
   }
 }
 
+function isLocalHost(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return ['localhost', '127.0.0.1', '::1'].includes(u.hostname)
+  } catch {
+    return false
+  }
+}
+
+function normalizeUrlForSsl(url: string, sslDisabled: boolean): string {
+  if (!sslDisabled) return url
+  try {
+    const u = new URL(url)
+    u.searchParams.delete('sslmode')
+    u.searchParams.delete('channel_binding')
+    return u.toString()
+  } catch {
+    return url
+  }
+}
+
 async function scalarBool(client: Client, sql: string, params: unknown[] = []): Promise<boolean> {
   const res = await client.query(sql, params)
   return Boolean(res.rows[0] && Object.values(res.rows[0])[0])
@@ -96,13 +119,16 @@ async function main() {
     throw new Error('NEW_DATABASE_URL (or DATABASE_URL) is required')
   }
 
+  const effectiveOldDisableSsl = disableSsl || oldDisableSsl || isLocalHost(oldUrl)
+  const effectiveNewDisableSsl = disableSsl || newDisableSsl || isLocalHost(newUrl)
+
   const oldDb = new Client({
-    connectionString: oldUrl,
-    ssl: disableSsl ? false : { rejectUnauthorized: false },
+    connectionString: normalizeUrlForSsl(oldUrl, effectiveOldDisableSsl),
+    ssl: effectiveOldDisableSsl ? false : { rejectUnauthorized: false },
   })
   const newDb = new Client({
-    connectionString: newUrl,
-    ssl: disableSsl ? false : { rejectUnauthorized: false },
+    connectionString: normalizeUrlForSsl(newUrl, effectiveNewDisableSsl),
+    ssl: effectiveNewDisableSsl ? false : { rejectUnauthorized: false },
   })
 
   await oldDb.connect()
@@ -111,7 +137,10 @@ async function main() {
   try {
     console.log('=== Organization Backfill (2-DB) ===')
     console.log(`Mode: ${apply ? 'APPLY (writes enabled)' : 'PREVIEW (dry run)'}`)
-    console.log(`SSL: ${disableSsl ? 'disabled (PGSSL_DISABLE=1)' : 'enabled (rejectUnauthorized=false)'}`)
+    console.log(
+      `SSL: OLD=${effectiveOldDisableSsl ? 'disabled' : 'enabled (rejectUnauthorized=false)'} | ` +
+        `NEW=${effectiveNewDisableSsl ? 'disabled' : 'enabled (rejectUnauthorized=false)'}`
+    )
     console.log(`OLD DB: ${maskUrl(oldUrl)}`)
     console.log(`NEW DB: ${maskUrl(newUrl)}`)
 

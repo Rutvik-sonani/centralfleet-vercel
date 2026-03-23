@@ -23,7 +23,8 @@ export function useCustomerCounts() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const lastFetchRef = useRef<number>(0)
-  const isInitializedRef = useRef(false)
+
+  const cacheKey = user ? `customer-${user.id}-org-${user.organizationId}` : ''
 
   const fetchCounts = async (forceRefresh = false) => {
     if (!user) {
@@ -31,7 +32,6 @@ export function useCustomerCounts() {
     }
 
     const now = Date.now()
-    const cacheKey = `customer-${user.id}`
     const cached = countsCache.get(cacheKey)
 
     // Check if we have valid cached data and don't need to force refresh
@@ -94,18 +94,18 @@ export function useCustomerCounts() {
   }
 
   useEffect(() => {
-    if (user && !isInitializedRef.current) {
-      isInitializedRef.current = true
-      fetchCounts()
+    if (user) {
+      // Force refresh when organization changes so sidebar counts stay in sync.
+      fetchCounts(true)
     }
-  }, [user])
+  }, [user?.id, user?.organizationId])
 
   // Cleanup cache when user changes
   useEffect(() => {
     return () => {
       if (user) {
-        // Keep cache for current user, clear others
-        const currentUserKey = `customer-${user.id}`
+        // Keep only current user+organization cache, clear others
+        const currentUserKey = `customer-${user.id}-org-${user.organizationId}`
         for (const [key] of countsCache) {
           if (key !== currentUserKey) {
             countsCache.delete(key)

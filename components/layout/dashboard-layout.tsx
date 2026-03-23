@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Truck,
@@ -23,6 +23,7 @@ import {
   Users,
 } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import ProtectedRoute from "@/components/auth/protected-route"
 import NotificationsModal from "@/components/modals/notifications-modal"
@@ -56,6 +57,7 @@ interface DashboardLayoutProps {
 
 export default function DashboardLayout({ children, currentPage = "dashboard" }: DashboardLayoutProps) {
   const { user, logout, switchOrganization } = useAuth()
+  const router = useRouter()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
   const [notificationCount, setNotificationCount] = useState(0)
@@ -66,6 +68,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
   const { isMobile } = useMobileOptimizations()
   const { counts: customerCounts, loading: countsLoading } = useCustomerCounts()
   const [isSwitchingOrg, setIsSwitchingOrg] = useState(false)
+  const lastRequestedOrgRef = useRef<string | null>(null)
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, id: "dashboard" },
@@ -83,13 +86,16 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
 
   const handleOrganizationChange = async (orgId: string) => {
     if (!user || orgId === user.organizationId) return
+    if (isSwitchingOrg || lastRequestedOrgRef.current === orgId) return
+    lastRequestedOrgRef.current = orgId
     setIsSwitchingOrg(true)
     try {
       await switchOrganization(orgId)
-      // Refresh current page data after org switch
-      window.location.reload()
+      // Soft refresh keeps UX smooth and avoids double full-page reloads.
+      router.refresh()
     } finally {
       setIsSwitchingOrg(false)
+      lastRequestedOrgRef.current = null
     }
   }
 

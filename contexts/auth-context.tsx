@@ -182,6 +182,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         
         // Add a small delay to ensure cookie is properly set before checking server session
         await new Promise(resolve => setTimeout(resolve, 500))
+
+        // Immediately hydrate full user profile (including organizations list)
+        // so organization switcher is available right after first login.
+        try {
+          const profileResponse = await fetch('/api/profile/me', {
+            method: 'GET',
+            credentials: 'include',
+            headers: { 'Cache-Control': 'no-cache' }
+          })
+          if (profileResponse.ok) {
+            const profileData = await profileResponse.json()
+            if (profileData.success && profileData.user) {
+              setUser(profileData.user)
+              if (typeof window !== 'undefined') {
+                localStorage.setItem("central-fleet-user", JSON.stringify(profileData.user))
+              }
+            }
+          }
+        } catch (profileError) {
+          console.warn('AuthContext: Profile hydration after login failed:', profileError)
+          // Non-blocking: keep login successful with initial payload.
+        }
         
         return { success: true, user: data.user }
       } else {
