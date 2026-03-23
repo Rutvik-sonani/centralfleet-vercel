@@ -8,6 +8,23 @@ import {
   updateInvoiceLineItems,
   updateInvoiceTermsOnly
 } from '@/lib/invoices'
+import { getAuth } from '@/lib/auth'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
+
+async function canAccessInvoice(user: any, invoice: any): Promise<boolean> {
+  if (!user || !invoice) return false
+  if (user.role === 'ADMIN') return true
+
+  const userIdNum = parseInt(user.id)
+  const orgInfo = await getOrganizationInfo(userIdNum)
+  const organizationUserIds = await getOrganizationUserIds(userIdNum)
+
+  if (orgInfo && invoice.organizationId) {
+    return invoice.organizationId === orgInfo.organizationId
+  }
+
+  return organizationUserIds.includes(invoice.userId)
+}
 
 /** Map Prisma user (camelCase) to customer shape (snake_case) for draft invoice — same as invoice details page. */
 function draftUserToCustomer(user: { id: number; firstName: string; lastName: string; email: string; company: string; phone?: string; billingAddress?: { address?: string; street?: string; city?: string; province?: string; postalCode?: string } } | null | undefined) {
@@ -29,6 +46,14 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
     const { id } = await params
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
@@ -222,6 +247,14 @@ export async function GET(
         { status: 404 }
       )
     }
+
+    const hasAccess = await canAccessInvoice(user, invoice)
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
     
     return NextResponse.json({
       success: true,
@@ -241,6 +274,14 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
     const { id } = await params
     const data = await request.json()
     
@@ -267,6 +308,22 @@ export async function PATCH(
       }
     }
     
+    const currentInvoice = await getInvoiceById(numericId)
+    if (!currentInvoice) {
+      return NextResponse.json(
+        { error: 'Invoice not found' },
+        { status: 404 }
+      )
+    }
+
+    const hasAccess = await canAccessInvoice(user, currentInvoice)
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
+      )
+    }
+
     // Helper to write a system note for this invoice
     const writeInvoiceSystemNote = async (invoiceIdNum: number, content: string, activityType?: string) => {
       try {

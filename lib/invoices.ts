@@ -207,6 +207,7 @@ export interface DraftInvoiceLineItem {
 export interface CreateInvoiceData {
   order_id: number
   user_id: number
+  organization_id?: number
   issue_date?: string
   due_date?: string
   subtotal: number
@@ -290,17 +291,19 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
         totalAmount: data.total_amount
       })
       
-      const sourceOrder = await tx.order.findUnique({
-        where: { id: data.order_id },
-        select: { organizationId: true }
-      })
+      const sourceOrder = data.organization_id
+        ? null
+        : await tx.order.findUnique({
+            where: { id: data.order_id },
+            select: { organizationId: true }
+          })
 
       const invoice = await tx.invoice.create({
         data: {
           invoiceId,
           orderId: data.order_id,
           userId: data.user_id,
-          organizationId: sourceOrder?.organizationId || null,
+          organizationId: data.organization_id || sourceOrder?.organizationId || null,
           issueDate,
           dueDate,
           subtotal: data.subtotal,
@@ -886,6 +889,7 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
     const invoiceData: CreateInvoiceData = {
       order_id: orderId,
       user_id: order.userId,
+      organization_id: order.organizationId || undefined,
       subtotal,
       tax_rate: taxRates.gstRate + taxRates.qstRate + taxRates.hstRate + taxRates.pstRate, // Combined for legacy compatibility
       tax_amount: totalTaxAmount,

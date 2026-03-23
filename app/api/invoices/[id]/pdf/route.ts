@@ -3,6 +3,7 @@ import { getInvoiceById, getInvoiceByInvoiceId } from '@/lib/invoices'
 import { transformInvoiceToReactPDF } from '@/lib/invoice-to-react-pdf'
 import { generateInvoicePDFBuffer } from '@/lib/pdf-react'
 import { requireAuth } from '@/lib/middleware/auth'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
 
 /**
  * Customer-facing invoice PDF (same design as admin PDF / popup).
@@ -36,9 +37,21 @@ export async function GET(
     }
 
     const userId = typeof user.id === 'string' ? parseInt(user.id, 10) : user.id
-    const invoiceUserId = (invoice as { userId?: number; user_id?: number }).userId ?? (invoice as { user_id?: number }).user_id
-    if (invoiceUserId !== undefined && invoiceUserId !== userId) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (user.role !== 'ADMIN') {
+      const orgInfo = await getOrganizationInfo(userId)
+      const organizationUserIds = await getOrganizationUserIds(userId)
+      const invoiceOrgId = (invoice as { organizationId?: number; organization_id?: number }).organizationId
+        ?? (invoice as { organization_id?: number }).organization_id
+      const invoiceUserId = (invoice as { userId?: number; user_id?: number }).userId
+        ?? (invoice as { user_id?: number }).user_id
+
+      const hasAccess =
+        (orgInfo && invoiceOrgId ? invoiceOrgId === orgInfo.organizationId : false) ||
+        (invoiceUserId !== undefined && organizationUserIds.includes(invoiceUserId))
+
+      if (!hasAccess) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
     }
 
     const pdfData = transformInvoiceToReactPDF(invoice)

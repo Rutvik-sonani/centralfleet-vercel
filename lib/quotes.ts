@@ -117,6 +117,12 @@ async function generateQuoteId(): Promise<string> {
 export async function createQuote(data: CreateQuoteData): Promise<Quote | null> {
   try {
     console.log('DB: Starting quote creation transaction')
+
+    // Ensure quote is always stamped to an organization when possible.
+    const resolvedOrgId =
+      data.organization_id ??
+      (await getOrganizationInfo(data.user_id))?.organizationId ??
+      null
     
     const result = await prisma.$transaction(async (tx) => {
       // Generate unique quote ID
@@ -142,7 +148,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
         data: {
           quoteId,
           userId: data.user_id,
-          organizationId: data.organization_id || null,
+          organizationId: resolvedOrgId,
           pickupAddress: data.pickup_address,
           pickupCity: data.pickup_city,
           pickupState: data.pickup_state,
@@ -637,6 +643,7 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
           orderId,
           quoteId: updatedQuote.id,
           userId: updatedQuote.userId,
+          organizationId: updatedQuote.organizationId || null,
           vehicleId: vehicle.id,
           status: 'PENDING',
           customerPrice: customerPrice > 0 ? customerPrice : null,

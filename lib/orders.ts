@@ -117,6 +117,7 @@ export interface CarrierQuote {
 export interface CreateOrderData {
   quote_id: number
   user_id: number
+  organization_id?: number
   vehicle_id?: number // Track which specific vehicle this order is for
   carrier_name?: string
   carrier_contact?: string
@@ -300,17 +301,19 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
         userId: data.user_id
       })
       
-      const sourceQuote = await tx.quote.findUnique({
-        where: { id: data.quote_id },
-        select: { organizationId: true }
-      })
+      const sourceQuote = data.organization_id
+        ? null
+        : await tx.quote.findUnique({
+            where: { id: data.quote_id },
+            select: { organizationId: true }
+          })
 
       const order = await tx.order.create({
         data: {
           orderId,
           quoteId: data.quote_id,
           userId: data.user_id,
-          organizationId: sourceQuote?.organizationId || null,
+          organizationId: data.organization_id || sourceQuote?.organizationId || null,
           vehicleId: data.vehicle_id,
           carrierName: data.carrier_name,
           carrierContact: data.carrier_contact,
