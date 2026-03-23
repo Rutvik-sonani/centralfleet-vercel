@@ -134,6 +134,19 @@ export function SidebarCountsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval)
   }, [isClient])
 
+  useEffect(() => {
+    if (!isClient || typeof window === 'undefined') return
+
+    const handleSidebarCountsRefresh = () => {
+      fetchCounts()
+    }
+
+    window.addEventListener('sidebar-counts:refresh', handleSidebarCountsRefresh)
+    return () => {
+      window.removeEventListener('sidebar-counts:refresh', handleSidebarCountsRefresh)
+    }
+  }, [isClient])
+
   const value: SidebarCountsContextType = {
     counts,
     loading,

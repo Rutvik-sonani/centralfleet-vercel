@@ -469,6 +469,9 @@ function AdminQuotesContent() {
               if (response.success) {
                 setSelectedQuotes([])
                 toast.success(response.message || "Quotes deleted")
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("sidebar-counts:refresh"))
+                }
                 return
               }
               toast.error("Failed to delete selected quotes")

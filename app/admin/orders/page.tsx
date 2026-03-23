@@ -591,6 +591,9 @@ function AdminOrdersContent() {
       toast.success(`Soft-deleted ${result.deleted_orders || 0} order(s)`)
       setSelectedOrders([])
       await loadData()
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("sidebar-counts:refresh"))
+      }
     } catch (error) {
       console.error("Error deleting orders:", error)
       toast.error("Failed to delete selected orders")
