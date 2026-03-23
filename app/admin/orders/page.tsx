@@ -188,6 +188,40 @@ const getOrderVehicle = (order: Order) => {
   return order.quote?.vehicles?.[0] || null
 }
 
+const formatOrderAddress = (
+  address?: string,
+  city?: string,
+  state?: string,
+  zip?: string
+): string => {
+  const stateZip = [state, zip].filter(Boolean).join(" ")
+  return [address, city, stateZip].filter(Boolean).join(", ")
+}
+
+const getOrderRouteDisplay = (order: Order) => {
+  const pickupAddress =
+    formatOrderAddress(
+      order.quote?.pickupAddress,
+      order.quote?.pickupCity,
+      order.quote?.pickupState,
+      order.quote?.pickupZip
+    ) || "Pickup address not available"
+
+  const dropoffAddress =
+    formatOrderAddress(
+      order.quote?.deliveryAddress,
+      order.quote?.deliveryCity,
+      order.quote?.deliveryState,
+      order.quote?.deliveryZip
+    ) || "Drop-off address not available"
+
+  return {
+    pickupAddress,
+    dropoffAddress,
+    cityRoute: `${order.quote?.pickupCity || "N/A"} → ${order.quote?.deliveryCity || "N/A"}`,
+  }
+}
+
 const getStatusIcon = (status: string) => {
   switch (status.toLowerCase()) {
     case "delivered":
@@ -1066,12 +1100,12 @@ function AdminOrdersContent() {
                         </th>
                       )}
                       {visibleColumns.vehicle && (
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[220px]">
                           Vehicle
                         </th>
                       )}
                       {visibleColumns.route && (
-                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[260px]">
                           Route
                         </th>
                       )}
@@ -1157,24 +1191,22 @@ function AdminOrdersContent() {
                             </td>
                           )}
                           {visibleColumns.vehicle && (
-                            <td className="py-3 px-6">
+                            <td className="py-3 px-6 min-w-[220px] align-top">
                               <Link
                                 href={`/admin/orders/${order.id}`}
                                 className="block"
                               >
-                                <div className="space-y-0.5">
+                                <div className="space-y-1.5 whitespace-normal break-words">
                                   {(() => {
                                     const vehicle = getOrderVehicle(order)
                                     return vehicle ? (
                                       <>
-                                        <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[180px]">
+                                        <p className="text-sm font-semibold text-gray-900 leading-tight whitespace-normal break-words">
                                           {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                         </p>
-                                        {vehicle.vin && (
-                                          <p className="text-xs text-gray-500 leading-tight truncate max-w-[180px]">
-                                            VIN: {vehicle.vin}
-                                          </p>
-                                        )}
+                                        <p className="text-sm text-gray-500 leading-tight whitespace-nowrap">
+                                          VIN: {vehicle.vin || "N/A"}
+                                        </p>
                                       </>
                                     ) : (
                                       <p className="text-sm text-gray-500">No vehicle data</p>
@@ -1185,36 +1217,29 @@ function AdminOrdersContent() {
                             </td>
                           )}
                           {visibleColumns.route && (
-                            <td className="py-3 px-6">
+                            <td className="py-3 px-6 min-w-[260px] align-top">
                               <Link
                                 href={`/admin/orders/${order.id}`}
                                 className="block"
                               >
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center text-sm text-gray-600 leading-tight">
-                                    <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                    <span 
-                                      className="truncate max-w-[160px] cursor-help" 
-                                      title={`${order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                        `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''}`
-                                      ) : `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'}`} → ${
-                                        order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                          `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
-                                        ) : `${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
-                                      }`}
-                                    >
-                                      {order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                        `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip || ''} → ${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip || ''}`
-                                      ) : (
-                                        `${order.quote?.pickupCity || 'N/A'}, ${order.quote?.pickupState || 'N/A'} → ${order.quote?.deliveryCity || 'N/A'}, ${order.quote?.deliveryState || 'N/A'}`
-                                      )}
-                                    </span>
-                                  </div>
-                                  {order.estimated_pickup_date && (
-                                    <p className="text-xs text-gray-400 leading-tight truncate max-w-[160px]">
-                                      Pickup: {formatDate(order.estimated_pickup_date) || "N/A"}
-                                    </p>
-                                  )}
+                                <div className="space-y-1.5 whitespace-normal break-words">
+                                  {(() => {
+                                    const route = getOrderRouteDisplay(order)
+                                    return (
+                                      <>
+                                        <p className="text-sm text-gray-700 leading-tight whitespace-normal break-words">
+                                          <span className="text-gray-500">Pickup:</span> {route.pickupAddress}
+                                        </p>
+                                        <p className="text-sm text-gray-700 leading-tight whitespace-normal break-words">
+                                          <span className="text-gray-500">Drop-off:</span> {route.dropoffAddress}
+                                        </p>
+                                        <div className="flex items-center gap-1 text-xs text-gray-900 leading-tight whitespace-normal break-words">
+                                          <MapPin className="h-3 w-3 shrink-0 text-gray-400" />
+                                          <span className="font-semibold">{route.cityRoute}</span>
+                                        </div>
+                                      </>
+                                    )
+                                  })()}
                                 </div>
                               </Link>
                             </td>

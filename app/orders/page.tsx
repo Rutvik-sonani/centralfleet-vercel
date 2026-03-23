@@ -179,6 +179,40 @@ const getOrderPricePerVehicle = (order: Order): number => {
   return order.quote?.totalPrice || 0
 }
 
+const formatOrderAddress = (
+  address?: string,
+  city?: string,
+  state?: string,
+  zip?: string
+): string => {
+  const stateZip = [state, zip].filter(Boolean).join(" ")
+  return [address, city, stateZip].filter(Boolean).join(", ")
+}
+
+const getOrderRouteDisplay = (order: Order) => {
+  const pickupAddress = formatOrderAddress(
+    order.quote?.pickupAddress,
+    order.quote?.pickupCity,
+    order.quote?.pickupState,
+    order.quote?.pickupZip
+  ) || "Pickup address not available"
+
+  const dropoffAddress = formatOrderAddress(
+    order.quote?.deliveryAddress,
+    order.quote?.deliveryCity,
+    order.quote?.deliveryState,
+    order.quote?.deliveryZip
+  ) || "Drop-off address not available"
+
+  const cityRoute = `${order.quote?.pickupCity || "N/A"} → ${order.quote?.deliveryCity || "N/A"}`
+
+  return {
+    pickupAddress,
+    dropoffAddress,
+    cityRoute,
+  }
+}
+
 function OrdersContent() {
   const searchParams = useSearchParams()
   const statusParam = searchParams?.get("status")
@@ -538,10 +572,10 @@ function OrdersContent() {
                           <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-40">
                             Order ID
                           </th>
-                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-44">
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[220px]">
                             Vehicle
                           </th>
-                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-48">
+                          <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[260px]">
                             Route
                           </th>
                           <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider w-20">
@@ -575,22 +609,23 @@ function OrdersContent() {
                                 </div>
                               </Link>
                             </td>
-                            <td className="py-3 px-3 w-44">
+                            <td className="py-3 px-3 min-w-[220px] align-top">
                               <Link
                                 href={`/orders/${order.order_id}`}
                                 rel="noopener noreferrer"
                                 className="block"
                               >
-                                <div className="space-y-1">
+                                <div className="space-y-1.5 whitespace-normal break-words">
                                   {(() => {
                                     const vehicle = getOrderVehicle(order)
                                     return vehicle ? (
                                       <>
-                                        <p className="text-xs font-medium text-gray-900 truncate">
+                                        <p className="text-xs font-semibold text-gray-900 whitespace-normal break-words">
                                           {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                         </p>
-                                        <p className="text-xs text-gray-500 truncate">
-                                          VIN: {vehicle.vin || "N/A"}
+                                        <p className="text-[11px] text-gray-500 leading-tight">VIN:</p>
+                                        <p className="text-[11px] text-gray-500 whitespace-normal break-words leading-tight">
+                                          {vehicle.vin || "N/A"}
                                         </p>
                                       </>
                                     ) : (
@@ -600,36 +635,32 @@ function OrdersContent() {
                                 </div>
                               </Link>
                             </td>
-                            <td className="py-3 px-3 w-48">
+                            <td className="py-3 px-3 min-w-[260px] align-top">
                               <Link
                                 href={`/orders/${order.order_id}`}
                                 rel="noopener noreferrer"
                                 className="block"
                               >
-                                <div className="space-y-1">
-                                  <div className="flex items-center text-xs text-gray-600">
-                                    <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                    <span 
-                                      className="truncate cursor-help" 
-                                      title={`${order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                        `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip}`
-                                      ) : order.quote?.pickupCity || "N/A"} → ${
-                                        order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                          `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip}`
-                                        ) : order.quote?.deliveryCity || "N/A"
-                                      }`}
-                                    >
-                                      {order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                        `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip}`
-                                      ) : order.quote?.pickupCity || "N/A"} → {
-                                        order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                          `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip}`
-                                        ) : order.quote?.deliveryCity || "N/A"
-                                      }
-                                    </span>
-                                  </div>
+                                <div className="space-y-1.5 whitespace-normal break-words">
+                                  {(() => {
+                                    const route = getOrderRouteDisplay(order)
+                                    return (
+                                      <>
+                                        <p className="text-xs text-gray-700 whitespace-normal break-words leading-tight">
+                                          <span className="text-gray-500">Pickup:</span> {route.pickupAddress}
+                                        </p>
+                                        <p className="text-xs text-gray-700 whitespace-normal break-words leading-tight">
+                                          <span className="text-gray-500">Drop-off:</span> {route.dropoffAddress}
+                                        </p>
+                                        <div className="flex items-center gap-1 text-xs text-gray-900 whitespace-normal break-words">
+                                          <MapPin className="h-3 w-3 shrink-0 text-gray-400" />
+                                          <span className="font-semibold">{route.cityRoute}</span>
+                                        </div>
+                                      </>
+                                    )
+                                  })()}
                                   {order.estimated_pickup_date && (
-                                    <p className="text-xs text-gray-400 truncate">
+                                    <p className="text-xs text-gray-400 whitespace-normal break-words">
                                       Pickup: {formatDate(order.estimated_pickup_date)}
                                     </p>
                                   )}
@@ -721,25 +752,20 @@ function OrdersContent() {
                           {/* Route Info */}
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Route</p>
-                            <div className="flex items-center text-sm text-gray-900">
-                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <div className="text-xs text-gray-700 leading-tight">
-                                  <div className="truncate">
-                                    {order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip}`
-                                    ) : order.quote?.pickupCity || "N/A"}
-                                  </div>
-                                  <div className="flex items-center mt-1">
-                                    <span className="text-gray-400 mr-1">→</span>
-                                    <div className="truncate">
-                                      {order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                        `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip}`
-                                      ) : order.quote?.deliveryCity || "N/A"}
+                            <div className="space-y-1.5 text-sm text-gray-900 whitespace-normal break-words">
+                              {(() => {
+                                const route = getOrderRouteDisplay(order)
+                                return (
+                                  <>
+                                    <p className="text-xs text-gray-700 whitespace-normal break-words">{route.pickupAddress}</p>
+                                    <p className="text-xs text-gray-700 whitespace-normal break-words">{route.dropoffAddress}</p>
+                                    <div className="flex items-center gap-1 text-xs text-gray-500 whitespace-normal break-words">
+                                      <Truck className="h-3 w-3 shrink-0" />
+                                      <span>{route.cityRoute}</span>
                                     </div>
-                                  </div>
-                                </div>
-                              </div>
+                                  </>
+                                )
+                              })()}
                             </div>
                             {order.estimated_pickup_date && (
                               <p className="text-xs text-gray-600 mt-1">
@@ -863,21 +889,22 @@ function OrdersContent() {
                               </div>
                             </Link>
                           </td>
-                          <td className="py-3 px-6">
+                          <td className="py-3 px-6 min-w-[220px] align-top">
                             <Link
                               href={`/orders/${order.order_id}`}
                               className="block"
                             >
-                              <div className="space-y-0.5">
+                              <div className="space-y-1.5 whitespace-normal break-words">
                                 {(() => {
                                   const vehicle = getOrderVehicle(order)
                                   return vehicle ? (
                                     <>
-                                      <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[200px]">
+                                      <p className="text-sm font-semibold text-gray-900 leading-tight whitespace-normal break-words">
                                         {vehicle.year} {vehicle.make} {vehicle.model}{vehicle.type ? ` ${vehicle.type}` : ''}
                                       </p>
-                                      <p className="text-xs text-gray-500 leading-tight truncate max-w-[200px]">
-                                        VIN: {vehicle.vin || "N/A"}
+                                      <p className="text-xs text-gray-500 leading-tight">VIN:</p>
+                                      <p className="text-xs text-gray-500 leading-tight whitespace-normal break-words">
+                                        {vehicle.vin || "N/A"}
                                       </p>
                                     </>
                                   ) : (
@@ -887,35 +914,31 @@ function OrdersContent() {
                               </div>
                             </Link>
                           </td>
-                          <td className="py-3 px-6">
+                          <td className="py-3 px-6 min-w-[260px] align-top">
                             <Link
                               href={`/orders/${order.order_id}`}
                               className="block"
                             >
-                              <div className="space-y-0.5">
-                                <div className="flex items-center text-sm text-gray-600 leading-tight">
-                                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                  <span 
-                                    className="truncate max-w-[180px] cursor-help" 
-                                    title={`${order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip}`
-                                    ) : order.quote?.pickupCity || "N/A"} → ${
-                                      order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                        `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip}`
-                                      ) : order.quote?.deliveryCity || "N/A"
-                                    }`}
-                                  >
-                                    {order.quote?.pickupAddress && order.quote?.pickupCity ? (
-                                      `${order.quote.pickupAddress}, ${order.quote.pickupCity}, ${order.quote.pickupState} ${order.quote.pickupZip}`
-                                    ) : order.quote?.pickupCity || "N/A"} → {
-                                      order.quote?.deliveryAddress && order.quote?.deliveryCity ? (
-                                        `${order.quote.deliveryAddress}, ${order.quote.deliveryCity}, ${order.quote.deliveryState} ${order.quote.deliveryZip}`
-                                      ) : order.quote?.deliveryCity || "N/A"
-                                    }
-                                  </span>
-                                </div>
+                              <div className="space-y-1.5 whitespace-normal break-words">
+                                {(() => {
+                                  const route = getOrderRouteDisplay(order)
+                                  return (
+                                    <>
+                                      <p className="text-sm text-gray-700 leading-tight whitespace-normal break-words">
+                                        <span className="text-gray-500">Pickup:</span> {route.pickupAddress}
+                                      </p>
+                                      <p className="text-sm text-gray-700 leading-tight whitespace-normal break-words">
+                                        <span className="text-gray-500">Drop-off:</span> {route.dropoffAddress}
+                                      </p>
+                                      <div className="flex items-center gap-1 text-xs text-gray-900 leading-tight whitespace-normal break-words">
+                                        <MapPin className="h-3 w-3 shrink-0 text-gray-400" />
+                                        <span className="font-semibold">{route.cityRoute}</span>
+                                      </div>
+                                    </>
+                                  )
+                                })()}
                                 {order.estimated_pickup_date && (
-                                  <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
+                                  <p className="text-xs text-gray-400 leading-tight whitespace-normal break-words">
                                     Pickup: {formatDate(order.estimated_pickup_date)}
                                   </p>
                                 )}
