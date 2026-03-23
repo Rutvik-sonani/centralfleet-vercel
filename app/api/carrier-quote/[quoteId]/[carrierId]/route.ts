@@ -1,5 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { RateSourceType } from '@prisma/client'
+import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
+
+function parseCityState(location: string): { city: string; state: string } {
+  const trimmed = (location || '').trim()
+  const commaIdx = trimmed.lastIndexOf(',')
+  if (commaIdx === -1) {
+    return { city: trimmed || 'Unknown', state: '' }
+  }
+  return {
+    city: trimmed.slice(0, commaIdx).trim() || 'Unknown',
+    state: trimmed.slice(commaIdx + 1).trim(),
+  }
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100
+}
 
 export async function GET(
   request: NextRequest,
@@ -70,6 +88,8 @@ export async function GET(
         year: vehicle.year.toString(),
         make: vehicle.make,
         model: vehicle.model,
+        vin: vehicle.vin || '',
+        type: vehicle.type || '',
         condition: vehicle.condition,
         transportType: vehicle.transportType
       })),
@@ -117,7 +137,16 @@ export async function POST(
     const { quoteId, carrierId } = await params
     const data = await request.json()
     
-    const { carrierAmount, transitTime, estimatedPickupDate, notes } = data
+    const {
+      carrierAmount,
+      baseRate,
+      totalRate,
+      includeFuelSurcharge,
+      fuelSurchargePercent,
+      transitTime,
+      estimatedPickupDate,
+      notes
+    } = data
 
     // Validate required fields
     if (!carrierAmount || !transitTime) {
@@ -134,17 +163,61 @@ export async function POST(
       )
     }
 
+    const baseAmount = Number(baseRate ?? carrierAmount)
+    if (Number.isNaN(baseAmount) || baseAmount <= 0) {
+      return NextResponse.json(
+        { error: 'Invalid base rate amount' },
+        { status: 400 }
+      )
+    }
+    const isFuelIncludedInAmount = Boolean(includeFuelSurcharge)
+    const fuelPercent = isFuelIncludedInAmount ? 0 : Number(fuelSurchargePercent)
+    if (!isFuelIncludedInAmount && (Number.isNaN(fuelPercent) || fuelPercent < 0)) {
+      return NextResponse.json(
+        { error: 'Invalid fuel surcharge percentage' },
+        { status: 400 }
+      )
+    }
+    const computedTotalRate = isFuelIncludedInAmount
+      ? roundCurrency(baseAmount)
+      : roundCurrency(baseAmount * (1 + fuelPercent / 100))
+    const requestedTotalRate = Number(totalRate)
+    if (!Number.isNaN(requestedTotalRate) && Math.abs(requestedTotalRate - computedTotalRate) > 0.01) {
+      return NextResponse.json(
+        { error: 'Pricing mismatch. Please recalculate and submit again.' },
+        { status: 400 }
+      )
+    }
+
     // Find the quote
     let quote
     if (quoteId.startsWith('QTE-')) {
       quote = await prisma.quote.findFirst({
-        where: { quoteId: quoteId }
+        where: { quoteId: quoteId, deletedAt: null },
+        include: {
+          vehicles: {
+            select: {
+              type: true,
+              transportType: true
+            },
+            take: 1
+          }
+        }
       })
     } else {
       const numericId = parseInt(quoteId)
       if (!isNaN(numericId)) {
-        quote = await prisma.quote.findUnique({
-          where: { id: numericId }
+        quote = await prisma.quote.findFirst({
+          where: { id: numericId, deletedAt: null },
+          include: {
+            vehicles: {
+              select: {
+                type: true,
+                transportType: true
+              },
+              take: 1
+            }
+          }
         })
       }
     }
@@ -226,7 +299,7 @@ export async function POST(
     }
 
     // Calculate customer pricing (add margin to carrier amount)
-    const carrierAmountNum = Number(carrierAmount)
+    const carrierAmountNum = computedTotalRate
     const customerAmountNum = carrierAmountNum * 1.15 // 15% margin
     const marginNum = customerAmountNum - carrierAmountNum
     const marginPercentageNum = (marginNum / customerAmountNum) * 100
@@ -267,6 +340,119 @@ export async function POST(
           status: 'READY_FOR_REVIEW',
           updatedAt: new Date()
         }
+      })
+    }
+
+    // Keep Rate table in sync with carrier quote submission (same behavior as Add Manual Quote flow).
+    const fallbackFrom = parseCityState(quote.pickupAddress || '')
+    const fallbackTo = parseCityState(quote.deliveryAddress || '')
+    const fromCity = (quote.pickupCity || fallbackFrom.city || 'Unknown').trim()
+    const fromState = (quote.pickupState || fallbackFrom.state || '').trim()
+    const toCity = (quote.deliveryCity || fallbackTo.city || 'Unknown').trim()
+    const toState = (quote.deliveryState || fallbackTo.state || '').trim()
+    const vehicleType = (quote.vehicles?.[0]?.type || '').trim() || null
+    const equipmentType = (quote.vehicles?.[0]?.transportType || 'OPEN').toString().toUpperCase()
+
+    const existingRate = await prisma.rate.findFirst({
+      where: {
+        deletedAt: null,
+        fromCity,
+        fromState,
+        toCity,
+        toState,
+        vehicleType,
+        equipmentType,
+        OR: [
+          { carrierId: carrier.id },
+          { carrierName: { equals: carrier.name, mode: 'insensitive' } }
+        ]
+      },
+      select: {
+        id: true,
+        rateId: true,
+        carrierName: true,
+        fromCity: true,
+        fromState: true,
+        toCity: true,
+        toState: true,
+        vehicleType: true,
+        basePrice: true,
+        fuelSurcharge: true,
+        totalRate: true
+      }
+    })
+
+    if (existingRate) {
+      const prevBase = Number(existingRate.basePrice)
+      const prevFuel = Number(existingRate.fuelSurcharge)
+      const prevTotal = Number(existingRate.totalRate)
+      const changed =
+        Math.abs(prevBase - baseAmount) > 0.009 ||
+        Math.abs(prevFuel - fuelPercent) > 0.009 ||
+        Math.abs(prevTotal - computedTotalRate) > 0.009
+
+      await prisma.rate.update({
+        where: { id: existingRate.id },
+        data: {
+          carrierId: carrier.id,
+          carrierName: carrier.name,
+          fromAddress: quote.pickupAddress || null,
+          toAddress: quote.deliveryAddress || null,
+          basePrice: baseAmount,
+          fuelSurcharge: fuelPercent,
+          totalRate: computedTotalRate
+        }
+      })
+
+      if (changed) {
+        await prisma.rateChangeHistory.create({
+          data: {
+            rateId: existingRate.rateId,
+            carrierName: carrier.name,
+            fromCity,
+            fromState,
+            toCity,
+            toState,
+            vehicleType,
+            prevBasePrice: prevBase,
+            newBasePrice: baseAmount,
+            prevFuelSurcharge: prevFuel,
+            newFuelSurcharge: fuelPercent,
+            prevTotalRate: prevTotal,
+            newTotalRate: computedTotalRate,
+            updatedBy: 'Carrier Quote Portal'
+          }
+        })
+      }
+    } else {
+      await prisma.rate.create({
+        data: {
+          rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+          carrierId: carrier.id,
+          carrierName: carrier.name,
+          sourceType: RateSourceType.MANUAL_UPLOAD,
+          fromCity,
+          fromState,
+          fromAddress: quote.pickupAddress || null,
+          toCity,
+          toState,
+          toAddress: quote.deliveryAddress || null,
+          vehicleType,
+          equipmentType,
+          basePrice: baseAmount,
+          fuelSurcharge: fuelPercent,
+          totalRate: computedTotalRate
+        }
+      })
+    }
+
+    // Mapping B: when includeFuelSurcharge=false, sync carrier fuel setting and all carrier rates.
+    if (!isFuelIncludedInAmount) {
+      await syncCarrierFuelSurchargeFromRate({
+        carrierId: carrier.id,
+        carrierName: carrier.name,
+        incomingFuelSurchargePercent: fuelPercent,
+        updatedByDisplay: 'Carrier Quote Portal',
       })
     }
 

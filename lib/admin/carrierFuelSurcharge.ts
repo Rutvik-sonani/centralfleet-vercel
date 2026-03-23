@@ -20,7 +20,7 @@ export async function syncCarrierFuelSurchargeFromRate(
 ): Promise<void> {
   const {
     carrierId: paramCarrierId,
-    carrierName,
+    carrierName: inputCarrierName,
     incomingFuelSurchargePercent,
     updatedByDisplay,
     userId,
@@ -44,7 +44,7 @@ export async function syncCarrierFuelSurchargeFromRate(
   }
   if (!carrier) {
     const found = await prisma.carrier.findFirst({
-      where: { name: { equals: carrierName.trim(), mode: 'insensitive' } },
+      where: { name: { equals: inputCarrierName.trim(), mode: 'insensitive' } },
       select: { id: true, name: true, fuelSurchargeType: true, fuelSurcharge: true },
     })
     carrier = found
@@ -83,8 +83,15 @@ export async function syncCarrierFuelSurchargeFromRate(
     }),
   ])
 
+  const carrierName = (carrier.name || '').trim()
   const rates = await prisma.rate.findMany({
-    where: { OR: [{ carrierId: carrier.id }, { carrierName: carrier.name }], deletedAt: null },
+    where: {
+      deletedAt: null,
+      OR: [
+        { carrierId: carrier.id },
+        { carrierName: { equals: carrierName, mode: 'insensitive' } }
+      ]
+    },
     select: {
       id: true,
       rateId: true,

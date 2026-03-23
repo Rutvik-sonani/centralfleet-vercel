@@ -186,11 +186,17 @@ export async function PATCH(
     // When fuel surcharge % changed, update all this carrier's rates: set fuelSurcharge and recalc totalRate = basePrice * (1 + fuel%/100)
     const prevFuelNum = current.fuelSurcharge != null ? Number(current.fuelSurcharge) : null
     const newFuelNum = newSurcharge != null ? Number(newSurcharge) : null
-    if (newType === 'PERCENTAGE_BASED' && newFuelNum !== null && prevFuelNum !== newFuelNum) {
-      const carrierName = updated.name
+    if (newType === 'PERCENTAGE_BASED' && newFuelNum !== null && (prevFuelNum === null || Math.abs(prevFuelNum - newFuelNum) > 0.001)) {
+      const carrierName = (updated.name || '').trim()
       const updatedByUser = user?.firstName || user?.lastName ? [user.firstName, user.lastName].filter(Boolean).join(' ').trim() : (user?.email ?? 'System')
       const rates = await prisma.rate.findMany({
-        where: { OR: [{ carrierId }, { carrierName: carrierName }], deletedAt: null },
+        where: {
+          deletedAt: null,
+          OR: [
+            { carrierId },
+            { carrierName: { equals: carrierName, mode: 'insensitive' } }
+          ]
+        },
         select: { id: true, rateId: true, carrierName: true, fromCity: true, fromState: true, toCity: true, toState: true, vehicleType: true, basePrice: true, fuelSurcharge: true, totalRate: true },
       })
       for (const rate of rates) {

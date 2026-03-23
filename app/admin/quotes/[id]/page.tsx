@@ -546,8 +546,11 @@ export default function AdminQuoteDetailsPage() {
   // Edit Received Quote Modal States
   const [showEditReceivedQuoteModal, setShowEditReceivedQuoteModal] = useState(false)
   const [currentEditingQuoteId, setCurrentEditingQuoteId] = useState<string | null>(null)
+  const [isSavingEditedQuote, setIsSavingEditedQuote] = useState(false)
   const [editReceivedQuoteData, setEditReceivedQuoteData] = useState({
     quoteAmount: 0,
+    includeFuelSurcharge: false,
+    fuelSurchargePercent: 0,
     transitDays: 0,
     notes: ''
   })
@@ -2211,9 +2214,33 @@ Central Fleet Team`,
   // Edit received quote handler
   const handleEditReceivedQuote = (quote: any) => {
     console.log('Editing received quote:', quote)
+    const carrierIdStr = String(quote?.carrierId ?? quote?.carrier?.id ?? '')
+    const normalizeName = (name: any) =>
+      (name ?? "")
+        .toString()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+    const quoteCarrierName = normalizeName(quote?.carrier?.name ?? quote?.carrierName ?? "")
+    const matchedSignal = historicalRateSignals.find((signal) => {
+      const signalId = signal?.carrierId != null ? String(signal.carrierId) : ""
+      const signalName = normalizeName(signal?.carrierName ?? "")
+      if (carrierIdStr && signalId && carrierIdStr === signalId) return true
+      return !!quoteCarrierName && !!signalName && (
+        quoteCarrierName === signalName ||
+        quoteCarrierName.includes(signalName) ||
+        signalName.includes(quoteCarrierName)
+      )
+    })
+    const currentFuel = matchedSignal?.fuelSurcharge != null ? Number(matchedSignal.fuelSurcharge) : 0
+    const currentBase = matchedSignal?.basePrice != null ? Number(matchedSignal.basePrice) : Number(quote.carrierAmount || 0)
+
     setCurrentEditingQuoteId(quote.id || quote.carrierQuoteId)
     setEditReceivedQuoteData({
-      quoteAmount: quote.carrierAmount || 0,
+      quoteAmount: currentBase,
+      includeFuelSurcharge: currentFuel === 0,
+      fuelSurchargePercent: currentFuel,
       transitDays: quote.transitDays || 0,
       notes: quote.adminNotes || ''
     })
@@ -2231,8 +2258,15 @@ Central Fleet Team`,
       return
     }
 
+    setIsSavingEditedQuote(true)
     try {
       console.log('Saving edited received quote:', editReceivedQuoteData)
+      if (!editReceivedQuoteData.includeFuelSurcharge) {
+        const fuel = Number(editReceivedQuoteData.fuelSurchargePercent)
+        if (Number.isNaN(fuel) || fuel < 0) {
+          throw new Error('Please enter a valid fuel surcharge (%)')
+        }
+      }
 
       const response = await fetch(`/api/admin/carrier-quotes/${currentEditingQuoteId}`, {
         method: 'PATCH',
@@ -2242,6 +2276,12 @@ Central Fleet Team`,
           adminId: adminId,
           pricing: {
             quoteAmount: editReceivedQuoteData.quoteAmount,
+            baseRate: editReceivedQuoteData.quoteAmount,
+            includeFuelSurcharge: editReceivedQuoteData.includeFuelSurcharge,
+            fuelSurchargePercent: editReceivedQuoteData.includeFuelSurcharge ? 0 : editReceivedQuoteData.fuelSurchargePercent,
+            totalRate: editReceivedQuoteData.includeFuelSurcharge
+              ? Math.round(Number(editReceivedQuoteData.quoteAmount || 0) * 100) / 100
+              : Math.round(Number(editReceivedQuoteData.quoteAmount || 0) * (1 + Number(editReceivedQuoteData.fuelSurchargePercent || 0) / 100) * 100) / 100,
             transitDays: editReceivedQuoteData.transitDays,
             notes: editReceivedQuoteData.notes
           }
@@ -2264,11 +2304,15 @@ Central Fleet Team`,
 
       // Refresh the carrier quotes to show updated data
       if (carrierQuotesHook) {
-        carrierQuotesHook.refresh()
+        await carrierQuotesHook.refresh()
       }
       
       // Refresh carrier cost hook to update margin and profit calculations
       await carrierCostHook.refreshData()
+      // Refresh historical price board cards to reflect updated base/fuel/total immediately
+      setHistoricalRatesReloadKey(prev => prev + 1)
+      // Refresh quote details as a final sync step
+      await fetchQuote()
 
     } catch (error) {
       console.error('Error saving edited quote:', error)
@@ -2277,6 +2321,8 @@ Central Fleet Team`,
         description: error instanceof Error ? error.message : "Failed to update received quote. Please try again.",
         variant: "destructive",
       })
+    } finally {
+      setIsSavingEditedQuote(false)
     }
   }
 
@@ -5599,6 +5645,31 @@ Central Fleet Team`,
                         const isSelected = selectedReceivedQuote === receivedQuote.id
                         const displayRate =
                           receivedQuote?.carrierAmount != null ? Number(receivedQuote.carrierAmount) : 0
+                        const carrierIdStr = String(receivedQuote?.carrierId ?? receivedQuote?.carrier?.id ?? '')
+                        const normalizeName = (name: any) =>
+                          (name ?? "")
+                            .toString()
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, " ")
+                            .replace(/\s+/g, " ")
+                            .trim()
+                        const rqCarrierName = normalizeName(receivedQuote?.carrier?.name ?? receivedQuote?.carrierName ?? "")
+                        const matchedSignal = historicalRateSignals.find((signal) => {
+                          const sCarrierId = signal?.carrierId != null ? String(signal.carrierId) : ""
+                          const sCarrierName = normalizeName(signal?.carrierName ?? "")
+                          if (carrierIdStr && sCarrierId && carrierIdStr === sCarrierId) return true
+                          return !!rqCarrierName && !!sCarrierName && (
+                            rqCarrierName === sCarrierName ||
+                            rqCarrierName.includes(sCarrierName) ||
+                            sCarrierName.includes(rqCarrierName)
+                          )
+                        })
+                        const baseDisplay = matchedSignal?.basePrice != null
+                          ? Number(matchedSignal.basePrice).toLocaleString()
+                          : "N/A"
+                        const fuelDisplay = matchedSignal?.fuelSurcharge != null
+                          ? `${matchedSignal.fuelSurcharge}%`
+                          : "N/A"
                         const receivedUpdatedAtText = receivedQuote?.receivedAt
                           ? format(new Date(receivedQuote.receivedAt), "MMM d, yyyy")
                           : "Received"
@@ -5613,7 +5684,7 @@ Central Fleet Team`,
                             <p className="text-base font-semibold text-gray-900">{receivedQuote.carrier?.name || receivedQuote.carrierName || "Unknown Carrier"}</p>
                             <p className="text-3xl font-bold text-gray-900 mt-2">${displayRate.toLocaleString()}</p>
                             <p className="mt-1 text-sm text-gray-600">
-                              Base ${receivedQuote.customerPrice != null ? Number(receivedQuote.customerPrice).toLocaleString() : "N/A"} • Fuel N/A
+                              Base ${baseDisplay} • Fuel {fuelDisplay}
                             </p>
                             <p className="mt-1 text-sm text-gray-600">Vehicle: {historicalVehicleType || "N/A"}</p>
                             <p className="mt-1 text-sm text-gray-700">{historicalRouteFrom} → {historicalRouteTo}</p>
@@ -8352,6 +8423,56 @@ Central Fleet Team`,
                   placeholder="Enter quote amount"
                 />
               </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="editIncludeFuel"
+                  type="checkbox"
+                  checked={editReceivedQuoteData.includeFuelSurcharge}
+                  onChange={(e) =>
+                    setEditReceivedQuoteData({
+                      ...editReceivedQuoteData,
+                      includeFuelSurcharge: e.target.checked,
+                      fuelSurchargePercent: e.target.checked ? 0 : editReceivedQuoteData.fuelSurchargePercent,
+                    })
+                  }
+                  className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <Label htmlFor="editIncludeFuel" className="text-sm cursor-pointer">
+                  Include fuel in amount (no separate surcharge)
+                </Label>
+              </div>
+              {!editReceivedQuoteData.includeFuelSurcharge && (
+                <div>
+                  <Label htmlFor="editFuelPercent">Fuel Surcharge (%)</Label>
+                  <Input
+                    id="editFuelPercent"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editReceivedQuoteData.fuelSurchargePercent || ""}
+                    onChange={(e) =>
+                      setEditReceivedQuoteData({
+                        ...editReceivedQuoteData,
+                        fuelSurchargePercent: Number.parseFloat(e.target.value) || 0,
+                      })
+                    }
+                    placeholder="Enter fuel surcharge %"
+                  />
+                </div>
+              )}
+              <div className="rounded-md bg-gray-50 p-3 text-sm text-gray-700">
+                <div>
+                  Base: ${Number(editReceivedQuoteData.quoteAmount || 0).toLocaleString()} • Fuel: {editReceivedQuoteData.includeFuelSurcharge ? 0 : Number(editReceivedQuoteData.fuelSurchargePercent || 0)}%
+                </div>
+                <div className="font-medium mt-1">
+                  Total: $
+                  {(
+                    editReceivedQuoteData.includeFuelSurcharge
+                      ? Math.round(Number(editReceivedQuoteData.quoteAmount || 0) * 100) / 100
+                      : Math.round(Number(editReceivedQuoteData.quoteAmount || 0) * (1 + Number(editReceivedQuoteData.fuelSurchargePercent || 0) / 100) * 100) / 100
+                  ).toLocaleString()}
+                </div>
+              </div>
               <div>
                 <Label htmlFor="editTransitDays">Transit Time</Label>
                 <div className="relative">
@@ -8395,8 +8516,19 @@ Central Fleet Team`,
                 <Button variant="outline" onClick={() => setShowEditReceivedQuoteModal(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleSaveEditedQuote} className="bg-blue-600 hover:bg-blue-700">
-                  Save Changes
+                <Button
+                  onClick={handleSaveEditedQuote}
+                  className="bg-blue-600 hover:bg-blue-700"
+                  disabled={isSavingEditedQuote}
+                >
+                  {isSavingEditedQuote ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Changes"
+                  )}
                 </Button>
               </div>
             </div>

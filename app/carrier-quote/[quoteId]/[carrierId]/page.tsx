@@ -29,6 +29,8 @@ interface CarrierQuote {
     year: string
     make: string
     model: string
+    vin: string
+    type: string
     condition: string
     transportType: string
   }>
@@ -56,6 +58,8 @@ interface CarrierQuote {
 
 interface QuoteSubmission {
   quoteAmount: string
+  includeFuelSurcharge: boolean
+  fuelSurchargePercent: string
   transitTime: string
   notes: string
 }
@@ -77,6 +81,8 @@ export default function CarrierQuotePage() {
   
   const [submission, setSubmission] = useState<QuoteSubmission>({
     quoteAmount: "",
+    includeFuelSurcharge: false,
+    fuelSurchargePercent: "",
     transitTime: "",
     notes: ""
   })
@@ -155,17 +161,35 @@ export default function CarrierQuotePage() {
       return
     }
 
+    if (!submission.includeFuelSurcharge) {
+      const fuelValue = Number(submission.fuelSurchargePercent)
+      if (submission.fuelSurchargePercent === "" || Number.isNaN(fuelValue) || fuelValue < 0) {
+        setError("Please enter a valid fuel surcharge (%)")
+        return
+      }
+    }
+
     setIsSubmitting(true)
     setError(null)
 
     try {
+      const baseRate = Number(submission.quoteAmount)
+      const fuelSurchargePercent = submission.includeFuelSurcharge ? 0 : Number(submission.fuelSurchargePercent || 0)
+      const totalRate = submission.includeFuelSurcharge
+        ? Math.round(baseRate * 100) / 100
+        : Math.round(baseRate * (1 + fuelSurchargePercent / 100) * 100) / 100
+
       const response = await fetch(`/api/carrier-quote/${quoteId}/${carrierId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          carrierAmount: Number(submission.quoteAmount),
+          carrierAmount: totalRate,
+          baseRate,
+          totalRate,
+          includeFuelSurcharge: submission.includeFuelSurcharge,
+          fuelSurchargePercent,
           transitTime: submission.transitTime,
           notes: submission.notes,
         }),
@@ -426,7 +450,7 @@ export default function CarrierQuotePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <Label htmlFor="quoteAmount" className="text-sm font-medium">
-                    Quote Amount ($) *
+                    Base Quote Amount ($) *
                   </Label>
                   <Input
                     id="quoteAmount"
@@ -439,8 +463,53 @@ export default function CarrierQuotePage() {
                     required
                     className="text-lg"
                   />
-                  <p className="text-xs text-gray-500">Total amount for all vehicles</p>
+                  <p className="text-xs text-gray-500">Enter base amount for all vehicles</p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      id="includeFuelSurcharge"
+                      type="checkbox"
+                      checked={submission.includeFuelSurcharge}
+                      onChange={(e) =>
+                        setSubmission({
+                          ...submission,
+                          includeFuelSurcharge: e.target.checked,
+                          fuelSurchargePercent: e.target.checked ? "" : submission.fuelSurchargePercent,
+                        })
+                      }
+                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <Label htmlFor="includeFuelSurcharge" className="text-xs text-gray-600">
+                      Include fuel in amount (no separate fuel %)
+                    </Label>
+                  </div>
                 </div>
+
+                {!submission.includeFuelSurcharge && (
+                  <div className="space-y-2">
+                    <Label htmlFor="fuelSurchargePercent" className="text-sm font-medium">
+                      Fuel Surcharge (%) *
+                    </Label>
+                    <Input
+                      id="fuelSurchargePercent"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="Enter fuel surcharge %"
+                      value={submission.fuelSurchargePercent}
+                      onChange={(e) => setSubmission({ ...submission, fuelSurchargePercent: e.target.value })}
+                      required={!submission.includeFuelSurcharge}
+                    />
+                    <p className="text-xs text-gray-500">
+                      Total: $
+                      {(() => {
+                        const base = Number(submission.quoteAmount || 0)
+                        const fuel = Number(submission.fuelSurchargePercent || 0)
+                        const total = Math.round(base * (1 + fuel / 100) * 100) / 100
+                        return Number.isFinite(total) ? total.toLocaleString() : "0"
+                      })()}
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <Label htmlFor="transitTime" className="text-sm font-medium">
