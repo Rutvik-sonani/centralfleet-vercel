@@ -169,12 +169,10 @@ export async function DELETE(
     const deletedById = user?.id ? parseInt(String(user.id), 10) : undefined
     const now = new Date()
 
-    // Soft-delete main customer and any organization sub-users under it.
-    const orgUsers = await prisma.user.findMany({
-      where: { parentUserId: customerId, deletedAt: null },
-      select: { id: true },
-    })
-    const ids = [customerId, ...orgUsers.map((u) => u.id)]
+    // Soft-delete main customer.
+    // Legacy implementation attempted to also delete `parentUserId` sub-users.
+    // `parentUserId` does not exist in the current Prisma schema.
+    const ids = [customerId]
 
     await prisma.user.updateMany({
       where: { id: { in: ids }, deletedAt: null },

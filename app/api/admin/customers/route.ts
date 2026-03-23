@@ -244,17 +244,23 @@ export async function POST(request: NextRequest) {
           })
 
           if (contactUser) {
+            // Map contact role into a persisted JSON field.
+            // The old implementation stored this via `User.organizationRole` + `parentUserId`, which no longer exists in the current schema.
+            let organizationRole: 'ADMIN' | 'MEMBER' = 'MEMBER'
+            if (contact.role && String(contact.role).toLowerCase().includes('admin')) {
+              organizationRole = 'ADMIN'
+            }
+
             // Update user with contact info (no billing address for contacts)
             await prisma.user.update({
               where: { id: parseInt(contactUser.id) },
               data: {
-                // Link to main customer
-                parentUserId: parseInt(newUser.id),
                 // Store contact info in additional data
                 notificationPreferences: {
                   isContactUser: true,
                   isPrimaryContact: contact.isPrimary || false,
-                  contactTitle: contact.title || 'Contact'
+                  contactTitle: contact.title || 'Contact',
+                  contactRole: organizationRole,
                 }
               }
             })
