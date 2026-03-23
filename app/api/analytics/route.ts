@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuth } from '@/lib/auth'
-import { getOrganizationUserIds } from '@/lib/organization'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
 
 export async function GET(req: NextRequest) {
   try {
@@ -26,8 +26,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = req.nextUrl
     const dateRange = searchParams.get("dateRange") || "1year"
 
-    // Get organization user IDs for data access
+    // Resolve active organization context
+    const organizationInfo = await getOrganizationInfo(userIdNum)
     const organizationUserIds = await getOrganizationUserIds(userIdNum)
+    const organizationWhere = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
 
     const now = new Date()
     let startDate: Date
@@ -52,7 +56,7 @@ export async function GET(req: NextRequest) {
     const quotes = await prisma.quote.findMany({
       where: {
         createdAt: { gte: startDate },
-        userId: { in: organizationUserIds }
+        ...organizationWhere
       },
       include: {
         vehicles: true,
@@ -64,7 +68,7 @@ export async function GET(req: NextRequest) {
     const orders = await prisma.order.findMany({
       where: {
         createdAt: { gte: startDate },
-        userId: { in: organizationUserIds }
+        ...organizationWhere
       },
       include: {
         quote: {
@@ -80,7 +84,7 @@ export async function GET(req: NextRequest) {
     const invoices = await prisma.invoice.findMany({
       where: {
         createdAt: { gte: startDate },
-        userId: { in: organizationUserIds }
+        ...organizationWhere
       },
       include: {
         order: {

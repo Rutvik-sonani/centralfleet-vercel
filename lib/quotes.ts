@@ -1,7 +1,7 @@
 import { getInvoiceById } from './invoices'
 import { prisma } from './prisma'
 import { Prisma, Quote as PrismaQuote, QuoteVehicle as PrismaQuoteVehicle, QuoteAttachment as PrismaQuoteAttachment } from '@prisma/client'
-import { getOrganizationUserIds } from './organization'
+import { getOrganizationInfo, getOrganizationUserIds } from './organization'
 
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
@@ -55,6 +55,7 @@ export interface QuoteNote {
 
 export interface CreateQuoteData {
   user_id: number
+  organization_id?: number
   pickup_address: string
   pickup_city: string
   pickup_state: string
@@ -141,6 +142,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
         data: {
           quoteId,
           userId: data.user_id,
+          organizationId: data.organization_id || null,
           pickupAddress: data.pickup_address,
           pickupCity: data.pickup_city,
           pickupState: data.pickup_state,
@@ -235,11 +237,12 @@ export async function getQuotesByOrganization(
   }
 ): Promise<{ quotes: Quote[]; total: number }> {
   try {
+    const organizationInfo = await getOrganizationInfo(userId)
     const organizationUserIds = await getOrganizationUserIds(userId)
-    
-    const whereClause: Prisma.QuoteWhereInput = {
-      userId: { in: organizationUserIds }
-    }
+
+    const whereClause: Prisma.QuoteWhereInput = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
@@ -247,17 +250,22 @@ export async function getQuotesByOrganization(
     
     // Add search functionality
     if (options?.search) {
-      whereClause.OR = [
-        { quoteId: { contains: options.search, mode: 'insensitive' } },
-        { pickupAddress: { contains: options.search, mode: 'insensitive' } },
-        { pickupCity: { contains: options.search, mode: 'insensitive' } },
-        { pickupState: { contains: options.search, mode: 'insensitive' } },
-        { deliveryAddress: { contains: options.search, mode: 'insensitive' } },
-        { deliveryCity: { contains: options.search, mode: 'insensitive' } },
-        { deliveryState: { contains: options.search, mode: 'insensitive' } },
-        { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } },
-        { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } },
-        { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } }
+      ;(whereClause as any).AND = [
+        ...((whereClause as any).AND || []),
+        {
+          OR: [
+            { quoteId: { contains: options.search, mode: 'insensitive' } },
+            { pickupAddress: { contains: options.search, mode: 'insensitive' } },
+            { pickupCity: { contains: options.search, mode: 'insensitive' } },
+            { pickupState: { contains: options.search, mode: 'insensitive' } },
+            { deliveryAddress: { contains: options.search, mode: 'insensitive' } },
+            { deliveryCity: { contains: options.search, mode: 'insensitive' } },
+            { deliveryState: { contains: options.search, mode: 'insensitive' } },
+            { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } },
+            { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } },
+            { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } }
+          ]
+        }
       ]
     }
     
@@ -733,7 +741,11 @@ async function copyVehicleDocumentsToOrder(orderId: number, vehicleId: number, q
  */
 export async function getQuoteSummaryByOrganization(userId: number) {
   try {
+    const organizationInfo = await getOrganizationInfo(userId)
     const organizationUserIds = await getOrganizationUserIds(userId)
+    const baseWhere: Prisma.QuoteWhereInput = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
     
     const [
       pendingQuotes,
@@ -742,16 +754,16 @@ export async function getQuoteSummaryByOrganization(userId: number) {
       totalValueResult
     ] = await Promise.all([
       prisma.quote.count({
-        where: { userId: { in: organizationUserIds }, status: 'REQUESTED' }
+        where: { AND: [baseWhere, { status: 'REQUESTED' }] }
       }),
       prisma.quote.count({
-        where: { userId: { in: organizationUserIds }, status: 'SENT' }
+        where: { AND: [baseWhere, { status: 'SENT' }] }
       }),
       prisma.quote.count({
-        where: { userId: { in: organizationUserIds } }
+        where: baseWhere
       }),
       prisma.quote.aggregate({
-        where: { userId: { in: organizationUserIds } },
+        where: baseWhere,
         _sum: {
           totalPrice: true
         }

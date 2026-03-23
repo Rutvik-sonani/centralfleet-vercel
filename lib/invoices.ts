@@ -1,7 +1,7 @@
 import { prisma } from './prisma'
 import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem, DraftInvoice as PrismaDraftInvoice, DraftInvoiceLineItem as PrismaDraftInvoiceLineItem } from '@prisma/client'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
-import { getOrganizationUserIds } from './organization'
+import { getOrganizationInfo, getOrganizationUserIds } from './organization'
 
 // Tax rate lookup function based on delivery address
 export async function getTaxRates(deliveryAddress: any): Promise<{
@@ -290,11 +290,17 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
         totalAmount: data.total_amount
       })
       
+      const sourceOrder = await tx.order.findUnique({
+        where: { id: data.order_id },
+        select: { organizationId: true }
+      })
+
       const invoice = await tx.invoice.create({
         data: {
           invoiceId,
           orderId: data.order_id,
           userId: data.user_id,
+          organizationId: sourceOrder?.organizationId || null,
           issueDate,
           dueDate,
           subtotal: data.subtotal,
@@ -440,12 +446,13 @@ export async function getInvoicesByUserId(
   }
 ): Promise<{ invoices: Invoice[]; total: number }> {
   try {
+    const organizationInfo = await getOrganizationInfo(userId)
     // Get all user IDs in the organization
     const organizationUserIds = await getOrganizationUserIds(userId)
     
-    const whereClause: Prisma.InvoiceWhereInput = {
-      userId: { in: organizationUserIds }
-    }
+    const whereClause: Prisma.InvoiceWhereInput = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
@@ -453,17 +460,22 @@ export async function getInvoicesByUserId(
     
     // Add search functionality
     if (options?.search) {
-      whereClause.OR = [
-        { invoiceId: { contains: options.search, mode: 'insensitive' } },
-        { paymentMethod: { contains: options.search, mode: 'insensitive' } },
-        { paymentReference: { contains: options.search, mode: 'insensitive' } },
-        { order: { orderId: { contains: options.search, mode: 'insensitive' } } },
-        { order: { vehicle: { vin: { contains: options.search, mode: 'insensitive' } } } },
-        { order: { vehicle: { make: { contains: options.search, mode: 'insensitive' } } } },
-        { order: { vehicle: { model: { contains: options.search, mode: 'insensitive' } } } },
-        { order: { quote: { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } } } },
-        { order: { quote: { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } } } },
-        { order: { quote: { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } } } }
+      ;(whereClause as any).AND = [
+        ...((whereClause as any).AND || []),
+        {
+          OR: [
+            { invoiceId: { contains: options.search, mode: 'insensitive' } },
+            { paymentMethod: { contains: options.search, mode: 'insensitive' } },
+            { paymentReference: { contains: options.search, mode: 'insensitive' } },
+            { order: { orderId: { contains: options.search, mode: 'insensitive' } } },
+            { order: { vehicle: { vin: { contains: options.search, mode: 'insensitive' } } } },
+            { order: { vehicle: { make: { contains: options.search, mode: 'insensitive' } } } },
+            { order: { vehicle: { model: { contains: options.search, mode: 'insensitive' } } } },
+            { order: { quote: { vehicles: { some: { vin: { contains: options.search, mode: 'insensitive' } } } } } },
+            { order: { quote: { vehicles: { some: { make: { contains: options.search, mode: 'insensitive' } } } } } },
+            { order: { quote: { vehicles: { some: { model: { contains: options.search, mode: 'insensitive' } } } } } }
+          ]
+        }
       ]
     }
     
@@ -689,8 +701,12 @@ export async function updateInvoiceStatus(
 
 export async function getInvoiceSummary(userId: number) {
   try {
+    const organizationInfo = await getOrganizationInfo(userId)
     // Get all user IDs in the organization
     const organizationUserIds = await getOrganizationUserIds(userId)
+    const baseWhere: Prisma.InvoiceWhereInput = organizationInfo
+      ? { organizationId: organizationInfo.organizationId }
+      : { userId: { in: organizationUserIds } }
     
     const [
       totalInvoices,
@@ -702,32 +718,36 @@ export async function getInvoiceSummary(userId: number) {
       unpaidAmountResult
     ] = await Promise.all([
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds } }
+        where: baseWhere
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'UNPAID' }
+        where: { AND: [baseWhere, { status: 'UNPAID' }] }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'PAID' }
+        where: { AND: [baseWhere, { status: 'PAID' }] }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'OVERDUE' }
+        where: { AND: [baseWhere, { status: 'OVERDUE' }] }
       }),
       prisma.invoice.count({
-        where: { userId: { in: organizationUserIds }, status: 'PROCESSING' }
+        where: { AND: [baseWhere, { status: 'PROCESSING' }] }
       }),
       prisma.invoice.aggregate({
-        where: { userId: { in: organizationUserIds } },
+        where: baseWhere,
         _sum: {
           totalAmount: true
         }
       }),
       prisma.invoice.aggregate({
         where: { 
-          userId: { in: organizationUserIds },
-          status: {
-            in: ['UNPAID', 'OVERDUE']
-          }
+          AND: [
+            baseWhere,
+            {
+              status: {
+                in: ['UNPAID', 'OVERDUE']
+              }
+            }
+          ]
         },
         _sum: {
           totalAmount: true

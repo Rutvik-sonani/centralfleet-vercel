@@ -4,7 +4,8 @@ import {
   getOrganizationUsers, 
   createOrganizationUser, 
   canManageOrganizationUsers,
-  getOrganizationInfo 
+  getOrganizationInfo,
+  getOrganizationOwnerId
 } from '@/lib/organization'
 
 export async function GET(request: NextRequest) {
@@ -93,8 +94,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Create organization user
+    const ownerUserId = await getOrganizationOwnerId(userId)
+    if (!ownerUserId) {
+      return NextResponse.json(
+        { error: 'Organization owner not found' },
+        { status: 404 }
+      )
+    }
+
     const newUser = await createOrganizationUser({
-      parentUserId: organizationInfo.organizationId,
+      parentUserId: ownerUserId,
       email: data.email,
       firstName: data.firstName,
       lastName: data.lastName,
@@ -116,7 +125,7 @@ export async function POST(request: NextRequest) {
       user: newUser,
       message: 'Organization user created successfully'
     })
-  } catch (error) {
+  } catch (error: any) {
     console.error('Create organization user error:', error)
     
     // Handle specific Prisma errors

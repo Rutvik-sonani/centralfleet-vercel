@@ -71,8 +71,8 @@ export async function getAuth() {
 
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
-    const organizationId = user.parentUserId || user.id;
-    const organizationName = user.organizationName || organizationInfo?.organizationName || `${user.firstName}'s Organization`;
+    const organizationId = organizationInfo?.organizationId || user.id;
+    const organizationName = organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
 
     return {
       user: {
@@ -252,8 +252,8 @@ export async function getUserByEmail(email: string): Promise<User | null> {
 
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
-    const organizationId = user.parentUserId || user.id;
-    const organizationName = user.organizationName || organizationInfo?.organizationName || `${user.firstName}'s Organization`;
+    const organizationId = organizationInfo?.organizationId || user.id;
+    const organizationName = organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
 
     return {
       ...user,
