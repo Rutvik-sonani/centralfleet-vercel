@@ -13,6 +13,7 @@ model User {
   passwordHash                                                         String?                       @map("password_hash") @db.VarChar(255)
   firstName                                                            String                        @map("first_name") @db.VarChar(100)
   lastName                                                             String                        @map("last_name") @db.VarChar(100)
+  /// Display / billing company line; canonical org name is on `Organization.name` (keep aligned via app or migration).
   company                                                              String                        @db.VarChar(255)
   role                                                                 Role                          @default(CUSTOMER)
   createdAt                                                            DateTime                      @default(now()) @map("created_at")
@@ -46,9 +47,6 @@ model User {
   billingAddress                                                       Json?                         @map("billing_address")
   isEmailVerified                                                      Boolean                       @default(false) @map("is_email_verified")
   notificationPreferences                                              Json?                         @map("notification_preferences")
-  organizationName                                                     String?                       @map("organization_name") @db.VarChar(255)
-  organizationRole                                                     OrganizationRole              @default(OWNER) @map("organization_role")
-  parentUserId                                                         Int?                          @map("parent_user_id")
   zohoBillingAddressId                                                 String?                       @map("zoho_billing_address_id") @db.VarChar(50)
   zohoContactId                                                        String?                       @map("zoho_contact_id") @db.VarChar(50)
   addresses                                                            Address[]
@@ -76,8 +74,7 @@ model User {
   quotes                                                               Quote[]
   template_history                                                     template_history[]
   template_usage_logs                                                  template_usage_logs[]
-  parentUser                                                           User?                         @relation("OrganizationUsers", fields: [parentUserId], references: [id])
-  organizationUsers                                                    User[]                        @relation("OrganizationUsers")
+  organizationMemberships                                              OrganizationMembership[]
   carrierNotes                                                         CarrierNote[]
   carriersLastPricingUpdated                                           Carrier[]                     @relation("CarrierLastPricingUpdatedBy")
   fuelSurchargeHistoryUpdates                                          CarrierFuelSurchargeHistory[] @relation("FuelSurchargeHistoryUpdatedBy")
@@ -89,10 +86,44 @@ model User {
   @@map("users")
 }
 
+model Organization {
+  id            Int                      @id @default(autoincrement())
+  name          String                   @db.VarChar(255)
+  slug          String?                  @unique @db.VarChar(100)
+  status        OrganizationStatus       @default(ACTIVE)
+  createdAt     DateTime                 @default(now()) @map("created_at")
+  updatedAt     DateTime                 @updatedAt @map("updated_at")
+  memberships   OrganizationMembership[]
+  quotes        Quote[]
+  orders        Order[]
+  invoices      Invoice[]
+  draftInvoices DraftInvoice[]
+
+  @@index([status])
+  @@map("organizations")
+}
+
+model OrganizationMembership {
+  id             Int              @id @default(autoincrement())
+  organizationId Int              @map("organization_id")
+  userId         Int              @map("user_id")
+  role           OrganizationRole @default(MEMBER)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("organization_memberships")
+}
+
 model Quote {
   id                     Int                   @id @default(autoincrement())
   quoteId                String                @unique @map("quote_id") @db.VarChar(20)
   userId                 Int                   @map("user_id")
+  organizationId         Int?                  @map("organization_id")
   status                 QuoteStatus           @default(REQUESTED)
   pickupAddress          String                @map("pickup_address")
   pickupCity             String?               @map("pickup_city") @db.VarChar(100)
@@ -136,9 +167,11 @@ model Quote {
   quote_documents        quote_documents[]
   quoteNotes             QuoteNote[]
   vehicles               QuoteVehicle[]
+  organization           Organization?         @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([organizationId])
   @@index([status])
   @@index([quoteId])
   @@map("quotes")
@@ -168,6 +201,7 @@ model Order {
   orderId                     String            @unique @map("order_id") @db.VarChar(20)
   quoteId                     Int               @map("quote_id")
   userId                      Int               @map("user_id")
+  organizationId              Int?              @map("organization_id")
   vehicleId                   Int?              @map("vehicle_id")
   status                      OrderStatus       @default(PENDING)
   carrierName                 String?           @map("carrier_name") @db.VarChar(255)
@@ -200,11 +234,13 @@ model Order {
   assignedCarrierQuote        CarrierQuote?     @relation(fields: [assignedCarrierQuoteId], references: [id])
   Carrier                     Carrier?          @relation(fields: [carrierId], references: [id])
   quote                       Quote             @relation(fields: [quoteId], references: [id])
+  organization                Organization?     @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   user                        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                     QuoteVehicle?     @relation(fields: [vehicleId], references: [id])
 
   @@index([quoteId])
   @@index([userId])
+  @@index([organizationId])
   @@index([vehicleId])
   @@index([carrierId])
   @@index([assignedCarrierQuoteId])
@@ -217,6 +253,7 @@ model Invoice {
   invoiceId         String            @unique @map("invoice_id") @db.VarChar(20)
   orderId           Int               @map("order_id")
   userId            Int               @map("user_id")
+  organizationId    Int?              @map("organization_id")
   status            InvoiceStatus     @default(UNPAID)
   issueDate         DateTime          @map("issue_date") @db.Date
   dueDate           DateTime          @map("due_date") @db.Date
@@ -252,10 +289,12 @@ model Invoice {
   lineItems         InvoiceLineItem[]
   invoiceNotes      InvoiceNote[]
   order             Order             @relation(fields: [orderId], references: [id])
+  organization      Organization?     @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([userId])
+  @@index([organizationId])
   @@index([status])
   @@index([issueDate])
   @@index([dueDate])
@@ -282,6 +321,7 @@ model DraftInvoice {
   draftInvoiceId    String                 @unique @map("draft_invoice_id") @db.VarChar(20)
   orderId           Int                    @map("order_id")
   userId            Int                    @map("user_id")
+  organizationId    Int?                   @map("organization_id")
   issueDate         DateTime               @map("issue_date") @db.Date
   dueDate           DateTime               @map("due_date") @db.Date
   subtotal          Decimal                @db.Decimal(10, 2)
@@ -312,10 +352,12 @@ model DraftInvoice {
   status            String                 @default("draft") @db.VarChar(20)
   lineItems         DraftInvoiceLineItem[]
   order             Order                  @relation(fields: [orderId], references: [id])
+  organization      Organization?          @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([userId])
+  @@index([organizationId])
   @@index([status])
   @@index([issueDate])
   @@index([dueDate])
@@ -1096,6 +1138,11 @@ enum OrganizationRole {
   OWNER  @map("owner")
   ADMIN  @map("admin")
   MEMBER @map("member")
+}
+
+enum OrganizationStatus {
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
 }
 
 enum QuoteStatus {
