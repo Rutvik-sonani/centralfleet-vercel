@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import DashboardLayout from "@/components/layout/admin-layout"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
 import { formatDate, formatCurrency } from "@/lib/utils/date-time"
 import {
   Search,
@@ -23,7 +24,6 @@ import {
   Clock,
   User,
   DollarSign,
-  MoreHorizontal,
   Download,
   Grid,
   LayoutList,
@@ -278,6 +278,8 @@ function AdminOrdersContent() {
   const [organizationName, setOrganizationName] = useState<string>("")
   const [isLoadingOrganizationName, setIsLoadingOrganizationName] = useState(false)
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteTargetOrderIds, setDeleteTargetOrderIds] = useState<number[]>([])
   
   // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState({
@@ -492,20 +494,23 @@ function AdminOrdersContent() {
   }
 
   const handleBulkStatusUpdate = async (status: string) => {
-    if (selectedOrders.length === 0) return
+    if (selectedOrders.length === 0) {
+      toast.error("Please select orders first")
+      return
+    }
 
     try {
       const result = await bulkUpdateOrderStatus(selectedOrders, status)
       if (result.success) {
-        alert(`Successfully updated ${result.updated_count} orders`)
+        toast.success(`Successfully updated ${result.updated_count} orders`)
         setSelectedOrders([])
         loadData()
       } else {
-        alert("Failed to update orders")
+        toast.error("Failed to update orders")
       }
     } catch (error) {
       console.error("Error updating orders:", error)
-      alert("Failed to update orders")
+      toast.error("Failed to update orders")
     }
   }
 
@@ -590,10 +595,46 @@ function AdminOrdersContent() {
 
   const handleBulkAction = (action: string) => {
     if (selectedOrders.length === 0) {
-      alert("Please select orders first")
+      toast.error("Please select orders first")
       return
     }
-    alert(`Bulk action: ${action} for ${selectedOrders.length} orders`)
+    if (action === "bulk_delete") {
+      setDeleteTargetOrderIds([])
+      setDeleteOpen(true)
+      return
+    }
+    toast.info(`Bulk action: ${action} for ${selectedOrders.length} orders`)
+  }
+
+  const handleBulkDeleteOrders = async () => {
+    const idsToDelete = deleteTargetOrderIds.length > 0 ? deleteTargetOrderIds : selectedOrders
+    if (idsToDelete.length === 0) return
+
+    try {
+      const response = await fetch("/api/admin/orders/bulk-delete", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ids: idsToDelete }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to delete selected orders")
+      }
+
+      toast.success(`Soft-deleted ${result.deleted_orders || 0} order(s)`)
+      setSelectedOrders((prev) => prev.filter((id) => !idsToDelete.includes(id)))
+      setDeleteTargetOrderIds([])
+      await loadData()
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("sidebar-counts:refresh"))
+      }
+    } catch (error) {
+      console.error("Error deleting orders:", error)
+      toast.error("Failed to delete selected orders")
+    }
   }
 
   const toggleOrderSelection = (orderId: number) => {
@@ -602,6 +643,11 @@ function AdminOrdersContent() {
 
   const toggleAllOrders = () => {
     setSelectedOrders(selectedOrders.length === filteredOrders.length ? [] : filteredOrders.map((o) => o.id))
+  }
+
+  const handleDeleteOrder = (orderId: number) => {
+    setDeleteTargetOrderIds([orderId])
+    setDeleteOpen(true)
   }
 
   // Column customization handlers
@@ -691,6 +737,20 @@ function AdminOrdersContent() {
   return (
     <DashboardLayout currentPage="orders">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            setDeleteOpen(open)
+            if (!open) setDeleteTargetOrderIds([])
+          }}
+          title={`Delete ${(deleteTargetOrderIds.length || selectedOrders.length)} order(s)?`}
+          description="This will soft-delete selected orders and related invoices."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={handleBulkDeleteOrders}
+        />
+
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -932,6 +992,10 @@ function AdminOrdersContent() {
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => handleBulkAction("export")}>
                     Export Selected
+                  </Button>
+                  <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleBulkAction("bulk_delete")}>
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Delete
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => setSelectedOrders([])}>
                     <X className="h-4 w-4" />
@@ -1315,14 +1379,25 @@ function AdminOrdersContent() {
                           )}
                           {visibleColumns.actions && (
                             <td className="py-3 px-6">
-                              <Link
-                                href={`/admin/orders/${order.id}`}
-                                className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
-                                title="View Details"
-                              >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
-                              </Link>
+                              <div className="flex items-center space-x-1">
+                                <Link
+                                  href={`/admin/orders/${order.id}`}
+                                  className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                                  title="View Details"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  View
+                                </Link>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 px-3 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                  onClick={() => handleDeleteOrder(order.id)}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Delete
+                                </Button>
+                              </div>
                             </td>
                           )}
                         </tr>
@@ -1488,8 +1563,14 @@ function AdminOrdersContent() {
                                  <Eye className="h-3 w-3 mr-1" />
                                  View
                                </Link>
-                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                 <MoreHorizontal className="h-3 w-3" />
+                               <Button
+                                 variant="outline"
+                                 size="sm"
+                                 className="h-7 px-2 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                 onClick={() => handleDeleteOrder(order.id)}
+                               >
+                                 <Trash2 className="h-3 w-3 mr-1" />
+                                 Delete
                                </Button>
                              </div>
                            </div>

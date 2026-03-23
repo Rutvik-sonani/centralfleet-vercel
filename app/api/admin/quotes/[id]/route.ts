@@ -10,6 +10,7 @@ import {
 import { getQuoteById } from '@/lib/quotes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(
   request: NextRequest,
@@ -174,6 +175,21 @@ export async function PATCH(
         )
       }
     }
+
+    const activeQuote = await prisma.quote.findFirst({
+      where: {
+        id: numericId,
+        deletedAt: null
+      },
+      select: { id: true }
+    })
+
+    if (!activeQuote) {
+      return NextResponse.json(
+        { error: 'Quote not found' },
+        { status: 404 }
+      )
+    }
     
     const data = await request.json()
     const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData, notifyEmail, content, author_id, author_name } = data
@@ -197,8 +213,11 @@ export async function PATCH(
     }
 
     // Capture original status for system note comparison
-    const originalQuoteForNote = await prisma.quote.findUnique({
-      where: { id: (id.startsWith('QTE-') ? undefined as any : (isNaN(parseInt(id)) ? undefined as any : parseInt(id))) || undefined, quoteId: id.startsWith('QTE-') ? id : undefined } as any,
+    const originalQuoteForNote = await prisma.quote.findFirst({
+      where: {
+        id: numericId,
+        deletedAt: null
+      },
       select: { status: true, id: true }
     }).catch(() => null)
     const originalStatus = (originalQuoteForNote?.status as unknown as string | undefined)?.toString().toLowerCase()
@@ -440,8 +459,11 @@ export async function PATCH(
       // If we have nested pickup/delivery structure, flatten it
       if (route.pickup || route.delivery) {
         // Extract current quote data to preserve existing fields
-        const currentQuote = await prisma.quote.findUnique({
-          where: { id: numericId }
+        const currentQuote = await prisma.quote.findFirst({
+          where: {
+            id: numericId,
+            deletedAt: null
+          }
         })
         
         if (!currentQuote) {
@@ -725,8 +747,11 @@ export async function PATCH(
         })
         
         // Get the updated quote with vehicles
-        updatedQuote = await prisma.quote.findUnique({
-          where: { id: numericId },
+        updatedQuote = await prisma.quote.findFirst({
+          where: {
+            id: numericId,
+            deletedAt: null
+          },
           include: {
             user: true,
             vehicles: true
@@ -798,8 +823,11 @@ export async function PATCH(
         })
         
         // Get the updated quote with all vehicles
-        updatedQuote = await prisma.quote.findUnique({
-          where: { id: numericId },
+        updatedQuote = await prisma.quote.findFirst({
+          where: {
+            id: numericId,
+            deletedAt: null
+          },
           include: {
             user: true,
             vehicles: true,
@@ -896,18 +924,20 @@ export async function DELETE(
       }
     }
     
-    const deleted = await deleteQuote(numericId)
+    const { user } = await getAuth()
+    const actorId = user?.id ? parseInt(String(user.id), 10) : undefined
+    const deleted = await deleteQuote(numericId, actorId)
     
     if (!deleted) {
       return NextResponse.json(
-        { error: 'Failed to delete quote or quote not found' },
+        { error: 'Failed to delete quote or quote not found/already deleted' },
         { status: 404 }
       )
     }
     
     return NextResponse.json({
       success: true,
-      message: 'Quote deleted successfully'
+      message: 'Quote soft-deleted successfully'
     })
   } catch (error) {
     console.error('Admin delete quote error:', error)

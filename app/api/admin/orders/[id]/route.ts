@@ -4,6 +4,7 @@ import { getOrderById } from '@/lib/orders'
 import { getOrderNotes, createOrderNote } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { getAuth } from '@/lib/auth'
 
 export async function GET(
   request: NextRequest,
@@ -191,8 +192,11 @@ export async function PATCH(
       // Update order-level carrier cost fields directly
       if (carrierCost) {
         // Get current order to calculate margin
-        const currentOrder = await prisma.order.findUnique({
-          where: { id: orderId },
+        const currentOrder = await prisma.order.findFirst({
+          where: {
+            id: orderId,
+            deletedAt: null
+          },
           include: { 
             quote: {
               include: {
@@ -226,10 +230,17 @@ export async function PATCH(
       updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions, notifyCustomer, notifyCarrier)
     } else if (action === 'regenerate_invoice') {
       // Check if order exists
-      const order = await prisma.order.findUnique({
-        where: { id: orderId },
+      const order = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
         include: {
-          invoices: true,
+          invoices: {
+            where: {
+              deletedAt: null
+            }
+          },
           user: true,
           quote: {
             include: {
@@ -257,7 +268,10 @@ export async function PATCH(
 
       // Void all existing invoices for this order (set status to CANCELLED)
       await prisma.invoice.updateMany({
-        where: { orderId: orderId },
+        where: {
+          orderId: orderId,
+          deletedAt: null
+        },
         data: { status: 'CANCELLED' }
       })
 
@@ -289,14 +303,21 @@ export async function PATCH(
       })
 
       // Get the updated order with the new invoice
-      updatedOrder = await prisma.order.findUnique({
-        where: { id: orderId },
+      updatedOrder = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
         include: {
           vehicle: true,
           user: true,
           quote: true,
           assignedCarrierQuote: true,
-          invoices: true
+          invoices: {
+            where: {
+              deletedAt: null
+            }
+          }
         }
       })
 
@@ -308,10 +329,17 @@ export async function PATCH(
       })
     } else if (action === 'generate_invoice') {
       // Check if order exists
-      const order = await prisma.order.findUnique({
-        where: { id: orderId },
+      const order = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
         include: {
-          invoices: true,
+          invoices: {
+            where: {
+              deletedAt: null
+            }
+          },
           user: true,
           quote: {
             include: {
@@ -381,14 +409,21 @@ export async function PATCH(
       })
 
       // Get the updated order with the new invoice
-      updatedOrder = await prisma.order.findUnique({
-        where: { id: orderId },
+      updatedOrder = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
         include: {
           vehicle: true,
           user: true,
           quote: true,
           assignedCarrierQuote: true,
-          invoices: true
+          invoices: {
+            where: {
+              deletedAt: null
+            }
+          }
         }
       })
 
@@ -407,8 +442,11 @@ export async function PATCH(
       }
       
       // Get the current order data for comparison
-      const currentOrder = await prisma.order.findUnique({
-        where: { id: orderId },
+      const currentOrder = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
         select: {
           customerPrice: true,
           carrierCost: true,
@@ -588,18 +626,20 @@ export async function DELETE(
       )
     }
     
-    const deleted = await deleteOrder(orderId)
+    const { user } = await getAuth()
+    const actorId = user?.id ? parseInt(String(user.id), 10) : undefined
+    const deleted = await deleteOrder(orderId, actorId)
     
     if (!deleted) {
       return NextResponse.json(
-        { error: 'Failed to delete order or order not found' },
+        { error: 'Failed to delete order or order not found/already deleted' },
         { status: 404 }
       )
     }
     
     return NextResponse.json({
       success: true,
-      message: 'Order deleted successfully'
+      message: 'Order soft-deleted successfully'
     })
   } catch (error) {
     console.error('Admin delete order error:', error)

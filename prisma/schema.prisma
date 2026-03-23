@@ -120,6 +120,8 @@ model Quote {
   respondedAt            DateTime?             @map("responded_at")
   createdAt              DateTime              @default(now()) @map("created_at")
   updatedAt              DateTime              @updatedAt @map("updated_at")
+  deletedAt              DateTime?             @map("deleted_at")
+  deletedById            Int?                  @map("deleted_by_id")
   carrierCost            Decimal?              @map("carrier_cost") @db.Decimal(10, 2)
   carrierCostPerVehicle  Decimal?              @map("carrier_cost_per_vehicle") @db.Decimal(10, 2)
   margin                 Decimal?              @map("margin") @db.Decimal(10, 2)
@@ -141,6 +143,9 @@ model Quote {
   @@index([userId])
   @@index([status])
   @@index([quoteId])
+  @@index([deletedAt])
+  @@index([status, deletedAt])
+  @@index([createdAt, deletedAt])
   @@map("quotes")
 }
 
@@ -181,6 +186,8 @@ model Order {
   actualDeliveryDate          DateTime?         @map("actual_delivery_date") @db.Timestamp(6)
   createdAt                   DateTime          @default(now()) @map("created_at")
   updatedAt                   DateTime          @updatedAt @map("updated_at")
+  deletedAt                   DateTime?         @map("deleted_at")
+  deletedById                 Int?              @map("deleted_by_id")
   customerPrice               Decimal?          @map("customer_price") @db.Decimal(10, 2)
   pricePerVehicle             Decimal?          @map("price_per_vehicle") @db.Decimal(10, 2)
   carrierCost                 Decimal?          @map("carrier_cost") @db.Decimal(10, 2)
@@ -209,6 +216,9 @@ model Order {
   @@index([carrierId])
   @@index([assignedCarrierQuoteId])
   @@index([status])
+  @@index([deletedAt])
+  @@index([status, deletedAt])
+  @@index([createdAt, deletedAt])
   @@map("orders")
 }
 
@@ -231,6 +241,8 @@ model Invoice {
   notes             String?
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
+  deletedAt         DateTime?         @map("deleted_at")
+  deletedById       Int?              @map("deleted_by_id")
   gstAmount         Decimal?          @map("gst_amount") @db.Decimal(10, 2)
   gstRate           Decimal?          @map("gst_rate") @db.Decimal(5, 2)
   pstAmount         Decimal?          @map("pst_amount") @db.Decimal(10, 2)
@@ -259,6 +271,9 @@ model Invoice {
   @@index([status])
   @@index([issueDate])
   @@index([dueDate])
+  @@index([deletedAt])
+  @@index([status, deletedAt])
+  @@index([createdAt, deletedAt])
   @@map("invoices")
 }
 

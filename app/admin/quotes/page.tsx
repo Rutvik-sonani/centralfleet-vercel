@@ -11,15 +11,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 import DashboardLayout from "@/components/layout/admin-layout";
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
 import { useAdminQuotes, useQuoteStats, AdminQuote } from "@/lib/api/admin-quotes"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { getQuoteExpirationStatus, formatExpirationDate } from "@/lib/utils/quote-expiration"
+import { toast } from "sonner"
 import {
   Search,
   Filter,
   Plus,
   Eye,
-  MoreHorizontal,
   Calendar,
   User,
   MapPin,
@@ -42,7 +43,8 @@ import {
   ChevronRight,
   Loader2,
   AlertTriangle,
-  Table
+  Table,
+  Trash2
 } from "lucide-react"
 
 // Margin calculation functions (similar to orders page)
@@ -185,6 +187,8 @@ function AdminQuotesContent() {
     return decodeURIComponent(carrier)
   })
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteTargetQuoteIds, setDeleteTargetQuoteIds] = useState<number[]>([])
   
   // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState({
@@ -322,7 +326,16 @@ function AdminQuotesContent() {
   }
 
   const toggleAllQuotes = () => {
-    setSelectedQuotes(selectedQuotes.length === filteredQuotes.length ? [] : filteredQuotes.map((q) => q.id))
+    setSelectedQuotes(
+      selectedQuotes.length === filteredQuotes.length
+        ? []
+        : filteredQuotes.map((q) => String(q.id))
+    )
+  }
+
+  const handleDeleteQuote = (quoteId: number) => {
+    setDeleteTargetQuoteIds([quoteId])
+    setDeleteOpen(true)
   }
 
   // Column customization handlers
@@ -383,26 +396,38 @@ function AdminQuotesContent() {
 
   const handleBulkAction = async (action: string) => {
     if (selectedQuotes.length === 0) {
-      alert("Please select quotes first")
+      toast.error("Please select quotes first")
+      return
+    }
+
+    if (action === "bulk_delete") {
+      setDeleteTargetQuoteIds([])
+      setDeleteOpen(true)
       return
     }
     
     try {
-      const quote_ids = selectedQuotes.map(id => parseInt(id.replace('QT-', '').replace(/\D/g, '')))
+      const quote_ids = selectedQuotes.map((id) => Number(id)).filter((id) => !Number.isNaN(id))
+      const actionMap: Record<string, any> = {
+        assign_va: "bulk_assign_va",
+        source_rates: "bulk_source_rates",
+        send_quotes: "bulk_send_quotes",
+        bulk_delete: "bulk_delete",
+      }
       
       const response = await performBulkActionAndRefresh({
-        action: action as any,
+        action: actionMap[action] || action,
         quote_ids,
         admin_notes: `Bulk action: ${action}`
       })
       
       if (response.success) {
         setSelectedQuotes([]) // Clear selection
-        alert(response.message)
+        toast.success(response.message || "Bulk action completed")
       }
     } catch (error) {
       console.error('Bulk action error:', error)
-      alert('Failed to perform bulk action')
+      toast.error('Failed to perform bulk action')
     }
   }
 
@@ -456,6 +481,46 @@ function AdminQuotesContent() {
   return (
     <DashboardLayout currentPage="quotes">
       <div className="space-y-6">
+        <ConfirmActionDialog
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            setDeleteOpen(open)
+            if (!open) setDeleteTargetQuoteIds([])
+          }}
+          title={`Delete ${(deleteTargetQuoteIds.length || selectedQuotes.length)} quote(s)?`}
+          description="This will soft-delete selected quotes and their related orders/invoices."
+          confirmLabel="Delete"
+          loadingLabel="Deleting..."
+          confirmVariantClassName="bg-red-600 hover:bg-red-700"
+          onConfirm={async () => {
+            try {
+              const quote_ids = (
+                deleteTargetQuoteIds.length > 0
+                  ? deleteTargetQuoteIds
+                  : selectedQuotes.map((id) => Number(id)).filter((id) => !Number.isNaN(id))
+              )
+              const response = await performBulkActionAndRefresh({
+                action: "bulk_delete",
+                quote_ids,
+                admin_notes: "Bulk action: bulk_delete"
+              })
+              if (response.success) {
+                setSelectedQuotes((prev) => prev.filter((id) => !quote_ids.includes(Number(id))))
+                setDeleteTargetQuoteIds([])
+                toast.success(response.message || "Quotes deleted")
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("sidebar-counts:refresh"))
+                }
+                return
+              }
+              toast.error("Failed to delete selected quotes")
+            } catch (error) {
+              console.error("Bulk delete quotes error:", error)
+              toast.error("Failed to delete selected quotes")
+            }
+          }}
+        />
+
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -712,6 +777,10 @@ function AdminQuotesContent() {
                   <Button size="sm" variant="outline" onClick={() => handleBulkAction("send_quotes")}>
                     Send Quotes
                   </Button>
+                  <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleBulkAction("bulk_delete")}>
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Delete
+                  </Button>
                   <Button size="sm" variant="ghost" onClick={() => setSelectedQuotes([])}>
                     <X className="h-4 w-4" />
                   </Button>
@@ -891,14 +960,14 @@ function AdminQuotesContent() {
                 <table className="w-full">
                   <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
-                      {/* <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         <input
                           type="checkbox"
                           checked={selectedQuotes.length === filteredQuotes.length && filteredQuotes.length > 0}
                           onChange={toggleAllQuotes}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
-                      </th> */}
+                      </th>
                       {visibleColumns.quoteDetails && (
                         <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Quote Details
@@ -950,16 +1019,16 @@ function AdminQuotesContent() {
                     {filteredQuotes.map((quote) => (
                       <tr
                         key={quote.quote_id || quote.id}
-                        className={`hover:bg-gray-50 h-16 ${selectedQuotes.includes(quote.quote_id || quote.id) ? "bg-blue-50" : ""}`}
+                        className={`hover:bg-gray-50 h-16 ${selectedQuotes.includes(String(quote.id)) ? "bg-blue-50" : ""}`}
                       >
-                        {/* <td className="py-3 px-6">
+                        <td className="py-3 px-6">
                           <input
                             type="checkbox"
-                            checked={selectedQuotes.includes(quote.quote_id || quote.id)}
-                            onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
+                            checked={selectedQuotes.includes(String(quote.id))}
+                            onChange={() => toggleQuoteSelection(String(quote.id))}
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
-                        </td> */}
+                        </td>
                         {visibleColumns.quoteDetails && (
                           <td className="py-3 px-6">
                             <Link
@@ -1198,9 +1267,15 @@ function AdminQuotesContent() {
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
                               </Link>
-                              {/* <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button> */}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                onClick={() => handleDeleteQuote(Number(quote.id))}
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
+                              </Button>
                             </div>
                           </td>
                         )}
@@ -1213,7 +1288,7 @@ function AdminQuotesContent() {
               <div className="p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredQuotes.map((quote) => {
-                    const isSelected = selectedQuotes.includes(quote.quote_id || quote.id)
+                    const isSelected = selectedQuotes.includes(String(quote.id))
                     return (
                       <div
                         key={quote.quote_id || quote.id}
@@ -1228,7 +1303,7 @@ function AdminQuotesContent() {
                               <input
                                 type="checkbox"
                                 checked={isSelected}
-                                onChange={() => toggleQuoteSelection(quote.quote_id || quote.id)}
+                                onChange={() => toggleQuoteSelection(String(quote.id))}
                                 className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mt-1"
                               />
                               <Link
@@ -1380,13 +1455,24 @@ function AdminQuotesContent() {
                                <Calendar className="h-3 w-3 mr-1" />
                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
                              </div>
-                             <Link
-                               href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                               className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 rounded-md h-7 px-3 text-xs"
-                             >
-                               <Eye className="h-3 w-3" />
-                               View
-                             </Link>
+                            <div className="flex items-center gap-1">
+                              <Link
+                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 rounded-md h-7 px-3 text-xs"
+                              >
+                                <Eye className="h-3 w-3" />
+                                View
+                              </Link>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                onClick={() => handleDeleteQuote(Number(quote.id))}
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
+                              </Button>
+                            </div>
                            </div>
                         </div>
                       </div>

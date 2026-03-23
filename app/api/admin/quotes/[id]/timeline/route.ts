@@ -59,8 +59,11 @@ export async function GET(
     }
 
     // Get quote with related data
-    const quote = await prisma.quote.findUnique({
-      where: { quoteId: quoteId },
+    const quote = await prisma.quote.findFirst({
+      where: {
+        quoteId: quoteId,
+        deletedAt: null
+      },
       include: {
         carrierQuotes: {
           include: {

@@ -24,8 +24,11 @@ export async function POST(
     }
 
     // Get quote details
-    const quote = await prisma.quote.findUnique({
-      where: { quoteId: quoteId },
+    const quote = await prisma.quote.findFirst({
+      where: {
+        quoteId: quoteId,
+        deletedAt: null
+      },
       include: {
         user: true,
         vehicles: true

@@ -39,6 +39,17 @@ export async function POST(
       }
     }
 
+    const activeQuote = await prisma.quote.findFirst({
+      where: {
+        id: quoteId,
+        deletedAt: null
+      },
+      select: { id: true }
+    })
+    if (!activeQuote) {
+      return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
+    }
+
     const body = await request.json()
     const { carrierQuoteId, priority, notes } = body
 
@@ -133,6 +144,17 @@ export async function DELETE(
       }
     }
 
+    const activeQuote = await prisma.quote.findFirst({
+      where: {
+        id: quoteId,
+        deletedAt: null
+      },
+      select: { id: true }
+    })
+    if (!activeQuote) {
+      return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
+    }
+
     const { searchParams } = new URL(request.url)
     const carrierQuoteId = searchParams.get('carrierQuoteId')
 
@@ -213,6 +235,17 @@ export async function GET(
       if (isNaN(quoteId)) {
         return NextResponse.json({ error: 'Invalid quote ID' }, { status: 400 })
       }
+    }
+
+    const activeQuote = await prisma.quote.findFirst({
+      where: {
+        id: quoteId,
+        deletedAt: null
+      },
+      select: { id: true }
+    })
+    if (!activeQuote) {
+      return NextResponse.json({ error: 'Quote not found' }, { status: 404 })
     }
 
     // Use business logic service to get assigned carriers

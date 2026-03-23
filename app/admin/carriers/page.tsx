@@ -46,7 +46,8 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageSquare,
-  Table
+  Table,
+  Trash2 
 } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 

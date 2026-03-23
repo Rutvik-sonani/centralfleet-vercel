@@ -19,8 +19,11 @@ export async function PUT(
     
     // Handle both quote_id (QTE-) and numeric id
     if (id.startsWith('QTE-')) {
-      const quote = await prisma.quote.findUnique({
-        where: { quoteId: id },
+      const quote = await prisma.quote.findFirst({
+        where: {
+          quoteId: id,
+          deletedAt: null
+        },
         select: { id: true }
       })
       if (!quote) {
@@ -50,8 +53,11 @@ export async function PUT(
     }
 
     // Get current quote with vehicles
-    const currentQuote = await prisma.quote.findUnique({
-      where: { id: numericId },
+    const currentQuote = await prisma.quote.findFirst({
+      where: {
+        id: numericId,
+        deletedAt: null
+      },
       include: {
         vehicles: true
       }
@@ -177,8 +183,11 @@ export async function GET(
     
     // Handle both quote_id (QTE-) and numeric id
     if (id.startsWith('QTE-')) {
-      const quote = await prisma.quote.findUnique({
-        where: { quoteId: id },
+      const quote = await prisma.quote.findFirst({
+        where: {
+          quoteId: id,
+          deletedAt: null
+        },
         select: { id: true }
       })
       if (!quote) {
@@ -199,8 +208,11 @@ export async function GET(
     }
 
     // Get quote with all carrier cost related data
-    const quote = await prisma.quote.findUnique({
-      where: { id: numericId },
+    const quote = await prisma.quote.findFirst({
+      where: {
+        id: numericId,
+        deletedAt: null
+      },
       include: {
         vehicles: true,
         carrierQuotes: {

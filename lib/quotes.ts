@@ -290,8 +290,11 @@ export async function getQuotesByOrganization(
 export async function getQuoteById(id: number): Promise<Quote | null> {
   try {
     console.log('🔍 [getQuoteById] Fetching quote with id:', id)
-    const quote = await prisma.quote.findUnique({
-      where: { id },
+    const quote = await prisma.quote.findFirst({
+      where: {
+        id,
+        deletedAt: null
+      },
       include: {
         vehicles: true,
         quoteNotes: {
@@ -338,8 +341,11 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
 
 export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> {
   try {
-    const quote = await prisma.quote.findUnique({
-      where: { quoteId },
+    const quote = await prisma.quote.findFirst({
+      where: {
+        quoteId,
+        deletedAt: null
+      },
       include: {
         vehicles: true,
         quoteNotes: {
