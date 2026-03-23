@@ -20,7 +20,6 @@ import {
   Filter,
   Plus,
   Eye,
-  MoreHorizontal,
   Calendar,
   User,
   MapPin,
@@ -164,6 +163,7 @@ function AdminQuotesContent() {
   })
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteTargetQuoteIds, setDeleteTargetQuoteIds] = useState<number[]>([])
   
   // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState({
@@ -308,6 +308,11 @@ function AdminQuotesContent() {
     )
   }
 
+  const handleDeleteQuote = (quoteId: number) => {
+    setDeleteTargetQuoteIds([quoteId])
+    setDeleteOpen(true)
+  }
+
   // Column customization handlers
   const toggleColumnVisibility = (columnKey: string) => {
     // Ensure at least one column remains visible (excluding Actions column)
@@ -371,6 +376,7 @@ function AdminQuotesContent() {
     }
 
     if (action === "bulk_delete") {
+      setDeleteTargetQuoteIds([])
       setDeleteOpen(true)
       return
     }
@@ -452,22 +458,30 @@ function AdminQuotesContent() {
       <div className="space-y-6">
         <ConfirmActionDialog
           open={deleteOpen}
-          onOpenChange={setDeleteOpen}
-          title={`Delete ${selectedQuotes.length} quote(s)?`}
+          onOpenChange={(open) => {
+            setDeleteOpen(open)
+            if (!open) setDeleteTargetQuoteIds([])
+          }}
+          title={`Delete ${(deleteTargetQuoteIds.length || selectedQuotes.length)} quote(s)?`}
           description="This will soft-delete selected quotes and their related orders/invoices."
           confirmLabel="Delete"
           loadingLabel="Deleting..."
           confirmVariantClassName="bg-red-600 hover:bg-red-700"
           onConfirm={async () => {
             try {
-              const quote_ids = selectedQuotes.map((id) => Number(id)).filter((id) => !Number.isNaN(id))
+              const quote_ids = (
+                deleteTargetQuoteIds.length > 0
+                  ? deleteTargetQuoteIds
+                  : selectedQuotes.map((id) => Number(id)).filter((id) => !Number.isNaN(id))
+              )
               const response = await performBulkActionAndRefresh({
                 action: "bulk_delete",
                 quote_ids,
                 admin_notes: "Bulk action: bulk_delete"
               })
               if (response.success) {
-                setSelectedQuotes([])
+                setSelectedQuotes((prev) => prev.filter((id) => !quote_ids.includes(Number(id))))
+                setDeleteTargetQuoteIds([])
                 toast.success(response.message || "Quotes deleted")
                 if (typeof window !== "undefined") {
                   window.dispatchEvent(new CustomEvent("sidebar-counts:refresh"))
@@ -1213,9 +1227,15 @@ function AdminQuotesContent() {
                                 <Eye className="h-3 w-3 mr-1" />
                                 View
                               </Link>
-                              {/* <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button> */}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 px-3 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                onClick={() => handleDeleteQuote(Number(quote.id))}
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
+                              </Button>
                             </div>
                           </td>
                         )}
@@ -1395,13 +1415,24 @@ function AdminQuotesContent() {
                                <Calendar className="h-3 w-3 mr-1" />
                                {quote.request_date || new Date(quote.created_at).toLocaleDateString()}
                              </div>
-                             <Link
-                               href={`/admin/quotes/${quote.quote_id || quote.id}`}
-                               className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 rounded-md h-7 px-3 text-xs"
-                             >
-                               <Eye className="h-3 w-3" />
-                               View
-                             </Link>
+                            <div className="flex items-center gap-1">
+                              <Link
+                                href={`/admin/quotes/${quote.quote_id || quote.id}`}
+                                className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 hover:text-gray-900 rounded-md h-7 px-3 text-xs"
+                              >
+                                <Eye className="h-3 w-3" />
+                                View
+                              </Link>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                onClick={() => handleDeleteQuote(Number(quote.id))}
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete
+                              </Button>
+                            </div>
                            </div>
                         </div>
                       </div>

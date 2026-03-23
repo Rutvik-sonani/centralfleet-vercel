@@ -24,7 +24,6 @@ import {
   Clock,
   User,
   DollarSign,
-  MoreHorizontal,
   Download,
   Grid,
   LayoutList,
@@ -246,6 +245,7 @@ function AdminOrdersContent() {
   const [isLoadingOrganizationName, setIsLoadingOrganizationName] = useState(false)
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteTargetOrderIds, setDeleteTargetOrderIds] = useState<number[]>([])
   
   // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState({
@@ -565,6 +565,7 @@ function AdminOrdersContent() {
       return
     }
     if (action === "bulk_delete") {
+      setDeleteTargetOrderIds([])
       setDeleteOpen(true)
       return
     }
@@ -572,7 +573,8 @@ function AdminOrdersContent() {
   }
 
   const handleBulkDeleteOrders = async () => {
-    if (selectedOrders.length === 0) return
+    const idsToDelete = deleteTargetOrderIds.length > 0 ? deleteTargetOrderIds : selectedOrders
+    if (idsToDelete.length === 0) return
 
     try {
       const response = await fetch("/api/admin/orders/bulk-delete", {
@@ -580,7 +582,7 @@ function AdminOrdersContent() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ids: selectedOrders }),
+        body: JSON.stringify({ ids: idsToDelete }),
       })
 
       const result = await response.json()
@@ -589,7 +591,8 @@ function AdminOrdersContent() {
       }
 
       toast.success(`Soft-deleted ${result.deleted_orders || 0} order(s)`)
-      setSelectedOrders([])
+      setSelectedOrders((prev) => prev.filter((id) => !idsToDelete.includes(id)))
+      setDeleteTargetOrderIds([])
       await loadData()
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("sidebar-counts:refresh"))
@@ -606,6 +609,11 @@ function AdminOrdersContent() {
 
   const toggleAllOrders = () => {
     setSelectedOrders(selectedOrders.length === filteredOrders.length ? [] : filteredOrders.map((o) => o.id))
+  }
+
+  const handleDeleteOrder = (orderId: number) => {
+    setDeleteTargetOrderIds([orderId])
+    setDeleteOpen(true)
   }
 
   // Column customization handlers
@@ -697,8 +705,11 @@ function AdminOrdersContent() {
       <div className="space-y-6">
         <ConfirmActionDialog
           open={deleteOpen}
-          onOpenChange={setDeleteOpen}
-          title={`Delete ${selectedOrders.length} order(s)?`}
+          onOpenChange={(open) => {
+            setDeleteOpen(open)
+            if (!open) setDeleteTargetOrderIds([])
+          }}
+          title={`Delete ${(deleteTargetOrderIds.length || selectedOrders.length)} order(s)?`}
           description="This will soft-delete selected orders and related invoices."
           confirmLabel="Delete"
           loadingLabel="Deleting..."
@@ -1343,14 +1354,25 @@ function AdminOrdersContent() {
                           )}
                           {visibleColumns.actions && (
                             <td className="py-3 px-6">
-                              <Link
-                                href={`/admin/orders/${order.id}`}
-                                className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
-                                title="View Details"
-                              >
-                                <Eye className="h-3 w-3 mr-1" />
-                                View
-                              </Link>
+                              <div className="flex items-center space-x-1">
+                                <Link
+                                  href={`/admin/orders/${order.id}`}
+                                  className="inline-flex items-center h-8 px-3 text-xs border border-transparent bg-transparent hover:bg-gray-50 text-gray-600 hover:text-gray-900 rounded-md transition-colors"
+                                  title="View Details"
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />
+                                  View
+                                </Link>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 px-3 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                  onClick={() => handleDeleteOrder(order.id)}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Delete
+                                </Button>
+                              </div>
                             </td>
                           )}
                         </tr>
@@ -1516,8 +1538,14 @@ function AdminOrdersContent() {
                                  <Eye className="h-3 w-3 mr-1" />
                                  View
                                </Link>
-                               <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
-                                 <MoreHorizontal className="h-3 w-3" />
+                               <Button
+                                 variant="outline"
+                                 size="sm"
+                                 className="h-7 px-2 text-xs text-red-600 border-red-200 hover:bg-red-50"
+                                 onClick={() => handleDeleteOrder(order.id)}
+                               >
+                                 <Trash2 className="h-3 w-3 mr-1" />
+                                 Delete
                                </Button>
                              </div>
                            </div>
