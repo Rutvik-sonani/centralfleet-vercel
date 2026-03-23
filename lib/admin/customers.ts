@@ -927,6 +927,39 @@ export async function addCustomerContact(customerId: number, contactData: any): 
       }
     })
 
+    // Ensure contact is linked to the customer's organization (current schema)
+    let organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      select: { id: true, primaryUserId: true }
+    })
+
+    // Backfill safety: if org doesn't exist yet for this customer, create it
+    if (!organization) {
+      organization = await (prisma as any).organization.create({
+        data: {
+          name: parentOrg.company || `Organization ${customerId}`,
+          primaryUserId: customerId,
+        },
+        select: { id: true, primaryUserId: true }
+      })
+
+      await (prisma as any).organizationMembership.create({
+        data: {
+          organizationId: organization.id,
+          userId: customerId,
+          role: 'OWNER'
+        }
+      })
+    }
+
+    await (prisma as any).organizationMembership.create({
+      data: {
+        organizationId: organization.id,
+        userId: newUser.id,
+        role: organizationRole
+      }
+    })
+
     // Note: Billing addresses are no longer stored for individual contacts
     // The company's primary address is used for billing purposes
 
@@ -981,6 +1014,28 @@ export async function updateCustomerContact(
         updatedAt: new Date()
       }
     })
+
+    // Keep organization membership role in sync with contact role
+    const organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      select: { id: true }
+    })
+    if (organization) {
+      await (prisma as any).organizationMembership.upsert({
+        where: {
+          organizationId_userId: {
+            organizationId: organization.id,
+            userId: contactId
+          }
+        },
+        update: { role: organizationRole },
+        create: {
+          organizationId: organization.id,
+          userId: contactId,
+          role: organizationRole
+        }
+      })
+    }
 
     // Return in expected CustomerContact format
     return {

@@ -162,6 +162,23 @@ export async function POST(request: NextRequest) {
 
     console.log('User created successfully without password:', newUser.id)
 
+    // Ensure organization + primary membership are created for this customer
+    const createdOrganization = await (prisma as any).organization.create({
+      data: {
+        name: company.trim(),
+        primaryUserId: parseInt(newUser.id),
+      },
+      select: { id: true }
+    })
+
+    await (prisma as any).organizationMembership.create({
+      data: {
+        organizationId: createdOrganization.id,
+        userId: parseInt(newUser.id),
+        role: 'OWNER'
+      }
+    })
+
     // Store billing address if provided
     if (billingAddress && billingAddress.address) {
       try {
@@ -234,6 +251,11 @@ export async function POST(request: NextRequest) {
             isPrimary: contact.isPrimary
           })
           
+          // Skip if this contact is the same as the primary user we just created
+          if (contact.email?.toLowerCase() === newUser.email?.toLowerCase()) {
+            return null
+          }
+
           // Create contact user
           const contactUser = await createUserWithoutPassword({
             email: contact.email.toLowerCase(),
@@ -262,6 +284,15 @@ export async function POST(request: NextRequest) {
                   contactTitle: contact.title || 'Contact',
                   contactRole: organizationRole,
                 }
+              }
+            })
+
+            // Add org membership for this contact user
+            await (prisma as any).organizationMembership.create({
+              data: {
+                organizationId: createdOrganization.id,
+                userId: parseInt(contactUser.id),
+                role: organizationRole
               }
             })
 
