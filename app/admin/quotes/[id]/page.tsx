@@ -392,6 +392,8 @@ export default function AdminQuoteDetailsPage() {
   const [manualQuoteForm, setManualQuoteForm] = useState({
     carrier: '',
     quoteAmount: '',
+    includeFuelSurcharge: false,
+    fuelSurchargePercent: '',
     transitTime: '',
     notes: ''
   })
@@ -677,6 +679,7 @@ export default function AdminQuoteDetailsPage() {
 
   const [historicalRateSignals, setHistoricalRateSignals] = useState<HistoricalRateSignal[]>([])
   const [historicalRatesLoading, setHistoricalRatesLoading] = useState(false)
+  const [historicalRatesReloadKey, setHistoricalRatesReloadKey] = useState(0)
   const [showAvailabilityDialog, setShowAvailabilityDialog] = useState(false)
   const [availabilitySignal, setAvailabilitySignal] = useState<HistoricalRateSignal | null>(null)
   const [availabilityCarrierId, setAvailabilityCarrierId] = useState<string>('')
@@ -929,6 +932,7 @@ export default function AdminQuoteDetailsPage() {
     historicalDeliveryCity,
     historicalDeliveryState,
     historicalVehicleType,
+    historicalRatesReloadKey,
   ])
 
   // Keep ref in sync so we can ignore stale carrier search responses
@@ -5440,9 +5444,9 @@ Central Fleet Team`,
                         signal.carrierId != null && carrierRequestStatuses[String(signal.carrierId)]?.isAvailabilityRequest
                       const isSelected = hasReceivedQuote && selectedReceivedQuote === receivedQuoteForSignal.id
                       const displayRate =
-                        hasReceivedQuote && receivedQuoteForSignal?.carrierAmount != null
-                          ? Number(receivedQuoteForSignal.carrierAmount)
-                          : signal.totalRate
+                        signal.basePrice != null && signal.fuelSurcharge != null
+                          ? Math.round(Number(signal.basePrice) * (1 + Number(signal.fuelSurcharge) / 100) * 100) / 100
+                          : Number(signal.totalRate || 0)
                       const receivedUpdatedAtText =
                         hasReceivedQuote
                           ? receivedQuoteForSignal?.receivedAt
@@ -5462,7 +5466,7 @@ Central Fleet Team`,
                           <p className="text-base font-semibold text-gray-900">{signal.carrierName}</p>
                           <p className="text-3xl font-bold text-gray-900 mt-2">${displayRate.toLocaleString()}</p>
                           <p className="mt-1 text-sm text-gray-600">
-                            Base $${signal.basePrice?.toLocaleString() ?? "N/A"} • Fuel{" "}
+                            Base ${signal.basePrice?.toLocaleString() ?? "N/A"} • Fuel{" "}
                             {signal.fuelSurcharge != null ? `${signal.fuelSurcharge}%` : "N/A"}
                           </p>
                           <p className="mt-1 text-sm text-gray-600">Vehicle: {signal.vehicleType}</p>
@@ -5609,7 +5613,7 @@ Central Fleet Team`,
                             <p className="text-base font-semibold text-gray-900">{receivedQuote.carrier?.name || receivedQuote.carrierName || "Unknown Carrier"}</p>
                             <p className="text-3xl font-bold text-gray-900 mt-2">${displayRate.toLocaleString()}</p>
                             <p className="mt-1 text-sm text-gray-600">
-                              Base $${receivedQuote.customerPrice != null ? Number(receivedQuote.customerPrice).toLocaleString() : "N/A"} • Fuel N/A
+                              Base ${receivedQuote.customerPrice != null ? Number(receivedQuote.customerPrice).toLocaleString() : "N/A"} • Fuel N/A
                             </p>
                             <p className="mt-1 text-sm text-gray-600">Vehicle: {historicalVehicleType || "N/A"}</p>
                             <p className="mt-1 text-sm text-gray-700">{historicalRouteFrom} → {historicalRouteTo}</p>
@@ -6128,7 +6132,7 @@ Central Fleet Team`,
 
                                         const baseText =
                                           signalForCarrier?.basePrice != null
-                                            ? `Base $${Number(signalForCarrier.basePrice).toLocaleString()}`
+                                            ? `Base ${Number(signalForCarrier.basePrice).toLocaleString()}`
                                             : `Base N/A`
                                         const fuelText =
                                           signalForCarrier?.fuelSurcharge != null
@@ -6828,6 +6832,8 @@ Central Fleet Team`,
             setManualQuoteForm({
               carrier: '',
               quoteAmount: '',
+              includeFuelSurcharge: false,
+              fuelSurchargePercent: '',
               transitTime: '',
               notes: ''
             })
@@ -6923,6 +6929,26 @@ Central Fleet Team`,
                   {manualQuoteForm.quoteAmount && parseFloat(manualQuoteForm.quoteAmount) <= 0 && (
                     <p className="text-red-500 text-sm">Amount must be greater than $0</p>
                   )}
+
+                  <div className="flex items-center gap-2 pt-2">
+                    <input
+                      id="include-fuel"
+                      type="checkbox"
+                      checked={manualQuoteForm.includeFuelSurcharge}
+                      onChange={(e) => {
+                        const checked = e.target.checked
+                        setManualQuoteForm(prev => ({
+                          ...prev,
+                          includeFuelSurcharge: checked,
+                          fuelSurchargePercent: checked ? '' : prev.fuelSurchargePercent
+                        }))
+                      }}
+                      className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <Label htmlFor="include-fuel" className="text-sm text-gray-700 cursor-pointer">
+                      Include fuel in quote amount (no separate surcharge)
+                    </Label>
+                  </div>
                 </div>
 
                 {/* Transit Time */}
@@ -6957,6 +6983,29 @@ Central Fleet Team`,
                   </p>
                 </div>
               </div>
+
+              {!manualQuoteForm.includeFuelSurcharge && (
+                <div className="space-y-3">
+                  <Label htmlFor="fuel-surcharge" className="text-sm font-medium text-gray-700">
+                    Fuel Surcharge (%)
+                  </Label>
+                  <div className="relative max-w-xs">
+                    <Input
+                      id="fuel-surcharge"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0"
+                      value={manualQuoteForm.fuelSurchargePercent}
+                      onChange={(e) => setManualQuoteForm(prev => ({ ...prev, fuelSurchargePercent: e.target.value }))}
+                      className="pr-8 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                    />
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                      <span className="text-gray-500 text-sm">%</span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
 
               {/* Notes */}
@@ -6999,7 +7048,16 @@ Central Fleet Team`,
                 <Button
                   type="button"
                   className="bg-blue-600 hover:bg-blue-700 px-6 py-2 h-10 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                  disabled={!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount || parseFloat(manualQuoteForm.quoteAmount) <= 0 || manualQuotesHook.loading}
+                  disabled={
+                    !manualQuoteForm.carrier ||
+                    !manualQuoteForm.quoteAmount ||
+                    parseFloat(manualQuoteForm.quoteAmount) <= 0 ||
+                    (
+                      !manualQuoteForm.includeFuelSurcharge &&
+                      (manualQuoteForm.fuelSurchargePercent === '' || Number.isNaN(parseFloat(manualQuoteForm.fuelSurchargePercent)) || parseFloat(manualQuoteForm.fuelSurchargePercent) < 0)
+                    ) ||
+                    manualQuotesHook.loading
+                  }
                   onClick={async () => {
                     // Validate required fields
                     if (!manualQuoteForm.carrier || !manualQuoteForm.quoteAmount) {
@@ -7020,6 +7078,18 @@ Central Fleet Team`,
                       return;
                     }
 
+                    if (!manualQuoteForm.includeFuelSurcharge) {
+                      const fuelVal = parseFloat(manualQuoteForm.fuelSurchargePercent)
+                      if (Number.isNaN(fuelVal) || fuelVal < 0) {
+                        toast({
+                          title: "Validation Error",
+                          description: "Please enter a valid fuel surcharge (%)",
+                          variant: "destructive"
+                        })
+                        return;
+                      }
+                    }
+
                     if (!quote?.id) {
                       toast({
                         title: "Error",
@@ -7032,13 +7102,24 @@ Central Fleet Team`,
                     try {
                       // Extract transit days from transit time string - keep as string for API
                       const transitDays = manualQuoteForm.transitTime || '5';
+                      const baseRate = parseFloat(manualQuoteForm.quoteAmount)
+                      const fuelSurchargePercent = manualQuoteForm.includeFuelSurcharge
+                        ? 0
+                        : parseFloat(manualQuoteForm.fuelSurchargePercent || '0')
+                      const totalRate = manualQuoteForm.includeFuelSurcharge
+                        ? Math.round(baseRate * 100) / 100
+                        : Math.round((baseRate * (1 + fuelSurchargePercent / 100)) * 100) / 100
 
                       // Create manual quote via API
                       await manualQuotesHook.createManualQuote({
                         quoteId: quote.id, // Use the numeric quote ID
                         carrierId: manualQuoteForm.carrier,
-                        carrierAmount: parseFloat(manualQuoteForm.quoteAmount),
-                        customerAmount: parseFloat(manualQuoteForm.quoteAmount),
+                        carrierAmount: totalRate,
+                        customerAmount: totalRate,
+                        baseRate,
+                        totalRate,
+                        includeFuelSurcharge: manualQuoteForm.includeFuelSurcharge,
+                        fuelSurchargePercent,
                         transitDays: transitDays,
                         transportType: 'OPEN',
                         paymentTerms: 'Net 30',
@@ -7058,6 +7139,8 @@ Central Fleet Team`,
                       setManualQuoteForm({
                         carrier: '',
                         quoteAmount: '',
+                        includeFuelSurcharge: false,
+                        fuelSurchargePercent: '',
                         transitTime: '',
                         notes: ''
                       });
@@ -7072,6 +7155,8 @@ Central Fleet Team`,
                       
                       // Refresh carrier cost hook to update margin and profit calculations
                       await carrierCostHook.refreshData()
+                      // Refresh historical signals so lane cards reflect rate upsert changes
+                      setHistoricalRatesReloadKey(prev => prev + 1)
 
                       setRetryCount(prev => prev + 1);
                     } catch (error) {

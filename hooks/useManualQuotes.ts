@@ -6,6 +6,10 @@ export interface ManualQuoteData {
   carrierId: string
   carrierAmount: number
   customerAmount: number
+  baseRate?: number
+  totalRate?: number
+  includeFuelSurcharge?: boolean
+  fuelSurchargePercent?: number
   estimatedPickupDate?: string
   estimatedDeliveryDate?: string
   transitDays?: string
