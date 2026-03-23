@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getNotificationsByUserId, createNotification, markNotificationAsRead, deleteNotification, markAllNotificationsAsRead } from '@/lib/notifications'
 import { getAuth } from '@/lib/auth'
+import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
+import { prisma } from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
   try {
@@ -161,6 +163,22 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
+    const { user } = await getAuth()
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      )
+    }
+
+    const userId = parseInt(user.id)
+    if (isNaN(userId)) {
+      return NextResponse.json(
+        { error: 'Invalid user ID' },
+        { status: 401 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
     const notificationId = searchParams.get('id')
     
@@ -168,6 +186,29 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         { error: 'id is required' },
         { status: 400 }
+      )
+    }
+
+    const notification = await prisma.notification.findUnique({
+      where: { id: parseInt(notificationId) },
+      select: { userId: true }
+    })
+    if (!notification) {
+      return NextResponse.json(
+        { error: 'Notification not found' },
+        { status: 404 }
+      )
+    }
+
+    const orgInfo = await getOrganizationInfo(userId)
+    const organizationUserIds = await getOrganizationUserIds(userId)
+    const hasAccess =
+      (orgInfo ? organizationUserIds.includes(notification.userId) : false) ||
+      notification.userId === userId
+    if (!hasAccess) {
+      return NextResponse.json(
+        { error: 'Access denied' },
+        { status: 403 }
       )
     }
     
