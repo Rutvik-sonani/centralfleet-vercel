@@ -388,6 +388,7 @@ export default function AdminQuoteDetailsPage() {
   const [showCarrierDropdown, setShowCarrierDropdown] = useState(false)
   const [modalCarriers, setModalCarriers] = useState<Carrier[]>([])
   const [modalCarrierLoading, setModalCarrierLoading] = useState(false)
+  const [activeCarrierActionMenuId, setActiveCarrierActionMenuId] = useState<string | null>(null)
   const [manualQuoteForm, setManualQuoteForm] = useState({
     carrier: '',
     quoteAmount: '',
@@ -6217,7 +6218,13 @@ Central Fleet Team`,
                                             )}
                                           </>
                                         )}
-                                        <DropdownMenu>
+                                        <DropdownMenu
+                                          modal={false}
+                                          open={activeCarrierActionMenuId === String(carrier.id)}
+                                          onOpenChange={(open) =>
+                                            setActiveCarrierActionMenuId(open ? String(carrier.id) : null)
+                                          }
+                                        >
                                           <DropdownMenuTrigger asChild>
                                             <Button
                                               variant="ghost"
@@ -6228,7 +6235,12 @@ Central Fleet Team`,
                                             </Button>
                                           </DropdownMenuTrigger>
                                           <DropdownMenuContent align="end">
-                                            <DropdownMenuItem onClick={() => openManualQuoteForCarrier(carrier)}>
+                                            <DropdownMenuItem
+                                              onSelect={() => {
+                                                setActiveCarrierActionMenuId(null)
+                                                openManualQuoteForCarrier(carrier)
+                                              }}
+                                            >
                                               <Plus className="h-3 w-3 mr-2" />
                                               Add Manual
                                             </DropdownMenuItem>
