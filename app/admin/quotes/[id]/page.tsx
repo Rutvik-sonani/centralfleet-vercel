@@ -456,6 +456,46 @@ export default function AdminQuoteDetailsPage() {
     adminNotes: ''
   })
 
+  const copyToClipboard = useCallback(async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast({
+        title: "Success",
+        description: "Copied successfully",
+      })
+      return true
+    } catch {
+      const textarea = document.createElement("textarea")
+      textarea.value = text
+      textarea.style.position = "fixed"
+      textarea.style.opacity = "0"
+      textarea.style.pointerEvents = "none"
+
+      document.body.appendChild(textarea)
+      textarea.focus()
+      textarea.select()
+
+      try {
+        const copied = document.execCommand("copy")
+        if (!copied) throw new Error("execCommand copy returned false")
+        toast({
+          title: "Success",
+          description: "Copied successfully",
+        })
+        return true
+      } catch {
+        toast({
+          title: "Copy failed",
+          description: "Could not copy details automatically. Please copy manually.",
+          variant: "destructive",
+        })
+        return false
+      } finally {
+        document.body.removeChild(textarea)
+      }
+    }
+  }, [toast])
+
   const handleCopyDetails = useCallback(async () => {
     if (!quote) return
 
@@ -496,16 +536,8 @@ export default function AdminQuoteDetailsPage() {
       routeLine,
     ].join("\n")
 
-    try {
-      await navigator.clipboard.writeText(copyText.trim())
-      toast({
-        title: "Success",
-        description: "Copied successfully",
-      })
-    } catch {
-      window.alert("Copied successfully")
-    }
-  }, [quote, toast])
+    await copyToClipboard(copyText.trim())
+  }, [copyToClipboard, quote])
 
   // Edit Received Quote Modal States
   const [showEditReceivedQuoteModal, setShowEditReceivedQuoteModal] = useState(false)
