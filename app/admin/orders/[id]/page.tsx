@@ -2505,6 +2505,7 @@ export default function AdminOrderDetailsPage() {
               { label: orderId, href: `/admin/orders/${orderId}` },
             ]}
           />
+
           <div className="text-center py-12">
             <h1 className="text-2xl font-bold text-gray-900 mb-4">Order Not Found</h1>
             <p className="text-gray-600 mb-6">The order you're looking for doesn't exist or has been removed.</p>
@@ -2577,6 +2578,14 @@ export default function AdminOrderDetailsPage() {
               </p>
             </div>
             <div className="flex gap-3">
+            <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={handleCopyDetails}
+                      >
+                        <Copy className="h-4 w-4 mr-2" />
+                        Copy Details
+                      </Button>
               <Link
                 href="/admin/orders"
                 className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
@@ -3909,14 +3918,6 @@ export default function AdminOrderDetailsPage() {
                           Contact Carrier
                         </Button>
                       )}
-                      <Button
-                        variant="outline"
-                        className="w-full justify-start bg-transparent"
-                        onClick={handleCopyDetails}
-                      >
-                        <Copy className="h-4 w-4 mr-2" />
-                        Copy Details
-                      </Button>
                       <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
