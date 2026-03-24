@@ -89,6 +89,7 @@ export default function DashboardLayout({ children, currentPage = "dashboard" }:
     if (isSwitchingOrg || lastRequestedOrgRef.current === orgId) return
     lastRequestedOrgRef.current = orgId
     setIsSwitchingOrg(true)
+    setIsUserMenuOpen(false)
     try {
       await switchOrganization(orgId)
       // Soft refresh keeps UX smooth and avoids double full-page reloads.

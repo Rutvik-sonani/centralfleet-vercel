@@ -154,8 +154,9 @@ export default function DashboardPage() {
 
   // Load dashboard data
   useEffect(() => {
+    if (!user?.id) return
     loadDashboardData()
-  }, [])
+  }, [user?.id, user?.organizationId])
 
   const loadDashboardData = async () => {
     try {

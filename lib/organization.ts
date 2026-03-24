@@ -28,7 +28,7 @@ export async function getOrganizationUserIds(userId: number): Promise<number[]> 
   try {
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { notificationPreferences: true }
+      select: { id: true, notificationPreferences: true }
     })
 
     const preferredOrgIdRaw = (currentUser?.notificationPreferences as any)?.activeOrganizationId
@@ -40,12 +40,46 @@ export async function getOrganizationUserIds(userId: number): Promise<number[]> 
     })
 
     if (!myMemberships?.length) {
-      return [userId]
+      // Legacy fallback: users may own an organization without explicit membership rows.
+      const ownedOrganizations = await (prisma as any).organization.findMany({
+        where: { primaryUserId: userId },
+        select: { id: true }
+      })
+      if (!ownedOrganizations.length) return [userId]
+
+      const targetOwnedOrg =
+        (preferredOrgId
+          ? ownedOrganizations.find((org: any) => org.id === preferredOrgId)
+          : null) || ownedOrganizations[0]
+
+      const ownedOrgMembers = await (prisma as any).organizationMembership.findMany({
+        where: { organizationId: targetOwnedOrg.id, portalStatus: 'ACTIVE' },
+        select: { userId: true }
+      })
+      const ownedOrgUserIds = ownedOrgMembers.map((m: any) => m.userId)
+      return ownedOrgUserIds.length ? ownedOrgUserIds : [userId]
     }
 
     const activeMemberships = myMemberships.filter((m: any) => m.portalStatus === 'ACTIVE')
     if (!activeMemberships.length) {
-      return []
+      // Legacy fallback: owner-only org with inactive/missing membership rows.
+      const ownedOrganizations = await (prisma as any).organization.findMany({
+        where: { primaryUserId: userId },
+        select: { id: true }
+      })
+      if (!ownedOrganizations.length) return []
+
+      const targetOwnedOrg =
+        (preferredOrgId
+          ? ownedOrganizations.find((org: any) => org.id === preferredOrgId)
+          : null) || ownedOrganizations[0]
+
+      const ownedOrgMembers = await (prisma as any).organizationMembership.findMany({
+        where: { organizationId: targetOwnedOrg.id, portalStatus: 'ACTIVE' },
+        select: { userId: true }
+      })
+      const ownedOrgUserIds = ownedOrgMembers.map((m: any) => m.userId)
+      return ownedOrgUserIds.length ? ownedOrgUserIds : [userId]
     }
 
     const allowedOrgIds = new Set<number>(activeMemberships.map((m: any) => m.organizationId))
@@ -55,7 +89,7 @@ export async function getOrganizationUserIds(userId: number): Promise<number[]> 
         : activeMemberships[0].organizationId
 
     const orgMembers = await (prisma as any).organizationMembership.findMany({
-      where: { organizationId: targetOrgId },
+      where: { organizationId: targetOrgId, portalStatus: 'ACTIVE' },
       select: { userId: true }
     })
 
@@ -97,6 +131,32 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
     })
 
     if (!memberships?.length) {
+      // Legacy fallback: organization owner without explicit membership rows.
+      const ownedOrganizations = await (prisma as any).organization.findMany({
+        where: { primaryUserId: userId },
+        select: { id: true, name: true }
+      })
+      if (ownedOrganizations.length) {
+        const selectedOwnedOrg =
+          (preferredOrgId
+            ? ownedOrganizations.find((org: any) => org.id === preferredOrgId)
+            : null) || ownedOrganizations[0]
+
+        const orgMembers = await (prisma as any).organizationMembership.findMany({
+          where: { organizationId: selectedOwnedOrg.id, portalStatus: 'ACTIVE' },
+          select: { userId: true }
+        })
+        const userIds = orgMembers.map((m: any) => m.userId)
+
+        return {
+          organizationId: selectedOwnedOrg.id,
+          organizationName: selectedOwnedOrg.name,
+          organizationRole: 'OWNER',
+          userIds: userIds.length ? userIds : [userId],
+          totalUsers: userIds.length ? userIds.length : 1
+        }
+      }
+
       return {
         organizationId: currentUser.id,
         organizationName: currentUser.company || `${currentUser.firstName}'s Organization`,
@@ -108,6 +168,31 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
 
     const activeMemberships = memberships.filter((m: any) => m.portalStatus === 'ACTIVE')
     if (!activeMemberships.length) {
+      // Legacy fallback: organization owner without active membership rows.
+      const ownedOrganizations = await (prisma as any).organization.findMany({
+        where: { primaryUserId: userId },
+        select: { id: true, name: true }
+      })
+      if (ownedOrganizations.length) {
+        const selectedOwnedOrg =
+          (preferredOrgId
+            ? ownedOrganizations.find((org: any) => org.id === preferredOrgId)
+            : null) || ownedOrganizations[0]
+
+        const orgMembers = await (prisma as any).organizationMembership.findMany({
+          where: { organizationId: selectedOwnedOrg.id, portalStatus: 'ACTIVE' },
+          select: { userId: true }
+        })
+        const userIds = orgMembers.map((m: any) => m.userId)
+
+        return {
+          organizationId: selectedOwnedOrg.id,
+          organizationName: selectedOwnedOrg.name,
+          organizationRole: 'OWNER',
+          userIds: userIds.length ? userIds : [userId],
+          totalUsers: userIds.length ? userIds.length : 1
+        }
+      }
       return null
     }
 
@@ -117,7 +202,7 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
         : null) || activeMemberships[0]
 
     const orgMembers = await (prisma as any).organizationMembership.findMany({
-      where: { organizationId: selectedMembership.organizationId },
+      where: { organizationId: selectedMembership.organizationId, portalStatus: 'ACTIVE' },
       select: { userId: true }
     })
     const userIds = orgMembers.map((m: any) => m.userId)

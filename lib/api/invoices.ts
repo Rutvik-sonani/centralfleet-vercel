@@ -128,12 +128,14 @@ export async function getInvoices(
     limit?: number
     offset?: number
     search?: string
+    organizationId?: string
   }
 ): Promise<{ invoices: Invoice[]; total: number }> {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString()
     })
+    if (options?.organizationId) params.append('organization_id', options.organizationId)
     
     if (status) {
       params.append('status', status)
@@ -151,7 +153,10 @@ export async function getInvoices(
       params.append('search', options.search)
     }
     
-    const response = await fetch(`/api/invoices?${params}`)
+    const response = await fetch(`/api/invoices?${params}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
     const result = await response.json()
     
     if (!response.ok) {
@@ -168,14 +173,18 @@ export async function getInvoices(
   }
 }
 
-export async function getInvoiceSummary(userId: number) {
+export async function getInvoiceSummary(userId: number, organizationId?: string) {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString(),
       summary: 'true'
     })
+    if (organizationId) params.append('organization_id', organizationId)
     
-    const response = await fetch(`/api/invoices?${params}`)
+    const response = await fetch(`/api/invoices?${params}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
     const result = await response.json()
     
     if (!response.ok) {

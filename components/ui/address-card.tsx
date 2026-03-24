@@ -21,6 +21,10 @@ export default function AddressCard({
   onSetMain, 
   isEditing 
 }: AddressCardProps) {
+  const resolvedFullAddress =
+    (address.placeDetails as any)?.formatted_address?.trim() ||
+    address.address
+
   return (
     <div className="group">
       <Card className="relative hover:shadow-md transition-shadow">
@@ -39,7 +43,12 @@ export default function AddressCard({
             
             <div className="flex items-start gap-2">
               <MapPin className="h-4 w-4 text-gray-500 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-gray-600 leading-relaxed">{address.address}</p>
+              <p
+                className="text-sm text-gray-600 leading-relaxed whitespace-normal break-words"
+                title={resolvedFullAddress}
+              >
+                {resolvedFullAddress}
+              </p>
             </div>
 
             {/* Contact Information */}

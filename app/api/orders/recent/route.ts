@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getOrdersByUserId } from '@/lib/orders'
+import { getOrdersByOrganization } from '@/lib/orders'
 import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     const limit = searchParams.get('limit')
     const limitNum = limit ? parseInt(limit) : 5
     
-    const result = await getOrdersByUserId(userId, undefined, { limit: limitNum })
+    const result = await getOrdersByOrganization(userId, undefined, { limit: limitNum })
     
     // Format orders for dashboard UI
     const recentOrders = (result.orders || []).map((order: any) => {

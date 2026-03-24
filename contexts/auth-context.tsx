@@ -68,6 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const response = await fetch('/api/profile/me', {
             method: 'GET',
             credentials: 'include', // Include HTTP-only cookies
+            cache: 'no-store',
             headers: {
               'Cache-Control': 'no-cache'
             }
@@ -189,6 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const profileResponse = await fetch('/api/profile/me', {
             method: 'GET',
             credentials: 'include',
+            cache: 'no-store',
             headers: { 'Cache-Control': 'no-cache' }
           })
           if (profileResponse.ok) {
@@ -277,6 +279,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await fetch('/api/profile/me', {
         method: 'GET',
         credentials: 'include', // Include cookies
+        cache: 'no-store',
       })
 
       if (response.ok) {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getQuotesByUserId } from '@/lib/quotes'
+import { getQuotesByOrganization } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     const limit = searchParams.get('limit')
     const limitNum = limit ? parseInt(limit) : 5
     
-    const result = await getQuotesByUserId(userId, 'sent', { limit: limitNum })
+    const result = await getQuotesByOrganization(userId, 'sent', { limit: limitNum })
     
     // Format quotes for dashboard UI
     const recentQuotes = (result.quotes || []).map((quote: any) => ({

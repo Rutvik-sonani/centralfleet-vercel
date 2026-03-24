@@ -452,15 +452,37 @@ export async function getInvoicesByUserId(
     const organizationInfo = await getOrganizationInfo(userId)
     // Get all user IDs in the organization
     const organizationUserIds = await getOrganizationUserIds(userId)
+    const activeMembershipCount = await (prisma as any).organizationMembership.count({
+      where: { userId, portalStatus: 'ACTIVE' }
+    })
+    const useStrictOrganizationScope = activeMembershipCount > 1
+    const activeOrganization = organizationInfo
+      ? await (prisma as any).organization.findUnique({
+          where: { id: organizationInfo.organizationId },
+          select: { primaryUserId: true }
+        })
+      : null
+    const legacyOwnerUserId = activeOrganization?.primaryUserId || null
 
     const whereClause: Prisma.InvoiceWhereInput = organizationInfo
       ? {
           deletedAt: null,
-          OR: [
-            { organizationId: organizationInfo.organizationId },
-            // Backward compatibility for legacy rows created before organizationId was populated.
-            { userId: { in: organizationUserIds } },
-          ],
+          ...(useStrictOrganizationScope
+            ? {
+                OR: [
+                  { organizationId: organizationInfo.organizationId },
+                  ...(legacyOwnerUserId
+                    ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
+                    : []),
+                ],
+              }
+            : {
+                OR: [
+                  { organizationId: organizationInfo.organizationId },
+                  // Backward compatibility for legacy rows created before organizationId was populated.
+                  { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
+                ],
+              }),
         }
       : {
           userId: { in: organizationUserIds },
@@ -723,14 +745,36 @@ export async function getInvoiceSummary(userId: number) {
     const organizationInfo = await getOrganizationInfo(userId)
     // Get all user IDs in the organization
     const organizationUserIds = await getOrganizationUserIds(userId)
+    const activeMembershipCount = await (prisma as any).organizationMembership.count({
+      where: { userId, portalStatus: 'ACTIVE' }
+    })
+    const useStrictOrganizationScope = activeMembershipCount > 1
+    const activeOrganization = organizationInfo
+      ? await (prisma as any).organization.findUnique({
+          where: { id: organizationInfo.organizationId },
+          select: { primaryUserId: true }
+        })
+      : null
+    const legacyOwnerUserId = activeOrganization?.primaryUserId || null
     const baseWhere: Prisma.InvoiceWhereInput = organizationInfo
       ? {
           deletedAt: null,
-          OR: [
-            { organizationId: organizationInfo.organizationId },
-            // Backward compatibility for legacy rows created before organizationId was populated.
-            { userId: { in: organizationUserIds } },
-          ],
+          ...(useStrictOrganizationScope
+            ? {
+                OR: [
+                  { organizationId: organizationInfo.organizationId },
+                  ...(legacyOwnerUserId
+                    ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
+                    : []),
+                ],
+              }
+            : {
+                OR: [
+                  { organizationId: organizationInfo.organizationId },
+                  // Backward compatibility for legacy rows created before organizationId was populated.
+                  { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
+                ],
+              }),
         }
       : { userId: { in: organizationUserIds }, deletedAt: null }
     

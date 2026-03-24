@@ -103,12 +103,14 @@ export async function getOrders(
     offset?: number
     search?: string
     quote_id?: string
+    organizationId?: string
   }
 ): Promise<{ orders: Order[]; total: number }> {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString()
     })
+    if (options?.organizationId) params.append('organization_id', options.organizationId)
     
     if (status) {
       params.append('status', status)
@@ -130,7 +132,10 @@ export async function getOrders(
       params.append('quote', options.quote_id)
     }
     
-    const response = await fetch(`/api/orders?${params}`)
+    const response = await fetch(`/api/orders?${params}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
     const result = await response.json()
     
     if (!response.ok) {
@@ -151,12 +156,14 @@ export async function getOrderSummary(userId: number, filters?: {
   quote_id?: string
   status?: string
   search?: string
+  organizationId?: string
 }) {
   try {
     const params = new URLSearchParams({
       user_id: userId.toString(),
       summary: 'true'
     })
+    if (filters?.organizationId) params.append('organization_id', filters.organizationId)
     
     // Add filters to params
     if (filters?.quote_id) {
@@ -171,7 +178,10 @@ export async function getOrderSummary(userId: number, filters?: {
       params.append('search', filters.search)
     }
     
-    const response = await fetch(`/api/orders?${params}`)
+    const response = await fetch(`/api/orders?${params}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
     const result = await response.json()
     
     if (!response.ok) {

@@ -58,7 +58,8 @@ async function getUserIdFromEmail(email: string): Promise<number | null> {
 export async function fetchQuotesSummary(): Promise<ApiResponse<any>> {
   try {
     const response = await fetch(`/api/quotes/summary`, {
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store'
     })
     const data = await response.json()
     
@@ -76,7 +77,8 @@ export async function fetchQuotesSummary(): Promise<ApiResponse<any>> {
 export async function fetchRecentQuotes(limit: number = 5): Promise<ApiResponse<any[]>> {
   try {
     const response = await fetch(`/api/quotes/recent?limit=${limit}`, {
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store'
     })
     const data = await response.json()
     
@@ -148,7 +150,8 @@ export async function rejectQuote(quoteId: string): Promise<ApiResponse<any>> {
 export async function fetchOrdersSummary(): Promise<ApiResponse<any>> {
   try {
     const response = await fetch(`/api/orders/summary`, {
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store'
     })
     const data = await response.json()
     
@@ -166,7 +169,8 @@ export async function fetchOrdersSummary(): Promise<ApiResponse<any>> {
 export async function fetchRecentOrders(limit: number = 5): Promise<ApiResponse<any[]>> {
   try {
     const response = await fetch(`/api/orders/recent?limit=${limit}`, {
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store'
     })
     const data = await response.json()
     
@@ -185,7 +189,8 @@ export async function fetchRecentOrders(limit: number = 5): Promise<ApiResponse<
 export async function fetchInvoicesSummary(): Promise<ApiResponse<any>> {
   try {
     const response = await fetch(`/api/invoices/summary`, {
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store'
     })
     const data = await response.json()
     
@@ -217,7 +222,8 @@ export async function fetchNotifications(filters: {
     if (filters.search) params.append('search', filters.search)
 
     const response = await fetch(`/api/notifications?${params}`, {
-      credentials: 'include'
+      credentials: 'include',
+      cache: 'no-store'
     })
     const data = await response.json()
     

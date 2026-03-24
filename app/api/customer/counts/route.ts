@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuth } from '@/lib/auth'
-import { getQuoteSummary } from '@/lib/quotes'
-import { getOrderSummary } from '@/lib/orders'
+import { getQuoteSummaryByOrganization } from '@/lib/quotes'
+import { getOrderSummaryByOrganization } from '@/lib/orders'
 import { getInvoiceSummary } from '@/lib/invoices'
 
 export async function GET(request: NextRequest) {
@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
     
     // Fetch all summaries in parallel
     const [quotesSummary, ordersSummary, invoicesSummary] = await Promise.allSettled([
-      getQuoteSummary(userId),
-      getOrderSummary(userId),
+      getQuoteSummaryByOrganization(userId),
+      getOrderSummaryByOrganization(userId),
       getInvoiceSummary(userId)
     ])
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuth } from '@/lib/auth'
-import { getOrdersByUserId } from '@/lib/orders'
-import { getQuotesByUserId } from '@/lib/quotes'
+import { getOrdersByOrganization } from '@/lib/orders'
+import { getQuotesByOrganization } from '@/lib/quotes'
 import { getInvoicesByUserId } from '@/lib/invoices'
 
 interface SearchResult {
@@ -45,11 +45,11 @@ export async function GET(request: NextRequest) {
     
     // Search across all entities in parallel
     const [ordersResult, quotesResult, invoicesResult] = await Promise.allSettled([
-      getOrdersByUserId(userId, undefined, { 
+      getOrdersByOrganization(userId, undefined, { 
         search: query,
         limit: 5 // Limit results for performance
       }),
-      getQuotesByUserId(userId, undefined, { 
+      getQuotesByOrganization(userId, undefined, { 
         search: query,
         limit: 5
       }),
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
     const results: SearchResult[] = []
     
     // Process orders
-    if (ordersResult.status === 'fulfilled' && ordersResult.value.success) {
+    if (ordersResult.status === 'fulfilled') {
       const orders = ordersResult.value.orders || []
       for (const order of orders) {
         results.push({
@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
     }
     
     // Process quotes
-    if (quotesResult.status === 'fulfilled' && quotesResult.value.success) {
+    if (quotesResult.status === 'fulfilled') {
       const quotes = quotesResult.value.quotes || []
       for (const quote of quotes) {
         results.push({
@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
     }
     
     // Process invoices
-    if (invoicesResult.status === 'fulfilled' && invoicesResult.value.success) {
+    if (invoicesResult.status === 'fulfilled') {
       const invoices = invoicesResult.value.invoices || []
       for (const invoice of invoices) {
         const amount = invoice.totalAmount ? `$${parseFloat(invoice.totalAmount).toFixed(2)}` : ''

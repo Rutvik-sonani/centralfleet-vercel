@@ -339,9 +339,10 @@ export default function InvoicesPage() {
         getInvoices(Number(user.id), statusFilter !== "all" ? statusFilter : undefined, {
           limit: itemsPerPage,
           offset: (pagination.currentPage - 1) * itemsPerPage,
-          search: searchTerm
+          search: searchTerm,
+          organizationId: user.organizationId
         }),
-        getInvoiceSummary(Number(user.id))
+        getInvoiceSummary(Number(user.id), user.organizationId)
       ])
       
       setInvoices(invoicesResult.invoices)

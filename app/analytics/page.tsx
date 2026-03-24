@@ -24,10 +24,12 @@ import {
 import { TrendingUp, Download, Calendar, Truck, Clock, DollarSign, Target, MapPin, AlertCircle } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { useAuth } from "@/contexts/auth-context"
 
 const PIE_CHART_COLORS = ["#3b82f6", "#1d4ed8", "#1e40af", "#1e3a8a", "#172554"];
 
 export default function AnalyticsPage() {
+  const { user } = useAuth()
   const [dateRange, setDateRange] = useState("1year")
   const [analyticsData, setAnalyticsData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -37,7 +39,10 @@ export default function AnalyticsPage() {
     const fetchData = async () => {
       try {
         setLoading(true)
-        const response = await fetch(`/api/analytics?dateRange=${dateRange}&userId=1`)
+        const response = await fetch(`/api/analytics?dateRange=${dateRange}`, {
+          credentials: "include",
+          cache: "no-store",
+        })
         if (!response.ok) {
           throw new Error("Failed to fetch analytics data")
         }
@@ -50,7 +55,7 @@ export default function AnalyticsPage() {
       }
     }
     fetchData()
-  }, [dateRange])
+  }, [dateRange, user?.id, user?.organizationId])
 
   const handleExport = () => {
     if (analyticsData) {

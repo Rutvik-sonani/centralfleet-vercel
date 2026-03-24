@@ -268,10 +268,12 @@ export async function getQuotes(
     limit?: number
     offset?: number
     search?: string
+    organizationId?: string
   }
 ): Promise<{ quotes: Quote[]; total: number }> {
   try {
     const params = new URLSearchParams({ user_id: userId.toString() })
+    if (options?.organizationId) params.append('organization_id', options.organizationId)
     
     if (status && status !== 'all') {
       params.append('status', status)
@@ -289,7 +291,10 @@ export async function getQuotes(
       params.append('search', options.search)
     }
     
-    const response = await fetch(`/api/quotes?${params}`)
+    const response = await fetch(`/api/quotes?${params}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
     const result = await response.json()
     
     if (!response.ok) {
@@ -400,9 +405,14 @@ export async function rejectQuote(quoteId: string): Promise<Quote | null> {
   }
 }
 
-export async function getQuoteSummary(userId: number): Promise<QuoteSummary | null> {
+export async function getQuoteSummary(userId: number, organizationId?: string): Promise<QuoteSummary | null> {
   try {
-    const response = await fetch(`/api/quotes?user_id=${userId}&summary=true`)
+    const params = new URLSearchParams({ user_id: String(userId), summary: 'true' })
+    if (organizationId) params.append('organization_id', organizationId)
+    const response = await fetch(`/api/quotes?${params.toString()}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
     const result = await response.json()
     
     if (!response.ok) {

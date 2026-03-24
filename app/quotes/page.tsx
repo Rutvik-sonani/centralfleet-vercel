@@ -447,7 +447,8 @@ export default function QuotesPage() {
       const result = await getQuotes(Number(user.id), backendStatus, {
         limit: itemsPerPage,
         offset: (pagination.currentPage - 1) * itemsPerPage,
-        search: searchTerm
+        search: searchTerm,
+        organizationId: user.organizationId
       })
       
       console.log('Quotes API result:', result)
@@ -489,7 +490,7 @@ export default function QuotesPage() {
     } finally {
       setLoading(false)
     }
-  }, [user?.id, statusFilter, pagination.currentPage, searchTerm, itemsPerPage])
+  }, [user?.id, user?.organizationId, statusFilter, pagination.currentPage, searchTerm, itemsPerPage])
 
   // Load status counts from API - simplified approach
   const loadStatusCounts = useCallback(async () => {
@@ -499,7 +500,11 @@ export default function QuotesPage() {
       console.log('Loading status counts for user:', user.id)
       
       // Get all quotes first to calculate counts
-      const allResult = await getQuotes(Number(user.id), undefined, { limit: 1000, offset: 0 })
+      const allResult = await getQuotes(Number(user.id), undefined, {
+        limit: 1000,
+        offset: 0,
+        organizationId: user.organizationId
+      })
       console.log('All quotes result:', allResult)
       
       const allQuotes = allResult.quotes || []
@@ -547,7 +552,7 @@ export default function QuotesPage() {
         quote_expired: 0
       })
     }
-  }, [user?.id])
+  }, [user?.id, user?.organizationId])
 
   useEffect(() => {
     if (!isAuthLoading) {

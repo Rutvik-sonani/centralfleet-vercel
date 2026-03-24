@@ -45,6 +45,53 @@ export async function PUT(request: NextRequest) {
       )
     }
 
+    // Resolve active organization for org-scoped profile fields (like company name)
+    const currentUserRecord = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        organizationId: true,
+        organizationName: true,
+        company: true,
+        notificationPreferences: true
+      }
+    })
+
+    const preferredOrgIdRaw = (currentUserRecord?.notificationPreferences as any)?.activeOrganizationId
+    const preferredOrgId = preferredOrgIdRaw ? parseInt(String(preferredOrgIdRaw), 10) : null
+    const activeOrganizationId =
+      (preferredOrgId && !Number.isNaN(preferredOrgId) ? preferredOrgId : null) ??
+      (currentUserRecord?.organizationId ? parseInt(String(currentUserRecord.organizationId), 10) : null)
+    const activeOrganizationScopeId = String(activeOrganizationId || currentUserRecord?.organizationId || user.organizationId || "")
+    const withAddressOrganization = (placeDetails: any) => {
+      const base =
+        placeDetails && typeof placeDetails === 'object' && !Array.isArray(placeDetails)
+          ? { ...placeDetails }
+          : {}
+      return {
+        ...base,
+        __organizationId: activeOrganizationScopeId
+      }
+    }
+    const activeOrganization = activeOrganizationId
+      ? await (prisma as any).organization.findUnique({
+          where: { id: activeOrganizationId },
+          select: { id: true, primaryUserId: true }
+        })
+      : null
+    const addressOwnerUserId = activeOrganization?.primaryUserId
+      ? parseInt(String(activeOrganization.primaryUserId), 10)
+      : userId
+    const isAddressForActiveOrganization = (placeDetails: any) => {
+      if (!placeDetails || typeof placeDetails !== 'object' || Array.isArray(placeDetails)) return true
+      const scopedOrgId = (placeDetails as any).__organizationId
+      if (!scopedOrgId) return true
+      return String(scopedOrgId) === activeOrganizationScopeId
+    }
+    const profileOwnerUserId = addressOwnerUserId
+    const profileOwnerUser = await prisma.user.findUnique({
+      where: { id: profileOwnerUserId }
+    })
+
     // Handle billing address update only
     if (billingAddress) {
       console.log('Profile Update API: Taking billing address branch')
@@ -117,7 +164,7 @@ export async function PUT(request: NextRequest) {
       
       // Update billing address using Prisma (avoids enum issues)
       const updatedUser = await prisma.user.update({
-        where: { id: userId },
+        where: { id: profileOwnerUserId },
         data: {
           billingAddress: sanitizedBillingAddress,
           updatedAt: new Date()
@@ -145,7 +192,7 @@ export async function PUT(request: NextRequest) {
           // Update user with new billing address ID if different
           if (zohoResult.billingAddressId && zohoResult.billingAddressId !== updatedUser.zohoBillingAddressId) {
             await prisma.user.update({
-              where: { id: userId },
+              where: { id: profileOwnerUserId },
               data: {
                 zohoBillingAddressId: zohoResult.billingAddressId,
               },
@@ -172,7 +219,7 @@ export async function PUT(request: NextRequest) {
 
           // Update user with Zoho contact ID
           await prisma.user.update({
-            where: { id: userId },
+            where: { id: profileOwnerUserId },
             data: {
               zohoContactId: zohoResult.contactId,
               zohoBillingAddressId: zohoResult.billingAddressId,
@@ -218,7 +265,7 @@ export async function PUT(request: NextRequest) {
       })
       
       // Map businessType form values to CustomerType database values (uppercase enum values)
-      let customerType: string = user.customerType || "INDIVIDUAL" // Keep existing if not provided
+      let customerType: string = profileOwnerUser?.customerType || user.customerType || "INDIVIDUAL" // Keep existing if not provided
       if (businessType) {
         console.log('Profile Update API: Converting businessType:', businessType, 'to customerType')
         switch (businessType) {
@@ -241,8 +288,8 @@ export async function PUT(request: NextRequest) {
       }
 
       // Check if email is being changed and if new email already exists
-      if (email && email !== user.email) {
-        console.log('Profile Update API: Email is being changed from', user.email, 'to', email)
+      if (email && email !== (profileOwnerUser?.email || user.email)) {
+        console.log('Profile Update API: Email is being changed from', profileOwnerUser?.email || user.email, 'to', email)
         
         // Check if new email already exists
         const existingUser = await prisma.user.findUnique({
@@ -262,14 +309,15 @@ export async function PUT(request: NextRequest) {
 
       // Update user basic information using Prisma to handle JSON field
       const updateData: any = {
-        firstName: firstName || user.firstName,
-        lastName: lastName || user.lastName,
-        email: email || user.email, // Include email from request
-        company: company || user.company,
-        phone: phone || user.phone,
-        address: address || user.address,
+        firstName: firstName || profileOwnerUser?.firstName || user.firstName,
+        lastName: lastName || profileOwnerUser?.lastName || user.lastName,
+        email: email || profileOwnerUser?.email || user.email, // Include email from request
+        // Company display is organization-scoped; keep user-level company untouched here.
+        company: currentUserRecord?.company || profileOwnerUser?.company || user.company,
+        phone: phone || profileOwnerUser?.phone || user.phone,
+        address: address || profileOwnerUser?.address || user.address,
         customerType: customerType as any,
-        contactPerson: taxId || user.contactPerson, // Store taxId in contactPerson field temporarily
+        contactPerson: taxId || profileOwnerUser?.contactPerson || user.contactPerson, // Store taxId in contactPerson field temporarily
         updatedAt: new Date()
       }
       
@@ -285,9 +333,28 @@ export async function PUT(request: NextRequest) {
       
       console.log('Profile Update API: About to update user with ID:', userId)
       const basicInfoUpdatedUser = await prisma.user.update({
-        where: { id: userId },
+        where: { id: profileOwnerUserId },
         data: updateData
       })
+
+      // Persist company changes on the active organization (org-scoped company info).
+      if (company && activeOrganizationId) {
+        const orgMembership = await (prisma as any).organizationMembership.findFirst({
+          where: {
+            userId,
+            organizationId: activeOrganizationId,
+            portalStatus: 'ACTIVE'
+          },
+          select: { organizationId: true }
+        })
+
+        if (orgMembership) {
+          await (prisma as any).organization.update({
+            where: { id: activeOrganizationId },
+            data: { name: company.trim() }
+          })
+        }
+      }
       console.log('Profile Update API: User basic info updated successfully:', {
         id: basicInfoUpdatedUser.id,
         firstName: basicInfoUpdatedUser.firstName,
@@ -309,7 +376,7 @@ export async function PUT(request: NextRequest) {
               firstName: basicInfoUpdatedUser.firstName,
               lastName: basicInfoUpdatedUser.lastName,
               email: basicInfoUpdatedUser.email,
-              company: basicInfoUpdatedUser.company,
+              company: company?.trim() || basicInfoUpdatedUser.company,
               phone: basicInfoUpdatedUser.phone,
               billingAddress: basicInfoUpdatedUser.billingAddress as any,
             }
@@ -325,7 +392,7 @@ export async function PUT(request: NextRequest) {
 
     // Get updated user for response
     const updatedUser = await prisma.user.findUnique({
-      where: { id: userId }
+      where: { id: profileOwnerUserId }
     })
 
     // Handle personal address with Google Maps details (create/update in addresses table)
@@ -333,22 +400,27 @@ export async function PUT(request: NextRequest) {
       console.log('Profile Update API: Processing personal address:', address)
       
       // Create/update personal address in addresses table
-      const existingPersonalAddress = await prisma.address.findFirst({
-        where: { 
-          userId: userId,
+      const existingPersonalAddresses = await prisma.address.findMany({
+        where: {
+          userId: addressOwnerUserId,
           isPersonal: true
         },
-        select: { id: true }
+        select: { id: true, placeDetails: true },
+        orderBy: { createdAt: 'desc' }
       })
+      const scopedPersonalAddress = existingPersonalAddresses.find((addr: any) =>
+        isAddressForActiveOrganization(addr?.placeDetails)
+      )
+      const hasScopedPersonalAddress = !!scopedPersonalAddress
 
-      if (existingPersonalAddress) {
+      if (hasScopedPersonalAddress) {
         // Update existing personal address
         await prisma.address.update({
-          where: { id: existingPersonalAddress.id },
+          where: { id: (scopedPersonalAddress as any).id },
           data: {
             name: "Personal Address",
             address: address,
-            placeDetails: addressPlaceDetails || null,
+            placeDetails: withAddressOrganization(addressPlaceDetails),
             updatedAt: new Date()
           }
         })
@@ -357,12 +429,12 @@ export async function PUT(request: NextRequest) {
         // Create new personal address
         await prisma.address.create({
           data: {
-            userId: userId,
+            userId: addressOwnerUserId,
             name: "Personal Address",
             address: address,
             isPersonal: true,
             isMain: false,
-            placeDetails: addressPlaceDetails || null
+            placeDetails: withAddressOrganization(addressPlaceDetails)
           }
         })
         console.log('Profile Update API: Created new personal address record')
@@ -377,12 +449,15 @@ export async function PUT(request: NextRequest) {
         
         // Get current addresses
         const currentAddresses = await prisma.address.findMany({
-          where: { userId: userId }
+          where: { userId: addressOwnerUserId }
         })
+        const scopedCurrentAddresses = currentAddresses.filter((addr: any) =>
+          isAddressForActiveOrganization(addr?.placeDetails)
+        )
 
         // Delete addresses that are no longer in the list
         const addressIdsToKeep = addresses.filter(addr => addr.id && addr.id.startsWith('addr-')).map(addr => addr.id)
-        const addressesToDelete = currentAddresses.filter(addr => 
+        const addressesToDelete = scopedCurrentAddresses.filter(addr => 
           !addressIdsToKeep.includes(addr.id) && 
           !addresses.some(newAddr => newAddr.id === addr.id)
         )
@@ -396,10 +471,13 @@ export async function PUT(request: NextRequest) {
         // Reset all main addresses first if we have a new main
         const newMainAddress = addresses.find(addr => addr.isMain)
         if (newMainAddress) {
+          const scopedAddressIds = scopedCurrentAddresses.map((addr: any) => addr.id)
+          if (scopedAddressIds.length > 0) {
           await prisma.address.updateMany({
-            where: { userId: userId },
+            where: { id: { in: scopedAddressIds } },
             data: { isMain: false }
           })
+          }
         }
 
         // Update or create addresses
@@ -417,7 +495,7 @@ export async function PUT(request: NextRequest) {
                   isPersonal: addressData.isPersonal || false,
                   contactPerson: addressData.contactPerson || null,
                   contactPhone: addressData.contactPhone || null,
-                  placeDetails: addressData.placeDetails || null,
+                  placeDetails: withAddressOrganization(addressData.placeDetails),
                   updatedAt: new Date()
                 }
               })
@@ -428,14 +506,14 @@ export async function PUT(request: NextRequest) {
               
               const newAddress = await prisma.address.create({
                 data: {
-                  userId: userId,
+                  userId: addressOwnerUserId,
                   name: addressData.name,
                   address: addressData.address,
                   isMain: addressData.isMain || false,
                   isPersonal: addressData.isPersonal || false,
                   contactPerson: addressData.contactPerson || null,
                   contactPhone: addressData.contactPhone || null,
-                  placeDetails: addressData.placeDetails || null
+                  placeDetails: withAddressOrganization(addressData.placeDetails)
                 }
               })
               console.log('Profile Update API: Address created successfully:', newAddress.id)
@@ -455,8 +533,18 @@ export async function PUT(request: NextRequest) {
     // Get updated user
     console.log('Profile Update API: Fetching final user data for response')
     const finalUser = await prisma.user.findUnique({
-      where: { id: userId }
+      where: { id: profileOwnerUserId }
     })
+
+    // Return org-scoped company in profile response, based on active organization.
+    let resolvedCompanyName = finalUser?.company || ''
+    if (activeOrganizationId) {
+      const activeOrganization = await (prisma as any).organization.findUnique({
+        where: { id: activeOrganizationId },
+        select: { name: true }
+      })
+      resolvedCompanyName = activeOrganization?.name || resolvedCompanyName
+    }
     console.log('Profile Update API: Final user data from database:', {
       id: finalUser?.id,
       firstName: finalUser?.firstName,
@@ -469,8 +557,8 @@ export async function PUT(request: NextRequest) {
     })
 
     // Get addresses with contact fields using Prisma
-    const userAddresses = await prisma.address.findMany({
-      where: { userId: userId },
+    const allUserAddresses = await prisma.address.findMany({
+      where: { userId: addressOwnerUserId },
       select: {
         id: true,
         name: true,
@@ -485,6 +573,9 @@ export async function PUT(request: NextRequest) {
         { createdAt: 'asc' }
       ]
     })
+    const userAddresses = allUserAddresses.filter((addr: any) =>
+      isAddressForActiveOrganization(addr?.placeDetails)
+    )
     console.log('Profile Update API: User addresses:', userAddresses.length, 'addresses found')
 
     const responseData = {
@@ -494,7 +585,7 @@ export async function PUT(request: NextRequest) {
         email: finalUser?.email,
         firstName: finalUser?.firstName,
         lastName: finalUser?.lastName,
-        company: finalUser?.company,
+        company: resolvedCompanyName,
         phone: finalUser?.phone,
         address: finalUser?.address,
         customerType: finalUser?.customerType,

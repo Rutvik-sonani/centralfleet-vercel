@@ -77,7 +77,8 @@ export default function ProfilePage() {
       if (isAuthenticated && !authLoading) {
         try {
           const response = await fetch('/api/profile/me', {
-            credentials: 'include'
+            credentials: 'include',
+            cache: 'no-store'
           })
           
           if (response.ok) {
@@ -169,7 +170,7 @@ export default function ProfilePage() {
     }
     
     loadUserProfile()
-  }, [isAuthenticated, authLoading])
+  }, [isAuthenticated, authLoading, user?.id, user?.organizationId])
 
   // Redirect to login if not authenticated
   useEffect(() => {

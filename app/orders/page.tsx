@@ -264,12 +264,14 @@ function OrdersContent() {
           limit: itemsPerPage,
           offset: (pagination.currentPage - 1) * itemsPerPage,
           search: searchTerm,
-          quote_id: quoteParam || undefined
+          quote_id: quoteParam || undefined,
+          organizationId: user.organizationId
         }),
         getOrderSummary(userId, {
           quote_id: quoteParam || undefined,
           status: statusFilter !== "all" ? statusFilter : undefined,
-          search: searchTerm || undefined
+          search: searchTerm || undefined,
+          organizationId: user.organizationId
         })
       ])
       
