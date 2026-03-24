@@ -421,7 +421,7 @@ export default function AdminQuoteDetailsPage() {
   const [showMap, setShowMap] = useState(false)
   const [showSendQuoteConfirmation, setShowSendQuoteConfirmation] = useState(false)
   const [isSendingQuote, setIsSendingQuote] = useState(false)
-  const [sendQuoteNotifyEmail, setSendQuoteNotifyEmail] = useState(true)
+  const [sendQuoteNotifyEmail, setSendQuoteNotifyEmail] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
   const [isCancellingQuote, setIsCancellingQuote] = useState(false)
   const [newNote, setNewNote] = useState('')
@@ -588,12 +588,12 @@ export default function AdminQuoteDetailsPage() {
   const [showDeclineQuoteModal, setShowDeclineQuoteModal] = useState(false)
   const [isAcceptingQuote, setIsAcceptingQuote] = useState(false)
   const [acceptQuoteData, setAcceptQuoteData] = useState({
-    notifyEmail: true
+    notifyEmail: false
   })
   const [declineQuoteData, setDeclineQuoteData] = useState({
     reason: '',
     notes: '',
-    notifyEmail: true,
+    notifyEmail: false,
     offerReQuote: false
   })
   const [userProfile, setUserProfile] = useState<any>(null)
@@ -1684,7 +1684,7 @@ Central Fleet Team`,
         requestDeadline: new Date(Date.now() + (24 * 3600000)).toISOString(), // 24 hours from now
         priority: 'NORMAL' as const, // API expects uppercase values
         requestMessage: 'Standard quote request', // API expects requestMessage, not notes
-        sendByEmail: true
+        sendByEmail: false
       }
 
       console.log(requestConfig, "CONFIG", "Carrier Request Config", quote?.id)
@@ -1745,7 +1745,7 @@ Central Fleet Team`,
     }
 
     // Show confirmation modal first
-    setSendQuoteNotifyEmail(true)
+    setSendQuoteNotifyEmail(false)
     setShowSendQuoteConfirmation(true)
   }
 
@@ -2731,7 +2731,7 @@ Central Fleet Team`,
       // Close modal and reset form
       setShowAcceptQuoteModal(false)
       setAcceptQuoteData({
-        notifyEmail: true
+        notifyEmail: false
       })
 
       setRetryCount(prev => prev + 1);
@@ -2819,7 +2819,7 @@ Central Fleet Team`,
       setDeclineQuoteData({
         reason: '',
         notes: '',
-        notifyEmail: true,
+        notifyEmail: false,
         offerReQuote: false
       })
 
@@ -7621,7 +7621,7 @@ Central Fleet Team`,
                       deliveryFlexibility: 1,
                       requestMessage: availabilityMessage.trim() ? availabilityMessage : defaultMessage,
                       internalNotes: '[REQUEST_TYPE:AVAILABILITY_CHECK]',
-                      sendByEmail: true,
+                      sendByEmail: false,
                     }
 
                     await carrierRequestsHook.sendRequests(

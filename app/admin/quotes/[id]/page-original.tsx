@@ -596,7 +596,7 @@ interface EmailTemplate {
         requestDeadline: new Date(Date.now() + (24 * 3600000)).toISOString(), // 24 hours from now
         priority: 'NORMAL' as const, // API expects uppercase values
         requestMessage: 'Standard quote request', // API expects requestMessage, not notes
-        sendByEmail: true
+        sendByEmail: false
       }
 
       await carrierRequestsHook.sendRequests(quote.id, requestConfig, adminId)

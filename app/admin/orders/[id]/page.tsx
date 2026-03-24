@@ -1245,22 +1245,22 @@ export default function AdminOrderDetailsPage() {
   const [isCancellingOrder, setIsCancellingOrder] = useState(false)
   
   // Email control states - initialize from order data
-  const [notifyCustomerOnPickup, setNotifyCustomerOnPickup] = useState(true)
+  const [notifyCustomerOnPickup, setNotifyCustomerOnPickup] = useState(false)
   const [notifyCarrierOnPickup, setNotifyCarrierOnPickup] = useState(false)
-  const [notifyCustomerOnDelivery, setNotifyCustomerOnDelivery] = useState(true)
+  const [notifyCustomerOnDelivery, setNotifyCustomerOnDelivery] = useState(false)
   const [notifyCarrierOnDelivery, setNotifyCarrierOnDelivery] = useState(false)
-  const [notifyCustomerOnCancel, setNotifyCustomerOnCancel] = useState(true)
+  const [notifyCustomerOnCancel, setNotifyCustomerOnCancel] = useState(false)
   const [notifyCarrierOnCancel, setNotifyCarrierOnCancel] = useState(false)
   const [showCancelModal, setShowCancelModal] = useState(false)
 
   // Update email settings when order data changes
   useEffect(() => {
     if (adminOrder) {
-      setNotifyCustomerOnPickup(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCustomerOnPickup(adminOrder.emailCustomerOnStatusChange === true)
       setNotifyCarrierOnPickup(adminOrder.emailCarrierOnStatusChange === true)
-      setNotifyCustomerOnDelivery(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCustomerOnDelivery(adminOrder.emailCustomerOnStatusChange === true)
       setNotifyCarrierOnDelivery(adminOrder.emailCarrierOnStatusChange === true)
-      setNotifyCustomerOnCancel(adminOrder.emailCustomerOnStatusChange !== false)
+      setNotifyCustomerOnCancel(adminOrder.emailCustomerOnStatusChange === true)
       setNotifyCarrierOnCancel(adminOrder.emailCarrierOnStatusChange === true)
     }
   }, [adminOrder?.emailCustomerOnStatusChange, adminOrder?.emailCarrierOnStatusChange])
@@ -2799,7 +2799,11 @@ export default function AdminOrderDetailsPage() {
                             Dispatch Order
                           </Button>
                           <Button
-                            onClick={() => setShowCancelModal(true)}
+                            onClick={() => {
+                              setNotifyCustomerOnCancel(false)
+                              setNotifyCarrierOnCancel(false)
+                              setShowCancelModal(true)
+                            }}
                             size="sm"
                             variant="outline"
                             className="border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400"
@@ -2813,6 +2817,8 @@ export default function AdminOrderDetailsPage() {
                         <Button
                           onClick={() => {
                             updateModalStates()
+                            setNotifyCustomerOnPickup(false)
+                            setNotifyCarrierOnPickup(false)
                             setShowPickupModal(true)
                           }}
                           size="sm"
@@ -2826,6 +2832,8 @@ export default function AdminOrderDetailsPage() {
                         <Button
                           onClick={() => {
                             updateModalStates()
+                            setNotifyCustomerOnDelivery(false)
+                            setNotifyCarrierOnDelivery(false)
                             setShowDeliveryModal(true)
                           }}
                           size="sm"  
