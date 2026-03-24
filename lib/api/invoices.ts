@@ -254,13 +254,19 @@ export async function updateInvoiceStatus(
 export async function getAllInvoices(filters?: {
   status?: string
   search?: string
+  customer?: string
   start_date?: string
   end_date?: string
   limit?: number
   offset?: number
   sort_by?: string
   sort_order?: string
-}): Promise<{ invoices: Invoice[]; total: number }> {
+}): Promise<{
+  invoices: Invoice[]
+  total: number
+  statusCounts?: Record<string, number>
+  customerOptions?: string[]
+}> {
   try {
     const params = new URLSearchParams()
     
@@ -281,11 +287,13 @@ export async function getAllInvoices(filters?: {
     
     return {
       invoices: result.invoices || [],
-      total: result.total || 0
+      total: result.total || 0,
+      statusCounts: result.statusCounts || undefined,
+      customerOptions: result.customerOptions || undefined,
     }
   } catch (error) {
     console.error('Error fetching all invoices:', error)
-    return { invoices: [], total: 0 }
+    return { invoices: [], total: 0, statusCounts: undefined, customerOptions: undefined }
   }
 }
 

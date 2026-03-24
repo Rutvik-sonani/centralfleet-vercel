@@ -5,6 +5,7 @@ import { Invoice, getInvoiceById } from '../invoices'
 export interface AdminInvoiceFilters {
   status?: string
   search?: string
+  customer?: string
   start_date?: string
   end_date?: string
   limit?: number
@@ -13,11 +14,17 @@ export interface AdminInvoiceFilters {
   sort_order?: string
 }
 
-export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise<{ invoices: Invoice[], total: number }> {
+export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise<{
+  invoices: Invoice[]
+  total: number
+  statusCounts: Record<string, number>
+  customerOptions: string[]
+}> {
   try {
     const {
       status,
       search,
+      customer,
       start_date,
       end_date,
       limit = 20,
@@ -26,8 +33,8 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
       sort_order = 'desc'
     } = filters
 
-    // Build where clause
-    const whereClause: Prisma.InvoiceWhereInput = {
+    // Build base where clause (used for tab counts)
+    const baseWhereClause: Prisma.InvoiceWhereInput = {
       deletedAt: null
     }
 
@@ -38,18 +45,18 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
 
     // Date range filter
     if (start_date || end_date) {
-      whereClause.issueDate = {}
+      baseWhereClause.issueDate = {}
       if (start_date) {
-        whereClause.issueDate.gte = new Date(start_date)
+        baseWhereClause.issueDate.gte = new Date(start_date)
       }
       if (end_date) {
-        whereClause.issueDate.lte = new Date(end_date)
+        baseWhereClause.issueDate.lte = new Date(end_date)
       }
     }
 
     // Search filter
     if (search) {
-      whereClause.OR = [
+      baseWhereClause.OR = [
         { invoiceId: { contains: search, mode: 'insensitive' } },
         { order: { orderId: { contains: search, mode: 'insensitive' } } },
         { user: { firstName: { contains: search, mode: 'insensitive' } } },
@@ -58,6 +65,46 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
         { user: { company: { contains: search, mode: 'insensitive' } } },
         { paymentReference: { contains: search, mode: 'insensitive' } }
       ]
+    }
+
+    // Customer filter (full name / email / company)
+    if (customer && customer !== 'all') {
+      const customerParts = customer
+        .split(' ')
+        .map((part) => part.trim())
+        .filter(Boolean)
+
+      const customerFilter: Prisma.InvoiceWhereInput = {
+        OR: [
+          { user: { firstName: { contains: customer, mode: 'insensitive' } } },
+          { user: { lastName: { contains: customer, mode: 'insensitive' } } },
+          { user: { email: { contains: customer, mode: 'insensitive' } } },
+          { user: { company: { contains: customer, mode: 'insensitive' } } },
+          ...(customerParts.length >= 2
+            ? [{
+                AND: [
+                  { user: { firstName: { contains: customerParts[0], mode: 'insensitive' } } },
+                  {
+                    user: {
+                      lastName: {
+                        contains: customerParts.slice(1).join(' '),
+                        mode: 'insensitive',
+                      },
+                    },
+                  },
+                ],
+              }]
+            : []),
+        ],
+      }
+      baseWhereClause.AND = [...(baseWhereClause.AND || []), customerFilter]
+    }
+
+    // Final where clause includes base filters + status
+    const whereClause: Prisma.InvoiceWhereInput = { ...baseWhereClause }
+
+    if (status && status !== 'all') {
+      whereClause.status = status.toUpperCase() as any
     }
 
     // Build order by clause
@@ -83,7 +130,7 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
     }
 
     // Get invoices and total count
-    const [invoices, total] = await Promise.all([
+    const [invoices, total, groupedStatuses, customerRows] = await Promise.all([
       prisma.invoice.findMany({
         where: whereClause,
         include: {
@@ -103,8 +150,46 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
         take: limit,
         skip: offset
       }),
-      prisma.invoice.count({ where: whereClause })
+      prisma.invoice.count({ where: whereClause }),
+      prisma.invoice.groupBy({
+        by: ['status'],
+        where: baseWhereClause,
+        _count: { id: true },
+      }),
+      prisma.invoice.findMany({
+        where: baseWhereClause,
+        select: {
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+        distinct: ['userId'],
+      }),
     ])
+
+    const statusCounts: Record<string, number> = {
+      all: groupedStatuses.reduce((sum, item) => sum + item._count.id, 0),
+      unpaid: 0,
+      paid: 0,
+      overdue: 0,
+      processing: 0,
+      cancelled: 0,
+    }
+
+    groupedStatuses.forEach((item) => {
+      const key = item.status.toLowerCase()
+      if (statusCounts[key] !== undefined) {
+        statusCounts[key] = item._count.id
+      }
+    })
+
+    const customerOptions = customerRows
+      .map((row) => `${row.user.firstName} ${row.user.lastName}`.trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b))
 
     return {
       invoices: invoices.map((invoice: any) => {
@@ -119,11 +204,18 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
         }
         return transformed
       }),
-      total
+      total,
+      statusCounts,
+      customerOptions,
     }
   } catch (error) {
     console.error('Error getting all invoices:', error)
-    return { invoices: [], total: 0 }
+    return {
+      invoices: [],
+      total: 0,
+      statusCounts: { all: 0, unpaid: 0, paid: 0, overdue: 0, processing: 0, cancelled: 0 },
+      customerOptions: [],
+    }
   }
 }
 

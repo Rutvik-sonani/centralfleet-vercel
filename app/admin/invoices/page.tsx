@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -130,6 +130,15 @@ export default function AdminInvoicesPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize] = useState(20)
   const [totalCount, setTotalCount] = useState(0)
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({
+    all: 0,
+    unpaid: 0,
+    paid: 0,
+    overdue: 0,
+    processing: 0,
+    cancelled: 0,
+  })
+  const [customerOptions, setCustomerOptions] = useState<string[]>([])
   
   // Selection state
   const [selectedInvoices, setSelectedInvoices] = useState<Set<number>>(new Set())
@@ -159,75 +168,27 @@ export default function AdminInvoicesPage() {
   const [invoiceIdForPopup, setInvoiceIdForPopup] = useState<string | null>(null)
   const [invoicePopupIsDraft, setInvoicePopupIsDraft] = useState(false)
 
-  // Enhanced filtering with customer and date range filters
-  const filteredInvoices = useMemo(() => {
-    let filtered = invoices
-
-    // Apply search filter (enhanced to include VIN and vehicle info)
-    if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase()
-      filtered = filtered.filter((invoice) => {
-        const customerName = invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''
-        const vehicleInfo = invoice.order?.vehicle 
-          ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}${invoice.order.vehicle.type ? ` ${invoice.order.vehicle.type}` : ''}`.trim()
-          : ''
-        const vinLast6 = invoice.order?.vehicle?.vin?.slice(-6) || ''
-        
-        const searchableText = [
-          invoice.invoice_id,
-          invoice.order?.orderId || '',
-          customerName,
-          invoice.customer?.email || '',
-          vehicleInfo,
-          vinLast6,
-        ].join(" ").toLowerCase()
-
-        return searchableText.includes(searchLower)
-      })
-    }
-
-    // Apply customer filter
-    if (customerFilter !== "all") {
-      filtered = filtered.filter((invoice) => {
-        const customerName = invoice.customer ? `${invoice.customer.first_name} ${invoice.customer.last_name}` : ''
-        return customerName === customerFilter
-      })
-    }
-
-    // Apply date range filter
-    if (dateRangeFilter !== "all") {
-      const now = new Date()
-      const filterDate = new Date()
-
-      switch (dateRangeFilter) {
-        case "last_30_days":
-          filterDate.setDate(now.getDate() - 30)
-          break
-        case "last_90_days":
-          filterDate.setDate(now.getDate() - 90)
-          break
-        case "this_year":
-          filterDate.setFullYear(now.getFullYear(), 0, 1)
-          break
-      }
-
-      if (dateRangeFilter !== "all") {
-        filtered = filtered.filter((invoice) => new Date(invoice.issue_date) >= filterDate)
+  const getDateRangeParams = () => {
+    if (dateRange.from || dateRange.to) {
+      return {
+        start_date: dateRange.from?.toISOString(),
+        end_date: dateRange.to?.toISOString(),
       }
     }
 
-    return filtered
-  }, [invoices, searchTerm, customerFilter, dateRangeFilter])
+    if (dateRangeFilter === "all") {
+      return { start_date: undefined, end_date: undefined }
+    }
 
-  // Get unique customers for filter dropdown
-  const uniqueCustomers = useMemo(() => {
-    const customers = invoices
-      .filter(invoice => invoice.customer)
-      .map(invoice => `${invoice.customer!.first_name} ${invoice.customer!.last_name}`)
-      .filter((name, index, arr) => arr.indexOf(name) === index)
-      .sort()
-    return customers
-  }, [invoices])
+    const now = new Date()
+    const start = new Date()
+
+    if (dateRangeFilter === "last_30_days") start.setDate(now.getDate() - 30)
+    if (dateRangeFilter === "last_90_days") start.setDate(now.getDate() - 90)
+    if (dateRangeFilter === "this_year") start.setFullYear(now.getFullYear(), 0, 1)
+
+    return { start_date: start.toISOString(), end_date: undefined }
+  }
 
   // Load data
   const loadData = async () => {
@@ -235,11 +196,13 @@ export default function AdminInvoicesPage() {
       setIsLoading(true)
       setError(null)
       
+      const range = getDateRangeParams()
       const filters = {
         status: statusFilter !== 'all' ? statusFilter : undefined,
         search: searchTerm || undefined,
-        start_date: dateRange.from?.toISOString(),
-        end_date: dateRange.to?.toISOString(),
+        customer: customerFilter !== 'all' ? customerFilter : undefined,
+        start_date: range.start_date,
+        end_date: range.end_date,
         limit: pageSize,
         offset: (currentPage - 1) * pageSize,
       }
@@ -251,6 +214,15 @@ export default function AdminInvoicesPage() {
       
       setInvoices(invoicesResponse.invoices)
       setTotalCount(invoicesResponse.total)
+      setStatusCounts(invoicesResponse.statusCounts || {
+        all: invoicesResponse.total,
+        unpaid: 0,
+        paid: 0,
+        overdue: 0,
+        processing: 0,
+        cancelled: 0,
+      })
+      setCustomerOptions(invoicesResponse.customerOptions || [])
       setStats(statsData)
     } catch (err) {
       console.error('Error loading admin invoices:', err)
@@ -262,7 +234,11 @@ export default function AdminInvoicesPage() {
 
   useEffect(() => {
     loadData()
-  }, [currentPage, statusFilter, searchTerm, dateRange])
+  }, [currentPage, statusFilter, searchTerm, customerFilter, dateRangeFilter, dateRange])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [statusFilter, searchTerm, customerFilter, dateRangeFilter, dateRange])
 
   const clearFilters = () => {
     setSearchTerm("")
@@ -449,12 +425,12 @@ export default function AdminInvoicesPage() {
 
   // Enhanced status tabs
   const statusTabs = [
-    { key: "all", label: "All", count: filteredInvoices.length, icon: FileText },
-    { key: "unpaid", label: "Unpaid", count: filteredInvoices.filter(i => i.status === "unpaid").length, icon: Clock },
-    { key: "paid", label: "Paid", count: filteredInvoices.filter(i => i.status === "paid").length, icon: CheckCircle },
-    { key: "overdue", label: "Overdue", count: filteredInvoices.filter(i => i.status === "overdue").length, icon: AlertTriangle },
-    { key: "processing", label: "Processing", count: filteredInvoices.filter(i => i.status === "processing").length, icon: CreditCard },
-    { key: "cancelled", label: "Cancelled", count: filteredInvoices.filter(i => i.status === "cancelled").length, icon: X },
+    { key: "all", label: "All", count: statusCounts.all, icon: FileText },
+    { key: "unpaid", label: "Unpaid", count: statusCounts.unpaid, icon: Clock },
+    { key: "paid", label: "Paid", count: statusCounts.paid, icon: CheckCircle },
+    { key: "overdue", label: "Overdue", count: statusCounts.overdue, icon: AlertTriangle },
+    { key: "processing", label: "Processing", count: statusCounts.processing, icon: CreditCard },
+    { key: "cancelled", label: "Cancelled", count: statusCounts.cancelled, icon: X },
   ]
 
   // Enhanced summary stats
@@ -729,7 +705,7 @@ export default function AdminInvoicesPage() {
                   className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                 >
                   <option value="all">All Customers</option>
-                  {uniqueCustomers.map((customer) => (
+                  {customerOptions.map((customer) => (
                     <option key={customer} value={customer}>
                       {customer}
                     </option>
@@ -759,7 +735,7 @@ export default function AdminInvoicesPage() {
             {/* Filter Summary */}
             {(searchTerm || statusFilter !== "all" || customerFilter !== "all" || dateRangeFilter !== "all") && (
               <div className="mt-3 text-sm text-gray-600">
-                Showing {filteredInvoices.length} of {invoices.length} invoices
+                Showing {totalCount} matching invoice{totalCount !== 1 ? "s" : ""}
                 {searchTerm && ` matching "${searchTerm}"`}
                 {statusFilter !== "all" && ` with status "${statusFilter}"`}
                 {customerFilter !== "all" && ` for "${customerFilter}"`}
@@ -809,7 +785,7 @@ export default function AdminInvoicesPage() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Invoices ({filteredInvoices.length})</span>
+              <span>Invoices ({totalCount})</span>
               <div className="flex items-center gap-2">
                 {/* Customize Table Button */}
                 <div className="relative">
@@ -919,7 +895,7 @@ export default function AdminInvoicesPage() {
                       <th className="text-left py-3 px-6 text-xs font-medium text-gray-500 uppercase tracking-wider">
                         <input
                           type="checkbox"
-                          checked={selectedInvoices.size === filteredInvoices.length && filteredInvoices.length > 0}
+                          checked={selectedInvoices.size === invoices.length && invoices.length > 0}
                           onChange={(e) => handleSelectAll(e.target.checked)}
                           className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                         />
@@ -1019,7 +995,7 @@ export default function AdminInvoicesPage() {
                           </td>
                         </tr>
                       ))
-                    ) : filteredInvoices.length === 0 ? (
+                    ) : invoices.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="py-12 text-center">
                           <div className="text-gray-400 mb-4">
@@ -1045,7 +1021,7 @@ export default function AdminInvoicesPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredInvoices.map((invoice) => (
+                      invoices.map((invoice) => (
                         <tr
                           key={invoice.id}
                           className={`hover:bg-gray-50 h-16 ${selectedInvoices.has(invoice.id) ? "bg-blue-50" : ""}`}

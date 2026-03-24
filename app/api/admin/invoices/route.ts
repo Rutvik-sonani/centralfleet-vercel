@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
     const filters = {
       status: searchParams.get('status') || undefined,
       search: searchParams.get('search') || undefined,
+      customer: searchParams.get('customer') || undefined,
       start_date: searchParams.get('start_date') || undefined,
       end_date: searchParams.get('end_date') || undefined,
       limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : undefined,
@@ -70,7 +71,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       invoices: result.invoices,
-      total: result.total
+      total: result.total,
+      statusCounts: result.statusCounts,
+      customerOptions: result.customerOptions,
     })
   } catch (error) {
     console.error('Admin get invoices error:', error)
