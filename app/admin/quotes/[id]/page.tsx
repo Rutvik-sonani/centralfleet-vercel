@@ -517,13 +517,6 @@ export default function AdminQuoteDetailsPage() {
     const pickupAddress = cleanValue(quote.route?.pickup?.address) || cleanValue((quote as any)?.pickup_address) || "N/A"
     const dropoffAddress = cleanValue(quote.route?.delivery?.address) || cleanValue((quote as any)?.delivery_address) || "N/A"
 
-    const originCity = cleanValue(quote.route?.pickup?.city) || cleanValue((quote as any)?.pickup_city)
-    const originState = cleanValue(quote.route?.pickup?.state) || cleanValue((quote as any)?.pickup_state)
-    const destinationCity = cleanValue(quote.route?.delivery?.city) || cleanValue((quote as any)?.delivery_city)
-    const destinationState = cleanValue(quote.route?.delivery?.state) || cleanValue((quote as any)?.delivery_state)
-
-    const routeLine = `${buildCityState(originCity, originState)} \u2192 ${buildCityState(destinationCity, destinationState)}`
-
     const vehicleSection =
       vehicles.length <= 1
         ? [
@@ -545,9 +538,6 @@ export default function AdminQuoteDetailsPage() {
       "",
       "Drop-off Address:",
       dropoffAddress,
-      "",
-      "Route:",
-      routeLine,
     ].join("\n")
 
     await copyToClipboard(copyText.trim())

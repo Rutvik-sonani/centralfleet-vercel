@@ -55,6 +55,7 @@ import {
   ChevronDown,
   Check,
   AlertTriangle,
+  Copy,
 } from "lucide-react"
 
 // Interface for invoice email data
@@ -1939,6 +1940,45 @@ export default function AdminOrderDetailsPage() {
 
   const handleRegenerateInvoice = () => {
     setShowRegenerateInvoiceModal(true)
+  }
+
+  const handleCopyDetails = async () => {
+    if (!order) return
+
+    const cleanValue = (value?: string | null) => {
+      const trimmed = value?.trim()
+      return trimmed && trimmed.length > 0 ? trimmed : "N/A"
+    }
+
+    const vehicleName = [order.vehicle?.year, order.vehicle?.make, order.vehicle?.model]
+      .map((part) => (part || "").trim())
+      .filter(Boolean)
+      .join(" ")
+
+    const copyText = [
+      `Vehicle: ${vehicleName || "N/A"}`,
+      `VIN: ${cleanValue(order.vehicle?.vin)}`,
+      "",
+      "Pickup Address:",
+      cleanValue(order.route?.pickup?.address),
+      "",
+      "Drop-off Address:",
+      cleanValue(order.route?.delivery?.address),
+    ].join("\n")
+
+    try {
+      await navigator.clipboard.writeText(copyText.trim())
+      toast({
+        title: "Success",
+        description: "Order details copied successfully",
+      })
+    } catch {
+      toast({
+        title: "Copy failed",
+        description: "Could not copy details automatically. Please copy manually.",
+        variant: "destructive",
+      })
+    }
   }
 
   const confirmRegenerateInvoice = async () => {
@@ -3869,6 +3909,14 @@ export default function AdminOrderDetailsPage() {
                           Contact Carrier
                         </Button>
                       )}
+                      <Button
+                        variant="outline"
+                        className="w-full justify-start bg-transparent"
+                        onClick={handleCopyDetails}
+                      >
+                        <Copy className="h-4 w-4 mr-2" />
+                        Copy Details
+                      </Button>
                       <Button
                         variant="outline"
                         className="w-full justify-start bg-transparent"
