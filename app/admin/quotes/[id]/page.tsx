@@ -19,6 +19,12 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -381,6 +387,10 @@ export default function AdminQuoteDetailsPage() {
   const [retryCount, setRetryCount] = useState(0)
   const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const [quoteNeighbors, setQuoteNeighbors] = useState<{
+    prev: string | null
+    next: string | null
+  }>({ prev: null, next: null })
   const [selectedCarriers, setSelectedCarriers] = useState<string[]>([])
   const [showManualQuoteModal, setShowManualQuoteModal] = useState(false)
   const [carrierSearchTerm, setCarrierSearchTerm] = useState('')
@@ -3054,6 +3064,30 @@ Central Fleet Team`,
     fetchQuote();
   }, [quoteId, retryCount, emptyApiCallCount, fetchQuote]);
 
+  useEffect(() => {
+    if (!quoteId) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const response = await fetch(`/api/admin/quotes/${quoteId}/neighbors`, {
+          cache: 'no-store',
+        })
+        const data = await response.json()
+        if (!cancelled && data.success) {
+          setQuoteNeighbors({
+            prev: data.prevQuoteId ?? null,
+            next: data.nextQuoteId ?? null,
+          })
+        }
+      } catch {
+        if (!cancelled) setQuoteNeighbors({ prev: null, next: null })
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [quoteId])
+
   // Fetch carrier request statuses for this quote
   useEffect(() => {
     const fetchCarrierRequestStatuses = async () => {
@@ -4063,7 +4097,62 @@ Central Fleet Team`,
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+              <TooltipProvider delayDuration={200}>
+                <div className="flex items-center gap-1 sm:mr-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-md">
+                        <button
+                          type="button"
+                          disabled={!quoteNeighbors.prev}
+                          onClick={() =>
+                            quoteNeighbors.prev &&
+                            router.push(`/admin/quotes/${quoteNeighbors.prev}`)
+                          }
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors ${
+                            quoteNeighbors.prev
+                              ? "text-gray-800 hover:bg-gray-100 hover:text-gray-900"
+                              : "cursor-not-allowed text-gray-300 hover:bg-transparent"
+                          } ${!quoteNeighbors.prev ? "pointer-events-none" : ""}`}
+                          aria-label="Previous Quote"
+                        >
+                          <ChevronLeft className="h-5 w-5" />
+                        </button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      <p>Previous Quote</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-md">
+                        <button
+                          type="button"
+                          disabled={!quoteNeighbors.next}
+                          onClick={() =>
+                            quoteNeighbors.next &&
+                            router.push(`/admin/quotes/${quoteNeighbors.next}`)
+                          }
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors ${
+                            quoteNeighbors.next
+                              ? "text-gray-800 hover:bg-gray-100 hover:text-gray-900"
+                              : "cursor-not-allowed text-gray-300 hover:bg-transparent"
+                          } ${!quoteNeighbors.next ? "pointer-events-none" : ""}`}
+                          aria-label="Next Quote"
+                        >
+                          <ChevronRight className="h-5 w-5" />
+                        </button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      <p>Next Quote</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <Separator orientation="vertical" className="h-8 hidden sm:block" />
+                </div>
+              </TooltipProvider>
               <Button
                 onClick={() => retryQuoteFetch()}
                 variant="outline"
