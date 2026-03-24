@@ -76,6 +76,12 @@ const formatDateTime = (value?: string) => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleString()
 }
 
+const formatContactLine = (name?: string, phone?: string) => {
+  const displayName = name?.trim() || "N/A"
+  const displayPhone = phone?.trim() || "-"
+  return `${displayName} - ${displayPhone}`
+}
+
 export default function CarrierOrdersLegacyRedirectPage() {
   const params = useParams()
   const orderId = params.orderId as string
@@ -177,13 +183,13 @@ export default function CarrierOrdersLegacyRedirectPage() {
                   <p className="font-medium text-gray-900">Pickup</p>
                   <p className="text-gray-700">{order.quote?.pickupAddress || "Not available"}</p>
                   <p className="text-gray-600">{order.quote?.pickupCity || "Unknown"}, {order.quote?.pickupState || "Unknown"}</p>
-                  <p className="text-gray-600 mt-1 flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{order.quote?.pickupContactName || "N/A"} - {order.quote?.pickupContactPhone || "N/A"}</p>
+                  <p className="text-gray-600 mt-1 flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{formatContactLine(order.quote?.pickupContactName, order.quote?.pickupContactPhone)}</p>
                 </div>
                 <div>
                   <p className="font-medium text-gray-900">Delivery</p>
                   <p className="text-gray-700">{order.quote?.deliveryAddress || "Not available"}</p>
                   <p className="text-gray-600">{order.quote?.deliveryCity || "Unknown"}, {order.quote?.deliveryState || "Unknown"}</p>
-                  <p className="text-gray-600 mt-1 flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{order.quote?.deliveryContactName || "N/A"} - {order.quote?.deliveryContactPhone || "N/A"}</p>
+                  <p className="text-gray-600 mt-1 flex items-center gap-1"><Phone className="h-3.5 w-3.5" />{formatContactLine(order.quote?.deliveryContactName, order.quote?.deliveryContactPhone)}</p>
                 </div>
               </div>
             </div>

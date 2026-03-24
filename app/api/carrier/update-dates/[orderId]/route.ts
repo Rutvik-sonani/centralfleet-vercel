@@ -62,6 +62,13 @@ export async function POST(
     const order = await prisma.order.findUnique({
       where: { orderId: orderId },
       include: {
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            phone: true
+          }
+        },
         quote: {
           include: {
             vehicles: true
@@ -198,6 +205,13 @@ export async function GET(
     const order = await prisma.order.findUnique({
       where: { orderId: orderId },
       include: {
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            phone: true
+          }
+        },
         quote: {
           include: {
             vehicles: true
@@ -212,6 +226,9 @@ export async function GET(
         message: 'Order not found'
       }, { status: 404 })
     }
+
+    const fallbackContactName = `${order.user?.firstName || ''} ${order.user?.lastName || ''}`.trim() || null
+    const fallbackContactPhone = order.user?.phone || null
 
     return NextResponse.json({
       success: true,
@@ -241,10 +258,10 @@ export async function GET(
           deliveryState: order.quote.deliveryState,
           pickupAddress: order.quote.pickupAddress,
           deliveryAddress: order.quote.deliveryAddress,
-          pickupContactName: order.quote.pickupContactName,
-          pickupContactPhone: order.quote.pickupContactPhone,
-          deliveryContactName: order.quote.deliveryContactName,
-          deliveryContactPhone: order.quote.deliveryContactPhone
+          pickupContactName: order.quote.pickupContactName || fallbackContactName,
+          pickupContactPhone: order.quote.pickupContactPhone || fallbackContactPhone,
+          deliveryContactName: order.quote.deliveryContactName || fallbackContactName,
+          deliveryContactPhone: order.quote.deliveryContactPhone || fallbackContactPhone
         }
       }
     })
