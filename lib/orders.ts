@@ -377,8 +377,15 @@ export async function getOrdersByOrganization(
     const organizationUserIds = await getOrganizationUserIds(userId)
 
     const whereClause: Prisma.OrderWhereInput = organizationInfo
-      ? { organizationId: organizationInfo.organizationId }
-      : { userId: { in: organizationUserIds } }
+      ? {
+          deletedAt: null,
+          OR: [
+            { organizationId: organizationInfo.organizationId },
+            // Backward compatibility for legacy rows created before organizationId was populated.
+            { userId: { in: organizationUserIds } },
+          ],
+        }
+      : { userId: { in: organizationUserIds }, deletedAt: null }
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
@@ -938,8 +945,15 @@ export async function getOrderSummaryByOrganization(userId: number, filters?: {
     
     // Build where clause for filtering
     const whereClause: Prisma.OrderWhereInput = organizationInfo
-      ? { organizationId: organizationInfo.organizationId }
-      : { userId: { in: organizationUserIds } }
+      ? {
+          deletedAt: null,
+          OR: [
+            { organizationId: organizationInfo.organizationId },
+            // Backward compatibility for legacy rows created before organizationId was populated.
+            { userId: { in: organizationUserIds } },
+          ],
+        }
+      : { userId: { in: organizationUserIds }, deletedAt: null }
     
     if (filters?.quote_id) {
       whereClause.quote = {

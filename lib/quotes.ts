@@ -247,8 +247,15 @@ export async function getQuotesByOrganization(
     const organizationUserIds = await getOrganizationUserIds(userId)
 
     const whereClause: Prisma.QuoteWhereInput = organizationInfo
-      ? { organizationId: organizationInfo.organizationId }
-      : { userId: { in: organizationUserIds } }
+      ? {
+          deletedAt: null,
+          OR: [
+            { organizationId: organizationInfo.organizationId },
+            // Backward compatibility for legacy rows created before organizationId was populated.
+            { userId: { in: organizationUserIds } },
+          ],
+        }
+      : { userId: { in: organizationUserIds }, deletedAt: null }
     
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
@@ -757,8 +764,15 @@ export async function getQuoteSummaryByOrganization(userId: number) {
     const organizationInfo = await getOrganizationInfo(userId)
     const organizationUserIds = await getOrganizationUserIds(userId)
     const baseWhere: Prisma.QuoteWhereInput = organizationInfo
-      ? { organizationId: organizationInfo.organizationId }
-      : { userId: { in: organizationUserIds } }
+      ? {
+          deletedAt: null,
+          OR: [
+            { organizationId: organizationInfo.organizationId },
+            // Backward compatibility for legacy rows created before organizationId was populated.
+            { userId: { in: organizationUserIds } },
+          ],
+        }
+      : { userId: { in: organizationUserIds }, deletedAt: null }
     
     const [
       pendingQuotes,

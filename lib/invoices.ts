@@ -455,10 +455,16 @@ export async function getInvoicesByUserId(
 
     const whereClause: Prisma.InvoiceWhereInput = organizationInfo
       ? {
-          organizationId: organizationInfo.organizationId
+          deletedAt: null,
+          OR: [
+            { organizationId: organizationInfo.organizationId },
+            // Backward compatibility for legacy rows created before organizationId was populated.
+            { userId: { in: organizationUserIds } },
+          ],
         }
       : {
-          userId: { in: organizationUserIds }
+          userId: { in: organizationUserIds },
+          deletedAt: null,
         }
     
     if (status && status !== 'all') {
@@ -718,8 +724,15 @@ export async function getInvoiceSummary(userId: number) {
     // Get all user IDs in the organization
     const organizationUserIds = await getOrganizationUserIds(userId)
     const baseWhere: Prisma.InvoiceWhereInput = organizationInfo
-      ? { organizationId: organizationInfo.organizationId }
-      : { userId: { in: organizationUserIds } }
+      ? {
+          deletedAt: null,
+          OR: [
+            { organizationId: organizationInfo.organizationId },
+            // Backward compatibility for legacy rows created before organizationId was populated.
+            { userId: { in: organizationUserIds } },
+          ],
+        }
+      : { userId: { in: organizationUserIds }, deletedAt: null }
     
     const [
       totalInvoices,
