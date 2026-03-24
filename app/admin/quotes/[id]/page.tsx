@@ -102,7 +102,8 @@ import {
   Loader2,
   Shield,
   AlertTriangle,
-  Copy
+  Copy,
+  Trash2
 } from "lucide-react"
 
 import { getQuoteExpirationStatus } from "@/lib/utils/quote-expiration"
@@ -548,6 +549,9 @@ export default function AdminQuoteDetailsPage() {
   const [showEditReceivedQuoteModal, setShowEditReceivedQuoteModal] = useState(false)
   const [currentEditingQuoteId, setCurrentEditingQuoteId] = useState<string | null>(null)
   const [isSavingEditedQuote, setIsSavingEditedQuote] = useState(false)
+  const [deletingReceivedQuoteId, setDeletingReceivedQuoteId] = useState<string | null>(null)
+  const [showDeleteReceivedQuoteDialog, setShowDeleteReceivedQuoteDialog] = useState(false)
+  const [pendingDeleteReceivedQuote, setPendingDeleteReceivedQuote] = useState<any | null>(null)
   const [editReceivedQuoteData, setEditReceivedQuoteData] = useState({
     quoteAmount: 0,
     includeFuelSurcharge: false,
@@ -2324,6 +2328,70 @@ Central Fleet Team`,
       })
     } finally {
       setIsSavingEditedQuote(false)
+    }
+  }
+
+  const handleDeleteReceivedQuote = async (receivedQuote: any) => {
+    if (!receivedQuote?.id || !adminId) {
+      toast({
+        title: "Error",
+        description: "Missing quote information. Please refresh and try again.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (quote && isQuoteReadonly(quote.status)) {
+      return
+    }
+    setPendingDeleteReceivedQuote(receivedQuote)
+    setShowDeleteReceivedQuoteDialog(true)
+  }
+
+  const handleConfirmDeleteReceivedQuote = async () => {
+    if (!pendingDeleteReceivedQuote?.id || !adminId) return
+    const receivedQuote = pendingDeleteReceivedQuote
+    setDeletingReceivedQuoteId(receivedQuote.id)
+    try {
+      const response = await fetch(
+        `/api/admin/carrier-quotes/${receivedQuote.id}?adminId=${adminId}`,
+        { method: "DELETE" }
+      )
+      const result = await response.json()
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to delete received quote")
+      }
+
+      if (selectedReceivedQuote === receivedQuote.id) {
+        setSelectedReceivedQuote(null)
+      }
+
+      setShowDeleteReceivedQuoteDialog(false)
+      setPendingDeleteReceivedQuote(null)
+
+      toast({
+        title: "Received quote deleted",
+        description: result?.data?.deletedRateCount
+          ? `Quote deleted with ${result.data.deletedRateCount} associated rate(s).`
+          : "Quote deleted successfully.",
+      })
+
+      if (carrierQuotesHook?.refresh) {
+        await carrierQuotesHook.refresh()
+      }
+      await carrierCostHook.refreshData()
+      setHistoricalRatesReloadKey((prev) => prev + 1)
+      await fetchQuote()
+    } catch (error) {
+      console.error("Error deleting received quote:", error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete received quote.",
+        variant: "destructive",
+      })
+    } finally {
+      setDeletingReceivedQuoteId(null)
     }
   }
 
@@ -5618,7 +5686,7 @@ Central Fleet Team`,
                           )}
                           <div className="mt-3">
                             {hasReceivedQuote ? (
-                              <div className="grid grid-cols-2 gap-2">
+                              <div className="grid grid-cols-3 gap-2">
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -5654,6 +5722,23 @@ Central Fleet Team`,
                                       <Check className="w-4 h-4 mr-2" />
                                       Select
                                     </>
+                                  )}
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs px-2 border-red-200 text-red-600 hover:bg-red-50"
+                                  disabled={
+                                    deletingReceivedQuoteId === receivedQuoteForSignal.id ||
+                                    processingReceivedQuoteId === receivedQuoteForSignal.id ||
+                                    (quote && isQuoteReadonly(quote.status))
+                                  }
+                                  onClick={() => handleDeleteReceivedQuote(receivedQuoteForSignal)}
+                                >
+                                  {deletingReceivedQuoteId === receivedQuoteForSignal.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-4 h-4" />
                                   )}
                                 </Button>
                               </div>
@@ -5782,7 +5867,7 @@ Central Fleet Team`,
                             </div>
 
                             <div className="mt-3">
-                              <div className="grid grid-cols-2 gap-2">
+                              <div className="grid grid-cols-3 gap-2">
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -5818,6 +5903,23 @@ Central Fleet Team`,
                                       <Check className="w-4 h-4 mr-2" />
                                       Select
                                     </>
+                                  )}
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs px-2 border-red-200 text-red-600 hover:bg-red-50"
+                                  disabled={
+                                    deletingReceivedQuoteId === receivedQuote.id ||
+                                    processingReceivedQuoteId === receivedQuote.id ||
+                                    (quote && isQuoteReadonly(quote.status))
+                                  }
+                                  onClick={() => handleDeleteReceivedQuote(receivedQuote)}
+                                >
+                                  {deletingReceivedQuoteId === receivedQuote.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-4 h-4" />
                                   )}
                                 </Button>
                               </div>
@@ -8485,6 +8587,60 @@ Central Fleet Team`,
                 </Button>
               </div>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Received Quote Confirmation Modal */}
+        <Dialog
+          open={showDeleteReceivedQuoteDialog}
+          onOpenChange={(open) => {
+            if (deletingReceivedQuoteId) return
+            setShowDeleteReceivedQuoteDialog(open)
+            if (!open) {
+              setPendingDeleteReceivedQuote(null)
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Delete Received Quote</DialogTitle>
+              <DialogDescription>
+                Delete received quote from{" "}
+                <span className="font-medium text-gray-900">
+                  {pendingDeleteReceivedQuote?.carrier?.name || pendingDeleteReceivedQuote?.carrierName || "this carrier"}
+                </span>
+                ?
+              </DialogDescription>
+            </DialogHeader>
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              This will also delete associated rates created with this quote.
+            </div>
+            <DialogFooter className="gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowDeleteReceivedQuoteDialog(false)
+                  setPendingDeleteReceivedQuote(null)
+                }}
+                disabled={!!deletingReceivedQuoteId}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleConfirmDeleteReceivedQuote}
+                disabled={!!deletingReceivedQuoteId}
+              >
+                {deletingReceivedQuoteId ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  "Delete Quote"
+                )}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 

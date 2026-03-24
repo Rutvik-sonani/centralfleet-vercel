@@ -656,3 +656,169 @@ export async function PATCH(
     )
   }
 }
+
+// DELETE /api/admin/carrier-quotes/[quoteId] - Delete carrier quote and linked manual rates
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ quoteId: string }> }
+) {
+  const authError = await requireAdmin(request)
+  if (authError) return authError
+
+  try {
+    const { quoteId } = await params
+    const adminId = new URL(request.url).searchParams.get('adminId')
+
+    const carrierQuote = await prisma.carrierQuote.findUnique({
+      where: { id: quoteId },
+      include: {
+        carrier: {
+          select: {
+            id: true,
+            name: true
+          }
+        },
+        assignedOrders: {
+          where: {
+            deletedAt: null
+          },
+          select: {
+            id: true,
+            orderId: true,
+            status: true
+          }
+        },
+        quote: {
+          select: {
+            id: true,
+            selectedCarrierQuoteId: true,
+            pickupAddress: true,
+            pickupCity: true,
+            pickupState: true,
+            deliveryAddress: true,
+            deliveryCity: true,
+            deliveryState: true,
+            vehicles: {
+              select: {
+                type: true,
+                transportType: true
+              },
+              take: 1
+            }
+          }
+        }
+      }
+    })
+
+    if (!carrierQuote) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Carrier quote not found'
+        },
+        { status: 404 }
+      )
+    }
+
+    if (carrierQuote.assignedOrders.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Cannot delete this quote because it is assigned to active order(s): ${carrierQuote.assignedOrders
+            .map((o) => o.orderId)
+            .join(', ')}`,
+          data: {
+            assignedOrders: carrierQuote.assignedOrders.map((o) => ({
+              orderId: o.orderId,
+              status: o.status
+            }))
+          }
+        },
+        { status: 409 }
+      )
+    }
+
+    const quoteData = carrierQuote.quote as any
+    const fallbackFrom = parseCityState(quoteData.pickupAddress || '')
+    const fallbackTo = parseCityState(quoteData.deliveryAddress || '')
+    const fromCity = (quoteData.pickupCity || fallbackFrom.city || 'Unknown').trim()
+    const fromState = (quoteData.pickupState || fallbackFrom.state || '').trim()
+    const toCity = (quoteData.deliveryCity || fallbackTo.city || 'Unknown').trim()
+    const toState = (quoteData.deliveryState || fallbackTo.state || '').trim()
+    const vehicleType = (quoteData.vehicles?.[0]?.type || '').trim() || null
+    const equipmentType = (quoteData.vehicles?.[0]?.transportType || 'OPEN').toString().toUpperCase()
+    const carrierId = carrierQuote.carrier?.id
+    const carrierName = (carrierQuote.carrier?.name || '').trim()
+
+    const associatedRates = await prisma.rate.findMany({
+      where: {
+        deletedAt: null,
+        sourceType: RateSourceType.MANUAL_UPLOAD,
+        fromCity,
+        fromState,
+        toCity,
+        toState,
+        vehicleType,
+        equipmentType,
+        OR: [
+          { carrierId },
+          { carrierName: { equals: carrierName, mode: 'insensitive' } }
+        ]
+      },
+      select: {
+        id: true
+      }
+    })
+
+    const rateIdsToDelete = associatedRates.map((rate) => rate.id)
+
+    await prisma.$transaction(async (tx) => {
+      if (carrierQuote.quote.selectedCarrierQuoteId === carrierQuote.carrierQuoteId) {
+        await tx.quote.update({
+          where: { id: carrierQuote.quote.id },
+          data: {
+            selectedCarrierQuoteId: null,
+            carrierCost: null,
+            carrierCostPerVehicle: null,
+            margin: null,
+            marginPercentage: null,
+            profit: null,
+            updatedAt: new Date()
+          }
+        })
+      }
+
+      if (rateIdsToDelete.length > 0) {
+        await tx.rate.deleteMany({
+          where: {
+            id: { in: rateIdsToDelete }
+          }
+        })
+      }
+
+      await tx.carrierQuote.delete({
+        where: { id: quoteId }
+      })
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: 'Carrier quote and associated rates deleted successfully',
+      data: {
+        deletedCarrierQuoteId: quoteId,
+        deletedRateCount: rateIdsToDelete.length,
+        requestedByAdminId: adminId ? Number(adminId) : null
+      }
+    })
+  } catch (error) {
+    console.error('Error deleting carrier quote:', error)
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Failed to delete carrier quote',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      },
+      { status: 500 }
+    )
+  }
+}
