@@ -56,6 +56,7 @@ export interface QuoteNote {
 export interface CreateQuoteData {
   user_id: number
   organization_id?: number
+  dealer_name?: string
   pickup_address: string
   pickup_city: string
   pickup_state: string
@@ -149,6 +150,7 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
           quoteId,
           userId: data.user_id,
           organizationId: resolvedOrgId,
+          ...(data.dealer_name ? ({ dealerName: data.dealer_name } as any) : {}),
           pickupAddress: data.pickup_address,
           pickupCity: data.pickup_city,
           pickupState: data.pickup_state,
@@ -894,6 +896,8 @@ export function transformQuote(quote: any): Quote {
     carrierSelectedBy: quote.carrierSelectedBy,
     carrier_selected_by: quote.carrierSelectedBy,
     special_instructions: quote.specialInstructions,
+    dealer_name: quote.dealerName,
+    dealerName: quote.dealerName,
     internal_notes: quote.internalNotes,
     requested_at: quote.requestedAt.toISOString(),
     sent_at: quote.sentAt?.toISOString(),

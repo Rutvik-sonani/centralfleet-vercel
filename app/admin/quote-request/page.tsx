@@ -67,6 +67,7 @@ interface Vehicle {
 }
 
 interface StandardFormData {
+  dealerName: string
   pickupAddress: string
   pickupContactName: string
   pickupContactPhone: string
@@ -359,6 +360,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 }
 
 const initialStandardFormData: StandardFormData = {
+  dealerName: "",
   pickupAddress: "",
   pickupContactName: "",
   pickupContactPhone: "",
@@ -1251,6 +1253,7 @@ export default function QuoteRequestPage() {
       // Transform form data to API format
       const quoteData = {
         user_id: parseInt(user.id, 10),
+        dealer_name: standardFormData.dealerName || undefined,
         pickup_address: pickup.address,
         pickup_city: pickup.city,
         pickup_state: pickup.state,
@@ -2236,6 +2239,18 @@ export default function QuoteRequestPage() {
                       </h3>
                     </div>
                     <div className="px-4 pb-4 sm:px-6 sm:pb-6 pt-0 space-y-4 sm:space-y-6">
+                      <div>
+                        <Label htmlFor="dealerName" className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
+                          Dealer Name (Optional)
+                        </Label>
+                        <Input
+                          id="dealerName"
+                          placeholder="Enter dealer name"
+                          value={standardFormData.dealerName}
+                          onChange={(e) => updateStandardFormData("dealerName", e.target.value)}
+                          className="mt-1"
+                        />
+                      </div>
                       <div>
                         <Label htmlFor="specialInstructions" className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
                           Special Instructions (Optional)

@@ -152,6 +152,7 @@ model Quote {
   totalPrice             Decimal?              @map("total_price") @db.Decimal(10, 2)
   validUntil             DateTime?             @map("valid_until") @db.Date
   specialInstructions    String?               @map("special_instructions")
+  dealerName             String?               @map("dealer_name") @db.VarChar(255)
   internalNotes          String?               @map("internal_notes")
   requestedAt            DateTime              @default(now()) @map("requested_at")
   sentAt                 DateTime?             @map("sent_at")

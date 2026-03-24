@@ -187,6 +187,7 @@ interface Quote {
   assignedVA: string
   priority: "low" | "medium" | "high" | "urgent"
   specialRequirements?: string[]
+  dealerName?: string
   specialInstructions?: string
   carrierCost?: number
   transitDays?: string
@@ -3300,6 +3301,7 @@ Central Fleet Team`,
         rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
         rejectionReason: apiQuote.rejection_reason,
         priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
+        dealerName: apiQuote.dealer_name || apiQuote.dealerName || undefined,
         specialRequirements: apiQuote.special_instructions ? [apiQuote.special_instructions] : [],
         specialInstructions: apiQuote.special_instructions || 'No special instructions'
       };
@@ -4040,6 +4042,12 @@ Central Fleet Team`,
                     {quote.customer.name}
                   </Link>
                 </div>
+                {quote.dealerName && (
+                  <div className="flex items-center gap-1">
+                    <Building className="h-4 w-4" />
+                    <span>Dealer: {quote.dealerName}</span>
+                  </div>
+                )}
 
 
                 <div className="flex items-center gap-1">
