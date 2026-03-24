@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -875,64 +875,63 @@ export default function CustomerDetailPage() {
     }
   }
 
-  useEffect(() => {
-    const fetchCustomerData = async () => {
-      try {
-        setLoading(true)
-        const response = await fetch(`/api/admin/customers/${customerId}`)
-        
-        if (!response.ok) {
-          throw new Error(`Failed to fetch customer: ${response.status}`)
-        }
-        
-        const data = await response.json()
-        
-        if (!data.success || !data.customer) {
-          throw new Error(data.error || 'Customer not found')
-        }
-
-        const customerData = data.customer
-        
-        // Set customer data - API response already matches our interface structure
-        setCustomer(customerData)
-        
-        // Set related data from customer response
-        if (customerData.recentOrders) {
-          setRecentOrders(customerData.recentOrders)
-        }
-        
-        if (customerData.currentActivity) {
-          setCurrentActivity(customerData.currentActivity)
-        }
-        
-        if (customerData.customerInvoices) {
-          setCustomerInvoices(customerData.customerInvoices)
-        }
-        
-        if (customerData.stats) {
-          setStats(customerData.stats)
-        }
-        
-        // Load notes
-        const notesRes = await fetch(`/api/admin/customers/${customerId}/notes`)
-        const notesData = await notesRes.json()
-        if (notesData.success) {
-          setNotes(notesData.notes)
-        }
-        
-      } catch (error) {
-        console.error('Error fetching customer data:', error)
-        // Handle error - you might want to show an error message to user
-        setCustomer(null)
-      } finally {
-        setLoading(false)
+  const fetchCustomerData = useCallback(async () => {
+    try {
+      setLoading(true)
+      const response = await fetch(`/api/admin/customers/${customerId}`)
+      
+      if (!response.ok) {
+        throw new Error(`Failed to fetch customer: ${response.status}`)
       }
-    }
+      
+      const data = await response.json()
+      
+      if (!data.success || !data.customer) {
+        throw new Error(data.error || 'Customer not found')
+      }
 
+      const customerData = data.customer
+      
+      // Set customer data - API response already matches our interface structure
+      setCustomer(customerData)
+      
+      // Set related data from customer response
+      if (customerData.recentOrders) {
+        setRecentOrders(customerData.recentOrders)
+      }
+      
+      if (customerData.currentActivity) {
+        setCurrentActivity(customerData.currentActivity)
+      }
+      
+      if (customerData.customerInvoices) {
+        setCustomerInvoices(customerData.customerInvoices)
+      }
+      
+      if (customerData.stats) {
+        setStats(customerData.stats)
+      }
+      
+      // Load notes
+      const notesRes = await fetch(`/api/admin/customers/${customerId}/notes`)
+      const notesData = await notesRes.json()
+      if (notesData.success) {
+        setNotes(notesData.notes)
+      }
+      
+    } catch (error) {
+      console.error('Error fetching customer data:', error)
+      setCustomer(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [customerId])
+
+  useEffect(() => {
     if (customerId) {
       fetchCustomerData()
     }
-  }, [customerId])
+  }, [customerId, fetchCustomerData])
 
   if (loading || !customer) {
     return (
@@ -2145,38 +2144,35 @@ export default function CustomerDetailPage() {
               const result = await response.json()
               
               if (result.success && result.contact) {
-                // Add the new contact to the customer's contacts list
-                setCustomer(prevCustomer => ({
-                  ...prevCustomer!,
-                  contacts: [...prevCustomer!.contacts, result.contact]
-                }))
                 setAddContactModalOpen(false)
+                await fetchCustomerData()
 
-                // SEND REGISTERED LINK TO NEW CONTACT
-
-                try {
-                  const response: any = await fetch(`/api/admin/customers/${result?.contact?.id}/regenerate-link`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                    },
-                  })
-            
-                  if (!response.ok) {
-                    throw new Error(`Failed to regenerate link: ${response.status}`)
+                // Send setup link only for newly created users.
+                if (result.shouldSendSetupLink) {
+                  try {
+                    const response: any = await fetch(`/api/admin/customers/${result?.contact?.id}/regenerate-link`, {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                      },
+                    })
+              
+                    if (!response.ok) {
+                      throw new Error(`Failed to regenerate link: ${response.status}`)
+                    }
+              
+                    const result2: any = await response.json()
+                    console.log('result2', result2)
+              
+                    if (result2.success) {
+                      alert(`Password setup link has been sent to ${result.contact.email}`)
+                    } else {
+                      throw new Error(result.error || 'Failed to regenerate link')
+                    }
+                  } catch (error) {
+                    console.error('Error regenerating link:', error)
+                    alert('Failed to regenerate password setup link. Please try again.')
                   }
-            
-                  const result2: any = await response.json()
-                  console.log('result2', result2)
-            
-                  if (result2.success) {
-                    alert(`Password setup link has been sent to ${result.contact.email}`)
-                  } else {
-                    throw new Error(result.error || 'Failed to regenerate link')
-                  }
-                } catch (error) {
-                  console.error('Error regenerating link:', error)
-                  alert('Failed to regenerate password setup link. Please try again.')
                 }
               } else {
                 throw new Error(result.error || 'Failed to add contact')

@@ -73,6 +73,14 @@ export async function POST(
       )
     }
 
+    // Normalize email and detect if this contact already exists as a user.
+    const normalizedEmail = String(contactData.email).trim().toLowerCase()
+    contactData.email = normalizedEmail
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true }
+    })
+
     const contact = await addCustomerContact(customerId, contactData)
     
     if (!contact) {
@@ -155,7 +163,8 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      contact
+      contact,
+      shouldSendSetupLink: !existingUser
     })
 
   } catch (error) {
@@ -210,6 +219,9 @@ export async function PUT(
       )
     }
 
+    // Normalize email for consistency/uniqueness checks
+    contactData.email = String(contactData.email).trim().toLowerCase()
+
     // Support both organization-user IDs ("123") and primary-contact IDs ("customer-123")
     const normalizedContactId = (() => {
       if (typeof contactId === 'string' && contactId.startsWith('customer-')) {
@@ -222,6 +234,22 @@ export async function PUT(
       return NextResponse.json(
         { success: false, error: 'Invalid contact ID format' },
         { status: 400 }
+      )
+    }
+
+    // Prevent duplicate user email conflicts (would otherwise bubble as generic 500)
+    const existingUserWithEmail = await prisma.user.findUnique({
+      where: { email: contactData.email },
+      select: { id: true, email: true }
+    })
+
+    if (existingUserWithEmail && existingUserWithEmail.id !== normalizedContactId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Email "${contactData.email}" is already in use by another user`
+        },
+        { status: 409 }
       )
     }
 
@@ -319,6 +347,13 @@ export async function PUT(
 
   } catch (error) {
     console.error('Error updating customer contact:', error)
+    // Prisma unique constraint fallback (email conflict)
+    if ((error as any)?.code === 'P2002') {
+      return NextResponse.json(
+        { success: false, error: 'Email is already in use by another user' },
+        { status: 409 }
+      )
+    }
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }
