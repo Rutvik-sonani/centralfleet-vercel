@@ -18,6 +18,17 @@ interface User {
   orders_count: number
 }
 
+interface CustomerApiItem {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  phone?: string
+  company?: string
+  total_quotes?: number
+  total_orders?: number
+}
+
 interface UserSearchDropdownProps {
   onUserSelect: (user: User) => void
   selectedUser?: User | null
@@ -79,12 +90,23 @@ export default function UserSearchDropdown({
         offset: '0'
       })
 
-      const response = await fetch(`/api/admin/users?${params}`)
+      // Use org-level customer list (same source as Customers page)
+      const response = await fetch(`/api/admin/customers?${params}`)
       const data = await response.json()
 
       if (data.success) {
-        setUsers(data.users)
-        setTotal(data.total)
+        const mappedUsers: User[] = ((data.customers || []) as CustomerApiItem[]).map((customer) => ({
+          id: customer.id,
+          email: customer.email,
+          name: `${customer.first_name || ''} ${customer.last_name || ''}`.trim(),
+          phone: customer.phone || '',
+          company_name: customer.company || '',
+          role: 'CUSTOMER',
+          quotes_count: customer.total_quotes || 0,
+          orders_count: customer.total_orders || 0,
+        }))
+        setUsers(mappedUsers)
+        setTotal(data.total || mappedUsers.length)
       } else {
         console.error('Failed to fetch users:', data.error)
         setUsers([])
