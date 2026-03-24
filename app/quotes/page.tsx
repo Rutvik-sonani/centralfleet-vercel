@@ -91,6 +91,36 @@ const getQuoteDurationInfo = (createdAt?: string, updatedAt?: string, status?: s
   }
 }
 
+const normalizeQuoteRoute = (route: any) => {
+  const pickup = route?.pickup ?? {}
+  const delivery = route?.delivery ?? {}
+
+  return {
+    from: route?.from ?? "",
+    to: route?.to ?? "",
+    pickup: {
+      address: pickup?.address ?? "",
+      date: pickup?.date ?? "",
+      contact: pickup?.contact ?? "",
+      phone: pickup?.phone ?? "",
+    },
+    delivery: {
+      address: delivery?.address ?? "",
+      date: delivery?.date ?? "",
+      contact: delivery?.contact ?? "",
+      phone: delivery?.phone ?? "",
+    },
+    pickupAddress: route?.pickupAddress ?? "",
+    pickupCity: route?.pickupCity ?? "",
+    pickupState: route?.pickupState ?? "",
+    pickupZip: route?.pickupZip ?? "",
+    deliveryAddress: route?.deliveryAddress ?? "",
+    deliveryCity: route?.deliveryCity ?? "",
+    deliveryState: route?.deliveryState ?? "",
+    deliveryZip: route?.deliveryZip ?? "",
+  }
+}
+
 interface Quote {
   id: string
   route: {
@@ -428,6 +458,7 @@ export default function QuotesPage() {
         
         return {
           ...quote,
+          route: normalizeQuoteRoute((quote as any)?.route),
           expiresIn: expirationStatus.timeLeft,
           isUrgent: expirationStatus.isUrgent,
           isExpired: expirationStatus.isExpired,
@@ -480,6 +511,7 @@ export default function QuotesPage() {
         
         return {
           ...quote,
+          route: normalizeQuoteRoute((quote as any)?.route),
           expiresIn: expirationStatus.timeLeft,
           isUrgent: expirationStatus.isUrgent,
           isExpired: expirationStatus.isExpired,

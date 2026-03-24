@@ -230,6 +230,9 @@ export async function GET(
             year: v.year,
             make: v.make,
             model: v.model,
+            vin: v.vin,
+            type: v.type,
+            transportType: v.transportType,
             condition: v.condition
           })),
           pickupCity: order.quote.pickupCity,
@@ -237,7 +240,11 @@ export async function GET(
           deliveryCity: order.quote.deliveryCity,
           deliveryState: order.quote.deliveryState,
           pickupAddress: order.quote.pickupAddress,
-          deliveryAddress: order.quote.deliveryAddress
+          deliveryAddress: order.quote.deliveryAddress,
+          pickupContactName: order.quote.pickupContactName,
+          pickupContactPhone: order.quote.pickupContactPhone,
+          deliveryContactName: order.quote.deliveryContactName,
+          deliveryContactPhone: order.quote.deliveryContactPhone
         }
       }
     })
