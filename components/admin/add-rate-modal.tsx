@@ -34,6 +34,7 @@ interface AddRateModalProps {
 }
 
 const vehicleTypes = ["SUV", "Sedan", "Pick-up"]
+const defaultVehicleType = vehicleTypes[0]
 
 interface CarrierOption {
   id: string
@@ -47,7 +48,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
     carrier: defaultCarrierName ?? "",
     originCity: "",
     destinationCity: "",
-    vehicleType: "",
+    vehicleType: defaultVehicleType,
     equipment: "open",
     baseRate: "",
     fuelSurcharge: "",
@@ -148,7 +149,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
       carrier: defaultCarrierName ?? "",
       originCity: "",
       destinationCity: "",
-      vehicleType: "",
+      vehicleType: defaultVehicleType,
       equipment: "open",
       baseRate: "",
       fuelSurcharge: "",
