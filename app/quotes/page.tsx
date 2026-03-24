@@ -935,7 +935,7 @@ export default function QuotesPage() {
                                   <div className="flex items-center text-xs text-gray-600">
                                     <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                                     <span 
-                                      className="truncate cursor-help" 
+                                      className="whitespace-normal break-words" 
                                       title={`${quote.route.pickupAddress && quote.route.pickupCity ? (
                                         `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
                                       ) : quote.route.pickup.address} → ${
@@ -953,11 +953,6 @@ export default function QuotesPage() {
                                       }
                                     </span>
                                   </div>
-                                  {quote.status !== "quote_requested" && quote.route.pickup.date && (
-                                    <p className="text-xs text-gray-400 truncate">
-                                      Pickup: {quote.route.pickup.date}
-                                    </p>
-                                  )}
                                 </div>
                               </Link>
                             </td>
@@ -1297,7 +1292,7 @@ export default function QuotesPage() {
                             <div className="flex items-center text-sm text-gray-600 leading-tight">
                               <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
                               <span 
-                                className="truncate max-w-[180px] cursor-help" 
+                                className="whitespace-normal break-words" 
                                 title={`${quote.route.pickupAddress && quote.route.pickupCity ? (
                                   `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
                                 ) : quote.route.pickup.address} → ${
@@ -1315,11 +1310,6 @@ export default function QuotesPage() {
                                 }
                               </span>
                             </div>
-                            {quote.status !== "quote_requested" && quote.route.pickup.date && (
-                              <p className="text-xs text-gray-400 leading-tight truncate max-w-[180px]">
-                                Pickup: {quote.route.pickup.date}
-                              </p>
-                            )}
                           </div>
                         </Link>
                       </td>
