@@ -79,7 +79,9 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
   const completedQuotes = useMemo(() => quotes.filter((q) => q.status === "completed"), [quotes])
   const declinedQuotes = useMemo(() => quotes.filter((q) => q.status === "declined"), [quotes])
 
-  const [openSection, setOpenSection] = useState<QuoteStatus | null>("pending")
+  const activeQuote = useMemo(() => quotes.find((q) => q.id === activeQuoteId), [quotes, activeQuoteId])
+  const didInitOpenSectionRef = useRef(false)
+  const [openSection, setOpenSection] = useState<QuoteStatus | null>(null)
 
   const pendingBodyRef = useRef<HTMLDivElement | null>(null)
   const completedBodyRef = useRef<HTMLDivElement | null>(null)
@@ -88,6 +90,28 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
   const responded = completedQuotes.length + declinedQuotes.length
   const total = Math.max(pendingQuotes.length + responded, 1)
   const pct = (responded / total) * 100
+
+  useEffect(() => {
+    // On first load, open the section that matches the active quote from the URL.
+    // This prevents a "wrong empty section" layout flash.
+    if (didInitOpenSectionRef.current) return
+    if (quotes.length === 0) return
+
+    const desired = activeQuote?.status
+    if (desired) {
+      setOpenSection(desired)
+    } else if (pendingQuotes.length > 0) {
+      setOpenSection("pending")
+    } else if (completedQuotes.length > 0) {
+      setOpenSection("completed")
+    } else if (declinedQuotes.length > 0) {
+      setOpenSection("declined")
+    } else {
+      setOpenSection(null)
+    }
+
+    didInitOpenSectionRef.current = true
+  }, [activeQuote?.status, completedQuotes.length, declinedQuotes.length, pendingQuotes.length, quotes.length])
 
   useEffect(() => {
     // Keep one section open at a time.
