@@ -12,7 +12,6 @@ import RouteCard from "./components/RouteCard"
 import VehicleCard from "./components/VehicleCard"
 import QuoteModals from "./components/QuoteModals"
 import QuoteFormSection from "./components/QuoteFormSection"
-import TimelineSection from "./components/TimelineSection"
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] })
 
@@ -362,27 +361,12 @@ export default function CarrierQuotePage() {
 
   const activeRequestStatus = activeRequest?.status ?? "pending"
 
-  const [declinedActivityOpen, setDeclinedActivityOpen] = useState(false)
-
   const formatEventTime = (iso?: string) => {
     if (!iso) return "—"
     const d = new Date(iso)
     if (Number.isNaN(d.getTime())) return "—"
     return d.toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
   }
-
-  const declinedEvents =
-    activeRequestStatus === "declined"
-      ? [
-          { id: "created", label: "Request created", time: formatEventTime(activeRequest?.sentAt) },
-          { id: "sent", label: "Quote request sent", time: formatEventTime(activeRequest?.sentAt) },
-          {
-            id: "declined",
-            label: "Quote declined",
-            time: formatEventTime(activeRequest?.responseReceivedAt ?? activeRequest?.updatedAt),
-          },
-        ]
-      : []
 
   const respondedCount = quotesQueue.filter((q) => q.status === "completed" || q.status === "declined").length
   const totalCount = Math.max(quotesQueue.length, 1)
@@ -505,11 +489,7 @@ export default function CarrierQuotePage() {
                 </div>
               </div>
 
-              <TimelineSection
-                open={declinedActivityOpen}
-                onToggle={() => setDeclinedActivityOpen((v) => !v)}
-                events={declinedEvents}
-              />
+              {/* Activity removed (matches current UI request). */}
             </>
           ) : (
             <>
