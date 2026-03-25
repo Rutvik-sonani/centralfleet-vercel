@@ -6507,6 +6507,25 @@ Central Fleet Team`,
                                               <Plus className="h-3 w-3 mr-2" />
                                               Add Manual
                                             </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                              onSelect={() => {
+                                                setActiveCarrierActionMenuId(null)
+                                                const portalQuoteId = quote?.id ?? quoteId
+                                                const carrierPortalId = String(carrier.id)
+                                                const baseUrl =
+                                                  process.env.NEXT_PUBLIC_BASE_URL || "https://centralfleet.ca"
+
+                                                const url = `${baseUrl}/carrier-quote/${portalQuoteId}/${carrierPortalId}`
+                                                copyToClipboard(url)
+                                                toast({
+                                                  title: "Copied URL",
+                                                  description: "Carrier portal link copied to clipboard.",
+                                                })
+                                              }}
+                                            >
+                                              <Copy className="h-3 w-3 mr-2" />
+                                              Copy URL
+                                            </DropdownMenuItem>
                                           </DropdownMenuContent>
                                         </DropdownMenu>
                                         <Button
