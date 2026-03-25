@@ -3395,10 +3395,10 @@ Central Fleet Team`,
         selectedCarrierQuoteId: apiQuote.selectedCarrierQuoteId || apiQuote.selected_carrier_quote_id,
         status: mapApiStatusToInterface(apiQuote.status) || 'new_request',
         statusLabel: getStatusLabel(apiQuote.status) || 'New Request',
-        requestDate: formatDate(apiQuote.created_at) || new Date().toISOString().split('T')[0],
-        responseDate: formatDate(apiQuote.updated_at),
-        acceptedDate: apiQuote.status === 'accepted' ? formatDate(apiQuote.updated_at) : undefined,
-        rejectedDate: apiQuote.status === 'rejected' ? formatDate(apiQuote.updated_at) : undefined,
+        requestDate: apiQuote.created_at ? new Date(apiQuote.created_at).toISOString() : new Date().toISOString(),
+        responseDate: apiQuote.updated_at ? new Date(apiQuote.updated_at).toISOString() : undefined,
+        acceptedDate: apiQuote.status === 'accepted' && apiQuote.updated_at ? new Date(apiQuote.updated_at).toISOString() : undefined,
+        rejectedDate: apiQuote.status === 'rejected' && apiQuote.updated_at ? new Date(apiQuote.updated_at).toISOString() : undefined,
         rejectionReason: apiQuote.rejection_reason,
         priority: mapApiPriorityToInterface(apiQuote.priority) || 'medium',
         dealerName: apiQuote.dealer_name || apiQuote.dealerName || undefined,
@@ -4136,12 +4136,36 @@ Central Fleet Team`,
                 </div>
                 <div className="flex items-center gap-1">
                   <Calendar className="h-4 w-4" />
-                  <span>Created: {quote.requestDate}</span>
+                  <span>
+                    Created:{' '}
+                    {quote.requestDate
+                      ? new Date(quote.requestDate).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })
+                      : '-'}
+                  </span>
                 </div>
                 {quote.responseDate && (
                   <div className="flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    <span>Updated: {quote.responseDate}</span>
+                    <span>
+                      Updated:{' '}
+                      {quote.responseDate
+                        ? new Date(quote.responseDate).toLocaleString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                            hour12: true,
+                          })
+                        : '-'}
+                    </span>
                   </div>
                 )}
               </div>
