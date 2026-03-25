@@ -943,7 +943,7 @@ export default function QuoteDetailsPage() {
                         >
                           {step.label}
                         </p>
-                        {step.date && <p className="text-xs text-gray-500 mt-1">{formatDate(step.date)}</p>}
+                        {step.date && <p className="text-xs text-gray-500 mt-1">{formatDateTime(step.date)}</p>}
                       </div>
                     </div>
                   ))}

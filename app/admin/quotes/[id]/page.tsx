@@ -4356,10 +4356,13 @@ Central Fleet Team`,
                                       className="text-sm text-gray-500 font-medium"
                                       dateTime={step.date}
                                     >
-                                      {new Date(step.date).toLocaleDateString('en-US', {
+                                      {new Date(step.date).toLocaleString('en-US', {
                                         month: 'short',
                                         day: 'numeric',
-                                        year: 'numeric'
+                                        year: 'numeric',
+                                        hour: 'numeric',
+                                        minute: '2-digit',
+                                        hour12: true
                                       })}
                                     </time>
                                   )}
