@@ -12,6 +12,7 @@ import RouteCard from "./components/RouteCard"
 import VehicleCard from "./components/VehicleCard"
 import QuoteModals from "./components/QuoteModals"
 import QuoteFormSection from "./components/QuoteFormSection"
+import TimelineSection from "./components/TimelineSection"
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] })
 
@@ -60,6 +61,10 @@ type QuoteQueueItem = {
   pickupCity?: string
   deliveryCity?: string
   validUntil?: string
+  sentAt?: string
+  responseReceivedAt?: string
+  updatedAt?: string
+  declineReason?: string
   vehicles: Array<{ year: string; make: string; model: string }>
   status?: "pending" | "completed" | "declined"
 }
@@ -112,6 +117,87 @@ export default function CarrierQuotePage() {
     setRouteDistanceText(info.distance)
     setRouteDriveTimeText(info.duration)
   }, [])
+
+  const handleDecline = useCallback(
+    async (reason: string | null) => {
+      setIsLoading(true)
+      setError(null)
+
+      try {
+        const declineRes = await fetch(`/api/carrier-quote/${activeQuoteId}/${carrierId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "decline", declineReason: reason }),
+        })
+
+        if (!declineRes.ok) {
+          const data = await declineRes.json().catch(() => null)
+          setError(data?.error || "Failed to decline quote request")
+          return
+        }
+
+        // Refresh sidebar + main quote details.
+        const refreshRes = await fetch(`/api/carrier-quote/${activeQuoteId}/${carrierId}`)
+        if (!refreshRes.ok) {
+          setError("Declined, but failed to refresh quote list")
+          return
+        }
+
+        const data = await refreshRes.json()
+        setQuote(data.quote)
+        setQuotesQueue(Array.isArray(data.carrierRequests) ? data.carrierRequests : [data.quote])
+        setMarketRates(Array.isArray(data.marketRates) ? data.marketRates : [])
+        setIsSubmitted(data.alreadySubmitted || false)
+        hasLoadedOnceRef.current = true
+      } catch (err) {
+        console.error("Decline quote request error:", err)
+        setError("Failed to decline quote request")
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [activeQuoteId, carrierId],
+  )
+
+  const handleReopen = useCallback(
+    async () => {
+      setIsLoading(true)
+      setError(null)
+
+      try {
+        const reopenRes = await fetch(`/api/carrier-quote/${activeQuoteId}/${carrierId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reopen" }),
+        })
+
+        if (!reopenRes.ok) {
+          const data = await reopenRes.json().catch(() => null)
+          setError(data?.error || "Failed to reopen quote request")
+          return
+        }
+
+        const refreshRes = await fetch(`/api/carrier-quote/${activeQuoteId}/${carrierId}`)
+        if (!refreshRes.ok) {
+          setError("Reopened, but failed to refresh quote list")
+          return
+        }
+
+        const data = await refreshRes.json()
+        setQuote(data.quote)
+        setQuotesQueue(Array.isArray(data.carrierRequests) ? data.carrierRequests : [data.quote])
+        setMarketRates(Array.isArray(data.marketRates) ? data.marketRates : [])
+        setIsSubmitted(data.alreadySubmitted || false)
+        hasLoadedOnceRef.current = true
+      } catch (err) {
+        console.error("Reopen quote request error:", err)
+        setError("Failed to reopen quote request")
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    [activeQuoteId, carrierId],
+  )
 
   const handleOpenQuote = useCallback(
     (nextQuoteId: string) => {
@@ -269,6 +355,35 @@ export default function CarrierQuotePage() {
   // The sidebar queue items are intentionally minimal.
   const activeQuote = quote
 
+  const activeRequest = useMemo(
+    () => quotesQueue.find((q) => q.id === activeQuoteId) ?? null,
+    [quotesQueue, activeQuoteId],
+  )
+
+  const activeRequestStatus = activeRequest?.status ?? "pending"
+
+  const [declinedActivityOpen, setDeclinedActivityOpen] = useState(false)
+
+  const formatEventTime = (iso?: string) => {
+    if (!iso) return "—"
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return "—"
+    return d.toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  }
+
+  const declinedEvents =
+    activeRequestStatus === "declined"
+      ? [
+          { id: "created", label: "Request created", time: formatEventTime(activeRequest?.sentAt) },
+          { id: "sent", label: "Quote request sent", time: formatEventTime(activeRequest?.sentAt) },
+          {
+            id: "declined",
+            label: "Quote declined",
+            time: formatEventTime(activeRequest?.responseReceivedAt ?? activeRequest?.updatedAt),
+          },
+        ]
+      : []
+
   const respondedCount = quotesQueue.filter((q) => q.status === "completed" || q.status === "declined").length
   const totalCount = Math.max(quotesQueue.length, 1)
 
@@ -330,36 +445,106 @@ export default function CarrierQuotePage() {
 
       <div className="layout">
         <main className={`main ${isLoading ? "fading" : ""}`} id="main-col">
-          <RouteCard
-            quoteId={activeQuote.id}
-            pickup={{ cityState: pickupCityState, linesHtml: pickupLinesHtml }}
-            delivery={{ cityState: deliveryCityState, linesHtml: deliveryLinesHtml }}
-            distanceText={routeDistanceText}
-            driveTimeText={routeDriveTimeText}
-            pickupAddressForMap={pickupAddressForMap}
-            deliveryAddressForMap={deliveryAddressForMap}
-            onRouteInfo={handleRouteInfo}
-          />
+          {activeRequestStatus === "declined" ? (
+            <>
+              <div className="card">
+                <div className="ch">
+                  <svg
+                    width="15"
+                    height="15"
+                    className="ic"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M15 9l-6 6M9 9l6 6" />
+                  </svg>
+                  <h2>Declined Request</h2>
+                  <div className="ch-right">
+                    <span className="badge bx" style={{ background: "var(--r50)", color: "var(--r700)" }}>
+                      Declined
+                    </span>
+                  </div>
+                </div>
 
-          <VehicleCard
-            vehicles={activeQuote.vehicles}
-            expanded={vehiclesExpanded}
-            onToggleExpanded={() => setVehiclesExpanded((v) => !v)}
-          />
+                <div className="cb">
+                  <div style={{ fontSize: 13, fontWeight: 700, color: "var(--n700)", marginBottom: 12 }}>
+                    {activeQuote.route.pickupCity} → {activeQuote.route.deliveryCity}
+                  </div>
 
-          <QuoteFormSection
-            deadlineText={activeQuote.validUntil}
-            submission={submission}
-            setSubmission={setSubmission}
-            validateTransitTime={validateTransitTime}
-            isSubmitting={isSubmitting}
-            onSubmit={handleSubmit}
-            onDecline={() => setShowDeclineModal(true)}
-            routeLabel={`${activeQuote.route.pickupCity} → ${activeQuote.route.deliveryCity}`}
-            marketRates={marketRates}
-          />
+                  {activeRequest?.declineReason ? (
+                    <div
+                      style={{
+                        background: "var(--r50)",
+                        border: "1.5px solid var(--r200)",
+                        borderRadius: "var(--r)",
+                        padding: "10px 12px",
+                        color: "var(--r700)",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        marginBottom: 14,
+                      }}
+                    >
+                      Reason: {activeRequest.declineReason}
+                    </div>
+                  ) : null}
 
-          {error && <div style={{ fontSize: 12.5, color: "var(--r700)" }}>{error}</div>}
+                  <p style={{ fontSize: 13, color: "var(--n600)", marginBottom: 16 }}>
+                    Changed your mind? You can reopen this request and submit a quote.
+                  </p>
+
+                  <div className="form-actions">
+                    <button type="button" className="btn-reopen" onClick={handleReopen}>
+                      Reopen &amp; Submit Quote
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <TimelineSection
+                open={declinedActivityOpen}
+                onToggle={() => setDeclinedActivityOpen((v) => !v)}
+                events={declinedEvents}
+              />
+            </>
+          ) : (
+            <>
+              <RouteCard
+                quoteId={activeQuote.id}
+                pickup={{ cityState: pickupCityState, linesHtml: pickupLinesHtml }}
+                delivery={{ cityState: deliveryCityState, linesHtml: deliveryLinesHtml }}
+                distanceText={routeDistanceText}
+                driveTimeText={routeDriveTimeText}
+                pickupAddressForMap={pickupAddressForMap}
+                deliveryAddressForMap={deliveryAddressForMap}
+                onRouteInfo={handleRouteInfo}
+              />
+
+              <VehicleCard
+                vehicles={activeQuote.vehicles}
+                expanded={vehiclesExpanded}
+                onToggleExpanded={() => setVehiclesExpanded((v) => !v)}
+              />
+
+              <QuoteFormSection
+                deadlineText={activeQuote.validUntil}
+                submission={submission}
+                setSubmission={setSubmission}
+                validateTransitTime={validateTransitTime}
+                isSubmitting={isSubmitting}
+                onSubmit={handleSubmit}
+                onDecline={() => setShowDeclineModal(true)}
+                routeLabel={`${activeQuote.route.pickupCity} → ${activeQuote.route.deliveryCity}`}
+                marketRates={marketRates}
+              />
+
+              {error && <div style={{ fontSize: 12.5, color: "var(--r700)" }}>{error}</div>}
+            </>
+          )}
         </main>
 
         <QuoteSidebar
@@ -380,7 +565,7 @@ export default function CarrierQuotePage() {
       <QuoteModals
         openDecline={showDeclineModal}
         onCloseDecline={() => setShowDeclineModal(false)}
-        onConfirmDecline={() => {}}
+        onConfirmDecline={handleDecline}
         openResend={showResendModal}
         onCloseResend={() => setShowResendModal(false)}
         onConfirmResend={() => {}}

@@ -162,6 +162,10 @@ export async function GET(
         pickupCity: q.pickupCity || undefined,
         deliveryCity: q.deliveryCity || undefined,
         validUntil: toYMD(valid) || undefined,
+        sentAt: r.sentAt ? r.sentAt.toISOString() : undefined,
+        responseReceivedAt: r.responseReceivedAt ? r.responseReceivedAt.toISOString() : undefined,
+        updatedAt: r.updatedAt ? r.updatedAt.toISOString() : undefined,
+        declineReason: r.status === 'DECLINED' ? (r.internalNotes ?? undefined) : undefined,
         vehicles: (q.vehicles || []).map((v) => ({
           year: v.year.toString(),
           make: v.make,
@@ -340,6 +344,170 @@ export async function POST(
   try {
     const { quoteId, carrierId } = await params
     const data = await request.json()
+
+    const action = data?.action as string | undefined
+    const declineReason = (data?.declineReason ?? data?.reason ?? data?.internalNotes) as string | undefined
+
+    // Carrier request decline (reject) action.
+    if (action === "decline") {
+      // First, find the quote by quoteId (support both numeric and string IDs)
+      let quote
+      if (quoteId.startsWith("QTE-")) {
+        quote = await prisma.quote.findFirst({
+          where: { quoteId: quoteId },
+          select: { id: true },
+        })
+      } else {
+        const numericId = parseInt(quoteId)
+        if (!isNaN(numericId)) {
+          quote = await prisma.quote.findUnique({
+            where: { id: numericId },
+            select: { id: true },
+          })
+        }
+      }
+
+      if (!quote) {
+        return NextResponse.json({ error: "Quote not found" }, { status: 404 })
+      }
+
+      // Find the carrier - carrier.id is a string in the schema
+      const carrier = await prisma.carrier.findFirst({
+        where: {
+          OR: [
+            { id: carrierId },
+            { name: { contains: carrierId, mode: "insensitive" } },
+            { dotNumber: carrierId },
+          ],
+        },
+      })
+
+      if (!carrier) {
+        return NextResponse.json({ error: "Carrier not found" }, { status: 404 })
+      }
+
+      // Find the CarrierQuoteRequest for this carrier + quote.
+      const carrierRequest = await prisma.carrierQuoteRequest.findFirst({
+        where: {
+          quoteId: quote.id,
+          carrierId: carrier.id,
+        },
+      })
+
+      if (!carrierRequest) {
+        return NextResponse.json(
+          { error: "Carrier quote request not found" },
+          { status: 404 },
+        )
+      }
+
+      await prisma.carrierQuoteRequest.update({
+        where: { id: carrierRequest.id },
+        data: {
+          status: "DECLINED",
+          responseReceivedAt: new Date(),
+          internalNotes: declineReason ?? carrierRequest.internalNotes,
+          updatedAt: new Date(),
+        },
+      })
+
+      // Optional: log a system note for admin activity timeline.
+      try {
+        await prisma.quoteNote.create({
+          data: {
+            quoteId: quote.id,
+            content: `Carrier ${carrier.name} declined the quote request.${declineReason ? ` Reason: ${declineReason}` : ""}`,
+            type: "SYSTEM_UPDATE",
+            authorName: "System",
+            activityType: "carrier_request_declined",
+            isInternal: true,
+          },
+        })
+      } catch (noteError) {
+        // Don’t fail the decline if note logging fails.
+        console.error("Failed to log decline quote note:", noteError)
+      }
+
+      return NextResponse.json({ success: true })
+    }
+
+    // Carrier request reopen action (let them submit quote again)
+    if (action === "reopen") {
+      // First, find the quote by quoteId (support both numeric and string IDs)
+      let quote
+      if (quoteId.startsWith("QTE-")) {
+        quote = await prisma.quote.findFirst({
+          where: { quoteId: quoteId },
+          select: { id: true },
+        })
+      } else {
+        const numericId = parseInt(quoteId)
+        if (!isNaN(numericId)) {
+          quote = await prisma.quote.findUnique({
+            where: { id: numericId },
+            select: { id: true },
+          })
+        }
+      }
+
+      if (!quote) {
+        return NextResponse.json({ error: "Quote not found" }, { status: 404 })
+      }
+
+      // Find the carrier
+      const carrier = await prisma.carrier.findFirst({
+        where: {
+          OR: [
+            { id: carrierId },
+            { name: { contains: carrierId, mode: "insensitive" } },
+            { dotNumber: carrierId },
+          ],
+        },
+      })
+
+      if (!carrier) {
+        return NextResponse.json({ error: "Carrier not found" }, { status: 404 })
+      }
+
+      const carrierRequest = await prisma.carrierQuoteRequest.findFirst({
+        where: { quoteId: quote.id, carrierId: carrier.id },
+      })
+
+      if (!carrierRequest) {
+        return NextResponse.json(
+          { error: "Carrier quote request not found" },
+          { status: 404 },
+        )
+      }
+
+      await prisma.carrierQuoteRequest.update({
+        where: { id: carrierRequest.id },
+        data: {
+          status: "SENT",
+          sentAt: new Date(),
+          responseReceivedAt: null,
+          internalNotes: null,
+          updatedAt: new Date(),
+        },
+      })
+
+      try {
+        await prisma.quoteNote.create({
+          data: {
+            quoteId: quote.id,
+            content: `Carrier ${carrier.name} reopened the quote request.`,
+            type: "SYSTEM_UPDATE",
+            authorName: "System",
+            activityType: "carrier_request_reopened",
+            isInternal: true,
+          },
+        })
+      } catch (noteError) {
+        console.error("Failed to log reopen quote note:", noteError)
+      }
+
+      return NextResponse.json({ success: true })
+    }
     
     const {
       carrierAmount,
