@@ -120,6 +120,33 @@ export async function GET(
     const deliveryCity = quote.deliveryCity
     const deliveryState = quote.deliveryState
 
+    const normalizeCity = (value: string) =>
+      (value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+
+    const cityKey = (city: string) => normalizeCity(city)
+
+    const normalizeVehicleTypeForMatch = (vt: string | null | undefined) => {
+      const v = (vt || "").toLowerCase()
+      if (v.includes("sedan")) return "Sedan"
+      if (v.includes("suv")) return "SUV"
+      if (v.includes("pick")) return "Pickup"
+      return vt ? vt : null
+    }
+
+    const normalizeTransportForMatch = (transportType: string | null | undefined) => {
+      const t = (transportType || "").toLowerCase()
+      return t.includes("enclosed") ? "Enclosed" : "Open"
+    }
+
+    const quoteVehicleType = quote.vehicles?.[0]?.type ?? null
+    const desiredType = normalizeVehicleTypeForMatch(quoteVehicleType) // Sedan/SUV/Pickup
+    const quoteTransportType = quote.vehicles?.[0]?.transportType ?? null
+    const desiredTransport = normalizeTransportForMatch(quoteTransportType) // Open/Enclosed
+
     const marketRates: Array<{
       id: string
       type: string

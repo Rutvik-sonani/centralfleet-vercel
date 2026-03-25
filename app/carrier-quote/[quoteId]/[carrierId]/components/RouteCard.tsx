@@ -10,6 +10,7 @@ type Props = {
   driveTimeText: string
   pickupAddressForMap: string
   deliveryAddressForMap: string
+  onRouteInfo?: (info: { distance: string; duration: string; status: string }) => void
 }
 
 export default function RouteCard({
@@ -20,6 +21,7 @@ export default function RouteCard({
   driveTimeText,
   pickupAddressForMap,
   deliveryAddressForMap,
+  onRouteInfo,
 }: Props) {
   return (
     <div className="card" id="route-card">
@@ -108,7 +110,11 @@ export default function RouteCard({
         </div>
       </div>
 
-      <MapSection pickupAddress={pickupAddressForMap} deliveryAddress={deliveryAddressForMap} />
+      <MapSection
+        pickupAddress={pickupAddressForMap}
+        deliveryAddress={deliveryAddressForMap}
+        onRouteInfo={onRouteInfo}
+      />
     </div>
   )
 }

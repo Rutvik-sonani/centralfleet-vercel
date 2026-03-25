@@ -9,6 +9,8 @@ interface GoogleMapsRouteProps {
   deliveryAddress: string
   height?: string
   className?: string
+  compact?: boolean
+  onRouteInfo?: (info: { distance: string; duration: string; status: string }) => void
 }
 
 interface RouteInfo {
@@ -21,7 +23,9 @@ export default function GoogleMapsRoute({
   pickupAddress,
   deliveryAddress,
   height = "400px",
-  className = ""
+  className = "",
+  compact = false,
+  onRouteInfo
 }: GoogleMapsRouteProps) {
   const mapRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<google.maps.Map | null>(null)
@@ -254,54 +258,149 @@ export default function GoogleMapsRoute({
                 return container
               }
 
-              const pickupMarker = new google.maps.marker.AdvancedMarkerElement({
-                position: pickupPos,
-                map: mapInstance,
-                title: "Pickup Location",
-                content: createMarkerElement("#10b981", "Pickup Location", "pickup")
-              })
+              let pickupMarker: any
+              let deliveryMarker: any
 
-              const deliveryMarker = new google.maps.marker.AdvancedMarkerElement({
-                position: deliveryPos,
-                map: mapInstance,
-                title: "Delivery Location", 
-                content: createMarkerElement("#3b82f6", "Delivery Location", "delivery")
-              })
+              try {
+                pickupMarker = new google.maps.marker.AdvancedMarkerElement({
+                  position: pickupPos,
+                  map: mapInstance,
+                  title: "Pickup Location",
+                  content: createMarkerElement("#10b981", "Pickup Location", "pickup"),
+                })
 
-              // Create straight line between pickup and delivery
-              const routeLine = new google.maps.Polyline({
-                path: [pickupPos, deliveryPos],
-                geodesic: true,
-                strokeColor: "#2563eb",
-                strokeOpacity: 0.8,
-                strokeWeight: 3,
-                icons: [{
+                deliveryMarker = new google.maps.marker.AdvancedMarkerElement({
+                  position: deliveryPos,
+                  map: mapInstance,
+                  title: "Delivery Location",
+                  content: createMarkerElement("#3b82f6", "Delivery Location", "delivery"),
+                })
+              } catch (markerErr) {
+                // Fallback to legacy markers if AdvancedMarkerElement isn't available.
+                console.warn("Advanced markers failed, using fallback markers:", markerErr)
+
+                pickupMarker = new google.maps.Marker({
+                  position: pickupPos,
+                  map: mapInstance,
+                  title: "Pickup Location",
                   icon: {
-                    path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-                    scale: 3,
-                    strokeColor: "#2563eb"
+                    path: google.maps.SymbolPath.CIRCLE,
+                    fillColor: "#10b981",
+                    fillOpacity: 1,
+                    strokeColor: "#ffffff",
+                    strokeWeight: 3,
+                    scale: 8,
                   },
-                  offset: "50%"
-                }]
-              })
+                  label: {
+                    text: "Pickup",
+                    color: "#374151",
+                    fontSize: "11px",
+                    fontWeight: "500",
+                  } as any,
+                })
 
-              routeLine.setMap(mapInstance)
+                deliveryMarker = new google.maps.Marker({
+                  position: deliveryPos,
+                  map: mapInstance,
+                  title: "Delivery Location",
+                  icon: {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    fillColor: "#3b82f6",
+                    fillOpacity: 1,
+                    strokeColor: "#ffffff",
+                    strokeWeight: 3,
+                    scale: 8,
+                  },
+                  label: {
+                    text: "Delivery",
+                    color: "#374151",
+                    fontSize: "11px",
+                    fontWeight: "500",
+                  } as any,
+                })
+              }
 
-              // Calculate distance using Haversine formula
-              const distance = calculateDistance(
-                pickupPos.lat(),
-                pickupPos.lng(),
-                deliveryPos.lat(),
-                deliveryPos.lng()
-              )
+              // Try to render a real driving route (roads) and use its distance/time.
+              // If Directions fails (quota/permissions), fall back to straight-line estimates.
+              try {
+                const directionsService = new google.maps.DirectionsService()
+                const directionsRenderer = new google.maps.DirectionsRenderer({
+                  suppressMarkers: true, // We render custom pickup/delivery markers already.
+                  polylineOptions: {
+                    strokeColor: "#10b981",
+                    strokeOpacity: 0.8,
+                    strokeWeight: 3,
+                  },
+                })
 
-              const estimatedTime = estimateDrivingTime(distance)
+                directionsRenderer.setMap(mapInstance)
 
-              setRouteInfo({
-                distance: `${Math.round(distance)} miles (straight-line)`,
-                duration: `~${estimatedTime} (estimated)`,
-                status: "success"
-              })
+                const directionsResult = await new Promise<google.maps.DirectionsResult>((resolve, reject) => {
+                  directionsService.route(
+                    {
+                      origin: pickupPos,
+                      destination: deliveryPos,
+                      travelMode: google.maps.TravelMode.DRIVING,
+                    },
+                    (result, status) => {
+                      if (status === google.maps.DirectionsStatus.OK && result) resolve(result)
+                      else reject(new Error(`Directions failed: ${status}`))
+                    },
+                  )
+                })
+
+                const leg = directionsResult.routes?.[0]?.legs?.[0]
+                const distanceText = leg?.distance?.text || "Driving distance"
+                const durationText = leg?.duration?.text || "Driving time"
+
+                const info = { distance: distanceText, duration: durationText, status: "driving" }
+                setRouteInfo(info)
+                onRouteInfo?.(info)
+
+                if (directionsResult.routes?.[0]?.bounds) {
+                  mapInstance.fitBounds(directionsResult.routes[0].bounds)
+                }
+              } catch (dirErr) {
+                console.warn("Directions route render failed; using straight-line fallback:", dirErr)
+
+                // Create straight line between pickup and delivery (fallback).
+                const routeLine = new google.maps.Polyline({
+                  path: [pickupPos, deliveryPos],
+                  geodesic: true,
+                  strokeColor: "#10b981",
+                  strokeOpacity: 0.8,
+                  strokeWeight: 3,
+                  icons: [
+                    {
+                      icon: {
+                        path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+                        scale: 3,
+                        strokeColor: "#10b981",
+                      },
+                      offset: "50%",
+                    },
+                  ],
+                })
+
+                routeLine.setMap(mapInstance)
+
+                // Calculate distance using Haversine formula (fallback).
+                const distance = calculateDistance(
+                  pickupPos.lat(),
+                  pickupPos.lng(),
+                  deliveryPos.lat(),
+                  deliveryPos.lng(),
+                )
+
+                const estimatedTime = estimateDrivingTime(distance)
+
+                const distanceText = `${Math.round(distance)} miles (straight-line)`
+                const durationText = `~${estimatedTime} (estimated)`
+
+                const info = { distance: distanceText, duration: durationText, status: "fallback" }
+                setRouteInfo(info)
+                onRouteInfo?.(info)
+              }
 
               // Create info windows
               const pickupInfoWindow = new google.maps.InfoWindow({
@@ -484,7 +583,7 @@ export default function GoogleMapsRoute({
   return (
     <div className={className}>
       {/* Route Information Bar */}
-      {routeInfo && (
+      {routeInfo && !compact && (
         <div className="bg-gray-50 border border-gray-200 rounded-t-lg p-3 flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <div className="flex items-center text-sm text-gray-600">
@@ -497,7 +596,7 @@ export default function GoogleMapsRoute({
             </div>
           </div>
           <div className="text-xs text-gray-500">
-            Straight-line distance
+            {routeInfo.status === "fallback" ? "Straight-line distance" : "Driving distance"}
           </div>
         </div>
       )}
@@ -505,11 +604,12 @@ export default function GoogleMapsRoute({
       {/* Map Container */}
       <div 
         ref={mapRef} 
-        style={{ height: routeInfo ? `calc(${height} - 60px)` : height }}
+        style={{ height: compact ? height : routeInfo ? `calc(${height} - 60px)` : height }}
         className={`w-full ${routeInfo ? 'rounded-b-lg' : 'rounded-lg'} overflow-hidden border border-gray-200`}
       />
       
       {/* Legend */}
+      {!compact && (
       <div className="mt-2 flex items-center justify-center space-x-6 text-xs text-gray-600">
         <div className="flex items-center">
           <div className="w-3 h-3 bg-green-500 rounded-full mr-2 border-2 border-white"></div>
@@ -524,13 +624,16 @@ export default function GoogleMapsRoute({
           Straight-line Route
         </div>
       </div>
+      )}
 
       {/* Disclaimer */}
+      {!compact && (
       <div className="mt-2 text-center">
         <p className="text-xs text-gray-500">
           * Distance and time are estimates based on straight-line calculation. Actual driving route may vary.
         </p>
       </div>
+      )}
     </div>
   )
 }

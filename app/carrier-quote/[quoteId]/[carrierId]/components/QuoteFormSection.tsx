@@ -2,10 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react"
 
+type QuoteSubmission = {
+  quoteAmount: string
+  includeFuelSurcharge: boolean
+  fuelSurchargePercent: string
+  transitTime: string
+  notes: string
+}
+
 type Props = {
   deadlineText?: string
-  submission: { quoteAmount: string; transitTime: string; notes: string }
-  setSubmission: (next: { quoteAmount: string; transitTime: string; notes: string }) => void
+  submission: QuoteSubmission
+  setSubmission: React.Dispatch<React.SetStateAction<QuoteSubmission>>
   validateTransitTime: (value: string) => boolean
   isSubmitting: boolean
   onSubmit: (e: React.FormEvent) => void

@@ -315,7 +315,6 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
           </div>
         </div>
 
-        <div style={{ padding: "0 2px", fontSize: 12, color: "var(--n400)" }}>{carrierName}</div>
       </div>
     </aside>
   )

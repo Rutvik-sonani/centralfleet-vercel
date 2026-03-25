@@ -2,7 +2,7 @@
 
 import "./carrier-quote.css"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useSearchParams } from "next/navigation"
 import { Inter } from "next/font/google"
 
@@ -97,6 +97,14 @@ export default function CarrierQuotePage() {
   const [timelineOpen, setTimelineOpen] = useState(false)
   const [vehiclesExpanded, setVehiclesExpanded] = useState(false)
 
+  const [routeDistanceText, setRouteDistanceText] = useState<string>("…")
+  const [routeDriveTimeText, setRouteDriveTimeText] = useState<string>("…")
+
+  const handleRouteInfo = useCallback((info: { distance: string; duration: string; status: string }) => {
+    setRouteDistanceText(info.distance)
+    setRouteDriveTimeText(info.duration)
+  }, [])
+
   const [submission, setSubmission] = useState<QuoteSubmission>({
     quoteAmount: "",
     includeFuelSurcharge: false,
@@ -166,7 +174,13 @@ export default function CarrierQuotePage() {
   }, [searchParams])
 
   useEffect(() => {
-    setSubmission({ quoteAmount: "", transitTime: "", notes: "" })
+    setSubmission({
+      quoteAmount: "",
+      includeFuelSurcharge: false,
+      fuelSurchargePercent: "",
+      transitTime: "",
+      notes: "",
+    })
     setVehiclesExpanded(false)
     setTimelineOpen(false)
     setError(null)
@@ -306,10 +320,11 @@ export default function CarrierQuotePage() {
             quoteId={activeQuote.id}
             pickup={{ cityState: pickupCityState, linesHtml: pickupLinesHtml }}
             delivery={{ cityState: deliveryCityState, linesHtml: deliveryLinesHtml }}
-            distanceText="…"
-            driveTimeText="…"
+            distanceText={routeDistanceText}
+            driveTimeText={routeDriveTimeText}
             pickupAddressForMap={pickupAddressForMap}
             deliveryAddressForMap={deliveryAddressForMap}
+            onRouteInfo={handleRouteInfo}
           />
 
           <VehicleCard
