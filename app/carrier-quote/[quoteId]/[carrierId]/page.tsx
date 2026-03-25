@@ -3,14 +3,13 @@
 import "./carrier-quote.css"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useParams, useSearchParams } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { Inter } from "next/font/google"
 
 import CarrierQuoteHeader from "./components/CarrierQuoteHeader"
 import QuoteSidebar from "./components/QuoteSidebar"
 import RouteCard from "./components/RouteCard"
 import VehicleCard from "./components/VehicleCard"
-import TimelineSection from "./components/TimelineSection"
 import QuoteModals from "./components/QuoteModals"
 import QuoteFormSection from "./components/QuoteFormSection"
 
@@ -56,6 +55,15 @@ interface CarrierQuote {
   }
 }
 
+type QuoteQueueItem = {
+  id: string
+  pickupCity?: string
+  deliveryCity?: string
+  validUntil?: string
+  vehicles: Array<{ year: string; make: string; model: string }>
+  status?: "pending" | "completed" | "declined"
+}
+
 interface QuoteSubmission {
   quoteAmount: string
   includeFuelSurcharge: boolean
@@ -76,6 +84,7 @@ type MarketRate = {
 }
 
 export default function CarrierQuotePage() {
+  const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
   const quoteId = params?.quoteId as string
@@ -83,7 +92,7 @@ export default function CarrierQuotePage() {
 
   const [activeQuoteId, setActiveQuoteId] = useState<string>(quoteId)
   const [quote, setQuote] = useState<CarrierQuote | null>(null)
-  const [quotesQueue, setQuotesQueue] = useState<CarrierQuote[]>([])
+  const [quotesQueue, setQuotesQueue] = useState<QuoteQueueItem[]>([])
   const [marketRates, setMarketRates] = useState<MarketRate[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const hasLoadedOnceRef = useRef(false)
@@ -94,7 +103,6 @@ export default function CarrierQuotePage() {
 
   const [showDeclineModal, setShowDeclineModal] = useState(false)
   const [showResendModal, setShowResendModal] = useState(false)
-  const [timelineOpen, setTimelineOpen] = useState(false)
   const [vehiclesExpanded, setVehiclesExpanded] = useState(false)
 
   const [routeDistanceText, setRouteDistanceText] = useState<string>("…")
@@ -104,6 +112,14 @@ export default function CarrierQuotePage() {
     setRouteDistanceText(info.distance)
     setRouteDriveTimeText(info.duration)
   }, [])
+
+  const handleOpenQuote = useCallback(
+    (nextQuoteId: string) => {
+      setActiveQuoteId(nextQuoteId)
+      router.replace(`/carrier-quote/${nextQuoteId}/${carrierId}`)
+    },
+    [carrierId, router],
+  )
 
   const [submission, setSubmission] = useState<QuoteSubmission>({
     quoteAmount: "",
@@ -126,7 +142,7 @@ export default function CarrierQuotePage() {
         if (response.ok) {
           const data = await response.json()
           setQuote(data.quote)
-          setQuotesQueue(Array.isArray(data.quotes) ? data.quotes : [data.quote])
+          setQuotesQueue(Array.isArray(data.carrierRequests) ? data.carrierRequests : [data.quote])
           setMarketRates(Array.isArray(data.marketRates) ? data.marketRates : [])
           setIsSubmitted(data.alreadySubmitted || false)
           hasLoadedOnceRef.current = true
@@ -182,7 +198,6 @@ export default function CarrierQuotePage() {
       notes: "",
     })
     setVehiclesExpanded(false)
-    setTimelineOpen(false)
     setError(null)
     setMarketRates([])
   }, [activeQuoteId])
@@ -250,12 +265,11 @@ export default function CarrierQuotePage() {
     }
   }
 
-  const activeQuote = useMemo(
-    () => (quotesQueue.find((q) => q.id === activeQuoteId) ?? quote) || null,
-    [quotesQueue, activeQuoteId, quote]
-  )
+  // Main panel needs the full quote object (route addresses, coordinates, carrier, etc.).
+  // The sidebar queue items are intentionally minimal.
+  const activeQuote = quote
 
-  const respondedCount = 0
+  const respondedCount = quotesQueue.filter((q) => q.status === "completed" || q.status === "declined").length
   const totalCount = Math.max(quotesQueue.length, 1)
 
   const pickupCityState = useMemo(() => {
@@ -346,20 +360,13 @@ export default function CarrierQuotePage() {
           />
 
           {error && <div style={{ fontSize: 12.5, color: "var(--r700)" }}>{error}</div>}
-
-          <TimelineSection
-            open={timelineOpen}
-            onToggle={() => setTimelineOpen((v) => !v)}
-            events={[]}
-            onResendClick={() => setShowResendModal(true)}
-          />
         </main>
 
         <QuoteSidebar
           carrierName={activeQuote.carrier?.name || "Carrier"}
           quotes={quotesQueue}
           activeQuoteId={activeQuoteId}
-          onOpenQuote={(id) => setActiveQuoteId(id)}
+          onOpenQuote={handleOpenQuote}
         />
       </div>
 

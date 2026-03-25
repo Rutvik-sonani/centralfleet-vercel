@@ -177,7 +177,7 @@ textarea{resize:vertical;min-height:76px;font-size:14px}
 .btn-decline-link:hover{color:var(--r600)}
 
 /* ── Sidebar ─────────────────────────────────── */
-.sidebar{position:sticky;top:68px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 88px);overflow:hidden}
+.sidebar{position:sticky;top:68px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 88px);overflow:visible}
 .sb-prog{background:var(--white);border:1px solid var(--n200);border-radius:var(--r);box-shadow:var(--sh1);padding:15px}
 .sbp-lbl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--n400);margin-bottom:9px}
 .sbp-track{height:6px;background:var(--n100);border-radius:99px;overflow:hidden;margin-bottom:8px}
@@ -204,7 +204,8 @@ textarea{resize:vertical;min-height:76px;font-size:14px}
 .sb-chev{color:var(--n400);transition:transform .2s;flex-shrink:0}
 .sb-sec-hdr.open .sb-chev{transform:rotate(180deg)}
 .sb-sec-body{overflow:hidden;max-height:0;transition:max-height .25s ease}
-.sb-sec-body.open{max-height:600px}
+/* Keep each expanded section bounded so Pending/Completed/Declined can coexist. */
+.sb-sec-body.open{max-height:320px;overflow-y:auto;padding-bottom:14px}
 
 .sqi{padding:11px 13px;border-top:1px solid var(--n100);cursor:pointer;transition:background .12s;position:relative}
 .sqi:hover:not(.sqi-cur):not(.sqi-done-item){background:var(--n50)}
@@ -218,6 +219,8 @@ textarea{resize:vertical;min-height:76px;font-size:14px}
 .sqi-status{font-size:10px;font-weight:700}
 .sqi-status.viewing{color:var(--g700);background:var(--g100);padding:1px 6px;border-radius:99px}
 .sqi-status.pend{color:var(--n400)}
+.sqi-status.submitted{color:var(--g700);background:var(--g100);padding:1px 6px;border-radius:99px}
+.sqi-status.declined{color:var(--r700);background:var(--r50);padding:1px 6px;border-radius:99px}
 .sqi-id{font-size:10px;font-weight:600;color:var(--n400);font-family:ui-monospace,monospace;margin-bottom:3px}
 .sqi-route{font-size:13px;font-weight:700;color:var(--n900);margin-bottom:2px}
 .sqi-veh{font-size:11px;color:var(--n500);margin-bottom:8px;display:flex;align-items:center;gap:4px}

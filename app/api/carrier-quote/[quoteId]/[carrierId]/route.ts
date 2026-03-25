@@ -19,6 +19,15 @@ function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100
 }
 
+function toYMD(date: Date | null | undefined): string | undefined {
+  if (!date) return undefined
+  // Use local date parts to avoid UTC offset shifting the day for @db.Date fields.
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ quoteId: string; carrierId: string }> }
@@ -114,6 +123,53 @@ export async function GET(
         email: carrier.contactEmail || undefined
       }
     }
+
+    const carrierRequests = await prisma.carrierQuoteRequest.findMany({
+      where: { carrierId: carrier.id },
+      include: {
+        quote: {
+          select: {
+            quoteId: true,
+            pickupCity: true,
+            deliveryCity: true,
+            validUntil: true,
+            vehicles: {
+              select: {
+                year: true,
+                make: true,
+                model: true
+              }
+            }
+          }
+        }
+      },
+      orderBy: { sentAt: 'desc' }
+    })
+
+    const carrierRequestItems = carrierRequests.map((r) => {
+      const q = r.quote
+      const valid = r.requestDeadline ?? q.validUntil
+
+      const status =
+        r.status === 'RESPONDED'
+          ? 'completed'
+          : r.status === 'DECLINED'
+            ? 'declined'
+            : 'pending'
+
+      return {
+        id: q.quoteId || '',
+        pickupCity: q.pickupCity || undefined,
+        deliveryCity: q.deliveryCity || undefined,
+        validUntil: toYMD(valid) || undefined,
+        vehicles: (q.vehicles || []).map((v) => ({
+          year: v.year.toString(),
+          make: v.make,
+          model: v.model,
+        })),
+        status,
+      }
+    })
 
     const pickupCity = quote.pickupCity
     const pickupState = quote.pickupState
@@ -264,6 +320,7 @@ export async function GET(
     return NextResponse.json({
       success: true,
       quote: carrierQuoteData,
+      carrierRequests: carrierRequestItems,
       marketRates,
       alreadySubmitted: !!existingCarrierQuote
     })

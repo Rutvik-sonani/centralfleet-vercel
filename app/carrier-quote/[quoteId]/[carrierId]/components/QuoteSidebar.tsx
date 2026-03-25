@@ -1,6 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+
+type QuoteStatus = "pending" | "completed" | "declined"
 
 type QuoteItem = {
   id: string
@@ -8,6 +10,7 @@ type QuoteItem = {
   deliveryCity?: string
   validUntil?: string
   vehicles: Array<{ year: string; make: string; model: string }>
+  status?: QuoteStatus
 }
 
 type Props = {
@@ -19,15 +22,15 @@ type Props = {
 
 function fmtShort(dateStr?: string) {
   if (!dateStr) return ""
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return dateStr
+  const d = parseValidUntil(dateStr)
+  if (!d) return dateStr
   return d.toLocaleDateString("en-CA", { month: "short", day: "numeric" })
 }
 
 function deadlineDays(dateStr?: string) {
   if (!dateStr) return 999
-  const d = new Date(dateStr)
-  if (Number.isNaN(d.getTime())) return 999
+  const d = parseValidUntil(dateStr)
+  if (!d) return 999
   const now = new Date()
   return Math.ceil((d.getTime() - now.getTime()) / 86400000)
 }
@@ -35,6 +38,20 @@ function deadlineDays(dateStr?: string) {
 function urgClass(dateStr?: string) {
   const n = deadlineDays(dateStr)
   return n <= 4 ? "urg" : n <= 9 ? "soon" : "norm"
+}
+
+function parseValidUntil(dateStr: string): Date | null {
+  // Supports `YYYY-MM-DD` (common for @db.Date) without UTC shifting the day.
+  const isYMD = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+  if (isYMD) {
+    const [y, m, d] = dateStr.split("-").map((x) => Number(x))
+    if (!y || !m || !d) return null
+    return new Date(y, m - 1, d)
+  }
+
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return null
+  return d
 }
 
 function WarnIcon() {
@@ -58,15 +75,61 @@ function WarnIcon() {
 }
 
 export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpenQuote }: Props) {
-  const [openPending, setOpenPending] = useState(true)
-  const [openCompleted, setOpenCompleted] = useState(false)
-  const [openDeclined, setOpenDeclined] = useState(false)
+  const pendingQuotes = useMemo(() => quotes.filter((q) => !q.status || q.status === "pending"), [quotes])
+  const completedQuotes = useMemo(() => quotes.filter((q) => q.status === "completed"), [quotes])
+  const declinedQuotes = useMemo(() => quotes.filter((q) => q.status === "declined"), [quotes])
 
-  const responded = 0
-  const total = Math.max(quotes.length + responded, 1)
+  const [openSection, setOpenSection] = useState<QuoteStatus | null>("pending")
+
+  const pendingBodyRef = useRef<HTMLDivElement | null>(null)
+  const completedBodyRef = useRef<HTMLDivElement | null>(null)
+  const declinedBodyRef = useRef<HTMLDivElement | null>(null)
+
+  const responded = completedQuotes.length + declinedQuotes.length
+  const total = Math.max(pendingQuotes.length + responded, 1)
   const pct = (responded / total) * 100
 
-  const pendingQuotes = useMemo(() => quotes, [quotes])
+  useEffect(() => {
+    // Keep one section open at a time.
+    // If current open section becomes empty, switch to the first non-empty section.
+    if (!openSection) return
+
+    const isEmpty =
+      openSection === "pending"
+        ? pendingQuotes.length === 0
+        : openSection === "completed"
+          ? completedQuotes.length === 0
+          : declinedQuotes.length === 0
+
+    if (!isEmpty) return
+
+    if (pendingQuotes.length > 0) setOpenSection("pending")
+    else if (completedQuotes.length > 0) setOpenSection("completed")
+    else if (declinedQuotes.length > 0) setOpenSection("declined")
+    else setOpenSection(null)
+  }, [openSection, pendingQuotes.length, completedQuotes.length, declinedQuotes.length])
+
+  // Ensure the currently opened section is visible (prevents the "last one cut" issue).
+  useEffect(() => {
+    if (!openSection) return
+
+    const node =
+      openSection === "pending" ? pendingBodyRef.current : openSection === "completed" ? completedBodyRef.current : declinedBodyRef.current
+
+    if (!node) return
+    requestAnimationFrame(() => {
+      // Align the expanded section body to the top of the visible area.
+      // This avoids cases where `nearest` causes header/text to look clipped.
+      node.scrollIntoView({ block: "start" })
+    })
+  }, [openSection, pendingQuotes.length, completedQuotes.length, declinedQuotes.length])
+
+  const toggleSection = (section: QuoteStatus) => {
+    setOpenSection((curr) => {
+      if (curr === section) return null
+      return section
+    })
+  }
 
   return (
     <aside className="sidebar">
@@ -88,8 +151,8 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
         <div className="sb-sec">
           <button
             type="button"
-            className={`sb-sec-hdr ${openPending ? "open" : ""}`}
-            onClick={() => setOpenPending((v) => !v)}
+            className={`sb-sec-hdr ${openSection === "pending" ? "open" : ""}`}
+            onClick={() => toggleSection("pending")}
           >
             <div className="sb-sec-icon pend">
               <svg
@@ -132,7 +195,10 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
             </span>
           </button>
 
-          <div className={`sb-sec-body ${openPending ? "open" : ""}`}>
+          <div
+            ref={pendingBodyRef}
+            className={`sb-sec-body ${openSection === "pending" ? "open" : ""}`}
+          >
             {pendingQuotes.length === 0 ? (
               <div style={{ padding: "10px 13px", fontSize: 12, color: "var(--n400)" }}>
                 No pending quotes
@@ -157,8 +223,8 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
                       <span className={`sqi-dl ${urg}`}>
                         {urg === "urg" ? <WarnIcon /> : null}
                         {urgDate}
-                        {urg === "urg" ? " · Urgent" : null}
-                        {urg === "soon" ? " · Soon" : null}
+                        {urg === "urg" ? " - Urgent" : null}
+                        {urg === "soon" ? " - Soon" : null}
                       </span>
                       {isCurrent ? (
                         <span className="sqi-status viewing">Viewing</span>
@@ -190,29 +256,31 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
                       {v1 ? `${v1.year} ${v1.make} ${v1.model}` : "Vehicle"} {extra}
                     </div>
 
-                    <button
-                      type="button"
-                      className="sqi-btn"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onOpenQuote(q.id)
-                      }}
-                    >
-                      Open Quote{" "}
-                      <svg
-                        width="11"
-                        height="11"
-                        className="ic"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                    {!isCurrent ? (
+                      <button
+                        type="button"
+                        className="sqi-btn"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onOpenQuote(q.id)
+                        }}
                       >
-                        <polyline points="9 18 15 12 9 6" />
-                      </svg>
-                    </button>
+                        Open Quote{" "}
+                        <svg
+                          width="11"
+                          height="11"
+                          className="ic"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                      </button>
+                    ) : null}
                   </div>
                 )
               })
@@ -220,12 +288,12 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
           </div>
         </div>
 
-        {/* Completed (UI present; data wiring comes from backend when available) */}
+        {/* Completed */}
         <div className="sb-sec">
           <button
             type="button"
-            className={`sb-sec-hdr ${openCompleted ? "open" : ""}`}
-            onClick={() => setOpenCompleted((v) => !v)}
+            className={`sb-sec-hdr ${openSection === "completed" ? "open" : ""}`}
+            onClick={() => toggleSection("completed")}
           >
             <div className="sb-sec-icon comp">
               <svg
@@ -243,7 +311,7 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
               </svg>
             </div>
             <span className="sb-sec-title">Completed</span>
-            <span className="sb-sec-cnt">0</span>
+            <span className="sb-sec-cnt">{completedQuotes.length}</span>
             <span className="sb-chev">
               <svg
                 width="14"
@@ -260,19 +328,66 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
               </svg>
             </span>
           </button>
-          <div className={`sb-sec-body ${openCompleted ? "open" : ""}`}>
-            <div style={{ padding: "10px 13px", fontSize: 12, color: "var(--n400)" }}>
-              No completed quotes
-            </div>
+          <div
+            ref={completedBodyRef}
+            className={`sb-sec-body ${openSection === "completed" ? "open" : ""}`}
+          >
+            {completedQuotes.length === 0 ? (
+              <div style={{ padding: "10px 13px", fontSize: 12, color: "var(--n400)" }}>No completed quotes</div>
+            ) : (
+              completedQuotes.map((q) => {
+                const isCurrent = q.id === activeQuoteId
+                const v1 = q.vehicles?.[0]
+                const urg = urgClass(q.validUntil)
+                const urgDate = fmtShort(q.validUntil)
+
+                return (
+                  <div key={q.id} className={`sqi ${isCurrent ? "sqi-cur" : ""}`} onClick={() => onOpenQuote(q.id)}>
+                    <div className="sqi-top">
+                      <span className={`sqi-dl ${urg}`}>
+                        {urg === "urg" ? <WarnIcon /> : null}
+                        {urgDate}
+                        {urg === "urg" ? " - Urgent" : null}
+                        {urg === "soon" ? " - Soon" : null}
+                      </span>
+                      <span className="sqi-status submitted">Submitted</span>
+                    </div>
+                    <div className="sqi-id">{q.id}</div>
+                    <div className="sqi-route">
+                      {(q.pickupCity || "").trim()} → {(q.deliveryCity || "").trim()}
+                    </div>
+                    <div className="sqi-veh">
+                      <svg
+                        width="11"
+                        height="11"
+                        className="ic"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="1" y="3" width="15" height="13" rx="1" />
+                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                        <circle cx="5.5" cy="18.5" r="2.5" />
+                        <circle cx="18.5" cy="18.5" r="2.5" />
+                      </svg>
+                      {v1 ? `${v1.year} ${v1.make} ${v1.model}` : "Vehicle"}
+                    </div>
+                  </div>
+                )
+              })
+            )}
           </div>
         </div>
 
-        {/* Declined (UI present; data wiring comes from backend when available) */}
+        {/* Declined */}
         <div className="sb-sec">
           <button
             type="button"
-            className={`sb-sec-hdr ${openDeclined ? "open" : ""}`}
-            onClick={() => setOpenDeclined((v) => !v)}
+            className={`sb-sec-hdr ${openSection === "declined" ? "open" : ""}`}
+            onClick={() => toggleSection("declined")}
           >
             <div className="sb-sec-icon decl">
               <svg
@@ -291,7 +406,7 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
               </svg>
             </div>
             <span className="sb-sec-title">Declined</span>
-            <span className="sb-sec-cnt red">0</span>
+            <span className="sb-sec-cnt red">{declinedQuotes.length}</span>
             <span className="sb-chev">
               <svg
                 width="14"
@@ -308,10 +423,57 @@ export default function QuoteSidebar({ carrierName, quotes, activeQuoteId, onOpe
               </svg>
             </span>
           </button>
-          <div className={`sb-sec-body ${openDeclined ? "open" : ""}`}>
-            <div style={{ padding: "10px 13px", fontSize: 12, color: "var(--n400)" }}>
-              No declined quotes
-            </div>
+          <div
+            ref={declinedBodyRef}
+            className={`sb-sec-body ${openSection === "declined" ? "open" : ""}`}
+          >
+            {declinedQuotes.length === 0 ? (
+              <div style={{ padding: "10px 13px", fontSize: 12, color: "var(--n400)" }}>No declined quotes</div>
+            ) : (
+              declinedQuotes.map((q) => {
+                const isCurrent = q.id === activeQuoteId
+                const v1 = q.vehicles?.[0]
+                const urg = urgClass(q.validUntil)
+                const urgDate = fmtShort(q.validUntil)
+
+                return (
+                  <div key={q.id} className={`sqi ${isCurrent ? "sqi-cur" : ""}`} onClick={() => onOpenQuote(q.id)}>
+                    <div className="sqi-top">
+                      <span className={`sqi-dl ${urg}`}>
+                        {urg === "urg" ? <WarnIcon /> : null}
+                        {urgDate}
+                        {urg === "urg" ? " - Urgent" : null}
+                        {urg === "soon" ? " - Soon" : null}
+                      </span>
+                      <span className="sqi-status declined">Declined</span>
+                    </div>
+                    <div className="sqi-id">{q.id}</div>
+                    <div className="sqi-route">
+                      {(q.pickupCity || "").trim()} → {(q.deliveryCity || "").trim()}
+                    </div>
+                    <div className="sqi-veh">
+                      <svg
+                        width="11"
+                        height="11"
+                        className="ic"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="1" y="3" width="15" height="13" rx="1" />
+                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                        <circle cx="5.5" cy="18.5" r="2.5" />
+                        <circle cx="18.5" cy="18.5" r="2.5" />
+                      </svg>
+                      {v1 ? `${v1.year} ${v1.make} ${v1.model}` : "Vehicle"}
+                    </div>
+                  </div>
+                )
+              })
+            )}
           </div>
         </div>
 
