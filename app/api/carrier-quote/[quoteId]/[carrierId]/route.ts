@@ -517,7 +517,8 @@ export async function POST(
       fuelSurchargePercent,
       transitTime,
       estimatedPickupDate,
-      notes
+      notes,
+      multiRates,
     } = data
 
     // Validate required fields
@@ -572,7 +573,6 @@ export async function POST(
               type: true,
               transportType: true
             },
-            take: 1
           }
         }
       })
@@ -587,7 +587,6 @@ export async function POST(
                 type: true,
                 transportType: true
               },
-              take: 1
             }
           }
         })
@@ -737,100 +736,146 @@ export async function POST(
     const fromState = (quote.pickupState || fallbackFrom.state || '').trim()
     const toCity = (quote.deliveryCity || fallbackTo.city || 'Unknown').trim()
     const toState = (quote.deliveryState || fallbackTo.state || '').trim()
-    const vehicleType = (quote.vehicles?.[0]?.type || '').trim() || null
-    const equipmentType = (quote.vehicles?.[0]?.transportType || 'OPEN').toString().toUpperCase()
+    const primaryVehicleType = (quote.vehicles?.[0]?.type || '').trim() || null
+    const primaryEquipmentType = (quote.vehicles?.[0]?.transportType || 'OPEN').toString().toUpperCase()
 
-    const existingRate = await prisma.rate.findFirst({
-      where: {
-        deletedAt: null,
-        fromCity,
-        fromState,
-        toCity,
-        toState,
-        vehicleType,
-        equipmentType,
-        OR: [
-          { carrierId: carrier.id },
-          { carrierName: { equals: carrier.name, mode: 'insensitive' } }
-        ]
-      },
-      select: {
-        id: true,
-        rateId: true,
-        carrierName: true,
-        fromCity: true,
-        fromState: true,
-        toCity: true,
-        toState: true,
-        vehicleType: true,
-        basePrice: true,
-        fuelSurcharge: true,
-        totalRate: true
+    const normalizeVehicleTypeKey = (raw: string): string | null => {
+      const v = (raw || '').toLowerCase()
+      if (!v) return null
+      if (v.includes('sedan')) return 'sedan'
+      if (v.includes('suv')) return 'suv'
+      if (v.includes('pick')) return 'pickup'
+      return v
+    }
+
+    const multiRateMap = new Map<string, { baseRate: number; fuelIncl: boolean; fuelPct: number }>()
+    if (Array.isArray(multiRates)) {
+      for (const mr of multiRates) {
+        const key = normalizeVehicleTypeKey(String(mr?.vehicleType ?? ''))
+        if (!key) continue
+        const base = Number(mr?.baseRate)
+        const fuelPctNum = Number(mr?.fuelPct)
+        if (Number.isNaN(base)) continue
+        multiRateMap.set(key, {
+          baseRate: base,
+          fuelIncl: Boolean(mr?.fuelIncl),
+          fuelPct: Number.isNaN(fuelPctNum) ? 0 : fuelPctNum,
+        })
       }
-    })
+    }
 
-    if (existingRate) {
-      const prevBase = Number(existingRate.basePrice)
-      const prevFuel = Number(existingRate.fuelSurcharge)
-      const prevTotal = Number(existingRate.totalRate)
-      const changed =
-        Math.abs(prevBase - baseAmount) > 0.009 ||
-        Math.abs(prevFuel - fuelPercent) > 0.009 ||
-        Math.abs(prevTotal - computedTotalRate) > 0.009
+    const quoteVehicles = Array.isArray(quote.vehicles) ? quote.vehicles : []
+    const vehiclesToProcess = quoteVehicles.length > 0 ? quoteVehicles : [{ type: primaryVehicleType, transportType: primaryEquipmentType }]
 
-      await prisma.rate.update({
-        where: { id: existingRate.id },
-        data: {
-          carrierId: carrier.id,
-          carrierName: carrier.name,
-          fromAddress: quote.pickupAddress || null,
-          toAddress: quote.deliveryAddress || null,
-          basePrice: baseAmount,
-          fuelSurcharge: fuelPercent,
-          totalRate: computedTotalRate
+    for (const qv of vehiclesToProcess as any[]) {
+      const vehicleType = (qv?.type || '').trim() || primaryVehicleType
+      const equipmentType = (qv?.transportType || primaryEquipmentType || 'OPEN').toString().toUpperCase()
+
+      if (!vehicleType) continue
+
+      const normKey = normalizeVehicleTypeKey(vehicleType) || ''
+      const multi = normKey ? multiRateMap.get(normKey) : undefined
+
+      const perBaseAmount = multi?.baseRate ?? baseAmount
+      const perFuelIncl = multi?.fuelIncl ?? isFuelIncludedInAmount
+      const perFuelPct = perFuelIncl ? 0 : (multi?.fuelPct ?? fuelPercent)
+      const perComputedTotalRate = perFuelIncl
+        ? roundCurrency(perBaseAmount)
+        : roundCurrency(perBaseAmount * (1 + perFuelPct / 100))
+      const perFuelSurcharge = perFuelIncl ? 0 : perFuelPct
+
+      const existingRate = await prisma.rate.findFirst({
+        where: {
+          deletedAt: null,
+          fromCity,
+          fromState,
+          toCity,
+          toState,
+          vehicleType,
+          equipmentType,
+          OR: [
+            { carrierId: carrier.id },
+            { carrierName: { equals: carrier.name, mode: 'insensitive' } }
+          ]
+        },
+        select: {
+          id: true,
+          rateId: true,
+          carrierName: true,
+          fromCity: true,
+          fromState: true,
+          toCity: true,
+          toState: true,
+          vehicleType: true,
+          basePrice: true,
+          fuelSurcharge: true,
+          totalRate: true
         }
       })
 
-      if (changed) {
-        await prisma.rateChangeHistory.create({
+      if (existingRate) {
+        const prevBase = Number(existingRate.basePrice)
+        const prevFuel = Number(existingRate.fuelSurcharge)
+        const prevTotal = Number(existingRate.totalRate)
+        const changed =
+          Math.abs(prevBase - perBaseAmount) > 0.009 ||
+          Math.abs(prevFuel - perFuelSurcharge) > 0.009 ||
+          Math.abs(prevTotal - perComputedTotalRate) > 0.009
+
+        await prisma.rate.update({
+          where: { id: existingRate.id },
           data: {
-            rateId: existingRate.rateId,
+            carrierId: carrier.id,
             carrierName: carrier.name,
+            fromAddress: quote.pickupAddress || null,
+            toAddress: quote.deliveryAddress || null,
+            basePrice: perBaseAmount,
+            fuelSurcharge: perFuelSurcharge,
+            totalRate: perComputedTotalRate
+          }
+        })
+
+        if (changed) {
+          await prisma.rateChangeHistory.create({
+            data: {
+              rateId: existingRate.rateId,
+              carrierName: carrier.name,
+              fromCity,
+              fromState,
+              toCity,
+              toState,
+              vehicleType,
+              prevBasePrice: prevBase,
+              newBasePrice: perBaseAmount,
+              prevFuelSurcharge: prevFuel,
+              newFuelSurcharge: perFuelSurcharge,
+              prevTotalRate: prevTotal,
+              newTotalRate: perComputedTotalRate,
+              updatedBy: 'Carrier Quote Portal'
+            }
+          })
+        }
+      } else {
+        await prisma.rate.create({
+          data: {
+            rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+            carrierId: carrier.id,
+            carrierName: carrier.name,
+            sourceType: RateSourceType.MANUAL_UPLOAD,
             fromCity,
             fromState,
+            fromAddress: quote.pickupAddress || null,
             toCity,
             toState,
+            toAddress: quote.deliveryAddress || null,
             vehicleType,
-            prevBasePrice: prevBase,
-            newBasePrice: baseAmount,
-            prevFuelSurcharge: prevFuel,
-            newFuelSurcharge: fuelPercent,
-            prevTotalRate: prevTotal,
-            newTotalRate: computedTotalRate,
-            updatedBy: 'Carrier Quote Portal'
+            equipmentType,
+            basePrice: perBaseAmount,
+            fuelSurcharge: perFuelSurcharge,
+            totalRate: perComputedTotalRate
           }
         })
       }
-    } else {
-      await prisma.rate.create({
-        data: {
-          rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-          carrierId: carrier.id,
-          carrierName: carrier.name,
-          sourceType: RateSourceType.MANUAL_UPLOAD,
-          fromCity,
-          fromState,
-          fromAddress: quote.pickupAddress || null,
-          toCity,
-          toState,
-          toAddress: quote.deliveryAddress || null,
-          vehicleType,
-          equipmentType,
-          basePrice: baseAmount,
-          fuelSurcharge: fuelPercent,
-          totalRate: computedTotalRate
-        }
-      })
     }
 
     // Mapping B: when includeFuelSurcharge=false, sync carrier fuel setting and all carrier rates.

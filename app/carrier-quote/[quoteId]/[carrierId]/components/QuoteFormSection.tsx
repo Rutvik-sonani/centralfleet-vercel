@@ -8,6 +8,12 @@ type QuoteSubmission = {
   fuelSurchargePercent: string
   transitTime: string
   notes: string
+  multiRates?: Array<{
+    vehicleType: string
+    baseRate: string
+    fuelIncl: boolean
+    fuelPct: string
+  }>
 }
 
 type Props = {
@@ -16,9 +22,10 @@ type Props = {
   setSubmission: React.Dispatch<React.SetStateAction<QuoteSubmission>>
   validateTransitTime: (value: string) => boolean
   isSubmitting: boolean
-  onSubmit: (e: React.FormEvent) => void
+  onSubmit: (payload: QuoteSubmission) => void
   onDecline: () => void
   routeLabel: string
+  primaryVehicleType?: string
   marketRates?: Array<{
     id: string
     type: string
@@ -47,12 +54,48 @@ export default function QuoteFormSection({
   onSubmit,
   onDecline,
   routeLabel,
+  primaryVehicleType,
   marketRates = [],
 }: Props) {
   const [tab, setTab] = useState<"quote" | "rates">("quote")
   const [rateMode, setRateMode] = useState<"single" | "multi">("single")
-  const [fuelIncluded, setFuelIncluded] = useState(false)
   const [localRates, setLocalRates] = useState(marketRates)
+
+  type VehicleTypeKey = "Sedan" | "SUV" | "Pickup"
+  const vehicleTypeKeys: VehicleTypeKey[] = ["Sedan", "SUV", "Pickup"]
+
+  const normalizeVehicleType = (raw?: string | null): VehicleTypeKey => {
+    const v = (raw || "").toLowerCase()
+    if (v.includes("sedan")) return "Sedan"
+    if (v.includes("suv")) return "SUV"
+    if (v.includes("pick")) return "Pickup"
+    return "Sedan"
+  }
+
+  type MultiRow = { baseRate: string; fuelIncl: boolean; fuelPct: string }
+  const [multiRows, setMultiRows] = useState<Record<VehicleTypeKey, MultiRow>>({
+    Sedan: { baseRate: "", fuelIncl: false, fuelPct: "" },
+    SUV: { baseRate: "", fuelIncl: false, fuelPct: "" },
+    Pickup: { baseRate: "", fuelIncl: false, fuelPct: "" },
+  })
+
+  // Prefill multi-row pricing from marketRates when available.
+  useEffect(() => {
+    if (!marketRates || marketRates.length === 0) return
+    setMultiRows((prev) => {
+      const next = { ...prev }
+      for (const key of vehicleTypeKeys) {
+        const m = marketRates.find((x) => x.type === key)
+        if (!m) continue
+        next[key] = {
+          baseRate: String(m.rate ?? ""),
+          fuelIncl: Boolean(m.fuelIncl),
+          fuelPct: String(m.fuelPct ?? ""),
+        }
+      }
+      return next
+    })
+  }, [marketRates])
 
   useEffect(() => {
     setLocalRates(marketRates)
@@ -136,12 +179,22 @@ export default function QuoteFormSection({
                 </div>
               </div>
 
-              <div className={`igrp fuel-fld ${fuelIncluded ? "hide" : ""}`} id="fuel-fld">
+              <div className={`igrp fuel-fld ${submission.includeFuelSurcharge ? "hide" : ""}`} id="fuel-fld">
                 <label className="ilbl" htmlFor="fuel-s">
                   Fuel Surcharge
                 </label>
                 <div className="iwrap">
-                  <input type="number" id="fuel-s" className="pr" placeholder="0" step="0.1" min="0" max="100" />
+                  <input
+                    type="number"
+                    id="fuel-s"
+                    className="pr"
+                    placeholder="0"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={submission.fuelSurchargePercent}
+                    onChange={(e) => setSubmission({ ...submission, fuelSurchargePercent: e.target.value })}
+                  />
                   <span className="isuf">%</span>
                 </div>
               </div>
@@ -151,8 +204,14 @@ export default function QuoteFormSection({
               <input
                 type="checkbox"
                 id="fuel-incl"
-                checked={fuelIncluded}
-                onChange={(e) => setFuelIncluded(e.target.checked)}
+                checked={submission.includeFuelSurcharge}
+                onChange={(e) =>
+                  setSubmission({
+                    ...submission,
+                    includeFuelSurcharge: e.target.checked,
+                    fuelSurchargePercent: e.target.checked ? "" : submission.fuelSurchargePercent,
+                  })
+                }
               />
               <span>Fuel included — no separate surcharge</span>
             </label>
@@ -171,7 +230,7 @@ export default function QuoteFormSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {["Sedan", "SUV", "Pickup"].map((t, i) => (
+                  {vehicleTypeKeys.map((t) => (
                     <tr key={t}>
                       <td>
                         <div className="vtc">
@@ -187,15 +246,52 @@ export default function QuoteFormSection({
                       <td>
                         <div className="tw">
                           <span className="tp">$</span>
-                          <input type="number" className="tr" placeholder="0.00" step="0.01" min="0" />
+                          <input
+                            type="number"
+                            className="tr"
+                            placeholder="0.00"
+                            step="0.01"
+                            min="0"
+                            value={multiRows[t].baseRate}
+                            onChange={(e) =>
+                              setMultiRows((prev) => ({
+                                ...prev,
+                                [t]: { ...prev[t], baseRate: e.target.value },
+                              }))
+                            }
+                          />
                         </div>
                       </td>
                       <td className="chk-ctr">
-                        <input type="checkbox" />
+                        <input
+                          type="checkbox"
+                          checked={multiRows[t].fuelIncl}
+                          onChange={(e) =>
+                            setMultiRows((prev) => ({
+                              ...prev,
+                              [t]: { ...prev[t], fuelIncl: e.target.checked },
+                            }))
+                          }
+                        />
                       </td>
-                      <td className="pct" id={`pct-${i}`}>
+                      <td className="pct">
                         <div className="tw">
-                          <input type="number" className="tf" placeholder="0" step="0.1" min="0" max="100" />
+                          <input
+                            type="number"
+                            className="tf"
+                            placeholder="0"
+                            step="0.1"
+                            min="0"
+                            max="100"
+                            value={multiRows[t].fuelPct}
+                            disabled={multiRows[t].fuelIncl}
+                            onChange={(e) =>
+                              setMultiRows((prev) => ({
+                                ...prev,
+                                [t]: { ...prev[t], fuelPct: e.target.value },
+                              }))
+                            }
+                          />
                           <span className="ts">%</span>
                         </div>
                       </td>
@@ -245,7 +341,37 @@ export default function QuoteFormSection({
           </div>
 
           <div className="form-actions">
-            <button type="submit" className="btn-submit" onClick={onSubmit} disabled={isSubmitting}>
+            <button
+              type="button"
+              className="btn-submit"
+              onClick={() => {
+                if (rateMode === "single") {
+                  onSubmit(submission)
+                  return
+                }
+
+                const selectedType = normalizeVehicleType(primaryVehicleType)
+                const row = multiRows[selectedType]
+
+                const multiRates = vehicleTypeKeys.map((t) => ({
+                  vehicleType: t,
+                  baseRate: multiRows[t].baseRate,
+                  fuelIncl: multiRows[t].fuelIncl,
+                  fuelPct: multiRows[t].fuelPct,
+                }))
+
+                const payload: QuoteSubmission = {
+                  ...submission,
+                  quoteAmount: row.baseRate,
+                  includeFuelSurcharge: row.fuelIncl,
+                  fuelSurchargePercent: row.fuelIncl ? "" : row.fuelPct,
+                  multiRates,
+                }
+
+                onSubmit(payload)
+              }}
+              disabled={isSubmitting}
+            >
               <svg width="17" height="17" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>

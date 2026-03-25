@@ -74,6 +74,12 @@ interface QuoteSubmission {
   fuelSurchargePercent: string
   transitTime: string
   notes: string
+  multiRates?: Array<{
+    vehicleType: string
+    baseRate: string
+    fuelIncl: boolean
+    fuelPct: string
+  }>
 }
 
 type MarketRate = {
@@ -287,22 +293,20 @@ export default function CarrierQuotePage() {
     setMarketRates([])
   }, [activeQuoteId])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!submission.quoteAmount || !submission.transitTime) {
+    const handleSubmit = async (payload: QuoteSubmission) => {
+    if (!payload.quoteAmount || !payload.transitTime) {
       setError("Please fill in all required fields")
       return
     }
 
-    if (isNaN(Number(submission.quoteAmount)) || Number(submission.quoteAmount) <= 0) {
+    if (isNaN(Number(payload.quoteAmount)) || Number(payload.quoteAmount) <= 0) {
       setError("Please enter a valid quote amount")
       return
     }
 
-    if (!submission.includeFuelSurcharge) {
-      const fuelValue = Number(submission.fuelSurchargePercent)
-      if (submission.fuelSurchargePercent === "" || Number.isNaN(fuelValue) || fuelValue < 0) {
+    if (!payload.includeFuelSurcharge) {
+      const fuelValue = Number(payload.fuelSurchargePercent)
+      if (payload.fuelSurchargePercent === "" || Number.isNaN(fuelValue) || fuelValue < 0) {
         setError("Please enter a valid fuel surcharge (%)")
         return
       }
@@ -312,9 +316,9 @@ export default function CarrierQuotePage() {
     setError(null)
 
     try {
-      const baseRate = Number(submission.quoteAmount)
-      const fuelSurchargePercent = submission.includeFuelSurcharge ? 0 : Number(submission.fuelSurchargePercent || 0)
-      const totalRate = submission.includeFuelSurcharge
+      const baseRate = Number(payload.quoteAmount)
+      const fuelSurchargePercent = payload.includeFuelSurcharge ? 0 : Number(payload.fuelSurchargePercent || 0)
+      const totalRate = payload.includeFuelSurcharge
         ? Math.round(baseRate * 100) / 100
         : Math.round(baseRate * (1 + fuelSurchargePercent / 100) * 100) / 100
 
@@ -327,10 +331,11 @@ export default function CarrierQuotePage() {
           carrierAmount: totalRate,
           baseRate,
           totalRate,
-          includeFuelSurcharge: submission.includeFuelSurcharge,
+          includeFuelSurcharge: payload.includeFuelSurcharge,
           fuelSurchargePercent,
-          transitTime: submission.transitTime,
-          notes: submission.notes,
+          transitTime: payload.transitTime,
+          notes: payload.notes,
+          multiRates: payload.multiRates,
         }),
       })
 
@@ -516,10 +521,11 @@ export default function CarrierQuotePage() {
                 setSubmission={setSubmission}
                 validateTransitTime={validateTransitTime}
                 isSubmitting={isSubmitting}
-                onSubmit={handleSubmit}
+            onSubmit={handleSubmit}
                 onDecline={() => setShowDeclineModal(true)}
                 routeLabel={`${activeQuote.route.pickupCity} → ${activeQuote.route.deliveryCity}`}
                 marketRates={marketRates}
+            primaryVehicleType={activeQuote.vehicles?.[0]?.type}
               />
 
               {error && <div style={{ fontSize: 12.5, color: "var(--r700)" }}>{error}</div>}
