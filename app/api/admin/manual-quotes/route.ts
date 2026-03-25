@@ -250,6 +250,21 @@ export async function POST(request: NextRequest) {
       }
     })
 
+    try {
+      await prisma.quoteNote.create({
+        data: {
+          quoteId: quote.id,
+          content: `Manual carrier quote received from ${carrier.name}: ${carrierQuote.carrierQuoteId} for $${computedTotalRate.toFixed(2)}.`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'carrier_quote_received',
+          isInternal: true
+        }
+      })
+    } catch (noteError) {
+      console.error('Failed to log quote note for manual quote creation:', noteError)
+    }
+
     // Update quote status to SOURCING_RATES since we now have at least one carrier quote
     await prisma.quote.update({
       where: { id: quote.id },

@@ -354,6 +354,27 @@ export async function PATCH(
       // TODO: Queue follow-up email/SMS job
       console.log(`Queued follow-up ${method} for request ${requestId}`)
 
+      try {
+        const isEmail = method.toLowerCase() === 'email'
+        const detail = subject
+          ? `${message} (subject: "${subject}")`
+          : message
+        await prisma.quoteNote.create({
+          data: {
+            quoteId: carrierRequest.quoteId,
+            content: isEmail
+              ? `Carrier request follow-up email sent (${carrierRequest.requestId}). ${detail}`
+              : `Carrier request follow-up (${method.toUpperCase()}) sent (${carrierRequest.requestId}). ${detail}`,
+            type: 'COMMUNICATION',
+            authorName: 'System',
+            activityType: isEmail ? 'email_resent' : 'follow_up_sent',
+            isInternal: true
+          }
+        })
+      } catch (noteError) {
+        console.error(`Failed to log quote note for follow-up ${requestId}:`, noteError)
+      }
+
     } else {
       return NextResponse.json(
         { 
