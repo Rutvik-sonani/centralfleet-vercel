@@ -1766,7 +1766,19 @@ export default function QuoteRequestPage() {
                                 label=""
                                 placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
                                 value={standardFormData.pickupAddress}
-                                onChange={(value) => updateStandardFormData("pickupAddress", value)}
+                                onChange={(value, placeDetails) => {
+                                  updateStandardFormData("pickupAddress", value)
+                                  // If user picked a business/dealer from Google Places,
+                                  // use the place name as dealer name (e.g. "MyCar Ottawa (Central)").
+                                  if (!value) {
+                                    updateStandardFormData("dealerName", "")
+                                    return
+                                  }
+                                  const pickedDealerName = placeDetails?.name
+                                  if (pickedDealerName) {
+                                    updateStandardFormData("dealerName", pickedDealerName)
+                                  }
+                                }}
                                 error={errors.pickupAddress}
                                 required={false}
                               />
@@ -1791,6 +1803,20 @@ export default function QuoteRequestPage() {
                               }
                             `}</style>
                           </div>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="dealerName" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-2 block">
+                            Dealer Name (Optional)
+                          </Label>
+                          <Input
+                            id="dealerName"
+                            placeholder="e.g., MyCar Ottawa (Central)"
+                            value={standardFormData.dealerName}
+                            onChange={(e) => updateStandardFormData("dealerName", e.target.value)}
+                            className="mt-1"
+                            maxLength={255}
+                          />
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -2239,18 +2265,6 @@ export default function QuoteRequestPage() {
                       </h3>
                     </div>
                     <div className="px-4 pb-4 sm:px-6 sm:pb-6 pt-0 space-y-4 sm:space-y-6">
-                      <div>
-                        <Label htmlFor="dealerName" className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
-                          Dealer Name (Optional)
-                        </Label>
-                        <Input
-                          id="dealerName"
-                          placeholder="Enter dealer name"
-                          value={standardFormData.dealerName}
-                          onChange={(e) => updateStandardFormData("dealerName", e.target.value)}
-                          className="mt-1"
-                        />
-                      </div>
                       <div>
                         <Label htmlFor="specialInstructions" className="font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-sm">
                           Special Instructions (Optional)

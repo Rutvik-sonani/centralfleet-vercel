@@ -56,6 +56,7 @@ interface Vehicle {
 
 interface StandardFormData {
   pickupAddress: string
+  dealerName: string
   pickupContactName: string
   pickupContactPhone: string
   pickupInstructions: string
@@ -348,6 +349,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
 const initialStandardFormData: StandardFormData = {
   pickupAddress: "",
+  dealerName: "",
   pickupContactName: "",
   pickupContactPhone: "",
   pickupInstructions: "",
@@ -511,6 +513,11 @@ export default function QuoteRequestPage() {
       newErrors.pickupAddress = "Pickup address is required"
     } else if (!validateMinLength(standardFormData.pickupAddress, 10)) {
       newErrors.pickupAddress = "Pickup address must be at least 10 characters"
+    }
+
+    // Optional: Dealer name (pickup dealer)
+    if (standardFormData.dealerName && standardFormData.dealerName.trim().length > 255) {
+      newErrors.dealerName = "Dealer name must be less than 255 characters"
     }
     
     // Contact name and phone are now optional
@@ -944,6 +951,7 @@ export default function QuoteRequestPage() {
       // Transform form data to API format
       const quoteData = {
         user_id: parseInt(user.id, 10),
+        dealer_name: standardFormData.dealerName || undefined,
         pickup_address: pickup.address,
         pickup_city: pickup.city,
         pickup_state: pickup.state,
@@ -1526,7 +1534,20 @@ export default function QuoteRequestPage() {
                                 label=""
                                 placeholder="e.g., 123 Main St, Toronto, ON M5V 3A8"
                                 value={standardFormData.pickupAddress}
-                                onChange={(value) => updateStandardFormData("pickupAddress", value)}
+                                onChange={(value, placeDetails) => {
+                                  updateStandardFormData("pickupAddress", value)
+
+                                  // When selecting a dealer/business from Google Places, auto-fill dealer name.
+                                  // This corresponds to the `result.name` you showed (e.g. "MyCar Ottawa (Central)").
+                                  if (!value) {
+                                    updateStandardFormData("dealerName", "")
+                                    return
+                                  }
+                                  const pickedDealerName = placeDetails?.name
+                                  if (pickedDealerName) {
+                                    updateStandardFormData("dealerName", pickedDealerName)
+                                  }
+                                }}
                                 error={errors.pickupAddress}
                                 required={false}
                               />
@@ -1546,6 +1567,21 @@ export default function QuoteRequestPage() {
                               }
                             `}</style>
                           </div>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="dealerName" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-2 block">
+                            Dealer Name (Optional)
+                          </Label>
+                          <Input
+                            id="dealerName"
+                            placeholder="e.g., MyCar Ottawa (Central)"
+                            value={standardFormData.dealerName}
+                            onChange={(e) => updateStandardFormData("dealerName", e.target.value)}
+                            className={`mt-1 ${errors.dealerName ? "border-red-500" : ""}`}
+                            maxLength={255}
+                          />
+                          {errors.dealerName && <p className="text-red-500 text-xs mt-1">{errors.dealerName}</p>}
                         </div>
                         
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">

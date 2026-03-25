@@ -2,6 +2,7 @@
 
 export interface QuoteFormData {
   user_id: number
+  dealer_name?: string
   pickup_address: string
   pickup_city: string
   pickup_state: string
