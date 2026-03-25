@@ -251,8 +251,10 @@ export class EmailQueueService {
               PICKUP_ADDRESS: templateData.pickupAddress || 'Pickup Location',
               DELIVERY_ADDRESS: templateData.deliveryAddress || 'Delivery Location',
               AMOUNT: templateData.amount || '$0.00',
+              // Keep for backward compatibility; template no longer renders link.
               INVOICE_LINK: templateData.invoiceLink || `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${templateData.orderId || 'unknown'}`
             },
+            // Attach the generated invoice PDF bytes (not a URL).
             attachments: attachments
           })
           break

@@ -598,10 +598,6 @@ Attachment: BILL OF LADING (BOL)`,
           <p><strong>Total:</strong> $[AMOUNT]</p>
         </div>
         
-        <div style="text-align: center; margin: 30px 0;">
-          <a href="[INVOICE_LINK]" style="background: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">View Invoice</a>
-        </div>
-        
         <p>Thank you,<br>
         <strong>Central Fleet Billing Team</strong></p>
         
@@ -620,17 +616,12 @@ Pickup: [PICKUP_ADDRESS]
 Delivery: [DELIVERY_ADDRESS]
 Total: $[AMOUNT]
 
-You can also view your invoice here: [INVOICE_LINK]
-
 Thank you,
 Central Fleet Billing Team
 
 Attachment: INVOICE PDF`,
     attachments: [
-      {
-        filename: 'invoice.pdf',
-        contentType: 'application/pdf'
-      }
+      // Intentionally empty: actual invoice PDF bytes are attached at runtime.
     ]
   },
 
@@ -1828,6 +1819,9 @@ export class EmailTemplateService {
       const processedTemplate = this.processTemplate(template, variables);
 
       // Prepare email options
+      const templateAttachments =
+        templateId === "invoice_sent" ? [] : this.ensureAttachmentsArray(template.attachments)
+
       const mailOptions = {
         from: process.env.EMAIL_FROM || `"Central Fleet" <${process.env.EMAIL_USER}>`,
         to,
@@ -1838,7 +1832,7 @@ export class EmailTemplateService {
         html: processedTemplate.htmlBody,
         text: processedTemplate.textBody,
         attachments: [
-          ...this.ensureAttachmentsArray(template.attachments), 
+          ...templateAttachments,
           ...(attachments || [])
         ],
       };

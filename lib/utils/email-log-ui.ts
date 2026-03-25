@@ -65,9 +65,28 @@ const fallbackBodyFromTemplateData = (templateType: string, emailData: any): str
     "customSubject",
     "ccEmail",
     "recipientEmails",
+    // Never show raw buffers in the editor
+    "pdfBuffer",
+    "PDF_BUFFER",
+    // Never show invoice URLs/links in the resend editor
+    "invoiceLink",
+    "INVOICE_LINK",
+    "invoice_link",
   ])
+
   const rows = Object.entries(emailData || {})
-    .filter(([k, v]) => !skipKeys.has(k) && typeof v !== "object" && v !== null && String(v).trim())
+    .filter(([k, v]) => {
+      const keyLower = k.toLowerCase()
+      if (skipKeys.has(k)) return false
+      if (keyLower.includes("pdfbuffer") || keyLower.includes("buffer")) return false
+      if (keyLower.includes("invoicelink") || keyLower.includes("invoice_link") || keyLower.includes("invoiceurl")) return false
+      if (typeof v === "object" || v === null) return false
+      const s = String(v).trim()
+      if (!s) return false
+      // Avoid dumping huge base64 blobs
+      if (s.length > 400) return false
+      return true
+    })
     .slice(0, 8)
     .map(([k, v]) => `${k}: ${String(v)}`)
 
@@ -78,9 +97,20 @@ const fallbackBodyFromTemplateData = (templateType: string, emailData: any): str
   return `Resending ${formatTemplateName(templateType)} notification.\n\n${rows.join("\n")}`
 }
 
+const sanitizeResendBody = (body: string): string => {
+  // Remove any URL (invoice links, tracking links, etc.) to keep editor content clean.
+  const withoutUrls = body.replace(/https?:\/\/\S+/gi, "")
+  // Remove common invoice link lines (covers both text and rendered fallback formats).
+  const withoutInvoiceLine = withoutUrls
+    .replace(/You can also view your invoice here:.*$/gim, "")
+    .replace(/View Invoice.*$/gim, "")
+  return withoutInvoiceLine.trim()
+}
+
 export function buildEmailLogResendPayload(log: EmailLogUiData): ActivityTimelineResendPayload {
   const subject = firstSubjectMatch(log.emailData) || formatTemplateName(log.templateType)
-  const body = firstBodyMatch(log.emailData) || fallbackBodyFromTemplateData(log.templateType, log.emailData)
+  const rawBody = firstBodyMatch(log.emailData) || fallbackBodyFromTemplateData(log.templateType, log.emailData)
+  const body = sanitizeResendBody(rawBody)
 
   return {
     recipient: asText(log.recipientEmail),
