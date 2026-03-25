@@ -1457,8 +1457,15 @@ export default function AdminQuoteDetailsPage() {
       // Load recommendations
       setLoadingRecommendations(true);
       try {
+        const pickup = quote.route?.pickup;
+        const delivery = quote.route?.delivery;
+
+        if (!pickup?.city || !pickup?.state || !delivery?.city || !delivery?.state) {
+          throw new Error("Route data missing (pickup/delivery).");
+        }
+
         const response = await fetch(
-          `/api/carrier-recommendations?pickup_city=${encodeURIComponent(quote.route.pickup.city)}&pickup_province=${encodeURIComponent(quote.route.pickup.state)}&dropoff_city=${encodeURIComponent(quote.route.delivery.city)}&dropoff_province=${encodeURIComponent(quote.route.delivery.state)}`
+          `/api/carrier-recommendations?pickup_city=${encodeURIComponent(pickup.city)}&pickup_province=${encodeURIComponent(pickup.state)}&dropoff_city=${encodeURIComponent(delivery.city)}&dropoff_province=${encodeURIComponent(delivery.state)}`
         );
 
         if (!response.ok) {
@@ -5600,6 +5607,10 @@ Central Fleet Team`,
                         return matchById || matchByName
                       })
                       const hasReceivedQuote = !!receivedQuoteForSignal
+                      const matchLabelEffective = hasReceivedQuote ? "Live Quote" : matchLabel
+                      const matchBadgeClassEffective = hasReceivedQuote
+                        ? "bg-blue-100 text-blue-800"
+                        : matchBadgeClass
                       const availabilitySent =
                         signal.carrierId != null && carrierRequestStatuses[String(signal.carrierId)]?.isAvailabilityRequest
                       const isSelected = hasReceivedQuote && selectedReceivedQuote === receivedQuoteForSignal.id
@@ -5632,7 +5643,7 @@ Central Fleet Team`,
                           <p className="mt-1 text-sm text-gray-600">Vehicle: {signal.vehicleType}</p>
                           <p className="mt-1 text-sm text-gray-700">{signal.from} → {signal.to}</p>
                           <div className="mt-3 flex items-center justify-between gap-2">
-                            <Badge className={matchBadgeClass}>{matchLabel}</Badge>
+                            <Badge className={matchBadgeClassEffective}>{matchLabelEffective}</Badge>
                             <span className="text-xs text-gray-500">
                               {receivedUpdatedAtText}
                             </span>
@@ -5821,7 +5832,9 @@ Central Fleet Team`,
                             <p className="mt-1 text-sm text-gray-700">{historicalRouteFrom} → {historicalRouteTo}</p>
 
                             <div className="mt-3 flex items-center justify-between gap-2">
-                              <Badge className="bg-gray-100 text-gray-700">Received Quote</Badge>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge className="bg-blue-100 text-blue-800">Live Quote</Badge>
+                              </div>
                               <span className="text-xs text-gray-500">{receivedUpdatedAtText}</span>
                             </div>
 
@@ -7443,7 +7456,7 @@ Central Fleet Team`,
                   <div className="flex items-center gap-2 text-sm text-gray-700">
                     <MapPin className="h-4 w-4 text-gray-500" />
                     <span>
-                      {quote
+                      {quote?.route?.pickup?.city && quote?.route?.pickup?.state && quote?.route?.delivery?.city && quote?.route?.delivery?.state
                         ? `${quote.route.pickup.city}, ${quote.route.pickup.state} → ${quote.route.delivery.city}, ${quote.route.delivery.state}`
                         : '-'}
                     </span>
