@@ -115,9 +115,129 @@ export async function GET(
       }
     }
 
+    const pickupCity = quote.pickupCity
+    const pickupState = quote.pickupState
+    const deliveryCity = quote.deliveryCity
+    const deliveryState = quote.deliveryState
+
+    const marketRates: Array<{
+      id: string
+      type: string
+      transport: string
+      rate: number
+      fuelPct: number
+      fuelIncl: boolean
+      src: string
+      date: string
+    }> = []
+
+    if (pickupCity && pickupState && deliveryCity && deliveryState) {
+      const rates = await prisma.rate.findMany({
+        where: {
+          deletedAt: null,
+          fromCity: { contains: pickupCity, mode: 'insensitive' },
+          fromState: { equals: pickupState, mode: 'insensitive' },
+          toCity: { contains: deliveryCity, mode: 'insensitive' },
+          toState: { equals: deliveryState, mode: 'insensitive' },
+        },
+        select: {
+          id: true,
+          vehicleType: true,
+          equipmentType: true,
+          basePrice: true,
+          fuelSurcharge: true,
+          totalRate: true,
+          sourceType: true,
+          validUntil: true,
+          createdAt: true,
+          rateId: true,
+        },
+        take: 80,
+        orderBy: { createdAt: 'desc' },
+      })
+
+      const normalizeType = (vt: string | null) => {
+        const v = (vt || "").toLowerCase()
+        if (v.includes("sedan")) return "Sedan"
+        if (v.includes("suv")) return "SUV"
+        if (v.includes("pick")) return "Pickup"
+        return vt || "Vehicle"
+      }
+
+      const normalizeTransport = (eq: string | null) => {
+        const e = (eq || "").toLowerCase()
+        return e.includes("enclosed") ? "Enclosed" : "Open"
+      }
+
+      const srcLabel = (st: string) => {
+        const s = (st || "").toLowerCase()
+        if (s.includes("quote")) return "Market rate"
+        if (s.includes("price")) return "Historical avg"
+        if (s.includes("manual")) return "Historical avg"
+        return "Market rate"
+      }
+
+      const mapped = rates.map((r) => {
+        const base = Number(r.basePrice)
+        const total = Number(r.totalRate)
+        const fuelPct = Number(r.fuelSurcharge ?? 0)
+        const fuelIncl = Math.abs(total - base) < 0.01
+        const dateSource = r.validUntil ?? r.createdAt
+        const date = dateSource
+          ? dateSource.toLocaleDateString("en-CA", { month: "short", day: "numeric" })
+          : ""
+
+        return {
+          id: r.rateId ? String(r.rateId) : String(r.id),
+          type: normalizeType(r.vehicleType),
+          transport: normalizeTransport(r.equipmentType),
+          rate: Math.round(base),
+          fuelPct: Math.round(fuelPct * 10) / 10,
+          fuelIncl,
+          src: srcLabel(String(r.sourceType)),
+          date,
+          sortKey: dateSource ? dateSource.getTime() : 0,
+        }
+      })
+
+      // Pick the most recent rate per vehicle type (Sedan/SUV/Pickup) for the UI cards.
+      const bestByType = new Map<string, (typeof mapped)[number]>()
+      mapped.forEach((r) => {
+        const key = r.type
+        const existing = bestByType.get(key)
+        if (!existing || r.sortKey > existing.sortKey) bestByType.set(key, r)
+      })
+
+      // Keep order: Sedan, SUV, Pickup (matches the HTML sample ordering).
+      const order = ["Sedan", "SUV", "Pickup"]
+      marketRates.push(
+        ...order
+          .map((t) => bestByType.get(t))
+          .filter(Boolean)
+          .map((x) => {
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { sortKey, ...rest } = x as (typeof mapped)[number]
+            return rest
+          })
+      )
+
+      // If fewer than 3 found, fill with remaining types.
+      if (marketRates.length < 3) {
+        const remaining = Array.from(bestByType.values()).filter((r) => !order.includes(r.type))
+        marketRates.push(
+          ...remaining.slice(0, 3 - marketRates.length).map((x) => {
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const { sortKey, ...rest } = x as (typeof mapped)[number]
+            return rest
+          })
+        )
+      }
+    }
+
     return NextResponse.json({
       success: true,
       quote: carrierQuoteData,
+      marketRates,
       alreadySubmitted: !!existingCarrierQuote
     })
   } catch (error) {

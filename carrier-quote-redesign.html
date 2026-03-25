@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Carrier Portal — Central Fleet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root {
+  --g50:#f0fdf4;--g100:#dcfce7;--g200:#bbf7d0;--g600:#16a34a;--g700:#15803d;
+  --n900:#111827;--n800:#1f2937;--n700:#374151;--n600:#4b5563;
+  --n500:#6b7280;--n400:#9ca3af;--n300:#d1d5db;--n200:#e5e7eb;
+  --n100:#f3f4f6;--n50:#f9fafb;--white:#fff;
+  --r50:#fef2f2;--r200:#fecaca;--r600:#dc2626;--r700:#b91c1c;
+  --o50:#fff7ed;--o200:#fed7aa;--o600:#ea580c;
+  --b50:#eff6ff;--b200:#bfdbfe;--b600:#2563eb;
+  --sh0:0 1px 2px rgba(0,0,0,.05);
+  --sh1:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04);
+  --sh2:0 4px 6px rgba(0,0,0,.07),0 2px 4px rgba(0,0,0,.04);
+  --r:12px;--rs:8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',-apple-system,sans-serif;background:var(--n50);color:var(--n900);line-height:1.5;padding-bottom:64px}
+
+/* ── Header ─────────────────────────────────── */
+.hdr{background:var(--white);border-bottom:1px solid var(--n200);position:sticky;top:0;z-index:400;box-shadow:var(--sh0)}
+.hdr-in{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo svg{width:40px;height:40px;flex-shrink:0}
+.logo-wm{display:flex;flex-direction:column;gap:1px}
+.logo-wm .t1{font-size:12px;font-weight:500;color:var(--n600);line-height:1}
+.logo-wm .t2{font-size:18px;font-weight:800;color:var(--n900);letter-spacing:-.5px;line-height:1}
+.logo-wm .t2 .gc{color:var(--g600);font-weight:700}
+.hdr-right{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.hdr-prog{display:flex;align-items:center;gap:8px;background:var(--n100);border-radius:20px;padding:5px 12px 5px 8px}
+.hp-track{width:52px;height:5px;background:var(--n300);border-radius:99px;overflow:hidden}
+.hp-fill{height:100%;background:var(--g600);border-radius:99px;width:0%;transition:width .45s ease}
+.hp-txt{font-size:11px;font-weight:700;color:var(--n600);white-space:nowrap}
+.hdr-carrier{font-size:12px;font-weight:500;color:var(--n500)}
+
+/* ── Layout ─────────────────────────────────── */
+.layout{max-width:1100px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:1fr 276px;gap:20px;align-items:start}
+.main{display:flex;flex-direction:column;gap:14px;min-width:0;transition:opacity .18s ease}
+.main.fading{opacity:.35;pointer-events:none}
+
+/* ── Card base ──────────────────────────────── */
+.card{background:var(--white);border:1px solid var(--n200);border-radius:var(--r);box-shadow:var(--sh1);overflow:hidden}
+.ch{padding:13px 20px;border-bottom:1px solid var(--n100);display:flex;align-items:center;gap:7px}
+.ch .ic{color:var(--g600);flex-shrink:0}
+.ch h2{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--n500)}
+.ch-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.cb{padding:20px}
+
+/* ── Route card ─────────────────────────────── */
+.rte-stats{background:var(--n900);padding:11px 20px;display:flex;align-items:center;flex-wrap:wrap;gap:0}
+.rstat{display:flex;align-items:center;gap:7px;flex:1;min-width:110px}
+.rstat .ic{color:var(--g600);flex-shrink:0}
+.rstat-v{font-size:13px;font-weight:700;color:var(--white);line-height:1.1}
+.rstat-l{font-size:9px;color:rgba(255,255,255,.4);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.rsep{width:1px;height:24px;background:rgba(255,255,255,.1);margin:0 14px;flex-shrink:0}
+.rte-addrs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 20px 14px}
+.addr{display:flex;flex-direction:column;gap:3px}
+.addr.r{text-align:right}
+.addr-lbl{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--n400)}
+.addr.r .addr-lbl{flex-direction:row-reverse}
+.adot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.adot-g{background:var(--g600)}
+.adot-d{background:var(--n800)}
+.addr-city{font-size:16px;font-weight:800;color:var(--n900);letter-spacing:-.3px;line-height:1.1}
+.addr-st{font-size:11.5px;color:var(--n500);line-height:1.4;margin-top:1px}
+.rte-arr{display:flex;align-items:center;justify-content:center;padding:0 14px}
+.arr-line{width:48px;height:2px;background:linear-gradient(90deg,var(--g600),var(--n800));position:relative}
+.arr-line::after{content:'';position:absolute;right:-5px;top:-4px;border-left:8px solid var(--n800);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.map-wrap{height:185px;border-top:1px solid var(--n100);position:relative}
+#route-map{height:100%;width:100%}
+.map-note{position:absolute;bottom:8px;right:8px;z-index:500;background:rgba(255,255,255,.92);border:1px solid var(--n200);border-radius:5px;padding:3px 8px;font-size:10px;color:var(--n500);backdrop-filter:blur(6px);pointer-events:none}
+.leaflet-tooltip{background:transparent!important;border:none!important;box-shadow:none!important;font-family:'Inter',sans-serif;padding:0!important}
+.mpin{font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.mpin.pu{background:var(--g600);color:#fff}
+.mpin.dl{background:var(--n900);color:#fff}
+
+/* ── Vehicle card ───────────────────────────── */
+.veh-row{display:flex;align-items:flex-start;gap:13px}
+.veh-icon{width:46px;height:46px;background:var(--g50);border:1.5px solid var(--g200);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.veh-icon .ic{color:var(--g600)}
+.veh-meta{flex:1;min-width:0}
+.veh-name{font-size:14.5px;font-weight:700;color:var(--n900)}
+.veh-vin{font-size:11px;color:var(--n500);font-family:ui-monospace,monospace;margin-top:2px}
+.badge-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:4px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.bt{background:var(--g50);color:var(--g700);border:1px solid var(--g200)}
+.bc{background:#fef3c7;color:#92400e}
+.bx{background:var(--n100);color:var(--n600)}
+.veh-extra{margin-top:10px;border-top:1px solid var(--n100);padding-top:10px}
+.veh-more-btn{background:none;border:none;font-size:11.5px;font-weight:600;color:var(--g600);cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:4px;padding:0}
+.veh-list{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.veh-item{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--n50);border:1px solid var(--n200);border-radius:var(--rs)}
+.veh-item-info{flex:1;min-width:0}
+.veh-item-name{font-size:13px;font-weight:600;color:var(--n800)}
+.veh-item-vin{font-size:10.5px;color:var(--n500);font-family:ui-monospace,monospace;margin-top:1px}
+
+/* ── Form card tabs ─────────────────────────── */
+.form-tabs{display:flex;border-bottom:1px solid var(--n100);padding:0 20px;background:var(--white)}
+.ftab{padding:11px 14px 10px;font-size:12.5px;font-weight:600;color:var(--n500);border:none;background:none;cursor:pointer;border-bottom:2.5px solid transparent;font-family:inherit;transition:color .12s,border-color .12s;margin-bottom:-1px}
+.ftab.active{color:var(--g600);border-bottom-color:var(--g600)}
+.ftab:hover:not(.active){color:var(--n700)}
+.fpanel{display:none}
+.fpanel.active{display:block}
+
+/* ── Form elements ──────────────────────────── */
+.dl-banner{display:flex;align-items:center;gap:9px;background:var(--o50);border:1px solid var(--o200);border-radius:var(--rs);padding:9px 13px;margin-bottom:18px}
+.dl-banner .ic{color:var(--o600);flex-shrink:0}
+.dl-txt{font-size:12.5px;color:#9a3412;font-weight:500}
+.dl-txt strong{font-weight:700}
+.slbl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--n400);margin-bottom:7px}
+.rtoggle{display:flex;background:var(--n100);border-radius:9px;padding:3px;gap:3px;margin-bottom:18px}
+.rtbtn{flex:1;padding:8px 10px;border:none;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;background:transparent;color:var(--n500);transition:all .13s}
+.rtbtn.active{background:var(--white);color:var(--n900);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.panel{display:none}
+.panel.active{display:block}
+.igrp{display:flex;flex-direction:column;gap:5px}
+.ilbl{font-size:12.5px;font-weight:600;color:var(--n700);display:flex;align-items:center;gap:5px}
+.rdot{width:5px;height:5px;border-radius:50%;background:var(--g600);display:inline-block;flex-shrink:0}
+.ihint{font-size:11px;color:var(--n400)}
+.iwrap{position:relative;display:flex;align-items:center}
+.ipre{position:absolute;left:11px;font-size:15px;font-weight:600;color:var(--n400);pointer-events:none}
+.isuf{position:absolute;right:11px;font-size:13px;font-weight:600;color:var(--n400);pointer-events:none}
+input[type="number"],input[type="text"],input[type="email"],textarea,select{
+  width:100%;padding:10px 12px;border:1.5px solid var(--n200);border-radius:var(--rs);
+  font-size:15px;font-family:inherit;color:var(--n900);background:var(--white);outline:none;
+  transition:border-color .13s,box-shadow .13s;-moz-appearance:textfield}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none}
+input:focus,textarea:focus,select:focus{border-color:var(--g600);box-shadow:0 0 0 3px rgba(22,163,74,.1)}
+input.pl{padding-left:26px}input.pr{padding-right:38px}
+textarea{resize:vertical;min-height:76px;font-size:14px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fuel-row{display:flex;align-items:center;gap:9px;padding:9px 13px;background:var(--n50);border:1.5px solid var(--n200);border-radius:var(--rs);cursor:pointer;transition:border-color .13s,background .13s;user-select:none;margin-top:11px}
+.fuel-row:hover{border-color:var(--g600);background:var(--g50)}
+.fuel-row input[type="checkbox"]{width:16px;height:16px;accent-color:var(--g600);cursor:pointer;flex-shrink:0}
+.fuel-row span{font-size:13px;font-weight:500;color:var(--n700)}
+.fuel-fld{overflow:hidden;transition:max-height .18s ease,opacity .18s ease;max-height:100px;opacity:1}
+.fuel-fld.hide{max-height:0;opacity:0;pointer-events:none}
+.div{height:1px;background:var(--n100);margin:18px 0}
+
+/* ── Multi-rate table ───────────────────────── */
+.rtable-wrap{border:1.5px solid var(--n200);border-radius:var(--rs);overflow:hidden}
+.rtable{width:100%;border-collapse:collapse}
+.rtable thead tr{background:var(--n50)}
+.rtable th{padding:9px 12px;text-align:left;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--n500);border-bottom:1.5px solid var(--n200)}
+.rtable th.ctr{text-align:center}
+.rtable td{padding:8px 12px;border-bottom:1px solid var(--n100);vertical-align:middle}
+.rtable tbody tr:last-child td{border-bottom:none}
+.rtable tbody tr:nth-child(even) td{background:rgba(249,250,251,.5)}
+.vtc{display:flex;align-items:center;gap:7px}
+.vtc .ic{color:var(--n500)}
+.vtn{font-size:13px;font-weight:600;color:var(--n700)}
+.rtable input[type="number"]{font-size:14px;padding:7px 10px;border-width:1.5px}
+.tw{position:relative}
+.tp{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:600;color:var(--n400);pointer-events:none}
+.ts{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;color:var(--n400);pointer-events:none}
+.tr{width:108px;padding-left:20px!important}
+.tf{width:72px;padding-right:20px!important}
+.chk-ctr{text-align:center}
+.chk-ctr input[type="checkbox"]{width:17px;height:17px;accent-color:var(--g600);cursor:pointer}
+.pct{transition:opacity .18s}
+.pct.off{opacity:.25;pointer-events:none}
+
+/* ── Market rates tab ───────────────────────── */
+.mr-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.mr-header-l{font-size:12px;color:var(--n500)}
+.mr-header-l strong{color:var(--n800);font-weight:700}
+.mr-list{display:flex;flex-direction:column;gap:8px}
+.mr-card{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--n50);border:1px solid var(--n200);border-radius:var(--rs);transition:opacity .2s}
+.mr-card.deleted{opacity:0;pointer-events:none;height:0;padding:0;margin:0;border:none}
+.mr-info{flex:1;min-width:0}
+.mr-route{font-size:12.5px;font-weight:700;color:var(--n800)}
+.mr-meta{font-size:11.5px;color:var(--n500);margin-top:2px}
+.mr-price{font-size:14px;font-weight:800;color:var(--n900);white-space:nowrap}
+.mr-del{width:28px;height:28px;background:none;border:1px solid var(--n200);border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--n400);transition:background .12s,color .12s,border-color .12s}
+.mr-del:hover{background:var(--r50);border-color:var(--r200);color:var(--r600)}
+.mr-empty{text-align:center;padding:24px;font-size:13px;color:var(--n400)}
+
+/* ── Form actions ───────────────────────────── */
+.form-actions{margin-top:20px;display:flex;flex-direction:column;gap:8px}
+.btn-submit{width:100%;padding:13px;background:var(--g600);color:var(--white);border:none;border-radius:var(--rs);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .13s,box-shadow .13s;box-shadow:0 1px 3px rgba(22,163,74,.3)}
+.btn-submit:hover{background:var(--g700);box-shadow:0 4px 12px rgba(22,163,74,.35)}
+.btn-submit .ic{flex-shrink:0}
+.btn-decline-link{background:none;border:none;font-size:12.5px;font-weight:600;color:var(--n500);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px;transition:color .12s}
+.btn-decline-link:hover{color:var(--r600)}
+
+/* ── Timeline ───────────────────────────────── */
+.tl-wrap{margin-top:14px}
+.tl-toggle{width:100%;background:none;border:none;cursor:pointer;font-family:inherit;padding:12px 14px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--n600);background:var(--n50);border:1px solid var(--n200);border-radius:var(--rs);transition:background .12s}
+.tl-toggle:hover{background:var(--n100)}
+.tl-toggle .ic{color:var(--n400)}
+.tl-toggle .tl-count{margin-left:4px;font-weight:400;color:var(--n400)}
+.tl-toggle .tl-chev{margin-left:auto;color:var(--n400);transition:transform .2s}
+.tl-toggle.open .tl-chev{transform:rotate(180deg)}
+.tl-body{overflow:hidden;max-height:0;transition:max-height .25s ease}
+.tl-body.open{max-height:400px}
+.tl-inner{padding:12px 14px;border:1px solid var(--n200);border-top:none;border-radius:0 0 var(--rs) var(--rs);display:flex;flex-direction:column;gap:0}
+.tl-item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--n100);position:relative}
+.tl-item:last-child{border-bottom:none}
+.tl-dot-wrap{display:flex;flex-direction:column;align-items:center;flex-shrink:0;padding-top:2px}
+.tl-dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tl-dot.ev-doc{background:var(--n100);color:var(--n500)}
+.tl-dot.ev-mail{background:var(--b50);color:var(--b600)}
+.tl-dot.ev-bell{background:var(--o50);color:var(--o600)}
+.tl-dot.ev-check{background:var(--g50);color:var(--g600)}
+.tl-dot.ev-x{background:var(--r50);color:var(--r600)}
+.tl-content{flex:1;min-width:0}
+.tl-label{font-size:12.5px;font-weight:600;color:var(--n800)}
+.tl-time{font-size:11px;color:var(--n400);margin-top:1px}
+.tl-resend{background:none;border:1px solid var(--n200);border-radius:5px;padding:3px 9px;font-size:11px;font-weight:600;color:var(--n600);cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:5px;transition:border-color .12s,color .12s,background .12s}
+.tl-resend:hover{border-color:var(--g600);color:var(--g600);background:var(--g50)}
+
+/* ── Success view ───────────────────────────── */
+.scs-banner{display:flex;align-items:center;gap:13px;background:var(--g50);border:1.5px solid var(--g200);border-radius:var(--rs);padding:15px 18px;margin-bottom:14px}
+.scs-icon{width:36px;height:36px;border-radius:50%;background:var(--g600);color:var(--white);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.scs-title{font-size:15px;font-weight:800;color:var(--g700)}
+.scs-sub{font-size:12px;color:var(--g700);opacity:.8;margin-top:1px}
+.scs-summary{background:var(--n50);border:1px solid var(--n200);border-radius:var(--rs);padding:14px 16px;margin-bottom:14px}
+.scs-summary-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--n400);margin-bottom:10px}
+.scs-row{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--n100)}
+.scs-row:last-child{border-bottom:none}
+.scs-row-l{font-size:12.5px;color:var(--n600);display:flex;align-items:center;gap:5px}
+.scs-row-l .ic{color:var(--n400)}
+.scs-row-v{font-size:13px;font-weight:700;color:var(--n900)}
+.scs-ts{font-size:11px;color:var(--n400);margin-top:6px;text-align:right}
+.scs-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.btn-outline{padding:10px 14px;background:var(--white);border:1.5px solid var(--n200);border-radius:var(--rs);font-size:13px;font-weight:600;color:var(--n700);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;transition:border-color .12s,background .12s}
+.btn-outline:hover{border-color:var(--n400);background:var(--n50)}
+.next-cta{background:var(--n900);border-radius:var(--rs);padding:16px 18px}
+.nc-eye{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.4);margin-bottom:5px}
+.nc-count{font-size:16px;font-weight:800;color:var(--white);margin-bottom:3px}
+.nc-next{font-size:12px;color:rgba(255,255,255,.55);margin-bottom:14px}
+.nc-next strong{color:rgba(255,255,255,.85)}
+.btn-continue{width:100%;padding:11px;background:var(--g600);color:var(--white);border:none;border-radius:var(--rs);font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .13s}
+.btn-continue:hover{background:var(--g700)}
+.all-done{text-align:center;padding:24px 18px;background:var(--g50);border:1.5px solid var(--g200);border-radius:var(--rs)}
+.all-done-title{font-size:16px;font-weight:800;color:var(--g700);margin-bottom:6px;display:flex;align-items:center;justify-content:center;gap:8px}
+.all-done-sub{font-size:13px;color:var(--g700);opacity:.75}
+
+/* ── Completed / declined read-only views ──── */
+.ro-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ro-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:700}
+.ro-badge.submitted{background:var(--g50);color:var(--g700);border:1px solid var(--g200)}
+.ro-badge.declined{background:var(--r50);color:var(--r700);border:1px solid var(--r200)}
+.ro-submitted-at{font-size:11.5px;color:var(--n400)}
+.ro-card{background:var(--n50);border:1px solid var(--n200);border-radius:var(--rs);padding:14px 16px;margin-bottom:14px}
+.ro-field{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--n100)}
+.ro-field:last-child{border-bottom:none}
+.ro-fl{font-size:12.5px;color:var(--n500)}
+.ro-fv{font-size:13px;font-weight:700;color:var(--n900)}
+.ro-reason{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--r50);border:1px solid var(--r200);border-radius:var(--rs);margin-bottom:14px;font-size:13px;color:var(--r700)}
+.ro-reason .ic{color:var(--r600);flex-shrink:0}
+.ro-reason strong{font-weight:700}
+.ro-actions{display:flex;flex-direction:column;gap:8px}
+.btn-reopen{width:100%;padding:12px;background:var(--n900);color:var(--white);border:none;border-radius:var(--rs);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .13s}
+.btn-reopen:hover{background:var(--n700)}
+.btn-resubmit{width:100%;padding:12px;background:var(--g600);color:var(--white);border:none;border-radius:var(--rs);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .13s}
+.btn-resubmit:hover{background:var(--g700)}
+
+/* ── Sidebar ─────────────────────────────────── */
+.sidebar{position:sticky;top:68px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 88px);overflow:hidden}
+.sb-prog{background:var(--white);border:1px solid var(--n200);border-radius:var(--r);box-shadow:var(--sh1);padding:15px}
+.sbp-lbl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--n400);margin-bottom:9px}
+.sbp-track{height:6px;background:var(--n100);border-radius:99px;overflow:hidden;margin-bottom:8px}
+.sbp-fill{height:100%;background:var(--g600);border-radius:99px;width:0%;transition:width .45s ease}
+.sbp-meta{display:flex;justify-content:space-between}
+.sbp-done{font-size:12.5px;font-weight:700;color:var(--n700)}
+.sbp-pend{font-size:11px;color:var(--n400)}
+.sb-sections{display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1}
+
+/* Sidebar section */
+.sb-sec{background:var(--white);border:1px solid var(--n200);border-radius:var(--r);box-shadow:var(--sh1);overflow:hidden}
+.sb-sec-hdr{width:100%;background:none;border:none;padding:11px 13px;display:flex;align-items:center;gap:7px;cursor:pointer;font-family:inherit;transition:background .12s}
+.sb-sec-hdr:hover{background:var(--n50)}
+.sb-sec-icon{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sb-sec-icon.pend{background:var(--b50)}
+.sb-sec-icon.pend .ic{color:var(--b600)}
+.sb-sec-icon.comp{background:var(--g50)}
+.sb-sec-icon.comp .ic{color:var(--g600)}
+.sb-sec-icon.decl{background:var(--r50)}
+.sb-sec-icon.decl .ic{color:var(--r600)}
+.sb-sec-title{font-size:12px;font-weight:700;color:var(--n800)}
+.sb-sec-cnt{margin-left:auto;background:var(--n100);color:var(--n600);font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;min-width:20px;text-align:center}
+.sb-sec-cnt.has{background:var(--g100);color:var(--g700)}
+.sb-sec-cnt.red{background:var(--r50);color:var(--r700)}
+.sb-chev{color:var(--n400);transition:transform .2s;flex-shrink:0}
+.sb-sec-hdr.open .sb-chev{transform:rotate(180deg)}
+.sb-sec-body{overflow:hidden;max-height:0;transition:max-height .25s ease}
+.sb-sec-body.open{max-height:600px}
+
+/* Sidebar quote item */
+.sqi{padding:11px 13px;border-top:1px solid var(--n100);cursor:pointer;transition:background .12s;position:relative}
+.sqi:hover:not(.sqi-cur):not(.sqi-done-item){background:var(--n50)}
+.sqi-cur{background:var(--g50);border-left:3px solid var(--g600);padding-left:10px}
+.sqi-done-item{cursor:default}
+.sqi-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.sqi-dl{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px}
+.sqi-dl.urg{background:var(--r50);color:var(--r700)}
+.sqi-dl.soon{background:var(--o50);color:var(--o600)}
+.sqi-dl.norm{background:var(--n100);color:var(--n600)}
+.sqi-status{font-size:10px;font-weight:700}
+.sqi-status.viewing{color:var(--g700);background:var(--g100);padding:1px 6px;border-radius:99px}
+.sqi-status.done{color:var(--g700)}
+.sqi-status.pend{color:var(--n400)}
+.sqi-status.decl{color:var(--r600)}
+.sqi-id{font-size:10px;font-weight:600;color:var(--n400);font-family:ui-monospace,monospace;margin-bottom:3px}
+.sqi-route{font-size:13px;font-weight:700;color:var(--n900);margin-bottom:2px}
+.sqi-veh{font-size:11px;color:var(--n500);margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.sqi-veh .ic{color:var(--n400);flex-shrink:0}
+.sqi-vmore{font-size:10.5px;color:var(--n400);font-style:italic}
+.sqi-btn{width:100%;padding:6px 10px;background:var(--n900);color:var(--white);border:none;border-radius:6px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .12s;display:flex;align-items:center;justify-content:center;gap:5px}
+.sqi-btn:hover{background:var(--n700)}
+.sqi-done-tag{font-size:11px;font-weight:600;text-align:center;padding:3px 0;display:flex;align-items:center;justify-content:center;gap:4px}
+.sqi-done-tag.sub{color:var(--g700)}
+.sqi-done-tag.dec{color:var(--r600)}
+
+/* ── Modals ──────────────────────────────────── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}
+.overlay.show{display:flex}
+.modal{background:var(--white);border-radius:var(--r);box-shadow:0 20px 60px rgba(0,0,0,.2);width:100%;max-width:420px;overflow:hidden;animation:modalIn .18s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.96) translateY(4px)}to{opacity:1;transform:none}}
+.mdl-hdr{padding:16px 20px;border-bottom:1px solid var(--n100);display:flex;align-items:center;gap:10px}
+.mdl-hdr-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mdl-hdr-icon.warn{background:var(--r50)}
+.mdl-hdr-icon.warn .ic{color:var(--r600)}
+.mdl-hdr-icon.send{background:var(--b50)}
+.mdl-hdr-icon.send .ic{color:var(--b600)}
+.mdl-hdr-text h3{font-size:14.5px;font-weight:800;color:var(--n900)}
+.mdl-hdr-text p{font-size:12px;color:var(--n500);margin-top:1px}
+.mdl-close{margin-left:auto;width:28px;height:28px;background:none;border:none;cursor:pointer;color:var(--n400);display:flex;align-items:center;justify-content:center;border-radius:6px;transition:background .12s}
+.mdl-close:hover{background:var(--n100)}
+.mdl-body{padding:18px 20px}
+.mdl-desc{font-size:13px;color:var(--n600);margin-bottom:14px;line-height:1.5}
+.chips-lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--n400);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 12px;background:var(--n100);border:1.5px solid transparent;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--n700);cursor:pointer;font-family:inherit;transition:all .12s}
+.chip:hover{background:var(--n200)}
+.chip.sel{background:var(--r50);border-color:var(--r300);color:var(--r700)}
+.mdl-igrp{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.mdl-lbl{font-size:12.5px;font-weight:600;color:var(--n700)}
+.mdl-ftr{padding:14px 20px;border-top:1px solid var(--n100);display:flex;gap:8px;justify-content:flex-end}
+.btn-cancel{padding:9px 16px;background:var(--white);border:1.5px solid var(--n200);border-radius:var(--rs);font-size:13px;font-weight:600;color:var(--n700);cursor:pointer;font-family:inherit;transition:background .12s}
+.btn-cancel:hover{background:var(--n50)}
+.btn-danger{padding:9px 16px;background:var(--r600);color:var(--white);border:none;border-radius:var(--rs);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .13s;display:flex;align-items:center;gap:6px}
+.btn-danger:hover{background:var(--r700)}
+.btn-primary{padding:9px 16px;background:var(--b600);color:var(--white);border:none;border-radius:var(--rs);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .13s;display:flex;align-items:center;gap:6px}
+.btn-primary:hover{background:#1d4ed8}
+
+/* ── Footer ──────────────────────────────────── */
+.footer{max-width:1100px;margin:24px auto 0;padding:0 16px;text-align:center}
+.footer p{font-size:12px;color:var(--n400)}
+.footer a{color:var(--g600);text-decoration:none}
+
+/* ── Responsive ──────────────────────────────── */
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .sidebar{position:static;max-height:none;overflow:visible}
+  .sb-sections{overflow:visible;max-height:none}
+}
+@media(max-width:580px){
+  .rte-addrs{grid-template-columns:1fr;gap:12px}
+  .addr.r{text-align:left}
+  .addr.r .addr-lbl{flex-direction:row}
+  .rte-arr{display:none}
+  .two-col{grid-template-columns:1fr}
+  .map-wrap{height:155px}
+  .rsep{display:none}
+  .rstat{min-width:0;flex:none}
+  .rte-stats{gap:10px}
+  .hdr-prog{display:none}
+  .scs-actions{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-in">
+    <a class="logo" href="#">
+      <svg viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="17" stroke="#111827" stroke-width="3" fill="none"/>
+        <path d="M8 20 Q20 13 32 20" stroke="#16a34a" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M11 24 Q20 18 29 24" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        <path d="M8 20 Q20 27 32 20" stroke="#111827" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".15"/>
+      </svg>
+      <div class="logo-wm">
+        <span class="t1">Central</span>
+        <span class="t2">FLEET<span class="gc">.com</span></span>
+      </div>
+    </a>
+    <div class="hdr-right">
+      <div class="hdr-prog">
+        <div class="hp-track"><div class="hp-fill" id="hp-fill"></div></div>
+        <span class="hp-txt" id="hp-txt">0 of 5</span>
+      </div>
+      <span class="hdr-carrier">Shawn Lachance LLC</span>
+    </div>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- ═══ MAIN ═══ -->
+  <main class="main" id="main-col">
+
+    <!-- Route card (always present, updated dynamically) -->
+    <div class="card" id="route-card">
+      <div class="rte-stats">
+        <div class="rstat" id="rstat-dist">
+          <svg width="15" height="15" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><circle cx="12" cy="9" r="3"/></svg>
+          <div><div class="rstat-v" id="sv-dist">…</div><div class="rstat-l">Distance</div></div>
+        </div>
+        <div class="rsep"></div>
+        <div class="rstat">
+          <svg width="15" height="15" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <div><div class="rstat-v" id="sv-time">…</div><div class="rstat-l">Drive Time</div></div>
+        </div>
+        <div class="rsep"></div>
+        <div class="rstat">
+          <svg width="15" height="15" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <div><div class="rstat-v" id="sv-qid">QTE-20260323-0003</div><div class="rstat-l">Quote ID</div></div>
+        </div>
+      </div>
+      <div class="rte-addrs">
+        <div class="addr">
+          <span class="addr-lbl"><span class="adot adot-g"></span>Pickup</span>
+          <div class="addr-city" id="r-pu-city">Gatineau, QC</div>
+          <div class="addr-st"  id="r-pu-st">Boul St-Joseph<br>Gatineau, QC, Canada</div>
+        </div>
+        <div class="rte-arr"><div class="arr-line"></div></div>
+        <div class="addr r">
+          <span class="addr-lbl">Delivery<span class="adot adot-d"></span></span>
+          <div class="addr-city" id="r-dl-city">Hawkesbury, ON</div>
+          <div class="addr-st"  id="r-dl-st">640 Main St W<br>Hawkesbury, ON K6A 2J3</div>
+        </div>
+      </div>
+      <div class="map-wrap"><div id="route-map"></div><div class="map-note">Driving route</div></div>
+    </div>
+
+    <!-- Vehicle card (always present) -->
+    <div class="card" id="vehicle-card">
+      <div class="ch">
+        <svg width="15" height="15" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        <h2 id="veh-card-title">Vehicle — 1 Unit</h2>
+      </div>
+      <div class="cb" id="vehicle-card-body"><!-- rendered by JS --></div>
+    </div>
+
+    <!-- Dynamic content area -->
+    <div id="quote-content"></div>
+
+  </main>
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar">
+    <div class="sb-prog">
+      <p class="sbp-lbl">Session Progress</p>
+      <div class="sbp-track"><div class="sbp-fill" id="sbp-fill"></div></div>
+      <div class="sbp-meta">
+        <span class="sbp-done" id="sbp-done">0 of 5 responded</span>
+        <span class="sbp-pend" id="sbp-pend">5 pending</span>
+      </div>
+    </div>
+    <div class="sb-sections" id="sb-sections"><!-- rendered by JS --></div>
+  </aside>
+
+</div>
+
+<footer class="footer">
+  <p>Central Fleet Transportation Services &nbsp;·&nbsp; <a href="mailto:orders@centralfleet.ca">orders@centralfleet.ca</a></p>
+</footer>
+
+<!-- DECLINE MODAL -->
+<div class="overlay" id="decline-overlay">
+  <div class="modal">
+    <div class="mdl-hdr">
+      <div class="mdl-hdr-icon warn">
+        <svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <div class="mdl-hdr-text">
+        <h3>Decline Quote Request</h3>
+        <p>This will remove the request from your queue</p>
+      </div>
+      <button class="mdl-close" onclick="closeDeclineModal()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="mdl-body">
+      <p class="mdl-desc">Are you sure you want to decline this request? You can reopen it later from the Declined section.</p>
+      <p class="chips-lbl">Reason <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:10.5px;">(optional)</span></p>
+      <div class="chips" id="decline-chips">
+        <button class="chip" data-r="Route not covered" onclick="toggleChip(this)">Route not covered</button>
+        <button class="chip" data-r="No availability" onclick="toggleChip(this)">No availability</button>
+        <button class="chip" data-r="Equipment mismatch" onclick="toggleChip(this)">Equipment mismatch</button>
+        <button class="chip" data-r="Price too low" onclick="toggleChip(this)">Price too low</button>
+        <button class="chip" data-r="Other" onclick="toggleChip(this)">Other</button>
+      </div>
+    </div>
+    <div class="mdl-ftr">
+      <button class="btn-cancel" onclick="closeDeclineModal()">Cancel</button>
+      <button class="btn-danger" onclick="confirmDecline()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+        Confirm Decline
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- RESEND MODAL -->
+<div class="overlay" id="resend-overlay">
+  <div class="modal">
+    <div class="mdl-hdr">
+      <div class="mdl-hdr-icon send">
+        <svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </div>
+      <div class="mdl-hdr-text">
+        <h3>Resend Notification</h3>
+        <p>Send a reminder to the carrier</p>
+      </div>
+      <button class="mdl-close" onclick="closeResendModal()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="mdl-body">
+      <div class="mdl-igrp">
+        <label class="mdl-lbl">Recipient</label>
+        <input type="email" id="resend-to" value="dispatch@shawnlachance.ca"/>
+      </div>
+      <div class="mdl-igrp">
+        <label class="mdl-lbl">Subject</label>
+        <input type="text" id="resend-subject" value="Reminder: Quote Request Pending — Central Fleet"/>
+      </div>
+      <div class="mdl-igrp">
+        <label class="mdl-lbl">Message</label>
+        <textarea id="resend-msg" style="min-height:90px">Hi Shawn,
+
+You have a pending quote request from Central Fleet. Please review and submit your quote at your earliest convenience.
+
+Thank you,
+Central Fleet Team</textarea>
+      </div>
+    </div>
+    <div class="mdl-ftr">
+      <button class="btn-cancel" onclick="closeResendModal()">Cancel</button>
+      <button class="btn-primary" onclick="confirmResend()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Send Notification
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ════════════════════════════════════════════════
+   ICONS — Heroicons outline style
+════════════════════════════════════════════════ */
+const IC = {
+  pin:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><circle cx="12" cy="9" r="3"/></svg>`,
+  car:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>`,
+  clock:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`,
+  check:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`,
+  checkC: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+  xC:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>`,
+  doc:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>`,
+  dollar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>`,
+  mail:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`,
+  bell:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>`,
+  send:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+  refresh:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>`,
+  edit:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+  trash:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>`,
+  chevD:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
+  chevR:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+  arrR:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+  list:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r=".5" fill="currentColor"/><circle cx="3" cy="12" r=".5" fill="currentColor"/><circle cx="3" cy="18" r=".5" fill="currentColor"/></svg>`,
+  warn:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  cal:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+};
+function ic(name,sz=14){return IC[name]?IC[name].replace('<svg ',`<svg width="${sz}" height="${sz}" class="ic" `):''}
+
+/* ════════════════════════════════════════════════
+   DATA
+════════════════════════════════════════════════ */
+const TODAY = new Date('2026-03-24');
+
+const QUOTES = [
+  { id:'QTE-20260322-0001',
+    vehicles:[{name:'2023 Honda Civic',type:'Sedan',vin:'2HGFE2F52PH012345',cond:'Running',transport:'Open'}],
+    pu:{city:'Montréal',prov:'QC',street:'1234 Rue Sainte-Catherine O',coords:[45.5017,-73.5673]},
+    dl:{city:'Ottawa',prov:'ON',street:'111 Wellington St',coords:[45.4215,-75.6919]},
+    deadline:'2026-03-28', status:'pending', submittedData:null, declineReason:null,
+    timeline:[
+      {icon:'doc', label:'Request created',       time:'Mar 20 · 09:12',resend:false},
+      {icon:'mail',label:'Quote request sent',    time:'Mar 22 · 08:30',resend:true},
+      {icon:'bell',label:'Reminder notification', time:'Mar 23 · 10:00',resend:true},
+    ]},
+  { id:'QTE-20260321-0002',
+    vehicles:[
+      {name:'2022 Ford F-150',    type:'Pickup',vin:'1FTEW1EP2NFC98765',cond:'Running',transport:'Open'},
+      {name:'2023 Honda Civic',   type:'Sedan', vin:'2HGFE2F52PH55555',cond:'Running',transport:'Open'},
+      {name:'2024 Toyota RAV4',   type:'SUV',   vin:'2T3RWRFV4MW88888',cond:'Not Running',transport:'Enclosed'},
+    ],
+    pu:{city:'Toronto',prov:'ON',street:'100 King St W',coords:[43.6486,-79.3833]},
+    dl:{city:'Kingston',prov:'ON',street:'216 Ontario St',coords:[44.2312,-76.4860]},
+    deadline:'2026-04-02', status:'pending', submittedData:null, declineReason:null,
+    timeline:[
+      {icon:'doc', label:'Request created',    time:'Mar 18 · 14:00',resend:false},
+      {icon:'mail',label:'Quote request sent', time:'Mar 21 · 09:00',resend:true},
+    ]},
+  { id:'QTE-20260323-0003',
+    vehicles:[{name:'2024 Nissan Kicks',type:'SUV',vin:'3N1CP5CV2RL508082',cond:'Running',transport:'Open'}],
+    pu:{city:'Gatineau',prov:'QC',street:'Boul St-Joseph',coords:[45.4765,-75.6890]},
+    dl:{city:'Hawkesbury',prov:'ON',street:'640 Main St W',coords:[45.6083,-74.6001]},
+    deadline:'2026-04-06', status:'pending', submittedData:null, declineReason:null,
+    timeline:[
+      {icon:'doc', label:'Request created',    time:'Mar 22 · 11:00',resend:false},
+      {icon:'mail',label:'Quote request sent', time:'Mar 23 · 08:30',resend:true},
+    ]},
+  { id:'QTE-20260320-0004',
+    vehicles:[{name:'2021 Toyota RAV4',type:'SUV',vin:'2T3RWRFV4MW054321',cond:'Running',transport:'Enclosed'}],
+    pu:{city:'Ottawa',prov:'ON',street:'55 Laurier Ave W',coords:[45.4215,-75.6919]},
+    dl:{city:'Brockville',prov:'ON',street:'1 King St W',coords:[44.5895,-75.6861]},
+    deadline:'2026-04-10', status:'submitted',
+    submittedData:{rateMode:'single',baseRate:450,fuelIncluded:false,fuelSurcharge:8.5,transitDays:2,notes:'Available Mon–Fri only.',submittedAt:'Mar 22, 2026 · 3:45 PM'},
+    declineReason:null,
+    timeline:[
+      {icon:'doc',  label:'Request created',    time:'Mar 19 · 08:00',resend:false},
+      {icon:'mail', label:'Quote request sent', time:'Mar 20 · 09:30',resend:false},
+      {icon:'checkC',label:'Quote submitted',   time:'Mar 22 · 15:45',resend:false},
+    ]},
+  { id:'QTE-20260319-0005',
+    vehicles:[{name:'2020 Toyota Corolla',type:'Sedan',vin:'5YFB4MDE3LP067890',cond:'Running',transport:'Open'}],
+    pu:{city:'Gatineau',prov:'QC',street:'320 Boul de la Cité',coords:[45.4475,-75.7280]},
+    dl:{city:'Arnprior',prov:'ON',street:'105 John St N',coords:[45.4267,-76.3553]},
+    deadline:'2026-04-14', status:'declined', submittedData:null, declineReason:'Route not covered',
+    timeline:[
+      {icon:'doc', label:'Request created',    time:'Mar 18 · 10:00',resend:false},
+      {icon:'mail',label:'Quote request sent', time:'Mar 19 · 09:00',resend:false},
+      {icon:'xC',  label:'Quote declined',     time:'Mar 23 · 11:30',resend:false},
+    ]},
+];
+
+let marketRates = [
+  {id:'mr1',type:'SUV',  transport:'Open',    rate:420,fuelPct:7,       fuelIncl:false,src:'Historical avg',date:'Mar 20'},
+  {id:'mr2',type:'SUV',  transport:'Open',    rate:480,fuelPct:0,       fuelIncl:true, src:'Market rate',   date:'Mar 15'},
+  {id:'mr3',type:'Sedan',transport:'Open',    rate:320,fuelPct:6,       fuelIncl:false,src:'Market rate',   date:'Mar 10'},
+];
+
+/* ════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════ */
+const S = {
+  currentId: 'QTE-20260323-0003',
+  view:       'form',     // form | success | completed | declined
+  rateMode:   'single',
+  declineReason: null,
+  lastSubmittedData: null,
+  tlOpen: false,
+  formTabOpen: 'quote',   // quote | rates
+  vehExpanded: {},        // id → bool
+};
+
+/* ════════════════════════════════════════════════
+   HELPERS
+════════════════════════════════════════════════ */
+const $  = id => document.getElementById(id);
+const gq = id => QUOTES.find(q=>q.id===id);
+function deadlineDays(d){return Math.ceil((new Date(d+'T00:00:00')-TODAY)/86400000)}
+function urgClass(d){const n=deadlineDays(d);return n<=4?'urg':n<=9?'soon':'norm'}
+function fmtLong(d){return new Date(d+'T00:00:00').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'})}
+function fmtShort(d){return new Date(d+'T00:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric'})}
+function now(){return new Date().toLocaleString('en-CA',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}
+function cap(s){return s?s[0]+s.slice(1).toLowerCase():s}
+function vtypeIcon(t){return t==='Pickup'?ic('car',13):t==='SUV'?ic('car',13):ic('car',13)}
+
+/* ════════════════════════════════════════════════
+   MAP
+════════════════════════════════════════════════ */
+let leafMap=null,routeL=null,puMark=null,dlMark=null,puLabel=null,dlLabel=null;
+
+function mkPin(col){return L.divIcon({html:`<div style="width:13px;height:13px;background:${col};border:2.5px solid #fff;border-radius:50%;box-shadow:0 2px 5px rgba(0,0,0,.3)"></div>`,className:'',iconSize:[13,13],iconAnchor:[6,6]})}
+function mkLabel(ll,txt,cls){return L.tooltip({permanent:true,direction:'top',offset:[0,-11],opacity:1}).setContent(`<span class="mpin ${cls}">${txt}</span>`).setLatLng(ll).addTo(leafMap)}
+
+function initMap(pu,dl){
+  leafMap=L.map('route-map',{zoomControl:false,attributionControl:false,scrollWheelZoom:false,dragging:false,doubleClickZoom:false,touchZoom:false,keyboard:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(leafMap);
+  updateMap(pu,dl);
+}
+
+function updateMap(pu,dl){
+  [routeL,puMark,dlMark,puLabel,dlLabel].forEach(l=>{if(l)leafMap.removeLayer(l)});
+  routeL=puMark=dlMark=puLabel=dlLabel=null;
+  puMark=L.marker(pu,{icon:mkPin('#16a34a')}).addTo(leafMap);
+  dlMark=L.marker(dl,{icon:mkPin('#111827')}).addTo(leafMap);
+  puLabel=mkLabel(pu,'Pickup','pu');
+  dlLabel=mkLabel(dl,'Delivery','dl');
+  leafMap.fitBounds(L.latLngBounds([pu,dl]),{padding:[34,34]});
+  $('sv-dist').textContent='…';$('sv-time').textContent='…';
+  fetch(`https://router.project-osrm.org/route/v1/driving/${pu[1]},${pu[0]};${dl[1]},${dl[0]}?overview=full&geometries=geojson`)
+  .then(r=>r.json()).then(d=>{
+    if(!d.routes||!d.routes[0])return;
+    const rt=d.routes[0];
+    const coords=rt.geometry.coordinates.map(c=>[c[1],c[0]]);
+    routeL=L.polyline(coords,{color:'#16a34a',weight:3.5,opacity:.85}).addTo(leafMap);
+    const km=Math.round(rt.distance/1000),h=Math.floor(rt.duration/3600),m=Math.round((rt.duration%3600)/60);
+    $('sv-dist').textContent=km+' km';
+    $('sv-time').textContent=h+'h '+m+'m';
+  }).catch(()=>{
+    routeL=L.polyline([pu,dl],{color:'#16a34a',weight:2.5,opacity:.7,dashArray:'7 5'}).addTo(leafMap);
+  });
+}
+
+/* ════════════════════════════════════════════════
+   VEHICLE CARD
+════════════════════════════════════════════════ */
+function renderVehicleCard(q){
+  const v=q.vehicles;
+  $('veh-card-title').textContent=`Vehicle${v.length>1?'s':''} — ${v.length} Unit${v.length>1?'s':''}`;
+  const first=v[0];
+  const expanded=S.vehExpanded[q.id]||false;
+
+  let html=`<div class="veh-row">
+    <div class="veh-icon">${ic('car',22)}</div>
+    <div class="veh-meta">
+      <div class="veh-name">${first.name}</div>
+      <div class="veh-vin">VIN: ${first.vin}</div>
+      <div class="badge-row">
+        <span class="badge bt">${first.type}</span>
+        <span class="badge bc">${first.cond}</span>
+        <span class="badge bx">${first.transport} Transport</span>
+      </div>
+    </div>
+  </div>`;
+
+  if(v.length>1){
+    html+=`<div class="veh-extra">`;
+    if(!expanded){
+      html+=`<button class="veh-more-btn" onclick="expandVeh('${q.id}')">
+        ${ic('chevD',13)} +${v.length-1} more vehicle${v.length-1>1?'s':''}
+      </button>`;
+    } else {
+      html+=`<button class="veh-more-btn" onclick="collapseVeh('${q.id}')">
+        ${ic('chevD',13)} Hide additional vehicles
+      </button>
+      <div class="veh-list">`;
+      v.slice(1).forEach(vv=>{
+        html+=`<div class="veh-item">
+          <div class="veh-icon" style="width:36px;height:36px">${ic('car',18)}</div>
+          <div class="veh-item-info">
+            <div class="veh-item-name">${vv.name}</div>
+            <div class="veh-item-vin">VIN: ${vv.vin} &nbsp;·&nbsp; ${vv.type} &nbsp;·&nbsp; ${vv.transport}</div>
+          </div>
+          <div class="badge-row"><span class="badge bt" style="font-size:9.5px">${vv.type}</span></div>
+        </div>`;
+      });
+      html+=`</div>`;
+    }
+    html+=`</div>`;
+  }
+  $('vehicle-card-body').innerHTML=html;
+}
+function expandVeh(id){S.vehExpanded[id]=true;renderVehicleCard(gq(id))}
+function collapseVeh(id){S.vehExpanded[id]=false;renderVehicleCard(gq(id))}
+
+/* ════════════════════════════════════════════════
+   TIMELINE
+════════════════════════════════════════════════ */
+function renderTimeline(q){
+  const evCount=q.timeline.length;
+  const dotClass={doc:'ev-doc',mail:'ev-mail',bell:'ev-bell',checkC:'ev-check',xC:'ev-x'};
+  const items=q.timeline.map((e,i)=>`
+    <div class="tl-item">
+      <div class="tl-dot ${dotClass[e.icon]||'ev-doc'}">${ic(e.icon,12)}</div>
+      <div class="tl-content">
+        <div class="tl-label">${e.label}</div>
+        <div class="tl-time">${e.time}</div>
+        ${e.resend?`<button class="tl-resend" onclick="openResendModal()">${ic('send',11)} Resend</button>`:''}
+      </div>
+    </div>`).join('');
+  return `<div class="tl-wrap">
+    <button class="tl-toggle ${S.tlOpen?'open':''}" id="tl-btn" onclick="toggleTimeline()">
+      ${ic('list',13)}&nbsp;Activity
+      <span class="tl-count">(${evCount} events)</span>
+      <span class="tl-chev">${ic('chevD',14)}</span>
+    </button>
+    <div class="tl-body ${S.tlOpen?'open':''}" id="tl-body">
+      <div class="tl-inner">${items}</div>
+    </div>
+  </div>`;
+}
+
+/* ════════════════════════════════════════════════
+   MARKET RATES TAB
+════════════════════════════════════════════════ */
+function renderMarketRates(q){
+  const route=`${q.pu.city} → ${q.dl.city}`;
+  const cards=marketRates.map(r=>`
+    <div class="mr-card" id="${r.id}">
+      <div class="mr-info">
+        <div class="mr-route">${route}</div>
+        <div class="mr-meta">${r.type} · ${r.transport} · ${r.src} · ${r.date}</div>
+      </div>
+      <div class="mr-price">$${r.rate}${r.fuelIncl?'<span style="font-size:10px;font-weight:500;color:#6b7280"> incl. fuel</span>':`<span style="font-size:10px;font-weight:500;color:#6b7280"> +${r.fuelPct}% fuel</span>`}</div>
+      <button class="mr-del" title="Remove rate" onclick="deleteRate('${r.id}')">${ic('trash',13)}</button>
+    </div>`).join('');
+  const empty=marketRates.length===0?`<div class="mr-empty">${ic('list',18)}<br>No rate references</div>`:'';
+  return `<div class="mr-header">
+    <div class="mr-header-l">Reference rates for <strong>${route}</strong></div>
+  </div>
+  <div class="mr-list" id="mr-list">${cards||empty}</div>`;
+}
+
+/* ════════════════════════════════════════════════
+   FORM VIEW (pending quote)
+════════════════════════════════════════════════ */
+function renderFormView(q){
+  const dl=fmtLong(q.deadline);
+  const days=deadlineDays(q.deadline);
+  const urg=urgClass(q.deadline);
+  const dlColor=urg==='urg'?'#fef2f2,#fecaca,#b91c1c':urg==='soon'?'#fff7ed,#fed7aa,#ea580c':'#fff7ed,#fed7aa,#9a3412';
+  const [dlBg,dlBdr,dlTxt]=dlColor.split(',');
+
+  return `
+  <div class="card">
+    <div class="form-tabs">
+      <button class="ftab ${S.formTabOpen==='quote'?'active':''}" onclick="switchFormTab('quote')">Submit Quote</button>
+      <button class="ftab ${S.formTabOpen==='rates'?'active':''}" onclick="switchFormTab('rates')">Market Rates</button>
+    </div>
+
+    <!-- TAB: Quote Form -->
+    <div class="fpanel ${S.formTabOpen==='quote'?'active':''}" id="tab-quote">
+      <div class="cb">
+        <div class="dl-banner" style="background:${dlBg};border-color:${dlBdr}">
+          ${ic('cal',14)}
+          <span class="dl-txt" style="color:${dlTxt}">Response required by <strong>${dl}</strong>${days<=4?' — Urgent':days<=9?' — Soon':''}</span>
+        </div>
+
+        <p class="slbl">Pricing Structure</p>
+        <div class="rtoggle">
+          <button class="rtbtn ${S.rateMode==='single'?'active':''}" id="rt-single" onclick="switchRate('single')">Single Rate</button>
+          <button class="rtbtn ${S.rateMode==='multi'?'active':''}" id="rt-multi" onclick="switchRate('multi')">By Vehicle Type</button>
+        </div>
+
+        <!-- Single rate -->
+        <div class="panel ${S.rateMode==='single'?'active':''}" id="p-single">
+          <div class="two-col" style="align-items:end">
+            <div class="igrp">
+              <label class="ilbl" for="base-rate">Base Rate <span class="rdot"></span></label>
+              <div class="iwrap"><span class="ipre">$</span><input type="number" id="base-rate" class="pl" placeholder="0.00" step="0.01" min="0"/></div>
+            </div>
+            <div class="igrp fuel-fld" id="fuel-fld">
+              <label class="ilbl" for="fuel-s">Fuel Surcharge</label>
+              <div class="iwrap"><input type="number" id="fuel-s" class="pr" placeholder="0" step="0.1" min="0" max="100"/><span class="isuf">%</span></div>
+            </div>
+          </div>
+          <label class="fuel-row" for="fuel-incl">
+            <input type="checkbox" id="fuel-incl" onchange="toggleSingleFuel(this)"/>
+            <span>Fuel included — no separate surcharge</span>
+          </label>
+        </div>
+
+        <!-- Multi rate -->
+        <div class="panel ${S.rateMode==='multi'?'active':''}" id="p-multi">
+          <div class="rtable-wrap">
+            <table class="rtable">
+              <thead><tr>
+                <th>Vehicle Type</th><th>Base Rate</th>
+                <th class="ctr">Fuel Incl.</th><th>Fuel %</th>
+              </tr></thead>
+              <tbody>
+                ${['Sedan','SUV','Pickup'].map((t,i)=>`<tr>
+                  <td><div class="vtc">${ic('car',14)}<span class="vtn">${t}</span></div></td>
+                  <td><div class="tw"><span class="tp">$</span><input type="number" class="tr" placeholder="0.00" step="0.01" min="0"/></div></td>
+                  <td class="chk-ctr"><input type="checkbox" onchange="toggleRowFuel(this,${i})"/></td>
+                  <td class="pct" id="pct-${i}"><div class="tw"><input type="number" class="tf" placeholder="0" step="0.1" min="0" max="100"/><span class="ts">%</span></div></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="div"></div>
+
+        <div class="igrp">
+          <label class="ilbl" for="transit">Transit Time <span class="rdot"></span></label>
+          <div class="iwrap" style="max-width:160px">
+            <input type="number" id="transit" class="pr" placeholder="1" min="1" max="30"/>
+            <span class="isuf" style="right:10px">days</span>
+          </div>
+          <span class="ihint">Business days to complete delivery</span>
+        </div>
+
+        <div class="igrp" style="margin-top:15px">
+          <label class="ilbl" for="notes">Notes <span style="font-weight:400;color:var(--n400);font-size:11px">(optional)</span></label>
+          <textarea id="notes" placeholder="Special conditions, equipment, or terms…"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-submit" onclick="handleSubmit()">
+            ${ic('checkC',17)} Submit Quote
+          </button>
+          <button class="btn-decline-link" onclick="openDeclineModal()">
+            ${ic('xC',13)} Can't fulfill this request? Decline
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: Market Rates -->
+    <div class="fpanel ${S.formTabOpen==='rates'?'active':''}" id="tab-rates">
+      <div class="cb">${renderMarketRates(q)}</div>
+    </div>
+  </div>
+
+  ${renderTimeline(q)}`;
+}
+
+/* ════════════════════════════════════════════════
+   SUCCESS VIEW
+════════════════════════════════════════════════ */
+function renderSuccessView(q){
+  const sd=S.lastSubmittedData||{};
+  const pending=QUOTES.filter(x=>x.status==='pending'&&x.id!==q.id);
+  const nextQ=pending.sort((a,b)=>new Date(a.deadline)-new Date(b.deadline))[0]||null;
+
+  const fuelLine=sd.fuelIncluded?'Included in rate':`${sd.fuelSurcharge||0}%`;
+  const total=sd.baseRate?(sd.fuelIncluded?sd.baseRate:Math.round(sd.baseRate*(1+(sd.fuelSurcharge||0)/100))):0;
+
+  const summaryRows=[
+    {l:'Route',v:`${q.pu.city} → ${q.dl.city}`},
+    {l:'Vehicle(s)',v:q.vehicles.map(v=>v.name).join(', ')},
+    {l:'Base Rate',v:`$${sd.baseRate||0}`},
+    {l:'Fuel',v:fuelLine},
+    {l:'Total (est.)',v:`$${total}`},
+    {l:'Transit',v:`${sd.transitDays||'—'} business day${sd.transitDays!==1?'s':''}`},
+    ...(sd.notes?[{l:'Notes',v:sd.notes}]:[]),
+  ];
+
+  let nextBlock='';
+  if(nextQ){
+    const urg=urgClass(nextQ.deadline);
+    nextBlock=`<div class="next-cta">
+      <div class="nc-eye">Keep going</div>
+      <div class="nc-count">You have ${pending.length} more pending quote${pending.length!==1?'s':''}</div>
+      <div class="nc-next">Next: <strong>${nextQ.pu.city} → ${nextQ.dl.city}</strong> · Due ${fmtShort(nextQ.deadline)}${urg==='urg'?' · <span style="color:#f87171;font-weight:800">Urgent</span>':''}</div>
+      <button class="btn-continue" onclick="loadQuote('${nextQ.id}','form')">
+        ${ic('arrR',15)} Continue to Next Quote
+      </button>
+    </div>`;
+  } else {
+    nextBlock=`<div class="all-done">
+      <div class="all-done-title">${ic('checkC',18)} All quotes completed!</div>
+      <div class="all-done-sub">Central Fleet will review your submissions and be in touch.</div>
+    </div>`;
+  }
+
+  return `
+  <div class="card">
+    <div class="ch">${ic('checkC',15)}<h2>Quote Submitted</h2></div>
+    <div class="cb">
+      <div class="scs-banner">
+        <div class="scs-icon">${ic('check',18)}</div>
+        <div>
+          <div class="scs-title">Quote Submitted Successfully</div>
+          <div class="scs-sub">${q.pu.city} → ${q.dl.city} &nbsp;·&nbsp; ${q.id}</div>
+        </div>
+      </div>
+      <div class="scs-summary">
+        <div class="scs-summary-title">Submission Summary</div>
+        ${summaryRows.map(r=>`<div class="scs-row"><span class="scs-row-l">${r.l}</span><span class="scs-row-v">${r.v}</span></div>`).join('')}
+        <div class="scs-ts">Submitted ${now()}</div>
+      </div>
+      <div class="scs-actions">
+        <button class="btn-outline" onclick="loadQuote('${q.id}','completed')">
+          ${ic('doc',14)} View Quote
+        </button>
+        <button class="btn-outline" onclick="goToPending()">
+          ${ic('list',14)} All Pending Quotes
+        </button>
+      </div>
+      ${nextBlock}
+    </div>
+  </div>
+  ${renderTimeline(q)}`;
+}
+
+/* ════════════════════════════════════════════════
+   COMPLETED VIEW (read-only)
+════════════════════════════════════════════════ */
+function renderCompletedView(q){
+  const sd=q.submittedData;
+  const fuelLine=sd.fuelIncluded?'Included in rate':`${sd.fuelSurcharge}%`;
+  const total=sd.fuelIncluded?sd.baseRate:Math.round(sd.baseRate*(1+sd.fuelSurcharge/100));
+  const fields=[
+    ['Base Rate',`$${sd.baseRate}`],
+    ['Fuel',fuelLine],
+    ['Total (est.)',`$${total}`],
+    ['Transit Time',`${sd.transitDays} business day${sd.transitDays!==1?'s':''}`],
+    ...(sd.notes?[['Notes',sd.notes]]:[]),
+  ];
+  return `
+  <div class="card">
+    <div class="ch">${ic('checkC',15)}<h2>Submitted Quote</h2>
+      <div class="ch-right"><span class="ro-badge submitted">${ic('checkC',12)} Submitted</span></div>
+    </div>
+    <div class="cb">
+      <div class="ro-header">
+        <span style="font-size:13px;color:var(--n700)">${q.pu.city} → ${q.dl.city}</span>
+        <span class="ro-submitted-at">Submitted ${sd.submittedAt}</span>
+      </div>
+      <div class="ro-card">
+        ${fields.map(([l,v])=>`<div class="ro-field"><span class="ro-fl">${l}</span><span class="ro-fv">${v}</span></div>`).join('')}
+      </div>
+      <div class="ro-actions">
+        <button class="btn-resubmit" onclick="editAndResubmit('${q.id}')">
+          ${ic('edit',15)} Edit &amp; Resubmit
+        </button>
+      </div>
+    </div>
+  </div>
+  ${renderTimeline(q)}`;
+}
+
+/* ════════════════════════════════════════════════
+   DECLINED VIEW
+════════════════════════════════════════════════ */
+function renderDeclinedView(q){
+  return `
+  <div class="card">
+    <div class="ch">${ic('xC',15)}<h2>Declined Request</h2>
+      <div class="ch-right"><span class="ro-badge declined">${ic('xC',12)} Declined</span></div>
+    </div>
+    <div class="cb">
+      <div class="ro-header">
+        <span style="font-size:13px;color:var(--n700)">${q.pu.city} → ${q.dl.city}</span>
+      </div>
+      ${q.declineReason?`<div class="ro-reason">${ic('warn',15)}<span>Reason: <strong>${q.declineReason}</strong></span></div>`:''}
+      <p style="font-size:13px;color:var(--n600);margin-bottom:14px">Changed your mind? You can reopen this request and submit a quote.</p>
+      <div class="ro-actions">
+        <button class="btn-reopen" onclick="reopenQuote('${q.id}')">
+          ${ic('refresh',15)} Reopen &amp; Submit Quote
+        </button>
+      </div>
+    </div>
+  </div>
+  ${renderTimeline(q)}`;
+}
+
+/* ════════════════════════════════════════════════
+   MAIN RENDER
+════════════════════════════════════════════════ */
+function renderMain(id, view){
+  const q=gq(id);
+  S.currentId=id; S.view=view;
+
+  // Route card
+  $('sv-qid').textContent=q.id;
+  $('r-pu-city').textContent=`${q.pu.city}, ${q.pu.prov}`;
+  $('r-pu-st').innerHTML=`${q.pu.street}<br>${q.pu.city}, ${q.pu.prov}, Canada`;
+  $('r-dl-city').textContent=`${q.dl.city}, ${q.dl.prov}`;
+  $('r-dl-st').innerHTML=`${q.dl.street}<br>${q.dl.city}, ${q.dl.prov}`;
+
+  // Vehicle card
+  renderVehicleCard(q);
+
+  // Content
+  let html='';
+  if(view==='form')       html=renderFormView(q);
+  else if(view==='success')   html=renderSuccessView(q);
+  else if(view==='completed') html=renderCompletedView(q);
+  else if(view==='declined')  html=renderDeclinedView(q);
+  $('quote-content').innerHTML=html;
+
+  // Map
+  updateMap(q.pu.coords,q.dl.coords);
+
+  // Sidebar
+  renderSidebar();
+  renderProgress();
+}
+
+/* ════════════════════════════════════════════════
+   LOAD QUOTE (with transition)
+════════════════════════════════════════════════ */
+function loadQuote(id, view){
+  const q=gq(id);
+  if(!q)return;
+  view=view||(q.status==='submitted'?'completed':q.status==='declined'?'declined':'form');
+  const mc=$('main-col');
+  S.tlOpen=false;
+  S.formTabOpen='quote';
+  mc.classList.add('fading');
+  setTimeout(()=>{renderMain(id,view);mc.classList.remove('fading');window.scrollTo({top:0,behavior:'smooth'})},180);
+}
+
+function goToPending(){
+  const next=QUOTES.filter(q=>q.status==='pending').sort((a,b)=>new Date(a.deadline)-new Date(b.deadline))[0];
+  if(next)loadQuote(next.id,'form');
+}
+
+/* ════════════════════════════════════════════════
+   SUBMIT
+════════════════════════════════════════════════ */
+function handleSubmit(){
+  const br=parseFloat($('base-rate')?.value||0);
+  if(S.rateMode==='single'&&(!br||br<=0)){
+    const el=$('base-rate');el.style.borderColor='#dc2626';el.focus();
+    setTimeout(()=>{el.style.borderColor=''},2000);return;
+  }
+  const tr=parseInt($('transit')?.value||0);
+  if(!tr||tr<1){
+    const el=$('transit');if(el){el.style.borderColor='#dc2626';el.focus();setTimeout(()=>{el.style.borderColor=''},2000);}return;
+  }
+  const fuelIncl=$('fuel-incl')?.checked||false;
+  const fuelPct=parseFloat($('fuel-s')?.value||0);
+  S.lastSubmittedData={
+    rateMode:S.rateMode, baseRate:br, fuelIncluded:fuelIncl,
+    fuelSurcharge:fuelPct, transitDays:tr, notes:$('notes')?.value||'',
+    submittedAt:now(),
+  };
+  const q=gq(S.currentId);
+  q.status='submitted';
+  q.submittedData=S.lastSubmittedData;
+  q.timeline.push({icon:'checkC',label:'Quote submitted',time:now().replace(',','').replace(' at',''),resend:false});
+  renderMain(S.currentId,'success');
+}
+
+/* ════════════════════════════════════════════════
+   DECLINE FLOW
+════════════════════════════════════════════════ */
+function openDeclineModal(){S.declineReason=null;$('decline-chips').querySelectorAll('.chip').forEach(c=>c.classList.remove('sel'));$('decline-overlay').classList.add('show')}
+function closeDeclineModal(){$('decline-overlay').classList.remove('show')}
+function toggleChip(el){$('decline-chips').querySelectorAll('.chip').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');S.declineReason=el.dataset.r||null}
+function confirmDecline(){
+  const q=gq(S.currentId);
+  q.status='declined';q.declineReason=S.declineReason;
+  q.timeline.push({icon:'xC',label:'Quote declined'+(S.declineReason?' — '+S.declineReason:''),time:now().replace(',','').replace(' at',''),resend:false});
+  closeDeclineModal();
+  renderMain(S.currentId,'declined');
+}
+
+/* ════════════════════════════════════════════════
+   REOPEN / EDIT
+════════════════════════════════════════════════ */
+function reopenQuote(id){
+  const q=gq(id);q.status='pending';q.declineReason=null;
+  q.timeline.push({icon:'refresh',label:'Quote reopened',time:now().replace(',','').replace(' at',''),resend:false});
+  loadQuote(id,'form');
+}
+function editAndResubmit(id){
+  const q=gq(id);q.status='pending';
+  q.timeline.push({icon:'edit',label:'Editing quote for resubmission',time:now().replace(',','').replace(' at',''),resend:false});
+  loadQuote(id,'form');
+}
+
+/* ════════════════════════════════════════════════
+   RESEND MODAL
+════════════════════════════════════════════════ */
+function openResendModal(){$('resend-overlay').classList.add('show')}
+function closeResendModal(){$('resend-overlay').classList.remove('show')}
+function confirmResend(){
+  closeResendModal();
+  const q=gq(S.currentId);
+  q.timeline.push({icon:'send',label:'Notification resent to '+$('resend-to').value,time:now().replace(',','').replace(' at',''),resend:false});
+  // Re-render timeline if open
+  if(S.tlOpen)renderMain(S.currentId,S.view);
+}
+
+/* ════════════════════════════════════════════════
+   TIMELINE TOGGLE
+════════════════════════════════════════════════ */
+function toggleTimeline(){S.tlOpen=!S.tlOpen;$('quote-content').innerHTML=renderFormOrCurrent()}
+function renderFormOrCurrent(){
+  const q=gq(S.currentId);
+  if(S.view==='form')       return renderFormView(q);
+  if(S.view==='success')    return renderSuccessView(q);
+  if(S.view==='completed')  return renderCompletedView(q);
+  if(S.view==='declined')   return renderDeclinedView(q);
+  return '';
+}
+
+/* ════════════════════════════════════════════════
+   FORM CONTROLS
+════════════════════════════════════════════════ */
+function switchFormTab(tab){S.formTabOpen=tab;$('quote-content').innerHTML=renderFormOrCurrent()}
+function switchRate(type){
+  S.rateMode=type;
+  ['single','multi'].forEach(t=>{
+    const p=$(`p-${t}`);const b=$(`rt-${t}`);
+    if(p)p.classList.toggle('active',t===type);
+    if(b)b.classList.toggle('active',t===type);
+  });
+}
+function toggleSingleFuel(cb){
+  const f=$('fuel-fld'),i=$('fuel-s');
+  if(cb.checked){f.classList.add('hide');if(i)i.value=''} else f.classList.remove('hide');
+}
+function toggleRowFuel(cb,idx){
+  const c=$(`pct-${idx}`),i=c?.querySelector('input');
+  if(cb.checked){c?.classList.add('off');if(i)i.value=''}else c?.classList.remove('off');
+}
+
+/* ════════════════════════════════════════════════
+   MARKET RATES
+════════════════════════════════════════════════ */
+function deleteRate(id){
+  const el=$(id);
+  if(el){el.style.opacity='0';el.style.maxHeight='0';el.style.padding='0';el.style.marginBottom='0';el.style.overflow='hidden';el.style.transition='all .25s';}
+  setTimeout(()=>{marketRates=marketRates.filter(r=>r.id!==id);$('quote-content').innerHTML=renderFormOrCurrent();},260);
+}
+
+/* ════════════════════════════════════════════════
+   PROGRESS
+════════════════════════════════════════════════ */
+function renderProgress(){
+  const total=QUOTES.length;
+  const responded=QUOTES.filter(q=>q.status==='submitted'||q.status==='declined').length;
+  const pending=QUOTES.filter(q=>q.status==='pending').length;
+  const pct=(responded/total)*100;
+  $('sbp-fill').style.width=pct+'%';
+  $('hp-fill').style.width=pct+'%';
+  $('sbp-done').textContent=responded+' of '+total+' responded';
+  $('sbp-pend').textContent=pending+' pending';
+  $('hp-txt').textContent=responded+' of '+total;
+}
+
+/* ════════════════════════════════════════════════
+   SIDEBAR
+════════════════════════════════════════════════ */
+const SB_STATE={pending:true,completed:false,declined:false};
+
+function toggleSection(key){SB_STATE[key]=!SB_STATE[key];renderSidebar()}
+
+function renderSidebarItem(q){
+  const isCurrent=q.id===S.currentId;
+  const isDone=q.status==='submitted';
+  const isDecl=q.status==='declined';
+  const urg=urgClass(q.deadline);
+  const urgLabel=urg==='urg'?`${ic('warn',10)} ${fmtShort(q.deadline)} · Urgent`:`${fmtShort(q.deadline)}${urg==='soon'?' · Soon':''}`;
+  const v1=q.vehicles[0];
+  const extraVeh=q.vehicles.length>1?`<span class="sqi-vmore">+${q.vehicles.length-1} more</span>`:'';
+
+  let statusBadge='';
+  if(isCurrent) statusBadge=`<span class="sqi-status viewing">Viewing</span>`;
+  else if(isDone) statusBadge=`<span class="sqi-status done">${ic('checkC',10)} Submitted</span>`;
+  else if(isDecl) statusBadge=`<span class="sqi-status decl">${ic('xC',10)} Declined</span>`;
+  else statusBadge=`<span class="sqi-status pend">Pending</span>`;
+
+  let actionBtn='';
+  if(isDone||isDecl) actionBtn=`<div class="sqi-done-tag ${isDone?'sub':'dec'}">${isDone?ic('checkC',11):ic('xC',11)} ${isDone?'Quote submitted':'Declined'}</div>`;
+  else actionBtn=`<button class="sqi-btn" onclick="event.stopPropagation();loadQuote('${q.id}','form')">Open Quote ${ic('chevR',11)}</button>`;
+
+  return `<div class="sqi ${isCurrent?'sqi-cur':''} ${isDone||isDecl?'sqi-done-item':''}" onclick="${!isDone&&!isDecl?`loadQuote('${q.id}')`:isDone?`loadQuote('${q.id}','completed')`:`loadQuote('${q.id}','declined')`}">
+    <div class="sqi-top">
+      <span class="sqi-dl ${urg}">${urgLabel}</span>
+      ${statusBadge}
+    </div>
+    <div class="sqi-id">${q.id}</div>
+    <div class="sqi-route">${q.pu.city} → ${q.dl.city}</div>
+    <div class="sqi-veh">${ic('car',11)} ${v1.name} ${extraVeh}</div>
+    ${actionBtn}
+  </div>`;
+}
+
+function renderSidebar(){
+  const sections=[
+    {key:'pending',  label:'Pending Quotes', iconKey:'list',  iconCls:'pend', quotes:QUOTES.filter(q=>q.status==='pending').sort((a,b)=>new Date(a.deadline)-new Date(b.deadline))},
+    {key:'completed',label:'Completed',       iconKey:'checkC',iconCls:'comp', quotes:QUOTES.filter(q=>q.status==='submitted').sort((a,b)=>new Date(b.submittedData?.submittedAt||0)-new Date(a.submittedData?.submittedAt||0))},
+    {key:'declined', label:'Declined',        iconKey:'xC',    iconCls:'decl', quotes:QUOTES.filter(q=>q.status==='declined')},
+  ];
+  const html=sections.map(sec=>{
+    const cnt=sec.quotes.length;
+    const cntClass=sec.key==='pending'&&cnt>0?'has':sec.key==='declined'&&cnt>0?'red':'';
+    const items=cnt>0?sec.quotes.map(renderSidebarItem).join(''):`<div style="padding:10px 13px;font-size:12px;color:var(--n400)">No ${sec.key} quotes</div>`;
+    return `<div class="sb-sec">
+      <button class="sb-sec-hdr ${SB_STATE[sec.key]?'open':''}" onclick="toggleSection('${sec.key}')">
+        <div class="sb-sec-icon ${sec.iconCls}">${ic(sec.iconKey,14)}</div>
+        <span class="sb-sec-title">${sec.label}</span>
+        <span class="sb-sec-cnt ${cntClass}">${cnt}</span>
+        <span class="sb-chev">${ic('chevD',14)}</span>
+      </button>
+      <div class="sb-sec-body ${SB_STATE[sec.key]?'open':''}">${items}</div>
+    </div>`;
+  }).join('');
+  $('sb-sections').innerHTML=html;
+}
+
+/* ════════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════════ */
+window.addEventListener('load',()=>{
+  const q=gq(S.currentId);
+  initMap(q.pu.coords,q.dl.coords);
+  renderMain(S.currentId,'form');
+  SB_STATE.pending=true;
+});
+
+// Close modals on overlay click
+['decline-overlay','resend-overlay'].forEach(id=>{
+  $(id).addEventListener('click',e=>{if(e.target===$(id))e.target.classList.remove('show')});
+});
+</script>
+</body>
+</html>
