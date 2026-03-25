@@ -324,6 +324,21 @@ export async function POST(
       }
     })
 
+    try {
+      await prisma.quoteNote.create({
+        data: {
+          quoteId: quote.id,
+          content: `Carrier ${carrier.name} submitted quote ${carrierQuote.carrierQuoteId} for $${carrierAmountNum.toFixed(2)} (${transitTime} transit).`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'carrier_quote_received',
+          isInternal: true
+        }
+      })
+    } catch (noteError) {
+      console.error('Failed to log quote note for carrier response:', noteError)
+    }
+
     // Optional: Update quote status if this is the first carrier response
     const carrierQuoteCount = await prisma.carrierQuote.count({
       where: {

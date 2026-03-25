@@ -443,6 +443,21 @@ export async function POST(request: NextRequest) {
       }
     })
 
+    try {
+      await prisma.quoteNote.create({
+        data: {
+          quoteId: carrierRequest.quoteId,
+          content: `Carrier quote received from ${carrierQuote.carrier.name}: ${carrierQuote.carrierQuoteId} for $${Number(carrierQuote.carrierAmount).toFixed(2)}.`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'carrier_quote_received',
+          isInternal: true
+        }
+      })
+    } catch (noteError) {
+      console.error('Failed to log quote note for manual carrier quote:', noteError)
+    }
+
     return NextResponse.json({
       success: true,
       data: {

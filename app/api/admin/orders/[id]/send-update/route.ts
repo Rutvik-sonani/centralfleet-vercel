@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { EmailQueueService } from '@/lib/services/email-queue-service'
 import { getOrderByOrderId } from '@/lib/orders'
-import { prisma } from '@/lib/prisma'
+import { createOrderNote } from '@/lib/admin/order-notes'
 
 export async function POST(
   request: NextRequest,
@@ -62,24 +62,14 @@ export async function POST(
     })
 
     if (emailResult.success && !emailResult.skipped) {
-      // Add internal note about the sent update
-      const note = {
-        id: Date.now().toString(),
-        author: 'Admin User', // Should be dynamic based on logged in user
-        content: `Status update sent to customer: "${subject}"`,
-        timestamp: new Date().toLocaleString("en-US", {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        }),
-        type: "communication" as const,
-      }
-
-      // This would need to be implemented to actually save to the order
-      // For now, we'll just return success
+      await createOrderNote({
+        orderId: order.id,
+        content: `Email sent to customer (${customerEmail}) - Subject: "${subject}"`,
+        type: 'COMMUNICATION',
+        authorName: 'System',
+        activityType: 'email_sent',
+        isInternal: true,
+      })
     }
 
     return NextResponse.json({

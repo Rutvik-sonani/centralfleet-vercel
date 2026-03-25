@@ -94,6 +94,18 @@ export async function POST(
           message: 'Failed to send password reset email'
         }, { status: 500 })
       }
+      if (!emailResult.skipped && user.role === 'CUSTOMER') {
+        await prisma.customerNote.create({
+          data: {
+            customerId: userId,
+            content: `Password reset email sent to ${user.email}.`,
+            type: 'COMMUNICATION',
+            authorName: 'System',
+            activityType: 'email_sent',
+            isInternal: true
+          }
+        })
+      }
     } catch (emailError) {
       console.error('Email queue service error:', emailError)
       return NextResponse.json({

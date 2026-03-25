@@ -269,6 +269,20 @@ export async function POST(request: NextRequest) {
           recipientEmails: toEmails
         })
       } else {
+        try {
+          await prisma.invoiceNote.create({
+            data: {
+              invoiceId: invoice.id,
+              content: `Invoice email sent to ${toEmails.join(', ')}${ccEmails.length ? ` (cc: ${ccEmails.join(', ')})` : ''} - Subject: "${emailData.subject}"`,
+              type: 'COMMUNICATION',
+              authorName: 'System',
+              activityType: 'email_sent',
+              isInternal: true,
+            }
+          })
+        } catch (noteError) {
+          console.error('[SEND INVOICE EMAIL API] Failed to log invoice note:', noteError)
+        }
         console.log(`[SEND INVOICE EMAIL API] Email sent successfully: ${emailResult.messageId}`)
         return NextResponse.json({
           success: true,

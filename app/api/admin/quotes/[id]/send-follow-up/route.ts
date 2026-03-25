@@ -123,6 +123,20 @@ export async function POST(
 
         if (emailResult.success && !emailResult.skipped) {
           console.log(`Follow-up email sent to ${carrier.name} (${recipientEmail}) for quote ${quoteId}`)
+          try {
+            await prisma.quoteNote.create({
+              data: {
+                quoteId: quote.id,
+                content: `Carrier follow-up email sent to ${carrier.name} (${recipientEmail}) - Subject: "${subject}"`,
+                type: 'COMMUNICATION',
+                authorName: 'System',
+                activityType: 'email_sent',
+                isInternal: true,
+              }
+            })
+          } catch (noteError) {
+            console.error(`Failed to log quote note for follow-up email (${carrier.name}):`, noteError)
+          }
         }
       } catch (error) {
         console.error(`Failed to send follow-up email to ${carrier.name}:`, error)

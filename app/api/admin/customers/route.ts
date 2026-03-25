@@ -316,6 +316,18 @@ export async function POST(request: NextRequest) {
       })
       
       console.log('Admin invitation email queued:', emailResult)
+      if (emailResult.success && !emailResult.skipped) {
+        await prisma.customerNote.create({
+          data: {
+            customerId: parseInt(newUser.id),
+            content: `Invitation email sent to ${email.toLowerCase()} for account setup.`,
+            type: 'COMMUNICATION',
+            authorName: 'System',
+            activityType: 'email_sent',
+            isInternal: true,
+          }
+        })
+      }
     } catch (emailError) {
       console.error('Failed to queue admin invitation email:', emailError)
       // Don't fail the creation if email fails

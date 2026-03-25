@@ -388,6 +388,20 @@ export async function POST(request: NextRequest) {
             if (emailResult.success && !emailResult.skipped) {
               resentAvailabilityEmails += 1
               console.log(`Availability email queued for existing request ${existingRequest.id}`)
+              try {
+                await prisma.quoteNote.create({
+                  data: {
+                    quoteId: quote.id,
+                    content: `Availability request re-sent to carrier ${carrier.name} (${carrierRecipientEmail}).`,
+                    type: 'COMMUNICATION',
+                    authorName: 'System',
+                    activityType: 'email_resent',
+                    isInternal: true
+                  }
+                })
+              } catch (noteError) {
+                console.error(`Failed to log quote note for availability re-send ${existingRequest.id}:`, noteError)
+              }
             } else {
               console.warn(`Availability email not sent for existing request ${existingRequest.id}:`, emailResult.reason || emailResult.error)
             }
@@ -435,6 +449,24 @@ export async function POST(request: NextRequest) {
       })
 
       requests.push(carrierRequest)
+      try {
+        const carrierRecipientEmail = carrier.contacts[0]?.email || carrier.contactEmail || 'no-email'
+        const noteContent = sendByEmail
+          ? `Quote request sent to carrier ${carrier.name} (${carrierRecipientEmail}).`
+          : `Quote request created for carrier ${carrier.name} (email sending disabled).`
+        await prisma.quoteNote.create({
+          data: {
+            quoteId: quote.id,
+            content: noteContent,
+            type: 'COMMUNICATION',
+            authorName: 'System',
+            activityType: 'carrier_request_sent',
+            isInternal: true
+          }
+        })
+      } catch (noteError) {
+        console.error(`Failed to log quote note for request ${carrierRequest.id}:`, noteError)
+      }
 
       // Queue email job if needed
       if (sendByEmail && carrier.contacts[0]) {

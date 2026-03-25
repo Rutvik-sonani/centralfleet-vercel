@@ -173,6 +173,16 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
           validUntil: validUntilDate
         }
       })
+      await tx.quoteNote.create({
+        data: {
+          quoteId: quote.id,
+          content: `Quote created (${quote.quoteId})`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'System',
+          activityType: 'quote_created',
+          isInternal: true,
+        }
+      })
       
       console.log('DB: Quote created successfully with ID:', quote.id)
       
@@ -691,6 +701,17 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
           margin: null,
           marginPercentage: null,
           carrierSelectionMethod: 'system'
+        }
+      })
+      await tx.orderNote.create({
+        data: {
+          orderId: order.id,
+          content: `Order created from accepted quote ${quote.quoteId} for ${vehicle.year} ${vehicle.make} ${vehicle.model}.`,
+          type: 'ORDER_CREATION',
+          authorName: 'System',
+          activityType: 'order_creation',
+          isInternal: true,
+          newValue: order.orderId,
         }
       })
       createdOrders.push(order)

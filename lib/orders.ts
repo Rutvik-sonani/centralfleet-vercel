@@ -211,7 +211,7 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
           const marginPercentage = (pricePerVehicle && carrierCost && pricePerVehicle > 0) ? 
             ((pricePerVehicle - carrierCost) / pricePerVehicle) * 100 : null
 
-          return tx.order.create({
+          const createdOrder = await tx.order.create({
             data: {
               orderId,
               quoteId: quote.id,
@@ -234,6 +234,18 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
               marginPercentage: marginPercentage
             }
           })
+          await tx.orderNote.create({
+            data: {
+              orderId: createdOrder.id,
+              content: `Order created from quote ${quote.quoteId} for ${vehicle.year} ${vehicle.make} ${vehicle.model}.`,
+              type: 'ORDER_CREATION',
+              authorName: 'System',
+              activityType: 'order_creation',
+              isInternal: true,
+              newValue: createdOrder.orderId
+            }
+          })
+          return createdOrder
         })
       )
       
@@ -321,6 +333,17 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
           carrierEmail: data.carrier_email,
           estimatedPickupDate: data.estimated_pickup_date ? new Date(data.estimated_pickup_date) : null,
           estimatedDeliveryDate: data.estimated_delivery_date ? new Date(data.estimated_delivery_date) : null
+        }
+      })
+      await tx.orderNote.create({
+        data: {
+          orderId: order.id,
+          content: `Order created (${order.orderId}).`,
+          type: 'ORDER_CREATION',
+          authorName: 'System',
+          activityType: 'order_creation',
+          isInternal: true,
+          newValue: order.orderId
         }
       })
       
