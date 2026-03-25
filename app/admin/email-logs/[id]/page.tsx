@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
+import { ResendNotificationDialog } from "@/components/admin/resend-notification-dialog"
+import { ActivityTimelineCard } from "@/components/admin/activity-timeline-card"
+import { buildEmailLogResendPayload, buildEmailLogTimelineItems } from "@/lib/utils/email-log-ui"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -116,16 +118,6 @@ async function fetchEmailLog(id: string) {
   return response.json()
 }
 
-async function retryEmailLog(id: string) {
-  const response = await fetch(`/api/admin/email-logs/${id}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'retry' })
-  })
-  if (!response.ok) throw new Error('Failed to retry email')
-  return response.json()
-}
-
 function formatEmailData(data: any) {
   if (!data || typeof data !== 'object') return 'N/A'
   
@@ -149,7 +141,6 @@ export default function EmailLogDetailPage() {
   const { toast } = useToast()
   const [emailLog, setEmailLog] = useState<EmailLogData | null>(null)
   const [loading, setLoading] = useState(true)
-  const [retryLoading, setRetryLoading] = useState(false)
   const [showRetryDialog, setShowRetryDialog] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -174,29 +165,6 @@ export default function EmailLogDetailPage() {
       loadEmailLog()
     }
   }, [emailId])
-
-  const handleRetry = async () => {
-    try {
-      setRetryLoading(true)
-      await retryEmailLog(emailId)
-      toast({
-        title: "Email Resend Queued",
-        description: "The email has been marked for resend and will be processed shortly.",
-      })
-      setShowRetryDialog(false)
-      // Reload the email log to get updated status
-      await loadEmailLog()
-    } catch (error) {
-      console.error('Error retrying email:', error)
-      toast({
-        title: "Error",
-        description: "Failed to retry email. Please try again.",
-        variant: "destructive",
-      })
-    } finally {
-      setRetryLoading(false)
-    }
-  }
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)
@@ -241,6 +209,7 @@ export default function EmailLogDetailPage() {
   const StatusIcon = getStatusIcon(emailLog.status)
   const TemplateIcon = getTemplateIcon(emailLog.templateType)
   const EntityIcon = getRelatedEntityIcon(emailLog.relatedEntityType)
+  const timelineItems = buildEmailLogTimelineItems(emailLog)
 
   return (
     <DashboardLayout currentPage="email-logs">
@@ -567,108 +536,34 @@ export default function EmailLogDetailPage() {
 
           {/* Timeline Tab */}
           <TabsContent value="timeline">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Clock className="h-5 w-5 mr-2" />
-                  Email Timeline
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {/* Created */}
-                  <div className="flex items-start space-x-3">
-                    <div className="p-2 bg-blue-100 rounded-full">
-                      <Plus className="h-4 w-4 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-900">Email Created</p>
-                      <p className="text-sm text-gray-500">{formatDate(emailLog.createdAt)}</p>
-                      <p className="text-sm text-gray-600">Email log entry created in the system</p>
-                    </div>
-                  </div>
-
-                  {/* Sent */}
-                  {emailLog.sentAt && (
-                    <div className="flex items-start space-x-3">
-                      <div className="p-2 bg-green-100 rounded-full">
-                        <Send className="h-4 w-4 text-green-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-gray-900">Email Sent</p>
-                        <p className="text-sm text-gray-500">{formatDate(emailLog.sentAt)}</p>
-                        <p className="text-sm text-gray-600">Email successfully sent to recipient</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Failed */}
-                  {emailLog.status === 'FAILED' && (
-                    <div className="flex items-start space-x-3">
-                      <div className="p-2 bg-red-100 rounded-full">
-                        <XCircle className="h-4 w-4 text-red-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-gray-900">Email Failed</p>
-                        <p className="text-sm text-gray-500">{formatDate(emailLog.updatedAt)}</p>
-                        <p className="text-sm text-gray-600">
-                          {emailLog.errorMessage || 'Email failed to send'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Multiple attempts */}
-                  {emailLog.attempts > 1 && (
-                    <div className="flex items-start space-x-3">
-                      <div className="p-2 bg-orange-100 rounded-full">
-                        <Repeat className="h-4 w-4 text-orange-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-gray-900">Multiple Attempts</p>
-                        <p className="text-sm text-gray-500">{emailLog.attempts} attempts made</p>
-                        <p className="text-sm text-gray-600">Email has been retried multiple times</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Updated */}
-                  <div className="flex items-start space-x-3">
-                    <div className="p-2 bg-gray-100 rounded-full">
-                      <RefreshCw className="h-4 w-4 text-gray-600" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-gray-900">Last Updated</p>
-                      <p className="text-sm text-gray-500">{formatDate(emailLog.updatedAt)}</p>
-                      <p className="text-sm text-gray-600">Most recent update to email log</p>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <ActivityTimelineCard
+              formIdPrefix="email-log-activity"
+              items={timelineItems}
+              hideAddNote
+              resendRelatedEntityType={emailLog.relatedEntityType || "email_log"}
+              resendRelatedEntityId={emailLog.relatedEntityId || emailLog.id}
+            />
           </TabsContent>
         </Tabs>
 
-        {/* Resend Email Confirmation Dialog */}
-        <Dialog open={showRetryDialog} onOpenChange={setShowRetryDialog}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Resend Email</DialogTitle>
-              <DialogDescription>
-                This will attempt to resend the email. The system will process it again and update the status accordingly.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setShowRetryDialog(false)} disabled={retryLoading}>
-                Cancel
-              </Button>
-              <Button onClick={handleRetry} disabled={retryLoading}>
-                {retryLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                Resend Email
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {showRetryDialog && (
+          <ResendNotificationDialog
+            open={showRetryDialog}
+            onOpenChange={setShowRetryDialog}
+            initial={{
+              ...buildEmailLogResendPayload(emailLog),
+            }}
+            relatedEntityType={emailLog.relatedEntityType || "email_log"}
+            relatedEntityId={emailLog.relatedEntityId || emailLog.id}
+            onSent={() => {
+              toast({
+                title: "Notification sent",
+                description: "The email was queued and will be delivered shortly.",
+              })
+              void loadEmailLog()
+            }}
+          />
+        )}
       </div>
     </DashboardLayout>
   )

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -47,6 +47,8 @@ import {
   Trash2,
 } from "lucide-react"
 import DashboardLayout from "@/components/layout/admin-layout"
+import { ActivityTimelineCard } from "@/components/admin/activity-timeline-card"
+import { mapGenericInternalNoteToActivityItem } from "@/lib/utils/activity-timeline"
 import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { CarrierAPI } from "@/lib/api/carriers"
@@ -161,7 +163,7 @@ export default function CarrierDetailPage() {
 
   // Notes state
   const [notes, setNotes] = useState<any[]>([])
-  const [newNote, setNewNote] = useState("")
+  const [isAddingCarrierNote, setIsAddingCarrierNote] = useState(false)
 
   // Form states
   const [contactForm, setContactForm] = useState<Contact>({} as Contact)
@@ -1182,15 +1184,16 @@ export default function CarrierDetailPage() {
     }
   }
 
-  const handleAddNote = async () => {
-    if (!newNote.trim()) return
+  const handleAddCarrierTimelineNote = async (content: string) => {
+    if (!content.trim()) throw new Error("Invalid")
 
+    setIsAddingCarrierNote(true)
     try {
       const res = await fetch(`/api/admin/carriers/${carrierId}/notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: newNote,
+          content: content.trim(),
           author_id: 1,
           author_name: "Admin"
         })
@@ -1198,12 +1201,36 @@ export default function CarrierDetailPage() {
       const data = await res.json()
       if (data.success) {
         setNotes([data.note, ...notes])
-        setNewNote("")
+        toast({ title: "Note added", description: "Your note was saved." })
+        return
       }
+      throw new Error(data.error || "Failed to add note")
     } catch (e) {
       console.error("Failed to add note", e)
+      toast({
+        title: "Error",
+        description: "Failed to add note",
+        variant: "destructive",
+      })
+      throw e
+    } finally {
+      setIsAddingCarrierNote(false)
     }
   }
+
+  const carrierActivityTimelineItems = useMemo(() => {
+    if (!notes?.length) return []
+    return notes.map((n) =>
+      mapGenericInternalNoteToActivityItem({
+        id: String(n.id),
+        content: n.content,
+        authorName: n.authorName,
+        type: n.type,
+        timestamp: n.timestamp,
+        createdAt: n.createdAt,
+      })
+    )
+  }, [notes])
 
   const getQuoteStatusColor = (status: string) => {
     switch (status) {
@@ -1901,60 +1928,19 @@ export default function CarrierDetailPage() {
               <DocumentsManager carrierId={carrierId} />
             </div>
 
-            {/* Internal Notes Section - in Overview only */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Internal Notes</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="border rounded-lg p-4 bg-gray-50">
-                    <div className="flex gap-3">
-                      <Textarea
-                        placeholder="Add a note about this carrier..."
-                        value={newNote}
-                        onChange={(e) => setNewNote(e.target.value)}
-                        rows={3}
-                        className="flex-1"
-                      />
-                      <Button
-                        onClick={handleAddNote}
-                        disabled={!newNote.trim()}
-                        size="sm"
-                        className="bg-blue-600 hover:bg-blue-700"
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Note
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    {notes && notes.length > 0 ? (
-                      notes.map((note) => (
-                        <div key={note.id} className="border rounded-lg p-4 bg-white">
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-gray-900">{note.authorName || 'System'}</span>
-                              <Badge variant="outline" className="text-xs bg-gray-50">
-                                {note.type === 'MANUAL' ? 'Note' : note.type}
-                              </Badge>
-                            </div>
-                            <span className="text-xs text-gray-500">{note.timestamp}</span>
-                          </div>
-                          <p className="text-sm text-gray-700">{note.content}</p>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center py-8 text-gray-500">
-                        <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                        <p>No internal notes yet.</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <ActivityTimelineCard
+              formIdPrefix={`carrier-${carrierId}-activity`}
+              items={carrierActivityTimelineItems}
+              onAddNote={handleAddCarrierTimelineNote}
+              isSubmitting={isAddingCarrierNote}
+              textareaPlaceholder="Write a note about this carrier…"
+              emptyMessage={
+                <>
+                  No activity yet. Use <span className="font-semibold text-[#001F3F]">Add note</span> above to record
+                  internal notes about this carrier.
+                </>
+              }
+            />
           </TabsContent>
 
           <TabsContent value="quote-history" className="space-y-4">

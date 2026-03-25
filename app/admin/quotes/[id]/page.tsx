@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { format, isValid } from "date-fns"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -44,6 +44,8 @@ import useCarriers, { Carrier } from "@/hooks/useCarriers"
 import useManualQuotes from "@/hooks/useManualQuotes"
 import { useCarrierCost } from "@/hooks/useCarrierCost"
 import QuoteTimelineWrapper from "@/components/admin/QuoteTimelineWrapper"
+import { ActivityTimelineCard } from "@/components/admin/activity-timeline-card"
+import { quoteNoteToActivityItem, buildQuoteResendPayload } from "@/lib/utils/activity-timeline"
 import {
   ArrowLeft,
   MapPin,
@@ -425,8 +427,6 @@ export default function AdminQuoteDetailsPage() {
   const [sendQuoteNotifyEmail, setSendQuoteNotifyEmail] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
   const [isCancellingQuote, setIsCancellingQuote] = useState(false)
-  const [newNote, setNewNote] = useState('')
-  const [activityNoteDialogOpen, setActivityNoteDialogOpen] = useState(false)
   const [isAddingActivityNote, setIsAddingActivityNote] = useState(false)
   const [carrierCost, setCarrierCost] = useState<number>(0)
   const [editQuoteData, setEditQuoteData] = useState<EditQuoteData>({
@@ -2966,9 +2966,9 @@ Central Fleet Team`,
     }
   }
 
-  // Add Note Handler
-  const handleAddNote = async () => {
-    if (!newNote.trim() || !quote) return
+  // Add Note Handler (Activity Timeline dialog)
+  const handleAddNote = async (content: string) => {
+    if (!content.trim() || !quote) throw new Error("Invalid note")
 
     setIsAddingActivityNote(true)
     try {
@@ -2977,7 +2977,7 @@ Central Fleet Team`,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'add_note',
-          content: newNote.trim(),
+          content: content.trim(),
           author_id: 1, // TODO: Get from auth context
           author_name: 'Admin User' // TODO: Get from auth context
         })
@@ -2985,7 +2985,6 @@ Central Fleet Team`,
 
       const result = await response.json()
       if (result.success && result.note) {
-        // Add the new note to the existing notes list
         if (quote.quoteNotes) {
           setQuote({
             ...quote,
@@ -2998,16 +2997,13 @@ Central Fleet Team`,
           })
         }
 
-        setNewNote("")
-        setActivityNoteDialogOpen(false)
-
         toast({
           title: "Success",
           description: "Note added successfully!",
         })
-      } else {
-        throw new Error(result.error || 'Failed to add note')
+        return
       }
+      throw new Error(result.error || 'Failed to add note')
     } catch (error) {
       console.error('Failed to add note:', error)
       toast({
@@ -3015,10 +3011,33 @@ Central Fleet Team`,
         description: "Failed to add note",
         variant: "destructive",
       })
+      throw error
     } finally {
       setIsAddingActivityNote(false)
     }
   }
+
+  const activityTimelineItems = useMemo(() => {
+    if (!quote?.quoteNotes?.length) return []
+    return quote.quoteNotes.map((n) => {
+      const item = quoteNoteToActivityItem({
+        id: n.id,
+        content: n.content,
+        authorName: n.authorName,
+        createdAt: n.createdAt,
+        type: n.type,
+        activityType: (n as { activityType?: string }).activityType,
+      })
+      if (item.variant === "email" && quote.route?.pickup?.city && quote.route?.delivery?.city) {
+        const resend = buildQuoteResendPayload(
+          n,
+          quote as Parameters<typeof buildQuoteResendPayload>[1]
+        )
+        if (resend) return { ...item, resend }
+      }
+      return item
+    })
+  }, [quote])
 
   // Enhanced API integration with proper data transformation and error handling
   const fetchQuote = useCallback(async () => {
@@ -3750,104 +3769,6 @@ Central Fleet Team`,
     };
     return priorityMap[String(apiPriority).toLowerCase()] || 'medium';
   };
-
-  // Format underscores in system note content to human-friendly text
-  const prettifyToken = (text: string): string => {
-    const withSpaces = text.replace(/_/g, ' ')
-    return withSpaces.replace(/\b\w/g, (c) => c.toUpperCase())
-  }
-
-  const formatNoteContent = (content: string): string => {
-    // Try to prettify tokens with underscores anywhere in the content
-    // Special handling for "Status changed: X -> Y"
-    const statusMatch = content.match(/^(Status changed:\s*)([^>]+)(->|→)\s*(.+)$/i)
-    if (statusMatch) {
-      const prefix = statusMatch[1]
-      const from = statusMatch[2].trim()
-      const arrow = statusMatch[3]
-      const to = statusMatch[4].trim()
-      return `${prefix}${prettifyToken(from)} ${arrow} ${prettifyToken(to)}`
-    }
-    // Generic prettify for other contents with underscores
-    return content.replace(/([a-z]+(?:_[a-z]+)+)/gi, (m) => prettifyToken(m))
-  }
-
-  type TimelineVariant = 'success' | 'email' | 'system' | 'note'
-
-  const getQuoteNoteTimelineMeta = (note: {
-    content: string
-    type?: string
-    authorName?: string
-    activityType?: string
-  }): { title: string; variant: TimelineVariant; showEmailBadge: boolean } => {
-    const author = (note.authorName || '').trim()
-    const isSystem = author.toLowerCase() === 'system'
-    const at = (note.activityType || '').toLowerCase()
-    const content = note.content || ''
-    const lower = content.toLowerCase()
-
-    const activityTitleMap: Record<string, string> = {
-      status_change: 'Status changed',
-      route_update: 'Route updated',
-      instructions_update: 'Special instructions updated',
-      pricing_update: 'Pricing updated',
-      vehicles_update: 'Vehicles updated',
-      vehicle_update: 'Vehicle updated',
-      full_update: 'Quote updated',
-    }
-
-    const looksEmail =
-      /@/.test(content) ||
-      /\b(sent to|email|e-mail|mail sent|proposal sent|quote request sent)\b/i.test(content)
-
-    if (looksEmail && isSystem) {
-      return {
-        title: lower.includes('carrier') ? 'Carrier quote request sent' : 'Customer quote email sent',
-        variant: 'email',
-        showEmailBadge: true,
-      }
-    }
-
-    if (at && activityTitleMap[at]) {
-      let variant: TimelineVariant = 'system'
-      if (at === 'status_change') {
-        const accepted = /->\s*accepted|quote_accepted|accepted\b/i.test(content)
-        if (accepted) variant = 'success'
-      }
-      return { title: activityTitleMap[at], variant, showEmailBadge: false }
-    }
-
-    if (content.startsWith('Status changed:')) {
-      const accepted = /->\s*accepted|quote_accepted/i.test(content)
-      return {
-        title: 'Status changed',
-        variant: accepted ? 'success' : 'system',
-        showEmailBadge: false,
-      }
-    }
-
-    if (isSystem) {
-      const line = content.split('\n')[0].trim()
-      const title = line.length > 90 ? `${line.slice(0, 87)}…` : line
-      return { title: title || 'System activity', variant: 'system', showEmailBadge: false }
-    }
-
-    return { title: 'Internal note', variant: 'note', showEmailBadge: false }
-  }
-
-  const formatQuoteActivityTimestamp = (createdAt?: string) => {
-    if (!createdAt) return ''
-    const d = new Date(createdAt)
-    if (Number.isNaN(d.getTime())) return ''
-    return d.toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-    })
-  }
 
   const parseSpecialRequirements = (instructions: string): string[] => {
     if (!instructions) return [];
@@ -5158,192 +5079,20 @@ Central Fleet Team`,
 
                 
 
-            {/* Activity Timeline — Inter + reference typography (#001F3F / #4A5568 / #718096) */}
-            <Card className="overflow-hidden rounded-xl border border-gray-200 bg-white font-sans shadow-[0_1px_2px_rgba(15,23,42,0.06)] antialiased">
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-6 py-5 space-y-0">
-                <CardTitle className="text-base font-bold leading-none tracking-tight text-[#001F3F]">
-                  Activity Timeline
-                </CardTitle>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 border-[#D1D5DB] bg-white text-[#111827] shadow-sm hover:bg-gray-50"
-                  onClick={() => setActivityNoteDialogOpen(true)}
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  Add note
-                </Button>
-              </CardHeader>
-              <CardContent className="px-6 py-6">
-                {quote?.quoteNotes && quote.quoteNotes.length > 0 ? (
-                  <div className="relative">
-                    {/* Rail centered on 32px icon column (16px from column start) */}
-                    <div
-                      className="pointer-events-none absolute left-4 top-2 bottom-2 w-px bg-[#E2E8F0]"
-                      aria-hidden
-                    />
-                    <ul className="relative m-0 list-none p-0">
-                      {quote.quoteNotes.map((note) => {
-                        const meta = getQuoteNoteTimelineMeta(note)
-                        const body = formatNoteContent(note.content)
-                        const actor = note.authorName || 'System'
-                        const ts = formatQuoteActivityTimestamp(note.createdAt)
-                        const showDescription =
-                          body.trim().length > 0 && body.trim() !== meta.title.trim()
-
-                        const iconWrap = (child: ReactNode, boxClass: string) => (
-                          <div
-                            className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.05)] ${boxClass}`}
-                          >
-                            {child}
-                          </div>
-                        )
-
-                        let marker: ReactNode
-                        if (meta.variant === 'success') {
-                          marker = iconWrap(
-                            <Check className="h-4 w-4 text-white" strokeWidth={2.75} />,
-                            'rounded-full bg-[#7C3AED] ring-[3px] ring-white'
-                          )
-                        } else if (meta.variant === 'email') {
-                          marker = iconWrap(
-                            <Mail className="h-3.5 w-3.5 text-white" strokeWidth={2.25} />,
-                            'rounded-[6px] bg-[#2563EB] ring-[3px] ring-white'
-                          )
-                        } else if (meta.variant === 'system') {
-                          marker = iconWrap(
-                            <Clock className="h-4 w-4 text-[#A0AEC0]" strokeWidth={2} />,
-                            'rounded-full border border-[#E2E8F0] bg-[#F7FAFC] ring-[3px] ring-white'
-                          )
-                        } else {
-                          marker = iconWrap(
-                            <MessageSquare className="h-4 w-4 text-[#718096]" strokeWidth={2} />,
-                            'rounded-full border border-[#E2E8F0] bg-white ring-[3px] ring-white'
-                          )
-                        }
-
-                        return (
-                          <li
-                            key={note.id}
-                            className="relative flex gap-3 pb-8 last:pb-0 sm:gap-4"
-                          >
-                            {/* 32px column — title top aligns with icon top */}
-                            <div className="flex w-8 shrink-0 justify-center">{marker}</div>
-                            <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
-                              <div className="min-w-0 flex-1 space-y-0.5">
-                                <div className="flex flex-wrap items-baseline gap-2">
-                                  <h4 className="text-[14px] font-bold leading-tight text-[#001F3F]">
-                                    {meta.title}
-                                  </h4>
-                                  {meta.showEmailBadge && (
-                                    <span className="inline-flex items-center rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-medium leading-none text-[#0369A1]">
-                                      Email
-                                    </span>
-                                  )}
-                                </div>
-                                {showDescription && (
-                                  <p className="text-[13px] font-normal leading-snug text-[#4A5568]">
-                                    {body}
-                                  </p>
-                                )}
-                                <p className="text-[12px] font-normal leading-snug text-[#718096]">
-                                  {ts}
-                                  {ts ? ' • ' : ''}
-                                  {actor}
-                                </p>
-                              </div>
-                              {meta.variant === 'email' && (
-                                <button
-                                  type="button"
-                                  className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md px-2 py-1 text-[13px] font-medium text-[#2563EB] transition-colors hover:bg-sky-50 hover:text-[#1D4ED8]"
-                                  onClick={() =>
-                                    toast({
-                                      title: "Resend",
-                                      description: "Resend email from the quote send flow or email logs.",
-                                    })
-                                  }
-                                >
-                                  <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
-                                  Resend
-                                </button>
-                              )}
-                            </div>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F7FAFC] py-12 text-center">
-                    <Clock className="mx-auto mb-3 h-10 w-10 text-[#CBD5E0]" />
-                    <p className="text-[13px] leading-snug text-[#4A5568]">
-                      No activity yet. Use <span className="font-semibold text-[#001F3F]">Add note</span> above or
-                      perform quote actions to build this timeline.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Dialog
-              open={activityNoteDialogOpen}
-              onOpenChange={(open) => {
-                setActivityNoteDialogOpen(open)
-                if (!open) setNewNote("")
-              }}
-            >
-              <DialogContent className="gap-0 overflow-hidden rounded-xl border border-gray-200 p-0 sm:max-w-[440px]">
-                <DialogHeader className="space-y-1 border-b border-[#E2E8F0] px-6 py-4 text-left">
-                  <DialogTitle className="font-sans text-base font-bold text-[#001F3F]">Add internal note</DialogTitle>
-                  <DialogDescription className="font-sans text-[13px] leading-snug text-[#4A5568]">
-                    Visible to your team only. Customers do not see this note.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="px-6 py-4">
-                  <Label htmlFor="activity-note-body" className="sr-only">
-                    Note
-                  </Label>
-                  <Textarea
-                    id="activity-note-body"
-                    placeholder="Write your note…"
-                    value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    rows={5}
-                    className="min-h-[120px] resize-y border-[#E2E8F0] bg-[#F7FAFC] font-sans text-[13px] text-[#001F3F] placeholder:text-[#A0AEC0] focus-visible:ring-[#2563EB]"
-                  />
-                </div>
-                <DialogFooter className="gap-2 border-t border-gray-200 bg-[#FAFAFA] px-6 py-4 sm:justify-end">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="border-[#D1D5DB] bg-white"
-                    onClick={() => {
-                      setActivityNoteDialogOpen(false)
-                      setNewNote("")
-                    }}
-                    disabled={isAddingActivityNote}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    className="bg-[#2563EB] hover:bg-[#1D4ED8]"
-                    onClick={() => void handleAddNote()}
-                    disabled={!newNote.trim() || isAddingActivityNote}
-                  >
-                    {isAddingActivityNote ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving…
-                      </>
-                    ) : (
-                      "Add note"
-                    )}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            <ActivityTimelineCard
+              formIdPrefix="quote-activity"
+              items={activityTimelineItems}
+              onAddNote={handleAddNote}
+              isSubmitting={isAddingActivityNote}
+              resendRelatedEntityType="quote"
+              resendRelatedEntityId={String(quote?.id ?? quoteId)}
+              emptyMessage={
+                <>
+                  No activity yet. Use <span className="font-semibold text-[#001F3F]">Add note</span> above or
+                  perform quote actions to build this timeline.
+                </>
+              }
+            />
 
 
 

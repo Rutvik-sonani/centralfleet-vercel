@@ -425,6 +425,25 @@ export class EmailQueueService {
           }
           emailResult = await emailTemplateService.sendEmail(contactData)
           break
+        case 'admin_manual_resend': {
+          const manualSubject = (templateData as { manualSubject?: string }).manualSubject || 'Notification'
+          const manualBody = (templateData as { manualBody?: string }).manualBody || ''
+          const escapeHtml = (s: string) =>
+            s
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;')
+          emailResult = await emailTemplateService.sendEmail({
+            templateId: 'custom_html_email',
+            to: emailLog.recipientEmail,
+            variables: {
+              CUSTOM_SUBJECT: manualSubject,
+              CUSTOM_CONTENT: `<div style="white-space:pre-wrap;font-family:system-ui,sans-serif;line-height:1.5;">${escapeHtml(manualBody)}</div>`,
+            },
+          })
+          break
+        }
         default:
           throw new Error(`Unknown template type: ${emailLog.templateType}`)
       }

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -22,6 +22,8 @@ import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import DispatchInterfaceModal from "@/resources/v2_admin_panel/components/modals/dispatch-interface-modal"
 import OrderDocuments from "@/components/orders/order-documents"
+import { ActivityTimelineCard } from "@/components/admin/activity-timeline-card"
+import { mapGenericInternalNoteToActivityItem } from "@/lib/utils/activity-timeline"
 import ConfirmationDialog from "@/components/modals/confirmation-dialog"
 import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 import { useToast } from "@/hooks/use-toast"
@@ -830,68 +832,6 @@ const getDeliveryLabel = (orderStatus: string, isDelivered: boolean) => {
   return isDelivered ? "Delivery Date" : "Est. Delivery Date"
 }
 
-const getNoteTypeLabel = (type: string) => {
-  switch (type) {
-    case "note":
-      return "note"
-    case "dispatch":
-      return "dispatch"
-    case "status_change":
-      return "status change"
-    case "customer_call":
-      return "customer call"
-    case "carrier_contact":
-      return "carrier contact"
-    case "order_creation":
-      return "order creation"
-    case "pickup_confirmed":
-      return "pickup confirmed"
-    case "delivery_confirmed":
-      return "delivery confirmed"
-    case "SYSTEM_UPDATE":
-      return "system update"
-    case "MANUAL":
-      return "manual note"
-    default:
-      return type.replace("_", " ")
-  }
-}
-
-const getNoteTypeColor = (type: string, content: string) => {
-  // Special styling for carrier email notifications
-  if (content.toLowerCase().includes('missed pickup notification') || 
-      content.toLowerCase().includes('missed delivery notification') ||
-      content.toLowerCase().includes('carrier email') ||
-      content.toLowerCase().includes('sent to carrier')) {
-    
-    // Different colors for automated vs manual notifications
-    if (content.includes('[AUTOMATED]')) {
-      return "bg-blue-100 text-blue-800 border-blue-200" // Blue for automated
-    } else if (content.includes('[MANUAL]')) {
-      return "bg-orange-100 text-orange-800 border-orange-200" // Orange for manual
-    }
-    
-    return "bg-orange-100 text-orange-800 border-orange-200" // Default orange
-  }
-  
-  switch (type) {
-    case "SYSTEM_UPDATE":
-      return "bg-blue-100 text-blue-800 border-blue-200"
-    case "MANUAL":
-      return "bg-green-100 text-green-800 border-green-200"
-    case "dispatch":
-      return "bg-purple-100 text-purple-800 border-purple-200"
-    case "status_change":
-      return "bg-yellow-100 text-yellow-800 border-yellow-200"
-    case "carrier_contact":
-      return "bg-orange-100 text-orange-800 border-orange-200"
-    case "customer_call":
-      return "bg-cyan-100 text-cyan-800 border-cyan-200"
-    default:
-      return "bg-gray-100 text-gray-800 border-gray-200"
-  }
-}
-
 // Helper function to check if estimated pickup date is missed
 const isPickupDateMissed = (order: EnhancedOrder): boolean => {
   // Only check for dispatched status (which means confirmed and awaiting pickup)
@@ -1219,7 +1159,7 @@ export default function AdminOrderDetailsPage() {
   // Invoice confirmation modals
   const [showRegenerateInvoiceModal, setShowRegenerateInvoiceModal] = useState(false)
   const [showGenerateInvoiceModal, setShowGenerateInvoiceModal] = useState(false)
-  const [newNote, setNewNote] = useState("")
+  const [isAddingTimelineNote, setIsAddingTimelineNote] = useState(false)
 
   // Inline editing states
   const [editingSection, setEditingSection] = useState<string | null>(null)
@@ -1826,17 +1766,17 @@ export default function AdminOrderDetailsPage() {
     }
   }
 
-  const handleAddNote = async () => {
-    if (!newNote.trim() || !order || !adminOrder) return
+  const handleAddOrderTimelineNote = async (content: string) => {
+    if (!content.trim() || !order || !adminOrder) throw new Error("Invalid")
 
-    // Update admin notes in backend
+    setIsAddingTimelineNote(true)
     try {
       const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'add_note',
-          content: newNote.trim(),
+          content: content.trim(),
           author_id: 1, // TODO: Get from auth context
           author_name: 'Admin User' // TODO: Get from auth context
         })
@@ -1844,7 +1784,6 @@ export default function AdminOrderDetailsPage() {
 
       const result = await response.json()
       if (result.success && result.note) {
-        // Add the new note to the existing notes list
         if (order.internalNotes) {
           setOrder({
             ...order,
@@ -1856,16 +1795,14 @@ export default function AdminOrderDetailsPage() {
             internalNotes: [result.note]
           })
         }
-        
-        setNewNote("")
-        
+
         toast({
           title: "Success",
           description: "Note added successfully!",
         })
-      } else {
-        throw new Error(result.error || 'Failed to add note')
+        return
       }
+      throw new Error(result.error || 'Failed to add note')
     } catch (error) {
       console.error('Failed to add note:', error)
       toast({
@@ -1873,8 +1810,24 @@ export default function AdminOrderDetailsPage() {
         description: "Failed to add note",
         variant: "destructive",
       })
+      throw error
+    } finally {
+      setIsAddingTimelineNote(false)
     }
   }
+
+  const orderActivityTimelineItems = useMemo(() => {
+    if (!order?.internalNotes?.length) return []
+    return order.internalNotes.map((n) =>
+      mapGenericInternalNoteToActivityItem({
+        id: n.id,
+        content: n.content,
+        author: n.author,
+        type: n.type,
+        timestamp: n.timestamp,
+      })
+    )
+  }, [order?.internalNotes])
 
   const handleDispatch = async (dispatchData: any) => {
     if (!order || !adminOrder) return
@@ -3238,65 +3191,19 @@ export default function AdminOrderDetailsPage() {
                     }}
                 />
 
-                                {/* Internal Notes */}
-                                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Internal Notes</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {/* Add Note Form */}
-                      <div className="border rounded-lg p-4 bg-gray-50">
-                        <div className="flex gap-3">
-                          <Textarea
-                            placeholder="Add a note about this order..."
-                            value={newNote}
-                            onChange={(e) => setNewNote(e.target.value)}
-                            rows={3}
-                            className="flex-1"
-                          />
-                          <Button
-                            onClick={handleAddNote}
-                            disabled={!newNote.trim()}
-                            size="sm"
-                            className="bg-blue-600 hover:bg-blue-700"
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            Add Note
-                          </Button>
-                        </div>
-                      </div>
-
-                      {/* Notes List */}
-                      <div className="space-y-3">
-                        {order.internalNotes && order.internalNotes.length > 0 ? (
-                          order.internalNotes.map((note) => (
-                            <div key={note.id} className="border rounded-lg p-4 bg-white">
-                              <div className="flex items-start justify-between mb-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium text-gray-900">{note.author}</span>
-                                  <Badge 
-                                    variant="outline" 
-                                    className={`text-xs ${getNoteTypeColor(note.type, note.content)}`}
-                                  >
-                                    {getNoteTypeLabel(note.type)}
-                                  </Badge>
-                                </div>
-                                <span className="text-xs text-gray-500">{note.timestamp}</span>
-                              </div>
-                              <p className="text-sm text-gray-700">{note.content}</p>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="text-center py-8 text-gray-500">
-                            <FileText className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                            <p>No notes yet. Add the first note above.</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                                <ActivityTimelineCard
+                                  formIdPrefix={`order-${orderId}-activity`}
+                                  items={orderActivityTimelineItems}
+                                  onAddNote={handleAddOrderTimelineNote}
+                                  isSubmitting={isAddingTimelineNote}
+                                  textareaPlaceholder="Write a note about this order…"
+                                  emptyMessage={
+                                    <>
+                                      No activity yet. Use <span className="font-semibold text-[#001F3F]">Add note</span>{" "}
+                                      above or record order actions to build this timeline.
+                                    </>
+                                  }
+                                />
               </div>
 
               {/* Right Column - Sidebar */}

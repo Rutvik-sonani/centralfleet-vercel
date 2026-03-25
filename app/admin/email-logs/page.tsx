@@ -37,7 +37,8 @@ import {
   AlertTriangle
 } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { useToast } from "@/hooks/use-toast"
+import { ResendNotificationDialog } from "@/components/admin/resend-notification-dialog"
+import { buildEmailLogResendPayload } from "@/lib/utils/email-log-ui"
 import Link from "next/link"
 import { useIsMobile } from "@/components/ui/mobile-optimizations"
 import {
@@ -48,16 +49,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 
 interface EmailLog {
   id: string
@@ -168,7 +159,6 @@ function AdminEmailLogsContent() {
   const statusParam = searchParams?.get("status")
   const router = useRouter()
   const isMobile = useIsMobile()
-  const { toast } = useToast()
 
   const [emailLogs, setEmailLogs] = useState<EmailLog[]>([])
   const [stats, setStats] = useState<EmailLogStats | null>(null)
@@ -191,8 +181,7 @@ function AdminEmailLogsContent() {
     const limit = searchParams?.get('limit')
     return limit ? parseInt(limit) : 20
   })
-  const [retryingEmailId, setRetryingEmailId] = useState<string | null>(null)
-  const [confirmRetryEmail, setConfirmRetryEmail] = useState<EmailLog | null>(null)
+  const [resendEmailLog, setResendEmailLog] = useState<EmailLog | null>(null)
 
   // Load email logs and stats
   // Navigation helper
@@ -200,65 +189,8 @@ function AdminEmailLogsContent() {
     router.push(`/admin/email-logs/${emailLogId}`)
   }
 
-  // Show confirmation dialog before retry
   const handleShowRetryConfirmation = (emailLog: EmailLog) => {
-    setConfirmRetryEmail(emailLog)
-  }
-
-  // Retry email functionality
-  const handleRetryEmail = async (emailLogId: string) => {
-    if (retryingEmailId) return // Prevent multiple concurrent retries
-    
-    console.log('Starting retry for email:', emailLogId)
-    setRetryingEmailId(emailLogId)
-    console.log('Set retryingEmailId:', emailLogId)
-    // Keep dialog open during loading - don't close it here
-    
-    try {
-      const response = await fetch(`/api/admin/email-logs/${emailLogId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ action: 'retry' })
-      })
-
-      const data = await response.json()
-
-      if (response.ok && data.success) {
-        // Show success toast
-        toast({
-          title: "Email Resent Successfully!",
-          description: "The email has been resent. Check the status in the email logs.",
-          variant: "default",
-        })
-        
-        // Refresh the data to show updated status
-        await loadData()
-        
-        // Close dialog only after success
-        setConfirmRetryEmail(null)
-      } else {
-        // Show error toast
-        toast({
-          title: "Failed to Resend Email",
-          description: data.error || 'Unknown error occurred while resending the email.',
-          variant: "destructive",
-        })
-        // Keep dialog open on error so user can retry
-      }
-    } catch (error) {
-      console.error('Error retrying email:', error)
-      // Show error toast
-      toast({
-        title: "Network Error",
-        description: 'Failed to connect to server. Please check your connection and try again.',
-        variant: "destructive",
-      })
-      // Keep dialog open on error so user can retry
-    } finally {
-      setRetryingEmailId(null)
-    }
+    setResendEmailLog(emailLog)
   }
 
   const loadData = async () => {
@@ -775,7 +707,7 @@ function AdminEmailLogsContent() {
                             </div>
                           </td>
                           <td className="py-3 px-6">
-                            <DropdownMenu>
+                            <DropdownMenu modal={false}>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
                                   <MoreHorizontal className="h-4 w-4" />
@@ -787,12 +719,9 @@ function AdminEmailLogsContent() {
                                   <Eye className="h-4 w-4 mr-2" />
                                   View Details
                                 </DropdownMenuItem>
-                                <DropdownMenuItem 
-                                  onClick={() => handleShowRetryConfirmation(log)}
-                                  disabled={retryingEmailId === log.id}
-                                >
+                                <DropdownMenuItem onClick={() => handleShowRetryConfirmation(log)}>
                                   <Repeat className="h-4 w-4 mr-2" />
-                                  {retryingEmailId === log.id ? 'Sending...' : 'Send Again'}
+                                  Send Again
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem>
@@ -888,10 +817,9 @@ function AdminEmailLogsContent() {
                                 size="sm" 
                                 className="h-7 px-2 text-xs"
                                 onClick={() => handleShowRetryConfirmation(log)}
-                                disabled={retryingEmailId === log.id}
                               >
                                 <Repeat className="h-3 w-3 mr-1" />
-                                {retryingEmailId === log.id ? 'Sending...' : 'Resend Email'}
+                                Resend Email
                               </Button>
                             </div>
                           </div>
@@ -1026,71 +954,22 @@ function AdminEmailLogsContent() {
           </Card>
         )}
 
-        {/* Confirmation Dialog for Resend Email */}
-        <AlertDialog 
-          open={!!confirmRetryEmail} 
-          onOpenChange={(open) => {
-            // Only allow closing when not loading
-            console.log('AlertDialog onOpenChange:', { open, retryingEmailId, confirmRetryEmail: !!confirmRetryEmail })
-            if (!open && !retryingEmailId) {
-              console.log('Closing dialog - no retry in progress')
-              setConfirmRetryEmail(null)
-            } else if (!open && retryingEmailId) {
-              console.log('Preventing dialog close - retry in progress')
-              // Don't close - keep dialog open
-              return false
-            }
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {retryingEmailId === confirmRetryEmail?.id ? 'Sending Email...' : 'Resend Email'}
-              </AlertDialogTitle>
-              <AlertDialogDescription className="space-y-2">
-                {retryingEmailId === confirmRetryEmail?.id ? (
-                  <div className="flex items-center space-x-2 text-blue-600">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-                    <span>Processing your request to resend the email...</span>
-                  </div>
-                ) : (
-                  <p>This will attempt to resend the email. Are you sure you want to continue?</p>
-                )}
-                
-                {confirmRetryEmail && (
-                  <div className="bg-gray-50 p-3 rounded-md space-y-1 text-sm">
-                    <div><strong>Recipient:</strong> {confirmRetryEmail.recipientEmail}</div>
-                    <div><strong>Template:</strong> {confirmRetryEmail.templateType}</div>
-                    <div><strong>Current Attempts:</strong> {confirmRetryEmail.attempts}</div>
-                    {confirmRetryEmail.errorMessage && (
-                      <div><strong>Last Error:</strong> {confirmRetryEmail.errorMessage}</div>
-                    )}
-                  </div>
-                )}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={!!retryingEmailId}>Cancel</AlertDialogCancel>
-              <Button
-                onClick={() => confirmRetryEmail && handleRetryEmail(confirmRetryEmail.id)}
-                disabled={!!retryingEmailId}
-                className="bg-blue-600 hover:bg-blue-700"
-              >
-                {retryingEmailId === confirmRetryEmail?.id ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Sending...
-                  </>
-                ) : (
-                  <>
-                    <Repeat className="h-4 w-4 mr-2" />
-                    Resend Email
-                  </>
-                )}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {resendEmailLog && (
+          <ResendNotificationDialog
+            open={!!resendEmailLog}
+            onOpenChange={(open) => {
+              if (!open) setResendEmailLog(null)
+            }}
+            initial={{
+              ...buildEmailLogResendPayload(resendEmailLog),
+            }}
+            relatedEntityType={resendEmailLog.relatedEntityType || "email_log"}
+            relatedEntityId={resendEmailLog.relatedEntityId || resendEmailLog.id}
+            onSent={() => {
+              void loadData()
+            }}
+          />
+        )}
       </div>
     </DashboardLayout>
   )
