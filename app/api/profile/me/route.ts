@@ -115,26 +115,27 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       user: {
-        // Profile data is organization-scoped and anchored to active org owner profile.
-        id: String(profileOwnerUser?.id ?? user.id),
-        email: profileOwnerUser?.email || user.email,
-        firstName: profileOwnerUser?.firstName || user.firstName,
-        lastName: profileOwnerUser?.lastName || user.lastName,
-        phone: profileOwnerUser?.phone || user.phone,
-        address: profileOwnerUser?.address || user.address,
+        // Keep the logged-in user identity.
+        // Organization-scoped fields (company/org role) come from the active organization.
+        id: String(user.id),
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+        address: user.address,
         // Company is organization-scoped; surface active org name in profile payload.
         company: activeOrganizationName,
-        customerType: profileOwnerUser?.customerType || user.customerType,
-        taxId: profileOwnerUser?.contactPerson ?? user.contactPerson, // taxId is stored in contactPerson
-        role: profileOwnerUser?.role || user.role,
+        customerType: user.customerType,
+        taxId: user.contactPerson, // taxId is stored in contactPerson
+        role: user.role,
         organizationRole: activeOrg?.role || user.organizationRole, // Add organization role
         organizationId: activeOrg?.id || user.organizationId, // Add organization ID
         organizationName: activeOrg?.name || user.organizationName, // Add organization name
         organizations,
-        billingAddress: profileOwnerUser?.billingAddress ?? user.billingAddress, // org profile billing
+        billingAddress: profileOwnerUser?.billingAddress ?? user.billingAddress, // keep org-level billing
         notificationPreferences: user.notificationPreferences || defaultNotificationPreferences,
-        created_at: profileOwnerUser?.createdAt || user.created_at,
-        updated_at: profileOwnerUser?.updatedAt || user.updated_at,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
         addresses: mappedAddresses
       }
     }, {

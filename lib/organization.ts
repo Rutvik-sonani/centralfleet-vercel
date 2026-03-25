@@ -196,10 +196,20 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
       return null
     }
 
-    const selectedMembership =
-      (preferredOrgId
+    const preferredMembership =
+      preferredOrgId
         ? activeMemberships.find((m: any) => m.organizationId === preferredOrgId)
-        : null) || activeMemberships[0]
+        : null
+
+    // If no preferred org is set, prefer the user's non-OWNER membership first.
+    // This avoids defaulting to an org where the user is the organization's primary/owner
+    // when they are also a member in another org.
+    const fallbackMembership =
+      activeMemberships.find((m: any) => m.role !== 'owner') ||
+      activeMemberships.find((m: any) => m.role !== 'OWNER') ||
+      activeMemberships[0]
+
+    const selectedMembership = preferredMembership || fallbackMembership
 
     const orgMembers = await (prisma as any).organizationMembership.findMany({
       where: { organizationId: selectedMembership.organizationId, portalStatus: 'ACTIVE' },
