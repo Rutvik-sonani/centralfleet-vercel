@@ -222,6 +222,7 @@ export async function GET(
       const rates = await prisma.rate.findMany({
         where: {
           deletedAt: null,
+          carrierId: carrier.id,
           fromCity: { contains: pickupCity, mode: 'insensitive' },
           fromState: { equals: pickupState, mode: 'insensitive' },
           toCity: { contains: deliveryCity, mode: 'insensitive' },
