@@ -13,6 +13,162 @@ function toValidOrderStatus(value: string | undefined): OrderStatus | undefined 
   return VALID_ORDER_STATUSES.includes(upper as OrderStatus) ? (upper as OrderStatus) : undefined
 }
 
+async function sendInvoiceEmailWithAttachment(invoiceDbId: number): Promise<void> {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceDbId },
+    include: {
+      order: {
+        include: {
+          user: true,
+          quote: true,
+          vehicle: true
+        }
+      }
+    }
+  })
+
+  if (!invoice?.order?.user?.email) {
+    console.log(`[ORDER DISPATCH] Skipping invoice email for invoice ${invoiceDbId}: missing customer email`)
+    return
+  }
+
+  const { generateInvoicePDFBuffer } = await import('../pdf-react')
+  const { emailQueueService } = await import('../services/email-queue-service')
+
+  const pdfData = {
+    id: invoice.invoiceId,
+    number: invoice.invoiceId,
+    status: invoice.status || 'PENDING',
+    statusLabel: invoice.status || 'Pending',
+    issueDate: invoice.createdAt.toLocaleDateString(),
+    dueDate: invoice.dueDate ? invoice.dueDate.toLocaleDateString() : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString(),
+    subtotal: Number(invoice.subtotal) || 0,
+    tax: Number(invoice.taxAmount) || 0,
+    taxRate: Number(invoice.taxRate) || 0,
+    amount: Number(invoice.totalAmount) || 0,
+    customer: {
+      name: `${invoice.order.user.firstName || ''} ${invoice.order.user.lastName || ''}`.trim() || invoice.order.user.email || 'Customer',
+      company: invoice.order.user.company || '',
+      phone: invoice.order.user.phone || '',
+      email: invoice.order.user.email || '',
+      billingAddress: {
+        street: invoice.order.user.address || '',
+        city: '',
+        province: '',
+        postalCode: ''
+      }
+    },
+    company: {
+      name: 'Central Fleet',
+      address: {
+        street: '123 Business St',
+        city: 'Toronto',
+        province: 'ON',
+        postalCode: 'M5V 3A8'
+      },
+      phone: '(514) 556-3597',
+      email: 'billing@centralfleet.com',
+      taxId: '123456789'
+    },
+    lineItems: [{
+      description: 'Vehicle Transport Service',
+      details: `${invoice.order.vehicle?.year || ''} ${invoice.order.vehicle?.make || ''} ${invoice.order.vehicle?.model || ''}`.trim(),
+      quantity: 1,
+      unitPrice: Number(invoice.subtotal) || 0,
+      total: Number(invoice.subtotal) || 0
+    }],
+    pickupLocation: invoice.order.quote ? {
+      address: invoice.order.quote.pickupAddress || '',
+      city: invoice.order.quote.pickupCity || '',
+      state: invoice.order.quote.pickupState || '',
+      zip: invoice.order.quote.pickupZip || ''
+    } : undefined,
+    deliveryLocation: invoice.order.quote ? {
+      address: invoice.order.quote.deliveryAddress || '',
+      city: invoice.order.quote.deliveryCity || '',
+      state: invoice.order.quote.deliveryState || '',
+      zip: invoice.order.quote.deliveryZip || ''
+    } : undefined,
+    vehicles: invoice.order.vehicle ? [{
+      id: invoice.order.vehicle.id,
+      year: invoice.order.vehicle.year?.toString() || '',
+      make: invoice.order.vehicle.make || '',
+      model: invoice.order.vehicle.model || '',
+      vin: invoice.order.vehicle.vin || ''
+    }] : null,
+    order: {
+      id: invoice.order.orderId || '',
+      status: invoice.order.status || '',
+      vehicle: `${invoice.order.vehicle?.year || ''} ${invoice.order.vehicle?.make || ''} ${invoice.order.vehicle?.model || ''}`.trim(),
+      route: `${invoice.order.quote?.pickupAddress || ''} to ${invoice.order.quote?.deliveryAddress || ''}`.trim(),
+      vehicleId: invoice.order.vehicle?.id
+    },
+    gstRate: invoice.gstRate ? Number(invoice.gstRate) : 0,
+    gstAmount: invoice.gstAmount ? Number(invoice.gstAmount) : 0,
+    qstRate: invoice.qstRate ? Number(invoice.qstRate) : 0,
+    qstAmount: invoice.qstAmount ? Number(invoice.qstAmount) : 0,
+    hstRate: invoice.hstRate ? Number(invoice.hstRate) : 0,
+    hstAmount: invoice.hstAmount ? Number(invoice.hstAmount) : 0,
+    pstRate: invoice.pstRate ? Number(invoice.pstRate) : 0,
+    pstAmount: invoice.pstAmount ? Number(invoice.pstAmount) : 0
+  }
+
+  let pdfBuffer: Buffer | null = null
+  try {
+    pdfBuffer = await generateInvoicePDFBuffer(pdfData)
+    console.log(`[ORDER DISPATCH] Invoice PDF generated for ${invoice.invoiceId} (${pdfBuffer.length} bytes)`)
+  } catch (pdfError) {
+    console.error(`[ORDER DISPATCH] Failed to generate invoice PDF for ${invoice.invoiceId}:`, pdfError)
+  }
+
+  const customerName = `${invoice.order.user.firstName || ''} ${invoice.order.user.lastName || ''}`.trim() || 'Customer'
+  const amountText = Number(invoice.totalAmount || 0).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' })
+  const vehicleDetails = `${invoice.order.vehicle?.year || ''} ${invoice.order.vehicle?.make || ''} ${invoice.order.vehicle?.model || ''}`.trim() || 'Vehicle'
+
+  const emailResult = await emailQueueService.queueEmail({
+    recipientEmail: [invoice.order.user.email],
+    templateType: 'invoice_sent',
+    relatedEntityType: 'invoice',
+    relatedEntityId: invoice.invoiceId,
+    templateData: {
+      customerName,
+      orderId: invoice.order.orderId || invoice.orderId?.toString() || 'N/A',
+      vehicleDetails,
+      pickupAddress: invoice.order.quote ? `${invoice.order.quote.pickupAddress || ''}, ${invoice.order.quote.pickupCity || ''}, ${invoice.order.quote.pickupState || ''}`.replace(/^,\s*|,\s*$/g, '') : 'Pickup Location',
+      deliveryAddress: invoice.order.quote ? `${invoice.order.quote.deliveryAddress || ''}, ${invoice.order.quote.deliveryCity || ''}, ${invoice.order.quote.deliveryState || ''}`.replace(/^,\s*|,\s*$/g, '') : 'Delivery Location',
+      amount: amountText,
+      invoiceLink: `${process.env.NEXT_PUBLIC_BASE_URL}/invoices/${invoice.invoiceId}`,
+      invoiceId: invoice.invoiceId,
+      totalAmount: Number(invoice.totalAmount || 0),
+      pdfBuffer: pdfBuffer || undefined
+    }
+  })
+
+  if (!emailResult.success) {
+    throw new Error(emailResult.error || 'Failed to send invoice email')
+  }
+
+  if (emailResult.skipped) {
+    console.log(`[ORDER DISPATCH] Invoice email skipped for ${invoice.invoiceId}: ${emailResult.reason || 'deduplicated'}`)
+    return
+  }
+
+  try {
+    await prisma.invoiceNote.create({
+      data: {
+        invoiceId: invoice.id,
+        content: `Invoice email sent automatically on dispatch to ${invoice.order.user.email}`,
+        type: 'SYSTEM_UPDATE',
+        authorName: 'System',
+        activityType: 'email_sent',
+        isInternal: true
+      }
+    })
+  } catch (noteError) {
+    console.error('[ORDER DISPATCH] Failed to log invoice email note:', noteError)
+  }
+}
+
 export interface AdminOrderFilters {
   status?: string
   user_id?: number
@@ -711,8 +867,22 @@ export async function updateOrderStatus(
       }
     }
 
-    // Note: Invoice generation is now handled manually by admin through the UI
-    // No automatic invoice creation during dispatch
+    // Auto-generate and email invoice at dispatch (confirmed status).
+    // Only run on actual status transition into confirmed.
+    if (oldStatus !== 'confirmed' && status.toLowerCase() === 'confirmed') {
+      try {
+        const { createInvoiceForOrder } = await import('../invoices')
+        const createdInvoice = await createInvoiceForOrder(orderId)
+        if (createdInvoice?.id) {
+          await sendInvoiceEmailWithAttachment(createdInvoice.id)
+          console.log(`✅ Invoice generated and emailed for dispatched order ${updatedOrder.orderId}`)
+        } else {
+          console.warn(`⚠️ Dispatch invoice generation returned no invoice for order ${updatedOrder.orderId}`)
+        }
+      } catch (invoiceError) {
+        console.error(`❌ Failed dispatch invoice flow for order ${updatedOrder.orderId}:`, invoiceError)
+      }
+    }
 
     // Create notification for order status change (skip for dispatch and pickup to prevent redundant emails).
     // Respect explicit customer email flag; do not auto-send if unchecked/undefined.
