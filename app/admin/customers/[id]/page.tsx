@@ -112,6 +112,8 @@ interface Customer {
   }
   contacts: Contact[]
   savedAddresses: SavedAddress[]
+  organization_id?: number
+  primary_user_id?: string
 }
 
 interface CustomerOrder {
@@ -162,6 +164,7 @@ export default function CustomerDetailPage() {
   const [currentActivity, setCurrentActivity] = useState<CurrentActivity[]>([])
   const [customerInvoices, setCustomerInvoices] = useState<CustomerInvoice[]>([])
   const [loading, setLoading] = useState(true)
+  const apiCustomerId = customer?.primary_user_id || customerId
 
   const router = useRouter()
   const { toast } = useToast()
@@ -257,7 +260,7 @@ export default function CustomerDetailPage() {
     }
 
     try {
-      const response = await fetch(`/api/admin/customers/${customerId}/regenerate-link`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}/regenerate-link`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -315,7 +318,7 @@ export default function CustomerDetailPage() {
     }
 
     try {
-      const response = await fetch(`/api/admin/customers/${customerId}/addresses?addressId=${address.id}`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}/addresses?addressId=${address.id}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -346,7 +349,7 @@ export default function CustomerDetailPage() {
 
     try {
       const isEditing = !!editingAddress
-      const url = `/api/admin/customers/${customerId}/addresses`
+      const url = `/api/admin/customers/${apiCustomerId}/addresses`
       const method = isEditing ? 'PUT' : 'POST'
       
       const requestBody = {
@@ -412,7 +415,7 @@ export default function CustomerDetailPage() {
 
   const handleSaveSection = async (section: string, updatedData: any) => {
     try {
-      const response = await fetch(`/api/admin/customers/${customerId}`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -465,7 +468,7 @@ export default function CustomerDetailPage() {
 
     try {
       setIsSavingCompanyName(true)
-      const response = await fetch(`/api/admin/customers/${customerId}`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -555,7 +558,7 @@ export default function CustomerDetailPage() {
 
     setIsAddingCustomerNote(true)
     try {
-      const res = await fetch(`/api/admin/customers/${customerId}/notes`, {
+      const res = await fetch(`/api/admin/customers/${apiCustomerId}/notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -614,7 +617,7 @@ export default function CustomerDetailPage() {
     if (!customer || !contactForm.id) return
 
     try {
-      const response = await fetch(`/api/admin/customers/${customerId}/contacts`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}/contacts`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -841,7 +844,7 @@ export default function CustomerDetailPage() {
 
     setSuspendingOrganization(true)
     try {
-      const response = await fetch(`/api/admin/customers/${customerId}/suspend`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}/suspend`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -876,7 +879,7 @@ export default function CustomerDetailPage() {
 
     setActivatingOrganization(true)
     try {
-      const response = await fetch(`/api/admin/customers/${customerId}/activate`, {
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}/activate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -904,7 +907,7 @@ export default function CustomerDetailPage() {
   const fetchCustomerData = useCallback(async () => {
     try {
       setLoading(true)
-      const response = await fetch(`/api/admin/customers/${customerId}`)
+      const response = await fetch(`/api/admin/customers/${customerId}?scope=organization`)
       
       if (!response.ok) {
         throw new Error(`Failed to fetch customer: ${response.status}`)
@@ -939,7 +942,8 @@ export default function CustomerDetailPage() {
       }
       
       // Load notes
-      const notesRes = await fetch(`/api/admin/customers/${customerId}/notes`)
+      const detailPrimaryUserId = customerData.primary_user_id || customerData.id || customerId
+      const notesRes = await fetch(`/api/admin/customers/${detailPrimaryUserId}/notes`)
       const notesData = await notesRes.json()
       if (notesData.success) {
         setNotes(notesData.notes)
@@ -1123,7 +1127,7 @@ export default function CustomerDetailPage() {
           loadingLabel="Deleting..."
           confirmVariantClassName="bg-red-600 hover:bg-red-700"
           onConfirm={async () => {
-            const res = await fetch(`/api/admin/customers/${customerId}`, { method: "DELETE" })
+            const res = await fetch(`/api/admin/customers/${apiCustomerId}`, { method: "DELETE" })
             const data = await res.json()
             if (!res.ok || !data.success) {
               toast({ title: "Delete failed", description: data?.error || "Failed to delete customer", variant: "destructive" })
@@ -2001,7 +2005,7 @@ export default function CustomerDetailPage() {
 
         {/* Documents Section */}
         <div className="mt-6">
-          <CustomerDocuments customerId={params.id} />
+          <CustomerDocuments customerId={apiCustomerId} />
         </div>
 
         <ActivityTimelineCard
@@ -2113,7 +2117,7 @@ export default function CustomerDetailPage() {
           onClose={() => setAddContactModalOpen(false)}
           onSave={async (newContact) => {
             try {
-              const response = await fetch(`/api/admin/customers/${customerId}/contacts`, {
+              const response = await fetch(`/api/admin/customers/${apiCustomerId}/contacts`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',

@@ -1,7 +1,27 @@
 import { prisma } from '../prisma'
 import { Prisma } from '@prisma/client'
 
+/** One row in the admin list = one organization + its primary contact user. */
+export interface CustomerOrganizationSummary {
+  id: number
+  name: string
+  slug: string | null
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CustomerPrimaryUserSummary {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  phone?: string
+  company?: string
+}
+
 export interface Customer {
+  /** Primary user id (contact / portal user); detail URLs use this id. */
   id: number
   first_name: string
   last_name: string
@@ -19,11 +39,18 @@ export interface Customer {
   avg_order_value: number
   last_order_date?: string
   last_login?: string
+  /** Org row timestamps (when list is org-scoped). */
   created_at: string
   updated_at: string
   customer_type: 'individual' | 'business'
   credit_limit?: number
   payment_method?: string
+  /** Flat org fields (backward compatible). */
+  organization_id?: number
+  organization_name?: string
+  /** Nested org + primary user (explicit shape for org-level list). */
+  organization?: CustomerOrganizationSummary
+  primary_user?: CustomerPrimaryUserSummary
 }
 
 export interface CustomerFilters {
@@ -53,39 +80,56 @@ export interface CustomerStats {
   avg_quotes_per_customer: number
 }
 
+/**
+ * SQL shape equivalent to getAllCustomers: **one row per organization** whose primary user is a customer.
+ *
+ * ```sql
+ * SELECT o.*
+ * FROM organizations o
+ * INNER JOIN users u ON o.primary_user_id = u.id
+ * WHERE u.deleted_at IS NULL
+ *   AND u.role = 'customer'
+ *   -- Optional: AND u.status = $status
+ *   -- Optional: AND u.company <> ''           -- business; individual: u.company = ''
+ *   -- Optional: AND o.created_at BETWEEN $start AND $end
+ *   -- Optional: search on u.* + addresses.address (ILIKE)
+ * ORDER BY o.created_at DESC
+ * LIMIT :limit OFFSET :offset;
+ * ```
+ *
+ * Metrics (quotes, orders, spend) are computed for **that organization** only
+ * (`organization_id` on quotes, orders, invoices).
+ */
 export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
   customers: Customer[]
   total: number
 }> {
   try {
-    // Build base where clause for organization-level customer accounts only.
-    // We scope to users that are primary for at least one organization.
-    const whereClause: Prisma.UserWhereInput = {
+    const userBase: Prisma.UserWhereInput = {
       deletedAt: null,
       role: 'CUSTOMER',
-      // `primaryForOrganizations` exists in runtime schema but may be stale in TS generated types.
-      // Cast via `any` at query sites below to keep strict typing elsewhere.
     }
 
-    // Status filter at DB level (User.status is CustomerStatus: ACTIVE, INACTIVE, SUSPENDED)
     if (filters.status) {
       const statusUpper = filters.status.toUpperCase()
       if (['ACTIVE', 'INACTIVE', 'SUSPENDED'].includes(statusUpper)) {
-        whereClause.status = statusUpper as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+        userBase.status = statusUpper as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
       }
     }
 
-    // Customer type filter at DB level (business = non-empty company, individual = empty company)
     if (filters.customer_type === 'business') {
-      whereClause.company = { not: '' }
+      userBase.company = { not: '' }
     } else if (filters.customer_type === 'individual') {
-      whereClause.company = ''
+      userBase.company = ''
     }
-    
-    // Add additional filters
+
+    const orgWhere: Prisma.OrganizationWhereInput = {
+      primaryUserId: { not: null },
+    }
+
     if (filters.search) {
       const search = (filters.search || '').trim()
-      const baseConditions: Prisma.UserWhereInput[] = [
+      const userSearchConditions: Prisma.UserWhereInput[] = [
         { firstName: { contains: search, mode: 'insensitive' } },
         { lastName: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
@@ -94,15 +138,14 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
         {
           addresses: {
             some: {
-              address: { contains: search, mode: 'insensitive' }
-            }
-          }
-        }
+              address: { contains: search, mode: 'insensitive' },
+            },
+          },
+        },
       ]
-      // Multi-word search: also match when every word matches at least one field (e.g. "Marc-Andre Mongeon" → firstName + lastName)
       const words = search.split(/\s+/).filter(Boolean)
       if (words.length > 1) {
-        baseConditions.push({
+        userSearchConditions.push({
           AND: words.map((word) => ({
             OR: [
               { firstName: { contains: word, mode: 'insensitive' } },
@@ -113,95 +156,91 @@ export async function getAllCustomers(filters: CustomerFilters = {}): Promise<{
               {
                 addresses: {
                   some: {
-                    address: { contains: word, mode: 'insensitive' }
-                  }
-                }
-              }
-            ]
-          }))
+                    address: { contains: word, mode: 'insensitive' },
+                  },
+                },
+              },
+            ],
+          })),
         })
       }
-      whereClause.OR = baseConditions
+      orgWhere.AND = [
+        { primaryUser: userBase },
+        {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { slug: { contains: search, mode: 'insensitive' } },
+            { primaryUser: { ...userBase, OR: userSearchConditions } },
+          ],
+        },
+      ]
+    } else {
+      orgWhere.primaryUser = userBase
     }
-    
+
     if (filters.date_range) {
-      whereClause.createdAt = {
+      orgWhere.createdAt = {
         gte: new Date(filters.date_range.start),
-        lte: new Date(filters.date_range.end)
+        lte: new Date(filters.date_range.end),
       }
     }
-    
-    // Build order by clause
-    const orderBy: Prisma.UserOrderByWithRelationInput = {}
+
     const sortBy = filters.sort_by || 'created_at'
     const sortOrder = filters.sort_order || 'desc'
-    
+    let orderBy: Prisma.OrganizationOrderByWithRelationInput = {}
     switch (sortBy) {
       case 'created_at':
-        orderBy.createdAt = sortOrder
+        orderBy = { createdAt: sortOrder }
         break
       case 'updated_at':
-        orderBy.updatedAt = sortOrder
+        orderBy = { updatedAt: sortOrder }
         break
       case 'first_name':
-        orderBy.firstName = sortOrder
+        orderBy = { primaryUser: { firstName: sortOrder } }
         break
       case 'last_name':
-        orderBy.lastName = sortOrder
+        orderBy = { primaryUser: { lastName: sortOrder } }
         break
       case 'company':
-        orderBy.company = sortOrder
+        orderBy = { primaryUser: { company: sortOrder } }
         break
       default:
-        orderBy.createdAt = sortOrder
+        orderBy = { createdAt: sortOrder }
     }
-    
-    // Count organization-level customers
-    const total = await prisma.user.count({
-      where: {
-        ...(whereClause as any),
-        primaryForOrganizations: { some: {} }
-      } as any
-    })
-    
-    // Get users with relations to calculate aggregated data
-    const users = await prisma.user.findMany({
-      where: {
-        ...(whereClause as any),
-        primaryForOrganizations: { some: {} }
-      } as any,
+
+    const total = await prisma.organization.count({ where: orgWhere })
+
+    const orgs = await prisma.organization.findMany({
+      where: orgWhere,
       include: {
-        quotes: {
+        primaryUser: {
           include: {
-            orders: {
-              include: {
-                invoices: true
-              }
-            }
-          }
+            quotes: true,
+            orders: true,
+            invoices: true,
+            addresses: {
+              orderBy: [{ isMain: 'desc' }, { createdAt: 'asc' }],
+            },
+          },
         },
-        orders: {
-          include: {
-            invoices: true
-          }
-        },
-        invoices: true,
-        addresses: {
-          orderBy: [
-            { isMain: 'desc' },
-            { createdAt: 'asc' }
-          ]
-        }
       },
       orderBy,
       take: filters.limit,
-      skip: filters.offset
+      skip: filters.offset,
     })
-    
-    // Transform users to customers with calculated metrics
-    const customers = await Promise.all(users.map((user) => transformUserToCustomer(user)))
-    
-    return { customers, total }
+
+    const customers = await Promise.all(
+      orgs.map(async (org) => {
+        const user = org.primaryUser
+        if (!user) return null
+        return transformOrgPrimaryUserToCustomer(org, user)
+      })
+    )
+
+    return {
+      customers: customers.filter((c): c is Customer => c !== null),
+      total,
+    }
   } catch (error) {
     console.error('Error getting all customers:', error)
     return { customers: [], total: 0 }
@@ -214,25 +253,27 @@ export async function getCustomerStats(): Promise<CustomerStats> {
     startOfMonth.setDate(1)
     startOfMonth.setHours(0, 0, 0, 0)
     
-    // Get organization-level customer accounts only
-    const customers = await prisma.user.findMany({
-      where: {
+    const orgWhere: Prisma.OrganizationWhereInput = {
+      primaryUserId: { not: null },
+      primaryUser: {
         deletedAt: null,
         role: 'CUSTOMER',
-        primaryForOrganizations: { some: {} }
-      } as any,
+      },
+    }
+
+    const orgs = await prisma.organization.findMany({
+      where: orgWhere,
       include: {
-        quotes: true,
-        orders: {
+        primaryUser: {
           include: {
-            invoices: true
-          }
+            quotes: true,
+            orders: true,
+            invoices: true,
+          },
         },
-        invoices: true
-      }
+      },
     })
-    
-    // Calculate stats
+
     let totalRevenue = 0
     let totalOrderValues = 0
     let totalOrderCount = 0
@@ -243,12 +284,12 @@ export async function getCustomerStats(): Promise<CustomerStats> {
     let businessCustomers = 0
     let individualCustomers = 0
     let customersThisMonth = 0
-    
-    for (const user of customers) {
-      // Calculate customer metrics
-      const customerData = await transformUserToCustomer(user)
-      
-      // Count by status
+
+    for (const org of orgs) {
+      const user = org.primaryUser
+      if (!user) continue
+      const customerData = await transformOrgPrimaryUserToCustomer(org, user)
+
       switch (customerData.status) {
         case 'active':
           activeCustomers++
@@ -260,34 +301,31 @@ export async function getCustomerStats(): Promise<CustomerStats> {
           suspendedCustomers++
           break
       }
-      
-      // Count by type
+
       if (customerData.customer_type === 'business') {
         businessCustomers++
       } else {
         individualCustomers++
       }
-      
-      // Revenue and orders
+
       totalRevenue += customerData.total_spent
       totalOrderCount += customerData.total_orders
       if (customerData.total_orders > 0) {
-        totalOrderValues += (customerData.total_spent)
+        totalOrderValues += customerData.total_spent
       }
-      
+
       totalQuotes += customerData.total_quotes
-      
-      // Customers this month
-      if (user.createdAt >= startOfMonth) {
+
+      if (org.createdAt >= startOfMonth) {
         customersThisMonth++
       }
     }
-    
+
     const avgOrderValue = totalOrderCount > 0 ? Math.round(totalRevenue / totalOrderCount) : 0
-    const avgQuotesPerCustomer = customers.length > 0 ? Math.round(totalQuotes / customers.length) : 0
-    
+    const avgQuotesPerCustomer = orgs.length > 0 ? Math.round(totalQuotes / orgs.length) : 0
+
     return {
-      total_customers: customers.length,
+      total_customers: orgs.length,
       active_customers: activeCustomers,
       inactive_customers: inactiveCustomers,
       suspended_customers: suspendedCustomers,
@@ -781,6 +819,54 @@ export async function getDetailedCustomer(customerId: number) {
     return customer
   } catch (error) {
     console.error('Error getting detailed customer:', error)
+    return null
+  }
+}
+
+// Get detailed customer information by organization id (org-first details view)
+export async function getDetailedCustomerByOrganizationId(organizationId: number) {
+  try {
+    const organization = await prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: {
+        id: true,
+        name: true,
+        createdAt: true,
+        updatedAt: true,
+        primaryUserId: true,
+        primaryUser: {
+          select: {
+            id: true,
+            role: true,
+            deletedAt: true,
+          },
+        },
+      },
+    })
+
+    if (!organization?.primaryUserId || !organization.primaryUser) {
+      return null
+    }
+
+    if (organization.primaryUser.deletedAt || organization.primaryUser.role !== 'CUSTOMER') {
+      return null
+    }
+
+    const detailed = await getDetailedCustomer(organization.primaryUserId)
+    if (!detailed) return null
+
+    return {
+      ...detailed,
+      organization_id: organization.id,
+      organization_name: organization.name,
+      primary_user_id: organization.primaryUserId.toString(),
+      // Org-level "joined" date for org-first detail page
+      joinedDate: organization.createdAt.toISOString().split('T')[0],
+      // Prefer org name as headline in org-first details
+      name: organization.name || detailed.name,
+    }
+  } catch (error) {
+    console.error('Error getting detailed customer by organization ID:', error)
     return null
   }
 }
@@ -1402,5 +1488,51 @@ async function transformUserToCustomer(user: any): Promise<Customer> {
     created_at: user.createdAt.toISOString(),
     updated_at: user.updatedAt.toISOString(),
     customer_type: customerType
+  }
+}
+
+/** One list row per org: metrics use quotes/orders/invoices tied to this organization only. */
+async function transformOrgPrimaryUserToCustomer(
+  org: {
+    id: number
+    name: string
+    slug: string | null
+    status: string
+    createdAt: Date
+    updatedAt: Date
+  },
+  user: any
+): Promise<Customer> {
+  const scoped = {
+    ...user,
+    quotes: (user.quotes || []).filter((q: any) => q.organizationId === org.id),
+    orders: (user.orders || []).filter((o: any) => o.organizationId === org.id),
+    invoices: (user.invoices || []).filter((inv: any) => inv.organizationId === org.id),
+  }
+  const base = await transformUserToCustomer(scoped)
+  const orgSummary: CustomerOrganizationSummary = {
+    id: org.id,
+    name: org.name,
+    slug: org.slug,
+    status: String(org.status).toLowerCase(),
+    created_at: org.createdAt.toISOString(),
+    updated_at: org.updatedAt.toISOString(),
+  }
+  const primaryUserSummary: CustomerPrimaryUserSummary = {
+    id: user.id,
+    first_name: user.firstName,
+    last_name: user.lastName,
+    email: user.email,
+    phone: user.phone ?? undefined,
+    company: user.company,
+  }
+  return {
+    ...base,
+    organization_id: org.id,
+    organization_name: org.name,
+    organization: orgSummary,
+    primary_user: primaryUserSummary,
+    created_at: org.createdAt.toISOString(),
+    updated_at: org.updatedAt.toISOString(),
   }
 }

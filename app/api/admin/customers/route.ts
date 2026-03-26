@@ -6,6 +6,9 @@ import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
 import crypto from 'crypto'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 // GET /api/admin/customers - List customers with filtering and stats
 export async function GET(request: NextRequest) {
   // Require admin authentication
@@ -17,10 +20,17 @@ export async function GET(request: NextRequest) {
     // Check if requesting stats
     if (searchParams.get('stats') === 'true') {
       const stats = await getCustomerStats()
-      return NextResponse.json({
-        success: true,
-        stats
-      })
+      return NextResponse.json(
+        {
+          success: true,
+          stats
+        },
+        {
+          headers: {
+            'Cache-Control': 'no-store, max-age=0'
+          }
+        }
+      )
     }
     
     // Parse filters
@@ -40,16 +50,23 @@ export async function GET(request: NextRequest) {
     
     const { customers, total } = await getAllCustomers(filters)
     
-    return NextResponse.json({
-      success: true,
-      customers,
-      total,
-      filters: {
-        ...filters,
-        limit: filters.limit,
-        offset: filters.offset
+    return NextResponse.json(
+      {
+        success: true,
+        customers,
+        total,
+        filters: {
+          ...filters,
+          limit: filters.limit,
+          offset: filters.offset
+        }
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, max-age=0'
+        }
       }
-    })
+    )
   } catch (error) {
     console.error('Admin get customers error:', error)
     return NextResponse.json(

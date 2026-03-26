@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getDetailedCustomer, updateCustomer } from '@/lib/admin/customers'
+import { getDetailedCustomer, getDetailedCustomerByOrganizationId, updateCustomer } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
@@ -15,6 +15,7 @@ export async function GET(
   try {
     const { id } = await params
     const customerId = parseInt(id)
+    const scope = new URL(request.url).searchParams.get('scope')
     
     if (isNaN(customerId)) {
       return NextResponse.json(
@@ -23,7 +24,9 @@ export async function GET(
       )
     }
 
-    const customer = await getDetailedCustomer(customerId)
+    const customer = scope === 'organization'
+      ? await getDetailedCustomerByOrganizationId(customerId)
+      : await getDetailedCustomer(customerId)
     
     if (!customer) {
       return NextResponse.json(

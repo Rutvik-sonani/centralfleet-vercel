@@ -39,6 +39,24 @@ import {
   X,
 } from "lucide-react"
 
+interface CustomerOrganizationSummary {
+  id: number
+  name: string
+  slug: string | null
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+interface CustomerPrimaryUserSummary {
+  id: number
+  first_name: string
+  last_name: string
+  email: string
+  phone?: string
+  company?: string
+}
+
 interface Customer {
   id: number
   first_name: string
@@ -62,6 +80,14 @@ interface Customer {
   customer_type: 'individual' | 'business'
   credit_limit?: number
   payment_method?: string
+  organization_id?: number
+  organization_name?: string
+  organization?: CustomerOrganizationSummary
+  primary_user?: CustomerPrimaryUserSummary
+}
+
+function customerRowKey(c: Customer): string {
+  return c.organization_id != null ? `org-${c.organization_id}-user-${c.id}` : `user-${c.id}`
 }
 
 function AdminCustomersPageContent() {
@@ -69,7 +95,7 @@ function AdminCustomersPageContent() {
   const searchParams = useSearchParams()
   const { toast } = useToast()
   const [customers, setCustomers] = useState<Customer[]>([])
-  const [selectedCustomers, setSelectedCustomers] = useState<number[]>([])
+  const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([])
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteIds, setDeleteIds] = useState<number[]>([])
   const [deleteMode, setDeleteMode] = useState<"single" | "bulk">("bulk")
@@ -93,15 +119,16 @@ function AdminCustomersPageContent() {
   const itemsPerPage = 20
   const totalPages = Math.ceil(totalCustomers / itemsPerPage)
 
-  const toggleCustomerSelected = (id: number) => {
-    setSelectedCustomers((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  const toggleCustomerRowSelected = (key: string) => {
+    setSelectedRowKeys((prev) => (prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]))
   }
-  const clearSelectedCustomers = () => setSelectedCustomers([])
+  const clearSelectedCustomers = () => setSelectedRowKeys([])
 
   const openBulkDelete = () => {
-    if (selectedCustomers.length === 0) return
+    if (selectedRowKeys.length === 0) return
     setDeleteMode("bulk")
-    setDeleteIds(selectedCustomers)
+    const selectedRows = customers.filter((c) => selectedRowKeys.includes(customerRowKey(c)))
+    setDeleteIds([...new Set(selectedRows.map((c) => c.id))])
     setDeleteDialogOpen(true)
   }
 
@@ -166,13 +193,17 @@ function AdminCustomersPageContent() {
           limit: itemsPerPage.toString(),
           offset: ((currentPage - 1) * itemsPerPage).toString(),
           sort_by: 'created_at',
-          sort_order: 'desc'
+          sort_order: 'desc',
+          _t: Date.now().toString(),
         })
         if (searchApplied) params.append('search', searchApplied)
         if (statusFilter !== 'all') params.append('status', statusFilter)
         if (customerTypeFilter !== 'all') params.append('customer_type', customerTypeFilter)
 
-        const response = await fetch(`/api/admin/customers?${params}`, { signal: controller.signal })
+        const response = await fetch(`/api/admin/customers?${params}`, {
+          signal: controller.signal,
+          cache: 'no-store',
+        })
         const data = await response.json()
 
         if (controller.signal.aborted) return
@@ -210,13 +241,14 @@ function AdminCustomersPageContent() {
         limit: itemsPerPage.toString(),
         offset: ((currentPage - 1) * itemsPerPage).toString(),
         sort_by: 'created_at',
-        sort_order: 'desc'
+        sort_order: 'desc',
+        _t: Date.now().toString(),
       })
       if (searchTerm) params.append('search', searchTerm)
       if (statusFilter !== 'all') params.append('status', statusFilter)
       if (customerTypeFilter !== 'all') params.append('customer_type', customerTypeFilter)
 
-      const response = await fetch(`/api/admin/customers?${params}`)
+      const response = await fetch(`/api/admin/customers?${params}`, { cache: 'no-store' })
       const data = await response.json()
 
       if (!data.success) {
@@ -235,7 +267,7 @@ function AdminCustomersPageContent() {
 
   const loadStats = async () => {
     try {
-      const response = await fetch('/api/admin/customers?stats=true')
+      const response = await fetch(`/api/admin/customers?stats=true&_t=${Date.now()}`, { cache: 'no-store' })
       const data = await response.json()
 
       if (data.success) {
@@ -374,7 +406,9 @@ function AdminCustomersPageContent() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Customers</h1>
-            <p className="text-gray-600 mt-1">Manage your customer base and track their activity</p>
+            <p className="text-gray-600 mt-1">
+              Organizations (one row per account) with primary contact details and activity
+            </p>
           </div>
 
           <div className="flex items-center space-x-2">
@@ -400,7 +434,7 @@ function AdminCustomersPageContent() {
               <div className="flex items-center">
                 <Users className="h-8 w-8 text-blue-600" />
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Total Customers</p>
+                  <p className="text-sm font-medium text-gray-600">Organizations</p>
                   <p className="text-2xl font-bold text-gray-900">{stats?.total_customers || 0}</p>
                 </div>
               </div>
@@ -412,7 +446,7 @@ function AdminCustomersPageContent() {
               <div className="flex items-center">
                 <TrendingUp className="h-8 w-8 text-green-600" />
                 <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Active Customers</p>
+                  <p className="text-sm font-medium text-gray-600">Active accounts</p>
                   <p className="text-2xl font-bold text-gray-900">{stats?.active_customers || 0}</p>
                 </div>
               </div>
@@ -452,7 +486,7 @@ function AdminCustomersPageContent() {
                 <div className="relative">
                   <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Search by name, email, company..."
+                    placeholder="Search org name, slug, contact name, email, company..."
                     value={searchTerm}
                     onChange={(e) => handleSearchChange(e.target.value)}
                     className="pl-10"
@@ -503,10 +537,10 @@ function AdminCustomersPageContent() {
             <CardTitle>Customers ({totalCustomers})</CardTitle>
           </CardHeader>
           <CardContent>
-            {selectedCustomers.length > 0 && (
+            {selectedRowKeys.length > 0 && (
               <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 flex items-center justify-between">
                 <div className="text-sm font-medium text-blue-900">
-                  {selectedCustomers.length} customers selected
+                  {selectedRowKeys.length} customers selected
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -562,14 +596,14 @@ function AdminCustomersPageContent() {
                       <th className="py-2 px-3 text-left w-[36px]">
                         <input
                           type="checkbox"
-                          checked={filteredCustomers.length > 0 && selectedCustomers.length === filteredCustomers.length}
+                          checked={filteredCustomers.length > 0 && selectedRowKeys.length === filteredCustomers.length}
                           onChange={() => {
-                            if (selectedCustomers.length === filteredCustomers.length) clearSelectedCustomers()
-                            else setSelectedCustomers(filteredCustomers.map((c) => c.id))
+                            if (selectedRowKeys.length === filteredCustomers.length) clearSelectedCustomers()
+                            else setSelectedRowKeys(filteredCustomers.map((c) => customerRowKey(c)))
                           }}
                         />
                       </th>
-                      <th className="py-2 px-3 text-left">Customer</th>
+                      <th className="py-2 px-3 text-left">Organization</th>
                       <th className="py-2 px-3 text-left">Contact</th>
                       <th className="py-2 px-3 text-left">Address</th>
                       <th className="py-2 px-3 text-right">Quotes / Orders</th>
@@ -588,12 +622,12 @@ function AdminCustomersPageContent() {
                       const fullAddress = fullAddressParts.join(" · ")
 
                       return (
-                        <tr key={customer.id} className="border-b last:border-0 hover:bg-gray-50">
+                        <tr key={customerRowKey(customer)} className="border-b last:border-0 hover:bg-gray-50">
                           <td className="py-3 px-3 align-top">
                             <input
                               type="checkbox"
-                              checked={selectedCustomers.includes(customer.id)}
-                              onChange={() => toggleCustomerSelected(customer.id)}
+                              checked={selectedRowKeys.includes(customerRowKey(customer))}
+                              onChange={() => toggleCustomerRowSelected(customerRowKey(customer))}
                             />
                           </td>
                           <td className="py-3 px-3 align-top">
@@ -602,10 +636,13 @@ function AdminCustomersPageContent() {
                                 <Building className="h-4 w-4 text-blue-600" />
                               </div>
                               <div>
-                                <div className="flex items-center space-x-2">
+                                <div className="flex items-center space-x-2 flex-wrap">
                                   <span className="font-semibold text-gray-900">
-                                    {customer.company || `${customer.first_name} ${customer.last_name}`.trim() || "—"}
+                                    {customer.organization?.name ?? customer.organization_name ?? "—"}
                                   </span>
+                                  {customer.organization?.slug ? (
+                                    <span className="text-xs text-gray-400 font-normal">@{customer.organization.slug}</span>
+                                  ) : null}
                                   <Badge className={getCustomerTypeColor(customer.customer_type)}>
                                     {customer.customer_type}
                                   </Badge>
@@ -614,7 +651,7 @@ function AdminCustomersPageContent() {
                                   </Badge>
                                 </div>
                                 <div className="text-xs text-gray-500 mt-1">
-                                  ID {customer.id}
+                                  ID {customer.organization_id ?? customer.organization?.id ?? "—"}
                                 </div>
                               </div>
                             </div>
@@ -660,7 +697,7 @@ function AdminCustomersPageContent() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => router.push("/admin/customers/" + customer.id)}
+                                onClick={() => router.push("/admin/customers/" + (customer.organization_id ?? customer.organization?.id ?? customer.id))}
                                 title="View"
                               >
                                 <Eye className="h-4 w-4" />
