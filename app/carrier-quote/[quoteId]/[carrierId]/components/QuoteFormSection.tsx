@@ -291,40 +291,42 @@ export default function QuoteFormSection({
 
           <div className="div" />
 
-          <div className="igrp">
-            <label className="ilbl" htmlFor="transit">
-              Transit Time <span className="rdot" />
-            </label>
-            <div className="iwrap" style={{ maxWidth: 160 }}>
-              <input
-                type="text"
-                id="transit"
-                className="pr"
-                placeholder="e.g., 2-3"
-                value={submission.transitTime}
-                onChange={(e) => {
-                  const v = e.target.value
-                  if (validateTransitTime(v)) setSubmission({ ...submission, transitTime: v })
-                }}
-              />
-              <span className="isuf" style={{ right: 10 }}>
-                days
-              </span>
+          <div className="two-col" style={{ alignItems: "start" as any, marginTop: 15 }}>
+            <div className="igrp">
+              <label className="ilbl" htmlFor="transit">
+                Transit Time <span className="rdot" />
+              </label>
+              <div className="iwrap" style={{ maxWidth: 160 }}>
+                <input
+                  type="text"
+                  id="transit"
+                  className="pr"
+                  placeholder="e.g., 2-3"
+                  value={submission.transitTime}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    if (validateTransitTime(v)) setSubmission({ ...submission, transitTime: v })
+                  }}
+                />
+                <span className="isuf" style={{ right: 10 }}>
+                  days
+                </span>
+              </div>
+              <span className="ihint">Business days to complete delivery</span>
             </div>
-            <span className="ihint">Business days to complete delivery</span>
-          </div>
-
-          <div className="igrp" style={{ marginTop: 15 }}>
-            <label className="ilbl" htmlFor="valid-until">
-              Valid Until
-            </label>
-            <div className="iwrap" style={{ maxWidth: 220 }}>
-              <input
-                type="date"
-                id="valid-until"
-                value={submission.validUntil || ""}
-                onChange={(e) => setSubmission({ ...submission, validUntil: e.target.value })}
-              />
+            <div className="igrp">
+              <label className="ilbl" htmlFor="valid-until">
+                Valid Until
+              </label>
+              <div className="iwrap" style={{ maxWidth: 220 }}>
+                <input
+                  type="date"
+                  id="valid-until"
+                  className="pr"
+                  value={submission.validUntil || ""}
+                  onChange={(e) => setSubmission({ ...submission, validUntil: e.target.value })}
+                />
+              </div>
             </div>
           </div>
 
