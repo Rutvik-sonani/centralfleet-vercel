@@ -5545,9 +5545,38 @@ Central Fleet Team`,
                           .filter((id) => id != null)
                           .map((id) => String(id))
                       )
+                      const normalizeName = (name: any) =>
+                        (name ?? "")
+                          .toString()
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, " ")
+                          .replace(/\s+/g, " ")
+                          .trim()
+                      const historicalNameNorms = priceBoardHistoricalSignals
+                        .map((s) => normalizeName(s.carrierName))
+                        .filter((n) => n.length > 0)
+                      const tokenMatch = (needle: string, haystack: string) => {
+                        if (!needle || !haystack) return false
+                        const nTokens = needle.split(" ").filter(Boolean)
+                        if (nTokens.length === 0) return false
+                        if (nTokens.length <= 2) return haystack.includes(needle) || needle.includes(haystack)
+                        return nTokens.every((t) => haystack.includes(t))
+                      }
                       return receivedQuotes.filter((q: any) => {
                         const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
-                        return qCarrierId != null && !matchedCarrierIds.has(String(qCarrierId))
+                        const qCarrierName = normalizeName(q?.carrier?.name ?? q?.carrierName ?? "")
+                        if (qCarrierId != null && matchedCarrierIds.has(String(qCarrierId))) return false
+                        if (qCarrierName) {
+                          const hasNameMatch = historicalNameNorms.some((n) =>
+                            qCarrierName === n ||
+                            qCarrierName.includes(n) ||
+                            n.includes(qCarrierName) ||
+                            tokenMatch(n, qCarrierName) ||
+                            tokenMatch(qCarrierName, n)
+                          )
+                          if (hasNameMatch) return false
+                        }
+                        return true
                       }).length
                     })()} cards)
                   </CardTitle>
