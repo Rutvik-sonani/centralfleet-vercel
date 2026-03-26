@@ -2,6 +2,8 @@ import { getInvoiceById } from './invoices'
 import { prisma } from './prisma'
 import { Prisma, Quote as PrismaQuote, QuoteVehicle as PrismaQuoteVehicle, QuoteAttachment as PrismaQuoteAttachment } from '@prisma/client'
 import { getOrganizationInfo, getOrganizationUserIds } from './organization'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
@@ -760,6 +762,92 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
     }
   }
   
+  // Create one Zoho vendor bill per accepted quote (carrier payable).
+  try {
+    const assignedCarrierQuote = await prisma.carrierQuote.findFirst({
+      where: {
+        quoteId: quote.id,
+        assignedToQuote: true,
+      },
+      include: {
+        carrier: {
+          select: {
+            id: true,
+            name: true,
+            carrierExternalId: true,
+          },
+        },
+      },
+      orderBy: { assignmentPriority: 'asc' },
+    })
+
+    if (!assignedCarrierQuote?.carrier) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_bill_create',
+        status: 'info',
+        message: 'Skipped vendor bill creation: no assigned carrier quote',
+        metadata: { quoteId: quote.id, quoteNumber: quote.quoteId },
+      })
+      return orders
+    }
+
+    if (!assignedCarrierQuote.carrier.carrierExternalId) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_bill_create',
+        status: 'error',
+        message: 'Skipped vendor bill creation: carrier missing Zoho vendor ID',
+        metadata: {
+          quoteId: quote.id,
+          quoteNumber: quote.quoteId,
+          carrierId: assignedCarrierQuote.carrier.id,
+          carrierName: assignedCarrierQuote.carrier.name,
+        },
+      })
+      return orders
+    }
+
+    const totalCarrierAmount = Number(assignedCarrierQuote.carrierAmount || 0)
+    const createPOFirst = String(process.env.ZOHO_CREATE_PO_FOR_BILL || '').toLowerCase() === 'true'
+
+    const billResult = await zohoBooksService.createVendorBillForQuote({
+      vendorId: assignedCarrierQuote.carrier.carrierExternalId,
+      quoteNumber: quote.quoteId,
+      amount: totalCarrierAmount,
+      taxId: process.env.ZOHO_BILL_TAX_ID,
+      note: `Auto-generated bill for accepted quote ${quote.quoteId}. Carrier: ${assignedCarrierQuote.carrier.name}.`,
+      createPOFirst,
+    })
+
+    await logZohoSyncEvent({
+      entity: 'quote_vendor_bill_create',
+      status: 'success',
+      message: 'Zoho vendor bill created for accepted quote',
+      metadata: {
+        quoteId: quote.id,
+        quoteNumber: quote.quoteId,
+        carrierId: assignedCarrierQuote.carrier.id,
+        carrierName: assignedCarrierQuote.carrier.name,
+        zohoVendorId: assignedCarrierQuote.carrier.carrierExternalId,
+        billId: billResult.billId,
+        billNumber: billResult.billNumber,
+        purchaseOrderId: billResult.purchaseOrderId,
+        purchaseOrderNumber: billResult.purchaseOrderNumber,
+        amount: totalCarrierAmount,
+      },
+    })
+  } catch (zohoBillError) {
+    await logZohoSyncEvent({
+      entity: 'quote_vendor_bill_create',
+      status: 'error',
+      message: 'Failed to create Zoho vendor bill for accepted quote',
+      metadata: {
+        quoteId: quote.id,
+        quoteNumber: quote.quoteId,
+        error: zohoBillError instanceof Error ? zohoBillError.message : String(zohoBillError),
+      },
+    })
+  }
+
   // Note: Invoices will be created later during order dispatch
   return orders
 }

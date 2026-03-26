@@ -124,6 +124,47 @@ interface ZohoInvoiceResponse {
   };
 }
 
+interface ZohoVendorLineItem {
+  description: string;
+  rate: number;
+  quantity: number;
+  tax_id?: string;
+  item_id?: string;
+  account_id?: string;
+}
+
+interface ZohoPurchaseOrderRequest {
+  vendor_id: string;
+  purchaseorder_number?: string;
+  date: string;
+  line_items: ZohoVendorLineItem[];
+  notes?: string;
+}
+
+interface ZohoPurchaseOrderResponse {
+  purchaseorder: {
+    purchaseorder_id: string;
+    purchaseorder_number: string;
+  };
+}
+
+interface ZohoBillRequest {
+  vendor_id: string;
+  bill_number?: string;
+  reference_number?: string;
+  date: string;
+  line_items: ZohoVendorLineItem[];
+  notes?: string;
+}
+
+interface ZohoBillResponse {
+  bill: {
+    bill_id: string;
+    bill_number: string;
+    reference_number?: string;
+  };
+}
+
 export class ZohoBooksService {
   private readonly baseUrl = 'https://www.zohoapis.ca/books/v3';
   private readonly organizationId = '110000768765';
@@ -586,6 +627,74 @@ export class ZohoBooksService {
       console.error('Failed to get Zoho Books invoice:', error);
       throw error;
     }
+  }
+
+  async createPurchaseOrder(data: ZohoPurchaseOrderRequest): Promise<ZohoPurchaseOrderResponse> {
+    return this.makeRequest<ZohoPurchaseOrderResponse>('/purchaseorders', 'POST', data);
+  }
+
+  async createBill(data: ZohoBillRequest): Promise<ZohoBillResponse> {
+    return this.makeRequest<ZohoBillResponse>('/bills', 'POST', data);
+  }
+
+  async createVendorBillForQuote(params: {
+    vendorId: string;
+    quoteNumber: string;
+    issueDate?: Date;
+    amount: number;
+    taxId?: string;
+    note?: string;
+    createPOFirst?: boolean;
+  }): Promise<{ billId: string; billNumber: string; purchaseOrderId?: string; purchaseOrderNumber?: string }> {
+    const date = (params.issueDate || new Date()).toISOString().split('T')[0];
+    const defaultItemId = process.env.ZOHO_BILL_ITEM_ID;
+    const defaultAccountId = process.env.ZOHO_BILL_ACCOUNT_ID;
+
+    const lineItem: ZohoVendorLineItem = {
+      description: `Carrier charge for accepted quote ${params.quoteNumber}`,
+      rate: Number(params.amount || 0),
+      quantity: 1,
+      tax_id: params.taxId,
+      ...(defaultItemId ? { item_id: defaultItemId } : {}),
+      ...(defaultAccountId ? { account_id: defaultAccountId } : {}),
+    };
+
+    let poId: string | undefined;
+    let poNumber: string | undefined;
+    const shouldCreatePO = params.createPOFirst === true;
+
+    if (shouldCreatePO) {
+      try {
+        const poRes = await this.createPurchaseOrder({
+          vendor_id: params.vendorId,
+          purchaseorder_number: `PO-${params.quoteNumber}`,
+          date,
+          line_items: [lineItem],
+          notes: params.note || `Auto PO generated for quote ${params.quoteNumber}`,
+        });
+        poId = poRes.purchaseorder.purchaseorder_id;
+        poNumber = poRes.purchaseorder.purchaseorder_number;
+      } catch (error) {
+        // Continue with bill creation even if PO fails
+        console.warn('[ZOHO] PO creation failed, continuing with bill creation:', error);
+      }
+    }
+
+    const billRes = await this.createBill({
+      vendor_id: params.vendorId,
+      bill_number: `BILL-${params.quoteNumber}`,
+      reference_number: poNumber || params.quoteNumber,
+      date,
+      line_items: [lineItem],
+      notes: params.note || `Auto bill generated for accepted quote ${params.quoteNumber}`,
+    });
+
+    return {
+      billId: billRes.bill.bill_id,
+      billNumber: billRes.bill.bill_number,
+      purchaseOrderId: poId,
+      purchaseOrderNumber: poNumber,
+    };
   }
 
   /**
