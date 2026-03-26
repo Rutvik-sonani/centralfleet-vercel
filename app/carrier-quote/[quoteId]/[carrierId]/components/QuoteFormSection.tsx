@@ -6,6 +6,7 @@ type QuoteSubmission = {
   quoteAmount: string
   includeFuelSurcharge: boolean
   fuelSurchargePercent: string
+  validUntil?: string
   transitTime: string
   notes: string
   multiRates?: Array<{
@@ -162,26 +163,6 @@ export default function QuoteFormSection({
                   />
                 </div>
               </div>
-
-              <div className={`igrp fuel-fld ${submission.includeFuelSurcharge ? "hide" : ""}`} id="fuel-fld">
-                <label className="ilbl" htmlFor="fuel-s">
-                  Fuel Surcharge
-                </label>
-                <div className="iwrap">
-                  <input
-                    type="number"
-                    id="fuel-s"
-                    className="pr"
-                    placeholder="0"
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    value={submission.fuelSurchargePercent}
-                    onChange={(e) => setSubmission({ ...submission, fuelSurchargePercent: e.target.value })}
-                  />
-                  <span className="isuf">%</span>
-                </div>
-              </div>
             </div>
 
             <label className="fuel-row" htmlFor="fuel-incl">
@@ -199,6 +180,28 @@ export default function QuoteFormSection({
               />
               <span>Fuel included — no separate surcharge</span>
             </label>
+
+            {!submission.includeFuelSurcharge && (
+              <div className="igrp" style={{ marginTop: 12 }}>
+                <label className="ilbl" htmlFor="fuel-s-row">
+                  Fuel Surcharge
+                </label>
+                <div className="iwrap">
+                  <input
+                    type="number"
+                    id="fuel-s-row"
+                    className="pr"
+                    placeholder="0"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={submission.fuelSurchargePercent}
+                    onChange={(e) => setSubmission({ ...submission, fuelSurchargePercent: e.target.value })}
+                  />
+                  <span className="isuf">%</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Multi rate */}
@@ -288,27 +291,43 @@ export default function QuoteFormSection({
 
           <div className="div" />
 
-          <div className="igrp">
-            <label className="ilbl" htmlFor="transit">
-              Transit Time <span className="rdot" />
-            </label>
-            <div className="iwrap" style={{ maxWidth: 160 }}>
-              <input
-                type="text"
-                id="transit"
-                className="pr"
-                placeholder="e.g., 2-3"
-                value={submission.transitTime}
-                onChange={(e) => {
-                  const v = e.target.value
-                  if (validateTransitTime(v)) setSubmission({ ...submission, transitTime: v })
-                }}
-              />
-              <span className="isuf" style={{ right: 10 }}>
-                days
-              </span>
+          <div className="two-col" style={{ alignItems: "start" as any, marginTop: 15 }}>
+            <div className="igrp">
+              <label className="ilbl" htmlFor="transit">
+                Transit Time <span className="rdot" />
+              </label>
+              <div className="iwrap" style={{ maxWidth: 160 }}>
+                <input
+                  type="text"
+                  id="transit"
+                  className="pr"
+                  placeholder="e.g., 2-3"
+                  value={submission.transitTime}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    if (validateTransitTime(v)) setSubmission({ ...submission, transitTime: v })
+                  }}
+                />
+                <span className="isuf" style={{ right: 10 }}>
+                  days
+                </span>
+              </div>
+              <span className="ihint">Business days to complete delivery</span>
             </div>
-            <span className="ihint">Business days to complete delivery</span>
+            <div className="igrp">
+              <label className="ilbl" htmlFor="valid-until">
+                Valid Until
+              </label>
+              <div className="iwrap" style={{ maxWidth: 220 }}>
+                <input
+                  type="date"
+                  id="valid-until"
+                  className="pr"
+                  value={submission.validUntil || ""}
+                  onChange={(e) => setSubmission({ ...submission, validUntil: e.target.value })}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="igrp" style={{ marginTop: 15 }}>
@@ -356,10 +375,22 @@ export default function QuoteFormSection({
               }}
               disabled={isSubmitting}
             >
-              <svg width="17" height="17" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Submit Quote
+              {isSubmitting ? (
+                <>
+                  <svg width="17" height="17" className="ic spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" opacity="0.35" />
+                    <path d="M21 12a9 9 0 0 1-9 9" />
+                  </svg>
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <svg width="17" height="17" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Submit Quote
+                </>
+              )}
             </button>
             <button type="button" className="btn-decline-link" onClick={onDecline}>
               <svg width="13" height="13" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

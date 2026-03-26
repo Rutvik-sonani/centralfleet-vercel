@@ -113,7 +113,7 @@
 .iwrap{position:relative;display:flex;align-items:center}
 .ipre{position:absolute;left:11px;font-size:15px;font-weight:600;color:var(--n400);pointer-events:none}
 .isuf{position:absolute;right:11px;font-size:13px;font-weight:600;color:var(--n400);pointer-events:none}
-input[type="number"],input[type="text"],input[type="email"],textarea,select{
+input[type="number"],input[type="text"],input[type="email"],input[type="date"],textarea,select{
   width:100%;padding:10px 12px;border:1.5px solid var(--n200);border-radius:var(--rs);
   font-size:15px;font-family:inherit;color:var(--n900);background:var(--white);outline:none;
   transition:border-color .13s,box-shadow .13s;appearance:textfield;-moz-appearance:textfield}
@@ -173,6 +173,9 @@ textarea{resize:vertical;min-height:76px;font-size:14px}
 .btn-submit{width:100%;padding:13px;background:var(--g600);color:var(--white);border:none;border-radius:var(--rs);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .13s,box-shadow .13s;box-shadow:0 1px 3px rgba(22,163,74,.3)}
 .btn-submit:hover{background:var(--g700);box-shadow:0 4px 12px rgba(22,163,74,.35)}
 .btn-submit .ic{flex-shrink:0}
+.btn-submit:disabled{opacity:.85;cursor:not-allowed;box-shadow:0 1px 3px rgba(22,163,74,.2)}
+.spin{animation:spin .9s linear infinite}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .btn-reopen{width:100%;padding:13px;background:var(--n900);color:var(--white);border:none;border-radius:var(--rs);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .13s,box-shadow .13s;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .btn-reopen:hover{background:var(--n800);box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .btn-decline-link{background:none;border:none;font-size:12.5px;font-weight:600;color:var(--n500);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px;transition:color .12s}
@@ -250,6 +253,22 @@ textarea{resize:vertical;min-height:76px;font-size:14px}
 .tl-time{font-size:11px;color:var(--n400);margin-top:1px}
 .tl-resend{background:none;border:1px solid var(--n200);border-radius:5px;padding:3px 9px;font-size:11px;font-weight:600;color:var(--n600);cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;margin-top:5px;transition:border-color .12s,color .12s,background .12s}
 .tl-resend:hover{border-color:var(--g600);color:var(--g600);background:var(--g50)}
+
+/* ── Success view ───────────────────────────── */
+.scs-banner{display:flex;align-items:center;gap:13px;background:var(--g50);border:1.5px solid var(--g200);border-radius:var(--rs);padding:15px 18px;margin-bottom:14px}
+.scs-icon{width:36px;height:36px;border-radius:50%;background:var(--g600);color:var(--white);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.scs-title{font-size:15px;font-weight:800;color:var(--g700)}
+.scs-sub{font-size:12px;color:var(--g700);opacity:.8;margin-top:1px}
+.scs-summary{background:var(--n50);border:1px solid var(--n200);border-radius:var(--rs);padding:14px 16px;margin-bottom:14px}
+.scs-summary-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--n400);margin-bottom:10px}
+.scs-row{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--n100);gap:12px}
+.scs-row:last-child{border-bottom:none}
+.scs-row-l{font-size:12.5px;color:var(--n600)}
+.scs-row-v{font-size:13px;font-weight:700;color:var(--n900);text-align:right;word-break:break-word}
+.scs-ts{font-size:11px;color:var(--n400);margin-top:6px;text-align:right}
+.scs-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:2px}
+.btn-outline{padding:10px 14px;background:var(--white);border:1.5px solid var(--n200);border-radius:var(--rs);font-size:13px;font-weight:600;color:var(--n700);cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;transition:border-color .12s,background .12s}
+.btn-outline:hover{border-color:var(--n400);background:var(--n50)}
 
 /* ── Modals ─────────────────────────────────── */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}

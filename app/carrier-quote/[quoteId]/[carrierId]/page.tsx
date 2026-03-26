@@ -72,6 +72,7 @@ interface QuoteSubmission {
   quoteAmount: string
   includeFuelSurcharge: boolean
   fuelSurchargePercent: string
+  validUntil?: string
   transitTime: string
   notes: string
   multiRates?: Array<{
@@ -80,6 +81,17 @@ interface QuoteSubmission {
     fuelIncl: boolean
     fuelPct: string
   }>
+}
+
+interface SubmittedSummary {
+  baseRate: number
+  fuelIncluded: boolean
+  fuelSurcharge: number
+  totalRate: number
+  transitDays: string
+  validUntil?: string
+  notes?: string
+  submittedAt: string
 }
 
 type MarketRate = {
@@ -109,6 +121,7 @@ export default function CarrierQuotePage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const [submittedSummary, setSubmittedSummary] = useState<SubmittedSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [showDeclineModal, setShowDeclineModal] = useState(false)
@@ -216,6 +229,7 @@ export default function CarrierQuotePage() {
     quoteAmount: "",
     includeFuelSurcharge: false,
     fuelSurchargePercent: "",
+    validUntil: "",
     transitTime: "",
     notes: "",
   })
@@ -285,12 +299,14 @@ export default function CarrierQuotePage() {
       quoteAmount: "",
       includeFuelSurcharge: false,
       fuelSurchargePercent: "",
+      validUntil: "",
       transitTime: "",
       notes: "",
     })
     setVehiclesExpanded(false)
     setError(null)
     setMarketRates([])
+    setSubmittedSummary(null)
   }, [activeQuoteId])
 
     const handleSubmit = async (payload: QuoteSubmission) => {
@@ -333,6 +349,7 @@ export default function CarrierQuotePage() {
           totalRate,
           includeFuelSurcharge: payload.includeFuelSurcharge,
           fuelSurchargePercent,
+          validUntil: payload.validUntil || null,
           transitTime: payload.transitTime,
           notes: payload.notes,
           multiRates: payload.multiRates,
@@ -342,6 +359,23 @@ export default function CarrierQuotePage() {
       const data = await response.json()
 
       if (response.ok) {
+        const submittedAt = new Date().toLocaleString("en-CA", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+        setSubmittedSummary({
+          baseRate,
+          fuelIncluded: payload.includeFuelSurcharge,
+          fuelSurcharge: fuelSurchargePercent,
+          totalRate,
+          transitDays: payload.transitTime,
+          validUntil: payload.validUntil || undefined,
+          notes: payload.notes || undefined,
+          submittedAt,
+        })
         setIsSubmitted(true)
         setError(null)
       } else {
@@ -375,6 +409,7 @@ export default function CarrierQuotePage() {
 
   const respondedCount = quotesQueue.filter((q) => q.status === "completed" || q.status === "declined").length
   const totalCount = Math.max(quotesQueue.length, 1)
+  const pendingQuotes = useMemo(() => quotesQueue.filter((q) => q.status === "pending"), [quotesQueue])
 
   const pickupCityState = useMemo(() => {
     if (!activeQuote) return ""
@@ -515,18 +550,84 @@ export default function CarrierQuotePage() {
                 onToggleExpanded={() => setVehiclesExpanded((v) => !v)}
               />
 
-              <QuoteFormSection
-                deadlineText={activeQuote.validUntil}
-                submission={submission}
-                setSubmission={setSubmission}
-                validateTransitTime={validateTransitTime}
-                isSubmitting={isSubmitting}
-            onSubmit={handleSubmit}
-                onDecline={() => setShowDeclineModal(true)}
-                routeLabel={`${activeQuote.route.pickupCity} → ${activeQuote.route.deliveryCity}`}
-                marketRates={marketRates}
-            primaryVehicleType={activeQuote.vehicles?.[0]?.type}
-              />
+              {!isSubmitted ? (
+                <QuoteFormSection
+                  deadlineText={activeQuote.validUntil}
+                  submission={submission}
+                  setSubmission={setSubmission}
+                  validateTransitTime={validateTransitTime}
+                  isSubmitting={isSubmitting}
+                  onSubmit={handleSubmit}
+                  onDecline={() => setShowDeclineModal(true)}
+                  routeLabel={`${activeQuote.route.pickupCity} → ${activeQuote.route.deliveryCity}`}
+                  marketRates={marketRates}
+                  primaryVehicleType={activeQuote.vehicles?.[0]?.type}
+                />
+              ) : submittedSummary ? (
+                <div className="card">
+                  <div className="cb">
+                    <div className="scs-banner">
+                      <div className="scs-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 6 9 17l-5-5" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div className="scs-title">Quote submitted successfully</div>
+                        <div className="scs-sub">Your response was sent to Central Fleet.</div>
+                      </div>
+                    </div>
+
+                    <div className="scs-summary">
+                      <div className="scs-summary-title">Submission Summary</div>
+                      <div className="scs-row">
+                        <span className="scs-row-l">Base Rate</span>
+                        <span className="scs-row-v">${submittedSummary.baseRate.toLocaleString()}</span>
+                      </div>
+                      <div className="scs-row">
+                        <span className="scs-row-l">Fuel</span>
+                        <span className="scs-row-v">{submittedSummary.fuelIncluded ? "Included in rate" : `${submittedSummary.fuelSurcharge}%`}</span>
+                      </div>
+                      <div className="scs-row">
+                        <span className="scs-row-l">Total (est.)</span>
+                        <span className="scs-row-v">${submittedSummary.totalRate.toLocaleString()}</span>
+                      </div>
+                      <div className="scs-row">
+                        <span className="scs-row-l">Transit Time</span>
+                        <span className="scs-row-v">{submittedSummary.transitDays} days</span>
+                      </div>
+                      {submittedSummary.validUntil && (
+                        <div className="scs-row">
+                          <span className="scs-row-l">Valid Until</span>
+                          <span className="scs-row-v">{submittedSummary.validUntil}</span>
+                        </div>
+                      )}
+                      {submittedSummary.notes && (
+                        <div className="scs-row">
+                          <span className="scs-row-l">Notes</span>
+                          <span className="scs-row-v">{submittedSummary.notes}</span>
+                        </div>
+                      )}
+                      <div className="scs-ts">Submitted {submittedSummary.submittedAt}</div>
+                    </div>
+
+                    <div className="scs-actions">
+                      <button className="btn-outline" onClick={() => setIsSubmitted(false)}>
+                        View Quote
+                      </button>
+                      <button
+                        className="btn-outline"
+                        onClick={() => {
+                          const nextPending = pendingQuotes.find((q) => q.id !== activeQuoteId) || pendingQuotes[0]
+                          if (nextPending) handleOpenQuote(nextPending.id)
+                        }}
+                      >
+                        All Pending Quotes
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
 
               {error && <div style={{ fontSize: 12.5, color: "var(--r700)" }}>{error}</div>}
             </>

@@ -409,6 +409,7 @@ export default function AdminQuoteDetailsPage() {
     includeFuelSurcharge: false,
     fuelSurchargePercent: '',
     transitTime: '',
+    validUntil: '',
     notes: ''
   })
   const [sourcingMetrics, setSourcingMetrics] = useState<{
@@ -559,6 +560,7 @@ export default function AdminQuoteDetailsPage() {
     includeFuelSurcharge: false,
     fuelSurchargePercent: 0,
     transitDays: 0,
+    validUntil: '',
     notes: ''
   })
 
@@ -2256,6 +2258,7 @@ Central Fleet Team`,
       includeFuelSurcharge: currentFuel === 0,
       fuelSurchargePercent: currentFuel,
       transitDays: quote.transitDays || 0,
+      validUntil: quote.validUntil ? new Date(quote.validUntil).toISOString().slice(0, 10) : '',
       notes: quote.adminNotes || ''
     })
     setShowEditReceivedQuoteModal(true)
@@ -2297,6 +2300,7 @@ Central Fleet Team`,
               ? Math.round(Number(editReceivedQuoteData.quoteAmount || 0) * 100) / 100
               : Math.round(Number(editReceivedQuoteData.quoteAmount || 0) * (1 + Number(editReceivedQuoteData.fuelSurchargePercent || 0) / 100) * 100) / 100,
             transitDays: editReceivedQuoteData.transitDays,
+            validUntil: editReceivedQuoteData.validUntil || null,
             notes: editReceivedQuoteData.notes
           }
         })
@@ -5543,7 +5547,8 @@ Central Fleet Team`,
                       )
                       return receivedQuotes.filter((q: any) => {
                         const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
-                        return qCarrierId != null && !matchedCarrierIds.has(String(qCarrierId))
+                        if (qCarrierId != null && matchedCarrierIds.has(String(qCarrierId))) return false
+                        return true
                       }).length
                     })()} cards)
                   </CardTitle>
@@ -5783,30 +5788,11 @@ Central Fleet Team`,
 
                       const extraReceivedQuotes = receivedQuotes.filter((q: any) => {
                         const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
-                        const qCarrierName = normalizeName(q?.carrier?.name ?? q?.carrierName ?? "")
 
-                        const tokenMatch = (needle: string, haystack: string) => {
-                          if (!needle || !haystack) return false
-                          const nTokens = needle.split(" ").filter(Boolean)
-                          if (nTokens.length === 0) return false
-                          if (nTokens.length <= 2) return haystack.includes(needle) || needle.includes(haystack)
-                          return nTokens.every((t) => haystack.includes(t))
-                        }
-
-                        // Exclude quotes already shown in the historical-signal cards (by id OR by name).
+                        // Exclude quotes already shown in historical-signal cards by carrier id only.
+                        // Name-based matching is intentionally avoided here to prevent false positives
+                        // like "Free Test" being treated as the same carrier as "Test".
                         if (qCarrierId != null && matchedCarrierIds.has(String(qCarrierId))) return false
-                        if (qCarrierName) {
-                          const hasNameMatch = historicalNameNorms.some((n) => {
-                            return (
-                              qCarrierName === n ||
-                              qCarrierName.includes(n) ||
-                              n.includes(qCarrierName) ||
-                              tokenMatch(n, qCarrierName) ||
-                              tokenMatch(qCarrierName, n)
-                            )
-                          })
-                          if (hasNameMatch) return false
-                        }
                         return true
                       })
 
@@ -7113,6 +7099,7 @@ Central Fleet Team`,
               includeFuelSurcharge: false,
               fuelSurchargePercent: '',
               transitTime: '',
+              validUntil: '',
               notes: ''
             })
           }
@@ -7262,28 +7249,42 @@ Central Fleet Team`,
                 </div>
               </div>
 
-              {!manualQuoteForm.includeFuelSurcharge && (
-                <div className="space-y-3">
-                  <Label htmlFor="fuel-surcharge" className="text-sm font-medium text-gray-700">
-                    Fuel Surcharge (%)
-                  </Label>
-                  <div className="relative max-w-xs">
-                    <Input
-                      id="fuel-surcharge"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0"
-                      value={manualQuoteForm.fuelSurchargePercent}
-                      onChange={(e) => setManualQuoteForm(prev => ({ ...prev, fuelSurchargePercent: e.target.value }))}
-                      className="pr-8 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                    />
-                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                      <span className="text-gray-500 text-sm">%</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {!manualQuoteForm.includeFuelSurcharge && (
+                  <div className="space-y-3">
+                    <Label htmlFor="fuel-surcharge" className="text-sm font-medium text-gray-700">
+                      Fuel Surcharge (%)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="fuel-surcharge"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0"
+                        value={manualQuoteForm.fuelSurchargePercent}
+                        onChange={(e) => setManualQuoteForm(prev => ({ ...prev, fuelSurchargePercent: e.target.value }))}
+                        className="pr-8 h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                      />
+                      <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                        <span className="text-gray-500 text-sm">%</span>
+                      </div>
                     </div>
                   </div>
+                )}
+                <div className="space-y-3">
+                  <Label htmlFor="manual-valid-until" className="text-sm font-medium text-gray-700">
+                    Valid Until
+                  </Label>
+                  <Input
+                    id="manual-valid-until"
+                    type="date"
+                    value={manualQuoteForm.validUntil}
+                    onChange={(e) => setManualQuoteForm(prev => ({ ...prev, validUntil: e.target.value }))}
+                    className="h-11 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                  />
                 </div>
-              )}
+              </div>
 
 
               {/* Notes */}
@@ -7401,6 +7402,7 @@ Central Fleet Team`,
                         transitDays: transitDays,
                         transportType: 'OPEN',
                         paymentTerms: 'Net 30',
+                        validUntil: manualQuoteForm.validUntil,
                         responseMessage: manualQuoteForm.notes || 'Manual entry by admin',
                         adminId: adminId,
                         adminNotes: `Manual quote entry - Transit: ${manualQuoteForm.transitTime || '5'} days${manualQuoteForm.notes ? ` - Notes: ${manualQuoteForm.notes}` : ''}`
@@ -7420,6 +7422,7 @@ Central Fleet Team`,
                         includeFuelSurcharge: false,
                         fuelSurchargePercent: '',
                         transitTime: '',
+                        validUntil: '',
                         notes: ''
                       });
                       setCarrierSearchTerm('');
@@ -8762,6 +8765,15 @@ Central Fleet Team`,
                     Please enter a valid format (e.g., 3 or 2-3)
                   </p>
                 )}
+              </div>
+              <div>
+                <Label htmlFor="editValidUntil">Valid Until</Label>
+                <Input
+                  id="editValidUntil"
+                  type="date"
+                  value={editReceivedQuoteData.validUntil}
+                  onChange={(e) => setEditReceivedQuoteData({ ...editReceivedQuoteData, validUntil: e.target.value })}
+                />
               </div>
               <div>
                 <Label htmlFor="editNotes">Notes</Label>
