@@ -714,8 +714,10 @@ export async function updateOrderStatus(
     // Note: Invoice generation is now handled manually by admin through the UI
     // No automatic invoice creation during dispatch
 
-    // Create notification for order status change (skip for dispatch and pickup to prevent redundant emails)
-    if (status.toLowerCase() !== 'confirmed' && status.toLowerCase() !== 'in_transit') {
+    // Create notification for order status change (skip for dispatch and pickup to prevent redundant emails).
+    // Respect explicit customer email flag; do not auto-send if unchecked/undefined.
+    const shouldNotifyCustomer = updatedOrder.emailCustomerOnStatusChange === true
+    if (status.toLowerCase() !== 'confirmed' && status.toLowerCase() !== 'in_transit' && shouldNotifyCustomer) {
       try {
         const { createOrderUpdateNotification, createDeliveryNotification } = await import('../notifications')
         
@@ -773,7 +775,7 @@ export async function updateOrderStatus(
         console.error('Error creating order status notification:', notifError)
       }
     } else {
-      console.log(`ℹ️ Skipping notification creation for dispatch (confirmed) - handled by Prisma middleware`)
+      console.log(`ℹ️ Skipping customer status notification (dispatch flow or customer email disabled)`)
     }
 
     // Send dispatch notification to carrier if order is being confirmed (dispatched)

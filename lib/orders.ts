@@ -678,12 +678,14 @@ export async function updateOrderStatus(
     // Note: Invoice generation is now handled manually by admin through the UI
     // No automatic invoice creation when order is delivered
 
-    // Create notification for order status change
+    // Create notification for order status change.
+    // Respect explicit customer email flag; do not auto-send if unchecked/undefined.
     if (data.status) {
       try {
         const orderForNotification = await getOrderById(id)
         if (orderForNotification) {
           const { createOrderUpdateNotification, createDeliveryNotification } = await import('./notifications')
+          const shouldNotifyCustomer = (orderForNotification as any).emailCustomerOnStatusChange === true
           
           const statusMessages = {
             'confirmed': 'Your order has been confirmed and is being prepared for pickup',
@@ -697,7 +699,9 @@ export async function updateOrderStatus(
           const message = statusMessages[data.status.toLowerCase() as keyof typeof statusMessages] || 
                          `Your order ${orderForNotification.orderId} status has been updated to ${data.status}`
           
-          if (data.status.toLowerCase() === 'delivered') {
+          if (!shouldNotifyCustomer) {
+            console.log(`ℹ️ Skipping customer order status notification for ${orderForNotification.orderId} (email flag disabled)`)
+          } else if (data.status.toLowerCase() === 'delivered') {
             await createDeliveryNotification(
               orderForNotification.userId,
               orderForNotification.orderId,

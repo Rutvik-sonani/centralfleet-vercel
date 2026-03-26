@@ -142,7 +142,7 @@ prisma.$use(async (params, next) => {
                 console.log(`[PRISMA MIDDLEWARE] Quote status changed: ${oldStatus} → ${newStatus} for quote ${quoteData.quoteId}`)
                 
                 // Check email control flag for quote acceptance
-                const shouldEmailCustomer = quoteData.emailNotificationSent !== false
+                const shouldEmailCustomer = quoteData.emailNotificationSent === true
                 console.log(`[PRISMA MIDDLEWARE] Email decision - Customer: ${shouldEmailCustomer}`)
                 
                 let templateType: string
@@ -372,9 +372,9 @@ prisma.$use(async (params, next) => {
           // Debug: Log the email control flags
           console.log(`[PRISMA MIDDLEWARE] Email flags - Customer: ${orderData.emailCustomerOnStatusChange}, Carrier: ${orderData.emailCarrierOnStatusChange}`)
           
-          // Check email control flags for customer and carrier separately
-          // Default to true for customer emails (unless explicitly disabled), false for carrier emails (unless explicitly enabled)
-          const shouldEmailCustomer = orderData.emailCustomerOnStatusChange !== false
+          // Check email control flags for customer and carrier separately.
+          // Send only when explicitly enabled.
+          const shouldEmailCustomer = orderData.emailCustomerOnStatusChange === true
           const shouldEmailCarrier = orderData.emailCarrierOnStatusChange === true
           
           console.log(`[PRISMA MIDDLEWARE] Email decisions - Customer: ${shouldEmailCustomer}, Carrier: ${shouldEmailCarrier}`)
@@ -823,7 +823,8 @@ prisma.$use(async (params, next) => {
             },
           })
           
-          if (invoiceData?.user?.email && invoiceData?.order?.quote) {
+          const shouldEmailCustomer = invoiceData?.order?.emailCustomerOnStatusChange === true
+          if (invoiceData?.user?.email && invoiceData?.order?.quote && shouldEmailCustomer) {
             console.log(`[PRISMA MIDDLEWARE] Sending payment confirmation for invoice ${result.invoiceId}`)
             
             const emailResult = await emailQueueService.queueEmail({
@@ -850,6 +851,8 @@ prisma.$use(async (params, next) => {
             } else {
               console.error(`[PRISMA MIDDLEWARE] Failed to send payment confirmation email: ${emailResult.error}`)
             }
+          } else {
+            console.log(`[PRISMA MIDDLEWARE] Skipping payment confirmation email for invoice ${result.invoiceId} (customer email flag disabled)`)
           }
         } catch (error) {
           console.error('[PRISMA MIDDLEWARE] Error sending payment confirmation email:', error)

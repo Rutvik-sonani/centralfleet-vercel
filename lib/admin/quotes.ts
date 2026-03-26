@@ -462,12 +462,20 @@ export async function updateQuoteStatus(
       return updatedQuote
     })
 
-    // Create notification for status change (outside transaction to avoid issues)
+    // Create notification for status change (outside transaction to avoid issues).
+    // Respect explicit quote email flag: send only when true.
     try {
       const quote = result
       const { createQuoteNotification } = await import('../notifications')
+      const quoteMeta = await prisma.quote.findUnique({
+        where: { id },
+        select: { emailNotificationSent: true }
+      })
+      const shouldNotifyQuoteStatus = quoteMeta?.emailNotificationSent === true
       
-      if (status === 'accepted') {
+      if (!shouldNotifyQuoteStatus) {
+        console.log(`ℹ️ Skipping admin quote status notification for ${quote.quoteId} (email flag disabled)`)
+      } else if (status === 'accepted') {
         await createQuoteNotification(
           quote.userId,
           quote.quoteId,
