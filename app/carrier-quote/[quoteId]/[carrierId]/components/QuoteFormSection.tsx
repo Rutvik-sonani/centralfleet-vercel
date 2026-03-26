@@ -375,10 +375,22 @@ export default function QuoteFormSection({
               }}
               disabled={isSubmitting}
             >
-              <svg width="17" height="17" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Submit Quote
+              {isSubmitting ? (
+                <>
+                  <svg width="17" height="17" className="ic spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" opacity="0.35" />
+                    <path d="M21 12a9 9 0 0 1-9 9" />
+                  </svg>
+                  Submitting...
+                </>
+              ) : (
+                <>
+                  <svg width="17" height="17" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Submit Quote
+                </>
+              )}
             </button>
             <button type="button" className="btn-decline-link" onClick={onDecline}>
               <svg width="13" height="13" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
