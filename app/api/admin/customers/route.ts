@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters, addCustomerContact } from '@/lib/admin/customers'
 import { requireAdmin } from '@/lib/middleware/auth'
-import { createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
 import crypto from 'crypto'
@@ -89,9 +88,10 @@ export async function POST(request: NextRequest) {
   try {
     const data = await request.json()
     const { first_name, last_name, email, phone, company, customer_type, billingAddress, addresses, contacts, additional_data } = data
+    const normalizedEmail = String(email || '').trim().toLowerCase()
     
     // Validate required fields
-    if (!first_name || !last_name || !email) {
+    if (!first_name || !last_name || !normalizedEmail) {
       return NextResponse.json(
         { 
           success: false,
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
     
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(normalizedEmail)) {
       return NextResponse.json(
         { 
           success: false,
@@ -124,26 +124,6 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    // Check if company name is already in use
-    const existingCompany = await prisma.user.findFirst({
-      where: {
-        company: {
-          equals: company.trim(),
-          mode: 'insensitive'
-        }
-      }
-    })
-    
-    if (existingCompany) {
-      return NextResponse.json(
-        { 
-          success: false,
-          error: 'Company name is already registered. Please choose a different company name.' 
-        },
-        { status: 400 }
-      )
-    }
-    
     // Validate customer type is required
     if (!customer_type || customer_type.trim() === '') {
       return NextResponse.json(
@@ -155,29 +135,56 @@ export async function POST(request: NextRequest) {
       )
     }
     
-    console.log('Admin creating customer with passwordless flow...')
-    console.log('Customer data:', { first_name, last_name, email, company, customer_type })
+    console.log('Admin creating customer with passwordless/link flow...')
+    console.log('Customer data:', { first_name, last_name, email: normalizedEmail, company, customer_type })
 
-    // Create new user without password using existing function
-    const newUser = await createUserWithoutPassword({
-      email: email.toLowerCase(),
-      firstName: first_name.trim(),
-      lastName: last_name.trim(),
-      company: company.trim(),
-      role: 'CUSTOMER'
+    // Reuse user by email when it already exists; otherwise create.
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
     })
 
-    if (!newUser) {
+    if (existingUser?.role === 'ADMIN') {
       return NextResponse.json(
-        { 
+        {
           success: false,
-          error: 'Failed to create customer. Email might already be in use.' 
+          error: 'This email belongs to an admin user. Use a different email or change role explicitly.',
         },
-        { status: 400 }
+        { status: 409 }
       )
     }
 
-    console.log('User created successfully without password:', newUser.id)
+    const linkedExistingUser = Boolean(existingUser)
+
+    const userRecord = existingUser
+      ? await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            firstName: first_name.trim(),
+            lastName: last_name.trim(),
+            phone: phone || existingUser.phone,
+            company: company.trim(),
+            role: 'CUSTOMER',
+            deletedAt: null,
+          },
+        })
+      : await prisma.user.create({
+          data: {
+            email: normalizedEmail,
+            firstName: first_name.trim(),
+            lastName: last_name.trim(),
+            phone: phone || null,
+            company: company.trim(),
+            role: 'CUSTOMER',
+            isEmailVerified: false,
+          },
+        })
+
+    const newUser = {
+      ...userRecord,
+      id: userRecord.id.toString(),
+    }
+
+    console.log(linkedExistingUser ? 'Linked existing user:' : 'Created new user:', newUser.id)
 
     // Ensure organization + primary membership are created for this customer
     const createdOrganization = await (prisma as any).organization.create({
@@ -306,7 +313,7 @@ export async function POST(request: NextRequest) {
       data: {
         token: verificationToken,
         userId: parseInt(newUser.id),
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         expiresAt
       }
     })
@@ -319,10 +326,10 @@ export async function POST(request: NextRequest) {
     
     try {
       const emailResult = await emailQueueService.queueEmail({
-        recipientEmail: email.toLowerCase(),
+        recipientEmail: normalizedEmail,
         templateType: 'admin_invite',
         templateData: {
-          customerEmail: email.toLowerCase(),
+          customerEmail: normalizedEmail,
           customerName: `${first_name} ${last_name}`,
           companyName: company,
           verificationLink: verificationUrl
@@ -337,8 +344,8 @@ export async function POST(request: NextRequest) {
         await prisma.customerNote.create({
           data: {
             customerId: parseInt(newUser.id),
-            content: `Invitation email sent to ${email.toLowerCase()} for account setup.`,
-            type: 'COMMUNICATION',
+            content: `Invitation email sent to ${normalizedEmail} for account setup.`,
+            type: 'SYSTEM_UPDATE',
             authorName: 'System',
             activityType: 'email_sent',
             isInternal: true,
@@ -362,8 +369,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       customer: customerResponse,
-      message: 'Customer created successfully! An invitation email has been sent to complete registration.',
-      invitationSent: true
+      message: linkedExistingUser
+        ? 'Customer organization created and existing user linked successfully.'
+        : 'Customer created successfully! An invitation email has been sent to complete registration.',
+      invitationSent: true,
+      linkedExistingUser,
     }, { status: 201 })
     
   } catch (error) {
