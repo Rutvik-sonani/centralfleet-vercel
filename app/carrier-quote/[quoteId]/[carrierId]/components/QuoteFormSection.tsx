@@ -57,9 +57,7 @@ export default function QuoteFormSection({
   primaryVehicleType,
   marketRates = [],
 }: Props) {
-  const [tab, setTab] = useState<"quote" | "rates">("quote")
   const [rateMode, setRateMode] = useState<"single" | "multi">("single")
-  const [localRates, setLocalRates] = useState(marketRates)
 
   type VehicleTypeKey = "Sedan" | "SUV" | "Pickup"
   const vehicleTypeKeys: VehicleTypeKey[] = ["Sedan", "SUV", "Pickup"]
@@ -97,10 +95,6 @@ export default function QuoteFormSection({
     })
   }, [marketRates])
 
-  useEffect(() => {
-    setLocalRates(marketRates)
-  }, [marketRates])
-
   const deadlineLong = fmtLong(deadlineText)
   const bannerText = useMemo(() => {
     if (!deadlineLong) return null
@@ -113,17 +107,7 @@ export default function QuoteFormSection({
 
   return (
     <div className="card">
-      <div className="form-tabs">
-        <button type="button" className={`ftab ${tab === "quote" ? "active" : ""}`} onClick={() => setTab("quote")}>
-          Submit Quote
-        </button>
-        <button type="button" className={`ftab ${tab === "rates" ? "active" : ""}`} onClick={() => setTab("rates")}>
-          Market Rates
-        </button>
-      </div>
-
-      {/* TAB: Quote Form */}
-      <div className={`fpanel ${tab === "quote" ? "active" : ""}`} id="tab-quote">
+      <div className="fpanel active" id="tab-quote">
         <div className="cb">
           {bannerText && (
             <div className="dl-banner">
@@ -384,86 +368,6 @@ export default function QuoteFormSection({
               </svg>
               Can't fulfill this request? Decline
             </button>
-          </div>
-        </div>
-      </div>
-
-      {/* TAB: Market Rates */}
-      <div className={`fpanel ${tab === "rates" ? "active" : ""}`} id="tab-rates">
-        <div className="cb">
-          <div className="mr-header">
-            <div className="mr-header-l">
-              Reference rates for <strong>{routeLabel}</strong>
-            </div>
-          </div>
-          <div className="mr-list">
-            {localRates.length === 0 ? (
-              <div className="mr-empty">
-                <svg
-                  width="18"
-                  height="18"
-                  className="ic"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <circle cx="3" cy="6" r=".5" fill="currentColor" />
-                  <circle cx="3" cy="12" r=".5" fill="currentColor" />
-                  <circle cx="3" cy="18" r=".5" fill="currentColor" />
-                </svg>
-                <br />
-                No rate references
-              </div>
-            ) : (
-              localRates.map((r) => (
-                <div className="mr-card" key={r.id}>
-                  <div className="mr-info">
-                    <div className="mr-route">{routeLabel}</div>
-                    <div className="mr-meta">
-                      {r.type} · {r.transport} · {r.src} · {r.date}
-                    </div>
-                  </div>
-
-                  <div className="mr-price">
-                    ${Math.round(r.rate)}
-                    {r.fuelIncl ? (
-                      <span style={{ fontSize: 10, fontWeight: 500, color: "#6b7280" }}> incl. fuel</span>
-                    ) : (
-                      <span style={{ fontSize: 10, fontWeight: 500, color: "#6b7280" }}> +{Math.round(r.fuelPct)}% fuel</span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="mr-del"
-                    title="Remove rate"
-                    onClick={() => setLocalRates((prev) => prev.filter((x) => x.id !== r.id))}
-                  >
-                    <svg
-                      width="13"
-                      height="13"
-                      className="ic"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="3 6 5 6 21 6" />
-                      <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                      <path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
-                    </svg>
-                  </button>
-                </div>
-              ))
-            )}
           </div>
         </div>
       </div>
