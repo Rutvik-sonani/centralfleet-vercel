@@ -1618,7 +1618,7 @@ export default function QuoteRequestPage() {
   // Success state for standard quote
   if (isSubmitted && activeTab === "standard") {
     return (
-      <AdminLayout>
+      <AdminLayout currentPage="quotes">
         <div className="min-h-[50vh] md:min-h-[60vh] flex items-center justify-center p-4">
           <Card className="card max-w-md w-full text-center">
             <CardContent className="p-6 md:p-8">
@@ -1643,7 +1643,7 @@ export default function QuoteRequestPage() {
   }
 
   return (
-    <AdminLayout>
+    <AdminLayout currentPage="quotes">
       <div className="max-w-6xl mx-auto space-y-4 md:space-y-8">
         {/* Header */}
         <div className="text-center px-4">
