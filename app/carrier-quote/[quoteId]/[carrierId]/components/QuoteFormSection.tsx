@@ -343,10 +343,11 @@ export default function QuoteFormSection({
             />
           </div>
 
-          <div className="form-actions">
+          <div className="form-actions" style={{ flexDirection: 'row' }}>
             <button
               type="button"
               className="btn-submit"
+              style={{ flex: 1 }}
               onClick={() => {
                 if (rateMode === "single") {
                   onSubmit(submission)
@@ -392,7 +393,7 @@ export default function QuoteFormSection({
                 </>
               )}
             </button>
-            <button type="button" className="btn-danger" style={{ justifyContent: 'center' }} onClick={onDecline}>
+            <button type="button" className="btn-danger" style={{ flex: 1, justifyContent: 'center' }} onClick={onDecline}>
               <svg width="13" height="13" className="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
                 <path d="M15 9l-6 6M9 9l6 6" />
