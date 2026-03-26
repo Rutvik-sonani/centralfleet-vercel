@@ -276,14 +276,18 @@ export async function POST(request: NextRequest) {
       console.error('Failed to log quote note for manual quote creation:', noteError)
     }
 
-    // Update quote status to SOURCING_RATES since we now have at least one carrier quote
-    await prisma.quote.update({
-      where: { id: quote.id },
-      data: { 
+    // Only move REQUESTED -> SOURCING_RATES. Do not regress progressed statuses (e.g., ACCEPTED).
+    const sourcingStatusUpdate = await prisma.quote.updateMany({
+      where: {
+        id: quote.id,
+        status: 'REQUESTED'
+      },
+      data: {
         status: 'SOURCING_RATES',
         updatedAt: new Date()
       }
     })
+    const quoteStatusPreserved = sourcingStatusUpdate.count === 0
 
     // Sync this manual quote into rates table by exact route key.
     const fallbackFrom = parseCityState(quote.pickupAddress || '')
@@ -435,6 +439,10 @@ export async function POST(request: NextRequest) {
           routeUpdated,
           routeCreated,
           carrierFuelUpdatedCount
+        },
+        quoteStatus: {
+          transitionedToSourcingRates: sourcingStatusUpdate.count > 0,
+          preservedCurrentStatus: quoteStatusPreserved
         }
       },
       message: `Successfully created manual quote from ${carrier.name} for ${quote.quoteId}`
