@@ -707,7 +707,8 @@ export async function updateOrderStatus(
               orderForNotification.orderId,
               title,
               message,
-              isImportant
+              isImportant,
+              { skipDelivery: true }
             )
           } else {
             await createOrderUpdateNotification(
@@ -715,7 +716,8 @@ export async function updateOrderStatus(
               orderForNotification.orderId,
               title,
               message,
-              isImportant
+              isImportant,
+              { skipDelivery: true }
             )
           }
           

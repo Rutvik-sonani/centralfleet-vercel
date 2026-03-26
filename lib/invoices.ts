@@ -703,7 +703,8 @@ export async function updateInvoiceStatus(
             invoiceForNotification.invoiceId,
             'Payment Received',
             statusMessages[status.toLowerCase() as keyof typeof statusMessages],
-            isImportant
+            isImportant,
+            { skipDelivery: true }
           )
         } else if (status.toLowerCase() === 'overdue') {
           await createReminderNotification(

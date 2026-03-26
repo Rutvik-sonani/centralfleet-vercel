@@ -123,9 +123,9 @@ prisma.$use(async (params, next) => {
         const oldStatus = currentQuote.status
         const newStatus = result.status
         
-        // Send email for specific status changes
-        if ((oldStatus !== 'SENT' && newStatus === 'SENT') || 
-            (oldStatus !== 'ACCEPTED' && newStatus === 'ACCEPTED')) {
+        // Auto email on status change is disabled.
+        if (false && ((oldStatus !== 'SENT' && newStatus === 'SENT') || 
+            (oldStatus !== 'ACCEPTED' && newStatus === 'ACCEPTED'))) {
           
           setImmediate(async () => {
             try {
@@ -374,8 +374,8 @@ prisma.$use(async (params, next) => {
           
           // Check email control flags for customer and carrier separately.
           // Send only when explicitly enabled.
-          const shouldEmailCustomer = orderData.emailCustomerOnStatusChange === true
-          const shouldEmailCarrier = orderData.emailCarrierOnStatusChange === true
+          const shouldEmailCustomer = false
+          const shouldEmailCarrier = false
           
           console.log(`[PRISMA MIDDLEWARE] Email decisions - Customer: ${shouldEmailCustomer}, Carrier: ${shouldEmailCarrier}`)
 
@@ -823,7 +823,7 @@ prisma.$use(async (params, next) => {
             },
           })
           
-          const shouldEmailCustomer = invoiceData?.order?.emailCustomerOnStatusChange === true
+          const shouldEmailCustomer = false
           if (invoiceData?.user?.email && invoiceData?.order?.quote && shouldEmailCustomer) {
             console.log(`[PRISMA MIDDLEWARE] Sending payment confirmation for invoice ${result.invoiceId}`)
             

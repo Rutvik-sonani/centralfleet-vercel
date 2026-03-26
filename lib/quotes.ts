@@ -548,7 +548,8 @@ export async function updateQuoteStatus(
           quote.quoteId,
           'Quote Accepted',
           `Your quote ${quote.quoteId} has been accepted and orders are being processed`,
-          true
+          true,
+          { skipDelivery: true }
         )
       } else if (status === 'rejected') {
         await createQuoteNotification(
@@ -556,7 +557,8 @@ export async function updateQuoteStatus(
           quote.quoteId,
           'Quote Rejected',
           `Your quote ${quote.quoteId} has been rejected. Please contact us for more information`,
-          false
+          false,
+          { skipDelivery: true }
         )
       } else if (status === 'sent') {
         await createQuoteNotification(
@@ -564,7 +566,8 @@ export async function updateQuoteStatus(
           quote.quoteId,
           'Quote Available',
           `Your quote ${quote.quoteId} is ready for review`,
-          true
+          true,
+          { skipDelivery: true }
         )
       } else if (status === 'cancelled') {
         await createQuoteNotification(
@@ -572,7 +575,8 @@ export async function updateQuoteStatus(
           quote.quoteId,
           'Quote Cancelled',
           `Your quote ${quote.quoteId} has been cancelled`,
-          false
+          false,
+          { skipDelivery: true }
         )
       }
       

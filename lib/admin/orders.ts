@@ -867,15 +867,20 @@ export async function updateOrderStatus(
       }
     }
 
-    // Auto-generate and email invoice at dispatch (confirmed status).
+    // Auto-generate invoice at dispatch (confirmed status).
+    // Email invoice only when "notify customer" checkbox is explicitly enabled.
     // Only run on actual status transition into confirmed.
     if (oldStatus !== 'confirmed' && status.toLowerCase() === 'confirmed') {
       try {
         const { createInvoiceForOrder } = await import('../invoices')
         const createdInvoice = await createInvoiceForOrder(orderId)
         if (createdInvoice?.id) {
-          await sendInvoiceEmailWithAttachment(createdInvoice.id)
-          console.log(`✅ Invoice generated and emailed for dispatched order ${updatedOrder.orderId}`)
+          if (emailCustomer === true) {
+            await sendInvoiceEmailWithAttachment(createdInvoice.id)
+            console.log(`✅ Invoice generated and emailed for dispatched order ${updatedOrder.orderId}`)
+          } else {
+            console.log(`✅ Invoice generated for dispatched order ${updatedOrder.orderId} (customer email unchecked)`)
+          }
         } else {
           console.warn(`⚠️ Dispatch invoice generation returned no invoice for order ${updatedOrder.orderId}`)
         }
@@ -923,7 +928,7 @@ export async function updateOrderStatus(
             title,
             message,
             isImportant,
-            { status: 'Delivered', skipDelivery: false }
+            { status: 'Delivered', skipDelivery: !shouldNotifyCustomer }
           )
         } else {
           await createOrderUpdateNotification(
@@ -934,7 +939,7 @@ export async function updateOrderStatus(
             isImportant,
             { 
               status: status.charAt(0).toUpperCase() + status.slice(1),
-              skipDelivery: false,
+              skipDelivery: !shouldNotifyCustomer,
               ...orderDetails
             }
           )
