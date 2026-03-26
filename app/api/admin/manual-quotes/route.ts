@@ -86,6 +86,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const parsedValidUntil = validUntil ? new Date(validUntil) : null
+    if (parsedValidUntil && Number.isNaN(parsedValidUntil.getTime())) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Valid until date is invalid'
+        },
+        { status: 400 }
+      )
+    }
+
     const computedTotalRate = isFuelIncludedInAmount
       ? roundCurrency(baseAmount)
       : roundCurrency(baseAmount * (1 + incomingFuelPercent / 100))
@@ -230,7 +241,7 @@ export async function POST(request: NextRequest) {
         transitDays: transitDays ? transitDays.toString() : null,
         transportType: transportType?.toUpperCase() || 'OPEN',
         paymentTerms: paymentTerms || 'Net 30',
-        validUntil: validUntil ? new Date(validUntil) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days default
+        validUntil: parsedValidUntil,
         responseMessage: responseMessage || 'Manual entry by admin',
         reviewedByAdminId: adminId ? parseInt(adminId) : null,
         reviewedAt: adminId ? new Date() : null,
@@ -336,7 +347,8 @@ export async function POST(request: NextRequest) {
           toAddress: quote.deliveryAddress || null,
           basePrice: baseAmount,
           fuelSurcharge: incomingFuelPercent,
-          totalRate: computedTotalRate
+          totalRate: computedTotalRate,
+          validUntil: parsedValidUntil
         }
       })
       routeUpdated = true
@@ -378,7 +390,8 @@ export async function POST(request: NextRequest) {
           equipmentType,
           basePrice: baseAmount,
           fuelSurcharge: incomingFuelPercent,
-          totalRate: computedTotalRate
+          totalRate: computedTotalRate,
+          validUntil: parsedValidUntil
         }
       })
       routeCreated = true

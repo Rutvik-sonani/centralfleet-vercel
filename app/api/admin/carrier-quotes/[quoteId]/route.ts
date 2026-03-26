@@ -435,10 +435,26 @@ export async function PATCH(
 
     } else if (action === 'edit_received_quote') {
       // Update received quote details
+      const hasValidUntilField = Boolean(pricing && Object.prototype.hasOwnProperty.call(pricing, 'validUntil'))
+      const parsedValidUntil = hasValidUntilField
+        ? (pricing.validUntil ? new Date(pricing.validUntil) : null)
+        : null
+      if (parsedValidUntil && Number.isNaN(parsedValidUntil.getTime())) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Valid until date is invalid'
+          },
+          { status: 400 }
+        )
+      }
       const updateData: any = {
         reviewedByAdminId: parseInt(adminId),
         reviewedAt: new Date(),
         updatedAt: new Date()
+      }
+      if (hasValidUntilField) {
+        updateData.validUntil = parsedValidUntil
       }
 
       // Update carrierAmount if provided
@@ -520,7 +536,8 @@ export async function PATCH(
                 toAddress: quoteData.deliveryAddress || null,
                 basePrice: baseRate,
                 fuelSurcharge: fuelSurchargePercent,
-                totalRate: computedTotalRate
+                totalRate: computedTotalRate,
+                ...(hasValidUntilField ? { validUntil: parsedValidUntil } : {})
               }
             })
 
@@ -561,7 +578,8 @@ export async function PATCH(
                 equipmentType,
                 basePrice: baseRate,
                 fuelSurcharge: fuelSurchargePercent,
-                totalRate: computedTotalRate
+                totalRate: computedTotalRate,
+                ...(hasValidUntilField ? { validUntil: parsedValidUntil } : {})
               }
             })
           }
