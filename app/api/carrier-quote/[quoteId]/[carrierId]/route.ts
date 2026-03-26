@@ -764,7 +764,7 @@ export async function POST(
         if (!key) continue
         const base = Number(mr?.baseRate)
         const fuelPctNum = Number(mr?.fuelPct)
-        if (Number.isNaN(base)) continue
+        if (Number.isNaN(base) || base <= 0) continue
         multiRateMap.set(key, {
           baseRate: base,
           fuelIncl: Boolean(mr?.fuelIncl),
@@ -773,21 +773,74 @@ export async function POST(
       }
     }
 
-    const quoteVehicles = Array.isArray(quote.vehicles) ? quote.vehicles : []
-    const vehiclesToProcess = quoteVehicles.length > 0 ? quoteVehicles : [{ type: primaryVehicleType, transportType: primaryEquipmentType }]
+    const isMultiRateSubmission = Array.isArray(multiRates) && multiRates.length > 0
+    const requiredMultiTypes = ['sedan', 'suv', 'pickup'] as const
+    const vehicleTypeLabelByKey: Record<string, string> = {
+      sedan: 'Sedan',
+      suv: 'SUV',
+      pickup: 'Pickup',
+    }
 
-    for (const qv of vehiclesToProcess as any[]) {
-      const vehicleType = (qv?.type || '').trim() || primaryVehicleType
-      const equipmentType = (qv?.transportType || primaryEquipmentType || 'OPEN').toString().toUpperCase()
+    if (isMultiRateSubmission) {
+      const missingTypes = requiredMultiTypes.filter((typeKey) => !multiRateMap.has(typeKey))
+      if (missingTypes.length > 0) {
+        return NextResponse.json(
+          { error: 'By Vehicle Type requires valid rates for Sedan, SUV, and Pickup.' },
+          { status: 400 }
+        )
+      }
+    }
 
-      if (!vehicleType) continue
+    const rateRowsToProcess: Array<{
+      vehicleType: string
+      equipmentType: string
+      baseAmount: number
+      fuelIncluded: boolean
+      fuelPercent: number
+    }> = isMultiRateSubmission
+      ? requiredMultiTypes.map((typeKey) => {
+          const row = multiRateMap.get(typeKey)!
+          return {
+            vehicleType: vehicleTypeLabelByKey[typeKey],
+            equipmentType: (primaryEquipmentType || 'OPEN').toString().toUpperCase(),
+            baseAmount: row.baseRate,
+            fuelIncluded: row.fuelIncl,
+            fuelPercent: row.fuelIncl ? 0 : row.fuelPct,
+          }
+        })
+      : (() => {
+          const quoteVehicles = Array.isArray(quote.vehicles) ? quote.vehicles : []
+          const vehiclesToProcess = quoteVehicles.length > 0 ? quoteVehicles : [{ type: primaryVehicleType, transportType: primaryEquipmentType }]
+          return (vehiclesToProcess as any[])
+            .map((qv) => {
+              const vehicleType = (qv?.type || '').trim() || primaryVehicleType
+              const equipmentType = (qv?.transportType || primaryEquipmentType || 'OPEN').toString().toUpperCase()
+              if (!vehicleType) return null
+              const normKey = normalizeVehicleTypeKey(vehicleType) || ''
+              const multi = normKey ? multiRateMap.get(normKey) : undefined
+              return {
+                vehicleType,
+                equipmentType,
+                baseAmount: multi?.baseRate ?? baseAmount,
+                fuelIncluded: multi?.fuelIncl ?? isFuelIncludedInAmount,
+                fuelPercent: (multi?.fuelIncl ?? isFuelIncludedInAmount) ? 0 : (multi?.fuelPct ?? fuelPercent),
+              }
+            })
+            .filter(Boolean) as Array<{
+            vehicleType: string
+            equipmentType: string
+            baseAmount: number
+            fuelIncluded: boolean
+            fuelPercent: number
+          }>
+        })()
 
-      const normKey = normalizeVehicleTypeKey(vehicleType) || ''
-      const multi = normKey ? multiRateMap.get(normKey) : undefined
-
-      const perBaseAmount = multi?.baseRate ?? baseAmount
-      const perFuelIncl = multi?.fuelIncl ?? isFuelIncludedInAmount
-      const perFuelPct = perFuelIncl ? 0 : (multi?.fuelPct ?? fuelPercent)
+    for (const row of rateRowsToProcess) {
+      const vehicleType = row.vehicleType
+      const equipmentType = row.equipmentType
+      const perBaseAmount = row.baseAmount
+      const perFuelIncl = row.fuelIncluded
+      const perFuelPct = row.fuelPercent
       const perComputedTotalRate = perFuelIncl
         ? roundCurrency(perBaseAmount)
         : roundCurrency(perBaseAmount * (1 + perFuelPct / 100))
