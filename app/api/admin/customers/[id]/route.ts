@@ -3,6 +3,8 @@ import { getDetailedCustomer, getDetailedCustomerByOrganizationId, updateCustome
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 
 export async function GET(
   request: NextRequest,
@@ -138,6 +140,97 @@ export async function PUT(
     }
 
     if (notePromises.length > 0) await Promise.all(notePromises)
+
+    // Sync admin customer updates to Zoho contact.
+    try {
+      const latestUser = await prisma.user.findUnique({
+        where: { id: customerId },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          company: true,
+          phone: true,
+          billingAddress: true,
+          role: true,
+          zohoContactId: true,
+          zohoBillingAddressId: true,
+        },
+      })
+
+      if (latestUser && latestUser.role === 'CUSTOMER') {
+        if (latestUser.zohoContactId) {
+          const zohoResult = await zohoBooksService.updateContactFromUser(
+            latestUser.zohoContactId,
+            {
+              firstName: latestUser.firstName,
+              lastName: latestUser.lastName,
+              email: latestUser.email,
+              company: latestUser.company,
+              phone: latestUser.phone,
+              billingAddress: (latestUser.billingAddress as any) || undefined,
+            }
+          )
+
+          if (zohoResult.billingAddressId && zohoResult.billingAddressId !== latestUser.zohoBillingAddressId) {
+            await prisma.user.update({
+              where: { id: latestUser.id },
+              data: { zohoBillingAddressId: zohoResult.billingAddressId },
+            })
+          }
+
+          await logZohoSyncEvent({
+            entity: 'customer_contact_create',
+            status: 'success',
+            message: 'Admin customer update synced to existing Zoho contact',
+            metadata: {
+              userId: latestUser.id,
+              zohoContactId: latestUser.zohoContactId,
+              mode: 'update',
+            },
+          })
+        } else {
+          const zohoResult = await zohoBooksService.createContactFromUser({
+            firstName: latestUser.firstName,
+            lastName: latestUser.lastName,
+            email: latestUser.email,
+            company: latestUser.company,
+            phone: latestUser.phone,
+            billingAddress: (latestUser.billingAddress as any) || undefined,
+          })
+
+          await prisma.user.update({
+            where: { id: latestUser.id },
+            data: {
+              zohoContactId: zohoResult.contactId,
+              zohoBillingAddressId: zohoResult.billingAddressId,
+            },
+          })
+
+          await logZohoSyncEvent({
+            entity: 'customer_contact_create',
+            status: 'success',
+            message: 'Admin customer update synced by creating Zoho contact',
+            metadata: {
+              userId: latestUser.id,
+              zohoContactId: zohoResult.contactId,
+              mode: 'create',
+            },
+          })
+        }
+      }
+    } catch (zohoError) {
+      await logZohoSyncEvent({
+        entity: 'customer_contact_create',
+        status: 'error',
+        message: 'Failed syncing admin customer update to Zoho',
+        metadata: {
+          customerId,
+          error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+        },
+      })
+    }
 
     return NextResponse.json({
       success: true,

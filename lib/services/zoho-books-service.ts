@@ -383,6 +383,56 @@ export class ZohoBooksService {
   }
 
   /**
+   * Update an existing Zoho Books vendor from carrier data
+   */
+  async updateVendorFromCarrier(
+    vendorId: string,
+    carrier: {
+      name: string;
+      contactName?: string;
+      contactEmail: string;
+      contactPhone?: string;
+      streetAddress?: string;
+      city?: string;
+      province?: string;
+      postalCode?: string;
+      country?: string;
+    }
+  ): Promise<{ vendorId: string; billingAddressId?: string }> {
+    const [firstName, ...lastNameParts] = (carrier.contactName || carrier.name || 'Carrier Contact').trim().split(/\s+/);
+    const lastName = lastNameParts.join(' ').trim() || 'Contact';
+
+    const contactData: ZohoContactRequest = {
+      contact_name: carrier.name,
+      company_name: carrier.name,
+      contact_type: "vendor",
+      contact_persons: [{
+        first_name: firstName || 'Carrier',
+        last_name: lastName,
+        email: carrier.contactEmail,
+        phone: carrier.contactPhone,
+        is_primary_contact: true,
+      }],
+      billing_address: {
+        attention: carrier.contactName || carrier.name,
+        address: carrier.streetAddress || '',
+        state_code: carrier.province || '',
+        city: carrier.city || '',
+        state: carrier.province || '',
+        zip: carrier.postalCode || '',
+        country: carrier.country || 'Canada',
+        phone: carrier.contactPhone,
+      }
+    };
+
+    const response = await this.updateContact(vendorId, contactData);
+    return {
+      vendorId: response.contact.contact_id,
+      billingAddressId: response.contact.billing_address?.address_id,
+    };
+  }
+
+  /**
    * Update a Zoho Books contact from user data
    */
   async updateContactFromUser(

@@ -380,7 +380,7 @@ export async function createCarrier(data: CreateCarrierData): Promise<Carrier | 
       ratePerMile: data.rate_per_mile,
       
       // Status & flags
-      status: data.status.toUpperCase(),
+      status: data.status.toUpperCase() as any,
       preferred: data.preferred,
       verified: data.verified,
       
@@ -412,9 +412,10 @@ export async function createCarrier(data: CreateCarrierData): Promise<Carrier | 
     return transformCarrierToFrontend(newCarrier, [])
   } catch (error) {
     console.error('Error creating carrier:', error)
+    const err = error instanceof Error ? error : new Error(String(error))
     console.error('Error details:', {
-      message: error.message,
-      stack: error.stack,
+      message: err.message,
+      stack: err.stack,
       data: data
     })
     return null
@@ -424,6 +425,24 @@ export async function createCarrier(data: CreateCarrierData): Promise<Carrier | 
 // Update carrier
 export async function updateCarrier(carrierId: string, data: Partial<UpdateCarrierData>): Promise<Carrier | null> {
   try {
+    const currentCarrier = await prisma.carrier.findUnique({
+      where: { id: carrierId },
+      select: {
+        id: true,
+        name: true,
+        contactName: true,
+        contactEmail: true,
+        contactPhone: true,
+        streetAddress: true,
+        city: true,
+        province: true,
+        postalCode: true,
+        country: true,
+        carrierExternalId: true,
+      },
+    })
+    if (!currentCarrier) return null
+
     const updateData: any = {
       updatedAt: new Date()
     }
@@ -475,10 +494,63 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
     if (data.payment_terms !== undefined) updateData.paymentTerms = data.payment_terms
     if (data.credit_score !== undefined) updateData.creditScore = data.credit_score
     if (data.rate_per_mile !== undefined) updateData.ratePerMile = data.rate_per_mile
-    if (data.status !== undefined) updateData.status = data.status.toUpperCase()
+    if (data.status !== undefined) updateData.status = data.status.toUpperCase() as any
     if (data.preferred !== undefined) updateData.preferred = data.preferred
     if (data.verified !== undefined) updateData.verified = data.verified
     if (data.notes !== undefined) updateData.notes = data.notes
+
+    // Sync vendor in Zoho on carrier updates.
+    // If vendor exists use update, otherwise create and persist external ID.
+    try {
+      const zohoPayload = {
+        name: updateData.name ?? currentCarrier.name,
+        contactName: updateData.contactName ?? currentCarrier.contactName,
+        contactEmail: updateData.contactEmail ?? currentCarrier.contactEmail,
+        contactPhone: updateData.contactPhone ?? currentCarrier.contactPhone ?? undefined,
+        streetAddress: updateData.streetAddress ?? currentCarrier.streetAddress ?? undefined,
+        city: updateData.city ?? currentCarrier.city ?? undefined,
+        province: updateData.province ?? currentCarrier.province ?? undefined,
+        postalCode: updateData.postalCode ?? currentCarrier.postalCode ?? undefined,
+        country: updateData.country ?? currentCarrier.country ?? 'Canada',
+      }
+
+      if (currentCarrier.carrierExternalId) {
+        const zohoVendor = await zohoBooksService.updateVendorFromCarrier(currentCarrier.carrierExternalId, zohoPayload)
+        await logZohoSyncEvent({
+          entity: 'carrier_vendor_create',
+          status: 'success',
+          message: 'Carrier update synced to existing Zoho vendor',
+          metadata: {
+            carrierId,
+            zohoVendorId: zohoVendor.vendorId,
+            mode: 'update',
+          },
+        })
+      } else {
+        const zohoVendor = await zohoBooksService.createVendorFromCarrier(zohoPayload)
+        updateData.carrierExternalId = zohoVendor.vendorId
+        await logZohoSyncEvent({
+          entity: 'carrier_vendor_create',
+          status: 'success',
+          message: 'Carrier update synced by creating Zoho vendor',
+          metadata: {
+            carrierId,
+            zohoVendorId: zohoVendor.vendorId,
+            mode: 'create',
+          },
+        })
+      }
+    } catch (zohoError) {
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_create',
+        status: 'error',
+        message: 'Failed syncing carrier update to Zoho vendor',
+        metadata: {
+          carrierId,
+          error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+        },
+      })
+    }
     
     const updatedCarrier = await prisma.carrier.update({
       where: { id: carrierId },
@@ -697,8 +769,8 @@ export async function bulkUpdateCarrierStatus(
         id: { in: carrierIds }
       },
       data: {
-        status: status.toUpperCase(),
-        updated_at: new Date()
+        status: status.toUpperCase() as any,
+        updatedAt: new Date()
       }
     })
     
@@ -837,7 +909,7 @@ function transformCarrierToFrontend(carrier: any, contacts: any[] = []): Carrier
       email: contact.email,
       phone: contact.phone || '',
       mobile: contact.mobile || contact.phone || '',
-      type: contact.isPrimary ? 'primary' : 'secondary',
+      type: contact.isPrimary ? 'primary' : 'dispatch',
       notes: contact.notes || ''
     })) : [{
       id: '1',
@@ -857,7 +929,7 @@ function transformCarrierToFrontend(carrier: any, contacts: any[] = []): Carrier
     available_capacity: carrier.availableCapacity || 0,
     on_time_rate: carrier.onTimeRate || 0,
     damage_claim_rate: carrier.damageClaimRate || 0,
-    avgResponseTime: carrier.avgResponseTime || 0,
+    avg_response_time: carrier.avgResponseTime || 0,
     
     equipment_types: carrier.equipmentTypes || [],
     coverage_areas: carrier.coverageAreas || [],
@@ -891,7 +963,7 @@ function transformCarrierToFrontend(carrier: any, contacts: any[] = []): Carrier
     
     joined_date: carrier.joinedDate ? carrier.joinedDate.toISOString().split('T')[0] : '',
     last_load_date: carrier.lastLoadDate ? carrier.lastLoadDate.toISOString().split('T')[0] : undefined,
-    lastQuoteDate: carrier.lastQuoteDate ? carrier.lastQuoteDate.toISOString().split('T')[0] : undefined,
+    last_quote_date: carrier.lastQuoteDate ? carrier.lastQuoteDate.toISOString().split('T')[0] : undefined,
     created_at: carrier.createdAt.toISOString(),
     updated_at: carrier.updatedAt.toISOString(),
     
