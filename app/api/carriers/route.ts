@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 
 export async function POST(request: NextRequest) {
   try {
@@ -50,6 +52,45 @@ export async function POST(request: NextRequest) {
       notes,
       additionalContacts
     } = data
+
+    let zohoVendorId: string | null = null
+    try {
+      const zohoVendor = await zohoBooksService.createVendorFromCarrier({
+        name,
+        contactName,
+        contactEmail,
+        contactPhone,
+        streetAddress,
+        city,
+        province,
+        postalCode,
+        country: country || 'Canada',
+      })
+      zohoVendorId = zohoVendor.vendorId
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_create',
+        status: 'success',
+        message: 'Carrier synced to Zoho vendor successfully',
+        metadata: {
+          carrierName: name,
+          carrierEmail: contactEmail,
+          zohoVendorId,
+          source: 'api/carriers',
+        },
+      })
+    } catch (zohoError) {
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_create',
+        status: 'error',
+        message: 'Failed to sync carrier to Zoho vendor',
+        metadata: {
+          carrierName: name,
+          carrierEmail: contactEmail,
+          source: 'api/carriers',
+          error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+        },
+      })
+    }
 
     // Create the carrier
     const carrier = await prisma.carrier.create({
@@ -113,7 +154,8 @@ export async function POST(request: NextRequest) {
         joinedDate: new Date(joinedDate) || new Date(),
         
         // Notes
-        notes: notes || ""
+        notes: notes || "",
+        carrierExternalId: zohoVendorId || undefined,
       }
     })
 

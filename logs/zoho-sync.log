@@ -1,0 +1,2 @@
+{"timestamp":"2026-03-26T10:26:56.083Z","entity":"carrier_vendor_create","status":"success","message":"Carrier synced to Zoho vendor successfully","metadata":{"carrierName":"Northern Route Logistics Ltd","carrierEmail":"dfraser@northernroute.ca","zohoVendorId":"30379000001840033","source":"api/carriers"}}
+{"timestamp":"2026-03-26T10:32:56.440Z","entity":"customer_contact_create","status":"success","message":"Customer synced to new Zoho contact successfully","metadata":{"userId":14558,"email":"jmiller@velocityauto.com","zohoContactId":"30379000001840057","mode":"create"}}

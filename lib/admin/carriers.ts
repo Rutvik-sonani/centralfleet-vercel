@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 
 // Carrier interfaces matching the existing pattern
 export interface CarrierContact {
@@ -299,6 +301,45 @@ export async function getCarrierById(carrierId: string): Promise<Carrier | null>
 // Create new carrier
 export async function createCarrier(data: CreateCarrierData): Promise<Carrier | null> {
   try {
+    let zohoVendorId: string | null = null
+    try {
+      const zohoVendor = await zohoBooksService.createVendorFromCarrier({
+        name: data.name,
+        contactName: data.contact_name,
+        contactEmail: data.contact_email,
+        contactPhone: data.contact_phone,
+        streetAddress: data.street_address,
+        city: data.city,
+        province: data.province,
+        postalCode: data.postal_code,
+        country: data.country || 'Canada',
+      })
+      zohoVendorId = zohoVendor.vendorId
+      console.log('Successfully created Zoho vendor for carrier:', zohoVendorId)
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_create',
+        status: 'success',
+        message: 'Carrier synced to Zoho vendor successfully',
+        metadata: {
+          carrierName: data.name,
+          carrierEmail: data.contact_email,
+          zohoVendorId,
+        },
+      })
+    } catch (zohoError) {
+      console.error('Failed to create Zoho vendor for carrier (continuing):', zohoError)
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_create',
+        status: 'error',
+        message: 'Failed to sync carrier to Zoho vendor',
+        metadata: {
+          carrierName: data.name,
+          carrierEmail: data.contact_email,
+          error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+        },
+      })
+    }
+
     const carrierData = {
       id: `CAR-${Date.now()}`, // Generate unique ID
       name: data.name,
@@ -356,6 +397,7 @@ export async function createCarrier(data: CreateCarrierData): Promise<Carrier | 
       
       // Notes
       notes: data.notes,
+      carrierExternalId: zohoVendorId || undefined,
       
       // Dates
       joinedDate: new Date(),

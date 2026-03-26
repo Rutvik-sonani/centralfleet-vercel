@@ -3,6 +3,8 @@ import { getAllCustomers, getCustomerStats, createCustomer, CustomerFilters, add
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 import crypto from 'crypto'
 
 export const dynamic = 'force-dynamic'
@@ -230,6 +232,101 @@ export async function POST(request: NextRequest) {
         console.error('Failed to store billing address:', billingError)
         // Don't fail the entire operation if billing address storage fails
       }
+    }
+
+    // Sync customer contact to Zoho Books (create if missing, otherwise update).
+    try {
+      const latestUser = await prisma.user.findUnique({
+        where: { id: parseInt(newUser.id) },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          company: true,
+          phone: true,
+          billingAddress: true,
+          zohoContactId: true,
+          zohoBillingAddressId: true,
+          role: true,
+        },
+      })
+
+      if (latestUser && latestUser.role === 'CUSTOMER') {
+        if (latestUser.zohoContactId) {
+          const zohoUpdate = await zohoBooksService.updateContactFromUser(
+            latestUser.zohoContactId,
+            {
+              firstName: latestUser.firstName,
+              lastName: latestUser.lastName,
+              email: latestUser.email,
+              company: latestUser.company,
+              phone: latestUser.phone,
+              billingAddress: (latestUser.billingAddress as any) || undefined,
+            }
+          )
+
+          if (zohoUpdate.billingAddressId && zohoUpdate.billingAddressId !== latestUser.zohoBillingAddressId) {
+            await prisma.user.update({
+              where: { id: latestUser.id },
+              data: { zohoBillingAddressId: zohoUpdate.billingAddressId },
+            })
+          }
+          console.log('Successfully updated Zoho customer contact:', latestUser.zohoContactId)
+          await logZohoSyncEvent({
+            entity: 'customer_contact_create',
+            status: 'success',
+            message: 'Customer synced to existing Zoho contact successfully',
+            metadata: {
+              userId: latestUser.id,
+              email: latestUser.email,
+              zohoContactId: latestUser.zohoContactId,
+              mode: 'update',
+            },
+          })
+        } else {
+          const zohoCreate = await zohoBooksService.createContactFromUser({
+            firstName: latestUser.firstName,
+            lastName: latestUser.lastName,
+            email: latestUser.email,
+            company: latestUser.company,
+            phone: latestUser.phone,
+            billingAddress: (latestUser.billingAddress as any) || undefined,
+          })
+
+          await prisma.user.update({
+            where: { id: latestUser.id },
+            data: {
+              zohoContactId: zohoCreate.contactId,
+              zohoBillingAddressId: zohoCreate.billingAddressId,
+            },
+          })
+          console.log('Successfully created Zoho customer contact:', zohoCreate.contactId)
+          await logZohoSyncEvent({
+            entity: 'customer_contact_create',
+            status: 'success',
+            message: 'Customer synced to new Zoho contact successfully',
+            metadata: {
+              userId: latestUser.id,
+              email: latestUser.email,
+              zohoContactId: zohoCreate.contactId,
+              mode: 'create',
+            },
+          })
+        }
+      }
+    } catch (zohoError) {
+      console.error('Failed to sync customer to Zoho Books (continuing):', zohoError)
+      await logZohoSyncEvent({
+        entity: 'customer_contact_create',
+        status: 'error',
+        message: 'Failed to sync customer to Zoho contact',
+        metadata: {
+          email: normalizedEmail,
+          company: company?.trim(),
+          error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+        },
+      })
     }
 
     // Store company addresses if provided
