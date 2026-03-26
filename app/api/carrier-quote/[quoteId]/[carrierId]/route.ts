@@ -515,6 +515,7 @@ export async function POST(
       totalRate,
       includeFuelSurcharge,
       fuelSurchargePercent,
+      validUntil,
       transitTime,
       estimatedPickupDate,
       notes,
@@ -558,6 +559,13 @@ export async function POST(
     if (!Number.isNaN(requestedTotalRate) && Math.abs(requestedTotalRate - computedTotalRate) > 0.01) {
       return NextResponse.json(
         { error: 'Pricing mismatch. Please recalculate and submit again.' },
+        { status: 400 }
+      )
+    }
+    const parsedValidUntil = validUntil ? new Date(validUntil) : null
+    if (parsedValidUntil && Number.isNaN(parsedValidUntil.getTime())) {
+      return NextResponse.json(
+        { error: 'Invalid valid until date' },
         { status: 400 }
       )
     }
@@ -687,6 +695,7 @@ export async function POST(
         marginPercentage: marginPercentageNum,
         estimatedPickupDate: estimatedPickupDate ? new Date(estimatedPickupDate) : null,
         transitDays: transitTime ? transitTime.toString() : null,
+        validUntil: parsedValidUntil,
         responseMessage: notes || null,
         status: 'RECEIVED',
         receivedAt: new Date(),
@@ -831,7 +840,8 @@ export async function POST(
             toAddress: quote.deliveryAddress || null,
             basePrice: perBaseAmount,
             fuelSurcharge: perFuelSurcharge,
-            totalRate: perComputedTotalRate
+            totalRate: perComputedTotalRate,
+            validUntil: parsedValidUntil
           }
         })
 
@@ -872,7 +882,8 @@ export async function POST(
             equipmentType,
             basePrice: perBaseAmount,
             fuelSurcharge: perFuelSurcharge,
-            totalRate: perComputedTotalRate
+            totalRate: perComputedTotalRate,
+            validUntil: parsedValidUntil
           }
         })
       }

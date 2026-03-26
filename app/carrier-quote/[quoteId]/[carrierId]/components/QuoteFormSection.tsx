@@ -6,6 +6,7 @@ type QuoteSubmission = {
   quoteAmount: string
   includeFuelSurcharge: boolean
   fuelSurchargePercent: string
+  validUntil?: string
   transitTime: string
   notes: string
   multiRates?: Array<{
@@ -162,26 +163,6 @@ export default function QuoteFormSection({
                   />
                 </div>
               </div>
-
-              <div className={`igrp fuel-fld ${submission.includeFuelSurcharge ? "hide" : ""}`} id="fuel-fld">
-                <label className="ilbl" htmlFor="fuel-s">
-                  Fuel Surcharge
-                </label>
-                <div className="iwrap">
-                  <input
-                    type="number"
-                    id="fuel-s"
-                    className="pr"
-                    placeholder="0"
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    value={submission.fuelSurchargePercent}
-                    onChange={(e) => setSubmission({ ...submission, fuelSurchargePercent: e.target.value })}
-                  />
-                  <span className="isuf">%</span>
-                </div>
-              </div>
             </div>
 
             <label className="fuel-row" htmlFor="fuel-incl">
@@ -199,6 +180,28 @@ export default function QuoteFormSection({
               />
               <span>Fuel included — no separate surcharge</span>
             </label>
+
+            {!submission.includeFuelSurcharge && (
+              <div className="igrp" style={{ marginTop: 12 }}>
+                <label className="ilbl" htmlFor="fuel-s-row">
+                  Fuel Surcharge
+                </label>
+                <div className="iwrap">
+                  <input
+                    type="number"
+                    id="fuel-s-row"
+                    className="pr"
+                    placeholder="0"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={submission.fuelSurchargePercent}
+                    onChange={(e) => setSubmission({ ...submission, fuelSurchargePercent: e.target.value })}
+                  />
+                  <span className="isuf">%</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Multi rate */}
@@ -309,6 +312,20 @@ export default function QuoteFormSection({
               </span>
             </div>
             <span className="ihint">Business days to complete delivery</span>
+          </div>
+
+          <div className="igrp" style={{ marginTop: 15 }}>
+            <label className="ilbl" htmlFor="valid-until">
+              Valid Until
+            </label>
+            <div className="iwrap" style={{ maxWidth: 220 }}>
+              <input
+                type="date"
+                id="valid-until"
+                value={submission.validUntil || ""}
+                onChange={(e) => setSubmission({ ...submission, validUntil: e.target.value })}
+              />
+            </div>
           </div>
 
           <div className="igrp" style={{ marginTop: 15 }}>

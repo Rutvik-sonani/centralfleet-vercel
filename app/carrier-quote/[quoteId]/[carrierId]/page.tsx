@@ -72,6 +72,7 @@ interface QuoteSubmission {
   quoteAmount: string
   includeFuelSurcharge: boolean
   fuelSurchargePercent: string
+  validUntil?: string
   transitTime: string
   notes: string
   multiRates?: Array<{
@@ -216,6 +217,7 @@ export default function CarrierQuotePage() {
     quoteAmount: "",
     includeFuelSurcharge: false,
     fuelSurchargePercent: "",
+    validUntil: "",
     transitTime: "",
     notes: "",
   })
@@ -285,6 +287,7 @@ export default function CarrierQuotePage() {
       quoteAmount: "",
       includeFuelSurcharge: false,
       fuelSurchargePercent: "",
+      validUntil: "",
       transitTime: "",
       notes: "",
     })
@@ -333,6 +336,7 @@ export default function CarrierQuotePage() {
           totalRate,
           includeFuelSurcharge: payload.includeFuelSurcharge,
           fuelSurchargePercent,
+          validUntil: payload.validUntil || null,
           transitTime: payload.transitTime,
           notes: payload.notes,
           multiRates: payload.multiRates,
