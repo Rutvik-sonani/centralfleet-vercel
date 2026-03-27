@@ -235,6 +235,7 @@ function AdminQuotesContent() {
   }, [searchTerm, statusFilter, vaFilter, carrierFilter]) // Removed updateFilters from dependencies
   
   const filteredQuotes = quotes // API handles filtering
+  const hasActiveFilters = Boolean(searchTerm || statusFilter !== "all" || vaFilter !== "all" || carrierFilter)
 
   const handleSearch = (term: string) => {
     setSearchTerm(term)
@@ -621,7 +622,7 @@ function AdminQuotesContent() {
             {/* Status Tabs */}
             <div className="flex flex-wrap gap-2 mb-4">
               {[
-                { key: "all", label: "All", count: pagination?.total_all_items || pagination?.total_items || quotes.length, icon: FileText },
+                { key: "all", label: "All", count: hasActiveFilters ? (pagination?.total_items || quotes.length) : (pagination?.total_all_items || pagination?.total_items || quotes.length), icon: FileText },
                 {
                   key: "quote_requested",
                   label: "New Requests",
@@ -698,7 +699,6 @@ function AdminQuotesContent() {
                     placeholder="Search by Quote ID, Customer, VA, VIN, vehicle, or route..."
                     value={searchTerm}
                     onChange={(e) => handleSearch(e.target.value)}
-                    disabled={loading}
                     className="pl-10 pr-10"
                   />
                   {searchTerm && (
@@ -794,7 +794,10 @@ function AdminQuotesContent() {
         <Card className="card">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Quotes{!loading && ` (${pagination?.total_all_items || pagination?.total_items || filteredQuotes.length})`}</span>
+              <span>
+                Quotes
+                {!loading && ` (${hasActiveFilters ? (pagination?.total_items || filteredQuotes.length) : (pagination?.total_all_items || pagination?.total_items || filteredQuotes.length)})`}
+              </span>
               <div className="flex items-center gap-2">
                 {/* Customize Table Button - only show in table view */}
                 {viewMode === "table" && (

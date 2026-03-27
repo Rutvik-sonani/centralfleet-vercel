@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
     
     // Get additional filter metadata
     const availableVAs = await getAvailableVAs()
-    const statusCounts = await getStatusCounts()
+    const statusCounts = await getStatusCounts(filters)
     
     const filterMetadata = {
       applied_filters: Object.entries(filters)
@@ -97,35 +97,55 @@ export async function GET(request: NextRequest) {
 }
 
 // Helper function to get status counts
-async function getStatusCounts(): Promise<Record<string, number>> {
+async function getStatusCounts(baseFilters: {
+  user_id?: number
+  assigned_va?: string
+  priority?: string
+  search?: string
+  carrier?: string
+  date_range?: { start: string; end: string }
+}): Promise<Record<string, number>> {
   try {
-    // Get counts for all statuses directly from the database
+    const shared = {
+      user_id: baseFilters.user_id,
+      assigned_va: baseFilters.assigned_va,
+      priority: baseFilters.priority,
+      search: baseFilters.search,
+      carrier: baseFilters.carrier,
+      date_range: baseFilters.date_range,
+      sort_by: 'created_at' as const,
+      sort_order: 'desc' as const,
+      limit: 1,
+      offset: 0,
+    }
+
+    // Reuse getAllQuotes to ensure counts match list filtering logic.
     const [
-      requestedCount,
-      sourcingRatesCount,
-      readyForReviewCount,
-      carrierAssignedCount,
-      sentCount,
-      acceptedCount,
-      rejectedCount
+      requested,
+      sourcingRates,
+      readyForReview,
+      carrierAssigned,
+      sent,
+      accepted,
+      rejected
     ] = await Promise.all([
-      prisma.quote.count({ where: { status: 'REQUESTED', deletedAt: null } }),
-      prisma.quote.count({ where: { status: 'SOURCING_RATES', deletedAt: null } }),
-      prisma.quote.count({ where: { status: 'READY_FOR_REVIEW', deletedAt: null } }),
-      prisma.quote.count({ where: { status: 'CARRIER_ASSIGNED', deletedAt: null } }),
-      prisma.quote.count({ where: { status: 'SENT', deletedAt: null } }),
-      prisma.quote.count({ where: { status: 'ACCEPTED', deletedAt: null } }),
-      prisma.quote.count({ where: { status: 'REJECTED', deletedAt: null } })
+      getAllQuotes({ ...shared, status: 'REQUESTED' }),
+      getAllQuotes({ ...shared, status: 'SOURCING_RATES' }),
+      getAllQuotes({ ...shared, status: 'READY_FOR_REVIEW' }),
+      getAllQuotes({ ...shared, status: 'CARRIER_ASSIGNED' }),
+      getAllQuotes({ ...shared, status: 'SENT' }),
+      getAllQuotes({ ...shared, status: 'ACCEPTED' }),
+      getAllQuotes({ ...shared, status: 'REJECTED' }),
     ])
     
     return {
-      'requested': requestedCount,
-      'sourcing_rates': sourcingRatesCount,
-      'ready_for_review': readyForReviewCount,
-      'carrier_assigned': carrierAssignedCount,
-      'sent': sentCount,
-      'accepted': acceptedCount,
-      'rejected': rejectedCount
+      'requested': requested.total,
+      'sourcing_rates': sourcingRates.total,
+      'ready_for_review': readyForReview.total,
+      'carrier_assigned': carrierAssigned.total,
+      'sent': sent.total,
+      'accepted': accepted.total,
+      'rejected': rejected.total,
     }
   } catch (error) {
     console.error('Error getting status counts:', error)
