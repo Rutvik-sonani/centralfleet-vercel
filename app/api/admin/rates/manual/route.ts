@@ -63,6 +63,8 @@ export async function POST(request: NextRequest) {
       fuelSurcharge,
       totalRate,
       validUntil,
+      versioningMode,
+      sourceRateId,
     } = body
 
     if (!carrierName || typeof carrierName !== 'string' || !carrierName.trim()) {
@@ -115,6 +117,7 @@ export async function POST(request: NextRequest) {
 
     const existing = await prisma.rate.findFirst({
       where: {
+        ...(sourceRateId ? { id: String(sourceRateId) } : {}),
         carrierName: carrierNameTrimmed,
         fromCity: from.city,
         fromState: from.state,
@@ -122,7 +125,8 @@ export async function POST(request: NextRequest) {
         toState: to.state,
         vehicleType: vehicleTypeVal,
         deletedAt: null,
-      },
+        isDisabled: false,
+      } as any,
     })
 
     if (existing) {
@@ -133,6 +137,76 @@ export async function POST(request: NextRequest) {
       const newBase = base
       const newFuel = fuel
       const newTotal = total
+
+      if (versioningMode === 'historical_edit') {
+        const newRate = await prisma.$transaction(async (tx) => {
+          const created = await tx.rate.create({
+            data: {
+              rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+              carrierId: existing.carrierId,
+              carrierName: carrierNameTrimmed,
+              sourceType: RateSourceType.MANUAL_UPLOAD,
+              fromCity: from.city,
+              fromState: from.state,
+              fromAddress: originCity.trim(),
+              fromCityLat: fromGeo?.lat ?? undefined,
+              fromCityLng: fromGeo?.lng ?? undefined,
+              toCity: to.city,
+              toState: to.state,
+              toAddress: destinationCity.trim(),
+              toCityLat: toGeo?.lat ?? undefined,
+              toCityLng: toGeo?.lng ?? undefined,
+              vehicleType: vehicleTypeVal,
+              equipmentType: equipmentType || 'OPEN',
+              basePrice: newBase,
+              fuelSurcharge: newFuel,
+              totalRate: newTotal,
+              validUntil: validUntilDate,
+              ...( { isDisabled: false } as any ),
+            },
+          })
+
+          await tx.rate.update({
+            where: { id: existing.id },
+            data: {
+              isDisabled: true,
+              supersededByRateId: created.id,
+              supersededAt: new Date(),
+            } as any,
+          })
+
+          if (baseChanged) {
+            await tx.rateChangeHistory.create({
+              data: {
+                rateId: existing.rateId,
+                carrierName: carrierNameTrimmed,
+                fromCity: from.city,
+                fromState: from.state,
+                toCity: to.city,
+                toState: to.state,
+                vehicleType: vehicleTypeVal,
+                prevBasePrice: prevBase,
+                newBasePrice: newBase,
+                prevFuelSurcharge: prevFuel,
+                newFuelSurcharge: newFuel,
+                prevTotalRate: prevTotal,
+                newTotalRate: newTotal,
+                updatedBy,
+              },
+            })
+          }
+
+          return created
+        })
+
+        return NextResponse.json({
+          success: true,
+          rate_id: newRate.rateId,
+          id: newRate.id,
+          updated: true,
+          versioned: true,
+        })
+      }
 
       const updated = await prisma.rate.update({
         where: { id: existing.id },
@@ -202,6 +276,7 @@ export async function POST(request: NextRequest) {
         fuelSurcharge: fuel,
         totalRate: total,
         validUntil: validUntilDate,
+        ...( { isDisabled: false } as any ),
       },
     })
 

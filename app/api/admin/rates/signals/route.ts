@@ -102,6 +102,7 @@ export async function GET(request: NextRequest) {
     const rates = await db.rate.findMany({
       where: {
         deletedAt: null,
+        isDisabled: false,
         ...(vehicleType
           ? { vehicleType: { contains: vehicleType, mode: "insensitive" } }
           : {}),
@@ -117,6 +118,7 @@ export async function GET(request: NextRequest) {
         toCity: true,
         toState: true,
         vehicleType: true,
+        equipmentType: true,
         basePrice: true,
         fuelSurcharge: true,
         totalRate: true,
@@ -157,6 +159,7 @@ export async function GET(request: NextRequest) {
             basePrice: Number(rate.basePrice),
             fuelSurcharge: Number(rate.fuelSurcharge),
             vehicleType: rate.vehicleType || "N/A",
+            equipmentType: rate.equipmentType || "N/A",
             from: `${rate.fromCity}, ${rate.fromState}`,
             to: `${rate.toCity}, ${rate.toState}`,
             updatedAt: rate.updatedAt.toISOString(),

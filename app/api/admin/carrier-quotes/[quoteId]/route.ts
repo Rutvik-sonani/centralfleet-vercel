@@ -492,6 +492,7 @@ export async function PATCH(
           const existingRate = await prisma.rate.findFirst({
             where: {
               deletedAt: null,
+              isDisabled: false,
               fromCity,
               fromState,
               toCity,
@@ -526,41 +527,62 @@ export async function PATCH(
               Math.abs(prevBase - baseRate) > 0.009 ||
               Math.abs(prevFuel - fuelSurchargePercent) > 0.009 ||
               Math.abs(prevTotal - computedTotalRate) > 0.009
-
-            await prisma.rate.update({
-              where: { id: existingRate.id },
-              data: {
-                carrierId,
-                carrierName,
-                fromAddress: quoteData.pickupAddress || null,
-                toAddress: quoteData.deliveryAddress || null,
-                basePrice: baseRate,
-                fuelSurcharge: fuelSurchargePercent,
-                totalRate: computedTotalRate,
-                ...(hasValidUntilField ? { validUntil: parsedValidUntil } : {})
-              }
-            })
-
-            if (changed) {
-              await prisma.rateChangeHistory.create({
+            await prisma.$transaction(async (tx) => {
+              const newRate = await tx.rate.create({
                 data: {
-                  rateId: existingRate.rateId,
+                  rateId: `R-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+                  carrierId,
                   carrierName,
+                  sourceType: RateSourceType.MANUAL_UPLOAD,
                   fromCity,
                   fromState,
+                  fromAddress: quoteData.pickupAddress || null,
                   toCity,
                   toState,
+                  toAddress: quoteData.deliveryAddress || null,
                   vehicleType,
-                  prevBasePrice: prevBase,
-                  newBasePrice: baseRate,
-                  prevFuelSurcharge: prevFuel,
-                  newFuelSurcharge: fuelSurchargePercent,
-                  prevTotalRate: prevTotal,
-                  newTotalRate: computedTotalRate,
-                  updatedBy: 'Price Board Edit'
+                  equipmentType,
+                  basePrice: baseRate,
+                  fuelSurcharge: fuelSurchargePercent,
+                  totalRate: computedTotalRate,
+                  ...(hasValidUntilField ? { validUntil: parsedValidUntil } : {}),
+                  isDisabled: false
+                },
+                select: {
+                  id: true
                 }
               })
-            }
+
+              await tx.rate.update({
+                where: { id: existingRate.id },
+                data: {
+                  isDisabled: true,
+                  supersededByRateId: newRate.id,
+                  supersededAt: new Date()
+                }
+              })
+
+              if (changed) {
+                await tx.rateChangeHistory.create({
+                  data: {
+                    rateId: existingRate.rateId,
+                    carrierName,
+                    fromCity,
+                    fromState,
+                    toCity,
+                    toState,
+                    vehicleType,
+                    prevBasePrice: prevBase,
+                    newBasePrice: baseRate,
+                    prevFuelSurcharge: prevFuel,
+                    newFuelSurcharge: fuelSurchargePercent,
+                    prevTotalRate: prevTotal,
+                    newTotalRate: computedTotalRate,
+                    updatedBy: 'Price Board Edit'
+                  }
+                })
+              }
+            })
           } else {
             await prisma.rate.create({
               data: {
@@ -579,7 +601,8 @@ export async function PATCH(
                 basePrice: baseRate,
                 fuelSurcharge: fuelSurchargePercent,
                 totalRate: computedTotalRate,
-                ...(hasValidUntilField ? { validUntil: parsedValidUntil } : {})
+                ...(hasValidUntilField ? { validUntil: parsedValidUntil } : {}),
+                isDisabled: false
               }
             })
           }

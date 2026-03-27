@@ -547,6 +547,9 @@ model Rate {
   fuelSurcharge Decimal        @default(0) @map("fuel_surcharge") @db.Decimal(10, 2)
   totalRate     Decimal        @map("total_rate") @db.Decimal(10, 2)
   validUntil    DateTime?      @map("valid_until")
+  isDisabled    Boolean        @default(false) @map("is_disabled")
+  supersededByRateId String?   @map("superseded_by_rate_id") @db.VarChar(30)
+  supersededAt  DateTime?      @map("superseded_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
   deletedAt     DateTime?      @map("deleted_at")
@@ -555,6 +558,7 @@ model Rate {
   @@index([carrierId])
   @@index([fromCity, fromState, toCity, toState])
   @@index([validUntil])
+  @@index([isDisabled])
   @@index([deletedAt])
   @@map("rates")
 }

@@ -278,6 +278,7 @@ interface HistoricalRateSignal {
   basePrice: number | null
   fuelSurcharge: number | null
   vehicleType: string
+  equipmentType?: string
   from: string
   to: string
   updatedAt: string
@@ -562,6 +563,14 @@ export default function AdminQuoteDetailsPage() {
     transitDays: 0,
     validUntil: '',
     notes: ''
+  })
+  const [showHistoricalRateEditModal, setShowHistoricalRateEditModal] = useState(false)
+  const [editingHistoricalRateSignal, setEditingHistoricalRateSignal] = useState<HistoricalRateSignal | null>(null)
+  const [isSavingHistoricalRateEdit, setIsSavingHistoricalRateEdit] = useState(false)
+  const [historicalRateEditData, setHistoricalRateEditData] = useState({
+    baseRate: 0,
+    fuelSurchargePercent: 0,
+    totalRate: 0,
   })
 
   const [showFollowUpDialog, setShowFollowUpDialog] = useState(false)
@@ -2262,6 +2271,94 @@ Central Fleet Team`,
       notes: quote.adminNotes || ''
     })
     setShowEditReceivedQuoteModal(true)
+  }
+
+  const handleOpenHistoricalRateEdit = (signal: HistoricalRateSignal) => {
+    const baseRate = Number(signal.basePrice ?? signal.totalRate ?? 0)
+    const fuelSurchargePercent = Number(signal.fuelSurcharge ?? 0)
+    const totalRate = Math.round(baseRate * (1 + fuelSurchargePercent / 100) * 100) / 100
+
+    setEditingHistoricalRateSignal(signal)
+    setHistoricalRateEditData({
+      baseRate,
+      fuelSurchargePercent,
+      totalRate,
+    })
+    setShowHistoricalRateEditModal(true)
+  }
+
+  const handleSaveHistoricalRateEdit = async () => {
+    if (!editingHistoricalRateSignal) return
+
+    const baseRate = Number(historicalRateEditData.baseRate || 0)
+    const fuelSurchargePercent = Number(historicalRateEditData.fuelSurchargePercent || 0)
+    const totalRate = Math.round(baseRate * (1 + fuelSurchargePercent / 100) * 100) / 100
+
+    if (!Number.isFinite(baseRate) || baseRate < 0) {
+      toast({
+        title: "Validation error",
+        description: "Base rate must be a non-negative number.",
+        variant: "destructive",
+      })
+      return
+    }
+    if (!Number.isFinite(fuelSurchargePercent) || fuelSurchargePercent < 0) {
+      toast({
+        title: "Validation error",
+        description: "Fuel surcharge must be a non-negative number.",
+        variant: "destructive",
+      })
+      return
+    }
+    if (!Number.isFinite(totalRate) || totalRate <= 0) {
+      toast({
+        title: "Validation error",
+        description: "Total rate must be greater than zero.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsSavingHistoricalRateEdit(true)
+    try {
+      const response = await fetch("/api/admin/rates/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          carrierName: editingHistoricalRateSignal.carrierName,
+          originCity: editingHistoricalRateSignal.from,
+          destinationCity: editingHistoricalRateSignal.to,
+          vehicleType: editingHistoricalRateSignal.vehicleType,
+          equipment: editingHistoricalRateSignal.equipmentType || "OPEN",
+          baseRate,
+          fuelSurcharge: fuelSurchargePercent,
+          totalRate,
+          sourceRateId: editingHistoricalRateSignal.id,
+          versioningMode: "historical_edit",
+        }),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to update historical rate")
+      }
+
+      toast({
+        title: "Historical rate updated",
+        description: "A new rate version was created and the old one was disabled.",
+      })
+      setShowHistoricalRateEditModal(false)
+      setEditingHistoricalRateSignal(null)
+      setHistoricalRatesReloadKey((prev) => prev + 1)
+      await fetchQuote()
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update historical rate.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSavingHistoricalRateEdit(false)
+    }
   }
 
   // Save edited received quote handler
@@ -5752,21 +5849,33 @@ Central Fleet Team`,
                                 </Button>
                               </div>
                             ) : (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="w-full h-8 text-xs bg-transparent"
-                                disabled={availabilitySent}
-                                onClick={async () => {
-                                  setAvailabilitySignal(signal)
-                                  setAvailabilityCarrierId(signal.carrierId ? String(signal.carrierId) : '')
-                                  setAvailabilityProposedRate(String(signal.totalRate))
-                                  setAvailabilityMessage('')
-                                  setShowAvailabilityDialog(true)
-                                }}
-                              >
-                                {availabilitySent ? 'Availability Sent' : 'Request Availability'}
-                              </Button>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs bg-transparent border-gray-300"
+                                  disabled={quote ? isQuoteReadonly(quote.status) : false}
+                                  onClick={() => handleOpenHistoricalRateEdit(signal)}
+                                >
+                                  <Edit className="w-4 h-4 mr-2" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs bg-transparent"
+                                  disabled={availabilitySent}
+                                  onClick={async () => {
+                                    setAvailabilitySignal(signal)
+                                    setAvailabilityCarrierId(signal.carrierId ? String(signal.carrierId) : '')
+                                    setAvailabilityProposedRate(String(signal.totalRate))
+                                    setAvailabilityMessage('')
+                                    setShowAvailabilityDialog(true)
+                                  }}
+                                >
+                                  {availabilitySent ? 'Availability Sent' : 'Request Availability'}
+                                </Button>
+                              </div>
                             )}
                           </div>
                         </div>
@@ -8815,6 +8924,95 @@ Central Fleet Team`,
                     </>
                   ) : (
                     "Save Changes"
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={showHistoricalRateEditModal} onOpenChange={setShowHistoricalRateEditModal}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Edit Historical Rate</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="rounded-md bg-gray-50 p-3 text-sm text-gray-700 space-y-1">
+                <div><span className="font-medium">Carrier:</span> {editingHistoricalRateSignal?.carrierName || "N/A"}</div>
+                <div><span className="font-medium">Route:</span> {editingHistoricalRateSignal?.from || "N/A"} → {editingHistoricalRateSignal?.to || "N/A"}</div>
+                <div><span className="font-medium">Vehicle:</span> {editingHistoricalRateSignal?.vehicleType || "N/A"}</div>
+                <div><span className="font-medium">Equipment:</span> {editingHistoricalRateSignal?.equipmentType || "N/A"}</div>
+              </div>
+
+              <div>
+                <Label htmlFor="historicalBaseRate">Base Rate ($)</Label>
+                <Input
+                  id="historicalBaseRate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={historicalRateEditData.baseRate || ""}
+                  onChange={(e) => {
+                    const baseRate = Number.parseFloat(e.target.value) || 0
+                    const totalRate = Math.round(baseRate * (1 + Number(historicalRateEditData.fuelSurchargePercent || 0) / 100) * 100) / 100
+                    setHistoricalRateEditData((prev) => ({
+                      ...prev,
+                      baseRate,
+                      totalRate,
+                    }))
+                  }}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="historicalFuelRate">Fuel Surcharge (%)</Label>
+                <Input
+                  id="historicalFuelRate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={historicalRateEditData.fuelSurchargePercent || ""}
+                  onChange={(e) => {
+                    const fuelSurchargePercent = Number.parseFloat(e.target.value) || 0
+                    const totalRate = Math.round(Number(historicalRateEditData.baseRate || 0) * (1 + fuelSurchargePercent / 100) * 100) / 100
+                    setHistoricalRateEditData((prev) => ({
+                      ...prev,
+                      fuelSurchargePercent,
+                      totalRate,
+                    }))
+                  }}
+                />
+              </div>
+
+              <div className="rounded-md border border-gray-200 p-3 text-sm">
+                <div className="text-gray-700">Computed Total Rate</div>
+                <div className="mt-1 text-lg font-semibold text-gray-900">
+                  ${Number(historicalRateEditData.totalRate || 0).toLocaleString()}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowHistoricalRateEditModal(false)
+                    setEditingHistoricalRateSignal(null)
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSaveHistoricalRateEdit}
+                  className="bg-blue-600 hover:bg-blue-700"
+                  disabled={isSavingHistoricalRateEdit}
+                >
+                  {isSavingHistoricalRateEdit ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Historical Rate"
                   )}
                 </Button>
               </div>
