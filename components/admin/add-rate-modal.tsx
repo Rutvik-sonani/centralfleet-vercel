@@ -63,6 +63,15 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
   const carrierSearchRequestSeqRef = useRef(0)
   const carrierSearchAbortRef = useRef<AbortController | null>(null)
   const dialogContentRef = useRef<HTMLDivElement>(null)
+  const normalizeLocation = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .replace(/,\s*/g, ",")
+      .trim()
+  const isSameRoute =
+    Boolean(formData.originCity && formData.destinationCity) &&
+    normalizeLocation(formData.originCity) === normalizeLocation(formData.destinationCity)
 
   useEffect(() => {
     if (isOpen && defaultCarrierName) {
@@ -167,6 +176,15 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
   }
 
   const handleSubmit = async () => {
+    if (isSameRoute) {
+      toast({
+        title: "Validation error",
+        description: "Pickup and drop-off locations cannot be the same.",
+        variant: "destructive",
+      })
+      return
+    }
+
     setIsSubmitting(true)
     try {
       const res = await fetch("/api/admin/rates/manual", {
@@ -219,6 +237,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
     formData.carrier &&
     formData.originCity &&
     formData.destinationCity &&
+    !isSameRoute &&
     formData.vehicleType &&
     formData.totalRate &&
     formData.validUntil
@@ -340,6 +359,11 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
                 required
               />
             </div>
+            {isSameRoute && (
+              <p className="text-sm text-red-600">
+                Pickup and drop-off locations must be different.
+              </p>
+            )}
           </div>
 
           {/* Vehicle & Equipment */}
