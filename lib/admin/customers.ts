@@ -1006,6 +1006,8 @@ export async function addCustomerContact(customerId: number, contactData: any): 
       where: { email: String(contactData.email).toLowerCase() }
     })
 
+    const isExistingUser = Boolean(existingUser)
+
     const targetUser = existingUser
       ? await prisma.user.update({
           where: { id: existingUser.id },
@@ -1077,7 +1079,10 @@ export async function addCustomerContact(customerId: number, contactData: any): 
       create: {
         organizationId: organization.id,
         userId: targetUser.id,
-        role: organizationRole
+        role: organizationRole,
+        // Keep "Give Access" flow for newly created contacts.
+        // Existing users keep normal access behavior when linked.
+        portalStatus: isExistingUser ? 'ACTIVE' : 'INACTIVE'
       }
     })
 
