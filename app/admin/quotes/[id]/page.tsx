@@ -5730,6 +5730,7 @@ Central Fleet Team`,
                                   variant="outline"
                                   size="sm"
                                   className="h-8 text-xs px-2 border-red-200 text-red-600 hover:bg-red-50"
+                                  aria-label="Delete quote"
                                   disabled={
                                     deletingReceivedQuoteId === receivedQuoteForSignal.id ||
                                     processingReceivedQuoteId === receivedQuoteForSignal.id ||
@@ -5738,9 +5739,15 @@ Central Fleet Team`,
                                   onClick={() => handleDeleteReceivedQuote(receivedQuoteForSignal)}
                                 >
                                   {deletingReceivedQuoteId === receivedQuoteForSignal.id ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      Deleting...
+                                    </>
                                   ) : (
-                                    <Trash2 className="w-4 h-4" />
+                                    <>
+                                      <Trash2 className="w-4 h-4 mr-2" />
+                                      Delete
+                                    </>
                                   )}
                                 </Button>
                               </div>
@@ -5894,6 +5901,7 @@ Central Fleet Team`,
                                   variant="outline"
                                   size="sm"
                                   className="h-8 text-xs px-2 border-red-200 text-red-600 hover:bg-red-50"
+                                  aria-label="Delete quote"
                                   disabled={
                                     deletingReceivedQuoteId === receivedQuote.id ||
                                     processingReceivedQuoteId === receivedQuote.id ||
@@ -5902,9 +5910,15 @@ Central Fleet Team`,
                                   onClick={() => handleDeleteReceivedQuote(receivedQuote)}
                                 >
                                   {deletingReceivedQuoteId === receivedQuote.id ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    <>
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                      Deleting...
+                                    </>
                                   ) : (
-                                    <Trash2 className="w-4 h-4" />
+                                    <>
+                                      <Trash2 className="w-4 h-4 mr-2" />
+                                      Delete
+                                    </>
                                   )}
                                 </Button>
                               </div>
