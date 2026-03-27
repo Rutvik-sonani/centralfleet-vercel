@@ -867,25 +867,25 @@ export async function updateOrderStatus(
       }
     }
 
-    // Auto-generate invoice at dispatch (confirmed status).
+    // Auto-generate invoice at final delivery.
     // Email invoice only when "notify customer" checkbox is explicitly enabled.
-    // Only run on actual status transition into confirmed.
-    if (oldStatus !== 'confirmed' && status.toLowerCase() === 'confirmed') {
+    // Only run on actual status transition into delivered.
+    if (oldStatus !== 'delivered' && status.toLowerCase() === 'delivered') {
       try {
         const { createInvoiceForOrder } = await import('../invoices')
         const createdInvoice = await createInvoiceForOrder(orderId)
         if (createdInvoice?.id) {
           if (emailCustomer === true) {
             await sendInvoiceEmailWithAttachment(createdInvoice.id)
-            console.log(`✅ Invoice generated and emailed for dispatched order ${updatedOrder.orderId}`)
+            console.log(`✅ Invoice generated and emailed for delivered order ${updatedOrder.orderId}`)
           } else {
-            console.log(`✅ Invoice generated for dispatched order ${updatedOrder.orderId} (customer email unchecked)`)
+            console.log(`✅ Invoice generated for delivered order ${updatedOrder.orderId} (customer email unchecked)`)
           }
         } else {
-          console.warn(`⚠️ Dispatch invoice generation returned no invoice for order ${updatedOrder.orderId}`)
+          console.warn(`⚠️ Delivery invoice generation returned no invoice for order ${updatedOrder.orderId}`)
         }
       } catch (invoiceError) {
-        console.error(`❌ Failed dispatch invoice flow for order ${updatedOrder.orderId}:`, invoiceError)
+        console.error(`❌ Failed delivery invoice flow for order ${updatedOrder.orderId}:`, invoiceError)
       }
     }
 
