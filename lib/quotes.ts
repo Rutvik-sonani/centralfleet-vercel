@@ -762,40 +762,154 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
     }
   }
   
-  // Create one Zoho vendor bill per accepted quote (carrier payable).
+  // Create one Zoho purchase order per accepted quote (carrier payable).
+  // Bill generation is intentionally not automatic; admin will create bill manually from PO in Zoho.
   try {
-    const assignedCarrierQuote = await prisma.carrierQuote.findFirst({
-      where: {
-        quoteId: quote.id,
-        assignedToQuote: true,
-      },
-      include: {
-        carrier: {
-          select: {
-            id: true,
-            name: true,
-            carrierExternalId: true,
+    // Resolve selected carrier quote using a robust fallback chain:
+    // 1) quote.selectedCarrierQuoteId (supports both internal id and carrierQuoteId)
+    // 2) assigned primary carrier
+    // 3) selected-for-customer carrier quote
+    const selectedCarrierFromQuote = quote.selectedCarrierQuoteId
+      ? await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            OR: [
+              { id: quote.selectedCarrierQuoteId },
+              { carrierQuoteId: quote.selectedCarrierQuoteId },
+            ],
           },
-        },
-      },
-      orderBy: { assignmentPriority: 'asc' },
-    })
+          include: {
+            carrier: {
+              select: {
+                id: true,
+                name: true,
+                carrierExternalId: true,
+              },
+            },
+          },
+        })
+      : null
+
+    const assignedPrimaryCarrierQuote = selectedCarrierFromQuote
+      ? null
+      : await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            assignedToQuote: true,
+            assignmentPriority: 1,
+          },
+          include: {
+            carrier: {
+              select: {
+                id: true,
+                name: true,
+                carrierExternalId: true,
+              },
+            },
+          },
+        })
+
+    const selectedForCustomerCarrierQuote = selectedCarrierFromQuote || assignedPrimaryCarrierQuote
+      ? null
+      : await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            selectedForCustomer: true,
+          },
+          include: {
+            carrier: {
+              select: {
+                id: true,
+                name: true,
+                carrierExternalId: true,
+              },
+            },
+          },
+          orderBy: { selectedAt: 'desc' },
+        })
+
+    const fallbackBestCarrierQuote = selectedCarrierFromQuote || assignedPrimaryCarrierQuote || selectedForCustomerCarrierQuote
+      ? null
+      : await prisma.carrierQuote.findFirst({
+          where: {
+            quoteId: quote.id,
+            status: { in: ['RECEIVED', 'UNDER_REVIEW', 'APPROVED', 'SELECTED'] },
+          },
+          include: {
+            carrier: {
+              select: {
+                id: true,
+                name: true,
+                carrierExternalId: true,
+              },
+            },
+          },
+          // Prefer the lowest valid carrier amount as deterministic fallback.
+          orderBy: [
+            { carrierAmount: 'asc' },
+            { createdAt: 'asc' },
+          ],
+        })
+
+    const assignedCarrierQuote =
+      selectedCarrierFromQuote ||
+      assignedPrimaryCarrierQuote ||
+      selectedForCustomerCarrierQuote ||
+      fallbackBestCarrierQuote
 
     if (!assignedCarrierQuote?.carrier) {
       await logZohoSyncEvent({
-        entity: 'quote_vendor_bill_create',
+        entity: 'quote_vendor_po_create',
         status: 'info',
-        message: 'Skipped vendor bill creation: no assigned carrier quote',
+        message: 'Skipped vendor PO creation: no assigned carrier quote',
         metadata: { quoteId: quote.id, quoteNumber: quote.quoteId },
       })
       return orders
     }
 
-    if (!assignedCarrierQuote.carrier.carrierExternalId) {
+    if (fallbackBestCarrierQuote?.id) {
       await logZohoSyncEvent({
-        entity: 'quote_vendor_bill_create',
+        entity: 'quote_vendor_po_create',
+        status: 'info',
+        message: 'No explicit selected/assigned carrier found; using fallback carrier quote for PO creation',
+        metadata: {
+          quoteId: quote.id,
+          quoteNumber: quote.quoteId,
+          carrierQuoteId: fallbackBestCarrierQuote.id,
+          carrierId: fallbackBestCarrierQuote.carrierId,
+          carrierName: fallbackBestCarrierQuote.carrier?.name || null,
+          carrierAmount: fallbackBestCarrierQuote.carrierAmount ? Number(fallbackBestCarrierQuote.carrierAmount) : null,
+        },
+      })
+    }
+
+    // Canonicalize and persist the selected carrier reference on quote during accept flow.
+    // We store internal carrierQuote.id to avoid ambiguity.
+    if (quote.selectedCarrierQuoteId !== assignedCarrierQuote.id) {
+      await prisma.quote.update({
+        where: { id: quote.id },
+        data: {
+          selectedCarrierQuoteId: assignedCarrierQuote.id,
+          updatedAt: new Date(),
+        },
+      })
+    }
+
+    // Resolve Zoho vendor id primarily from joined carrier record, and fallback by carrierId lookup.
+    let zohoVendorId = assignedCarrierQuote.carrier.carrierExternalId || null
+    if (!zohoVendorId && assignedCarrierQuote.carrierId) {
+      const carrierRecord = await prisma.carrier.findUnique({
+        where: { id: assignedCarrierQuote.carrierId },
+        select: { carrierExternalId: true },
+      })
+      zohoVendorId = carrierRecord?.carrierExternalId || null
+    }
+
+    if (!zohoVendorId) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_po_create',
         status: 'error',
-        message: 'Skipped vendor bill creation: carrier missing Zoho vendor ID',
+        message: 'Skipped vendor PO creation: carrier missing Zoho vendor ID',
         metadata: {
           quoteId: quote.id,
           quoteNumber: quote.quoteId,
@@ -806,44 +920,75 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
       return orders
     }
 
-    const totalCarrierAmount = Number(assignedCarrierQuote.carrierAmount || 0)
-    const createPOFirst = String(process.env.ZOHO_CREATE_PO_FOR_BILL || '').toLowerCase() === 'true'
+    // Override amount in deterministic order: assigned carrier quote amount -> quote carrier cost.
+    const totalCarrierAmount = Number(
+      assignedCarrierQuote.carrierAmount ??
+      quote.carrierCost ??
+      0
+    )
+    if (!(totalCarrierAmount > 0)) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_po_create',
+        status: 'info',
+        message: 'Skipped vendor PO creation: carrier amount is missing or zero',
+        metadata: {
+          quoteId: quote.id,
+          quoteNumber: quote.quoteId,
+          carrierId: assignedCarrierQuote.carrier.id,
+          carrierName: assignedCarrierQuote.carrier.name,
+          amount: totalCarrierAmount,
+        },
+      })
+      return orders
+    }
 
-    const billResult = await zohoBooksService.createVendorBillForQuote({
-      vendorId: assignedCarrierQuote.carrier.carrierExternalId,
-      quoteNumber: quote.quoteId,
-      amount: totalCarrierAmount,
-      taxId: process.env.ZOHO_BILL_TAX_ID,
-      note: `Auto-generated bill for accepted quote ${quote.quoteId}. Carrier: ${assignedCarrierQuote.carrier.name}.`,
-      createPOFirst,
+    const poItemId = process.env.ZOHO_PO_ITEM_ID || process.env.ZOHO_PURCHASE_ITEM_ID
+    const poAccountId = process.env.ZOHO_PO_ACCOUNT_ID || process.env.ZOHO_PURCHASE_ACCOUNT_ID
+
+    const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
+    const poResult = await zohoBooksService.createPurchaseOrder({
+      vendor_id: zohoVendorId,
+      ...(allowManualPoNumber ? { purchaseorder_number: `PO-${quote.quoteId}` } : {}),
+      date: new Date().toISOString().split('T')[0],
+      line_items: [
+        {
+          description: `Carrier charge for accepted quote ${quote.quoteId}`,
+          rate: totalCarrierAmount,
+          quantity: 1,
+          tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,
+          // For purchase orders, item_id must be a purchase item in Zoho.
+          // Do not reuse bill/sales item IDs.
+          ...(poItemId ? { item_id: poItemId } : {}),
+          ...(poAccountId ? { account_id: poAccountId } : {}),
+        },
+      ],
+      notes: `Auto-generated PO for accepted quote ${quote.quoteId}. Carrier: ${assignedCarrierQuote.carrier.name}.`,
     })
 
     await logZohoSyncEvent({
-      entity: 'quote_vendor_bill_create',
+      entity: 'quote_vendor_po_create',
       status: 'success',
-      message: 'Zoho vendor bill created for accepted quote',
+      message: 'Zoho vendor purchase order created for accepted quote',
       metadata: {
         quoteId: quote.id,
         quoteNumber: quote.quoteId,
         carrierId: assignedCarrierQuote.carrier.id,
         carrierName: assignedCarrierQuote.carrier.name,
-        zohoVendorId: assignedCarrierQuote.carrier.carrierExternalId,
-        billId: billResult.billId,
-        billNumber: billResult.billNumber,
-        purchaseOrderId: billResult.purchaseOrderId,
-        purchaseOrderNumber: billResult.purchaseOrderNumber,
+        zohoVendorId,
+        purchaseOrderId: poResult.purchaseorder.purchaseorder_id,
+        purchaseOrderNumber: poResult.purchaseorder.purchaseorder_number,
         amount: totalCarrierAmount,
       },
     })
-  } catch (zohoBillError) {
+  } catch (zohoPoError) {
     await logZohoSyncEvent({
-      entity: 'quote_vendor_bill_create',
+      entity: 'quote_vendor_po_create',
       status: 'error',
-      message: 'Failed to create Zoho vendor bill for accepted quote',
+      message: 'Failed to create Zoho vendor purchase order for accepted quote',
       metadata: {
         quoteId: quote.id,
         quoteNumber: quote.quoteId,
-        error: zohoBillError instanceof Error ? zohoBillError.message : String(zohoBillError),
+        error: zohoPoError instanceof Error ? zohoPoError.message : String(zohoPoError),
       },
     })
   }

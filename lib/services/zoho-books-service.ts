@@ -168,7 +168,7 @@ interface ZohoBillResponse {
 export class ZohoBooksService {
   private readonly baseUrl = 'https://www.zohoapis.ca/books/v3';
   private readonly organizationId = '110000768765';
-  private readonly refreshToken = process.env.ZOHO_REFRESH_TOKEN || '1000.dca781d43f5c38d072682ddf53eeed51.7fd13fc83842353f536a3c249e679d9c';
+  private readonly refreshToken = process.env.ZOHO_REFRESH_TOKEN || '1000.fabf837b44b355048d3e52384f53f61b.92b795f7b249ca4347a17c3a848a1899';
   private readonly clientId = process.env.ZOHO_CLIENT_ID || '1000.EXSTBFYUIE440M8MSO64R98AZ39BIR';
   private readonly clientSecret = process.env.ZOHO_CLIENT_SECRET || 'f3233be2a5e10d0437bc289dc58f3faf2be6191c4c';
   

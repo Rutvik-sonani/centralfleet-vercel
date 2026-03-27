@@ -1,7 +1,7 @@
 import { appendFile, mkdir } from 'fs/promises'
 import path from 'path'
 
-type ZohoSyncEntity = 'carrier_vendor_create' | 'customer_contact_create' | 'quote_vendor_bill_create'
+type ZohoSyncEntity = 'carrier_vendor_create' | 'customer_contact_create' | 'quote_vendor_bill_create' | 'quote_vendor_po_create'
 type ZohoSyncStatus = 'success' | 'error' | 'info'
 
 export async function logZohoSyncEvent(params: {
