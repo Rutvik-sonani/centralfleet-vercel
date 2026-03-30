@@ -280,7 +280,7 @@ export default function NewCustomerPage() {
         first_name: primaryContact.name.split(' ')[0] || '',
         last_name: primaryContact.name.split(' ').slice(1).join(' ') || '',
         email: primaryContact.email,
-        phone: primaryContact.phone,
+        phone: primaryContact.phone.trim(),
         company: companyName,
         customer_type: customerType === 'individual' ? 'individual' : 'business',
         // Use primary address as billing address

@@ -91,6 +91,7 @@ export async function POST(request: NextRequest) {
     const data = await request.json()
     const { first_name, last_name, email, phone, company, customer_type, billingAddress, addresses, contacts, additional_data } = data
     const normalizedEmail = String(email || '').trim().toLowerCase()
+    const normalizedPrimaryPhone = String(phone || '').trim()
     
     // Validate required fields
     if (!first_name || !last_name || !normalizedEmail) {
@@ -163,7 +164,7 @@ export async function POST(request: NextRequest) {
           data: {
             firstName: first_name.trim(),
             lastName: last_name.trim(),
-            phone: phone || existingUser.phone,
+            phone: normalizedPrimaryPhone || existingUser.phone,
             company: company.trim(),
             role: 'CUSTOMER',
             deletedAt: null,
@@ -174,7 +175,7 @@ export async function POST(request: NextRequest) {
             email: normalizedEmail,
             firstName: first_name.trim(),
             lastName: last_name.trim(),
-            phone: phone || null,
+            phone: normalizedPrimaryPhone || null,
             company: company.trim(),
             role: 'CUSTOMER',
             isEmailVerified: false,
@@ -362,11 +363,19 @@ export async function POST(request: NextRequest) {
     if (contacts && Array.isArray(contacts) && contacts.length > 0) {
       try {
         console.log('Storing contact users for customer:', newUser.id)
-        console.log('Contacts data:', JSON.stringify(contacts, null, 2))
+        const normalizedContacts = contacts.map((contact: any) => ({
+          name: String(contact?.name || '').trim(),
+          title: String(contact?.title || '').trim(),
+          email: String(contact?.email || '').trim().toLowerCase(),
+          phone: String(contact?.phone || '').trim(),
+          isPrimary: Boolean(contact?.isPrimary),
+          role: contact?.role,
+        }))
+        console.log('Contacts data:', JSON.stringify(normalizedContacts, null, 2))
         
         // Add contacts at organization level. This supports multi-org membership
         // for an existing user with the same email.
-        const contactPromises = contacts.map(async (contact, index) => {
+        const contactPromises = normalizedContacts.map(async (contact, index) => {
           console.log(`Processing contact ${index + 1}:`, {
             name: contact.name,
             email: contact.email,
@@ -374,7 +383,19 @@ export async function POST(request: NextRequest) {
           })
           
           // Skip if this contact is the same as the primary user we just created
-          if (contact.email?.toLowerCase() === newUser.email?.toLowerCase()) {
+          if (contact.email === newUser.email?.toLowerCase()) {
+            // Keep primary user profile in sync with the submitted primary contact details.
+            // This ensures primary phone/name are reflected in customer details.
+            const [contactFirstName, ...contactLastNameParts] = contact.name.split(' ')
+            const contactLastName = contactLastNameParts.join(' ').trim()
+            await prisma.user.update({
+              where: { id: Number(newUser.id) },
+              data: {
+                firstName: contactFirstName || first_name.trim(),
+                lastName: contactLastName || last_name.trim(),
+                phone: contact.phone || normalizedPrimaryPhone || null,
+              },
+            })
             return null
           }
 
