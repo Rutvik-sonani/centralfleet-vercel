@@ -76,6 +76,40 @@ export async function POST(
     // Normalize email and detect if this contact already exists as a user.
     const normalizedEmail = String(contactData.email).trim().toLowerCase()
     contactData.email = normalizedEmail
+
+    // Prevent duplicate contacts within the same customer organization (case-insensitive).
+    // This also covers primary user email and already-linked member emails.
+    const organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: customerId },
+      select: {
+        primaryUser: { select: { email: true } },
+        memberships: {
+          select: {
+            user: { select: { email: true } }
+          }
+        }
+      }
+    })
+
+    const orgEmails = new Set<string>(
+      [
+        organization?.primaryUser?.email,
+        ...(organization?.memberships?.map((m: any) => m?.user?.email) || []),
+      ]
+        .filter(Boolean)
+        .map((email: string) => email.trim().toLowerCase())
+    )
+
+    if (orgEmails.has(normalizedEmail)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `A contact with email "${normalizedEmail}" already exists for this Organization`
+        },
+        { status: 409 }
+      )
+    }
+
     const existingUser = await prisma.user.findUnique({
       where: { email: normalizedEmail },
       select: { id: true }

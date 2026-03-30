@@ -152,7 +152,7 @@ interface CustomerInvoice {
   amount: number
   due_date: string
   issue_date: string
-  payment_status: "unpaid" | "paid" | "overdue" | "processing"
+  payment_status: string
 }
 
 export default function CustomerDetailPage() {
@@ -2126,7 +2126,14 @@ export default function CustomerDetailPage() {
               })
 
               if (!response.ok) {
-                throw new Error('Failed to add contact')
+                let errorMessage = 'Failed to add contact'
+                try {
+                  const errorData = await response.json()
+                  errorMessage = errorData?.error || errorMessage
+                } catch {
+                  // keep fallback message
+                }
+                throw new Error(errorMessage)
               }
               
 
@@ -2168,7 +2175,11 @@ export default function CustomerDetailPage() {
               }
             } catch (error) {
               console.error('Error adding contact:', error)
-              alert('Failed to add contact. Please try again.')
+              toast({
+                title: "Validation error",
+                description: error instanceof Error ? error.message : "Failed to add contact. Please try again.",
+                variant: "destructive",
+              })
             }
           }}
         />
