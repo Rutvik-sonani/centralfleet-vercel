@@ -34,7 +34,6 @@ interface AddRateModalProps {
 }
 
 const vehicleTypes = ["SUV", "Sedan", "Pick-up"]
-const defaultVehicleType = vehicleTypes[0]
 
 interface CarrierOption {
   id: string
@@ -48,8 +47,8 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
     carrier: defaultCarrierName ?? "",
     originCity: "",
     destinationCity: "",
-    vehicleType: defaultVehicleType,
-    equipment: "open",
+    vehicleType: "",
+    equipment: "",
     baseRate: "",
     fuelSurcharge: "",
     totalRate: "",
@@ -158,8 +157,8 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
       carrier: defaultCarrierName ?? "",
       originCity: "",
       destinationCity: "",
-      vehicleType: defaultVehicleType,
-      equipment: "open",
+      vehicleType: "",
+      equipment: "",
       baseRate: "",
       fuelSurcharge: "",
       totalRate: "",
@@ -195,7 +194,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
           originCity: formData.originCity,
           destinationCity: formData.destinationCity,
           vehicleType: formData.vehicleType,
-          equipment: formData.equipment,
+          equipment: formData.equipment || undefined,
           baseRate: formData.baseRate ? Number(formData.baseRate) : undefined,
           fuelSurcharge: (() => {
             const fuelStr = formData.fuelSurcharge?.trim()
@@ -246,6 +245,9 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent
         className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        onOpenAutoFocus={(e) => {
+          if (isCarrierLocked) e.preventDefault()
+        }}
         onInteractOutside={(e) => {
           const target = e.target as HTMLElement
           if (target.closest?.(".pac-container")) e.preventDefault()
@@ -395,7 +397,7 @@ export function AddRateModal({ isOpen, onClose, onSaved, defaultCarrierName, loc
                   onValueChange={(value) => handleInputChange("equipment", value)}
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Select equipment type" />
                   </SelectTrigger>
                   <SelectContent className="z-[10000]" container={dialogContentRef.current}>
                     <SelectItem value="open">Open</SelectItem>
