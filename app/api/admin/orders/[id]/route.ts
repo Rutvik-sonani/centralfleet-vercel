@@ -160,6 +160,44 @@ export async function PATCH(
       }
       
       updatedOrder = await updateOrderCarrier(orderId, carrier_data)
+
+      // Keep order-level financial fields in sync when reassigning carrier.
+      if (carrierCost !== undefined && carrierCost !== null) {
+        const numericCarrierCost = Number(carrierCost)
+        if (!Number.isNaN(numericCarrierCost) && numericCarrierCost >= 0) {
+          const currentOrder = await prisma.order.findFirst({
+            where: {
+              id: orderId,
+              deletedAt: null
+            },
+            include: {
+              quote: {
+                include: {
+                  vehicles: true
+                }
+              }
+            }
+          })
+
+          if (currentOrder) {
+            const customerPrice = Number(currentOrder.customerPrice || 0)
+            // For order detail view, carrierCost should reflect the selected quote amount for this order.
+            const carrierCostPerVehicle = numericCarrierCost
+            const margin = customerPrice - carrierCostPerVehicle
+            const marginPercentage = customerPrice > 0 ? (margin / customerPrice) * 100 : 0
+
+            await prisma.order.update({
+              where: { id: orderId },
+              data: {
+                carrierCost: numericCarrierCost,
+                carrierCostPerVehicle,
+                margin,
+                marginPercentage
+              }
+            })
+          }
+        }
+      }
     } else if (action === 'dispatch_order') {
       // Combined dispatch operation for better performance
       if (!carrier_data || !carrier_data.carrier_name) {

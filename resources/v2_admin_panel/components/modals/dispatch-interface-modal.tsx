@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Truck, X, Loader2, Plus } from "lucide-react"
+import { Truck, X, Loader2, Plus, RefreshCw } from "lucide-react"
 
 interface CarrierQuote {
   id: string
@@ -70,6 +70,9 @@ interface DispatchInterfaceModalProps {
   order: any
   adminOrder: any
   onDispatch: (dispatchData: any) => void
+  /** When `"reassign"`, same UI for carrier selection; primary action calls `onReassign` instead of `onDispatch`. */
+  mode?: "dispatch" | "reassign"
+  onReassign?: (carrierQuoteDbId: string) => void | Promise<void>
 }
 
 interface ManualCarrier {
@@ -317,7 +320,16 @@ function calculateDispatchDates(transitDaysString: string): { pickupDate: string
   return { pickupDate, deliveryDate };
 }
 
-export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispatch, adminOrder }: DispatchInterfaceModalProps) {
+export default function DispatchInterfaceModal({
+  isOpen,
+  onClose,
+  order,
+  onDispatch,
+  adminOrder,
+  mode = "dispatch",
+  onReassign,
+}: DispatchInterfaceModalProps) {
+  const isReassignMode = mode === "reassign"
   const [selectedDispatchCarrier, setSelectedDispatchCarrier] = useState("")
   const [dispatchInstructions, setDispatchInstructions] = useState("")
   const [dispatchPickupDate, setDispatchPickupDate] = useState("")
@@ -402,11 +414,29 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     setShowManualCarrierDropdown(false)
   }
 
-  const parseTransitDays = (transitTime: string): string => {
-    const rangeMatch = transitTime.match(/(\d+)\s*-\s*(\d+)/)
-    if (rangeMatch) return rangeMatch[2]
-    const singleMatch = transitTime.match(/(\d+)/)
-    return singleMatch ? singleMatch[1] : "5"
+  const normalizeTransitDays = (transitTime: string): { apiValue: string; displayValue: string } => {
+    const cleaned = (transitTime || "").toLowerCase().replace(/days?/g, "").trim()
+
+    // Supports: "3-5", "5 - 4", "3 to 5"
+    const rangeMatch = cleaned.match(/(\d+)\s*(?:-|to)\s*(\d+)/)
+    if (rangeMatch) {
+      const a = Number(rangeMatch[1])
+      const b = Number(rangeMatch[2])
+      const min = Math.min(a, b)
+      const max = Math.max(a, b)
+      const normalized = `${min}-${max}`
+      return { apiValue: normalized, displayValue: `${normalized} days` }
+    }
+
+    // Supports: "4", "4 days"
+    const singleMatch = cleaned.match(/(\d+)/)
+    if (singleMatch) {
+      const value = String(Number(singleMatch[1]))
+      return { apiValue: value, displayValue: `${value} days` }
+    }
+
+    // Safe fallback
+    return { apiValue: "5", displayValue: "5 days" }
   }
 
   const handleAddManualQuote = async () => {
@@ -424,6 +454,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     try {
       setIsAddingManualQuote(true)
       setManualQuoteError(null)
+      const normalizedTransit = normalizeTransitDays(manualQuoteData.transitTime)
 
       const response = await fetch("/api/admin/manual-quotes", {
         method: "POST",
@@ -435,7 +466,13 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           carrierId: manualQuoteData.carrierId,
           carrierAmount: manualQuoteData.quoteAmount,
           customerAmount: order.customerPrice || manualQuoteData.quoteAmount,
-          transitDays: parseTransitDays(manualQuoteData.transitTime),
+          // Keep manual quote compatible with API pricing validation:
+          // treat entered amount as fuel-included final amount.
+          includeFuelSurcharge: true,
+          baseRate: manualQuoteData.quoteAmount,
+          totalRate: manualQuoteData.quoteAmount,
+          fuelSurchargePercent: 0,
+          transitDays: normalizedTransit.apiValue,
           transportType: "OPEN",
           paymentTerms: "Net 30",
           adminNotes: manualQuoteData.notes || "Manual quote entry from dispatch modal",
@@ -464,7 +501,7 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
           pickupDate: "TBD",
           deliveryDate: "TBD",
           validUntil: "TBD",
-          transitDays: manualQuoteData.transitTime,
+          transitDays: normalizedTransit.displayValue,
         },
       }
 
@@ -515,12 +552,15 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
         const transformedCarriers = order.quote.carrierQuotes
           .filter((quote: any) => quote && quote.carrier) // Filter out invalid quotes
           .map((quote: any) => {
-            // If order has a stored carrier cost, use it instead of recalculating
-            // This ensures consistency with the Order Summary display
+            // In reassign mode, each row must use its own quote amount.
+            // Using order.carrierCost for every row makes all options show the same price.
+            const orderCarrierCostOverride = isReassignMode ? undefined : order.carrierCost
+
+            // Dispatch mode keeps existing behavior (order-level carrier cost override).
             return transformCarrierQuoteData(
               quote,
               vehicleCount,
-              order.carrierCost // Use stored cost if available, undefined otherwise
+              orderCarrierCostOverride
             );
           });
 
@@ -636,45 +676,53 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     setIsDispatching(true)
 
     try {
-      const dispatchData = {
-        carrier: {
-          id: selectedCarrier.id,
-          name: selectedCarrier.name,
-          rating: selectedCarrier.rating,
-          onTimeRate: selectedCarrier.onTimeRate,
-          dotNumber: selectedCarrier.dotNumber,
-          contactPhone: selectedCarrier.contactPhone,
-          contactEmail: selectedCarrier.contactEmail,
-          contactPerson: "Dispatch Team",
-        },
-        carrierCost: (() => {
-          // Apply same multi-vehicle detection logic for database saving
-          let carrierCost = selectedCarrier.quote.price;
-          const customerPrice = order.customerPrice || 0;
-          const carrierPrice = selectedCarrier.quote.price;
-          const vehicleCount = adminOrder.quote?.vehicles?.length || 1;
-          // Detect multi-vehicle scenario and adjust carrier cost for database saving
-          if (customerPrice > 0 && carrierPrice > 0) {
-            const priceRatio = customerPrice / carrierPrice;
-            // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
-            // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
-            if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
-              carrierCost = Math.round(carrierPrice / vehicleCount);
+      if (isReassignMode) {
+        if (!onReassign) {
+          console.error("Reassign mode requires onReassign")
+          return
+        }
+        await onReassign(selectedDispatchCarrier)
+      } else {
+        const dispatchData = {
+          carrier: {
+            id: selectedCarrier.id,
+            name: selectedCarrier.name,
+            rating: selectedCarrier.rating,
+            onTimeRate: selectedCarrier.onTimeRate,
+            dotNumber: selectedCarrier.dotNumber,
+            contactPhone: selectedCarrier.contactPhone,
+            contactEmail: selectedCarrier.contactEmail,
+            contactPerson: "Dispatch Team",
+          },
+          carrierCost: (() => {
+            // Apply same multi-vehicle detection logic for database saving
+            let carrierCost = selectedCarrier.quote.price;
+            const customerPrice = order.customerPrice || 0;
+            const carrierPrice = selectedCarrier.quote.price;
+            const vehicleCount = adminOrder.quote?.vehicles?.length || 1;
+            // Detect multi-vehicle scenario and adjust carrier cost for database saving
+            if (customerPrice > 0 && carrierPrice > 0) {
+              const priceRatio = customerPrice / carrierPrice;
+              // Broader detection for multi-vehicle quotes: covers ratios from 1.0 to 1.6
+              // Examples: 400/400=1.0, 450/400=1.125, 400/300=1.33, 600/400=1.5
+              if (priceRatio >= 1.0 && priceRatio <= 1.6 && carrierPrice >= 300) {
+                carrierCost = Math.round(carrierPrice / vehicleCount);
+              }
             }
-          }
 
-          return carrierCost;
-        })(),
-        pickupDate: dispatchPickupDate,
-        deliveryDate: dispatchDeliveryDate,
-        instructions: dispatchInstructions,
-        dispatchedBy: order?.assignedVA || "System",
-        dispatchedAt: new Date().toISOString(),
-        notifyCustomer: notifyCustomerOnDispatch,
-        notifyCarrier: notifyCarrierOnDispatch,
+            return carrierCost;
+          })(),
+          pickupDate: dispatchPickupDate,
+          deliveryDate: dispatchDeliveryDate,
+          instructions: dispatchInstructions,
+          dispatchedBy: order?.assignedVA || "System",
+          dispatchedAt: new Date().toISOString(),
+          notifyCustomer: notifyCustomerOnDispatch,
+          notifyCarrier: notifyCarrierOnDispatch,
+        }
+
+        await onDispatch(dispatchData)
       }
-
-      await onDispatch(dispatchData)
     } catch (error) {
       console.error('Error dispatching order:', error)
     } finally {
@@ -689,20 +737,28 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
     (carrier.dotNumber || "").toLowerCase().includes(manualCarrierSearchTerm.toLowerCase()),
   )
 
-  // Debug: Log order data to see what's available
-  console.log('Dispatch Modal - Order data:', {
-    orderId: order.id,
-    quoteId: order.quoteId,
-    quote: order.quote,
-    quoteIdFromQuote: order.quote?.quoteId,
-    quoteIdFromQuoteId: order.quote?.id
-  })
+  const selectedMatchesCurrentQuote = (() => {
+    if (!isReassignMode || !selectedDispatchCarrier) return false
+    const sel = order?.quote?.selectedCarrierQuoteId
+    if (sel == null) return false
+    if (String(selectedDispatchCarrier) === String(sel)) return true
+    return Boolean(
+      order.quote?.carrierQuotes?.some(
+        (cq: any) =>
+          (String(cq?.id) === String(selectedDispatchCarrier) ||
+            String(cq?.carrierQuoteId) === String(selectedDispatchCarrier)) &&
+          (String(cq?.id) === String(sel) || String(cq?.carrierQuoteId) === String(sel))
+      )
+    )
+  })()
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
       <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-gray-900">Dispatch Order</h2>
+          <h2 className="text-xl font-bold text-gray-900">
+            {isReassignMode ? "Reassign Carrier" : "Dispatch Order"}
+          </h2>
           <Button variant="ghost" size="sm" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
@@ -880,75 +936,79 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             )}
           </div>
 
-          {/* Schedule */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium text-gray-900">Schedule</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-700 mb-2 block">Est. Pickup Date</Label>
-                <Input
-                  type="date"
-                  value={dispatchPickupDate}
-                  onChange={(e) => setDispatchPickupDate(e.target.value)}
-                  className="w-full"
-                  disabled={!selectedDispatchCarrier}
-                />
+          {!isReassignMode ? (
+            <>
+              {/* Schedule */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-medium text-gray-900">Schedule</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Est. Pickup Date</Label>
+                    <Input
+                      type="date"
+                      value={dispatchPickupDate}
+                      onChange={(e) => setDispatchPickupDate(e.target.value)}
+                      className="w-full"
+                      disabled={!selectedDispatchCarrier}
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Est. Delivery Date</Label>
+                    <Input
+                      type="date"
+                      value={dispatchDeliveryDate}
+                      onChange={(e) => setDispatchDeliveryDate(e.target.value)}
+                      className="w-full"
+                      disabled={!selectedDispatchCarrier}
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <Label className="text-sm font-medium text-gray-700 mb-2 block">Est. Delivery Date</Label>
-                <Input
-                  type="date"
-                  value={dispatchDeliveryDate}
-                  onChange={(e) => setDispatchDeliveryDate(e.target.value)}
-                  className="w-full"
-                  disabled={!selectedDispatchCarrier}
-                />
-              </div>
-            </div>
-          </div>
 
-          {/* Instructions */}
-          <div>
-            <Label htmlFor="instructions">Dispatch Instructions (Optional)</Label>
-            <Textarea
-              id="instructions"
-              placeholder="Add any special instructions for the carrier..."
-              value={dispatchInstructions}
-              onChange={(e) => setDispatchInstructions(e.target.value)}
-              rows={3}
-            />
-          </div>
+              {/* Instructions */}
+              <div>
+                <Label htmlFor="instructions">Dispatch Instructions (Optional)</Label>
+                <Textarea
+                  id="instructions"
+                  placeholder="Add any special instructions for the carrier..."
+                  value={dispatchInstructions}
+                  onChange={(e) => setDispatchInstructions(e.target.value)}
+                  rows={3}
+                />
+              </div>
 
-          {/* Email Notification Controls */}
-          <div className="border-t pt-4">
-            <h4 className="text-sm font-medium text-gray-900 mb-3">Email Notifications</h4>
-            <div className="space-y-3">
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="notifyCarrierOnDispatch"
-                  checked={notifyCarrierOnDispatch}
-                  onChange={(e) => setNotifyCarrierOnDispatch(e.target.checked)}
-                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <Label htmlFor="notifyCarrierOnDispatch" className="text-sm font-normal">
-                  Notify assigned carrier
-                </Label>
+              {/* Email Notification Controls */}
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-medium text-gray-900 mb-3">Email Notifications</h4>
+                <div className="space-y-3">
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      id="notifyCarrierOnDispatch"
+                      checked={notifyCarrierOnDispatch}
+                      onChange={(e) => setNotifyCarrierOnDispatch(e.target.checked)}
+                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <Label htmlFor="notifyCarrierOnDispatch" className="text-sm font-normal">
+                      Notify assigned carrier
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      id="notifyCustomerOnDispatch"
+                      checked={notifyCustomerOnDispatch}
+                      onChange={(e) => setNotifyCustomerOnDispatch(e.target.checked)}
+                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <Label htmlFor="notifyCustomerOnDispatch" className="text-sm font-normal">
+                      Send dispatch confirmation to customer
+                    </Label>
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
-                  id="notifyCustomerOnDispatch"
-                  checked={notifyCustomerOnDispatch}
-                  onChange={(e) => setNotifyCustomerOnDispatch(e.target.checked)}
-                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-                <Label htmlFor="notifyCustomerOnDispatch" className="text-sm font-normal">
-                  Send dispatch confirmation to customer
-                </Label>
-              </div>
-            </div>
-          </div>
+            </>
+          ) : null}
 
           {/* Actions */}
           <div className="flex justify-end gap-3">
@@ -957,15 +1017,30 @@ export default function DispatchInterfaceModal({ isOpen, onClose, order, onDispa
             </Button>
             <Button
               onClick={handleDispatch}
-              disabled={loading || error !== null || availableCarriers.length === 0 || isDispatching || !selectedDispatchCarrier}
+              disabled={
+                loading ||
+                error !== null ||
+                availableCarriers.length === 0 ||
+                isDispatching ||
+                !selectedDispatchCarrier ||
+                selectedMatchesCurrentQuote
+              }
               className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
             >
               {isDispatching ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : isReassignMode ? (
+                <RefreshCw className="h-4 w-4 mr-2" />
               ) : (
                 <Truck className="h-4 w-4 mr-2" />
               )}
-              {isDispatching ? "Dispatching..." : "Dispatch Order"}
+              {isDispatching
+                ? isReassignMode
+                  ? "Reassigning..."
+                  : "Dispatching..."
+                : isReassignMode
+                  ? "Reassign Carrier"
+                  : "Dispatch Order"}
             </Button>
           </div>
         </div>

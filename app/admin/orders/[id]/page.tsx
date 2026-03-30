@@ -289,6 +289,8 @@ interface EnhancedOrder {
     contactPerson: string
   }
   quote?: {
+    id?: number | string
+    quoteId?: string
     selectedCarrierQuoteId?: string
     carrierQuotes?: any[]
   }
@@ -1168,6 +1170,10 @@ export default function AdminOrderDetailsPage() {
 
   // Dispatch modal state
   const [showDispatchModal, setShowDispatchModal] = useState(false)
+  const [dispatchModalMode, setDispatchModalMode] = useState<"dispatch" | "reassign">("dispatch")
+
+  // Reassign carrier modal state (shown after dispatch, before pickup)
+  const [isReassigningCarrier, setIsReassigningCarrier] = useState(false)
 
   // New state for pickup and delivery modals
   const [showPickupModal, setShowPickupModal] = useState(false)
@@ -1306,6 +1312,19 @@ export default function AdminOrderDetailsPage() {
       setPickupDate(order.pickupDate || "")
       setDeliveryDate(order.deliveryDate || "")
     }
+  }
+
+  const getReassignableCarrierQuotes = (o: EnhancedOrder) => {
+    const carrierQuotes = o.quote?.carrierQuotes ?? []
+    const selected = o.quote?.selectedCarrierQuoteId
+
+    return carrierQuotes.filter((cq: any) => {
+      const dbId = cq?.id
+      if (!dbId) return false
+      if (!selected) return true
+      // `selected` can be either `carrierQuote.id` or `carrierQuote.carrierQuoteId` depending on API shape
+      return String(dbId) !== String(selected) && String(cq?.carrierQuoteId ?? "") !== String(selected)
+    })
   }
 
   const loadOrder = async () => {
@@ -1888,6 +1907,95 @@ export default function AdminOrderDetailsPage() {
         description: "Failed to dispatch order",
         variant: "destructive",
       })
+    }
+  }
+
+  const handleReassignCarrier = async (carrierQuoteDbId: string) => {
+    if (!order) return
+    setIsReassigningCarrier(true)
+
+    try {
+      const quoteIdParam = order.quote?.quoteId ?? order.quote?.id
+      if (!quoteIdParam) {
+        throw new Error("Missing quote id for carrier reassignment")
+      }
+
+      // 1) Reassign the quote's primary carrier
+      const assignRes = await fetch(`/api/admin/quotes/${quoteIdParam}/assign-carrier`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          carrierQuoteId: carrierQuoteDbId,
+          priority: "primary",
+          notes: "Reassigned carrier from order timeline UI"
+        })
+      })
+      const assignResult = await assignRes.json()
+
+      if (!assignRes.ok || !assignResult.success) {
+        throw new Error(assignResult.error || assignResult.message || "Failed to assign carrier")
+      }
+
+      // 2) Fetch the carrier quote details to extract contact fields for order update
+      const carrierQuoteRes = await fetch(`/api/admin/carrier-quotes/${carrierQuoteDbId}`)
+      const carrierQuoteResult = await carrierQuoteRes.json()
+
+      if (!carrierQuoteRes.ok || !carrierQuoteResult.success) {
+        throw new Error(
+          carrierQuoteResult.error || carrierQuoteResult.message || "Failed to fetch carrier quote details"
+        )
+      }
+
+      const details = carrierQuoteResult.data
+      if (!details?.carrier?.name || !details?.carrier?.id) {
+        throw new Error("Carrier quote details are missing carrier information")
+      }
+      const primaryContact =
+        details?.carrier?.contacts?.find?.((c: any) => c.isPrimary) ??
+        details?.carrier?.contacts?.[0] ??
+        details?.contactPerson
+      const selectedCarrierCost = Number(
+        details?.pricing?.carrierAmount ?? details?.carrierAmount ?? details?.carrier_amount ?? 0
+      )
+
+      // 3) Update the order-level carrier information used by timeline/UI
+      const updateCarrierRes = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_carrier",
+          carrierCost: Number.isNaN(selectedCarrierCost) ? undefined : selectedCarrierCost,
+          carrier_data: {
+            carrier_name: details?.carrier?.name,
+            carrier_contact: primaryContact?.name,
+            carrier_phone: primaryContact?.phone,
+            carrier_email: primaryContact?.email,
+            carrier_id: details?.carrier?.id
+          }
+        })
+      })
+
+      const updateCarrierResult = await updateCarrierRes.json()
+      if (!updateCarrierRes.ok || !updateCarrierResult.success) {
+        throw new Error(updateCarrierResult.error || "Failed to update order carrier")
+      }
+
+      setShowDispatchModal(false)
+      await loadOrder()
+
+      toast({
+        title: "Success",
+        description: "Carrier reassigned successfully!"
+      })
+    } catch (error) {
+      console.error("Reassign carrier failed:", error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to reassign carrier",
+        variant: "destructive"
+      })
+    } finally {
+      setIsReassigningCarrier(false)
     }
   }
 
@@ -2475,6 +2583,9 @@ export default function AdminOrderDetailsPage() {
     )
   }
 
+  const reassignableCarrierQuotes = getReassignableCarrierQuotes(order)
+  const vehicleCount = adminOrder?.quote?.vehicles?.length || 1
+
   return (
     <DashboardLayout currentPage="orders">
       <div className="space-y-6">
@@ -2744,7 +2855,10 @@ export default function AdminOrderDetailsPage() {
                       {order.status === "order_received" && (
                         <>
                           <Button
-                            onClick={() => setShowDispatchModal(true)}
+                            onClick={() => {
+                              setDispatchModalMode("dispatch")
+                              setShowDispatchModal(true)
+                            }}
                             size="sm"
                             className="bg-blue-600 hover:bg-blue-700"
                           >
@@ -2767,19 +2881,36 @@ export default function AdminOrderDetailsPage() {
                         </>
                       )}
                       {order.status === "dispatched" && (
-                        <Button
-                          onClick={() => {
-                            updateModalStates()
-                            setNotifyCustomerOnPickup(false)
-                            setNotifyCarrierOnPickup(false)
-                            setShowPickupModal(true)
-                          }}
-                          size="sm"
-                          className="bg-green-600 hover:bg-green-700"
-                        >
-                          <CheckCircle className="h-4 w-4 mr-2" />
-                          Confirm Pickup
-                        </Button>
+                        <>
+                          {reassignableCarrierQuotes.length > 0 && (
+                            <Button
+                              onClick={() => {
+                                setDispatchModalMode("reassign")
+                                setShowDispatchModal(true)
+                              }}
+                              size="sm"
+                              variant="outline"
+                              disabled={isReassigningCarrier}
+                              className="border-orange-300 text-orange-600 hover:bg-orange-50 hover:border-orange-400"
+                            >
+                              <RefreshCw className="h-4 w-4 mr-2" />
+                              Reassign Carrier
+                            </Button>
+                          )}
+                          <Button
+                            onClick={() => {
+                              updateModalStates()
+                              setNotifyCustomerOnPickup(false)
+                              setNotifyCarrierOnPickup(false)
+                              setShowPickupModal(true)
+                            }}
+                            size="sm"
+                            className="bg-green-600 hover:bg-green-700"
+                          >
+                            <CheckCircle className="h-4 w-4 mr-2" />
+                            Confirm Pickup
+                          </Button>
+                        </>
                       )}
                       {order.status === "in_transit" && (
                         <Button
@@ -3928,8 +4059,10 @@ export default function AdminOrderDetailsPage() {
         {/* Dispatch Modal */}
         <DispatchInterfaceModal
           isOpen={showDispatchModal}
+          mode={dispatchModalMode}
           onClose={() => setShowDispatchModal(false)}
           onDispatch={handleDispatch}
+          onReassign={handleReassignCarrier}
           order={order}
           adminOrder={adminOrder}
         />
