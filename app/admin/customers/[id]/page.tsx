@@ -37,6 +37,7 @@ import {
   History,
   Download,
   Eye,
+  EyeOff,
   FileText,
   Clock,
   RefreshCw,
@@ -216,6 +217,8 @@ export default function CustomerDetailPage() {
   const [updatePasswordContact, setUpdatePasswordContact] = useState<Contact | null>(null)
   const [newPassword, setNewPassword] = useState("")
   const [confirmNewPassword, setConfirmNewPassword] = useState("")
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false)
   const [revokingAccess, setRevokingAccess] = useState<string | null>(null)
   const [givingAccess, setGivingAccess] = useState<string | null>(null)
   const [suspendingOrganization, setSuspendingOrganization] = useState(false)
@@ -698,6 +701,8 @@ export default function CustomerDetailPage() {
     setUpdatePasswordContact(contact)
     setNewPassword("")
     setConfirmNewPassword("")
+    setShowNewPassword(false)
+    setShowConfirmNewPassword(false)
     setUpdatePasswordOpen(true)
   }
 
@@ -748,6 +753,8 @@ export default function CustomerDetailPage() {
       setUpdatePasswordContact(null)
       setNewPassword("")
       setConfirmNewPassword("")
+      setShowNewPassword(false)
+      setShowConfirmNewPassword(false)
     } catch (e) {
       toast({
         title: "Update failed",
@@ -2061,6 +2068,8 @@ export default function CustomerDetailPage() {
             setUpdatePasswordContact(null)
             setNewPassword("")
             setConfirmNewPassword("")
+            setShowNewPassword(false)
+            setShowConfirmNewPassword(false)
           }
         }}
       >
@@ -2071,25 +2080,49 @@ export default function CustomerDetailPage() {
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
               <Label>New password</Label>
-              <Input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                autoComplete="new-password"
-                disabled={updatingPassword}
-              />
+              <div className="relative">
+                <Input
+                  type={showNewPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  autoComplete="new-password"
+                  disabled={updatingPassword}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 disabled:opacity-50"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                  disabled={updatingPassword}
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div className="space-y-2">
               <Label>Confirm password</Label>
-              <Input
-                type="password"
-                value={confirmNewPassword}
-                onChange={(e) => setConfirmNewPassword(e.target.value)}
-                placeholder="Re-enter password"
-                autoComplete="new-password"
-                disabled={updatingPassword}
-              />
+              <div className="relative">
+                <Input
+                  type={showConfirmNewPassword ? "text" : "password"}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                  autoComplete="new-password"
+                  disabled={updatingPassword}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 disabled:opacity-50"
+                  onClick={() => setShowConfirmNewPassword((prev) => !prev)}
+                  aria-label={showConfirmNewPassword ? "Hide confirm password" : "Show confirm password"}
+                  disabled={updatingPassword}
+                >
+                  {showConfirmNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
