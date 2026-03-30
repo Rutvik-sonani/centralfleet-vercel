@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -356,18 +356,26 @@ export default function DispatchInterfaceModal({
   // those flags reflect saved order prefs and were overriding these UI defaults).
   const [notifyCustomerOnDispatch, setNotifyCustomerOnDispatch] = useState(false)
   const [notifyCarrierOnDispatch, setNotifyCarrierOnDispatch] = useState(true)
+  const selectedDispatchCarrierRef = useRef("")
 
   // Reset to product defaults every time the modal opens
   useEffect(() => {
     if (isOpen) {
       setNotifyCarrierOnDispatch(true)
       setNotifyCustomerOnDispatch(false)
+    } else {
+      selectedDispatchCarrierRef.current = ""
     }
   }, [isOpen])
+
+  useEffect(() => {
+    selectedDispatchCarrierRef.current = selectedDispatchCarrier
+  }, [selectedDispatchCarrier])
 
   // Handler for carrier selection change
   const handleCarrierSelectionChange = (carrierId: string) => {
     setSelectedDispatchCarrier(carrierId);
+    selectedDispatchCarrierRef.current = carrierId;
 
     const selectedCarrier = availableCarriers.find((carrier) => carrier.id === carrierId);
     if (!selectedCarrier) return;
@@ -568,6 +576,13 @@ export default function DispatchInterfaceModal({
           const dedupedCarriers = dedupeCarrierQuotesByCarrier(transformedCarriers)
           setAvailableCarriers(dedupedCarriers);
 
+          // Preserve user-selected carrier while modal is open.
+          // Auto-select only when there is no valid current selection.
+          const currentSelection = selectedDispatchCarrierRef.current
+          if (currentSelection && dedupedCarriers.some((carrier: CarrierQuote) => carrier.id === currentSelection)) {
+            return
+          }
+
           // Enhanced carrier selection logic:
           // 1. First priority: Use selected carrier from quote if available
           // 2. Second priority: Use cheapest available carrier
@@ -590,6 +605,7 @@ export default function DispatchInterfaceModal({
 
           if (selectedCarrier) {
             setSelectedDispatchCarrier(selectedCarrier.id);
+            selectedDispatchCarrierRef.current = selectedCarrier.id;
 
             // First check if dates exist in the database (from order or adminOrder)
             let initialPickupDate = "";
