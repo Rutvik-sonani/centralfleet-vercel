@@ -6433,7 +6433,12 @@ Central Fleet Team`,
                                       <div className="flex items-center gap-2">
                                         <div>
                                           <div className="flex items-center gap-2">
-                                            <p className="text-sm font-medium text-gray-900">{carrier.name}</p>
+                                            <Link
+                                              href={`/admin/carriers/${carrier.id}`}
+                                              className="cursor-pointer text-sm font-medium text-blue-600 hover:text-blue-700"
+                                            >
+                                              {carrier.name}
+                                            </Link>
                                             {carrier.preferred && (
                                               <Star className="h-4 w-4 text-yellow-500 fill-current" />
                                             )}
