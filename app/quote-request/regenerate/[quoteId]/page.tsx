@@ -359,6 +359,7 @@ export default function RegenerateQuotePage() {
   const [newQuoteRequestId, setNewQuoteRequestId] = useState("")
   const [isLoadingQuote, setIsLoadingQuote] = useState(true)
   const [originalQuote, setOriginalQuote] = useState<any>(null)
+  const hasFieldErrors = Object.entries(errors).some(([key, value]) => key !== "submit" && Boolean(value))
   
   // VIN Lookup state
   const [vinLookupLoading, setVinLookupLoading] = useState<Record<string, boolean>>({})
@@ -476,12 +477,14 @@ export default function RegenerateQuotePage() {
       newErrors.pickupAddress = "Pickup address must be at least 10 characters"
     }
     
-    // Contact name and phone are now optional
+    // Contact name is optional, phone is required
     if (standardFormData.pickupContactName && !validateMinLength(standardFormData.pickupContactName, 2)) {
       newErrors.pickupContactName = "Pickup contact name must be at least 2 characters"
     }
     
-    if (standardFormData.pickupContactPhone && !validatePhoneNumber(standardFormData.pickupContactPhone)) {
+    if (!validateRequired(standardFormData.pickupContactPhone)) {
+      newErrors.pickupContactPhone = "Pickup phone is required"
+    } else if (!validatePhoneNumber(standardFormData.pickupContactPhone)) {
       newErrors.pickupContactPhone = "Please enter a valid phone number (10-15 digits)"
     }
 
@@ -492,12 +495,14 @@ export default function RegenerateQuotePage() {
       newErrors.deliveryAddress = "Delivery address must be at least 10 characters"
     }
     
-    // Contact name and phone are now optional
+    // Contact name is optional, phone is required
     if (standardFormData.deliveryContactName && !validateMinLength(standardFormData.deliveryContactName, 2)) {
       newErrors.deliveryContactName = "Delivery contact name must be at least 2 characters"
     }
     
-    if (standardFormData.deliveryContactPhone && !validatePhoneNumber(standardFormData.deliveryContactPhone)) {
+    if (!validateRequired(standardFormData.deliveryContactPhone)) {
+      newErrors.deliveryContactPhone = "Drop-off phone is required"
+    } else if (!validatePhoneNumber(standardFormData.deliveryContactPhone)) {
       newErrors.deliveryContactPhone = "Please enter a valid phone number (10-15 digits)"
     }
 
@@ -1132,7 +1137,7 @@ export default function RegenerateQuotePage() {
                       </div>
                       <div>
                         <Label htmlFor="pickupContactPhone" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                          Phone
+                          Phone *
                         </Label>
                         <Input
                           id="pickupContactPhone"
@@ -1142,6 +1147,7 @@ export default function RegenerateQuotePage() {
                           onBlur={() => handlePhoneBlur("pickupContactPhone")}
                           className={`flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${errors.pickupContactPhone ? "border-red-500" : ""}`}
                           maxLength={20}
+                          required
                         />
                         {errors.pickupContactPhone && (
                           <p className="text-red-500 text-xs mt-1">{errors.pickupContactPhone}</p>
@@ -1227,7 +1233,7 @@ export default function RegenerateQuotePage() {
                       </div>
                       <div>
                         <Label htmlFor="deliveryContactPhone" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                          Phone
+                          Phone *
                         </Label>
                         <Input
                           id="deliveryContactPhone"
@@ -1238,6 +1244,7 @@ export default function RegenerateQuotePage() {
                           className={`flex h-9 sm:h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${errors.deliveryContactPhone ? "border-red-500" : ""}`}
                           maxLength={20}
                           disabled={isLoadingAddressData}
+                          required
                         />
                         {errors.deliveryContactPhone && (
                           <p className="text-red-500 text-xs mt-1">{errors.deliveryContactPhone}</p>
@@ -1566,7 +1573,7 @@ export default function RegenerateQuotePage() {
           <button
             type="submit"
             onClick={handleStandardSubmit}
-            disabled={isSubmitting}
+            disabled={isSubmitting || hasFieldErrors}
             className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 text-primary-foreground h-10 px-4 py-2 bg-blue-600 hover:bg-blue-700 order-1 sm:order-2"
           >
             {isSubmitting ? (
