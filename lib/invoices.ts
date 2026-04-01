@@ -243,127 +243,150 @@ export interface CreateInvoiceData {
   }[]
 }
 
-// Helper function to generate unique invoice ID
-async function generateInvoiceId(): Promise<string> {
+function isInvoiceIdUniqueViolation(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false
+  }
+  const target = error.meta?.target
+  if (!Array.isArray(target)) return false
+  return target.includes('invoice_id') || target.includes('invoiceId')
+}
+
+// Next sequential human-readable ID for today (must run inside same DB transaction as create).
+async function generateInvoiceId(tx: Prisma.TransactionClient): Promise<string> {
   const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  
-  // Find the highest invoice number for today
-  const lastInvoice = await prisma.invoice.findFirst({
-    where: {
-      invoiceId: {
-        startsWith: `INV-${today}-`
-      }
-    },
-    orderBy: {
-      invoiceId: 'desc'
-    }
+  const prefix = `INV-${today}-`
+
+  const lastInvoice = await tx.invoice.findFirst({
+    where: { invoiceId: { startsWith: prefix } },
+    orderBy: { invoiceId: 'desc' }
   })
-  
+
   let counter = 1
   if (lastInvoice) {
-    const lastNumber = parseInt(lastInvoice.invoiceId.slice(-4))
-    counter = lastNumber + 1
+    const suffix = lastInvoice.invoiceId.slice(prefix.length)
+    const lastNumber = parseInt(suffix, 10)
+    counter = Number.isFinite(lastNumber) ? lastNumber + 1 : 1
   }
-  
-  return `INV-${today}-${counter.toString().padStart(4, '0')}`
+
+  return `${prefix}${counter.toString().padStart(4, '0')}`
 }
+
+const INVOICE_ID_ALLOCATION_RETRIES = 12
 
 export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | null> {
   try {
     console.log('DB: Starting invoice creation transaction')
-    
-    const result = await prisma.$transaction(async (tx) => {
-      // Generate unique invoice ID
-      console.log('DB: Generating invoice ID')
-      const invoiceId = await generateInvoiceId()
-      console.log('DB: Generated invoice ID:', invoiceId)
-      
-      // Set dates
-      const issueDate = data.issue_date ? new Date(data.issue_date) : new Date()
-      const dueDate = data.due_date ? new Date(data.due_date) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days from now
-      
-      // Create invoice
-      console.log('DB: Creating invoice with data:', {
-        invoiceId,
-        orderId: data.order_id,
-        userId: data.user_id,
-        subtotal: data.subtotal,
-        totalAmount: data.total_amount
-      })
-      
-      const sourceOrder = data.organization_id
-        ? null
-        : await tx.order.findUnique({
-            where: { id: data.order_id },
-            select: { organizationId: true }
+
+    let result: { invoice: PrismaInvoice; lineItems: PrismaInvoiceLineItem[] } | null = null
+    for (let attempt = 0; attempt < INVOICE_ID_ALLOCATION_RETRIES; attempt++) {
+      try {
+        result = await prisma.$transaction(async (tx) => {
+          console.log('DB: Generating invoice ID')
+          const invoiceId = await generateInvoiceId(tx)
+          console.log('DB: Generated invoice ID:', invoiceId)
+
+          const issueDate = data.issue_date ? new Date(data.issue_date) : new Date()
+          const dueDate = data.due_date
+            ? new Date(data.due_date)
+            : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+
+          console.log('DB: Creating invoice with data:', {
+            invoiceId,
+            orderId: data.order_id,
+            userId: data.user_id,
+            subtotal: data.subtotal,
+            totalAmount: data.total_amount
           })
 
-      const invoice = await tx.invoice.create({
-        data: {
-          invoiceId,
-          orderId: data.order_id,
-          userId: data.user_id,
-          organizationId: data.organization_id || sourceOrder?.organizationId || null,
-          issueDate,
-          dueDate,
-          subtotal: data.subtotal,
-          taxRate: data.tax_rate,
-          taxAmount: data.tax_amount,
-          gstRate: data.gst_rate || 0,
-          gstAmount: data.gst_amount || 0,
-          qstRate: data.qst_rate || 0,
-          qstAmount: data.qst_amount || 0,
-          hstRate: data.hst_rate || 0,
-          hstAmount: data.hst_amount || 0,
-          pstRate: data.pst_rate || 0,
-          pstAmount: data.pst_amount || 0,
-          totalAmount: data.total_amount,
-          terms: data.terms,
-          notes: data.notes,
-          fromCompanyName: data.from_company_name,
-          fromStreetAddress: data.from_street_address,
-          fromCity: data.from_city,
-          fromProvince: data.from_province,
-          fromPostalCode: data.from_postal_code,
-          fromCountry: data.from_country,
-          fromPhone: data.from_phone,
-          fromEmail: data.from_email,
-          fromTaxId: data.from_tax_id
-        }
-      })
-      
-      console.log('DB: Invoice created successfully with ID:', invoice.id)
-      
-      // Create line items
-      console.log('DB: Creating', data.line_items.length, 'line items')
-      const lineItems = await Promise.all(
-        data.line_items.map(item => {
-          console.log('DB: Creating line item:', {
-            invoiceId: invoice.id,
-            description: item.description,
-            quantity: item.quantity,
-            unitPrice: item.unit_price,
-            totalPrice: item.total_price
-          })
-          
-          return tx.invoiceLineItem.create({
+          const sourceOrder = data.organization_id
+            ? null
+            : await tx.order.findUnique({
+                where: { id: data.order_id },
+                select: { organizationId: true }
+              })
+
+          const invoice = await tx.invoice.create({
             data: {
-              invoiceId: invoice.id,
-              description: item.description,
-              details: item.details,
-              quantity: item.quantity,
-              unitPrice: item.unit_price,
-              totalPrice: item.total_price
+              invoiceId,
+              orderId: data.order_id,
+              userId: data.user_id,
+              organizationId: data.organization_id || sourceOrder?.organizationId || null,
+              issueDate,
+              dueDate,
+              subtotal: data.subtotal,
+              taxRate: data.tax_rate,
+              taxAmount: data.tax_amount,
+              gstRate: data.gst_rate || 0,
+              gstAmount: data.gst_amount || 0,
+              qstRate: data.qst_rate || 0,
+              qstAmount: data.qst_amount || 0,
+              hstRate: data.hst_rate || 0,
+              hstAmount: data.hst_amount || 0,
+              pstRate: data.pst_rate || 0,
+              pstAmount: data.pst_amount || 0,
+              totalAmount: data.total_amount,
+              terms: data.terms,
+              notes: data.notes,
+              fromCompanyName: data.from_company_name,
+              fromStreetAddress: data.from_street_address,
+              fromCity: data.from_city,
+              fromProvince: data.from_province,
+              fromPostalCode: data.from_postal_code,
+              fromCountry: data.from_country,
+              fromPhone: data.from_phone,
+              fromEmail: data.from_email,
+              fromTaxId: data.from_tax_id
             }
           })
+
+          console.log('DB: Invoice created successfully with ID:', invoice.id)
+
+          console.log('DB: Creating', data.line_items.length, 'line items')
+          const lineItems = await Promise.all(
+            data.line_items.map((item) => {
+              console.log('DB: Creating line item:', {
+                invoiceId: invoice.id,
+                description: item.description,
+                quantity: item.quantity,
+                unitPrice: item.unit_price,
+                totalPrice: item.total_price
+              })
+
+              return tx.invoiceLineItem.create({
+                data: {
+                  invoiceId: invoice.id,
+                  description: item.description,
+                  details: item.details,
+                  quantity: item.quantity,
+                  unitPrice: item.unit_price,
+                  totalPrice: item.total_price
+                }
+              })
+            })
+          )
+
+          console.log('DB: All line items created successfully')
+
+          return { invoice, lineItems }
         })
-      )
-      
-      console.log('DB: All line items created successfully')
-      
-      return { invoice, lineItems }
-    })
-    
+        break
+      } catch (e) {
+        if (isInvoiceIdUniqueViolation(e)) {
+          console.warn(
+            `DB: invoice_id collision (attempt ${attempt + 1}/${INVOICE_ID_ALLOCATION_RETRIES}), retrying with a new id`
+          )
+          continue
+        }
+        throw e
+      }
+    }
+
+    if (!result) {
+      console.error('Error creating invoice: exhausted retries after invoice_id collisions')
+      return null
+    }
+
     console.log('DB: Transaction completed successfully')
     
     // Create Zoho Books invoice
