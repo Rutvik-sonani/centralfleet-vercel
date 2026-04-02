@@ -302,42 +302,47 @@ export async function getCarrierById(carrierId: string): Promise<Carrier | null>
 export async function createCarrier(data: CreateCarrierData): Promise<Carrier | null> {
   try {
     let zohoVendorId: string | null = null
-    try {
-      const zohoVendor = await zohoBooksService.createVendorFromCarrier({
-        name: data.name,
-        contactName: data.contact_name,
-        contactEmail: data.contact_email,
-        contactPhone: data.contact_phone,
-        streetAddress: data.street_address,
-        city: data.city,
-        province: data.province,
-        postalCode: data.postal_code,
-        country: data.country || 'Canada',
-      })
-      zohoVendorId = zohoVendor.vendorId
-      console.log('Successfully created Zoho vendor for carrier:', zohoVendorId)
-      await logZohoSyncEvent({
-        entity: 'carrier_vendor_create',
-        status: 'success',
-        message: 'Carrier synced to Zoho vendor successfully',
-        metadata: {
-          carrierName: data.name,
-          carrierEmail: data.contact_email,
-          zohoVendorId,
-        },
-      })
-    } catch (zohoError) {
-      console.error('Failed to create Zoho vendor for carrier (continuing):', zohoError)
-      await logZohoSyncEvent({
-        entity: 'carrier_vendor_create',
-        status: 'error',
-        message: 'Failed to sync carrier to Zoho vendor',
-        metadata: {
-          carrierName: data.name,
-          carrierEmail: data.contact_email,
-          error: zohoError instanceof Error ? zohoError.message : String(zohoError),
-        },
-      })
+    const isActiveOnCreate = (data.status || 'pending') === 'active'
+    if (isActiveOnCreate) {
+      try {
+        const zohoVendor = await zohoBooksService.createVendorFromCarrier({
+          name: data.name,
+          contactName: data.contact_name,
+          contactEmail: data.contact_email,
+          contactPhone: data.contact_phone,
+          streetAddress: data.street_address,
+          city: data.city,
+          province: data.province,
+          postalCode: data.postal_code,
+          country: data.country || 'Canada',
+        })
+        zohoVendorId = zohoVendor.vendorId
+        console.log('Successfully created Zoho vendor for carrier:', zohoVendorId)
+        await logZohoSyncEvent({
+          entity: 'carrier_vendor_create',
+          status: 'success',
+          message: 'Carrier synced to Zoho vendor successfully',
+          metadata: {
+            carrierName: data.name,
+            carrierEmail: data.contact_email,
+            zohoVendorId,
+            mode: 'create_on_active',
+          },
+        })
+      } catch (zohoError) {
+        console.error('Failed to create Zoho vendor for carrier (continuing):', zohoError)
+        await logZohoSyncEvent({
+          entity: 'carrier_vendor_create',
+          status: 'error',
+          message: 'Failed to sync carrier to Zoho vendor',
+          metadata: {
+            carrierName: data.name,
+            carrierEmail: data.contact_email,
+            mode: 'create_on_active',
+            error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+          },
+        })
+      }
     }
 
     const carrierData = {
@@ -439,6 +444,7 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
         postalCode: true,
         country: true,
         carrierExternalId: true,
+        status: true,
       },
     })
     if (!currentCarrier) return null
@@ -500,8 +506,13 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
     if (data.notes !== undefined) updateData.notes = data.notes
 
     // Sync vendor in Zoho on carrier updates.
-    // If vendor exists use update, otherwise create and persist external ID.
+    // If vendor exists use update, otherwise create and persist external ID only when carrier is ACTIVE.
+    let nextStatus: string | undefined
+    let zohoSyncMode: 'update' | 'create' | 'skip_inactive' | 'unknown' = 'unknown'
     try {
+      nextStatus = (updateData.status ?? currentCarrier.status) as string
+      const shouldSyncVendor = String(nextStatus).toUpperCase() === 'ACTIVE'
+
       const zohoPayload = {
         name: updateData.name ?? currentCarrier.name,
         contactName: updateData.contactName ?? currentCarrier.contactName,
@@ -515,6 +526,7 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
       }
 
       if (currentCarrier.carrierExternalId) {
+        zohoSyncMode = 'update'
         const zohoVendor = await zohoBooksService.updateVendorFromCarrier(currentCarrier.carrierExternalId, zohoPayload)
         await logZohoSyncEvent({
           entity: 'carrier_vendor_create',
@@ -526,7 +538,8 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
             mode: 'update',
           },
         })
-      } else {
+      } else if (shouldSyncVendor) {
+        zohoSyncMode = 'create'
         const zohoVendor = await zohoBooksService.createVendorFromCarrier(zohoPayload)
         updateData.carrierExternalId = zohoVendor.vendorId
         await logZohoSyncEvent({
@@ -539,6 +552,18 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
             mode: 'create',
           },
         })
+      } else {
+        zohoSyncMode = 'skip_inactive'
+        await logZohoSyncEvent({
+          entity: 'carrier_vendor_create',
+          status: 'success',
+          message: 'Skipped Zoho vendor sync: carrier not active',
+          metadata: {
+            carrierId,
+            mode: 'skip_inactive',
+            nextStatus,
+          },
+        })
       }
     } catch (zohoError) {
       await logZohoSyncEvent({
@@ -547,6 +572,8 @@ export async function updateCarrier(carrierId: string, data: Partial<UpdateCarri
         message: 'Failed syncing carrier update to Zoho vendor',
         metadata: {
           carrierId,
+          mode: zohoSyncMode,
+          nextStatus,
           error: zohoError instanceof Error ? zohoError.message : String(zohoError),
         },
       })
@@ -764,12 +791,80 @@ export async function bulkUpdateCarrierStatus(
   if (carrierIds.length === 0) return 0
   
   try {
+    const nextStatus = status.toUpperCase()
+
+    // If bulk activating, create Zoho vendors for carriers that don't have one yet.
+    if (nextStatus === 'ACTIVE') {
+      const carriersNeedingVendors = await prisma.carrier.findMany({
+        where: {
+          id: { in: carrierIds },
+          carrierExternalId: null,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          name: true,
+          contactName: true,
+          contactEmail: true,
+          contactPhone: true,
+          streetAddress: true,
+          city: true,
+          province: true,
+          postalCode: true,
+          country: true,
+        },
+      })
+
+      for (const carrier of carriersNeedingVendors) {
+        try {
+          const zohoVendor = await zohoBooksService.createVendorFromCarrier({
+            name: carrier.name,
+            contactName: carrier.contactName ?? undefined,
+            contactEmail: carrier.contactEmail,
+            contactPhone: carrier.contactPhone ?? undefined,
+            streetAddress: carrier.streetAddress ?? undefined,
+            city: carrier.city ?? undefined,
+            province: carrier.province ?? undefined,
+            postalCode: carrier.postalCode ?? undefined,
+            country: carrier.country ?? 'Canada',
+          })
+
+          await prisma.carrier.update({
+            where: { id: carrier.id },
+            data: { carrierExternalId: zohoVendor.vendorId, updatedAt: new Date() },
+          })
+
+          await logZohoSyncEvent({
+            entity: 'carrier_vendor_create',
+            status: 'success',
+            message: 'Carrier bulk activation synced by creating Zoho vendor',
+            metadata: {
+              carrierId: carrier.id,
+              zohoVendorId: zohoVendor.vendorId,
+              mode: 'bulk_create',
+            },
+          })
+        } catch (zohoError) {
+          await logZohoSyncEvent({
+            entity: 'carrier_vendor_create',
+            status: 'error',
+            message: 'Failed syncing carrier bulk activation to Zoho vendor',
+            metadata: {
+              carrierId: carrier.id,
+              mode: 'bulk_create',
+              error: zohoError instanceof Error ? zohoError.message : String(zohoError),
+            },
+          })
+        }
+      }
+    }
+
     const result = await prisma.carrier.updateMany({
       where: {
         id: { in: carrierIds }
       },
       data: {
-        status: status.toUpperCase() as any,
+        status: nextStatus as any,
         updatedAt: new Date()
       }
     })

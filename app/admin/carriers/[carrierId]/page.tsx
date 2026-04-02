@@ -679,6 +679,7 @@ export default function CarrierDetailPage() {
   const saveStatus = async () => {
     if (carrier && statusForm.status) {
       try {
+        const previousStatus = carrier.status
         const response = await fetch(`/api/admin/carriers/${carrier.id}`, {
           method: 'PATCH',
           headers: {
@@ -699,6 +700,50 @@ export default function CarrierDetailPage() {
           })
           setEditingStatus(false)
           setStatusForm({})
+
+          // Debug: log Zoho vendor sync outcome in browser console.
+          // This reads from our server-side zoho-sync log file via admin endpoint.
+          try {
+            const statusChanged = previousStatus !== statusForm.status
+            const activatedNow = statusChanged && String(statusForm.status).toLowerCase() === "active"
+
+            const qs = new URLSearchParams({
+              entity: "carrier_vendor_create",
+              carrierId: carrier.id,
+              limit: "5",
+            })
+            const logsRes = await fetch(`/api/admin/zoho-sync?${qs.toString()}`)
+            const logsJson = await logsRes.json().catch(() => ({}))
+            const events = Array.isArray((logsJson as any).events) ? (logsJson as any).events : []
+
+            if (activatedNow) {
+              console.groupCollapsed(
+                `[ZOHO DEBUG] Carrier activated → vendor sync events (${carrier.id})`
+              )
+            } else {
+              console.groupCollapsed(
+                `[ZOHO DEBUG] Carrier updated → vendor sync events (${carrier.id})`
+              )
+            }
+            console.log("carrierId:", carrier.id)
+            console.log("previousStatus:", previousStatus)
+            console.log("newStatus:", statusForm.status)
+            console.log("apiResult:", result)
+            console.table(
+              events.map((e: any) => ({
+                timestamp: e.timestamp,
+                status: e.status,
+                message: e.message,
+                mode: e?.metadata?.mode,
+                zohoVendorId: e?.metadata?.zohoVendorId,
+                nextStatus: e?.metadata?.nextStatus,
+                error: e?.metadata?.error,
+              }))
+            )
+            console.groupEnd()
+          } catch (e) {
+            console.warn("[ZOHO DEBUG] Failed to fetch/log Zoho sync events:", e)
+          }
         } else {
           console.error('Failed to update carrier status')
           alert('Failed to update carrier status')
