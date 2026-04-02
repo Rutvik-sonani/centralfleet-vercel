@@ -3449,7 +3449,8 @@ Central Fleet Team`,
       const transformedQuote: Quote = {
         id: apiQuote.quote_id || `QT-${String(apiQuote.id).padStart(10, '0')}`,
         customer: {
-          id: apiQuote.user_id || apiQuote.customer?.id || 'UNKNOWN',
+          // Use organizationId for admin customer detail routing (organization-scoped view).
+          id: apiQuote.organizationId || apiQuote.organization_id || apiQuote.user_id || apiQuote.customer?.id || 'UNKNOWN',
           name: apiQuote.customer?.name ||
             `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
             apiQuote.customer?.company ||
