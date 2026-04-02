@@ -93,6 +93,9 @@ export interface Invoice {
   pst_rate?: number
   pst_amount?: number
   // User data from API response
+  // Organization scope (used for admin customer detail linking)
+  organizationId?: number
+  organization_id?: number
   user?: {
     id: number
     firstName: string

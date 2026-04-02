@@ -421,7 +421,10 @@ export default function AdminInvoiceDetailsPage() {
   }
 
   const handleViewCustomer = () => {
-    if (invoice?.customer?.id) {
+    const orgId = invoice?.organizationId ?? (invoice as any)?.organization_id
+    if (orgId) {
+      router.push(`/admin/customers/${orgId}`)
+    } else if (invoice?.customer?.id) {
       router.push(`/admin/customers/${invoice.customer.id}`)
     } else if (invoice?.user?.id) {
       router.push(`/admin/customers/${invoice.user.id}`)
