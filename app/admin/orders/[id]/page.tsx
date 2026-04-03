@@ -3430,7 +3430,7 @@ export default function AdminOrderDetailsPage() {
                                   // }
                                   
                                   let vehicleCount = adminOrder.quote?.vehicles?.length || 1;
-                                  const perVehicleCost = Math.round(totalCarrierCost / vehicleCount);
+                                  const perVehicleCost = (totalCarrierCost / vehicleCount).toFixed(2);
                                   
                                   // if (vehicleCount > 1) {
                                   //   const perVehicleCost = Math.round(totalCarrierCost / vehicleCount);
@@ -3487,7 +3487,7 @@ export default function AdminOrderDetailsPage() {
 
                                 if (customerPrice > 0 && perVehicleCarrierCost > 0) {
                                   const totalMargin = customerPrice - perVehicleCarrierCost;
-                                  const marginPercent = Math.round((totalMargin / customerPrice) * 100);
+                                  const marginPercent = ((totalMargin / customerPrice) * 100).toFixed(2);
                                   
                                   // Use same vehicle count calculation as carrier cost
                                   const customerPriceForMargin = customerPrice;
