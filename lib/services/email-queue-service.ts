@@ -81,6 +81,17 @@ export class EmailQueueService {
       }
     }
 
+    // Global kill-switch: stops all outbound mail from this service without removing callers.
+    // Set SKIP_ALL_EMAILS=true in .env (see .env email section).
+    if (process.env.SKIP_ALL_EMAILS === 'true') {
+      console.log(`[EMAIL QUEUE] SKIP_ALL_EMAILS: skip send (${templateType})`)
+      return {
+        success: true,
+        skipped: true,
+        reason: 'SKIP_ALL_EMAILS'
+      }
+    }
+
     console.log(`[EMAIL QUEUE] Received options:`, {
       recipientEmails,
       ccEmail,
