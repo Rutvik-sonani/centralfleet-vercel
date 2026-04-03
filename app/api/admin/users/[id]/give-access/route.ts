@@ -15,7 +15,7 @@ export async function POST(
     const userId = parseInt(id, 10)
     const body = await request.json().catch(() => ({}))
     const organizationPrimaryUserId = parseInt(String(body?.organizationPrimaryUserId || ''), 10)
-    
+
     if (isNaN(userId)) {
       return NextResponse.json(
         { success: false, error: 'Invalid user ID' },
@@ -52,10 +52,10 @@ export async function POST(
       )
     }
 
-    let targetMembership: { id: number; organizationId: number } | null = null
+    let targetMembership: { id: number; organizationId: number; portalStatus?: string } | null = null
     if (!Number.isNaN(organizationPrimaryUserId)) {
       const org = await (prisma as any).organization.findFirst({
-        where: { primaryUserId: organizationPrimaryUserId },
+        where: { id: organizationPrimaryUserId },
         select: { id: true }
       })
       if (!org) {
@@ -66,12 +66,26 @@ export async function POST(
       }
       targetMembership = await (prisma as any).organizationMembership.findFirst({
         where: { userId, organizationId: org.id },
-        select: { id: true, organizationId: true }
+        select: { id: true, organizationId: true, portalStatus: true }
       })
+
+      if (!targetMembership) {
+        console.log(`No Membership found for User ID: ${userId} and Organization ID: ${org.id}. Creating new membership.`)
+        targetMembership = await (prisma as any).organizationMembership.create({
+          data: {
+            userId,
+            organizationId: org.id,
+            role: 'MEMBER',
+            portalStatus: 'ACTIVE',
+            updatedAt: new Date()
+          },
+          select: { id: true, organizationId: true }
+        })
+      }
     } else {
       const memberships = await (prisma as any).organizationMembership.findMany({
         where: { userId },
-        select: { id: true, organizationId: true },
+        select: { id: true, organizationId: true, portalStatus: true },
         take: 2
       })
       if (memberships.length === 1) {

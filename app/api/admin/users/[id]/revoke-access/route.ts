@@ -15,7 +15,9 @@ export async function POST(
     const userId = parseInt(id, 10)
     const body = await request.json().catch(() => ({}))
     const organizationPrimaryUserId = parseInt(String(body?.organizationPrimaryUserId || ''), 10)
-    
+
+    const organizationPrimaryUserId = parseInt(String(body?.organizationPrimaryUserId || ''), 10)
+
     if (isNaN(userId)) {
       return NextResponse.json(
         { success: false, error: 'Invalid user ID' },
@@ -67,6 +69,13 @@ export async function POST(
         where: { userId, organizationId: org.id },
         select: { id: true, organizationId: true, portalStatus: true }
       })
+
+      if (!targetMembership) {
+        return NextResponse.json({
+          success: true,
+          message: `Portal access was already revoked (no membership exists) in organization #${org.id}`
+        })
+      }
     } else {
       const memberships = await (prisma as any).organizationMembership.findMany({
         where: { userId },
@@ -101,7 +110,7 @@ export async function POST(
     })
 
     // Log the access revocation for audit purposes
-    console.log(`Portal access revoked for user ${user.email} (ID: ${userId}) at ${new Date().toISOString()}`)
+    console.log(`Portal access revoked for user ID ${userId} at ${new Date().toISOString()}`)
 
     return NextResponse.json({
       success: true,
