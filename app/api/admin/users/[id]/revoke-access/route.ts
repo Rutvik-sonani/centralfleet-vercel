@@ -16,8 +16,6 @@ export async function POST(
     const body = await request.json().catch(() => ({}))
     const organizationPrimaryUserId = parseInt(String(body?.organizationPrimaryUserId || ''), 10)
 
-    const organizationPrimaryUserId = parseInt(String(body?.organizationPrimaryUserId || ''), 10)
-
     if (isNaN(userId)) {
       return NextResponse.json(
         { success: false, error: 'Invalid user ID' },
