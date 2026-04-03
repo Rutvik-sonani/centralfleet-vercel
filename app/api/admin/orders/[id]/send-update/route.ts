@@ -27,6 +27,17 @@ export async function POST(
       )
     }
 
+    // Respect the order-level customer email preference.
+    // If disabled, skip outbound customer update emails from this endpoint.
+    if (order.emailCustomerOnStatusChange !== true) {
+      return NextResponse.json({
+        success: true,
+        message: 'Customer email notifications are disabled for this order',
+        skipped: true,
+        reason: 'customer_notifications_disabled'
+      })
+    }
+
     // Prepare email data matching the template service expectations
     const customerEmail = order.user?.email || order.customer?.email || 'noreply@centralfleet.com'
     const customerName = order.user ? `${order.user.firstName} ${order.user.lastName}` : 

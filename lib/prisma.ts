@@ -373,9 +373,10 @@ prisma.$use(async (params, next) => {
           console.log(`[PRISMA MIDDLEWARE] Email flags - Customer: ${orderData.emailCustomerOnStatusChange}, Carrier: ${orderData.emailCarrierOnStatusChange}`)
           
           // Check email control flags for customer and carrier separately.
-          // Send only when explicitly enabled.
+          // Keep customer dispatch emails disabled in middleware (dispatch flow handles customer messaging elsewhere).
+          // Carrier dispatch emails should honor the saved dispatch checkbox preference.
           const shouldEmailCustomer = false
-          const shouldEmailCarrier = false
+          const shouldEmailCarrier = orderData.emailCarrierOnStatusChange === true
           
           console.log(`[PRISMA MIDDLEWARE] Email decisions - Customer: ${shouldEmailCustomer}, Carrier: ${shouldEmailCarrier}`)
 
