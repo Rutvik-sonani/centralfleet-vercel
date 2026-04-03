@@ -448,6 +448,7 @@ prisma.$use(async (params, next) => {
                       relatedEntityType: 'order',
                       relatedEntityId: orderData.orderId || orderId.toString(),
                       templateData: {
+                        internalOrderId: orderId,
                         carrierEmail: carrierEmail,
                         carrierName: orderData.carrierName || 'Carrier',
                         orderId: orderData.orderId || orderId.toString(),

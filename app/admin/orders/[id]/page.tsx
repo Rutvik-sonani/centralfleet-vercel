@@ -1193,7 +1193,7 @@ export default function AdminOrderDetailsPage() {
   // Email control states - initialize from order data
   const [notifyCustomerOnPickup, setNotifyCustomerOnPickup] = useState(false)
   const [notifyCarrierOnPickup, setNotifyCarrierOnPickup] = useState(false)
-  const [notifyCustomerOnDelivery, setNotifyCustomerOnDelivery] = useState(false)
+  const [notifyCustomerOnDelivery, setNotifyCustomerOnDelivery] = useState(true)
   const [notifyCarrierOnDelivery, setNotifyCarrierOnDelivery] = useState(false)
   const [notifyCustomerOnCancel, setNotifyCustomerOnCancel] = useState(false)
   const [notifyCarrierOnCancel, setNotifyCarrierOnCancel] = useState(false)
@@ -2916,7 +2916,7 @@ export default function AdminOrderDetailsPage() {
                         <Button
                           onClick={() => {
                             updateModalStates()
-                            setNotifyCustomerOnDelivery(false)
+                            setNotifyCustomerOnDelivery(true)
                             setNotifyCarrierOnDelivery(false)
                             setShowDeliveryModal(true)
                           }}

@@ -2308,7 +2308,13 @@ export class EmailTemplateService {
     deliveryContact: string;
     carrierOrderLink: string;
     vehicleReleaseForm?: EmailAttachment;
+    /** Order uploads (`order_documents`) and similar; merged with release form for carrier dispatch. */
+    extraAttachments?: EmailAttachment[];
   }): Promise<EmailResult> {
+    const attachments: EmailAttachment[] = []
+    if (data.vehicleReleaseForm) attachments.push(data.vehicleReleaseForm)
+    if (data.extraAttachments?.length) attachments.push(...data.extraAttachments)
+
     return this.sendEmail({
       templateId: 'dispatch_carrier',
       to: data.carrierEmail,
@@ -2326,7 +2332,7 @@ export class EmailTemplateService {
         DELIVERY_CONTACT: data.deliveryContact,
         CARRIER_ORDER_LINK: data.carrierOrderLink,
       },
-      attachments: data.vehicleReleaseForm ? [data.vehicleReleaseForm] : undefined,
+      attachments: attachments.length ? attachments : undefined,
     });
   }
 

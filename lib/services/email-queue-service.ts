@@ -1,5 +1,5 @@
 import { prisma } from '../prisma'
-import { EmailTemplateService } from './email-template-service'
+import { EmailTemplateService, type EmailAttachment } from './email-template-service'
 import { createId } from '@paralleldrive/cuid2'
 import { EmailLogStatus } from '@prisma/client'
 
@@ -269,9 +269,22 @@ export class EmailQueueService {
             attachments: attachments
           })
           break
-        case 'carrier_dispatch':
-          emailResult = await emailTemplateService.sendDispatchToCarrier(templateData)
+        case 'carrier_dispatch': {
+          const internalOrderId = templateData.internalOrderId as number | undefined
+          let extraAttachments: EmailAttachment[] = []
+          if (typeof internalOrderId === 'number' && !Number.isNaN(internalOrderId)) {
+            const { loadOrderDocumentsAsEmailAttachments } = await import(
+              '@/lib/order-document-attachments'
+            )
+            extraAttachments = await loadOrderDocumentsAsEmailAttachments(internalOrderId)
+          }
+          const { internalOrderId: _omit, ...dispatchPayload } = templateData
+          emailResult = await emailTemplateService.sendDispatchToCarrier({
+            ...dispatchPayload,
+            extraAttachments,
+          })
           break
+        }
         case 'carrier_pickup_notification':
           // Map to dedicated carrier pickup template
           emailResult = await emailTemplateService.sendEmail({
