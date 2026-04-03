@@ -235,13 +235,16 @@ prisma.$use(async (params, next) => {
   return next(params)
 })
 
-// CarrierQuoteRequest creation middleware - send carrier quote request
+// CarrierQuoteRequest creation middleware - send carrier quote request email only for CQR-* IDs (outbound quote requests)
 prisma.$use(async (params, next) => {
   if (params.model === 'CarrierQuoteRequest' && params.action === 'create') {
     const result = await next(params)
-    
-    // Fire-and-forget email sending
-    if (result?.id) {
+
+    const isOutboundCarrierQuoteRequest =
+      typeof result?.requestId === 'string' && result.requestId.startsWith('CQR-')
+
+    // Fire-and-forget email sending (skip MQR- manual placeholders, REQ- webhooks, etc.)
+    if (result?.id && isOutboundCarrierQuoteRequest) {
       setImmediate(async () => {
         try {
           // Get complete data with relations

@@ -1099,7 +1099,8 @@ export async function getOrderSummaryByOrganization(userId: number, filters?: {
 }
 
 // Helper function to transform Prisma order to legacy format
-function transformOrder(order: any): Order {
+function 
+transformOrder(order: any): Order {
   return {
     ...order,
     order_id: order.orderId,
