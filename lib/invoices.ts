@@ -404,6 +404,59 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
       });
 
       if (user && user.zohoContactId && user.role === 'CUSTOMER') {
+        const orderForZoho = await prisma.order.findFirst({
+          where: { id: data.order_id, deletedAt: null },
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            },
+            vehicle: true
+          }
+        })
+
+        if (!orderForZoho || !orderForZoho.quote) {
+          throw new Error(`Order ${data.order_id} with quote data is required for Zoho item-first invoice flow`)
+        }
+
+        const vehicleForItem = orderForZoho.vehicle || orderForZoho.quote.vehicles?.[0]
+        if (!vehicleForItem) {
+          throw new Error(`Vehicle data is required for Zoho item creation before invoice (order ${data.order_id})`)
+        }
+
+        const pickupLocation = [
+          orderForZoho.quote.pickupAddress,
+          [orderForZoho.quote.pickupCity, orderForZoho.quote.pickupState].filter(Boolean).join(', '),
+          orderForZoho.quote.pickupZip
+        ].filter(Boolean).join(' | ')
+
+        const dropoffLocation = [
+          orderForZoho.quote.deliveryAddress,
+          [orderForZoho.quote.deliveryCity, orderForZoho.quote.deliveryState].filter(Boolean).join(', '),
+          orderForZoho.quote.deliveryZip
+        ].filter(Boolean).join(' | ')
+
+        const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
+        const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+        if (!pickupFieldId || !dropoffFieldId) {
+          throw new Error('Missing required Zoho invoice custom field IDs: ZOHO_INVOICE_CF_PICKUP_LOCATION_ID and/or ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID')
+        }
+
+        // Strict order: create item first, then create invoice with returned item_id.
+        const createdItem = await zohoBooksService.createItemFromVehicle({
+          vehicle: {
+            make: vehicleForItem.make,
+            model: vehicleForItem.model,
+            year: vehicleForItem.year,
+            vin: vehicleForItem.vin
+          },
+          salesRate: Number(data.subtotal || 0),
+          purchaseRate: Number(orderForZoho.carrierCost || 0),
+          description: `Vehicle transport item for order ${orderForZoho.orderId}`
+        })
+        console.log('Created Zoho item for invoice sync:', createdItem.itemId, createdItem.itemName)
+
         // Prepare invoice data for Zoho
         const zohoInvoiceData = {
           userId: data.user_id,
@@ -419,8 +472,13 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             details: item.details,
             quantity: item.quantity,
             unitPrice: item.unit_price,
-            totalPrice: item.total_price
-          }))
+            totalPrice: item.total_price,
+            itemId: createdItem.itemId
+          })),
+          customFields: [
+            { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
+            { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
+          ]
         };
 
         const zohoResult = await zohoBooksService.createInvoiceFromInvoice(

@@ -1,0 +1,445 @@
+<meta content="text/html; charset=utf-8" http-equiv="content-type">
+<style type="text/css">
+    body,
+    div,
+    td,
+    th,
+    p,
+    span {
+        font-family: 'Inter', Arial, sans-serif;
+        font-size: 13px;
+        color: rgb(61, 61, 61);
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    .invoice-page {
+        background: #FFFFFF;
+    }
+
+    .inv-header-table {
+        width: 100%;
+        border-collapse: collapse;
+        border-bottom: 2px solid #1E6B3A;
+        background: #FFFFFF;
+    }
+
+    .inv-header-table td {
+        padding: 24px 48px 22px;
+    }
+
+    .inv-header__company-name {
+        font-size: 15px;
+        font-weight: 700;
+        color: #1A1A1A;
+        letter-spacing: -0.01em;
+        margin-bottom: 6px;
+    }
+
+    .inv-header__company-details {
+        font-size: 12px;
+        color: #6B6B6B;
+        line-height: 1.75;
+    }
+
+    .inv-title-band {
+        display: table;
+        width: 100%;
+        padding: 24px 48px 20px;
+        background: #FFFFFF;
+        border-bottom: 1px solid #E2E6E4;
+    }
+
+    .inv-title-band__left {
+        display: table-cell;
+        vertical-align: bottom;
+        width: 50%;
+    }
+
+    .inv-label {
+        font-size: 28px;
+        font-weight: 700;
+        color: #1A1A1A;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        display: block;
+    }
+
+    .inv-number {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 3px 10px;
+        background: #EEF6F1;
+        border: 1px solid #C2DDD0;
+        border-radius: 20px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #1E6B3A;
+        letter-spacing: 0.04em;
+    }
+
+    .inv-meta {
+        display: table-cell;
+        vertical-align: bottom;
+        width: 50%;
+        text-align: right;
+    }
+
+    .inv-meta__row {
+        margin-bottom: 4px;
+    }
+
+    .inv-meta__label {
+        font-size: 11px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #6B6B6B;
+        margin-right: 12px;
+    }
+
+    .inv-meta__value {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #1A1A1A;
+    }
+
+    .inv-meta__value.due {
+        color: #1E6B3A;
+    }
+
+    .inv-info-grid {
+        display: table;
+        width: 100%;
+        padding: 28px 48px 0;
+        table-layout: fixed;
+    }
+
+    .inv-info-cell {
+        display: table-cell;
+        width: 33.33%;
+        padding: 0 24px 24px 0;
+        vertical-align: top;
+    }
+
+    .inv-info-cell + .inv-info-cell {
+        padding-left: 24px;
+        border-left: 1px solid #E2E6E4;
+    }
+
+    .inv-info-cell__label {
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #1E6B3A;
+        margin-bottom: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #EEF6F1;
+        display: block;
+    }
+
+    .inv-info-cell__name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1A1A1A;
+        margin-bottom: 3px;
+        line-height: 1.4;
+        display: block;
+    }
+
+    .inv-info-cell__detail {
+        font-size: 12px;
+        color: #3D3D3D;
+        line-height: 1.65;
+    }
+
+    .inv-divider {
+        height: 1px;
+        background: #E2E6E4;
+        margin: 0 48px 24px;
+    }
+
+    .inv-table-wrap {
+        padding: 0 48px;
+        margin-bottom: 28px;
+    }
+
+    .inv-table-section-label {
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #1E6B3A;
+        margin-bottom: 12px;
+        display: block;
+    }
+
+    .inv-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .inv-table thead tr {
+        border-bottom: 2px solid #1E6B3A;
+    }
+
+    .inv-table thead th {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #6B6B6B;
+        padding: 0 0 8px;
+        text-align: left;
+    }
+
+    .inv-table thead th.right {
+        text-align: right;
+    }
+
+    .inv-table tbody tr {
+        border-bottom: 1px solid #E2E6E4;
+    }
+
+    .inv-table tbody tr:last-child {
+        border-bottom: none;
+    }
+
+    .inv-table tbody td {
+        padding: 8px 0;
+        vertical-align: top;
+        font-size: 12.5px;
+        color: #3D3D3D;
+    }
+
+    .inv-table tbody td.right {
+        text-align: right;
+        font-weight: 500;
+    }
+
+    .td-item-name {
+        font-weight: 600;
+        color: #1A1A1A;
+        margin-bottom: 2px;
+    }
+
+    .td-item-desc {
+        font-size: 11.5px;
+        color: #6B6B6B;
+    }
+
+    .td-vehicle .vehicle-name {
+        font-weight: 600;
+        color: #1A1A1A;
+        margin-bottom: 1px;
+    }
+
+    .td-vin {
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 11.5px;
+        color: #3D3D3D;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+    }
+
+    .td-service .service-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        background: #EEF6F1;
+        border-radius: 3px;
+        font-size: 11px;
+        font-weight: 500;
+        color: #1E6B3A;
+    }
+
+    .inv-totals-wrap {
+        padding: 0 48px;
+        margin-bottom: 24px;
+        text-align: right;
+    }
+
+    .inv-totals-table {
+        display: inline-table;
+        width: 280px;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .inv-totals-table tbody tr {
+        border-bottom: 1px solid #E2E6E4;
+    }
+
+    .tot-label {
+        padding: 7px 10px 7px 0;
+        font-size: 12.5px;
+        color: #6B6B6B;
+        font-weight: 400;
+        white-space: nowrap;
+    }
+
+    .tot-value {
+        padding: 7px 0 7px 10px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #3D3D3D;
+        text-align: right;
+        width: 130px;
+    }
+
+    .tot-balance {
+        background: #EEF6F1;
+        border-bottom: none !important;
+    }
+
+    .tot-label-balance {
+        padding: 11px 10px 11px 12px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #1E6B3A;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border-left: 3px solid #1E6B3A;
+    }
+
+    .tot-value-balance {
+        padding: 11px 10px;
+        font-size: 16px;
+        font-weight: 700;
+        color: #1E6B3A;
+        text-align: right;
+        width: 130px;
+    }
+
+    #lineItem tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+    }
+</style>
+
+<div class="invoice-page">
+    <table cellpadding="0" cellspacing="0" border="0" class="inv-header-table">
+        <tbody>
+            <tr>
+                <td style="width: 50%; vertical-align: top; text-align: left;">
+                    <div style="height: 80px;">%ScaledLogoImage%</div>
+                </td>
+                <td style="width: 50%; vertical-align: top; text-align: right;">
+                    <div class="inv-header__company-name">%CompanyName%</div>
+                    <div class="inv-header__company-details">
+                        <span style="white-space: nowrap;">%CompanyStreetAddress1%</span><br>
+                        <span style="white-space: nowrap;">%CompanyCity%, %CompanyState% %CompanyPostalCode%, %CompanyCountry%</span><br>
+                        %CompanyPhone%<br>
+                        %CompanyEmail%
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="inv-title-band">
+        <div class="inv-title-band__left">
+            <span class="inv-label">INVOICE</span>
+            <span class="inv-number">%InvoiceNumber%</span>
+        </div>
+        <div class="inv-meta">
+            <div class="inv-meta__row">
+                <span class="inv-meta__label">Invoice Date</span>
+                <span class="inv-meta__value">%InvoiceDate%</span>
+            </div>
+            <div class="inv-meta__row">
+                <span class="inv-meta__label">Due Date</span>
+                <span class="inv-meta__value due">%DueDate%</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="inv-info-grid">
+        <div class="inv-info-cell">
+            <span class="inv-info-cell__label">Bill To</span>
+            <span class="inv-info-cell__name">%CustomerName%</span>
+            <div class="inv-info-cell__detail">
+                %CustomerBAddress%<br>
+                %CustomerBCity%, %CustomerBState%<br>
+                %CustomerBCountry%
+            </div>
+        </div>
+        <div class="inv-info-cell">
+            <span class="inv-info-cell__label">Pickup Location</span>
+            <span class="inv-info-cell__name">%cf_pickup_location%</span>
+            <div class="inv-info-cell__detail">
+                %cf_pickup_location%
+            </div>
+        </div>
+        <div class="inv-info-cell">
+            <span class="inv-info-cell__label">Delivery Location</span>
+            <span class="inv-info-cell__name">%cf_dropoff_location%</span>
+            <div class="inv-info-cell__detail">
+                %cf_dropoff_location%
+            </div>
+        </div>
+    </div>
+
+    <div class="inv-divider"></div>
+
+    <div class="inv-table-wrap">
+        <span class="inv-table-section-label">Transport Services</span>
+        <table class="inv-table" id="lineItem" border="0" cellspacing="0" cellpadding="0">
+            <thead>
+                <tr>
+                    <th style="width:22%">Vehicle</th>
+                    <th style="width:28%">VIN</th>
+                    <th style="width:36%">Service Type</th>
+                    <th style="width:14%" class="right">Amount</th>
+                </tr>
+            </thead>
+            <tbody id="lineitem">
+                <tr>
+                    <td valign="top" class="td-vehicle">
+                        <div class="vehicle-name">%ItemDescription%</div>
+                    </td>
+                    <td valign="top" class="td-vin">%ItemCustomFieldValue4%%ItemCustomField4%</td>
+                    <td valign="top" class="td-service"><span class="service-badge">Vehicle Transport</span></td>
+                    <td valign="top" class="right">%ItemAmount%</td>
+                </tr>
+            </tbody>
+            <tbody id="headerItem">
+                <tr>
+                    <td valign="top" colspan="4" style="background: #F7F9F8; padding: 10px;">
+                        <strong>%ItemHeaderName%</strong>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="inv-totals-wrap">
+        <table class="inv-totals-table" border="0" cellspacing="0" cellpadding="0">
+            <tbody>
+                <tr>
+                    <td class="tot-label">Sub Total</td>
+                    <td class="tot-value">%InvoiceSubTotal%</td>
+                </tr>
+            </tbody>
+            <tbody id="taxItems">
+                <tr>
+                    <td class="tot-label">%TaxName%</td>
+                    <td class="tot-value">%TaxValue%</td>
+                </tr>
+            </tbody>
+            <tbody>
+                <tr>
+                    <td class="tot-label"><strong>Total</strong></td>
+                    <td class="tot-value"><strong>%InvoiceTotal%</strong></td>
+                </tr>
+            </tbody>
+            <tbody>
+                <tr class="tot-balance">
+                    <td class="tot-label-balance">Total Due</td>
+                    <td class="tot-value-balance">%InvoiceTotal%</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
