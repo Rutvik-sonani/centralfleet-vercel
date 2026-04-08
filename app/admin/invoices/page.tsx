@@ -1077,17 +1077,27 @@ export default function AdminInvoicesPage() {
                           {visibleColumns.vehicle && (
                             <td className="py-3 px-6">
                               <div className="space-y-0.5">
+                                {(() => {
+                                  const fallbackVehicle = invoice.order?.vehicleId && invoice.order?.quote?.vehicles
+                                    ? invoice.order.quote.vehicles.find((v: any) => v.id === invoice.order?.vehicleId)
+                                    : invoice.order?.quote?.vehicles?.[0]
+                                  const displayVehicle: any = invoice.order?.vehicle || fallbackVehicle
+                                  return (
+                                    <>
                                 <p className="text-sm font-medium text-gray-900 leading-tight truncate max-w-[140px]">
-                                  {invoice.order?.quote?.vehicles?.[0] 
-                                    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}${invoice.order.quote.vehicles[0].type ? ` ${invoice.order.quote.vehicles[0].type}` : ''}`.trim()
+                                  {displayVehicle
+                                    ? `${displayVehicle.year} ${displayVehicle.make} ${displayVehicle.model}${(displayVehicle.type || displayVehicle.transportType) ? ` ${(displayVehicle.type || displayVehicle.transportType)}` : ''}`.trim()
                                     : 'N/A'
                                   }
                                 </p>
-                                {invoice.order?.quote?.vehicles?.[0]?.vin && (
+                                {displayVehicle?.vin && (
                                   <p className="text-xs text-gray-500 leading-tight">
-                                    VIN: ...{invoice.order.quote.vehicles[0].vin.slice(-6)}
+                                    VIN: ...{displayVehicle.vin.slice(-6)}
                                   </p>
                                 )}
+                                    </>
+                                  )
+                                })()}
                               </div>
                             </td>
                           )}

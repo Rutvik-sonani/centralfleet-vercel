@@ -62,10 +62,7 @@ function cleanVehicleDisplayName(description: string): string {
 }
 
 export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
-  const specificVehicle =
-    apiInvoice.order?.vehicleId && apiInvoice.order?.quote?.vehicles
-      ? apiInvoice.order.quote.vehicles.find((v: { id: number }) => v.id === apiInvoice.order?.vehicleId)
-      : apiInvoice.order?.quote?.vehicles?.[0] || apiInvoice.order?.vehicle
+  const specificVehicle = apiInvoice.order?.vehicle
 
   const pickupLocation = apiInvoice.order?.quote
     ? {
@@ -94,7 +91,14 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
 
   const orderUser = (apiInvoice as { order?: { user?: { firstName?: string; lastName?: string; email?: string; phone?: string; company?: string; billingAddress?: { address?: string; street?: string; city?: string; province?: string; postalCode?: string } } } }).order?.user
   const user = apiInvoice.user || orderUser
-  const billingAddr = apiInvoice.customer?.billing_address ?? (user?.billingAddress as { street?: string; address?: string; city?: string; province?: string; postal_code?: string; postalCode?: string } | undefined)
+  const billingAddr: {
+    street?: string
+    address?: string
+    city?: string
+    province?: string
+    postal_code?: string
+    postalCode?: string
+  } | undefined = (apiInvoice.customer?.billing_address as any) ?? (user?.billingAddress as any)
   const street = billingAddr?.street ?? billingAddr?.address ?? ''
   const city = billingAddr?.city ?? ''
   const province = billingAddr?.province ?? ''
@@ -127,7 +131,7 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
     taxId: '123456789 RT0001',
   }
 
-  const vehicles = apiInvoice.order?.quote?.vehicles || (apiInvoice.order?.vehicle ? [apiInvoice.order.vehicle] : [])
+  const vehicles = apiInvoice.order?.vehicle ? [apiInvoice.order.vehicle] : []
 
   const lineItemsFromApi =
     apiInvoice.lineItems && apiInvoice.lineItems.length > 0
