@@ -162,7 +162,8 @@ const carMakes = [
 
 const vehicleTypes = ["Sedan", "SUV", "Pick-up"]
 
-const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
+const latestVehicleYear = new Date().getFullYear() + 1
+const years = Array.from({ length: 26 }, (_, i) => (latestVehicleYear - i).toString())
 
 // Searchable Dropdown Component
 interface SearchableDropdownProps {
@@ -2772,7 +2773,7 @@ export default function QuoteRequestPage() {
                                           <div>
                                             <Label className="text-sm font-medium">Year</Label>
                                             <Input
-                                              value={data.vehicle.year}
+                                              value={data.vehicle.year}  
                                               onChange={(e) => {
                                                 const updatedData = {
                                                   vehicle: { ...data.vehicle, year: e.target.value },

@@ -137,6 +137,7 @@ export async function getAllInvoices(filters: AdminInvoiceFilters = {}): Promise
           lineItems: true,
           order: {
             include: {
+              vehicle: true,
               quote: {
                 include: {
                   vehicles: true

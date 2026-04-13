@@ -35,15 +35,15 @@ import { Pagination, usePagination } from "@/components/ui/pagination"
 
 // Helper function to format invoice data for display
 const formatInvoiceForDisplay = (invoice: Invoice) => {
-  const vehicleInfo = invoice.order?.quote?.vehicles?.[0] 
-    ? `${invoice.order.quote.vehicles[0].year} ${invoice.order.quote.vehicles[0].make} ${invoice.order.quote.vehicles[0].model}${invoice.order.quote.vehicles[0].type ? ` ${invoice.order.quote.vehicles[0].type}` : ''}`.trim()
+  const vehicleInfo = invoice.order?.vehicle
+    ? `${invoice.order.vehicle.year} ${invoice.order.vehicle.make} ${invoice.order.vehicle.model}${((invoice.order.vehicle as any).type || invoice.order.vehicle.transportType) ? ` ${((invoice.order.vehicle as any).type || invoice.order.vehicle.transportType)}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = invoice.order?.quote 
     ? `${invoice.order.quote.pickupCity}, ${invoice.order.quote.pickupState} → ${invoice.order.quote.deliveryCity}, ${invoice.order.quote.deliveryState}`
     : 'Route N/A'
   
-  const vehicleVin = invoice.order?.quote?.vehicles?.[0]?.vin?.slice(-6) || 'N/A'
+  const vehicleVin = invoice.order?.vehicle?.vin?.slice(-6) || 'N/A'
   
   return {
     id: invoice.invoice_id,
@@ -132,8 +132,8 @@ const getDateRangePresets = () => {
 
 // Helper function to transform API invoice data to PDF format
 const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: any) => {
-  const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
-    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}${apiInvoice.order.quote.vehicles[0].type ? ` ${apiInvoice.order.quote.vehicles[0].type}` : ''}`.trim()
+  const vehicleInfo = apiInvoice.order?.vehicle
+    ? `${apiInvoice.order.vehicle.year} ${apiInvoice.order.vehicle.make} ${apiInvoice.order.vehicle.model}${((apiInvoice.order.vehicle as any).type || apiInvoice.order.vehicle.transportType) ? ` ${((apiInvoice.order.vehicle as any).type || apiInvoice.order.vehicle.transportType)}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = apiInvoice.order?.quote 
@@ -241,14 +241,13 @@ const transformInvoiceForPDF = async (apiInvoice: Invoice, userBillingAddress?: 
       zip: (apiInvoice.order.quote as any).deliveryZip || ''
     } : null,
     // Vehicle details for the table
-    vehicles: apiInvoice.order?.quote?.vehicles ?
-      apiInvoice.order.quote.vehicles.map(v => ({
-        id: v.id || 0,
-        year: v.year?.toString() || '',
-        make: v.make || '',
-        model: v.model || '',
-        vin: v.vin || '',
-      })) : null,
+    vehicles: apiInvoice.order?.vehicle ? [{
+      id: apiInvoice.order.vehicle.id || 0,
+      year: apiInvoice.order.vehicle.year?.toString() || '',
+      make: apiInvoice.order.vehicle.make || '',
+      model: apiInvoice.order.vehicle.model || '',
+      vin: apiInvoice.order.vehicle.vin || '',
+    }] : null,
     order: {
       id: apiInvoice.order?.orderId || 'N/A',
       status: apiInvoice.order?.status || 'N/A',

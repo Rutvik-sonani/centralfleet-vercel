@@ -393,17 +393,112 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
     try {
       console.log('Creating Zoho Books invoice for invoice ID:', result.invoice.id);
       
-      // Get user with Zoho contact information
+      // Get user and sync customer contact in Zoho if needed
       const user = await prisma.user.findUnique({
         where: { id: data.user_id },
         select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          company: true,
+          phone: true,
+          billingAddress: true,
           zohoContactId: true,
           zohoBillingAddressId: true,
           role: true
         }
       });
 
-      if (user && user.zohoContactId && user.role === 'CUSTOMER') {
+      if (user && user.role === 'CUSTOMER') {
+        let zohoContactId = user.zohoContactId || undefined
+        let zohoBillingAddressId = user.zohoBillingAddressId || undefined
+
+        const customerPayload = {
+          firstName: user.firstName || 'Customer',
+          lastName: user.lastName || 'User',
+          email: user.email,
+          company: user.company || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+          phone: user.phone || undefined,
+          billingAddress: user.billingAddress || undefined
+        }
+
+        if (!zohoContactId) {
+          const createdContact = await zohoBooksService.createContactFromUser(customerPayload)
+          zohoContactId = createdContact.contactId
+          zohoBillingAddressId = createdContact.billingAddressId
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              zohoContactId: zohoContactId,
+              zohoBillingAddressId: zohoBillingAddressId || null
+            }
+          })
+          console.log('Zoho customer contact created for invoice flow:', zohoContactId)
+        } else {
+          const updatedContact = await zohoBooksService.updateContactFromUser(zohoContactId, customerPayload)
+          zohoBillingAddressId = updatedContact.billingAddressId || zohoBillingAddressId
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              zohoBillingAddressId: zohoBillingAddressId || null
+            }
+          })
+        }
+
+        const orderForZoho = await prisma.order.findFirst({
+          where: { id: data.order_id, deletedAt: null },
+          include: {
+            quote: {
+              include: {
+                vehicles: true
+              }
+            },
+            vehicle: true
+          }
+        })
+
+        if (!orderForZoho || !orderForZoho.quote) {
+          throw new Error(`Order ${data.order_id} with quote data is required for Zoho item-first invoice flow`)
+        }
+
+        const vehicleForItem = orderForZoho.vehicle || orderForZoho.quote.vehicles?.[0]
+        if (!vehicleForItem) {
+          throw new Error(`Vehicle data is required for Zoho item creation before invoice (order ${data.order_id})`)
+        }
+
+        const pickupLocation = [
+          orderForZoho.quote.pickupAddress,
+          [orderForZoho.quote.pickupCity, orderForZoho.quote.pickupState].filter(Boolean).join(', '),
+          orderForZoho.quote.pickupZip
+        ].filter(Boolean).join(' | ')
+
+        const dropoffLocation = [
+          orderForZoho.quote.deliveryAddress,
+          [orderForZoho.quote.deliveryCity, orderForZoho.quote.deliveryState].filter(Boolean).join(', '),
+          orderForZoho.quote.deliveryZip
+        ].filter(Boolean).join(' | ')
+
+        const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
+        const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+        if (!pickupFieldId || !dropoffFieldId) {
+          throw new Error('Missing required Zoho invoice custom field IDs: ZOHO_INVOICE_CF_PICKUP_LOCATION_ID and/or ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID')
+        }
+
+        // Strict order: create item first, then create invoice with returned item_id.
+        const createdItem = await zohoBooksService.createItemFromVehicle({
+          vehicle: {
+            make: vehicleForItem.make,
+            model: vehicleForItem.model,
+            year: vehicleForItem.year,
+            vin: vehicleForItem.vin
+          },
+          salesRate: Number(data.subtotal || 0),
+          purchaseRate: Number(orderForZoho.carrierCost || 0),
+          description: `Vehicle transport item for order ${orderForZoho.orderId}`
+        })
+        console.log('Created Zoho item for invoice sync:', createdItem.itemId, createdItem.itemName)
+
         // Prepare invoice data for Zoho
         const zohoInvoiceData = {
           userId: data.user_id,
@@ -419,15 +514,20 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             details: item.details,
             quantity: item.quantity,
             unitPrice: item.unit_price,
-            totalPrice: item.total_price
-          }))
+            totalPrice: item.total_price,
+            itemId: createdItem.itemId
+          })),
+          customFields: [
+            { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
+            { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
+          ]
         };
 
         const zohoResult = await zohoBooksService.createInvoiceFromInvoice(
           zohoInvoiceData,
           {
-            zohoContactId: user.zohoContactId,
-            zohoBillingAddressId: user.zohoBillingAddressId || undefined
+            zohoContactId,
+            zohoBillingAddressId: zohoBillingAddressId || undefined
           },
           data.zoho_tax_id || "30379000000251340"
         );
@@ -442,7 +542,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 
         console.log('Successfully created Zoho Books invoice:', zohoResult.invoiceId);
       } else {
-        console.log('User does not have Zoho contact ID or is not a customer, skipping Zoho invoice creation');
+        console.log('User is not a customer, skipping Zoho invoice creation');
       }
     } catch (zohoError) {
       console.error('Failed to create Zoho Books invoice (continuing with local invoice):', zohoError);

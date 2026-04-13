@@ -238,6 +238,7 @@ model Order {
   margin                      Decimal?          @map("margin") @db.Decimal(10, 2)
   marginPercentage            Decimal?          @map("margin_percentage") @db.Decimal(5, 2)
   assignedCarrierQuoteId      String?           @map("assigned_carrier_quote_id") @db.VarChar(30)
+  zohoPurchaseOrderId         String?           @map("zoho_purchase_order_id") @db.VarChar(50)
   carrierSelectionMethod      String?           @default("system") @map("carrier_selection_method") @db.VarChar(20)
   dispatchInstructions        String?           @map("dispatch_instructions")
   emailCarrierOnStatusChange  Boolean           @default(false) @map("email_carrier_on_status_change")

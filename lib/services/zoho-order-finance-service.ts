@@ -1,0 +1,252 @@
+import { prisma } from '@/lib/prisma'
+import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
+
+function toPositiveNumber(value: unknown): number | null {
+  const numeric = Number(value)
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : null
+}
+
+export async function createZohoPurchaseOrderForOrder(
+  orderId: number,
+  source: 'order_creation' | 'dispatch' = 'order_creation'
+): Promise<void> {
+  try {
+    const orderForZoho = await prisma.order.findFirst({
+      where: { id: orderId, deletedAt: null },
+      include: {
+        quote: {
+          include: {
+            carrierQuotes: {
+              include: {
+                carrier: true
+              }
+            }
+          }
+        },
+        assignedCarrierQuote: {
+          include: {
+            carrier: true
+          }
+        }
+      }
+    })
+
+    if (!orderForZoho) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_po_create',
+        status: 'info',
+        message: 'Skipped vendor PO creation: order not found',
+        metadata: { orderId, source }
+      })
+      return
+    }
+
+    const assignedCarrierQuote = orderForZoho.assignedCarrierQuote
+    const carrierQuotes = orderForZoho.quote?.carrierQuotes || []
+    const selectedCarrierQuote = carrierQuotes.find(
+      (quote) =>
+        quote.id === orderForZoho.quote?.selectedCarrierQuoteId ||
+        quote.carrierQuoteId === orderForZoho.quote?.selectedCarrierQuoteId
+    )
+    const fallbackCarrierQuote = carrierQuotes.reduce((lowest, current) => {
+      const lowestAmount = toPositiveNumber(lowest?.carrierAmount)
+      const currentAmount = toPositiveNumber(current?.carrierAmount)
+      if (!currentAmount) return lowest
+      if (!lowestAmount) return current
+      return currentAmount < lowestAmount ? current : lowest
+    }, undefined as (typeof carrierQuotes)[number] | undefined)
+
+    const resolvedCarrierQuote = assignedCarrierQuote || selectedCarrierQuote || fallbackCarrierQuote
+    const carrier = resolvedCarrierQuote?.carrier
+
+    let zohoVendorId = carrier?.carrierExternalId || null
+    const carrierName = carrier?.name || orderForZoho.carrierName || 'Unknown Carrier'
+    const rate =
+      toPositiveNumber(orderForZoho.carrierCost) ||
+      toPositiveNumber(resolvedCarrierQuote?.carrierAmount) ||
+      null
+
+    if (carrier) {
+      const vendorPayload = {
+        name: carrier.name,
+        contactName: carrier.contactName || carrier.name,
+        contactEmail: carrier.contactEmail,
+        contactPhone: carrier.contactPhone || undefined,
+        streetAddress: carrier.streetAddress || undefined,
+        city: carrier.city || undefined,
+        province: carrier.province || undefined,
+        postalCode: carrier.postalCode || undefined,
+        country: carrier.country || 'Canada'
+      }
+
+      if (!zohoVendorId) {
+        const createdVendor = await zohoBooksService.createVendorFromCarrier(vendorPayload)
+        zohoVendorId = createdVendor.vendorId
+        await prisma.carrier.update({
+          where: { id: carrier.id },
+          data: { carrierExternalId: createdVendor.vendorId }
+        })
+        await logZohoSyncEvent({
+          entity: 'carrier_vendor_create',
+          status: 'success',
+          message: 'Carrier synced to new Zoho vendor during PO flow',
+          metadata: {
+            carrierId: carrier.id,
+            carrierName: carrier.name,
+            zohoVendorId: createdVendor.vendorId,
+            orderId: orderForZoho.orderId,
+            source
+          }
+        })
+      } else {
+        await zohoBooksService.updateVendorFromCarrier(zohoVendorId, vendorPayload)
+      }
+    }
+
+    if (!zohoVendorId) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_po_create',
+        status: 'info',
+        message: 'Skipped vendor PO creation: vendor sync failed',
+        metadata: {
+          orderId: orderForZoho.orderId,
+          quoteNumber: orderForZoho.quote?.quoteId,
+          source
+        }
+      })
+      return
+    }
+
+    if (!rate) {
+      await logZohoSyncEvent({
+        entity: 'quote_vendor_po_create',
+        status: 'info',
+        message: 'Skipped vendor PO creation: carrier cost is missing or zero',
+        metadata: {
+          orderId: orderForZoho.orderId,
+          quoteNumber: orderForZoho.quote?.quoteId,
+          source
+        }
+      })
+      return
+    }
+
+    const poItemId = process.env.ZOHO_PO_ITEM_ID || process.env.ZOHO_PURCHASE_ITEM_ID
+    const poAccountId = process.env.ZOHO_PO_ACCOUNT_ID || process.env.ZOHO_PURCHASE_ACCOUNT_ID
+    const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
+
+    const poRes = await zohoBooksService.createPurchaseOrder({
+      vendor_id: zohoVendorId,
+      ...(allowManualPoNumber ? { purchaseorder_number: `PO-${orderForZoho.orderId}` } : {}),
+      date: new Date().toISOString().split('T')[0],
+      line_items: [
+        {
+          description: `Carrier charge for order ${orderForZoho.orderId}`,
+          rate,
+          quantity: 1,
+          tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,
+          ...(poItemId ? { item_id: poItemId } : {}),
+          ...(poAccountId ? { account_id: poAccountId } : {})
+        }
+      ],
+      notes: `Auto-generated PO for order ${orderForZoho.orderId}. Quote: ${orderForZoho.quote?.quoteId}. Carrier: ${carrierName}.`
+    })
+
+    await prisma.$executeRaw`
+      UPDATE "orders"
+      SET "zoho_purchase_order_id" = ${poRes.purchaseorder.purchaseorder_id}
+      WHERE "id" = ${orderForZoho.id}
+    `
+
+    await logZohoSyncEvent({
+      entity: 'quote_vendor_po_create',
+      status: 'success',
+      message: 'Zoho vendor purchase order created for order',
+      metadata: {
+        orderId: orderForZoho.orderId,
+        quoteNumber: orderForZoho.quote?.quoteId,
+        carrierName,
+        zohoVendorId,
+        purchaseOrderId: poRes.purchaseorder.purchaseorder_id,
+        purchaseOrderNumber: poRes.purchaseorder.purchaseorder_number,
+        amount: rate,
+        source
+      }
+    })
+  } catch (error) {
+    await logZohoSyncEvent({
+      entity: 'quote_vendor_po_create',
+      status: 'error',
+      message: 'Failed to create Zoho vendor purchase order for order',
+      metadata: {
+        orderId,
+        source,
+        error: error instanceof Error ? error.message : String(error)
+      }
+    })
+  }
+}
+
+export async function markZohoInvoiceConfirmedForOrder(orderId: number): Promise<void> {
+  try {
+    const invoice = await prisma.invoice.findFirst({
+      where: {
+        orderId,
+        deletedAt: null,
+        status: { not: 'CANCELLED' }
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        invoiceId: true,
+        zohoInvoiceId: true
+      }
+    })
+
+    if (!invoice) {
+      await logZohoSyncEvent({
+        entity: 'order_invoice_confirm',
+        status: 'info',
+        message: 'Skipped Zoho invoice confirmation: no active local invoice found',
+        metadata: { orderId }
+      })
+      return
+    }
+
+    if (!invoice.zohoInvoiceId) {
+      await logZohoSyncEvent({
+        entity: 'order_invoice_confirm',
+        status: 'info',
+        message: 'Skipped Zoho invoice confirmation: local invoice not linked to Zoho',
+        metadata: {
+          orderId,
+          invoiceId: invoice.invoiceId
+        }
+      })
+      return
+    }
+
+    await zohoBooksService.markInvoiceAsSent(invoice.zohoInvoiceId)
+
+    await logZohoSyncEvent({
+      entity: 'order_invoice_confirm',
+      status: 'success',
+      message: 'Zoho invoice marked as confirmed/sent on delivery',
+      metadata: {
+        orderId,
+        invoiceId: invoice.invoiceId,
+        zohoInvoiceId: invoice.zohoInvoiceId
+      }
+    })
+  } catch (error) {
+    await logZohoSyncEvent({
+      entity: 'order_invoice_confirm',
+      status: 'error',
+      message: 'Failed to confirm Zoho invoice on delivery',
+      metadata: {
+        orderId,
+        error: error instanceof Error ? error.message : String(error)
+      }
+    })
+  }
+}

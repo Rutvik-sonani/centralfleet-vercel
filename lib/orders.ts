@@ -271,16 +271,25 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
       }
     }
     
-    // Create draft invoices for each order
+    // Create main invoices and Zoho vendor POs for each order
     for (const order of completeOrders) {
       if (order) {
         try {
-          const { createDraftInvoiceForOrder } = await import('./invoices')
-          await createDraftInvoiceForOrder(order.id)
-          console.log(`Draft invoice created for order ${order.orderId}`)
-        } catch (draftError: any) {
-          console.error(`Error creating draft invoice for order ${order.orderId}:`, draftError)
-          // Don't fail the order creation if draft invoice creation fails
+          const { createInvoiceForOrder } = await import('./invoices')
+          await createInvoiceForOrder(order.id)
+          console.log(`Invoice created for order ${order.orderId}`)
+        } catch (invoiceError: any) {
+          console.error(`Error creating invoice for order ${order.orderId}:`, invoiceError)
+          // Don't fail the order creation if invoice creation fails
+        }
+
+        try {
+          const { createZohoPurchaseOrderForOrder } = await import('./services/zoho-order-finance-service')
+          await createZohoPurchaseOrderForOrder(order.id, 'order_creation')
+          console.log(`Zoho PO processed for order ${order.orderId}`)
+        } catch (poError: any) {
+          console.error(`Error creating Zoho PO for order ${order.orderId}:`, poError)
+          // Don't fail the order creation if Zoho PO creation fails
         }
       }
     }
@@ -356,15 +365,24 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
     // Fetch the complete order with relations
     const completeOrder = await getOrderById(result.id)
     
-    // Create draft invoice for the order
+    // Create main invoice for the order and corresponding Zoho vendor PO
     if (completeOrder) {
       try {
-        const { createDraftInvoiceForOrder } = await import('./invoices')
-        await createDraftInvoiceForOrder(completeOrder.id)
-        console.log(`Draft invoice created for order ${completeOrder.orderId}`)
-      } catch (draftError: any) {
-        console.error(`Error creating draft invoice for order ${completeOrder.orderId}:`, draftError)
-        // Don't fail the order creation if draft invoice creation fails
+        const { createInvoiceForOrder } = await import('./invoices')
+        await createInvoiceForOrder(completeOrder.id)
+        console.log(`Invoice created for order ${completeOrder.orderId}`)
+      } catch (invoiceError: any) {
+        console.error(`Error creating invoice for order ${completeOrder.orderId}:`, invoiceError)
+        // Don't fail the order creation if invoice creation fails
+      }
+
+      try {
+        const { createZohoPurchaseOrderForOrder } = await import('./services/zoho-order-finance-service')
+        await createZohoPurchaseOrderForOrder(completeOrder.id, 'order_creation')
+        console.log(`Zoho PO processed for order ${completeOrder.orderId}`)
+      } catch (poError: any) {
+        console.error(`Error creating Zoho PO for order ${completeOrder.orderId}:`, poError)
+        // Don't fail the order creation if Zoho PO creation fails
       }
     }
     

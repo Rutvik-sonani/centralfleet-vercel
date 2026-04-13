@@ -100,8 +100,8 @@ interface DisplayInvoice {
 
 // Helper function to transform API data to PDF format
 const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any) => {
-  const vehicleInfo = apiInvoice.order?.quote?.vehicles?.[0] 
-    ? `${apiInvoice.order.quote.vehicles[0].year} ${apiInvoice.order.quote.vehicles[0].make} ${apiInvoice.order.quote.vehicles[0].model}${apiInvoice.order.quote.vehicles[0].type ? ` ${apiInvoice.order.quote.vehicles[0].type}` : ''}`.trim()
+  const vehicleInfo = apiInvoice.order?.vehicle
+    ? `${apiInvoice.order.vehicle.year} ${apiInvoice.order.vehicle.make} ${apiInvoice.order.vehicle.model}${((apiInvoice.order.vehicle as any).type || apiInvoice.order.vehicle.transportType) ? ` ${((apiInvoice.order.vehicle as any).type || apiInvoice.order.vehicle.transportType)}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const route = apiInvoice.order?.quote 
@@ -195,14 +195,13 @@ const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any
       state: apiInvoice.order.quote.deliveryState || '',
       zip: (apiInvoice.order.quote as any).deliveryZip || ''
     } : null,
-    vehicles: apiInvoice.order?.quote?.vehicles ? 
-      apiInvoice.order.quote.vehicles.map(v => ({
-        id: v.id || 0,
-        year: v.year?.toString() || '',
-        make: v.make || '',
-        model: v.model || '',
-        vin: v.vin || '',
-      })) : null,
+    vehicles: apiInvoice.order?.vehicle ? [{
+      id: apiInvoice.order.vehicle.id || 0,
+      year: apiInvoice.order.vehicle.year?.toString() || '',
+      make: apiInvoice.order.vehicle.make || '',
+      model: apiInvoice.order.vehicle.model || '',
+      vin: apiInvoice.order.vehicle.vin || '',
+    }] : null,
     terms: apiInvoice.terms ? apiInvoice.terms.split('. ').filter(term => term.trim()) : [
       'Payment is due within 30 days of invoice date',
       'Late payments may incur additional fees',
@@ -214,13 +213,11 @@ const transformInvoiceForPDF = (apiInvoice: ApiInvoice, userBillingAddress?: any
 
 // Helper function to transform API data to display format
 const transformInvoiceForDisplay = (apiInvoice: ApiInvoice, userBillingAddress?: any): DisplayInvoice => {
-  // Find the specific vehicle based on vehicleId
-  const specificVehicle = apiInvoice.order?.vehicleId && apiInvoice.order?.quote?.vehicles
-    ? apiInvoice.order.quote.vehicles.find(v => v.id === apiInvoice.order?.vehicleId)
-    : apiInvoice.order?.quote?.vehicles?.[0]
+  // Use order vehicle as the single source of truth
+  const specificVehicle = apiInvoice.order?.vehicle
   
   const vehicleInfo = specificVehicle
-    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}${specificVehicle.type ? ` ${specificVehicle.type}` : ''}`.trim()
+    ? `${specificVehicle.year} ${specificVehicle.make} ${specificVehicle.model}${((specificVehicle as any).type || specificVehicle.transportType) ? ` ${((specificVehicle as any).type || specificVehicle.transportType)}` : ''}`.trim()
     : 'Vehicle Info N/A'
   
   const vehicleVin = specificVehicle?.vin || ''

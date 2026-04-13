@@ -5,8 +5,6 @@ import { getOrderNotes, createOrderNote } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { getAuth } from '@/lib/auth'
-import { zohoBooksService } from '@/lib/services/zoho-books-service'
-import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 
 export async function GET(
   request: NextRequest,
@@ -209,20 +207,6 @@ export async function PATCH(
         )
       }
 
-      // PO creation should happen only on the first dispatch action.
-      // If the order was already CONFIRMED, we skip PO generation to avoid duplicates.
-      const preDispatchOrder = await prisma.order.findFirst({
-        where: {
-          id: orderId,
-          deletedAt: null
-        },
-        select: { status: true }
-      })
-      const wasAlreadyConfirmed = preDispatchOrder?.status
-        ? String(preDispatchOrder.status).toLowerCase() === 'confirmed'
-        : false
-      const shouldCreatePo = !wasAlreadyConfirmed
-      
       // Update carrier information first
       const carrierUpdate = await updateOrderCarrier(orderId, carrier_data)
       if (!carrierUpdate) {
@@ -282,104 +266,6 @@ export async function PATCH(
       
       // Update status to confirmed with tracking data in parallel with async operations
       updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions, notifyCustomer, notifyCarrier)
-
-      if (shouldCreatePo) {
-        try {
-          // Fetch the order with Zoho-required relations.
-          const orderForZoho = await prisma.order.findFirst({
-            where: { id: orderId, deletedAt: null },
-            include: {
-              quote: true,
-              assignedCarrierQuote: {
-                include: {
-                  carrier: true
-                }
-              }
-            }
-          })
-
-          const zohoVendorId = orderForZoho?.assignedCarrierQuote?.carrier?.carrierExternalId || null
-          const carrierName = orderForZoho?.assignedCarrierQuote?.carrier?.name || orderForZoho?.carrierName || 'Unknown Carrier'
-          const rate = Number(orderForZoho?.carrierCost || 0)
-
-          if (!orderForZoho) {
-            await logZohoSyncEvent({
-              entity: 'quote_vendor_po_create',
-              status: 'info',
-              message: 'Skipped vendor PO creation: order not found after dispatch',
-              metadata: { orderId }
-            })
-          } else if (!zohoVendorId) {
-            await logZohoSyncEvent({
-              entity: 'quote_vendor_po_create',
-              status: 'info',
-              message: 'Skipped vendor PO creation: carrier missing Zoho vendor ID',
-              metadata: {
-                orderId: orderForZoho.orderId,
-                quoteNumber: orderForZoho.quote?.quoteId
-              }
-            })
-          } else if (!(rate > 0)) {
-            await logZohoSyncEvent({
-              entity: 'quote_vendor_po_create',
-              status: 'info',
-              message: 'Skipped vendor PO creation: carrier cost is missing or zero',
-              metadata: {
-                orderId: orderForZoho.orderId,
-                quoteNumber: orderForZoho.quote?.quoteId,
-                amount: rate
-              }
-            })
-          } else {
-            const poItemId = process.env.ZOHO_PO_ITEM_ID || process.env.ZOHO_PURCHASE_ITEM_ID
-            const poAccountId = process.env.ZOHO_PO_ACCOUNT_ID || process.env.ZOHO_PURCHASE_ACCOUNT_ID
-            const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
-
-            const poRes = await zohoBooksService.createPurchaseOrder({
-              vendor_id: zohoVendorId,
-              ...(allowManualPoNumber ? { purchaseorder_number: `PO-${orderForZoho.orderId}` } : {}),
-              date: new Date().toISOString().split('T')[0],
-              line_items: [
-                {
-                  description: `Carrier charge for dispatched order ${orderForZoho.orderId}`,
-                  rate,
-                  quantity: 1,
-                  tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,
-                  ...(poItemId ? { item_id: poItemId } : {}),
-                  ...(poAccountId ? { account_id: poAccountId } : {})
-                }
-              ],
-              notes: `Auto-generated PO for dispatched order ${orderForZoho.orderId}. Quote: ${orderForZoho.quote?.quoteId}. Carrier: ${carrierName}.`
-            })
-
-            await logZohoSyncEvent({
-              entity: 'quote_vendor_po_create',
-              status: 'success',
-              message: 'Zoho vendor purchase order created for dispatched order',
-              metadata: {
-                orderId: orderForZoho.orderId,
-                quoteNumber: orderForZoho.quote?.quoteId,
-                carrierName,
-                zohoVendorId,
-                purchaseOrderId: poRes.purchaseorder.purchaseorder_id,
-                purchaseOrderNumber: poRes.purchaseorder.purchaseorder_number,
-                amount: rate
-              }
-            })
-          }
-        } catch (zohoPoError) {
-          // Do not break the dispatch flow if Zoho PO creation fails.
-          await logZohoSyncEvent({
-            entity: 'quote_vendor_po_create',
-            status: 'error',
-            message: 'Failed to create Zoho vendor purchase order for dispatched order',
-            metadata: {
-              orderId,
-              error: zohoPoError instanceof Error ? zohoPoError.message : String(zohoPoError)
-            }
-          })
-        }
-      }
     } else if (action === 'regenerate_invoice') {
       // Check if order exists
       const order = await prisma.order.findFirst({

@@ -76,6 +76,13 @@ interface ZohoInvoiceLineItem {
   tax_id?: string;
 }
 
+interface ZohoCustomField {
+  customfield_id?: string;
+  index?: number;
+  label?: string;
+  value: string | number;
+}
+
 interface ZohoInvoiceRequest {
   customer_id: string;
   invoice_number: string;
@@ -88,6 +95,7 @@ interface ZohoInvoiceRequest {
   notes?: string;
   terms?: string;
   billing_address_id?: string;
+  custom_fields?: ZohoCustomField[];
 }
 
 interface ZohoInvoiceResponse {
@@ -131,6 +139,24 @@ interface ZohoVendorLineItem {
   tax_id?: string;
   item_id?: string;
   account_id?: string;
+}
+
+interface ZohoItemRequest {
+  name: string;
+  item_type: "sales" | "purchases" | "sales_and_purchases";
+  rate?: number;
+  purchase_rate?: number;
+  account_id?: string;
+  purchase_account_id?: string;
+  description?: string;
+  custom_fields?: ZohoCustomField[];
+}
+
+interface ZohoItemResponse {
+  item: {
+    item_id: string;
+    name: string;
+  };
 }
 
 interface ZohoPurchaseOrderRequest {
@@ -529,6 +555,80 @@ export class ZohoBooksService {
     }
   }
 
+  async createItem(itemData: ZohoItemRequest): Promise<ZohoItemResponse> {
+    try {
+      console.log('Creating Zoho Books item:', itemData.name);
+      const response = await this.makeRequest<ZohoItemResponse>(
+        '/items',
+        'POST',
+        itemData
+      );
+      console.log('Successfully created Zoho Books item:', response.item.item_id);
+      return response;
+    } catch (error) {
+      console.error('Failed to create Zoho Books item:', error);
+      throw error;
+    }
+  }
+
+  async createItemFromVehicle(params: {
+    vehicle: {
+      make?: string | null;
+      model?: string | null;
+      year?: number | string | null;
+      vin?: string | null;
+    };
+    salesRate: number;
+    purchaseRate?: number;
+    description?: string;
+  }): Promise<{ itemId: string; itemName: string }> {
+    const itemSalesAccountId = process.env.ZOHO_ITEM_SALES_ACCOUNT_ID;
+    const itemPurchaseAccountId = process.env.ZOHO_ITEM_PURCHASE_ACCOUNT_ID;
+    const makeFieldId = process.env.ZOHO_ITEM_CF_MAKE_ID;
+    const modelFieldId = process.env.ZOHO_ITEM_CF_MODEL_ID;
+    const yearFieldId = process.env.ZOHO_ITEM_CF_YEAR_ID;
+    const vinFieldId = process.env.ZOHO_ITEM_CF_VIN_ID;
+
+    if (!itemSalesAccountId || !itemPurchaseAccountId) {
+      throw new Error('Missing required Zoho item account configuration: ZOHO_ITEM_SALES_ACCOUNT_ID and/or ZOHO_ITEM_PURCHASE_ACCOUNT_ID');
+    }
+
+    if (!makeFieldId || !modelFieldId || !yearFieldId || !vinFieldId) {
+      throw new Error('Missing required Zoho item custom field IDs: ZOHO_ITEM_CF_MAKE_ID, ZOHO_ITEM_CF_MODEL_ID, ZOHO_ITEM_CF_YEAR_ID, ZOHO_ITEM_CF_VIN_ID');
+    }
+
+    const make = String(params.vehicle.make || '').trim().toUpperCase() || 'UNKNOWN';
+    const model = String(params.vehicle.model || '').trim() || 'UNKNOWN';
+    const year = params.vehicle.year ? String(params.vehicle.year).trim() : '';
+    const vin = String(params.vehicle.vin || '').trim().toUpperCase() || 'UNKNOWNVIN';
+    const uniqueSuffix = Date.now().toString();
+    const name = `${year || 'YEARLESS'} ${make} ${model} - ${vin} - ${uniqueSuffix}`.trim();
+
+    const customFields: ZohoCustomField[] = [
+      { customfield_id: makeFieldId, value: make },
+      { customfield_id: modelFieldId, value: model },
+      { customfield_id: yearFieldId, value: year || 'N/A' },
+      { customfield_id: vinFieldId, value: vin },
+    ];
+
+    const itemData: ZohoItemRequest = {
+      name,
+      item_type: "sales_and_purchases",
+      rate: Number(params.salesRate || 0),
+      purchase_rate: Number(params.purchaseRate ?? 0),
+      account_id: itemSalesAccountId,
+      purchase_account_id: itemPurchaseAccountId,
+      description: params.description || `Vehicle item for ${year || 'N/A'} ${make} ${model} (VIN: ${vin})`,
+      custom_fields: customFields,
+    };
+
+    const response = await this.createItem(itemData);
+    return {
+      itemId: response.item.item_id,
+      itemName: response.item.name,
+    };
+  }
+
   /**
    * Convert our invoice data to Zoho invoice format
    */
@@ -547,7 +647,9 @@ export class ZohoBooksService {
       quantity: number;
       unitPrice: number;
       totalPrice: number;
+      itemId?: string;
     }>;
+    customFields?: ZohoCustomField[];
   }, user: {
     zohoContactId?: string;
     zohoBillingAddressId?: string;
@@ -561,7 +663,8 @@ export class ZohoBooksService {
       rate: Number(item.unitPrice),
       quantity: item.quantity,
       unit: " ",
-      tax_id: zohoTaxId || "30379000000251340" // Use dynamic tax ID or fallback to default
+      tax_id: zohoTaxId || "30379000000251340", // Use dynamic tax ID or fallback to default
+      ...(item.itemId ? { item_id: item.itemId } : {})
     }));
 
     const zohoInvoice: ZohoInvoiceRequest = {
@@ -574,7 +677,8 @@ export class ZohoBooksService {
       exchange_rate: 1,
       line_items: zohoLineItems,
       notes: invoice.notes || "Looking forward for your business.",
-      terms: invoice.terms || "Terms & Conditions apply"
+      terms: invoice.terms || "Terms & Conditions apply",
+      ...(invoice.customFields && invoice.customFields.length > 0 ? { custom_fields: invoice.customFields } : {})
     };
 
     // Add billing address if available
@@ -603,7 +707,9 @@ export class ZohoBooksService {
       quantity: number;
       unitPrice: number;
       totalPrice: number;
+      itemId?: string;
     }>;
+    customFields?: ZohoCustomField[];
   }, user: {
     zohoContactId?: string;
     zohoBillingAddressId?: string;
@@ -625,6 +731,15 @@ export class ZohoBooksService {
       return response;
     } catch (error) {
       console.error('Failed to get Zoho Books invoice:', error);
+      throw error;
+    }
+  }
+
+  async markInvoiceAsSent(invoiceId: string): Promise<void> {
+    try {
+      await this.makeRequest(`/invoices/${invoiceId}/status/sent`, 'POST', {});
+    } catch (error) {
+      console.error('Failed to mark Zoho Books invoice as sent:', error);
       throw error;
     }
   }

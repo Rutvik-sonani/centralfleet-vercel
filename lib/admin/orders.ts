@@ -867,25 +867,34 @@ export async function updateOrderStatus(
       }
     }
 
-    // Auto-generate invoice at final delivery.
+    // On final delivery, confirm existing Zoho invoice instead of creating a new one.
     // Email invoice only when "notify customer" checkbox is explicitly enabled.
     // Only run on actual status transition into delivered.
     if (oldStatus !== 'delivered' && status.toLowerCase() === 'delivered') {
       try {
-        const { createInvoiceForOrder } = await import('../invoices')
-        const createdInvoice = await createInvoiceForOrder(orderId)
-        if (createdInvoice?.id) {
-          if (emailCustomer === true) {
-            await sendInvoiceEmailWithAttachment(createdInvoice.id)
-            console.log(`✅ Invoice generated and emailed for delivered order ${updatedOrder.orderId}`)
-          } else {
-            console.log(`✅ Invoice generated for delivered order ${updatedOrder.orderId} (customer email unchecked)`)
-          }
+        const latestInvoice = await prisma.invoice.findFirst({
+          where: {
+            orderId,
+            deletedAt: null,
+            status: { not: 'CANCELLED' }
+          },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, invoiceId: true }
+        })
+
+        if (latestInvoice?.id && emailCustomer === true) {
+          await sendInvoiceEmailWithAttachment(latestInvoice.id)
+          console.log(`✅ Invoice emailed for delivered order ${updatedOrder.orderId}`)
+        } else if (latestInvoice?.id) {
+          console.log(`✅ Delivery reached for order ${updatedOrder.orderId} (customer email unchecked)`)
         } else {
-          console.warn(`⚠️ Delivery invoice generation returned no invoice for order ${updatedOrder.orderId}`)
+          console.warn(`⚠️ No active invoice found to email for delivered order ${updatedOrder.orderId}`)
         }
-      } catch (invoiceError) {
-        console.error(`❌ Failed delivery invoice flow for order ${updatedOrder.orderId}:`, invoiceError)
+
+        const { markZohoInvoiceConfirmedForOrder } = await import('../services/zoho-order-finance-service')
+        await markZohoInvoiceConfirmedForOrder(orderId)
+      } catch (deliveryInvoiceError) {
+        console.error(`❌ Failed delivery invoice confirmation flow for order ${updatedOrder.orderId}:`, deliveryInvoiceError)
       }
     }
 
