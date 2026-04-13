@@ -151,6 +151,11 @@ interface ZohoInvoiceListResponse {
     invoice_number: string;
     reference_number?: string;
   }>;
+  page_context?: {
+    page?: number;
+    per_page?: number;
+    has_more_page?: boolean;
+  };
 }
 
 interface ZohoVendorLineItem {
@@ -938,30 +943,87 @@ export class ZohoBooksService {
     };
   }
 
+  /**
+   * Find a Zoho Books invoice that matches BOTH our invoice number and order id (reference_number).
+   * Order: (1) validate stored zoho id if provided, (2) combined contains query, (3) search by reference, (4) search by invoice number.
+   */
   async findInvoiceByNumberAndReference(
     invoiceNumber: string,
-    referenceNumber: string
+    referenceNumber: string,
+    knownZohoInvoiceId?: string | null
   ): Promise<{ invoiceId: string; invoiceNumber: string; referenceNumber?: string } | null> {
-    const encodedInvoice = encodeURIComponent(invoiceNumber.trim());
-    const encodedReference = encodeURIComponent(referenceNumber.trim());
-    const response = await this.makeRequest<ZohoInvoiceListResponse>(
+    const invTrim = invoiceNumber.trim();
+    const refTrim = referenceNumber.trim();
+
+    const exactRow = (
+      row: { invoice_id: string; invoice_number: string; reference_number?: string }
+    ): { invoiceId: string; invoiceNumber: string; referenceNumber?: string } | null => {
+      const numOk = String(row.invoice_number || '').trim() === invTrim;
+      const refOk = String(row.reference_number || '').trim() === refTrim;
+      if (!numOk || !refOk) return null;
+      return {
+        invoiceId: row.invoice_id,
+        invoiceNumber: row.invoice_number,
+        referenceNumber: row.reference_number,
+      };
+    };
+
+    // 1) Stored Zoho ID: confirm it still matches our invoice # + order reference
+    if (knownZohoInvoiceId?.trim()) {
+      try {
+        const detail = await this.getInvoice(knownZohoInvoiceId.trim());
+        const row = detail.invoice;
+        const matched = exactRow({
+          invoice_id: row.invoice_id,
+          invoice_number: row.invoice_number,
+          reference_number: row.reference_number,
+        });
+        if (matched) return matched;
+      } catch {
+        // stale / wrong org — fall through to search
+      }
+    }
+
+    // 2) Both fields (contains) — Zoho may return a small set; require exact match on both
+    const encodedInvoice = encodeURIComponent(invTrim);
+    const encodedReference = encodeURIComponent(refTrim);
+    const combined = await this.makeRequest<ZohoInvoiceListResponse>(
       `/invoices?invoice_number_contains=${encodedInvoice}&reference_number_contains=${encodedReference}`
     );
+    for (const row of combined.invoices || []) {
+      const m = exactRow(row);
+      if (m) return m;
+    }
 
-    const invoices = response.invoices || [];
-    const exactMatch = invoices.find(
-      (invoice) =>
-        String(invoice.invoice_number || '').trim() === invoiceNumber.trim() &&
-        String(invoice.reference_number || '').trim() === referenceNumber.trim()
-    );
+    // 3) Search by order id (reference) — paginate; exact match on invoice_number + reference_number
+    for (let page = 1; page <= 10; page++) {
+      const byRef = await this.makeRequest<ZohoInvoiceListResponse>(
+        `/invoices?reference_number_contains=${encodedReference}&page=${page}&per_page=200`
+      );
+      for (const row of byRef.invoices || []) {
+        const m = exactRow(row);
+        if (m) return m;
+      }
+      const more = byRef.page_context?.has_more_page === true;
+      const count = (byRef.invoices || []).length;
+      if (!more || count < 1) break;
+    }
 
-    if (!exactMatch) return null;
+    // 4) Search by invoice number contains — same exact filter
+    for (let page = 1; page <= 10; page++) {
+      const byNum = await this.makeRequest<ZohoInvoiceListResponse>(
+        `/invoices?invoice_number_contains=${encodedInvoice}&page=${page}&per_page=200`
+      );
+      for (const row of byNum.invoices || []) {
+        const m = exactRow(row);
+        if (m) return m;
+      }
+      const more = byNum.page_context?.has_more_page === true;
+      const count = (byNum.invoices || []).length;
+      if (!more || count < 1) break;
+    }
 
-    return {
-      invoiceId: exactMatch.invoice_id,
-      invoiceNumber: exactMatch.invoice_number,
-      referenceNumber: exactMatch.reference_number,
-    };
+    return null;
   }
 
   /**

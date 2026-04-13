@@ -554,14 +554,16 @@ export async function syncZohoInvoiceForOrder(
       : {})
   }
 
+  // Match Zoho row only when BOTH match: our invoice id (invoice_number) and order id (reference_number)
   const existingZohoInvoice = await zohoBooksService.findInvoiceByNumberAndReference(
     invoice.invoiceId,
-    order.orderId
+    order.orderId,
+    invoice.zohoInvoiceId
   )
   addLog(
     existingZohoInvoice?.invoiceId
-      ? `Matched existing Zoho invoice ${existingZohoInvoice.invoiceId} by invoice_number=${invoice.invoiceId} and reference_number=${order.orderId}`
-      : `No Zoho invoice match for invoice_number=${invoice.invoiceId} and reference_number=${order.orderId}`
+      ? `Found Zoho invoice ${existingZohoInvoice.invoiceId} where invoice_number="${invoice.invoiceId}" and reference_number="${order.orderId}" — will UPDATE`
+      : `No Zoho invoice with invoice_number="${invoice.invoiceId}" AND reference_number="${order.orderId}" — will CREATE with these fields and full local line/tax details`
   )
 
   let syncedZohoInvoiceId: string
@@ -591,7 +593,9 @@ export async function syncZohoInvoiceForOrder(
     )
     syncedZohoInvoiceId = created.invoiceId
     mode = 'created'
-    addLog(`Created new Zoho invoice ${syncedZohoInvoiceId} from current local invoice payload`)
+    addLog(
+      `Created new Zoho invoice ${syncedZohoInvoiceId} with invoice_number=${invoice.invoiceId}, reference_number=${order.orderId}, and full local payload`
+    )
   }
 
   await prisma.invoice.update({

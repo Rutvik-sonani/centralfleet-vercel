@@ -1156,6 +1156,8 @@ export default function AdminOrderDetailsPage() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
   const [isRegeneratingInvoice, setIsRegeneratingInvoice] = useState(false)
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false)
+  const [isSyncingZohoInvoice, setIsSyncingZohoInvoice] = useState(false)
+  const [zohoSyncLogs, setZohoSyncLogs] = useState<string[]>([])
   const [showMap, setShowMap] = useState(false)
   
   // Invoice confirmation modals
@@ -2147,6 +2149,51 @@ export default function AdminOrderDetailsPage() {
       })
     } finally {
       setIsGeneratingInvoice(false)
+    }
+  }
+
+  const handleSyncZohoInvoice = async () => {
+    if (!adminOrder || !order?.invoice || order.invoice.paymentStatus === "draft") return
+
+    setIsSyncingZohoInvoice(true)
+    setZohoSyncLogs(["Starting Zoho sync..."])
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "sync_zoho_invoice",
+          author_id: 1,
+          author_name: "Admin",
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok || !result.success) {
+        if (Array.isArray(result?.sync?.logs) && result.sync.logs.length > 0) {
+          setZohoSyncLogs(result.sync.logs)
+        }
+        throw new Error(result.error || "Failed to sync invoice to Zoho Books")
+      }
+
+      if (Array.isArray(result?.sync?.logs) && result.sync.logs.length > 0) {
+        setZohoSyncLogs(result.sync.logs)
+      }
+      await loadOrder()
+      toast({
+        title: "Success",
+        description: result.message || "Invoice synced to Zoho Books successfully",
+      })
+    } catch (error) {
+      console.error("Failed to sync invoice to Zoho Books:", error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to sync invoice to Zoho Books",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSyncingZohoInvoice(false)
     }
   }
 
@@ -3928,6 +3975,36 @@ export default function AdminOrderDetailsPage() {
                           <Send className="h-4 w-4 mr-2" />
                           Send Invoice to Customer
                         </Button>
+                      ) : null}
+                      {order.invoice && order.invoice.paymentStatus !== "draft" ? (
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start bg-transparent"
+                          onClick={handleSyncZohoInvoice}
+                          disabled={isSyncingZohoInvoice}
+                        >
+                          {isSyncingZohoInvoice ? (
+                            <Loader className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                          )}
+                          {isSyncingZohoInvoice ? "Syncing Zoho Invoice..." : "Sync Invoice to Zoho Books"}
+                        </Button>
+                      ) : null}
+                      {zohoSyncLogs.length > 0 ? (
+                        <div className="rounded-md border border-gray-200 bg-gray-50 p-3">
+                          <p className="text-xs font-semibold text-gray-700 mb-2">Zoho sync logs</p>
+                          <div className="max-h-40 overflow-y-auto space-y-1">
+                            {zohoSyncLogs.map((line, idx) => (
+                              <p
+                                key={`${idx}-${line.slice(0, 40)}`}
+                                className="text-[11px] leading-4 text-gray-600 font-mono break-words"
+                              >
+                                {line}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
                       ) : null}
                       {/* <Button
                         variant="outline"
