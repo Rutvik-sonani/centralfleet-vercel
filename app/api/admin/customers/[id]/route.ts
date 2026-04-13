@@ -179,6 +179,12 @@ export async function PUT(
               data: { zohoBillingAddressId: zohoResult.billingAddressId },
             })
           }
+          if (zohoResult.contactId && zohoResult.contactId !== latestUser.zohoContactId) {
+            await prisma.user.update({
+              where: { id: latestUser.id },
+              data: { zohoContactId: zohoResult.contactId },
+            })
+          }
 
           await logZohoSyncEvent({
             entity: 'customer_contact_create',

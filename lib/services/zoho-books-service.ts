@@ -76,6 +76,7 @@ interface ZohoContactListResponse {
 }
 
 interface ZohoInvoiceLineItem {
+  line_item_id?: string;
   item_id?: string;
   description: string;
   rate: number;
@@ -113,6 +114,7 @@ interface ZohoInvoiceResponse {
   invoice: {
     invoice_id: string;
     invoice_number: string;
+    reference_number?: string;
     customer_id: string;
     customer_name: string;
     status: string;
@@ -141,6 +143,14 @@ interface ZohoInvoiceResponse {
       item_total: number;
     }>;
   };
+}
+
+interface ZohoInvoiceListResponse {
+  invoices?: Array<{
+    invoice_id: string;
+    invoice_number: string;
+    reference_number?: string;
+  }>;
 }
 
 interface ZohoVendorLineItem {
@@ -408,12 +418,44 @@ export class ZohoBooksService {
     billingAddress?: any;
   }): Promise<{ contactId: string; billingAddressId?: string }> {
     const contactData = this.userToZohoContact(user);
-    const response = await this.createContact(contactData);
-    
-    return {
-      contactId: response.contact.contact_id,
-      billingAddressId: response.contact.billing_address?.address_id,
-    };
+    try {
+      const response = await this.createContact(contactData);
+      return {
+        contactId: response.contact.contact_id,
+        billingAddressId: response.contact.billing_address?.address_id,
+      };
+    } catch (error) {
+      const isDuplicateCustomerNameError =
+        error instanceof Error &&
+        error.message.includes('Zoho API Error 3062') &&
+        error.message.toLowerCase().includes('customer');
+
+      if (!isDuplicateCustomerNameError) {
+        throw error;
+      }
+
+      const fallbackCustomerName =
+        (user.company || '').trim() ||
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+        user.email;
+      const existingCustomer = await this.findCustomerByName(fallbackCustomerName);
+      if (!existingCustomer) {
+        throw error;
+      }
+
+      let billingAddressId: string | undefined;
+      try {
+        const existingCustomerDetail = await this.getContact(existingCustomer.contact_id);
+        billingAddressId = existingCustomerDetail.contact.billing_address?.address_id;
+      } catch {
+        // Non-blocking: if detail fetch fails, still return contact id.
+      }
+
+      return {
+        contactId: existingCustomer.contact_id,
+        billingAddressId,
+      };
+    }
   }
 
   /**
@@ -580,11 +622,60 @@ export class ZohoBooksService {
     }
   ): Promise<{ contactId: string; billingAddressId?: string }> {
     const contactData = this.userToZohoContact(user);
-    const response = await this.updateContact(contactId, contactData);
-    
+    try {
+      const response = await this.updateContact(contactId, contactData);
+      return {
+        contactId: response.contact.contact_id,
+        billingAddressId: response.contact.billing_address?.address_id,
+      };
+    } catch (error) {
+      const invalidOrMissingContact =
+        error instanceof Error &&
+        (
+          error.message.includes('Invalid URL Passed') ||
+          error.message.toLowerCase().includes('does not exist') ||
+          error.message.toLowerCase().includes('contact not found')
+        );
+
+      if (!invalidOrMissingContact) {
+        throw error;
+      }
+
+      // Recover from stale/invalid stored contact IDs by resolving or creating a valid customer contact.
+      return this.createContactFromUser(user);
+    }
+  }
+
+  private async findCustomerByName(name: string): Promise<{ contact_id: string; contact_name: string } | null> {
+    const encoded = encodeURIComponent(name.trim());
+    const response = await this.makeRequest<ZohoContactListResponse>(
+      `/contacts?contact_type=customer&contact_name_contains=${encoded}`
+    );
+
+    const contacts = response.contacts || [];
+    const normalized = name.trim().toLowerCase();
+    const exactMatch = contacts.find(
+      (contact) =>
+        String(contact.contact_name || '').trim().toLowerCase() === normalized
+    );
+
+    if (exactMatch) {
+      return {
+        contact_id: exactMatch.contact_id,
+        contact_name: exactMatch.contact_name,
+      };
+    }
+
+    const firstCustomer = contacts.find((contact) => {
+      const type = String(contact.contact_type || '').toLowerCase();
+      return type === 'customer' || type === '';
+    });
+
+    if (!firstCustomer) return null;
+
     return {
-      contactId: response.contact.contact_id,
-      billingAddressId: response.contact.billing_address?.address_id,
+      contact_id: firstCustomer.contact_id,
+      contact_name: firstCustomer.contact_name,
     };
   }
 
@@ -617,6 +708,22 @@ export class ZohoBooksService {
       return response;
     } catch (error) {
       console.error('Failed to create Zoho Books invoice:', error);
+      throw error;
+    }
+  }
+
+  async updateInvoice(invoiceId: string, invoiceData: ZohoInvoiceRequest): Promise<ZohoInvoiceResponse> {
+    try {
+      console.log('Updating Zoho Books invoice:', invoiceId);
+      const response = await this.makeRequest<ZohoInvoiceResponse>(
+        `/invoices/${invoiceId}`,
+        'PUT',
+        invoiceData
+      );
+      console.log('Successfully updated Zoho Books invoice:', invoiceId);
+      return response;
+    } catch (error) {
+      console.error('Failed to update Zoho Books invoice:', error);
       throw error;
     }
   }
@@ -715,6 +822,8 @@ export class ZohoBooksService {
       unitPrice: number;
       totalPrice: number;
       itemId?: string;
+      /** Existing Zoho Books row id — include on PUT so line updates in place */
+      zohoLineItemId?: string;
     }>;
     customFields?: ZohoCustomField[];
   }, user: {
@@ -726,6 +835,7 @@ export class ZohoBooksService {
     }
 
     const zohoLineItems: ZohoInvoiceLineItem[] = invoice.lineItems.map(item => ({
+      ...(item.zohoLineItemId ? { line_item_id: item.zohoLineItemId } : {}),
       description: item.description + (item.details ? ` - ${item.details}` : ''),
       rate: Number(item.unitPrice),
       quantity: item.quantity,
@@ -777,6 +887,7 @@ export class ZohoBooksService {
       unitPrice: number;
       totalPrice: number;
       itemId?: string;
+      zohoLineItemId?: string;
     }>;
     customFields?: ZohoCustomField[];
   }, user: {
@@ -788,6 +899,68 @@ export class ZohoBooksService {
     
     return {
       invoiceId: response.invoice.invoice_id,
+    };
+  }
+
+  async updateInvoiceFromInvoice(
+    zohoInvoiceId: string,
+    invoice: {
+      invoiceNumber: string;
+      referenceNumber?: string;
+      userId: number;
+      issueDate: Date;
+      subtotal: number;
+      taxAmount: number;
+      totalAmount: number;
+      notes?: string;
+      terms?: string;
+      lineItems: Array<{
+        description: string;
+        details?: string;
+        quantity: number;
+        unitPrice: number;
+        totalPrice: number;
+        itemId?: string;
+        zohoLineItemId?: string;
+      }>;
+      customFields?: ZohoCustomField[];
+    },
+    user: {
+      zohoContactId?: string;
+      zohoBillingAddressId?: string;
+    },
+    zohoTaxId?: string
+  ): Promise<{ invoiceId: string }> {
+    const zohoInvoiceData = this.invoiceToZohoInvoice(invoice, user, zohoTaxId);
+    const response = await this.updateInvoice(zohoInvoiceId, zohoInvoiceData);
+    return {
+      invoiceId: response.invoice.invoice_id,
+    };
+  }
+
+  async findInvoiceByNumberAndReference(
+    invoiceNumber: string,
+    referenceNumber: string
+  ): Promise<{ invoiceId: string; invoiceNumber: string; referenceNumber?: string } | null> {
+    const encodedInvoice = encodeURIComponent(invoiceNumber.trim());
+    const encodedReference = encodeURIComponent(referenceNumber.trim());
+    const response = await this.makeRequest<ZohoInvoiceListResponse>(
+      `/invoices?invoice_number_contains=${encodedInvoice}&reference_number_contains=${encodedReference}`
+    );
+
+    const invoices = response.invoices || [];
+    const exactMatch = invoices.find(
+      (invoice) =>
+        String(invoice.invoice_number || '').trim() === invoiceNumber.trim() &&
+        String(invoice.reference_number || '').trim() === referenceNumber.trim()
+    );
+
+    if (!exactMatch) return null;
+
+    return {
+      invoiceId: exactMatch.invoice_id,
+      invoiceNumber: exactMatch.invoice_number,
+      referenceNumber: exactMatch.reference_number,
     };
   }
 
