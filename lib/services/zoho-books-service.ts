@@ -165,6 +165,7 @@ interface ZohoPurchaseOrderRequest {
   date: string;
   line_items: ZohoVendorLineItem[];
   notes?: string;
+  custom_fields?: ZohoCustomField[];
 }
 
 interface ZohoPurchaseOrderResponse {

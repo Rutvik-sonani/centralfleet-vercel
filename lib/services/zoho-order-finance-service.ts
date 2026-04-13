@@ -135,6 +135,20 @@ export async function createZohoPurchaseOrderForOrder(
     const poItemId = process.env.ZOHO_PO_ITEM_ID || process.env.ZOHO_PURCHASE_ITEM_ID
     const poAccountId = process.env.ZOHO_PO_ACCOUNT_ID || process.env.ZOHO_PURCHASE_ACCOUNT_ID
     const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
+    const poPickupFieldId = process.env.ZOHO_PO_CF_PICKUP_LOCATION_ID || '30379000001898001'
+    const poDropoffFieldId = process.env.ZOHO_PO_CF_DROPOFF_LOCATION_ID || '30379000001898007'
+
+    const pickupLocation = [
+      orderForZoho.quote?.pickupAddress,
+      [orderForZoho.quote?.pickupCity, orderForZoho.quote?.pickupState].filter(Boolean).join(', '),
+      orderForZoho.quote?.pickupZip
+    ].filter(Boolean).join(' | ')
+
+    const dropoffLocation = [
+      orderForZoho.quote?.deliveryAddress,
+      [orderForZoho.quote?.deliveryCity, orderForZoho.quote?.deliveryState].filter(Boolean).join(', '),
+      orderForZoho.quote?.deliveryZip
+    ].filter(Boolean).join(' | ')
 
     const poRes = await zohoBooksService.createPurchaseOrder({
       vendor_id: zohoVendorId,
@@ -150,7 +164,11 @@ export async function createZohoPurchaseOrderForOrder(
           ...(poAccountId ? { account_id: poAccountId } : {})
         }
       ],
-      notes: `Auto-generated PO for order ${orderForZoho.orderId}. Quote: ${orderForZoho.quote?.quoteId}. Carrier: ${carrierName}.`
+      notes: `Auto-generated PO for order ${orderForZoho.orderId}. Quote: ${orderForZoho.quote?.quoteId}. Carrier: ${carrierName}.`,
+      custom_fields: [
+        { customfield_id: poPickupFieldId, value: pickupLocation || 'N/A' },
+        { customfield_id: poDropoffFieldId, value: dropoffLocation || 'N/A' }
+      ]
     })
 
     await prisma.$executeRaw`
