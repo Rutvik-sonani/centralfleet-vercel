@@ -76,6 +76,7 @@ interface ZohoContactListResponse {
 }
 
 interface ZohoInvoiceLineItem {
+  line_item_id?: string;
   item_id?: string;
   description: string;
   rate: number;
@@ -821,6 +822,8 @@ export class ZohoBooksService {
       unitPrice: number;
       totalPrice: number;
       itemId?: string;
+      /** Existing Zoho Books row id — include on PUT so line updates in place */
+      zohoLineItemId?: string;
     }>;
     customFields?: ZohoCustomField[];
   }, user: {
@@ -832,6 +835,7 @@ export class ZohoBooksService {
     }
 
     const zohoLineItems: ZohoInvoiceLineItem[] = invoice.lineItems.map(item => ({
+      ...(item.zohoLineItemId ? { line_item_id: item.zohoLineItemId } : {}),
       description: item.description + (item.details ? ` - ${item.details}` : ''),
       rate: Number(item.unitPrice),
       quantity: item.quantity,
@@ -883,6 +887,7 @@ export class ZohoBooksService {
       unitPrice: number;
       totalPrice: number;
       itemId?: string;
+      zohoLineItemId?: string;
     }>;
     customFields?: ZohoCustomField[];
   }, user: {
@@ -916,6 +921,7 @@ export class ZohoBooksService {
         unitPrice: number;
         totalPrice: number;
         itemId?: string;
+        zohoLineItemId?: string;
       }>;
       customFields?: ZohoCustomField[];
     },

@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { getAuth } from '@/lib/auth'
 import { createZohoPurchaseOrderForOrder, syncZohoInvoiceForOrder } from '@/lib/services/zoho-order-finance-service'
+import { updateInvoicePricingForOrder } from '@/lib/invoices'
 
 export async function GET(
   request: NextRequest,
@@ -579,6 +580,45 @@ export async function PATCH(
           ...(orderData.deliveryDate && !orderData.actualDeliveryDate && { estimatedDeliveryDate: new Date(orderData.deliveryDate) }),
         }
       })
+
+      const prevCp = Number(currentOrder.customerPrice || 0)
+      const prevCc = Number(currentOrder.carrierCost || 0)
+      const rawNextCp =
+        orderData.customerPrice !== undefined && orderData.customerPrice !== null && orderData.customerPrice !== ''
+          ? parseFloat(String(orderData.customerPrice))
+          : prevCp
+      const rawNextCc =
+        orderData.carrierCost !== undefined && orderData.carrierCost !== null && orderData.carrierCost !== ''
+          ? parseFloat(String(orderData.carrierCost))
+          : prevCc
+      const nextCp = Number.isFinite(rawNextCp) ? rawNextCp : prevCp
+      const nextCc = Number.isFinite(rawNextCc) ? rawNextCc : prevCc
+      const pricingChanged = Math.abs(prevCp - nextCp) > 0.005 || Math.abs(prevCc - nextCc) > 0.005
+
+      if (pricingChanged) {
+        try {
+          const invSync = await updateInvoicePricingForOrder(orderId)
+          if (invSync.updated) {
+            const zohoPart = invSync.zohoSynced
+              ? ' Zoho Books invoice updated.'
+              : invSync.zohoError
+                ? ` (Zoho Books sync failed: ${invSync.zohoError})`
+                : ''
+            await prisma.orderNote.create({
+              data: {
+                orderId,
+                content: `Invoice ${invSync.invoiceId} recalculated from updated order pricing.${zohoPart}`,
+                type: 'SYSTEM_UPDATE',
+                authorId: author_id || null,
+                authorName: author_name || 'System',
+                isInternal: true
+              }
+            })
+          }
+        } catch (invErr) {
+          console.error('Failed to update invoice after order pricing change:', invErr)
+        }
+      }
 
       // Log estimated date changes for "original vs updated" display
       if (orderData.pickupDate && !orderData.actualPickupDate) {

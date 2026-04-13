@@ -1228,6 +1228,206 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
   }
 }
 
+/**
+ * After order customer/carrier pricing changes: refresh local invoice amounts and sync Zoho Books
+ * when linked. Skips paid/cancelled invoices.
+ */
+export async function updateInvoicePricingForOrder(orderId: number): Promise<{
+  updated: boolean
+  invoiceId?: string
+  zohoSynced?: boolean
+  zohoError?: string
+}> {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, deletedAt: null },
+    include: {
+      quote: { include: { vehicles: true } },
+      vehicle: true,
+      user: true
+    }
+  })
+
+  if (!order || !order.quote) {
+    return { updated: false }
+  }
+
+  const invoice = await prisma.invoice.findFirst({
+    where: {
+      orderId,
+      deletedAt: null,
+      status: { in: ['UNPAID', 'OVERDUE', 'PROCESSING'] }
+    },
+    orderBy: { createdAt: 'desc' },
+    include: { lineItems: true }
+  })
+
+  if (!invoice) {
+    return { updated: false }
+  }
+
+  let subtotal = 0
+  const vehicleSpecific = order.vehicle || order.quote.vehicles?.[0]
+
+  if (order.customerPrice) {
+    subtotal = Number(order.customerPrice)
+  } else if (order.quote.totalPrice && order.quote.vehicles && order.quote.vehicles.length > 0) {
+    subtotal = Number(order.quote.totalPrice) / order.quote.vehicles.length
+  } else if (order.quote.pricePerVehicle) {
+    subtotal = Number(order.quote.pricePerVehicle)
+  } else {
+    subtotal = Number(invoice.subtotal)
+  }
+
+  const deliveryAddress = {
+    province: order.quote.deliveryState,
+    country: 'Canada'
+  }
+
+  const taxRates = await getTaxRates(deliveryAddress)
+  const gstAmount = (subtotal * taxRates.gstRate) / 100
+  const qstAmount = (subtotal * taxRates.qstRate) / 100
+  const hstAmount = (subtotal * taxRates.hstRate) / 100
+  const pstAmount = (subtotal * taxRates.pstRate) / 100
+  const totalTaxAmount = gstAmount + qstAmount + hstAmount + pstAmount
+  const totalAmount = subtotal + totalTaxAmount
+  const combinedTaxRate = taxRates.gstRate + taxRates.qstRate + taxRates.hstRate + taxRates.pstRate
+
+  const lineDescription = 'Vehicle Transport Service'
+  let lineDetails: string
+  if (vehicleSpecific) {
+    lineDetails =
+      `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}${vehicleSpecific.type ? ` ${vehicleSpecific.type}` : ''} - ${vehicleSpecific.transportType} Transport${vehicleSpecific.vin ? ` (VIN: ${vehicleSpecific.vin})` : ''}`.trim()
+  } else {
+    lineDetails = `Transport from ${order.quote.pickupCity}, ${order.quote.pickupState} to ${order.quote.deliveryCity}, ${order.quote.deliveryState}`
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.invoiceLineItem.deleteMany({ where: { invoiceId: invoice.id } })
+    await tx.invoiceLineItem.create({
+      data: {
+        invoiceId: invoice.id,
+        description: lineDescription,
+        details: lineDetails,
+        quantity: 1,
+        unitPrice: subtotal,
+        totalPrice: subtotal
+      }
+    })
+    await tx.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        subtotal,
+        taxRate: combinedTaxRate,
+        taxAmount: totalTaxAmount,
+        gstRate: taxRates.gstRate,
+        gstAmount,
+        qstRate: taxRates.qstRate,
+        qstAmount,
+        hstRate: taxRates.hstRate,
+        hstAmount,
+        pstRate: taxRates.pstRate,
+        pstAmount,
+        totalAmount
+      }
+    })
+  })
+
+  let zohoSynced = false
+  let zohoError: string | undefined
+
+  if (invoice.zohoInvoiceId && order.user.role === 'CUSTOMER' && order.user.zohoContactId) {
+    try {
+      let zohoLineItemId: string | undefined
+      try {
+        const zohoInv = await zohoBooksService.getInvoice(invoice.zohoInvoiceId)
+        zohoLineItemId = zohoInv.invoice.line_items?.[0]?.line_item_id
+      } catch {
+        zohoLineItemId = undefined
+      }
+
+      const createdItem = await zohoBooksService.createItemFromVehicle({
+        vehicle: {
+          make: vehicleSpecific?.make,
+          model: vehicleSpecific?.model,
+          year: vehicleSpecific?.year,
+          vin: vehicleSpecific?.vin
+        },
+        salesRate: subtotal,
+        purchaseRate: Number(order.carrierCost || 0),
+        description: `Vehicle transport item for order ${order.orderId}`
+      })
+
+      const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
+      const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+      const pickupLocation = [
+        order.quote.pickupAddress,
+        [order.quote.pickupCity, order.quote.pickupState].filter(Boolean).join(', '),
+        order.quote.pickupZip
+      ]
+        .filter(Boolean)
+        .join(' | ')
+      const dropoffLocation = [
+        order.quote.deliveryAddress,
+        [order.quote.deliveryCity, order.quote.deliveryState].filter(Boolean).join(', '),
+        order.quote.deliveryZip
+      ]
+        .filter(Boolean)
+        .join(' | ')
+
+      const customFields =
+        pickupFieldId && dropoffFieldId
+          ? [
+              { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
+              { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
+            ]
+          : undefined
+
+      await zohoBooksService.updateInvoiceFromInvoice(
+        invoice.zohoInvoiceId,
+        {
+          userId: order.userId,
+          invoiceNumber: invoice.invoiceId,
+          referenceNumber: order.orderId,
+          issueDate: invoice.issueDate,
+          subtotal,
+          taxAmount: totalTaxAmount,
+          totalAmount,
+          notes: invoice.notes || undefined,
+          terms: invoice.terms || undefined,
+          lineItems: [
+            {
+              description: lineDescription,
+              details: lineDetails,
+              quantity: 1,
+              unitPrice: subtotal,
+              totalPrice: subtotal,
+              itemId: createdItem.itemId,
+              zohoLineItemId
+            }
+          ],
+          customFields
+        },
+        {
+          zohoContactId: order.user.zohoContactId,
+          zohoBillingAddressId: order.user.zohoBillingAddressId || undefined
+        },
+        taxRates.zohoTaxId || process.env.ZOHO_DEFAULT_TAX_ID || '30379000000251047'
+      )
+      zohoSynced = true
+    } catch (e) {
+      zohoError = e instanceof Error ? e.message : String(e)
+      console.error('[updateInvoicePricingForOrder] Zoho Books update failed:', e)
+    }
+  }
+
+  return {
+    updated: true,
+    invoiceId: invoice.invoiceId,
+    zohoSynced,
+    zohoError
+  }
+}
+
 // Helper function to transform Prisma invoice to legacy format
 function transformInvoice(invoice: any): Invoice {
   return {
