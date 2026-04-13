@@ -150,7 +150,7 @@ export async function createZohoPurchaseOrderForOrder(
       orderForZoho.quote?.deliveryZip
     ].filter(Boolean).join(' | ')
 
-    const poRes = await zohoBooksService.createPurchaseOrder({
+    const poPayload = {
       vendor_id: zohoVendorId,
       ...(allowManualPoNumber ? { purchaseorder_number: `PO-${orderForZoho.orderId}` } : {}),
       date: new Date().toISOString().split('T')[0],
@@ -169,18 +169,25 @@ export async function createZohoPurchaseOrderForOrder(
         { customfield_id: poPickupFieldId, value: pickupLocation || 'N/A' },
         { customfield_id: poDropoffFieldId, value: dropoffLocation || 'N/A' }
       ]
-    })
+    }
 
-    await prisma.$executeRaw`
-      UPDATE "orders"
-      SET "zoho_purchase_order_id" = ${poRes.purchaseorder.purchaseorder_id}
-      WHERE "id" = ${orderForZoho.id}
-    `
+    let poRes
+    if (orderForZoho.zohoPurchaseOrderId) {
+      poRes = await zohoBooksService.updatePurchaseOrder(orderForZoho.zohoPurchaseOrderId, poPayload)
+    } else {
+      poRes = await zohoBooksService.createPurchaseOrder(poPayload)
+      await prisma.order.update({
+        where: { id: orderForZoho.id },
+        data: { zohoPurchaseOrderId: poRes.purchaseorder.purchaseorder_id }
+      })
+    }
 
     await logZohoSyncEvent({
       entity: 'quote_vendor_po_create',
       status: 'success',
-      message: 'Zoho vendor purchase order created for order',
+      message: orderForZoho.zohoPurchaseOrderId
+        ? 'Zoho vendor purchase order updated for order'
+        : 'Zoho vendor purchase order created for order',
       metadata: {
         orderId: orderForZoho.orderId,
         quoteNumber: orderForZoho.quote?.quoteId,

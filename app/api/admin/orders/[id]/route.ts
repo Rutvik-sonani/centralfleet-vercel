@@ -5,6 +5,7 @@ import { getOrderNotes, createOrderNote } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { getAuth } from '@/lib/auth'
+import { createZohoPurchaseOrderForOrder } from '@/lib/services/zoho-order-finance-service'
 
 export async function GET(
   request: NextRequest,
@@ -198,6 +199,19 @@ export async function PATCH(
           }
         }
       }
+
+      // If carrier is reassigned after dispatch, update existing Zoho PO (or create if missing).
+      const orderStatusForPoSync = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
+        select: { status: true }
+      })
+      const normalizedStatus = String(orderStatusForPoSync?.status || '').toLowerCase()
+      if (['confirmed', 'in_transit', 'delivered'].includes(normalizedStatus)) {
+        await createZohoPurchaseOrderForOrder(orderId, 'dispatch')
+      }
     } else if (action === 'dispatch_order') {
       // Combined dispatch operation for better performance
       if (!carrier_data || !carrier_data.carrier_name) {
@@ -206,6 +220,20 @@ export async function PATCH(
           { status: 400 }
         )
       }
+
+      // PO creation should happen only on first dispatch action.
+      // If already confirmed, skip to avoid duplicates.
+      const preDispatchOrder = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          deletedAt: null
+        },
+        select: { status: true }
+      })
+      const wasAlreadyConfirmed = preDispatchOrder?.status
+        ? String(preDispatchOrder.status).toLowerCase() === 'confirmed'
+        : false
+      const shouldCreatePo = !wasAlreadyConfirmed
 
       // Update carrier information first
       const carrierUpdate = await updateOrderCarrier(orderId, carrier_data)
@@ -266,6 +294,10 @@ export async function PATCH(
       
       // Update status to confirmed with tracking data in parallel with async operations
       updatedOrder = await updateOrderStatus(orderId, 'confirmed', tracking_data, author_id, author_name, dispatch_instructions, notifyCustomer, notifyCarrier)
+
+      if (shouldCreatePo) {
+        await createZohoPurchaseOrderForOrder(orderId, 'dispatch')
+      }
     } else if (action === 'regenerate_invoice') {
       // Check if order exists
       const order = await prisma.order.findFirst({

@@ -749,6 +749,10 @@ export class ZohoBooksService {
     return this.makeRequest<ZohoPurchaseOrderResponse>('/purchaseorders', 'POST', data);
   }
 
+  async updatePurchaseOrder(purchaseOrderId: string, data: ZohoPurchaseOrderRequest): Promise<ZohoPurchaseOrderResponse> {
+    return this.makeRequest<ZohoPurchaseOrderResponse>(`/purchaseorders/${purchaseOrderId}`, 'PUT', data);
+  }
+
   async createBill(data: ZohoBillRequest): Promise<ZohoBillResponse> {
     return this.makeRequest<ZohoBillResponse>('/bills', 'POST', data);
   }

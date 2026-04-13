@@ -396,23 +396,61 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
       // Get user and sync customer contact in Zoho if needed
       const user = await prisma.user.findUnique({
         where: { id: data.user_id },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          company: true,
-          phone: true,
-          billingAddress: true,
-          zohoContactId: true,
-          zohoBillingAddressId: true,
-          role: true
+        include: {
+          addresses: {
+            where: { isMain: true },
+            orderBy: { createdAt: 'asc' },
+            take: 1,
+            select: {
+              name: true,
+              address: true,
+              contactPerson: true,
+              placeDetails: true
+            }
+          }
         }
       });
 
       if (user && user.role === 'CUSTOMER') {
         let zohoContactId = user.zohoContactId || undefined
         let zohoBillingAddressId = user.zohoBillingAddressId || undefined
+        const existingBillingAddress = (user.billingAddress as any) || null
+        const mainAddress = user.addresses?.[0] || null
+        const mainAddressDetails = (mainAddress?.placeDetails as any) || {}
+        const fallbackBillingAddress =
+          existingBillingAddress?.address
+            ? existingBillingAddress
+            : mainAddress?.address
+              ? {
+                  fullName:
+                    (mainAddress.contactPerson || mainAddress.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Customer').trim(),
+                  address: String(mainAddress.address || '').trim(),
+                  city: String(mainAddressDetails.city || mainAddressDetails.locality || '').trim(),
+                  province: String(
+                    mainAddressDetails.province ||
+                    mainAddressDetails.state ||
+                    mainAddressDetails.administrative_area_level_1 ||
+                    ''
+                  ).trim().toUpperCase(),
+                  postalCode: String(
+                    mainAddressDetails.postalCode ||
+                    mainAddressDetails.postal_code ||
+                    mainAddressDetails.zip ||
+                    ''
+                  ).trim().toUpperCase(),
+                  country: String(mainAddressDetails.country || 'Canada').trim(),
+                  placeDetails: mainAddress.placeDetails || null
+                }
+              : undefined
+
+        if (!existingBillingAddress?.address && fallbackBillingAddress?.address) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              billingAddress: fallbackBillingAddress
+            }
+          })
+        }
 
         const customerPayload = {
           firstName: user.firstName || 'Customer',
@@ -420,7 +458,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           email: user.email,
           company: user.company || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
           phone: user.phone || undefined,
-          billingAddress: user.billingAddress || undefined
+          billingAddress: fallbackBillingAddress || undefined
         }
 
         if (!zohoContactId) {

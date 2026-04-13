@@ -760,17 +760,6 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
     }
   }
 
-  for (const order of orders) {
-    try {
-      const { createZohoPurchaseOrderForOrder } = await import('./services/zoho-order-finance-service')
-      await createZohoPurchaseOrderForOrder(order.id, 'order_creation')
-      console.log(`Zoho PO processed for order ${order.orderId}`)
-    } catch (poError: any) {
-      console.error(`Error creating Zoho PO for order ${order.orderId}:`, poError)
-      // Don't fail the order creation if Zoho PO creation fails
-    }
-  }
-  
   return orders
 }
 

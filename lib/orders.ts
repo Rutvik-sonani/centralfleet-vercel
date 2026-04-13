@@ -283,14 +283,6 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
           // Don't fail the order creation if invoice creation fails
         }
 
-        try {
-          const { createZohoPurchaseOrderForOrder } = await import('./services/zoho-order-finance-service')
-          await createZohoPurchaseOrderForOrder(order.id, 'order_creation')
-          console.log(`Zoho PO processed for order ${order.orderId}`)
-        } catch (poError: any) {
-          console.error(`Error creating Zoho PO for order ${order.orderId}:`, poError)
-          // Don't fail the order creation if Zoho PO creation fails
-        }
       }
     }
     
@@ -376,14 +368,6 @@ export async function createOrder(data: CreateOrderData): Promise<Order | null> 
         // Don't fail the order creation if invoice creation fails
       }
 
-      try {
-        const { createZohoPurchaseOrderForOrder } = await import('./services/zoho-order-finance-service')
-        await createZohoPurchaseOrderForOrder(completeOrder.id, 'order_creation')
-        console.log(`Zoho PO processed for order ${completeOrder.orderId}`)
-      } catch (poError: any) {
-        console.error(`Error creating Zoho PO for order ${completeOrder.orderId}:`, poError)
-        // Don't fail the order creation if Zoho PO creation fails
-      }
     }
     
     return completeOrder
