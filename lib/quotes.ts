@@ -748,20 +748,29 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
     }
   }
   
-  // Create draft invoices for each order
+  // Create main invoices and Zoho vendor POs for each order
   for (const order of orders) {
     try {
-      const { createDraftInvoiceForOrder } = await import('./invoices')
-      await createDraftInvoiceForOrder(order.id)
-      console.log(`Draft invoice created for order ${order.orderId}`)
-    } catch (draftError: any) {
-      console.error(`Error creating draft invoice for order ${order.orderId}:`, draftError)
-      // Don't fail the order creation if draft invoice creation fails
+      const { createInvoiceForOrder } = await import('./invoices')
+      await createInvoiceForOrder(order.id)
+      console.log(`Invoice created for order ${order.orderId}`)
+    } catch (invoiceError: any) {
+      console.error(`Error creating invoice for order ${order.orderId}:`, invoiceError)
+      // Don't fail the order creation if invoice creation fails
+    }
+  }
+
+  for (const order of orders) {
+    try {
+      const { createZohoPurchaseOrderForOrder } = await import('./services/zoho-order-finance-service')
+      await createZohoPurchaseOrderForOrder(order.id, 'order_creation')
+      console.log(`Zoho PO processed for order ${order.orderId}`)
+    } catch (poError: any) {
+      console.error(`Error creating Zoho PO for order ${order.orderId}:`, poError)
+      // Don't fail the order creation if Zoho PO creation fails
     }
   }
   
-  // Vendor PO creation happens later during order dispatch (not at quote acceptance).
-  // Bill generation is intentionally not automatic; admin will create bill manually from PO in Zoho.
   return orders
 }
 

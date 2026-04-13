@@ -735,6 +735,15 @@ export class ZohoBooksService {
     }
   }
 
+  async markInvoiceAsSent(invoiceId: string): Promise<void> {
+    try {
+      await this.makeRequest(`/invoices/${invoiceId}/status/sent`, 'POST', {});
+    } catch (error) {
+      console.error('Failed to mark Zoho Books invoice as sent:', error);
+      throw error;
+    }
+  }
+
   async createPurchaseOrder(data: ZohoPurchaseOrderRequest): Promise<ZohoPurchaseOrderResponse> {
     return this.makeRequest<ZohoPurchaseOrderResponse>('/purchaseorders', 'POST', data);
   }

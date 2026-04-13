@@ -393,17 +393,59 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
     try {
       console.log('Creating Zoho Books invoice for invoice ID:', result.invoice.id);
       
-      // Get user with Zoho contact information
+      // Get user and sync customer contact in Zoho if needed
       const user = await prisma.user.findUnique({
         where: { id: data.user_id },
         select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          company: true,
+          phone: true,
+          billingAddress: true,
           zohoContactId: true,
           zohoBillingAddressId: true,
           role: true
         }
       });
 
-      if (user && user.zohoContactId && user.role === 'CUSTOMER') {
+      if (user && user.role === 'CUSTOMER') {
+        let zohoContactId = user.zohoContactId || undefined
+        let zohoBillingAddressId = user.zohoBillingAddressId || undefined
+
+        const customerPayload = {
+          firstName: user.firstName || 'Customer',
+          lastName: user.lastName || 'User',
+          email: user.email,
+          company: user.company || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+          phone: user.phone || undefined,
+          billingAddress: user.billingAddress || undefined
+        }
+
+        if (!zohoContactId) {
+          const createdContact = await zohoBooksService.createContactFromUser(customerPayload)
+          zohoContactId = createdContact.contactId
+          zohoBillingAddressId = createdContact.billingAddressId
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              zohoContactId: zohoContactId,
+              zohoBillingAddressId: zohoBillingAddressId || null
+            }
+          })
+          console.log('Zoho customer contact created for invoice flow:', zohoContactId)
+        } else {
+          const updatedContact = await zohoBooksService.updateContactFromUser(zohoContactId, customerPayload)
+          zohoBillingAddressId = updatedContact.billingAddressId || zohoBillingAddressId
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              zohoBillingAddressId: zohoBillingAddressId || null
+            }
+          })
+        }
+
         const orderForZoho = await prisma.order.findFirst({
           where: { id: data.order_id, deletedAt: null },
           include: {
@@ -484,8 +526,8 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
         const zohoResult = await zohoBooksService.createInvoiceFromInvoice(
           zohoInvoiceData,
           {
-            zohoContactId: user.zohoContactId,
-            zohoBillingAddressId: user.zohoBillingAddressId || undefined
+            zohoContactId,
+            zohoBillingAddressId: zohoBillingAddressId || undefined
           },
           data.zoho_tax_id || "30379000000251340"
         );
@@ -500,7 +542,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 
         console.log('Successfully created Zoho Books invoice:', zohoResult.invoiceId);
       } else {
-        console.log('User does not have Zoho contact ID or is not a customer, skipping Zoho invoice creation');
+        console.log('User is not a customer, skipping Zoho invoice creation');
       }
     } catch (zohoError) {
       console.error('Failed to create Zoho Books invoice (continuing with local invoice):', zohoError);
