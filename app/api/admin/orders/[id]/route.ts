@@ -5,7 +5,7 @@ import { getOrderNotes, createOrderNote } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { getAuth } from '@/lib/auth'
-import { createZohoPurchaseOrderForOrder } from '@/lib/services/zoho-order-finance-service'
+import { createZohoPurchaseOrderForOrder, syncZohoInvoiceForOrder } from '@/lib/services/zoho-order-finance-service'
 
 export async function GET(
   request: NextRequest,
@@ -502,6 +502,34 @@ export async function PATCH(
         order: updatedOrder,
         invoice: newInvoice,
         message: 'Invoice generated successfully from draft'
+      })
+    } else if (action === 'sync_zoho_invoice') {
+      const syncResult = await syncZohoInvoiceForOrder(orderId)
+
+      await prisma.orderNote.create({
+        data: {
+          orderId,
+          content: syncResult.mode === 'updated'
+            ? `Zoho invoice sync completed. Invoice ${syncResult.invoiceId} matched by invoice/reference number and updated in Zoho (${syncResult.zohoInvoiceId}).`
+            : `Zoho invoice sync completed. No Zoho match found by invoice/reference number, so invoice ${syncResult.invoiceId} was created in Zoho (${syncResult.zohoInvoiceId}).`,
+          type: 'SYSTEM_UPDATE',
+          authorId: author_id || null,
+          authorName: author_name || 'System',
+          isInternal: true
+        }
+      })
+
+      updatedOrder = await getOrderById(orderId)
+      const notes = await getOrderNotes(orderId)
+      updatedOrder = { ...updatedOrder, internalNotes: notes }
+
+      return NextResponse.json({
+        success: true,
+        order: updatedOrder,
+        sync: syncResult,
+        message: syncResult.mode === 'updated'
+          ? 'Zoho invoice synced successfully'
+          : 'Zoho invoice not found; created and synced successfully'
       })
     } else if (action === 'update_order') {
       if (!orderData) {

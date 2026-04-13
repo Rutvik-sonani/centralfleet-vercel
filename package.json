@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "dev": "node -e 'const p = require(\"fs\").existsSync(\".env\") && require(\"fs\").readFileSync(\".env\", \"utf8\").match(/^PORT=([0-9]+)/m)?.[1] || 3001; require(\"child_process\").spawn(\"next\", [\"dev\", \"-p\", p], { stdio: \"inherit\", shell: true })'",
+    "dev": "node -e 'const p = require(\"fs\").existsSync(\".env\") && require(\"fs\").readFileSync(\".env\", \"utf8\").match(/^PORT=([0-9]+)/m)?.[1] || 3000; require(\"child_process\").spawn(\"next\", [\"dev\", \"-p\", p], { stdio: \"inherit\", shell: true })'",
     "lint": "next lint",
-    "start": "node -e 'const p = require(\"fs\").existsSync(\".env\") && require(\"fs\").readFileSync(\".env\", \"utf8\").match(/^PORT=([0-9]+)/m)?.[1] || 3001; require(\"child_process\").spawn(\"next\", [\"start\", \"-p\", p], { stdio: \"inherit\", shell: true })'",
+    "start": "node -e 'const p = require(\"fs\").existsSync(\".env\") && require(\"fs\").readFileSync(\".env\", \"utf8\").match(/^PORT=([0-9]+)/m)?.[1] || 3000; require(\"child_process\").spawn(\"next\", [\"start\", \"-p\", p], { stdio: \"inherit\", shell: true })'",
     "backfill:cities-from-rates": "node scripts/backfill-cities-from-rates.js",
     "backfill:city-neighbors-google": "node scripts/backfill-city-neighbors-google.js"
   },

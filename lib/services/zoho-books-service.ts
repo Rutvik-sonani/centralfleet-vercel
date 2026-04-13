@@ -113,6 +113,7 @@ interface ZohoInvoiceResponse {
   invoice: {
     invoice_id: string;
     invoice_number: string;
+    reference_number?: string;
     customer_id: string;
     customer_name: string;
     status: string;
@@ -141,6 +142,14 @@ interface ZohoInvoiceResponse {
       item_total: number;
     }>;
   };
+}
+
+interface ZohoInvoiceListResponse {
+  invoices?: Array<{
+    invoice_id: string;
+    invoice_number: string;
+    reference_number?: string;
+  }>;
 }
 
 interface ZohoVendorLineItem {
@@ -621,6 +630,22 @@ export class ZohoBooksService {
     }
   }
 
+  async updateInvoice(invoiceId: string, invoiceData: ZohoInvoiceRequest): Promise<ZohoInvoiceResponse> {
+    try {
+      console.log('Updating Zoho Books invoice:', invoiceId);
+      const response = await this.makeRequest<ZohoInvoiceResponse>(
+        `/invoices/${invoiceId}`,
+        'PUT',
+        invoiceData
+      );
+      console.log('Successfully updated Zoho Books invoice:', invoiceId);
+      return response;
+    } catch (error) {
+      console.error('Failed to update Zoho Books invoice:', error);
+      throw error;
+    }
+  }
+
   async createItem(itemData: ZohoItemRequest): Promise<ZohoItemResponse> {
     try {
       console.log('Creating Zoho Books item:', itemData.name);
@@ -788,6 +813,67 @@ export class ZohoBooksService {
     
     return {
       invoiceId: response.invoice.invoice_id,
+    };
+  }
+
+  async updateInvoiceFromInvoice(
+    zohoInvoiceId: string,
+    invoice: {
+      invoiceNumber: string;
+      referenceNumber?: string;
+      userId: number;
+      issueDate: Date;
+      subtotal: number;
+      taxAmount: number;
+      totalAmount: number;
+      notes?: string;
+      terms?: string;
+      lineItems: Array<{
+        description: string;
+        details?: string;
+        quantity: number;
+        unitPrice: number;
+        totalPrice: number;
+        itemId?: string;
+      }>;
+      customFields?: ZohoCustomField[];
+    },
+    user: {
+      zohoContactId?: string;
+      zohoBillingAddressId?: string;
+    },
+    zohoTaxId?: string
+  ): Promise<{ invoiceId: string }> {
+    const zohoInvoiceData = this.invoiceToZohoInvoice(invoice, user, zohoTaxId);
+    const response = await this.updateInvoice(zohoInvoiceId, zohoInvoiceData);
+    return {
+      invoiceId: response.invoice.invoice_id,
+    };
+  }
+
+  async findInvoiceByNumberAndReference(
+    invoiceNumber: string,
+    referenceNumber: string
+  ): Promise<{ invoiceId: string; invoiceNumber: string; referenceNumber?: string } | null> {
+    const encodedInvoice = encodeURIComponent(invoiceNumber.trim());
+    const encodedReference = encodeURIComponent(referenceNumber.trim());
+    const response = await this.makeRequest<ZohoInvoiceListResponse>(
+      `/invoices?invoice_number_contains=${encodedInvoice}&reference_number_contains=${encodedReference}`
+    );
+
+    const invoices = response.invoices || [];
+    const exactMatch = invoices.find(
+      (invoice) =>
+        String(invoice.invoice_number || '').trim() === invoiceNumber.trim() &&
+        String(invoice.reference_number || '').trim() === referenceNumber.trim()
+    );
+
+    if (!exactMatch) return null;
+
+    return {
+      invoiceId: exactMatch.invoice_id,
+      invoiceNumber: exactMatch.invoice_number,
+      referenceNumber: exactMatch.reference_number,
     };
   }
 

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
+import { getTaxRates } from '@/lib/invoices'
 
 function toPositiveNumber(value: unknown): number | null {
   const numeric = Number(value)
@@ -315,5 +316,309 @@ export async function markZohoInvoiceConfirmedForOrder(orderId: number): Promise
         error: error instanceof Error ? error.message : String(error)
       }
     })
+  }
+}
+
+export async function syncZohoInvoiceForOrder(
+  orderId: number
+): Promise<{ synced: boolean; mode: 'updated' | 'created'; invoiceId: string; zohoInvoiceId: string; logs: string[] }> {
+  const logs: string[] = []
+  const addLog = (message: string) => {
+    const ts = new Date().toISOString()
+    logs.push(`[${ts}] ${message}`)
+  }
+
+  addLog(`Starting Zoho invoice sync for local order ID ${orderId}`)
+  const order = await prisma.order.findFirst({
+    where: {
+      id: orderId,
+      deletedAt: null
+    },
+    include: {
+      quote: {
+        include: {
+          vehicles: true
+        }
+      },
+      vehicle: true,
+      user: {
+        include: {
+          addresses: {
+            where: { isMain: true },
+            orderBy: { createdAt: 'asc' },
+            take: 1,
+            select: {
+              name: true,
+              address: true,
+              contactPerson: true,
+              placeDetails: true
+            }
+          }
+        }
+      }
+    }
+  })
+
+  if (!order || !order.quote || !order.user) {
+    throw new Error('Order, quote, or user data missing for Zoho invoice sync')
+  }
+  addLog(`Loaded order ${order.orderId} with quote and customer data`)
+
+  const invoice = await prisma.invoice.findFirst({
+    where: {
+      orderId,
+      deletedAt: null,
+      status: { not: 'CANCELLED' }
+    },
+    orderBy: { createdAt: 'desc' },
+    include: {
+      lineItems: true
+    }
+  })
+
+  if (!invoice) {
+    throw new Error('No active local invoice found for order')
+  }
+  addLog(`Using invoice ${invoice.invoiceId} as sync source`)
+
+  let zohoContactId = order.user.zohoContactId || undefined
+  let zohoBillingAddressId = order.user.zohoBillingAddressId || undefined
+
+  const existingBillingAddress = (order.user.billingAddress as any) || null
+  const mainAddress = order.user.addresses?.[0] || null
+  const mainAddressDetails = (mainAddress?.placeDetails as any) || {}
+  const fallbackBillingAddress =
+    existingBillingAddress?.address
+      ? existingBillingAddress
+      : mainAddress?.address
+        ? {
+            fullName:
+              (mainAddress.contactPerson || mainAddress.name || `${order.user.firstName || ''} ${order.user.lastName || ''}`.trim() || 'Customer').trim(),
+            address: String(mainAddress.address || '').trim(),
+            city: String(mainAddressDetails.city || mainAddressDetails.locality || '').trim(),
+            province: String(
+              mainAddressDetails.province ||
+              mainAddressDetails.state ||
+              mainAddressDetails.administrative_area_level_1 ||
+              ''
+            ).trim().toUpperCase(),
+            postalCode: String(
+              mainAddressDetails.postalCode ||
+              mainAddressDetails.postal_code ||
+              mainAddressDetails.zip ||
+              ''
+            ).trim().toUpperCase(),
+            country: String(mainAddressDetails.country || 'Canada').trim(),
+            placeDetails: mainAddress.placeDetails || null
+          }
+        : undefined
+
+  if (!existingBillingAddress?.address && fallbackBillingAddress?.address) {
+    await prisma.user.update({
+      where: { id: order.user.id },
+      data: {
+        billingAddress: fallbackBillingAddress
+      }
+    })
+    addLog('Filled missing user billing address from main address for Zoho contact sync')
+  }
+
+  const customerPayload = {
+    firstName: order.user.firstName || 'Customer',
+    lastName: order.user.lastName || 'User',
+    email: order.user.email,
+    company: order.user.company || `${order.user.firstName || ''} ${order.user.lastName || ''}`.trim() || order.user.email,
+    phone: order.user.phone || undefined,
+    billingAddress: fallbackBillingAddress || undefined
+  }
+
+  if (!zohoContactId) {
+    const createdContact = await zohoBooksService.createContactFromUser(customerPayload)
+    zohoContactId = createdContact.contactId
+    zohoBillingAddressId = createdContact.billingAddressId
+    await prisma.user.update({
+      where: { id: order.user.id },
+      data: {
+        zohoContactId,
+        zohoBillingAddressId: zohoBillingAddressId || null
+      }
+    })
+    addLog(`Created Zoho contact ${zohoContactId} for customer`)
+  } else {
+    try {
+      const updatedContact = await zohoBooksService.updateContactFromUser(zohoContactId, customerPayload)
+      zohoBillingAddressId = updatedContact.billingAddressId || zohoBillingAddressId
+      await prisma.user.update({
+        where: { id: order.user.id },
+        data: {
+          zohoBillingAddressId: zohoBillingAddressId || null
+        }
+      })
+      addLog(`Updated existing Zoho contact ${zohoContactId}`)
+    } catch {
+      const recreatedContact = await zohoBooksService.createContactFromUser(customerPayload)
+      zohoContactId = recreatedContact.contactId
+      zohoBillingAddressId = recreatedContact.billingAddressId
+      await prisma.user.update({
+        where: { id: order.user.id },
+        data: {
+          zohoContactId,
+          zohoBillingAddressId: zohoBillingAddressId || null
+        }
+      })
+      addLog(`Recreated Zoho contact ${zohoContactId} after update failure`)
+    }
+  }
+
+  if (!zohoContactId) {
+    throw new Error('Failed to resolve Zoho customer contact for invoice sync')
+  }
+
+  const vehicleForItem = order.vehicle || order.quote.vehicles?.[0]
+  if (!vehicleForItem) {
+    throw new Error('Vehicle data is required for Zoho invoice sync')
+  }
+
+  const createdItem = await zohoBooksService.createItemFromVehicle({
+    vehicle: {
+      make: vehicleForItem.make,
+      model: vehicleForItem.model,
+      year: vehicleForItem.year,
+      vin: vehicleForItem.vin
+    },
+    salesRate: Number(invoice.subtotal || 0),
+    purchaseRate: Number(order.carrierCost || 0),
+    description: `Vehicle transport item for order ${order.orderId}`
+  })
+  addLog(`Created Zoho item ${createdItem.itemId} for invoice line item mapping`)
+
+  const pickupLocation = [
+    order.quote.pickupAddress,
+    [order.quote.pickupCity, order.quote.pickupState].filter(Boolean).join(', '),
+    order.quote.pickupZip
+  ].filter(Boolean).join(' | ')
+
+  const dropoffLocation = [
+    order.quote.deliveryAddress,
+    [order.quote.deliveryCity, order.quote.deliveryState].filter(Boolean).join(', '),
+    order.quote.deliveryZip
+  ].filter(Boolean).join(' | ')
+
+  const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
+  const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+
+  const lineItemsForSync = invoice.lineItems.length
+    ? invoice.lineItems.map((item) => ({
+        description: item.description || 'Vehicle Transport Service',
+        details: item.details || undefined,
+        quantity: Number(item.quantity || 1),
+        unitPrice: Number(item.unitPrice || 0),
+        totalPrice: Number(item.totalPrice || 0),
+        itemId: createdItem.itemId
+      }))
+    : [{
+        description: 'Vehicle Transport Service',
+        details: `${vehicleForItem.year || ''} ${vehicleForItem.make || ''} ${vehicleForItem.model || ''}`.trim() || 'Vehicle transport',
+        quantity: 1,
+        unitPrice: Number(invoice.subtotal || 0),
+        totalPrice: Number(invoice.subtotal || 0),
+        itemId: createdItem.itemId
+      }]
+
+  const taxRates = await getTaxRates({
+    province: order.quote.deliveryState,
+    country: 'Canada'
+  })
+  const zohoTaxId = taxRates.zohoTaxId || process.env.ZOHO_DEFAULT_TAX_ID || '30379000000251047'
+
+  const invoicePayload = {
+    userId: order.userId,
+    invoiceNumber: invoice.invoiceId,
+    referenceNumber: order.orderId,
+    issueDate: invoice.issueDate,
+    subtotal: Number(invoice.subtotal || 0),
+    taxAmount: Number(invoice.taxAmount || 0),
+    totalAmount: Number(invoice.totalAmount || 0),
+    notes: invoice.notes || `Invoice for order ${order.orderId}`,
+    terms: invoice.terms || 'Terms & Conditions apply',
+    lineItems: lineItemsForSync,
+    ...(pickupFieldId && dropoffFieldId
+      ? {
+          customFields: [
+            { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
+            { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
+          ]
+        }
+      : {})
+  }
+
+  const existingZohoInvoice = await zohoBooksService.findInvoiceByNumberAndReference(
+    invoice.invoiceId,
+    order.orderId
+  )
+  addLog(
+    existingZohoInvoice?.invoiceId
+      ? `Matched existing Zoho invoice ${existingZohoInvoice.invoiceId} by invoice_number=${invoice.invoiceId} and reference_number=${order.orderId}`
+      : `No Zoho invoice match for invoice_number=${invoice.invoiceId} and reference_number=${order.orderId}`
+  )
+
+  let syncedZohoInvoiceId: string
+  let mode: 'updated' | 'created'
+
+  if (existingZohoInvoice?.invoiceId) {
+    const updated = await zohoBooksService.updateInvoiceFromInvoice(
+      existingZohoInvoice.invoiceId,
+      invoicePayload,
+      {
+        zohoContactId,
+        zohoBillingAddressId: zohoBillingAddressId || undefined
+      },
+      zohoTaxId
+    )
+    syncedZohoInvoiceId = updated.invoiceId
+    mode = 'updated'
+    addLog(`Updated Zoho invoice ${syncedZohoInvoiceId} with current local invoice payload`)
+  } else {
+    const created = await zohoBooksService.createInvoiceFromInvoice(
+      invoicePayload,
+      {
+        zohoContactId,
+        zohoBillingAddressId: zohoBillingAddressId || undefined
+      },
+      zohoTaxId
+    )
+    syncedZohoInvoiceId = created.invoiceId
+    mode = 'created'
+    addLog(`Created new Zoho invoice ${syncedZohoInvoiceId} from current local invoice payload`)
+  }
+
+  await prisma.invoice.update({
+    where: { id: invoice.id },
+    data: {
+      zohoInvoiceId: syncedZohoInvoiceId
+    }
+  })
+  addLog(`Stored Zoho invoice ID ${syncedZohoInvoiceId} on local invoice ${invoice.invoiceId}`)
+
+  await logZohoSyncEvent({
+    entity: 'order_invoice_sync_manual',
+    status: 'success',
+    message: mode === 'updated'
+      ? 'Zoho invoice synced and updated from local data'
+      : 'Zoho invoice not found; created new Zoho invoice from local data',
+    metadata: {
+      orderId: order.orderId,
+      invoiceId: invoice.invoiceId,
+      zohoInvoiceId: syncedZohoInvoiceId,
+      mode
+    }
+  })
+
+  return {
+    synced: true,
+    mode,
+    invoiceId: invoice.invoiceId,
+    zohoInvoiceId: syncedZohoInvoiceId,
+    logs
   }
 }
