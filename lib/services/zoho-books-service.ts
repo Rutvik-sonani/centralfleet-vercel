@@ -86,6 +86,7 @@ interface ZohoCustomField {
 interface ZohoInvoiceRequest {
   customer_id: string;
   invoice_number: string;
+  reference_number?: string;
   date: string;
   is_discount_before_tax?: boolean;
   discount_type?: string;
@@ -162,6 +163,7 @@ interface ZohoItemResponse {
 interface ZohoPurchaseOrderRequest {
   vendor_id: string;
   purchaseorder_number?: string;
+  reference_number?: string;
   date: string;
   line_items: ZohoVendorLineItem[];
   notes?: string;
@@ -636,6 +638,7 @@ export class ZohoBooksService {
   private invoiceToZohoInvoice(invoice: {
     userId: number;
     invoiceNumber: string;
+    referenceNumber?: string;
     issueDate: Date;
     subtotal: number;
     taxAmount: number;
@@ -664,13 +667,14 @@ export class ZohoBooksService {
       rate: Number(item.unitPrice),
       quantity: item.quantity,
       unit: " ",
-      tax_id: zohoTaxId || "30379000000251340", // Use dynamic tax ID or fallback to default
+      tax_id: zohoTaxId || "30379000000251047", // Use dynamic tax ID or fallback to active GST
       ...(item.itemId ? { item_id: item.itemId } : {})
     }));
 
     const zohoInvoice: ZohoInvoiceRequest = {
       customer_id: user.zohoContactId,
       invoice_number: invoice.invoiceNumber,
+      ...(invoice.referenceNumber ? { reference_number: invoice.referenceNumber } : {}),
       date: invoice.issueDate.toISOString().split('T')[0], // YYYY-MM-DD format
       is_discount_before_tax: true,
       discount_type: "item_level",
@@ -695,6 +699,7 @@ export class ZohoBooksService {
    */
   async createInvoiceFromInvoice(invoice: {
     invoiceNumber: string;
+    referenceNumber?: string;
     userId: number;
     issueDate: Date;
     subtotal: number;

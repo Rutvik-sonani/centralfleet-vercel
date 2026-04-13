@@ -15,6 +15,7 @@ export async function createZohoPurchaseOrderForOrder(
     const orderForZoho = await prisma.order.findFirst({
       where: { id: orderId, deletedAt: null },
       include: {
+        Carrier: true,
         quote: {
           include: {
             carrierQuotes: {
@@ -58,7 +59,8 @@ export async function createZohoPurchaseOrderForOrder(
     }, undefined as (typeof carrierQuotes)[number] | undefined)
 
     const resolvedCarrierQuote = assignedCarrierQuote || selectedCarrierQuote || fallbackCarrierQuote
-    const carrier = resolvedCarrierQuote?.carrier
+    // Always trust order-level carrier first (carrier can be reassigned after dispatch).
+    const carrier = orderForZoho.Carrier || resolvedCarrierQuote?.carrier
 
     let zohoVendorId = carrier?.carrierExternalId || null
     const carrierName = carrier?.name || orderForZoho.carrierName || 'Unknown Carrier'
@@ -153,6 +155,7 @@ export async function createZohoPurchaseOrderForOrder(
     const poPayload = {
       vendor_id: zohoVendorId,
       ...(allowManualPoNumber ? { purchaseorder_number: `PO-${orderForZoho.orderId}` } : {}),
+      reference_number: orderForZoho.orderId,
       date: new Date().toISOString().split('T')[0],
       line_items: [
         {
@@ -173,8 +176,19 @@ export async function createZohoPurchaseOrderForOrder(
 
     let poRes
     if (orderForZoho.zohoPurchaseOrderId) {
+      console.log('Updating Zoho PO for order with vendor:', {
+        orderId: orderForZoho.orderId,
+        zohoPurchaseOrderId: orderForZoho.zohoPurchaseOrderId,
+        carrierId: carrier?.id,
+        zohoVendorId
+      })
       poRes = await zohoBooksService.updatePurchaseOrder(orderForZoho.zohoPurchaseOrderId, poPayload)
     } else {
+      console.log('Creating Zoho PO for order with vendor:', {
+        orderId: orderForZoho.orderId,
+        carrierId: carrier?.id,
+        zohoVendorId
+      })
       poRes = await zohoBooksService.createPurchaseOrder(poPayload)
       await prisma.order.update({
         where: { id: orderForZoho.id },

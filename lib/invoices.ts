@@ -2,6 +2,11 @@ import { prisma } from './prisma'
 import { Prisma, Invoice as PrismaInvoice, InvoiceLineItem as PrismaInvoiceLineItem, DraftInvoice as PrismaDraftInvoice, DraftInvoiceLineItem as PrismaDraftInvoiceLineItem } from '@prisma/client'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 import { getOrganizationInfo, getOrganizationUserIds } from './organization'
+import {
+  CANADA_TAX_RATES_BY_PROVINCE,
+  DEFAULT_CANADA_TAX_RATE,
+  normalizeProvinceToCode,
+} from '@/lib/config/canada-tax-rates'
 
 // Tax rate lookup function based on delivery address
 export async function getTaxRates(deliveryAddress: any): Promise<{
@@ -11,26 +16,49 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
   pstRate: number, 
   zohoTaxId?: string
 }> {
+  const DEFAULT_ZOHO_TAX_ID = DEFAULT_CANADA_TAX_RATE.zohoTaxId
 
   if (!deliveryAddress || !deliveryAddress.province || !deliveryAddress.country) {
     console.warn('Invalid delivery address for tax lookup, using default rates')
     return { 
-      gstRate: 5.0, 
-      qstRate: 0.0, 
-      hstRate: 0.0, 
-      pstRate: 0.0, 
-      zohoTaxId: "30379000000251340" 
-    } // Default Canadian rates with fallback tax ID
+      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate, 
+      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate, 
+      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate, 
+      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
+      zohoTaxId: DEFAULT_ZOHO_TAX_ID
+    }
   }
 
   console.log('Delivery address:', deliveryAddress)
   
-  // get intial of 2 characters of the province
-  const province = deliveryAddress.province.trim().toUpperCase().slice(0, 2)
+  const province = normalizeProvinceToCode(deliveryAddress.province)
   const country = deliveryAddress.country.trim().toUpperCase()
 
   console.log('Province:', province)
   console.log('Country:', country)
+
+  // Use fixed JSON mapping as source of truth for Canadian invoice taxes + Zoho tax IDs.
+  const isCanada = country === 'CANADA' || country === 'CA'
+  if (isCanada) {
+    const mapped = CANADA_TAX_RATES_BY_PROVINCE[province]
+    if (mapped) {
+      return {
+        gstRate: mapped.gstRate,
+        qstRate: mapped.qstRate,
+        hstRate: mapped.hstRate,
+        pstRate: mapped.pstRate,
+        zohoTaxId: mapped.zohoTaxId,
+      }
+    }
+    console.warn(`No JSON tax mapping found for province ${province}, using default GST mapping`)
+    return {
+      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate,
+      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate,
+      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate,
+      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate,
+      zohoTaxId: DEFAULT_CANADA_TAX_RATE.zohoTaxId,
+    }
+  }
   
   try {
     const taxRate = await prisma.taxRate.findFirst({
@@ -52,28 +80,27 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
         qstRate: Number(taxRate.qstRate || 0),
         hstRate: Number(taxRate.hstRate || 0),
         pstRate: Number(taxRate.pstRate || 0),
-        zohoTaxId: taxRate.zohoTaxId || "30379000000251340" // Use stored Zoho tax ID or fallback
+        zohoTaxId: taxRate.zohoTaxId || DEFAULT_ZOHO_TAX_ID // Use stored Zoho tax ID or fallback
       }
     } else {
       console.warn(`No tax rates found for ${province}, ${country}, using defaults`)
-      // Default Canadian tax rates with fallback tax ID
       return { 
-        gstRate: 5.0, 
-        qstRate: 0.0, 
-        hstRate: 0.0, 
-        pstRate: 0.0, 
-        zohoTaxId: "30379000000251340" 
+        gstRate: DEFAULT_CANADA_TAX_RATE.gstRate, 
+        qstRate: DEFAULT_CANADA_TAX_RATE.qstRate, 
+        hstRate: DEFAULT_CANADA_TAX_RATE.hstRate, 
+        pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
+        zohoTaxId: DEFAULT_ZOHO_TAX_ID
       }
     }
   } catch (error) {
     console.error('Error fetching tax rates:', error)
     return { 
-      gstRate: 5.0, 
-      qstRate: 0.0, 
-      hstRate: 0.0, 
-      pstRate: 0.0, 
-      zohoTaxId: "30379000000251340" 
-    } // Default fallback
+      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate, 
+      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate, 
+      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate, 
+      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
+      zohoTaxId: DEFAULT_ZOHO_TAX_ID
+    }
   }
 }
 
@@ -468,20 +495,48 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           await prisma.user.update({
             where: { id: user.id },
             data: {
-              zohoContactId: zohoContactId,
+              zohoContactId,
               zohoBillingAddressId: zohoBillingAddressId || null
             }
           })
-          console.log('Zoho customer contact created for invoice flow:', zohoContactId)
+          console.log('Zoho customer contact created for invoice flow:', {
+            userId: user.id,
+            email: user.email,
+            zohoContactId
+          })
         } else {
-          const updatedContact = await zohoBooksService.updateContactFromUser(zohoContactId, customerPayload)
-          zohoBillingAddressId = updatedContact.billingAddressId || zohoBillingAddressId
-          await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              zohoBillingAddressId: zohoBillingAddressId || null
-            }
-          })
+          try {
+            const updatedContact = await zohoBooksService.updateContactFromUser(zohoContactId, customerPayload)
+            zohoBillingAddressId = updatedContact.billingAddressId || zohoBillingAddressId
+            await prisma.user.update({
+              where: { id: user.id },
+              data: {
+                zohoBillingAddressId: zohoBillingAddressId || null
+              }
+            })
+          } catch (updateError) {
+            console.warn('Existing Zoho contact update failed during invoice sync, creating a new Zoho contact:', {
+              userId: user.id,
+              email: user.email,
+              zohoContactId,
+              error: updateError instanceof Error ? updateError.message : String(updateError)
+            })
+            const recreatedContact = await zohoBooksService.createContactFromUser(customerPayload)
+            zohoContactId = recreatedContact.contactId
+            zohoBillingAddressId = recreatedContact.billingAddressId
+            await prisma.user.update({
+              where: { id: user.id },
+              data: {
+                zohoContactId,
+                zohoBillingAddressId: zohoBillingAddressId || null
+              }
+            })
+            console.log('Zoho customer contact recreated for invoice flow:', {
+              userId: user.id,
+              email: user.email,
+              zohoContactId
+            })
+          }
         }
 
         const orderForZoho = await prisma.order.findFirst({
@@ -520,7 +575,9 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
         const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
         const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
         if (!pickupFieldId || !dropoffFieldId) {
-          throw new Error('Missing required Zoho invoice custom field IDs: ZOHO_INVOICE_CF_PICKUP_LOCATION_ID and/or ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID')
+          console.warn(
+            'Zoho invoice custom field IDs are missing; creating Zoho invoice without pickup/dropoff custom fields'
+          )
         }
 
         // Strict order: create item first, then create invoice with returned item_id.
@@ -541,6 +598,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
         const zohoInvoiceData = {
           userId: data.user_id,
           invoiceNumber: result.invoice.invoiceId,
+          referenceNumber: orderForZoho.orderId,
           issueDate: result.invoice.issueDate,
           subtotal: data.subtotal,
           taxAmount: data.tax_amount,
@@ -555,10 +613,14 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             totalPrice: item.total_price,
             itemId: createdItem.itemId
           })),
-          customFields: [
-            { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
-            { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
-          ]
+          ...(pickupFieldId && dropoffFieldId
+            ? {
+                customFields: [
+                  { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
+                  { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
+                ]
+              }
+            : {})
         };
 
         const zohoResult = await zohoBooksService.createInvoiceFromInvoice(
@@ -567,7 +629,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             zohoContactId,
             zohoBillingAddressId: zohoBillingAddressId || undefined
           },
-          data.zoho_tax_id || "30379000000251340"
+          data.zoho_tax_id || "30379000000251047"
         );
 
         // Update invoice with Zoho invoice ID
@@ -580,7 +642,11 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 
         console.log('Successfully created Zoho Books invoice:', zohoResult.invoiceId);
       } else {
-        console.log('User is not a customer, skipping Zoho invoice creation');
+        console.log('User is not a customer, skipping Zoho invoice creation', {
+          userId: user?.id,
+          email: user?.email,
+          role: user?.role
+        });
       }
     } catch (zohoError) {
       console.error('Failed to create Zoho Books invoice (continuing with local invoice):', zohoError);
