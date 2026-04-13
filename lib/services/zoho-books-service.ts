@@ -417,12 +417,44 @@ export class ZohoBooksService {
     billingAddress?: any;
   }): Promise<{ contactId: string; billingAddressId?: string }> {
     const contactData = this.userToZohoContact(user);
-    const response = await this.createContact(contactData);
-    
-    return {
-      contactId: response.contact.contact_id,
-      billingAddressId: response.contact.billing_address?.address_id,
-    };
+    try {
+      const response = await this.createContact(contactData);
+      return {
+        contactId: response.contact.contact_id,
+        billingAddressId: response.contact.billing_address?.address_id,
+      };
+    } catch (error) {
+      const isDuplicateCustomerNameError =
+        error instanceof Error &&
+        error.message.includes('Zoho API Error 3062') &&
+        error.message.toLowerCase().includes('customer');
+
+      if (!isDuplicateCustomerNameError) {
+        throw error;
+      }
+
+      const fallbackCustomerName =
+        (user.company || '').trim() ||
+        `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+        user.email;
+      const existingCustomer = await this.findCustomerByName(fallbackCustomerName);
+      if (!existingCustomer) {
+        throw error;
+      }
+
+      let billingAddressId: string | undefined;
+      try {
+        const existingCustomerDetail = await this.getContact(existingCustomer.contact_id);
+        billingAddressId = existingCustomerDetail.contact.billing_address?.address_id;
+      } catch {
+        // Non-blocking: if detail fetch fails, still return contact id.
+      }
+
+      return {
+        contactId: existingCustomer.contact_id,
+        billingAddressId,
+      };
+    }
   }
 
   /**
@@ -589,11 +621,60 @@ export class ZohoBooksService {
     }
   ): Promise<{ contactId: string; billingAddressId?: string }> {
     const contactData = this.userToZohoContact(user);
-    const response = await this.updateContact(contactId, contactData);
-    
+    try {
+      const response = await this.updateContact(contactId, contactData);
+      return {
+        contactId: response.contact.contact_id,
+        billingAddressId: response.contact.billing_address?.address_id,
+      };
+    } catch (error) {
+      const invalidOrMissingContact =
+        error instanceof Error &&
+        (
+          error.message.includes('Invalid URL Passed') ||
+          error.message.toLowerCase().includes('does not exist') ||
+          error.message.toLowerCase().includes('contact not found')
+        );
+
+      if (!invalidOrMissingContact) {
+        throw error;
+      }
+
+      // Recover from stale/invalid stored contact IDs by resolving or creating a valid customer contact.
+      return this.createContactFromUser(user);
+    }
+  }
+
+  private async findCustomerByName(name: string): Promise<{ contact_id: string; contact_name: string } | null> {
+    const encoded = encodeURIComponent(name.trim());
+    const response = await this.makeRequest<ZohoContactListResponse>(
+      `/contacts?contact_type=customer&contact_name_contains=${encoded}`
+    );
+
+    const contacts = response.contacts || [];
+    const normalized = name.trim().toLowerCase();
+    const exactMatch = contacts.find(
+      (contact) =>
+        String(contact.contact_name || '').trim().toLowerCase() === normalized
+    );
+
+    if (exactMatch) {
+      return {
+        contact_id: exactMatch.contact_id,
+        contact_name: exactMatch.contact_name,
+      };
+    }
+
+    const firstCustomer = contacts.find((contact) => {
+      const type = String(contact.contact_type || '').toLowerCase();
+      return type === 'customer' || type === '';
+    });
+
+    if (!firstCustomer) return null;
+
     return {
-      contactId: response.contact.contact_id,
-      billingAddressId: response.contact.billing_address?.address_id,
+      contact_id: firstCustomer.contact_id,
+      contact_name: firstCustomer.contact_name,
     };
   }
 

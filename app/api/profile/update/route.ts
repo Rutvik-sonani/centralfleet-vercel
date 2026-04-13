@@ -198,6 +198,14 @@ export async function PUT(request: NextRequest) {
               },
             });
           }
+          if (zohoResult.contactId && zohoResult.contactId !== updatedUser.zohoContactId) {
+            await prisma.user.update({
+              where: { id: profileOwnerUserId },
+              data: {
+                zohoContactId: zohoResult.contactId,
+              },
+            });
+          }
 
           console.log('Successfully updated Zoho Books contact billing address');
         } catch (zohoError) {
@@ -370,7 +378,7 @@ export async function PUT(request: NextRequest) {
       if (basicInfoUpdatedUser.zohoContactId && (firstName || lastName || company || phone)) {
         try {
           console.log('Updating Zoho Books contact basic info:', basicInfoUpdatedUser.zohoContactId);
-          await zohoBooksService.updateContactFromUser(
+          const zohoResult = await zohoBooksService.updateContactFromUser(
             basicInfoUpdatedUser.zohoContactId,
             {
               firstName: basicInfoUpdatedUser.firstName,
@@ -381,6 +389,23 @@ export async function PUT(request: NextRequest) {
               billingAddress: basicInfoUpdatedUser.billingAddress as any,
             }
           );
+
+          if (zohoResult.contactId && zohoResult.contactId !== basicInfoUpdatedUser.zohoContactId) {
+            await prisma.user.update({
+              where: { id: profileOwnerUserId },
+              data: {
+                zohoContactId: zohoResult.contactId,
+              },
+            });
+          }
+          if (zohoResult.billingAddressId && zohoResult.billingAddressId !== basicInfoUpdatedUser.zohoBillingAddressId) {
+            await prisma.user.update({
+              where: { id: profileOwnerUserId },
+              data: {
+                zohoBillingAddressId: zohoResult.billingAddressId,
+              },
+            });
+          }
 
           console.log('Successfully updated Zoho Books contact basic info');
         } catch (zohoError) {

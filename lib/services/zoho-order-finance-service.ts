@@ -447,10 +447,12 @@ export async function syncZohoInvoiceForOrder(
   } else {
     try {
       const updatedContact = await zohoBooksService.updateContactFromUser(zohoContactId, customerPayload)
+      zohoContactId = updatedContact.contactId || zohoContactId
       zohoBillingAddressId = updatedContact.billingAddressId || zohoBillingAddressId
       await prisma.user.update({
         where: { id: order.user.id },
         data: {
+          zohoContactId,
           zohoBillingAddressId: zohoBillingAddressId || null
         }
       })

@@ -273,6 +273,12 @@ export async function POST(request: NextRequest) {
               data: { zohoBillingAddressId: zohoUpdate.billingAddressId },
             })
           }
+          if (zohoUpdate.contactId && zohoUpdate.contactId !== latestUser.zohoContactId) {
+            await prisma.user.update({
+              where: { id: latestUser.id },
+              data: { zohoContactId: zohoUpdate.contactId },
+            })
+          }
           console.log('Successfully updated Zoho customer contact:', latestUser.zohoContactId)
           await logZohoSyncEvent({
             entity: 'customer_contact_create',
