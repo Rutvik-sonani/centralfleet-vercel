@@ -82,17 +82,22 @@ export async function createZohoPurchaseOrderForOrder(
         country: carrier.country || 'Canada'
       }
 
+      const persistCarrierExternalId = async (vendorId: string) => {
+        if (carrier.carrierExternalId === vendorId) return
+        await prisma.carrier.update({
+          where: { id: carrier.id },
+          data: { carrierExternalId: vendorId }
+        })
+      }
+
       if (!zohoVendorId) {
         const createdVendor = await zohoBooksService.createVendorFromCarrier(vendorPayload)
         zohoVendorId = createdVendor.vendorId
-        await prisma.carrier.update({
-          where: { id: carrier.id },
-          data: { carrierExternalId: createdVendor.vendorId }
-        })
+        await persistCarrierExternalId(createdVendor.vendorId)
         await logZohoSyncEvent({
           entity: 'carrier_vendor_create',
           status: 'success',
-          message: 'Carrier synced to new Zoho vendor during PO flow',
+          message: 'Carrier synced to Zoho vendor during PO flow',
           metadata: {
             carrierId: carrier.id,
             carrierName: carrier.name,
@@ -102,7 +107,30 @@ export async function createZohoPurchaseOrderForOrder(
           }
         })
       } else {
-        await zohoBooksService.updateVendorFromCarrier(zohoVendorId, vendorPayload)
+        try {
+          const updatedVendor = await zohoBooksService.updateVendorFromCarrier(zohoVendorId, vendorPayload)
+          zohoVendorId = updatedVendor.vendorId
+          await persistCarrierExternalId(updatedVendor.vendorId)
+        } catch (updateError) {
+          // If stored external ID is stale/deleted, recover by finding/creating vendor.
+          const recoveredVendor = await zohoBooksService.createVendorFromCarrier(vendorPayload)
+          zohoVendorId = recoveredVendor.vendorId
+          await persistCarrierExternalId(recoveredVendor.vendorId)
+          await logZohoSyncEvent({
+            entity: 'carrier_vendor_create',
+            status: 'success',
+            message: 'Recovered stale carrierExternalId by re-linking Zoho vendor during PO flow',
+            metadata: {
+              carrierId: carrier.id,
+              carrierName: carrier.name,
+              previousVendorId: carrier.carrierExternalId,
+              recoveredVendorId: recoveredVendor.vendorId,
+              orderId: orderForZoho.orderId,
+              source,
+              updateError: updateError instanceof Error ? updateError.message : String(updateError)
+            }
+          })
+        }
       }
     }
 

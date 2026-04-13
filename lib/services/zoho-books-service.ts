@@ -65,6 +65,16 @@ interface ZohoErrorResponse {
   message: string;
 }
 
+interface ZohoContactListResponse {
+  code: number;
+  message: string;
+  contacts?: Array<{
+    contact_id: string;
+    contact_name: string;
+    contact_type?: string;
+  }>;
+}
+
 interface ZohoInvoiceLineItem {
   item_id?: string;
   description: string;
@@ -255,7 +265,8 @@ export class ZohoBooksService {
     body?: any
   ): Promise<T> {
     const accessToken = await this.getAccessToken();
-    const url = `${this.baseUrl}${endpoint}?organization_id=${this.organizationId}`;
+    const separator = endpoint.includes('?') ? '&' : '?';
+    const url = `${this.baseUrl}${endpoint}${separator}organization_id=${this.organizationId}`;
 
     const headers: Record<string, string> = {
       'Authorization': `Bearer ${accessToken}`,
@@ -445,10 +456,62 @@ export class ZohoBooksService {
       }
     };
 
-    const response = await this.createContact(contactData);
+    try {
+      const response = await this.createContact(contactData);
+      return {
+        vendorId: response.contact.contact_id,
+        billingAddressId: response.contact.billing_address?.address_id,
+      };
+    } catch (error) {
+      const isDuplicateVendorNameError =
+        error instanceof Error &&
+        error.message.includes('Zoho API Error 3062') &&
+        error.message.toLowerCase().includes('vendor with the name');
+
+      if (!isDuplicateVendorNameError) {
+        throw error;
+      }
+
+      const existingVendor = await this.findVendorByName(carrier.name);
+      if (!existingVendor) {
+        throw error;
+      }
+
+      // If vendor already exists in Zoho with same name, reuse and refresh details.
+      return this.updateVendorFromCarrier(existingVendor.contact_id, carrier);
+    }
+  }
+
+  private async findVendorByName(name: string): Promise<{ contact_id: string; contact_name: string } | null> {
+    const encoded = encodeURIComponent(name.trim());
+    const response = await this.makeRequest<ZohoContactListResponse>(
+      `/contacts?contact_type=vendor&contact_name_contains=${encoded}`
+    );
+
+    const contacts = response.contacts || [];
+    const normalized = name.trim().toLowerCase();
+    const exactMatch = contacts.find(
+      (contact) =>
+        String(contact.contact_name || '').trim().toLowerCase() === normalized
+    );
+
+    if (exactMatch) {
+      return {
+        contact_id: exactMatch.contact_id,
+        contact_name: exactMatch.contact_name,
+      };
+    }
+
+    const firstVendor = contacts.find((contact) => {
+      const type = String(contact.contact_type || '').toLowerCase();
+      return type === 'vendor' || type === '';
+    });
+
+    if (!firstVendor) return null;
+
     return {
-      vendorId: response.contact.contact_id,
-      billingAddressId: response.contact.billing_address?.address_id,
+      contact_id: firstVendor.contact_id,
+      contact_name: firstVendor.contact_name,
     };
   }
 
