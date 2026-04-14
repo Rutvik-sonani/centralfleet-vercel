@@ -150,7 +150,12 @@ const carMakes = [
 
 const vehicleTypes = ["Sedan", "SUV", "Pick-up"]
 
-const years = Array.from({ length: 26 }, (_, i) => (2025 - i).toString())
+const MIN_ALLOWED_VEHICLE_YEAR = 1900
+const MAX_ALLOWED_VEHICLE_YEAR = new Date().getFullYear() + 5
+const years = Array.from(
+  { length: MAX_ALLOWED_VEHICLE_YEAR - MIN_ALLOWED_VEHICLE_YEAR + 1 },
+  (_, i) => (MAX_ALLOWED_VEHICLE_YEAR - i).toString()
+)
 
 // Searchable Dropdown Component
 interface SearchableDropdownProps {
@@ -570,8 +575,8 @@ export default function QuoteRequestPage() {
       
       if (!validateRequired(vehicle.year)) {
         newErrors[`vehicle_${index}_year`] = "Year is required"
-      } else if (parseInt(vehicle.year!) < 1900 || parseInt(vehicle.year!) > new Date().getFullYear() + 1) {
-        newErrors[`vehicle_${index}_year`] = "Please enter a valid year between 1900 and " + (new Date().getFullYear() + 1)
+      } else if (parseInt(vehicle.year!) < MIN_ALLOWED_VEHICLE_YEAR || parseInt(vehicle.year!) > MAX_ALLOWED_VEHICLE_YEAR) {
+        newErrors[`vehicle_${index}_year`] = `Please enter a valid year between ${MIN_ALLOWED_VEHICLE_YEAR} and ${MAX_ALLOWED_VEHICLE_YEAR}`
       }
       
       if (!validateRequired(vehicle.make)) {
