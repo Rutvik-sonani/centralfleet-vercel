@@ -31,8 +31,42 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
 
   console.log('Delivery address:', deliveryAddress)
   
-  const province = normalizeProvinceToCode(deliveryAddress.province)
+  const rawProvinceInput = String(deliveryAddress.province || '').trim()
   const country = deliveryAddress.country.trim().toUpperCase()
+  let province = normalizeProvinceToCode(rawProvinceInput)
+
+  if ((country === 'CANADA' || country === 'CA') && !CANADA_TAX_RATES_BY_PROVINCE[province]) {
+    const upperRaw = rawProvinceInput.toUpperCase()
+    const codeMatch = upperRaw.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+    if (codeMatch?.[1]) {
+      province = codeMatch[1]
+    } else {
+      const provinceNames = [
+        'ALBERTA',
+        'BRITISH COLUMBIA',
+        'MANITOBA',
+        'NEW BRUNSWICK',
+        'NEWFOUNDLAND AND LABRADOR',
+        'NEWFOUNDLAND',
+        'LABRADOR',
+        'NOVA SCOTIA',
+        'NORTHWEST TERRITORIES',
+        'NUNAVUT',
+        'ONTARIO',
+        'PRINCE EDWARD ISLAND',
+        'QUEBEC',
+        'SASKATCHEWAN',
+        'YUKON'
+      ]
+      const detectedName = provinceNames.find((name) => upperRaw.includes(name))
+      if (detectedName) {
+        const normalizedFromName = normalizeProvinceToCode(detectedName)
+        if (CANADA_TAX_RATES_BY_PROVINCE[normalizedFromName]) {
+          province = normalizedFromName
+        }
+      }
+    }
+  }
 
   console.log('Province:', province)
   console.log('Country:', country)
@@ -101,6 +135,77 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
       pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
       zohoTaxId: DEFAULT_ZOHO_TAX_ID
     }
+  }
+}
+
+function resolveDeliveryProvinceFromQuote(quote: any): string {
+  const direct = String(quote?.deliveryState || '').trim()
+  if (direct) {
+    const normalizedDirect = normalizeProvinceToCode(direct)
+    if (CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect]) return normalizedDirect
+  }
+
+  const parts = [
+    String(quote?.deliveryAddress || ''),
+    String(quote?.deliveryCity || ''),
+    String(quote?.deliveryState || ''),
+    String(quote?.deliveryZip || '')
+  ]
+    .map((v) => v.trim())
+    .filter(Boolean)
+  const combinedDeliveryText = parts.join(' ').toUpperCase()
+  if (!combinedDeliveryText) return ''
+
+  const codeMatch = combinedDeliveryText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+  if (codeMatch?.[1]) return codeMatch[1]
+
+  const provinceNames = [
+    'ALBERTA',
+    'BRITISH COLUMBIA',
+    'MANITOBA',
+    'NEW BRUNSWICK',
+    'NEWFOUNDLAND AND LABRADOR',
+    'NEWFOUNDLAND',
+    'LABRADOR',
+    'NOVA SCOTIA',
+    'NORTHWEST TERRITORIES',
+    'NUNAVUT',
+    'ONTARIO',
+    'PRINCE EDWARD ISLAND',
+    'QUEBEC',
+    'SASKATCHEWAN',
+    'YUKON'
+  ]
+
+  const name = provinceNames.find((p) => combinedDeliveryText.includes(p))
+  if (name) {
+    const normalized = normalizeProvinceToCode(name)
+    if (CANADA_TAX_RATES_BY_PROVINCE[normalized]) return normalized
+  }
+
+  return ''
+}
+
+function getDeliveryProvinceDebug(quote: any): {
+  resolvedProvince: string
+  provinceSource: 'deliveryState' | 'deliveryAddress' | 'missing'
+  rawDeliveryState: string
+  rawDeliveryAddress: string
+} {
+  const rawDeliveryState = String(quote?.deliveryState || '').trim()
+  const rawDeliveryAddress = String(quote?.deliveryAddress || '').trim()
+  const resolvedProvince = resolveDeliveryProvinceFromQuote(quote)
+  const normalizedDirect = normalizeProvinceToCode(rawDeliveryState)
+  const hasValidDirectState = Boolean(rawDeliveryState) && Boolean(CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect])
+  const provinceSource: 'deliveryState' | 'deliveryAddress' | 'missing' = hasValidDirectState
+    ? 'deliveryState'
+    : (resolvedProvince ? 'deliveryAddress' : 'missing')
+
+  return {
+    resolvedProvince,
+    provinceSource,
+    rawDeliveryState,
+    rawDeliveryAddress
   }
 }
 
@@ -1143,25 +1248,33 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
     }
     
     // Get tax rates based on delivery address
+    const provinceDebug = getDeliveryProvinceDebug(order.quote)
+    const deliveryProvince = provinceDebug.resolvedProvince
     const deliveryAddress = {
-      province: order.quote.deliveryState,
+      province: deliveryProvince,
       country: 'Canada' // Default to Canada, could be enhanced to parse from deliveryAddress
     }
 
-    console.log('Delivery address:', deliveryAddress);
-
     const taxRates = await getTaxRates(deliveryAddress)
-    console.log('Tax rates:', taxRates);
     const gstAmount = (subtotal * taxRates.gstRate) / 100
     const qstAmount = (subtotal * taxRates.qstRate) / 100
     const hstAmount = (subtotal * taxRates.hstRate) / 100
     const pstAmount = (subtotal * taxRates.pstRate) / 100
-    console.log('GST amount:', gstAmount);
-    console.log('QST amount:', qstAmount);
-    console.log('HST amount:', hstAmount);
-    console.log('PST amount:', pstAmount);
     const totalTaxAmount = gstAmount + qstAmount + hstAmount + pstAmount
     const totalAmount = subtotal + totalTaxAmount
+
+    console.log('[InvoiceTaxDebug][createInvoiceForOrder]', {
+      orderId,
+      orderNumber: order.orderId,
+      subtotal,
+      provinceSource: provinceDebug.provinceSource,
+      rawDeliveryState: provinceDebug.rawDeliveryState,
+      rawDeliveryAddress: provinceDebug.rawDeliveryAddress,
+      resolvedProvince: provinceDebug.resolvedProvince || '(empty)',
+      taxRates,
+      taxAmounts: { gstAmount, qstAmount, hstAmount, pstAmount, totalTaxAmount },
+      totalAmount
+    })
     
     // Create line items based on the specific vehicle for this order
     const lineItems = []
@@ -1278,8 +1391,10 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
     subtotal = Number(invoice.subtotal)
   }
 
+  const provinceDebug = getDeliveryProvinceDebug(order.quote)
+  const deliveryProvince = provinceDebug.resolvedProvince
   const deliveryAddress = {
-    province: order.quote.deliveryState,
+    province: deliveryProvince,
     country: 'Canada'
   }
 
@@ -1291,6 +1406,20 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
   const totalTaxAmount = gstAmount + qstAmount + hstAmount + pstAmount
   const totalAmount = subtotal + totalTaxAmount
   const combinedTaxRate = taxRates.gstRate + taxRates.qstRate + taxRates.hstRate + taxRates.pstRate
+
+  console.log('[InvoiceTaxDebug][updateInvoicePricingForOrder]', {
+    orderId,
+    orderNumber: order.orderId,
+    invoiceId: invoice.invoiceId,
+    subtotal,
+    provinceSource: provinceDebug.provinceSource,
+    rawDeliveryState: provinceDebug.rawDeliveryState,
+    rawDeliveryAddress: provinceDebug.rawDeliveryAddress,
+    resolvedProvince: provinceDebug.resolvedProvince || '(empty)',
+    taxRates,
+    taxAmounts: { gstAmount, qstAmount, hstAmount, pstAmount, totalTaxAmount },
+    totalAmount
+  })
 
   const lineDescription = 'Vehicle Transport Service'
   let lineDetails: string
@@ -2058,8 +2187,10 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
     }
     
     // Get tax rates based on delivery address
+    const provinceDebug = getDeliveryProvinceDebug(order.quote)
+    const deliveryProvince = provinceDebug.resolvedProvince
     const deliveryAddress = {
-      province: order.quote.deliveryState || 'QC',
+      province: deliveryProvince,
       country: 'Canada'
     }
     
@@ -2072,6 +2203,19 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
     const pstAmount = (subtotal * taxRates.pstRate) / 100
     const totalTaxAmount = gstAmount + qstAmount + hstAmount + pstAmount
     const totalAmount = subtotal + totalTaxAmount
+
+    console.log('[InvoiceTaxDebug][createDraftInvoiceForOrder]', {
+      orderId,
+      orderNumber: order.orderId,
+      subtotal,
+      provinceSource: provinceDebug.provinceSource,
+      rawDeliveryState: provinceDebug.rawDeliveryState,
+      rawDeliveryAddress: provinceDebug.rawDeliveryAddress,
+      resolvedProvince: provinceDebug.resolvedProvince || '(empty)',
+      taxRates,
+      taxAmounts: { gstAmount, qstAmount, hstAmount, pstAmount, totalTaxAmount },
+      totalAmount
+    })
     
     // Create line items
     const lineItems = [{

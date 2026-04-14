@@ -2,10 +2,63 @@ import { prisma } from '@/lib/prisma'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
 import { getTaxRates } from '@/lib/invoices'
+import { CANADA_TAX_RATES_BY_PROVINCE, normalizeProvinceToCode } from '@/lib/config/canada-tax-rates'
 
 function toPositiveNumber(value: unknown): number | null {
   const numeric = Number(value)
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null
+}
+
+function resolveDeliveryProvinceFromQuote(quote: {
+  deliveryAddress?: string | null
+  deliveryCity?: string | null
+  deliveryState?: string | null
+  deliveryZip?: string | null
+} | null | undefined): string {
+  const direct = String(quote?.deliveryState || '').trim()
+  if (direct) {
+    const normalizedDirect = normalizeProvinceToCode(direct)
+    if (CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect]) return normalizedDirect
+  }
+
+  const combinedDeliveryText = [
+    String(quote?.deliveryAddress || ''),
+    String(quote?.deliveryCity || ''),
+    String(quote?.deliveryState || ''),
+    String(quote?.deliveryZip || '')
+  ]
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .join(' ')
+    .toUpperCase()
+
+  if (!combinedDeliveryText) return ''
+
+  const codeMatch = combinedDeliveryText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+  if (codeMatch?.[1]) return codeMatch[1]
+
+  const provinceNames = [
+    'ALBERTA',
+    'BRITISH COLUMBIA',
+    'MANITOBA',
+    'NEW BRUNSWICK',
+    'NEWFOUNDLAND AND LABRADOR',
+    'NEWFOUNDLAND',
+    'LABRADOR',
+    'NOVA SCOTIA',
+    'NORTHWEST TERRITORIES',
+    'NUNAVUT',
+    'ONTARIO',
+    'PRINCE EDWARD ISLAND',
+    'QUEBEC',
+    'SASKATCHEWAN',
+    'YUKON'
+  ]
+
+  const name = provinceNames.find((p) => combinedDeliveryText.includes(p))
+  if (!name) return ''
+  const normalized = normalizeProvinceToCode(name)
+  return CANADA_TAX_RATES_BY_PROVINCE[normalized] ? normalized : ''
 }
 
 export async function createZohoPurchaseOrderForOrder(
@@ -169,6 +222,15 @@ export async function createZohoPurchaseOrderForOrder(
     const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
     const poPickupFieldId = process.env.ZOHO_PO_CF_PICKUP_LOCATION_ID || '30379000001898001'
     const poDropoffFieldId = process.env.ZOHO_PO_CF_DROPOFF_LOCATION_ID || '30379000001898007'
+    const deliveryProvinceForPo = resolveDeliveryProvinceFromQuote(orderForZoho.quote)
+    const poTaxRates = await getTaxRates({
+      province: deliveryProvinceForPo,
+      country: 'Canada'
+    })
+    const resolvedPoTaxId =
+      poTaxRates.zohoTaxId ||
+      process.env.ZOHO_PO_TAX_ID ||
+      process.env.ZOHO_BILL_TAX_ID
 
     const pickupLocation = [
       orderForZoho.quote?.pickupAddress,
@@ -209,7 +271,7 @@ export async function createZohoPurchaseOrderForOrder(
           description: poLineDescription,
           rate,
           quantity: 1,
-          tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,
+          ...(resolvedPoTaxId ? { tax_id: resolvedPoTaxId } : {}),
           ...(poItemId ? { item_id: poItemId } : {}),
           ...(poAccountId ? { account_id: poAccountId } : {})
         }
@@ -545,8 +607,12 @@ export async function syncZohoInvoiceForOrder(
         itemId: createdItem.itemId
       }]
 
+  const deliveryProvinceForSync = resolveDeliveryProvinceFromQuote(order.quote)
+  addLog(
+    `Resolved invoice sync delivery province from quote: "${deliveryProvinceForSync || '(empty)'}" (raw deliveryState="${order.quote.deliveryState || ''}", deliveryAddress="${order.quote.deliveryAddress || ''}")`
+  )
   const taxRates = await getTaxRates({
-    province: order.quote.deliveryState,
+    province: deliveryProvinceForSync,
     country: 'Canada'
   })
   const zohoTaxId = taxRates.zohoTaxId || process.env.ZOHO_DEFAULT_TAX_ID || '30379000000251047'
