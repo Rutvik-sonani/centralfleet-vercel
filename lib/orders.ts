@@ -530,7 +530,11 @@ export async function getOrderById(id: number): Promise<Order | null> {
         user: true,
         invoices: {
           where: {
-            deletedAt: null
+            deletedAt: null,
+            status: { not: 'CANCELLED' }
+          },
+          orderBy: {
+            createdAt: 'asc'
           }
         }, // Include active invoices for this order
         Carrier: {
@@ -596,7 +600,11 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
         user: true,
         invoices: {
           where: {
-            deletedAt: null
+            deletedAt: null,
+            status: { not: 'CANCELLED' }
+          },
+          orderBy: {
+            createdAt: 'asc'
           }
         }, // Include active invoices for this order
         Carrier: true
@@ -1243,7 +1251,11 @@ export async function getOrderWithEnhancedDetails(
         user: true,
         invoices: {
           where: {
-            deletedAt: null
+            deletedAt: null,
+            status: { not: 'CANCELLED' }
+          },
+          orderBy: {
+            createdAt: 'asc'
           }
         },
         Carrier: true

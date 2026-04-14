@@ -17,6 +17,7 @@ export async function createZohoPurchaseOrderForOrder(
       where: { id: orderId, deletedAt: null },
       include: {
         Carrier: true,
+        vehicle: true,
         quote: {
           include: {
             carrierQuotes: {
@@ -181,6 +182,23 @@ export async function createZohoPurchaseOrderForOrder(
       orderForZoho.quote?.deliveryZip
     ].filter(Boolean).join(' | ')
 
+    // PO is order-level; use the order's assigned vehicle only.
+    const vehicleForDescription = orderForZoho.vehicle
+    const vehicleSummary = [
+      vehicleForDescription?.year,
+      vehicleForDescription?.make,
+      vehicleForDescription?.model
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const poLineDescription = [
+      'Carrier charge for dispatched order',
+      vehicleSummary || 'Vehicle: N/A',
+      `VIN: ${vehicleForDescription?.vin || 'N/A'}`,
+      `Pickup: ${orderForZoho.quote?.pickupAddress || 'N/A'}`,
+      `Drop-off: ${orderForZoho.quote?.deliveryAddress || 'N/A'}`
+    ].join('\n')
+
     const poPayload = {
       vendor_id: zohoVendorId,
       ...(allowManualPoNumber ? { purchaseorder_number: `PO-${orderForZoho.orderId}` } : {}),
@@ -188,7 +206,7 @@ export async function createZohoPurchaseOrderForOrder(
       date: new Date().toISOString().split('T')[0],
       line_items: [
         {
-          description: `Carrier charge for order ${orderForZoho.orderId}`,
+          description: poLineDescription,
           rate,
           quantity: 1,
           tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,

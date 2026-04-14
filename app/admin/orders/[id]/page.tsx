@@ -3976,7 +3976,7 @@ export default function AdminOrderDetailsPage() {
                           Send Invoice to Customer
                         </Button>
                       ) : null}
-                      {order.invoice && order.invoice.paymentStatus !== "draft" ? (
+                      {false && order.invoice && order.invoice.paymentStatus !== "draft" ? (
                         <Button
                           variant="outline"
                           className="w-full justify-start bg-transparent"
