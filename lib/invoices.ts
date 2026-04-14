@@ -108,10 +108,18 @@ function resolveDeliveryProvinceFromQuote(quote: any): string {
   const direct = String(quote?.deliveryState || '').trim()
   if (direct) return direct
 
-  const deliveryAddress = String(quote?.deliveryAddress || '').toUpperCase()
-  if (!deliveryAddress) return ''
+  const parts = [
+    String(quote?.deliveryAddress || ''),
+    String(quote?.deliveryCity || ''),
+    String(quote?.deliveryState || ''),
+    String(quote?.deliveryZip || '')
+  ]
+    .map((v) => v.trim())
+    .filter(Boolean)
+  const combinedDeliveryText = parts.join(' ').toUpperCase()
+  if (!combinedDeliveryText) return ''
 
-  const codeMatch = deliveryAddress.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+  const codeMatch = combinedDeliveryText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
   if (codeMatch?.[1]) return codeMatch[1]
 
   const provinceNames = [
@@ -132,7 +140,7 @@ function resolveDeliveryProvinceFromQuote(quote: any): string {
     'YUKON'
   ]
 
-  const name = provinceNames.find((p) => deliveryAddress.includes(p))
+  const name = provinceNames.find((p) => combinedDeliveryText.includes(p))
   if (name) {
     const normalized = normalizeProvinceToCode(name)
     if (CANADA_TAX_RATES_BY_PROVINCE[normalized]) return normalized
