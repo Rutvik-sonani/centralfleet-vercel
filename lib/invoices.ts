@@ -31,8 +31,42 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
 
   console.log('Delivery address:', deliveryAddress)
   
-  const province = normalizeProvinceToCode(deliveryAddress.province)
+  const rawProvinceInput = String(deliveryAddress.province || '').trim()
   const country = deliveryAddress.country.trim().toUpperCase()
+  let province = normalizeProvinceToCode(rawProvinceInput)
+
+  if ((country === 'CANADA' || country === 'CA') && !CANADA_TAX_RATES_BY_PROVINCE[province]) {
+    const upperRaw = rawProvinceInput.toUpperCase()
+    const codeMatch = upperRaw.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+    if (codeMatch?.[1]) {
+      province = codeMatch[1]
+    } else {
+      const provinceNames = [
+        'ALBERTA',
+        'BRITISH COLUMBIA',
+        'MANITOBA',
+        'NEW BRUNSWICK',
+        'NEWFOUNDLAND AND LABRADOR',
+        'NEWFOUNDLAND',
+        'LABRADOR',
+        'NOVA SCOTIA',
+        'NORTHWEST TERRITORIES',
+        'NUNAVUT',
+        'ONTARIO',
+        'PRINCE EDWARD ISLAND',
+        'QUEBEC',
+        'SASKATCHEWAN',
+        'YUKON'
+      ]
+      const detectedName = provinceNames.find((name) => upperRaw.includes(name))
+      if (detectedName) {
+        const normalizedFromName = normalizeProvinceToCode(detectedName)
+        if (CANADA_TAX_RATES_BY_PROVINCE[normalizedFromName]) {
+          province = normalizedFromName
+        }
+      }
+    }
+  }
 
   console.log('Province:', province)
   console.log('Country:', country)
@@ -106,7 +140,10 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
 
 function resolveDeliveryProvinceFromQuote(quote: any): string {
   const direct = String(quote?.deliveryState || '').trim()
-  if (direct) return direct
+  if (direct) {
+    const normalizedDirect = normalizeProvinceToCode(direct)
+    if (CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect]) return normalizedDirect
+  }
 
   const parts = [
     String(quote?.deliveryAddress || ''),
@@ -158,7 +195,9 @@ function getDeliveryProvinceDebug(quote: any): {
   const rawDeliveryState = String(quote?.deliveryState || '').trim()
   const rawDeliveryAddress = String(quote?.deliveryAddress || '').trim()
   const resolvedProvince = resolveDeliveryProvinceFromQuote(quote)
-  const provinceSource: 'deliveryState' | 'deliveryAddress' | 'missing' = rawDeliveryState
+  const normalizedDirect = normalizeProvinceToCode(rawDeliveryState)
+  const hasValidDirectState = Boolean(rawDeliveryState) && Boolean(CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect])
+  const provinceSource: 'deliveryState' | 'deliveryAddress' | 'missing' = hasValidDirectState
     ? 'deliveryState'
     : (resolvedProvince ? 'deliveryAddress' : 'missing')
 

@@ -16,7 +16,10 @@ function resolveDeliveryProvinceFromQuote(quote: {
   deliveryZip?: string | null
 } | null | undefined): string {
   const direct = String(quote?.deliveryState || '').trim()
-  if (direct) return direct
+  if (direct) {
+    const normalizedDirect = normalizeProvinceToCode(direct)
+    if (CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect]) return normalizedDirect
+  }
 
   const combinedDeliveryText = [
     String(quote?.deliveryAddress || ''),
