@@ -169,6 +169,14 @@ export async function createZohoPurchaseOrderForOrder(
     const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
     const poPickupFieldId = process.env.ZOHO_PO_CF_PICKUP_LOCATION_ID || '30379000001898001'
     const poDropoffFieldId = process.env.ZOHO_PO_CF_DROPOFF_LOCATION_ID || '30379000001898007'
+    const poTaxRates = await getTaxRates({
+      province: orderForZoho.quote?.deliveryState,
+      country: 'Canada'
+    })
+    const resolvedPoTaxId =
+      poTaxRates.zohoTaxId ||
+      process.env.ZOHO_PO_TAX_ID ||
+      process.env.ZOHO_BILL_TAX_ID
 
     const pickupLocation = [
       orderForZoho.quote?.pickupAddress,
@@ -209,7 +217,7 @@ export async function createZohoPurchaseOrderForOrder(
           description: poLineDescription,
           rate,
           quantity: 1,
-          tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,
+          ...(resolvedPoTaxId ? { tax_id: resolvedPoTaxId } : {}),
           ...(poItemId ? { item_id: poItemId } : {}),
           ...(poAccountId ? { account_id: poAccountId } : {})
         }
