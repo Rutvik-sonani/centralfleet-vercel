@@ -156,9 +156,42 @@ const getMarginColor = (margin: number) => {
   return "text-red-600"
 }
 
-const calculateMargin = (customerPrice?: number, carrierCostPerVehicle?: number): number => {
-  if (!customerPrice || !carrierCostPerVehicle || customerPrice === 0) return 0
-  return Math.round(((customerPrice - carrierCostPerVehicle) / customerPrice) * 100)
+const calculateDisplayMarginPercent = (order: any): number | null => {
+  if (!isOrderDispatched(order)) return null
+
+  const customerPrice = Number(order.customerPrice || order.quote?.totalPrice || 0)
+  if (!customerPrice || customerPrice <= 0) return null
+
+  let carrierCost = 0
+
+  if (order.carrierCost && Number(order.carrierCost) > 0) {
+    carrierCost = Number(order.carrierCost)
+  } else if (order.quote?.selectedCarrierQuoteId && order.quote?.carrierQuotes) {
+    const selectedQuote = order.quote.carrierQuotes.find(
+      (q: any) => q.carrierQuoteId === order.quote.selectedCarrierQuoteId || q.id === order.quote.selectedCarrierQuoteId
+    )
+    if (selectedQuote?.carrierAmount) {
+      carrierCost = Number(selectedQuote.carrierAmount)
+    }
+  } else if (order.quote?.carrierQuotes && order.quote.carrierQuotes.length > 0) {
+    const cheapestQuote = order.quote.carrierQuotes.reduce((cheapest: any, current: any) => {
+      const cheapestPrice = Number(cheapest.carrierAmount) || 0
+      const currentPrice = Number(current.carrierAmount) || 0
+      return currentPrice < cheapestPrice ? current : cheapest
+    })
+    if (cheapestQuote?.carrierAmount) {
+      carrierCost = Number(cheapestQuote.carrierAmount)
+    }
+  }
+
+  if (!carrierCost || carrierCost <= 0) return null
+
+  const vehicleCount = Number(order.quote?.vehicles?.length || 1)
+  const safeVehicleCount = vehicleCount > 0 ? vehicleCount : 1
+  const perVehicleCarrierCost = Math.round(carrierCost / safeVehicleCount)
+  const marginPercent = ((customerPrice - perVehicleCarrierCost) / customerPrice) * 100
+
+  return Number(marginPercent.toFixed(2))
 }
 
 const isOrderDispatched = (order: any): boolean => {
@@ -1346,17 +1379,17 @@ function AdminOrdersContent() {
                                 className="block"
                               >
                                 {(() => {
-                                  if (!isOrderDispatched(order)) {
+                                  const marginPercent = calculateDisplayMarginPercent(order)
+                                  if (marginPercent === null) {
                                     return (
                                       <span className="text-sm font-medium text-gray-500">
                                         —
                                       </span>
                                     )
                                   }
-                                  // const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
                                   return (
-                                    <span className={`text-sm font-medium ${getMarginColor((order as any).marginPercentage || 0)}`}>
-                                      {(order as any).marginPercentage}%
+                                    <span className={`text-sm font-medium ${getMarginColor(marginPercent)}`}>
+                                      {marginPercent}%
                                     </span>
                                   )
                                 })()}
@@ -1527,7 +1560,8 @@ function AdminOrdersContent() {
                                </p>
                              </div>
                              {(() => {
-                               if (!isOrderDispatched(order)) {
+                              const marginPercent = calculateDisplayMarginPercent(order)
+                              if (marginPercent === null) {
                                  return (
                                    <div className="text-right">
                                      <p className="text-xs text-gray-500">Margin</p>
@@ -1537,15 +1571,14 @@ function AdminOrdersContent() {
                                    </div>
                                  )
                                }
-                              //  const margin = calculateMargin(order.customerPrice || order.quote?.totalPrice, order.carrierCost)
-                               return (order as any).marginPercentage && (order as any).marginPercentage > 0 ? (
-                                 <div className="text-right">
-                                   <p className="text-xs text-gray-500">Margin</p>
-                                   <span className={`text-sm font-semibold ${getMarginColor((order as any).marginPercentage || 0)}`}>
-                                     {(order as any).marginPercentage}%
-                                   </span>
-                                 </div>
-                               ) : null
+                              return (
+                                <div className="text-right">
+                                  <p className="text-xs text-gray-500">Margin</p>
+                                  <span className={`text-sm font-semibold ${getMarginColor(marginPercent)}`}>
+                                    {marginPercent}%
+                                  </span>
+                                </div>
+                              )
                              })()}
                            </div>
 

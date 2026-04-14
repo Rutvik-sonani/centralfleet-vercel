@@ -7,6 +7,7 @@ type ZohoSyncEntity =
   | 'quote_vendor_bill_create'
   | 'quote_vendor_po_create'
   | 'order_invoice_confirm'
+  | 'order_invoice_sync_manual'
 type ZohoSyncStatus = 'success' | 'error' | 'info'
 
 export async function logZohoSyncEvent(params: {

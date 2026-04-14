@@ -17,6 +17,7 @@ export async function createZohoPurchaseOrderForOrder(
       where: { id: orderId, deletedAt: null },
       include: {
         Carrier: true,
+        vehicle: true,
         quote: {
           include: {
             carrierQuotes: {
@@ -181,6 +182,23 @@ export async function createZohoPurchaseOrderForOrder(
       orderForZoho.quote?.deliveryZip
     ].filter(Boolean).join(' | ')
 
+    // PO is order-level; use the order's assigned vehicle only.
+    const vehicleForDescription = orderForZoho.vehicle
+    const vehicleSummary = [
+      vehicleForDescription?.year,
+      vehicleForDescription?.make,
+      vehicleForDescription?.model
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const poLineDescription = [
+      'Carrier charge for dispatched order',
+      vehicleSummary || 'Vehicle: N/A',
+      `VIN: ${vehicleForDescription?.vin || 'N/A'}`,
+      `Pickup: ${orderForZoho.quote?.pickupAddress || 'N/A'}`,
+      `Drop-off: ${orderForZoho.quote?.deliveryAddress || 'N/A'}`
+    ].join('\n')
+
     const poPayload = {
       vendor_id: zohoVendorId,
       ...(allowManualPoNumber ? { purchaseorder_number: `PO-${orderForZoho.orderId}` } : {}),
@@ -188,7 +206,7 @@ export async function createZohoPurchaseOrderForOrder(
       date: new Date().toISOString().split('T')[0],
       line_items: [
         {
-          description: `Carrier charge for order ${orderForZoho.orderId}`,
+          description: poLineDescription,
           rate,
           quantity: 1,
           tax_id: process.env.ZOHO_PO_TAX_ID || process.env.ZOHO_BILL_TAX_ID,
@@ -554,14 +572,16 @@ export async function syncZohoInvoiceForOrder(
       : {})
   }
 
+  // Match Zoho row only when BOTH match: our invoice id (invoice_number) and order id (reference_number)
   const existingZohoInvoice = await zohoBooksService.findInvoiceByNumberAndReference(
     invoice.invoiceId,
-    order.orderId
+    order.orderId,
+    invoice.zohoInvoiceId
   )
   addLog(
     existingZohoInvoice?.invoiceId
-      ? `Matched existing Zoho invoice ${existingZohoInvoice.invoiceId} by invoice_number=${invoice.invoiceId} and reference_number=${order.orderId}`
-      : `No Zoho invoice match for invoice_number=${invoice.invoiceId} and reference_number=${order.orderId}`
+      ? `Found Zoho invoice ${existingZohoInvoice.invoiceId} where invoice_number="${invoice.invoiceId}" and reference_number="${order.orderId}" — will UPDATE`
+      : `No Zoho invoice with invoice_number="${invoice.invoiceId}" AND reference_number="${order.orderId}" — will CREATE with these fields and full local line/tax details`
   )
 
   let syncedZohoInvoiceId: string
@@ -591,7 +611,9 @@ export async function syncZohoInvoiceForOrder(
     )
     syncedZohoInvoiceId = created.invoiceId
     mode = 'created'
-    addLog(`Created new Zoho invoice ${syncedZohoInvoiceId} from current local invoice payload`)
+    addLog(
+      `Created new Zoho invoice ${syncedZohoInvoiceId} with invoice_number=${invoice.invoiceId}, reference_number=${order.orderId}, and full local payload`
+    )
   }
 
   await prisma.invoice.update({

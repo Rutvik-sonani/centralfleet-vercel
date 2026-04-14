@@ -46,6 +46,7 @@ export async function middleware(request: NextRequest) {
   const isProtectedAPIRoute = pathname.startsWith('/api/') && 
     !pathname.startsWith('/api/auth') && 
     !pathname.startsWith('/api/test') && 
+    !pathname.startsWith('/api/webhooks/zoho-books/invoice') &&
     !pathname.startsWith('/api/carrier-quote') && 
     !pathname.startsWith('/api/carrier/update-dates') && 
     !pathname.startsWith('/api/carrier/confirm-pickup') && 
