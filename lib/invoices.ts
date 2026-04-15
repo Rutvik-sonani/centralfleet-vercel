@@ -681,11 +681,9 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 
         const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
         const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
-        if (!pickupFieldId || !dropoffFieldId) {
-          console.warn(
-            'Zoho invoice custom field IDs are missing; creating Zoho invoice without pickup/dropoff custom fields'
-          )
-        }
+        const invoiceVinFieldId = process.env.ZOHO_INVOICE_CF_VIN_ID || '30379000001873140'
+        const invoicePickupCityFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_CITY_ID || '30379000001930620'
+        const invoiceDropoffCityFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_CITY_ID || '30379000001930626'
 
         // Strict order: create item first, then create invoice with returned item_id.
         const createdItem = await zohoBooksService.createItemFromVehicle({
@@ -700,6 +698,17 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           description: `Vehicle transport item for order ${orderForZoho.orderId}`
         })
         console.log('Created Zoho item for invoice sync:', createdItem.itemId, createdItem.itemName)
+
+        const invoiceCustomFields = [
+          ...(pickupFieldId ? [{ customfield_id: pickupFieldId, value: pickupLocation || 'N/A' }] : []),
+          ...(dropoffFieldId ? [{ customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }] : []),
+          ...(invoiceVinFieldId ? [{ customfield_id: invoiceVinFieldId, value: vehicleForItem.vin || 'N/A' }] : []),
+          ...(invoicePickupCityFieldId ? [{ customfield_id: invoicePickupCityFieldId, value: orderForZoho.quote.pickupCity || 'N/A' }] : []),
+          ...(invoiceDropoffCityFieldId ? [{ customfield_id: invoiceDropoffCityFieldId, value: orderForZoho.quote.deliveryCity || 'N/A' }] : []),
+        ]
+        if (invoiceCustomFields.length === 0) {
+          console.warn('Zoho invoice custom field IDs are missing; creating Zoho invoice without custom fields')
+        }
 
         // Prepare invoice data for Zoho
         const zohoInvoiceData = {
@@ -720,12 +729,9 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             totalPrice: item.total_price,
             itemId: createdItem.itemId
           })),
-          ...(pickupFieldId && dropoffFieldId
+          ...(invoiceCustomFields.length
             ? {
-                customFields: [
-                  { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
-                  { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
-                ]
+                customFields: invoiceCustomFields
               }
             : {})
         };
@@ -1488,6 +1494,9 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
 
       const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
       const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+      const invoiceVinFieldId = process.env.ZOHO_INVOICE_CF_VIN_ID || '30379000001873140'
+      const invoicePickupCityFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_CITY_ID || '30379000001930620'
+      const invoiceDropoffCityFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_CITY_ID || '30379000001930626'
       const pickupLocation = [
         order.quote.pickupAddress,
         [order.quote.pickupCity, order.quote.pickupState].filter(Boolean).join(', '),
@@ -1503,13 +1512,13 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
         .filter(Boolean)
         .join(' | ')
 
-      const customFields =
-        pickupFieldId && dropoffFieldId
-          ? [
-              { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
-              { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
-            ]
-          : undefined
+      const customFields = [
+        ...(pickupFieldId ? [{ customfield_id: pickupFieldId, value: pickupLocation || 'N/A' }] : []),
+        ...(dropoffFieldId ? [{ customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }] : []),
+        ...(invoiceVinFieldId ? [{ customfield_id: invoiceVinFieldId, value: vehicleSpecific?.vin || 'N/A' }] : []),
+        ...(invoicePickupCityFieldId ? [{ customfield_id: invoicePickupCityFieldId, value: order.quote.pickupCity || 'N/A' }] : []),
+        ...(invoiceDropoffCityFieldId ? [{ customfield_id: invoiceDropoffCityFieldId, value: order.quote.deliveryCity || 'N/A' }] : []),
+      ]
 
       await zohoBooksService.updateInvoiceFromInvoice(
         invoice.zohoInvoiceId,
@@ -1534,7 +1543,7 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
               zohoLineItemId
             }
           ],
-          customFields
+          customFields: customFields.length ? customFields : undefined
         },
         {
           zohoContactId: order.user.zohoContactId,
