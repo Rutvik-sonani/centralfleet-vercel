@@ -10,27 +10,27 @@ import {
 
 // Tax rate lookup function based on delivery address
 export async function getTaxRates(deliveryAddress: any): Promise<{
-  gstRate: number, 
-  qstRate: number, 
-  hstRate: number, 
-  pstRate: number, 
+  gstRate: number,
+  qstRate: number,
+  hstRate: number,
+  pstRate: number,
   zohoTaxId?: string
 }> {
   const DEFAULT_ZOHO_TAX_ID = DEFAULT_CANADA_TAX_RATE.zohoTaxId
 
   if (!deliveryAddress || !deliveryAddress.province || !deliveryAddress.country) {
     console.warn('Invalid delivery address for tax lookup, using default rates')
-    return { 
-      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate, 
-      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate, 
-      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate, 
-      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
+    return {
+      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate,
+      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate,
+      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate,
+      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate,
       zohoTaxId: DEFAULT_ZOHO_TAX_ID
     }
   }
 
   console.log('Delivery address:', deliveryAddress)
-  
+
   const rawProvinceInput = String(deliveryAddress.province || '').trim()
   const country = deliveryAddress.country.trim().toUpperCase()
   let province = normalizeProvinceToCode(rawProvinceInput)
@@ -93,7 +93,7 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
       zohoTaxId: DEFAULT_CANADA_TAX_RATE.zohoTaxId,
     }
   }
-  
+
   try {
     const taxRate = await prisma.taxRate.findFirst({
       where: {
@@ -118,45 +118,45 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
       }
     } else {
       console.warn(`No tax rates found for ${province}, ${country}, using defaults`)
-      return { 
-        gstRate: DEFAULT_CANADA_TAX_RATE.gstRate, 
-        qstRate: DEFAULT_CANADA_TAX_RATE.qstRate, 
-        hstRate: DEFAULT_CANADA_TAX_RATE.hstRate, 
-        pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
+      return {
+        gstRate: DEFAULT_CANADA_TAX_RATE.gstRate,
+        qstRate: DEFAULT_CANADA_TAX_RATE.qstRate,
+        hstRate: DEFAULT_CANADA_TAX_RATE.hstRate,
+        pstRate: DEFAULT_CANADA_TAX_RATE.pstRate,
         zohoTaxId: DEFAULT_ZOHO_TAX_ID
       }
     }
   } catch (error) {
     console.error('Error fetching tax rates:', error)
-    return { 
-      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate, 
-      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate, 
-      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate, 
-      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate, 
+    return {
+      gstRate: DEFAULT_CANADA_TAX_RATE.gstRate,
+      qstRate: DEFAULT_CANADA_TAX_RATE.qstRate,
+      hstRate: DEFAULT_CANADA_TAX_RATE.hstRate,
+      pstRate: DEFAULT_CANADA_TAX_RATE.pstRate,
       zohoTaxId: DEFAULT_ZOHO_TAX_ID
     }
   }
 }
 
-function resolveDeliveryProvinceFromQuote(quote: any): string {
-  const direct = String(quote?.deliveryState || '').trim()
+function resolvePickupProvinceFromQuote(quote: any): string {
+  const direct = String(quote?.pickupState || '').trim()
   if (direct) {
     const normalizedDirect = normalizeProvinceToCode(direct)
     if (CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect]) return normalizedDirect
   }
 
   const parts = [
-    String(quote?.deliveryAddress || ''),
-    String(quote?.deliveryCity || ''),
-    String(quote?.deliveryState || ''),
-    String(quote?.deliveryZip || '')
+    String(quote?.pickupAddress || ''),
+    String(quote?.pickupCity || ''),
+    String(quote?.pickupState || ''),
+    String(quote?.pickupZip || '')
   ]
     .map((v) => v.trim())
     .filter(Boolean)
-  const combinedDeliveryText = parts.join(' ').toUpperCase()
-  if (!combinedDeliveryText) return ''
+  const combinedPickupText = parts.join(' ').toUpperCase()
+  if (!combinedPickupText) return ''
 
-  const codeMatch = combinedDeliveryText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+  const codeMatch = combinedPickupText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
   if (codeMatch?.[1]) return codeMatch[1]
 
   const provinceNames = [
@@ -177,7 +177,7 @@ function resolveDeliveryProvinceFromQuote(quote: any): string {
     'YUKON'
   ]
 
-  const name = provinceNames.find((p) => combinedDeliveryText.includes(p))
+  const name = provinceNames.find((p) => combinedPickupText.includes(p))
   if (name) {
     const normalized = normalizeProvinceToCode(name)
     if (CANADA_TAX_RATES_BY_PROVINCE[normalized]) return normalized
@@ -186,26 +186,26 @@ function resolveDeliveryProvinceFromQuote(quote: any): string {
   return ''
 }
 
-function getDeliveryProvinceDebug(quote: any): {
+function getPickupProvinceDebug(quote: any): {
   resolvedProvince: string
-  provinceSource: 'deliveryState' | 'deliveryAddress' | 'missing'
-  rawDeliveryState: string
-  rawDeliveryAddress: string
+  provinceSource: 'pickupState' | 'pickupAddress' | 'missing'
+  rawPickupState: string
+  rawPickupAddress: string
 } {
-  const rawDeliveryState = String(quote?.deliveryState || '').trim()
-  const rawDeliveryAddress = String(quote?.deliveryAddress || '').trim()
-  const resolvedProvince = resolveDeliveryProvinceFromQuote(quote)
-  const normalizedDirect = normalizeProvinceToCode(rawDeliveryState)
-  const hasValidDirectState = Boolean(rawDeliveryState) && Boolean(CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect])
-  const provinceSource: 'deliveryState' | 'deliveryAddress' | 'missing' = hasValidDirectState
-    ? 'deliveryState'
-    : (resolvedProvince ? 'deliveryAddress' : 'missing')
+  const rawPickupState = String(quote?.pickupState || '').trim()
+  const rawPickupAddress = String(quote?.pickupAddress || '').trim()
+  const resolvedProvince = resolvePickupProvinceFromQuote(quote)
+  const normalizedDirect = normalizeProvinceToCode(rawPickupState)
+  const hasValidDirectState = Boolean(rawPickupState) && Boolean(CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect])
+  const provinceSource: 'pickupState' | 'pickupAddress' | 'missing' = hasValidDirectState
+    ? 'pickupState'
+    : (resolvedProvince ? 'pickupAddress' : 'missing')
 
   return {
     resolvedProvince,
     provinceSource,
-    rawDeliveryState,
-    rawDeliveryAddress
+    rawPickupState,
+    rawPickupAddress
   }
 }
 
@@ -264,7 +264,7 @@ export interface Invoice extends PrismaInvoice {
   }
 }
 
-export interface InvoiceLineItem extends PrismaInvoiceLineItem {}
+export interface InvoiceLineItem extends PrismaInvoiceLineItem { }
 
 export interface InvoiceNote {
   id: string
@@ -434,9 +434,9 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           const sourceOrder = data.organization_id
             ? null
             : await tx.order.findUnique({
-                where: { id: data.order_id },
-                select: { organizationId: true }
-              })
+              where: { id: data.order_id },
+              select: { organizationId: true }
+            })
 
           const invoice = await tx.invoice.create({
             data: {
@@ -520,11 +520,11 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
     }
 
     console.log('DB: Transaction completed successfully')
-    
+
     // Create Zoho Books invoice
     try {
       console.log('Creating Zoho Books invoice for invoice ID:', result.invoice.id);
-      
+
       // Get user and sync customer contact in Zoho if needed
       const user = await prisma.user.findUnique({
         where: { id: data.user_id },
@@ -554,25 +554,25 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             ? existingBillingAddress
             : mainAddress?.address
               ? {
-                  fullName:
-                    (mainAddress.contactPerson || mainAddress.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Customer').trim(),
-                  address: String(mainAddress.address || '').trim(),
-                  city: String(mainAddressDetails.city || mainAddressDetails.locality || '').trim(),
-                  province: String(
-                    mainAddressDetails.province ||
-                    mainAddressDetails.state ||
-                    mainAddressDetails.administrative_area_level_1 ||
-                    ''
-                  ).trim().toUpperCase(),
-                  postalCode: String(
-                    mainAddressDetails.postalCode ||
-                    mainAddressDetails.postal_code ||
-                    mainAddressDetails.zip ||
-                    ''
-                  ).trim().toUpperCase(),
-                  country: String(mainAddressDetails.country || 'Canada').trim(),
-                  placeDetails: mainAddress.placeDetails || null
-                }
+                fullName:
+                  (mainAddress.contactPerson || mainAddress.name || `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Customer').trim(),
+                address: String(mainAddress.address || '').trim(),
+                city: String(mainAddressDetails.city || mainAddressDetails.locality || '').trim(),
+                province: String(
+                  mainAddressDetails.province ||
+                  mainAddressDetails.state ||
+                  mainAddressDetails.administrative_area_level_1 ||
+                  ''
+                ).trim().toUpperCase(),
+                postalCode: String(
+                  mainAddressDetails.postalCode ||
+                  mainAddressDetails.postal_code ||
+                  mainAddressDetails.zip ||
+                  ''
+                ).trim().toUpperCase(),
+                country: String(mainAddressDetails.country || 'Canada').trim(),
+                placeDetails: mainAddress.placeDetails || null
+              }
               : undefined
 
         if (!existingBillingAddress?.address && fallbackBillingAddress?.address) {
@@ -681,11 +681,9 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 
         const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
         const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
-        if (!pickupFieldId || !dropoffFieldId) {
-          console.warn(
-            'Zoho invoice custom field IDs are missing; creating Zoho invoice without pickup/dropoff custom fields'
-          )
-        }
+        const invoiceVinFieldId = process.env.ZOHO_INVOICE_CF_VIN_ID || '30379000001873140'
+        const invoicePickupCityFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_CITY_ID || '30379000001930620'
+        const invoiceDropoffCityFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_CITY_ID || '30379000001930626'
 
         // Strict order: create item first, then create invoice with returned item_id.
         const createdItem = await zohoBooksService.createItemFromVehicle({
@@ -700,6 +698,17 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
           description: `Vehicle transport item for order ${orderForZoho.orderId}`
         })
         console.log('Created Zoho item for invoice sync:', createdItem.itemId, createdItem.itemName)
+
+        const invoiceCustomFields = [
+          ...(pickupFieldId ? [{ customfield_id: pickupFieldId, value: pickupLocation || 'N/A' }] : []),
+          ...(dropoffFieldId ? [{ customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }] : []),
+          ...(invoiceVinFieldId ? [{ customfield_id: invoiceVinFieldId, value: vehicleForItem.vin || 'N/A' }] : []),
+          ...(invoicePickupCityFieldId ? [{ customfield_id: invoicePickupCityFieldId, value: orderForZoho.quote.pickupCity || 'N/A' }] : []),
+          ...(invoiceDropoffCityFieldId ? [{ customfield_id: invoiceDropoffCityFieldId, value: orderForZoho.quote.deliveryCity || 'N/A' }] : []),
+        ]
+        if (invoiceCustomFields.length === 0) {
+          console.warn('Zoho invoice custom field IDs are missing; creating Zoho invoice without custom fields')
+        }
 
         // Prepare invoice data for Zoho
         const zohoInvoiceData = {
@@ -720,13 +729,10 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
             totalPrice: item.total_price,
             itemId: createdItem.itemId
           })),
-          ...(pickupFieldId && dropoffFieldId
+          ...(invoiceCustomFields.length
             ? {
-                customFields: [
-                  { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
-                  { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
-                ]
-              }
+              customFields: invoiceCustomFields
+            }
             : {})
         };
 
@@ -759,7 +765,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
       console.error('Failed to create Zoho Books invoice (continuing with local invoice):', zohoError);
       // Continue with invoice creation even if Zoho fails
     }
-    
+
     // Fetch the complete invoice with relations
     const completeInvoice = await getInvoiceById(result.invoice.id)
     return completeInvoice
@@ -774,7 +780,7 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 }
 
 export async function getInvoicesByUserId(
-  userId: number, 
+  userId: number,
   status?: string,
   options?: {
     limit?: number
@@ -792,44 +798,44 @@ export async function getInvoicesByUserId(
     const useStrictOrganizationScope = activeMembershipCount > 1
     const activeOrganization = organizationInfo
       ? await (prisma as any).organization.findUnique({
-          where: { id: organizationInfo.organizationId },
-          select: { primaryUserId: true }
-        })
+        where: { id: organizationInfo.organizationId },
+        select: { primaryUserId: true }
+      })
       : null
     const legacyOwnerUserId = activeOrganization?.primaryUserId || null
 
     const whereClause: Prisma.InvoiceWhereInput = organizationInfo
       ? {
-          deletedAt: null,
-          ...(useStrictOrganizationScope
-            ? {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  ...(legacyOwnerUserId
-                    ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
-                    : []),
-                ],
-              }
-            : {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  // Backward compatibility for legacy rows created before organizationId was populated.
-                  { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
-                ],
-              }),
-        }
+        deletedAt: null,
+        ...(useStrictOrganizationScope
+          ? {
+            OR: [
+              { organizationId: organizationInfo.organizationId },
+              ...(legacyOwnerUserId
+                ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
+                : []),
+            ],
+          }
+          : {
+            OR: [
+              { organizationId: organizationInfo.organizationId },
+              // Backward compatibility for legacy rows created before organizationId was populated.
+              { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
+            ],
+          }),
+      }
       : {
-          userId: { in: organizationUserIds },
-          deletedAt: null,
-        }
-    
+        userId: { in: organizationUserIds },
+        deletedAt: null,
+      }
+
     if (status && status !== 'all') {
       whereClause.status = status.toUpperCase() as any
     }
-    
+
     // Add search functionality
     if (options?.search) {
-      ;(whereClause as any).AND = [
+      ; (whereClause as any).AND = [
         ...((whereClause as any).AND || []),
         {
           OR: [
@@ -847,10 +853,10 @@ export async function getInvoicesByUserId(
         }
       ]
     }
-    
+
     // Get total count for pagination
     const total = await prisma.invoice.count({ where: whereClause })
-    
+
     const invoices = await prisma.invoice.findMany({
       where: whereClause,
       include: {
@@ -872,7 +878,7 @@ export async function getInvoicesByUserId(
       take: options?.limit,
       skip: options?.offset
     })
-    
+
     return {
       invoices: invoices.map(transformInvoice),
       total
@@ -908,11 +914,11 @@ export async function getInvoiceById(id: number): Promise<Invoice | null> {
         user: true
       }
     })
-    
+
     if (!invoice) return null
-    
+
     const transformedInvoice = transformInvoice(invoice)
-    
+
     // Add customer information for backward compatibility (include phone and billing for invoice view)
     const billing = invoice.user.billingAddress as { address?: string; street?: string; city?: string; province?: string; postalCode?: string } | null
     transformedInvoice.customer = {
@@ -924,7 +930,7 @@ export async function getInvoiceById(id: number): Promise<Invoice | null> {
       phone: invoice.user.phone ?? undefined,
       billing_address: billing ? { street: billing.street ?? billing.address, city: billing.city, province: billing.province, postal_code: billing.postalCode } : undefined
     }
-    
+
     return transformedInvoice
   } catch (error) {
     console.error('Error getting invoice by ID:', error)
@@ -957,11 +963,11 @@ export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice 
         user: true
       }
     })
-    
+
     if (!invoice) return null
-    
+
     const transformedInvoice = transformInvoice(invoice)
-    
+
     // Add customer information for backward compatibility (include phone and billing for invoice view)
     const billing = invoice.user.billingAddress as { address?: string; street?: string; city?: string; province?: string; postalCode?: string } | null
     transformedInvoice.customer = {
@@ -973,7 +979,7 @@ export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice 
       phone: invoice.user.phone ?? undefined,
       billing_address: billing ? { street: billing.street ?? billing.address, city: billing.city, province: billing.province, postal_code: billing.postalCode } : undefined
     }
-    
+
     return transformedInvoice
   } catch (error) {
     console.error('Error getting invoice by invoice ID:', error)
@@ -982,9 +988,9 @@ export async function getInvoiceByInvoiceId(invoiceId: string): Promise<Invoice 
 }
 
 export async function updateInvoiceStatus(
-  id: number, 
+  id: number,
   status: 'unpaid' | 'paid' | 'overdue' | 'processing' | 'cancelled',
-  paymentData?: { 
+  paymentData?: {
     payment_method?: string
     payment_reference?: string
     paid_date?: string
@@ -994,7 +1000,7 @@ export async function updateInvoiceStatus(
     const updateData: Prisma.InvoiceUpdateInput = {
       status: status.toUpperCase() as any
     }
-    
+
     // Add payment data if provided
     if (paymentData) {
       if (paymentData.payment_method) {
@@ -1009,7 +1015,7 @@ export async function updateInvoiceStatus(
         updateData.paidDate = new Date()
       }
     }
-    
+
     const updatedInvoice = await prisma.invoice.update({
       where: { id },
       data: updateData
@@ -1020,16 +1026,16 @@ export async function updateInvoiceStatus(
       const invoiceForNotification = await getInvoiceById(id)
       if (invoiceForNotification) {
         const { createPaymentNotification, createReminderNotification } = await import('./notifications')
-        
+
         const statusMessages = {
           'paid': `Payment for invoice ${invoiceForNotification.invoiceId} has been received and processed`,
           'processing': `Payment for invoice ${invoiceForNotification.invoiceId} is being processed`,
           'overdue': `Invoice ${invoiceForNotification.invoiceId} is now overdue. Please make payment as soon as possible`,
           'cancelled': `Invoice ${invoiceForNotification.invoiceId} has been cancelled`
         }
-        
+
         const isImportant = ['paid', 'overdue'].includes(status.toLowerCase())
-        
+
         if (status.toLowerCase() === 'paid') {
           await createPaymentNotification(
             invoiceForNotification.userId,
@@ -1055,19 +1061,19 @@ export async function updateInvoiceStatus(
           await createSystemNotification(
             invoiceForNotification.userId,
             'Invoice Update',
-            statusMessages[status.toLowerCase() as keyof typeof statusMessages] || 
+            statusMessages[status.toLowerCase() as keyof typeof statusMessages] ||
             `Invoice ${invoiceForNotification.invoiceId} status has been updated to ${status}`,
             `/invoices/${invoiceForNotification.invoiceId}`,
             isImportant
           )
         }
-        
+
         console.log(`✅ Notification created for invoice ${invoiceForNotification.invoiceId} status: ${status}`)
       }
     } catch (notifError) {
       console.error('Error creating invoice status notification:', notifError)
     }
-    
+
     return await getInvoiceById(id)
   } catch (error) {
     console.error('Error updating invoice status:', error)
@@ -1086,33 +1092,33 @@ export async function getInvoiceSummary(userId: number) {
     const useStrictOrganizationScope = activeMembershipCount > 1
     const activeOrganization = organizationInfo
       ? await (prisma as any).organization.findUnique({
-          where: { id: organizationInfo.organizationId },
-          select: { primaryUserId: true }
-        })
+        where: { id: organizationInfo.organizationId },
+        select: { primaryUserId: true }
+      })
       : null
     const legacyOwnerUserId = activeOrganization?.primaryUserId || null
     const baseWhere: Prisma.InvoiceWhereInput = organizationInfo
       ? {
-          deletedAt: null,
-          ...(useStrictOrganizationScope
-            ? {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  ...(legacyOwnerUserId
-                    ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
-                    : []),
-                ],
-              }
-            : {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  // Backward compatibility for legacy rows created before organizationId was populated.
-                  { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
-                ],
-              }),
-        }
+        deletedAt: null,
+        ...(useStrictOrganizationScope
+          ? {
+            OR: [
+              { organizationId: organizationInfo.organizationId },
+              ...(legacyOwnerUserId
+                ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
+                : []),
+            ],
+          }
+          : {
+            OR: [
+              { organizationId: organizationInfo.organizationId },
+              // Backward compatibility for legacy rows created before organizationId was populated.
+              { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
+            ],
+          }),
+      }
       : { userId: { in: organizationUserIds }, deletedAt: null }
-    
+
     const [
       totalInvoices,
       unpaidInvoices,
@@ -1159,7 +1165,7 @@ export async function getInvoiceSummary(userId: number) {
         }
       })
     ])
-    
+
     return {
       total_invoices: totalInvoices,
       unpaid_invoices: unpaidInvoices,
@@ -1202,21 +1208,21 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
         user: true
       }
     })
-    
+
     if (!order || !order.quote) {
       console.error('Order or quote not found for invoice creation')
       return null
     }
-    
+
     // Check if invoice already exists for this order (excluding cancelled ones)
     const existingInvoice = await prisma.invoice.findFirst({
-      where: { 
+      where: {
         orderId,
         deletedAt: null,
         status: { not: 'CANCELLED' }
       }
     })
-    
+
     if (existingInvoice) {
       // cancel the existing invoice
       await prisma.invoice.update({
@@ -1227,11 +1233,11 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       console.log('Cancelling existing invoice:', existingInvoice.id)
       // return await getInvoiceById(existingInvoice.id)
     }
-    
+
     // Calculate amounts - prioritize order.customerPrice over quote prices
     let subtotal = 0
     const vehicleSpecific = order.vehicle || order.quote.vehicles?.[0] // Get the specific vehicle or fallback
-    
+
     if (order.customerPrice) {
       // Use the latest customer price from the order (highest priority)
       subtotal = Number(order.customerPrice)
@@ -1246,16 +1252,16 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       console.warn('No pricing information available for order:', orderId)
       subtotal = 1000 // Default fallback price
     }
-    
-    // Get tax rates based on delivery address
-    const provinceDebug = getDeliveryProvinceDebug(order.quote)
-    const deliveryProvince = provinceDebug.resolvedProvince
-    const deliveryAddress = {
-      province: deliveryProvince,
-      country: 'Canada' // Default to Canada, could be enhanced to parse from deliveryAddress
+
+    // Get tax rates based on pickup address
+    const provinceDebug = getPickupProvinceDebug(order.quote)
+    const pickupProvince = provinceDebug.resolvedProvince
+    const pickupAddress = {
+      province: pickupProvince,
+      country: 'Canada' // Default to Canada, could be enhanced to parse from pickupAddress
     }
 
-    const taxRates = await getTaxRates(deliveryAddress)
+    const taxRates = await getTaxRates(pickupAddress)
     const gstAmount = (subtotal * taxRates.gstRate) / 100
     const qstAmount = (subtotal * taxRates.qstRate) / 100
     const hstAmount = (subtotal * taxRates.hstRate) / 100
@@ -1268,17 +1274,17 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       orderNumber: order.orderId,
       subtotal,
       provinceSource: provinceDebug.provinceSource,
-      rawDeliveryState: provinceDebug.rawDeliveryState,
-      rawDeliveryAddress: provinceDebug.rawDeliveryAddress,
+      rawPickupState: provinceDebug.rawPickupState,
+      rawPickupAddress: provinceDebug.rawPickupAddress,
       resolvedProvince: provinceDebug.resolvedProvince || '(empty)',
       taxRates,
       taxAmounts: { gstAmount, qstAmount, hstAmount, pstAmount, totalTaxAmount },
       totalAmount
     })
-    
+
     // Create line items based on the specific vehicle for this order
     const lineItems = []
-    
+
     if (vehicleSpecific) {
       lineItems.push({
         description: 'Vehicle Transport Service',
@@ -1296,9 +1302,9 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
         total_price: subtotal
       })
     }
-    
+
     console.log(`Creating invoice for order ${order.orderId} with vehicle-specific pricing: $${subtotal}`)
-    
+
     // Create the invoice
     const invoiceData: CreateInvoiceData = {
       order_id: orderId,
@@ -1333,7 +1339,7 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
     }
 
     console.log('Invoice data:', invoiceData);
-    
+
     return await createInvoice(invoiceData)
   } catch (error) {
     console.error('Error creating invoice for order:', error)
@@ -1391,14 +1397,14 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
     subtotal = Number(invoice.subtotal)
   }
 
-  const provinceDebug = getDeliveryProvinceDebug(order.quote)
-  const deliveryProvince = provinceDebug.resolvedProvince
-  const deliveryAddress = {
-    province: deliveryProvince,
+  const provinceDebug = getPickupProvinceDebug(order.quote)
+  const pickupProvince = provinceDebug.resolvedProvince
+  const pickupAddress = {
+    province: pickupProvince,
     country: 'Canada'
   }
 
-  const taxRates = await getTaxRates(deliveryAddress)
+  const taxRates = await getTaxRates(pickupAddress)
   const gstAmount = (subtotal * taxRates.gstRate) / 100
   const qstAmount = (subtotal * taxRates.qstRate) / 100
   const hstAmount = (subtotal * taxRates.hstRate) / 100
@@ -1413,8 +1419,8 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
     invoiceId: invoice.invoiceId,
     subtotal,
     provinceSource: provinceDebug.provinceSource,
-    rawDeliveryState: provinceDebug.rawDeliveryState,
-    rawDeliveryAddress: provinceDebug.rawDeliveryAddress,
+    rawPickupState: provinceDebug.rawPickupState,
+    rawPickupAddress: provinceDebug.rawPickupAddress,
     resolvedProvince: provinceDebug.resolvedProvince || '(empty)',
     taxRates,
     taxAmounts: { gstAmount, qstAmount, hstAmount, pstAmount, totalTaxAmount },
@@ -1488,6 +1494,9 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
 
       const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
       const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+      const invoiceVinFieldId = process.env.ZOHO_INVOICE_CF_VIN_ID || '30379000001873140'
+      const invoicePickupCityFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_CITY_ID || '30379000001930620'
+      const invoiceDropoffCityFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_CITY_ID || '30379000001930626'
       const pickupLocation = [
         order.quote.pickupAddress,
         [order.quote.pickupCity, order.quote.pickupState].filter(Boolean).join(', '),
@@ -1503,13 +1512,13 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
         .filter(Boolean)
         .join(' | ')
 
-      const customFields =
-        pickupFieldId && dropoffFieldId
-          ? [
-              { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
-              { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
-            ]
-          : undefined
+      const customFields = [
+        ...(pickupFieldId ? [{ customfield_id: pickupFieldId, value: pickupLocation || 'N/A' }] : []),
+        ...(dropoffFieldId ? [{ customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }] : []),
+        ...(invoiceVinFieldId ? [{ customfield_id: invoiceVinFieldId, value: vehicleSpecific?.vin || 'N/A' }] : []),
+        ...(invoicePickupCityFieldId ? [{ customfield_id: invoicePickupCityFieldId, value: order.quote.pickupCity || 'N/A' }] : []),
+        ...(invoiceDropoffCityFieldId ? [{ customfield_id: invoiceDropoffCityFieldId, value: order.quote.deliveryCity || 'N/A' }] : []),
+      ]
 
       await zohoBooksService.updateInvoiceFromInvoice(
         invoice.zohoInvoiceId,
@@ -1534,7 +1543,7 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
               zohoLineItemId
             }
           ],
-          customFields
+          customFields: customFields.length ? customFields : undefined
         },
         {
           zohoContactId: order.user.zohoContactId,
@@ -1637,7 +1646,7 @@ export async function updateInvoiceDetails(
 ): Promise<Invoice | null> {
   try {
     const data: Prisma.InvoiceUpdateInput = {}
-    
+
     if (updateData.issue_date) {
       data.issueDate = new Date(updateData.issue_date)
     }
@@ -1753,7 +1762,7 @@ export async function updateCustomerInfo(
 
     // Update user information
     const userData: Prisma.UserUpdateInput = {}
-    
+
     if (customerData.first_name !== undefined) {
       userData.firstName = customerData.first_name
     }
@@ -1858,7 +1867,7 @@ function transformInvoiceLineItem(lineItem: any): InvoiceLineItem {
 // Generate unique draft invoice ID
 async function generateDraftInvoiceId(): Promise<string> {
   const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  
+
   // Get the highest counter for today (check both regular invoices and draft invoices)
   const [lastInvoice, lastDraftInvoice] = await Promise.all([
     prisma.invoice.findFirst({
@@ -1882,18 +1891,18 @@ async function generateDraftInvoiceId(): Promise<string> {
       }
     })
   ])
-  
+
   let counter = 1
-  
+
   // Check both regular and draft invoices to get the highest number
   const lastInvoiceNumber = lastInvoice ? parseInt(lastInvoice.invoiceId.split('-')[2]) : 0
   const lastDraftInvoiceNumber = lastDraftInvoice ? parseInt(lastDraftInvoice.draftInvoiceId.split('-')[2]) : 0
-  
+
   const maxNumber = Math.max(lastInvoiceNumber, lastDraftInvoiceNumber)
   if (maxNumber > 0) {
     counter = maxNumber + 1
   }
-  
+
   return `INV-${today}-${counter.toString().padStart(4, '0')}`
 }
 
@@ -1937,17 +1946,17 @@ export interface CreateDraftInvoiceData {
 export async function createDraftInvoice(data: CreateDraftInvoiceData): Promise<DraftInvoice | null> {
   try {
     console.log('DB: Starting draft invoice creation transaction')
-    
+
     const result = await prisma.$transaction(async (tx) => {
       // Generate unique draft invoice ID
       console.log('DB: Generating draft invoice ID')
       const draftInvoiceId = await generateDraftInvoiceId()
       console.log('DB: Generated draft invoice ID:', draftInvoiceId)
-      
+
       // Set dates
       const issueDate = new Date()
       const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days from now
-      
+
       // Create draft invoice
       console.log('DB: Creating draft invoice with data:', {
         draftInvoiceId,
@@ -1956,7 +1965,7 @@ export async function createDraftInvoice(data: CreateDraftInvoiceData): Promise<
         subtotal: data.subtotal,
         totalAmount: data.total_amount
       })
-      
+
       const draftInvoice = await tx.draftInvoice.create({
         data: {
           draftInvoiceId,
@@ -1989,15 +1998,15 @@ export async function createDraftInvoice(data: CreateDraftInvoiceData): Promise<
           fromTaxId: data.from_tax_id
         }
       })
-      
+
       console.log('DB: Draft invoice created with ID:', draftInvoice.id)
-      
+
       // Create line items
       if (data.line_items && data.line_items.length > 0) {
         console.log('DB: Creating draft invoice line items:', data.line_items.length)
-        
+
         const lineItems = await Promise.all(
-          data.line_items.map(item => 
+          data.line_items.map(item =>
             tx.draftInvoiceLineItem.create({
               data: {
                 draftInvoiceId: draftInvoice.id,
@@ -2010,13 +2019,13 @@ export async function createDraftInvoice(data: CreateDraftInvoiceData): Promise<
             })
           )
         )
-        
+
         console.log('DB: Created draft invoice line items:', lineItems.length)
       }
-      
+
       return draftInvoice
     })
-    
+
     console.log('DB: Draft invoice creation transaction completed successfully')
     return await getDraftInvoiceById(result.id)
   } catch (error: any) {
@@ -2046,11 +2055,11 @@ export async function getDraftInvoiceById(id: number): Promise<DraftInvoice | nu
         user: true
       }
     })
-    
+
     if (!draftInvoice) {
       return null
     }
-    
+
     return transformDraftInvoice(draftInvoice)
   } catch (error: any) {
     console.error('Error getting draft invoice by ID:', error)
@@ -2062,7 +2071,7 @@ export async function getDraftInvoiceById(id: number): Promise<DraftInvoice | nu
 export async function getDraftInvoiceByOrderId(orderId: number): Promise<DraftInvoice | null> {
   try {
     const draftInvoice = await prisma.draftInvoice.findFirst({
-      where: { 
+      where: {
         orderId,
         status: 'draft'
       },
@@ -2082,11 +2091,11 @@ export async function getDraftInvoiceByOrderId(orderId: number): Promise<DraftIn
         user: true
       }
     })
-    
+
     if (!draftInvoice) {
       return null
     }
-    
+
     return transformDraftInvoice(draftInvoice)
   } catch (error: any) {
     console.error('Error getting draft invoice by order ID:', error)
@@ -2098,7 +2107,7 @@ export async function getDraftInvoiceByOrderId(orderId: number): Promise<DraftIn
 export async function getDraftInvoiceByDraftInvoiceId(draftInvoiceId: string): Promise<DraftInvoice | null> {
   try {
     const draftInvoice = await prisma.draftInvoice.findFirst({
-      where: { 
+      where: {
         draftInvoiceId,
         status: 'draft'
       },
@@ -2118,11 +2127,11 @@ export async function getDraftInvoiceByDraftInvoiceId(draftInvoiceId: string): P
         user: true
       }
     })
-    
+
     if (!draftInvoice) {
       return null
     }
-    
+
     return transformDraftInvoice(draftInvoice)
   } catch (error: any) {
     console.error('Error getting draft invoice by draft invoice ID:', error)
@@ -2149,29 +2158,29 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
         user: true
       }
     })
-    
+
     if (!order || !order.quote) {
       console.error('Order or quote not found for draft invoice creation')
       return null
     }
-    
+
     // Check if draft invoice already exists for this order
     const existingDraftInvoice = await prisma.draftInvoice.findFirst({
-      where: { 
+      where: {
         orderId,
         status: 'draft'
       }
     })
-    
+
     if (existingDraftInvoice) {
       console.log('Draft invoice already exists for order:', orderId)
       return await getDraftInvoiceById(existingDraftInvoice.id)
     }
-    
+
     // Calculate amounts - prioritize order.customerPrice over quote prices
     let subtotal = 0
     const vehicleSpecific = order.vehicle || order.quote.vehicles?.[0]
-    
+
     if (order.customerPrice) {
       // Use the latest customer price from the order (highest priority)
       subtotal = Number(order.customerPrice)
@@ -2185,17 +2194,17 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
       console.error('No pricing information available for draft invoice creation')
       return null
     }
-    
-    // Get tax rates based on delivery address
-    const provinceDebug = getDeliveryProvinceDebug(order.quote)
-    const deliveryProvince = provinceDebug.resolvedProvince
-    const deliveryAddress = {
-      province: deliveryProvince,
+
+    // Get tax rates based on pickup address
+    const provinceDebug = getPickupProvinceDebug(order.quote)
+    const pickupProvince = provinceDebug.resolvedProvince
+    const pickupAddress = {
+      province: pickupProvince,
       country: 'Canada'
     }
-    
-    const taxRates = await getTaxRates(deliveryAddress)
-    
+
+    const taxRates = await getTaxRates(pickupAddress)
+
     // Calculate tax amounts
     const gstAmount = (subtotal * taxRates.gstRate) / 100
     const qstAmount = (subtotal * taxRates.qstRate) / 100
@@ -2209,14 +2218,14 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
       orderNumber: order.orderId,
       subtotal,
       provinceSource: provinceDebug.provinceSource,
-      rawDeliveryState: provinceDebug.rawDeliveryState,
-      rawDeliveryAddress: provinceDebug.rawDeliveryAddress,
+      rawPickupState: provinceDebug.rawPickupState,
+      rawPickupAddress: provinceDebug.rawPickupAddress,
       resolvedProvince: provinceDebug.resolvedProvince || '(empty)',
       taxRates,
       taxAmounts: { gstAmount, qstAmount, hstAmount, pstAmount, totalTaxAmount },
       totalAmount
     })
-    
+
     // Create line items
     const lineItems = [{
       description: `Vehicle Transport - ${vehicleSpecific ? `${vehicleSpecific.year} ${vehicleSpecific.make} ${vehicleSpecific.model}${vehicleSpecific.type ? ` ${vehicleSpecific.type}` : ''}`.trim() : 'Vehicle'}`,
@@ -2225,9 +2234,9 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
       unit_price: subtotal,
       total_price: subtotal
     }]
-    
+
     console.log(`Creating draft invoice for order ${order.orderId} with vehicle-specific pricing: $${subtotal}`)
-    
+
     // Create the draft invoice
     const draftInvoiceData: CreateDraftInvoiceData = {
       order_id: orderId,
@@ -2259,7 +2268,7 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
     }
 
     console.log('Draft invoice data:', draftInvoiceData);
-    
+
     return await createDraftInvoice(draftInvoiceData)
   } catch (error: any) {
     console.error('Error creating draft invoice for order:', error)
@@ -2271,12 +2280,12 @@ export async function createDraftInvoiceForOrder(orderId: number): Promise<Draft
 export async function deleteDraftInvoiceForOrder(orderId: number): Promise<boolean> {
   try {
     const result = await prisma.draftInvoice.deleteMany({
-      where: { 
+      where: {
         orderId,
         status: 'draft'
       }
     })
-    
+
     console.log(`Deleted ${result.count} draft invoice(s) for order ${orderId}`)
     return true
   } catch (error: any) {

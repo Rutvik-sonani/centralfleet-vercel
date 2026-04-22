@@ -9,32 +9,32 @@ function toPositiveNumber(value: unknown): number | null {
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null
 }
 
-function resolveDeliveryProvinceFromQuote(quote: {
-  deliveryAddress?: string | null
-  deliveryCity?: string | null
-  deliveryState?: string | null
-  deliveryZip?: string | null
+function resolvePickupProvinceFromQuote(quote: {
+  pickupAddress?: string | null
+  pickupCity?: string | null
+  pickupState?: string | null
+  pickupZip?: string | null
 } | null | undefined): string {
-  const direct = String(quote?.deliveryState || '').trim()
+  const direct = String(quote?.pickupState || '').trim()
   if (direct) {
     const normalizedDirect = normalizeProvinceToCode(direct)
     if (CANADA_TAX_RATES_BY_PROVINCE[normalizedDirect]) return normalizedDirect
   }
 
-  const combinedDeliveryText = [
-    String(quote?.deliveryAddress || ''),
-    String(quote?.deliveryCity || ''),
-    String(quote?.deliveryState || ''),
-    String(quote?.deliveryZip || '')
+  const combinedPickupText = [
+    String(quote?.pickupAddress || ''),
+    String(quote?.pickupCity || ''),
+    String(quote?.pickupState || ''),
+    String(quote?.pickupZip || '')
   ]
     .map((v) => v.trim())
     .filter(Boolean)
     .join(' ')
     .toUpperCase()
 
-  if (!combinedDeliveryText) return ''
+  if (!combinedPickupText) return ''
 
-  const codeMatch = combinedDeliveryText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
+  const codeMatch = combinedPickupText.match(/\b(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)\b/)
   if (codeMatch?.[1]) return codeMatch[1]
 
   const provinceNames = [
@@ -55,7 +55,7 @@ function resolveDeliveryProvinceFromQuote(quote: {
     'YUKON'
   ]
 
-  const name = provinceNames.find((p) => combinedDeliveryText.includes(p))
+  const name = provinceNames.find((p) => combinedPickupText.includes(p))
   if (!name) return ''
   const normalized = normalizeProvinceToCode(name)
   return CANADA_TAX_RATES_BY_PROVINCE[normalized] ? normalized : ''
@@ -222,9 +222,12 @@ export async function createZohoPurchaseOrderForOrder(
     const allowManualPoNumber = process.env.ZOHO_PO_ALLOW_MANUAL_NUMBER === 'true'
     const poPickupFieldId = process.env.ZOHO_PO_CF_PICKUP_LOCATION_ID || '30379000001898001'
     const poDropoffFieldId = process.env.ZOHO_PO_CF_DROPOFF_LOCATION_ID || '30379000001898007'
-    const deliveryProvinceForPo = resolveDeliveryProvinceFromQuote(orderForZoho.quote)
+    const poVinFieldId = process.env.ZOHO_PO_CF_VIN_ID || '30379000001930632'
+    const poPickupCityFieldId = process.env.ZOHO_PO_CF_PICKUP_CITY_ID || '30379000001930638'
+    const poDropoffCityFieldId = process.env.ZOHO_PO_CF_DROPOFF_CITY_ID || '30379000001930644'
+    const pickupProvinceForPo = resolvePickupProvinceFromQuote(orderForZoho.quote)
     const poTaxRates = await getTaxRates({
-      province: deliveryProvinceForPo,
+      province: pickupProvinceForPo,
       country: 'Canada'
     })
     const resolvedPoTaxId =
@@ -279,7 +282,10 @@ export async function createZohoPurchaseOrderForOrder(
       notes: `Auto-generated PO for order ${orderForZoho.orderId}. Quote: ${orderForZoho.quote?.quoteId}. Carrier: ${carrierName}.`,
       custom_fields: [
         { customfield_id: poPickupFieldId, value: pickupLocation || 'N/A' },
-        { customfield_id: poDropoffFieldId, value: dropoffLocation || 'N/A' }
+        { customfield_id: poDropoffFieldId, value: dropoffLocation || 'N/A' },
+        { customfield_id: poVinFieldId, value: vehicleForDescription?.vin || 'N/A' },
+        { customfield_id: poPickupCityFieldId, value: orderForZoho.quote?.pickupCity || 'N/A' },
+        { customfield_id: poDropoffCityFieldId, value: orderForZoho.quote?.deliveryCity || 'N/A' }
       ]
     }
 
@@ -472,25 +478,25 @@ export async function syncZohoInvoiceForOrder(
       ? existingBillingAddress
       : mainAddress?.address
         ? {
-            fullName:
-              (mainAddress.contactPerson || mainAddress.name || `${order.user.firstName || ''} ${order.user.lastName || ''}`.trim() || 'Customer').trim(),
-            address: String(mainAddress.address || '').trim(),
-            city: String(mainAddressDetails.city || mainAddressDetails.locality || '').trim(),
-            province: String(
-              mainAddressDetails.province ||
-              mainAddressDetails.state ||
-              mainAddressDetails.administrative_area_level_1 ||
-              ''
-            ).trim().toUpperCase(),
-            postalCode: String(
-              mainAddressDetails.postalCode ||
-              mainAddressDetails.postal_code ||
-              mainAddressDetails.zip ||
-              ''
-            ).trim().toUpperCase(),
-            country: String(mainAddressDetails.country || 'Canada').trim(),
-            placeDetails: mainAddress.placeDetails || null
-          }
+          fullName:
+            (mainAddress.contactPerson || mainAddress.name || `${order.user.firstName || ''} ${order.user.lastName || ''}`.trim() || 'Customer').trim(),
+          address: String(mainAddress.address || '').trim(),
+          city: String(mainAddressDetails.city || mainAddressDetails.locality || '').trim(),
+          province: String(
+            mainAddressDetails.province ||
+            mainAddressDetails.state ||
+            mainAddressDetails.administrative_area_level_1 ||
+            ''
+          ).trim().toUpperCase(),
+          postalCode: String(
+            mainAddressDetails.postalCode ||
+            mainAddressDetails.postal_code ||
+            mainAddressDetails.zip ||
+            ''
+          ).trim().toUpperCase(),
+          country: String(mainAddressDetails.country || 'Canada').trim(),
+          placeDetails: mainAddress.placeDetails || null
+        }
         : undefined
 
   if (!existingBillingAddress?.address && fallbackBillingAddress?.address) {
@@ -588,31 +594,34 @@ export async function syncZohoInvoiceForOrder(
 
   const pickupFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_LOCATION_ID
   const dropoffFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_LOCATION_ID
+  const invoiceVinFieldId = process.env.ZOHO_INVOICE_CF_VIN_ID || '30379000001873140'
+  const invoicePickupCityFieldId = process.env.ZOHO_INVOICE_CF_PICKUP_CITY_ID || '30379000001930620'
+  const invoiceDropoffCityFieldId = process.env.ZOHO_INVOICE_CF_DROPOFF_CITY_ID || '30379000001930626'
 
   const lineItemsForSync = invoice.lineItems.length
     ? invoice.lineItems.map((item) => ({
-        description: item.description || 'Vehicle Transport Service',
-        details: item.details || undefined,
-        quantity: Number(item.quantity || 1),
-        unitPrice: Number(item.unitPrice || 0),
-        totalPrice: Number(item.totalPrice || 0),
-        itemId: createdItem.itemId
-      }))
+      description: item.description || 'Vehicle Transport Service',
+      details: item.details || undefined,
+      quantity: Number(item.quantity || 1),
+      unitPrice: Number(item.unitPrice || 0),
+      totalPrice: Number(item.totalPrice || 0),
+      itemId: createdItem.itemId
+    }))
     : [{
-        description: 'Vehicle Transport Service',
-        details: `${vehicleForItem.year || ''} ${vehicleForItem.make || ''} ${vehicleForItem.model || ''}`.trim() || 'Vehicle transport',
-        quantity: 1,
-        unitPrice: Number(invoice.subtotal || 0),
-        totalPrice: Number(invoice.subtotal || 0),
-        itemId: createdItem.itemId
-      }]
+      description: 'Vehicle Transport Service',
+      details: `${vehicleForItem.year || ''} ${vehicleForItem.make || ''} ${vehicleForItem.model || ''}`.trim() || 'Vehicle transport',
+      quantity: 1,
+      unitPrice: Number(invoice.subtotal || 0),
+      totalPrice: Number(invoice.subtotal || 0),
+      itemId: createdItem.itemId
+    }]
 
-  const deliveryProvinceForSync = resolveDeliveryProvinceFromQuote(order.quote)
+  const pickupProvinceForSync = resolvePickupProvinceFromQuote(order.quote)
   addLog(
-    `Resolved invoice sync delivery province from quote: "${deliveryProvinceForSync || '(empty)'}" (raw deliveryState="${order.quote.deliveryState || ''}", deliveryAddress="${order.quote.deliveryAddress || ''}")`
+    `Resolved invoice sync pickup province from quote: "${pickupProvinceForSync || '(empty)'}" (raw pickupState="${order.quote.pickupState || ''}", pickupAddress="${order.quote.pickupAddress || ''}")`
   )
   const taxRates = await getTaxRates({
-    province: deliveryProvinceForSync,
+    province: pickupProvinceForSync,
     country: 'Canada'
   })
   const zohoTaxId = taxRates.zohoTaxId || process.env.ZOHO_DEFAULT_TAX_ID || '30379000000251047'
@@ -628,14 +637,13 @@ export async function syncZohoInvoiceForOrder(
     notes: invoice.notes || `Invoice for order ${order.orderId}`,
     terms: invoice.terms || 'Terms & Conditions apply',
     lineItems: lineItemsForSync,
-    ...(pickupFieldId && dropoffFieldId
-      ? {
-          customFields: [
-            { customfield_id: pickupFieldId, value: pickupLocation || 'N/A' },
-            { customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }
-          ]
-        }
-      : {})
+    customFields: [
+      ...(pickupFieldId ? [{ customfield_id: pickupFieldId, value: pickupLocation || 'N/A' }] : []),
+      ...(dropoffFieldId ? [{ customfield_id: dropoffFieldId, value: dropoffLocation || 'N/A' }] : []),
+      ...(invoiceVinFieldId ? [{ customfield_id: invoiceVinFieldId, value: vehicleForItem.vin || 'N/A' }] : []),
+      ...(invoicePickupCityFieldId ? [{ customfield_id: invoicePickupCityFieldId, value: order.quote.pickupCity || 'N/A' }] : []),
+      ...(invoiceDropoffCityFieldId ? [{ customfield_id: invoiceDropoffCityFieldId, value: order.quote.deliveryCity || 'N/A' }] : []),
+    ]
   }
 
   // Match Zoho row only when BOTH match: our invoice id (invoice_number) and order id (reference_number)
