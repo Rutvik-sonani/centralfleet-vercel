@@ -75,9 +75,6 @@ export function transformInvoiceToReactPDF(apiInvoice: Invoice): ReactPDFInvoice
   const taxAmountNum = toNum(inv.tax_amount)
   const totalAmountNum = toNum(inv.total_amount)
   const taxRateNum = toNum(inv.tax_rate)
-  const effectiveTaxRate = subtotalNum > 0 ? (taxAmountNum / subtotalNum) * 100 : 0
-  const inferredHstRate = effectiveTaxRate >= 14.5 && effectiveTaxRate <= 15.5 ? 15 : 0
-
   const gstRateDb = toNum(inv.gst_rate)
   const pstRateDb = toNum(inv.pst_rate)
   const qstRateDb = toNum(inv.qst_rate)
@@ -94,35 +91,16 @@ export function transformInvoiceToReactPDF(apiInvoice: Invoice): ReactPDFInvoice
     return (subtotalNum * rate) / 100
   }
 
-  const resolvedTax = (() => {
-    // If HST is active, suppress GST/PST label rows even if those fields still contain defaults.
-    if (hstRateDb > 0 || inferredHstRate > 0) {
-      const hstRateResolved = hstRateDb > 0 ? hstRateDb : inferredHstRate
-      const hstAmountResolved =
-        computeAmount(hstRateResolved, hstAmountDb) || taxAmountNum || (subtotalNum * hstRateResolved) / 100
-      return {
-        gstRate: undefined as number | undefined,
-        gstAmount: 0,
-        qstRate: undefined as number | undefined,
-        qstAmount: 0,
-        hstRate: hstRateResolved,
-        hstAmount: hstAmountResolved,
-        pstRate: undefined as number | undefined,
-        pstAmount: 0,
-      }
-    }
-
-    return {
-      gstRate: gstRateDb > 0 ? gstRateDb : undefined,
-      gstAmount: computeAmount(gstRateDb, gstAmountDb),
-      qstRate: qstRateDb > 0 ? qstRateDb : undefined,
-      qstAmount: computeAmount(qstRateDb, qstAmountDb),
-      hstRate: hstRateDb > 0 ? hstRateDb : undefined,
-      hstAmount: computeAmount(hstRateDb, hstAmountDb),
-      pstRate: pstRateDb > 0 ? pstRateDb : undefined,
-      pstAmount: computeAmount(pstRateDb, pstAmountDb),
-    }
-  })()
+  const resolvedTax = {
+    gstRate: gstRateDb > 0 ? gstRateDb : undefined,
+    gstAmount: computeAmount(gstRateDb, gstAmountDb),
+    qstRate: qstRateDb > 0 ? qstRateDb : undefined,
+    qstAmount: computeAmount(qstRateDb, qstAmountDb),
+    hstRate: hstRateDb > 0 ? hstRateDb : undefined,
+    hstAmount: computeAmount(hstRateDb, hstAmountDb),
+    pstRate: pstRateDb > 0 ? pstRateDb : undefined,
+    pstAmount: computeAmount(pstRateDb, pstAmountDb),
+  }
 
   return {
     number: inv.invoice_id,

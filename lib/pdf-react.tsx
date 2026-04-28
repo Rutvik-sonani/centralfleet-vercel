@@ -525,19 +525,22 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
   // Note: we intentionally render only the full formatted address line
   // (see pickupDetails/deliveryDetails) to avoid duplicate city headings.
 
-  // Pick the label that matches the active tax jurisdiction.
-  // Important: `gstRate` may still be populated in the DB as a default (e.g. 5),
-  // so we must not show GST unless GST is actually > 0.
-  const taxLabel =
-    data.hstRate != null && data.hstRate > 0
-      ? `HST (${data.hstRate.toFixed(2)}%)`
-      : data.gstRate != null && data.gstRate > 0
-        ? `GST (${data.gstRate.toFixed(2)}%)`
-        : data.qstRate != null && data.qstRate > 0
-          ? `QST (${data.qstRate.toFixed(2)}%)`
-          : data.pstRate != null && data.pstRate > 0
-            ? `PST (${data.pstRate.toFixed(2)}%)`
-            : `Tax (${(data.taxRate || 0).toFixed(1)}%)`
+  const taxRows: Array<{ label: string; amount: number }> = []
+  if ((data.gstRate ?? 0) > 0 && (data.gstAmount ?? 0) > 0) {
+    taxRows.push({ label: `GST (${(data.gstRate || 0).toFixed(2)}%)`, amount: data.gstAmount || 0 })
+  }
+  if ((data.qstRate ?? 0) > 0 && (data.qstAmount ?? 0) > 0) {
+    taxRows.push({ label: `QST (${(data.qstRate || 0).toFixed(2)}%)`, amount: data.qstAmount || 0 })
+  }
+  if ((data.hstRate ?? 0) > 0 && (data.hstAmount ?? 0) > 0) {
+    taxRows.push({ label: `HST (${(data.hstRate || 0).toFixed(2)}%)`, amount: data.hstAmount || 0 })
+  }
+  if ((data.pstRate ?? 0) > 0 && (data.pstAmount ?? 0) > 0) {
+    taxRows.push({ label: `PST (${(data.pstRate || 0).toFixed(2)}%)`, amount: data.pstAmount || 0 })
+  }
+  if (taxRows.length === 0 && (data.tax || 0) > 0) {
+    taxRows.push({ label: `Tax (${(data.taxRate || 0).toFixed(1)}%)`, amount: data.tax || 0 })
+  }
 
   const InvoiceDoc = () => (
     <Document>
@@ -620,10 +623,12 @@ export async function generateInvoicePDFBuffer(data: ReactPDFInvoice): Promise<B
               <Text style={styles.totalsLabel}>Subtotal</Text>
               <Text style={styles.totalsValue}>{currency(data.subtotal)}</Text>
             </View>
-            <View style={styles.totalsRow}>
-              <Text style={styles.totalsLabel}>{taxLabel}</Text>
-              <Text style={styles.totalsValue}>{currency(data.tax)}</Text>
-            </View>
+            {taxRows.map((row, idx) => (
+              <View style={styles.totalsRow} key={`tax-${idx}`}>
+                <Text style={styles.totalsLabel}>{row.label}</Text>
+                <Text style={styles.totalsValue}>{currency(row.amount)}</Text>
+              </View>
+            ))}
             <View style={styles.totalsTotal}>
               <Text style={styles.totalsTotalLabel}>Total Due</Text>
               <Text style={styles.totalsTotalValue}>{currency(data.amount)}</Text>

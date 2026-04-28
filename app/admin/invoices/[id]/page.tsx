@@ -1125,8 +1125,6 @@ export default function AdminInvoiceDetailsPage() {
       zip: (apiInvoice.order.quote as any).deliveryZip || ''
     } : null
     
-    // Tax precedence: if HST is applied, hide/show only HST to avoid "GST (5%)" labels
-    // that can remain populated in the DB even when HST is the active tax jurisdiction.
     const gstRate = (apiInvoice as any).gst_rate || 0
     const pstRate = (apiInvoice as any).pst_rate || 0
     const qstRate = (apiInvoice as any).qst_rate || 0
@@ -1171,33 +1169,16 @@ export default function AdminInvoiceDetailsPage() {
       return (apiInvoice.subtotal * rate) / 100
     }
 
-    const resolved = (() => {
-      if (hstRateNum > 0) {
-        return {
-          gstRate: undefined,
-          gstAmount: 0,
-          qstRate: undefined,
-          qstAmount: 0,
-          pstRate: undefined,
-          pstAmount: 0,
-          hstRate: hstRateNum,
-          hstAmount:
-            computeAmount(hstRateNum, hstAmountNum) ||
-            (apiInvoice.tax_amount || (apiInvoice.subtotal * hstRateNum) / 100),
-        }
-      }
-
-      return {
-        gstRate: gstRateNum,
-        gstAmount: computeAmount(gstRateNum, gstAmountNum),
-        qstRate: qstRateNum,
-        qstAmount: computeAmount(qstRateNum, qstAmountNum),
-        hstRate: hstRateNum,
-        hstAmount: computeAmount(hstRateNum, hstAmountNum),
-        pstRate: pstRateNum,
-        pstAmount: computeAmount(pstRateNum, pstAmountNum),
-      }
-    })()
+    const resolved = {
+      gstRate: gstRateNum,
+      gstAmount: computeAmount(gstRateNum, gstAmountNum),
+      qstRate: qstRateNum,
+      qstAmount: computeAmount(qstRateNum, qstAmountNum),
+      hstRate: hstRateNum,
+      hstAmount: computeAmount(hstRateNum, hstAmountNum),
+      pstRate: pstRateNum,
+      pstAmount: computeAmount(pstRateNum, pstAmountNum),
+    }
 
     return {
       number: apiInvoice.invoice_id,
