@@ -438,10 +438,12 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
                         <span className="label">Subtotal</span>
                         <span className="value">{data.subtotalLabel}</span>
                       </div>
-                      <div className="inv-totals__row">
-                        <span className="label">{data.taxLabel}</span>
-                        <span className="value">{data.taxAmountFormatted}</span>
-                      </div>
+                      {data.taxRows.map((row, idx) => (
+                        <div className="inv-totals__row" key={`tax-${idx}`}>
+                          <span className="label">{row.label}</span>
+                          <span className="value">{row.amountFormatted}</span>
+                        </div>
+                      ))}
                       <div className="inv-totals__total">
                         <span className="label">Total Due</span>
                         <span className="value">{data.totalDue}</span>

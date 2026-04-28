@@ -1,6 +1,5 @@
 import { PrismaClient } from '@prisma/client'
 import { emailQueueService } from './services/email-queue-service'
-import { Dropdown } from 'react-day-picker'
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined
@@ -37,8 +36,26 @@ export const setMiddlewareBypass = (bypass: boolean) => {
   middlewareBypass = bypass
 }
 
+type PrismaMiddleware = (params: any, next: (params: any) => Promise<any>) => Promise<any>
+
+const usePrismaMiddleware = (middleware: PrismaMiddleware) => {
+  const prismaWithMiddleware = prisma as PrismaClient & {
+    $use?: (mw: PrismaMiddleware) => void
+  }
+
+  if (typeof prismaWithMiddleware.$use === 'function') {
+    prismaWithMiddleware.$use(middleware)
+    return
+  }
+
+  // Prisma versions without $use should not crash app startup.
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn('[PRISMA] $use is unavailable; skipping middleware registration')
+  }
+}
+
 // Quote creation middleware - send customer confirmation
-prisma.$use(async (params, next) => {
+usePrismaMiddleware(async (params, next) => {
   if (params.model === 'Quote' && params.action === 'create') {
     const result = await next(params)
     
@@ -95,7 +112,7 @@ prisma.$use(async (params, next) => {
 })
 
 // Quote status change middleware - send quote ready and acceptance emails
-prisma.$use(async (params, next) => {
+usePrismaMiddleware(async (params, next) => {
   // Skip middleware entirely if bypass is enabled (for bulk operations)
   if (middlewareBypass) {
     return next(params)
@@ -236,7 +253,7 @@ prisma.$use(async (params, next) => {
 })
 
 // CarrierQuoteRequest creation middleware - send carrier quote request email only for CQR-* IDs (outbound quote requests)
-prisma.$use(async (params, next) => {
+usePrismaMiddleware(async (params, next) => {
   if (params.model === 'CarrierQuoteRequest' && params.action === 'create') {
     const result = await next(params)
 
@@ -312,7 +329,7 @@ prisma.$use(async (params, next) => {
 })
 
 // Order status change middleware - send status-based emails
-prisma.$use(async (params, next) => {
+usePrismaMiddleware(async (params, next) => {
   // Skip middleware entirely if bypass is enabled (for bulk operations)
   if (middlewareBypass) {
     return next(params)
@@ -808,7 +825,7 @@ prisma.$use(async (params, next) => {
 
 
 // Invoice payment confirmation middleware
-prisma.$use(async (params, next) => {
+usePrismaMiddleware(async (params, next) => {
   if (params.model === 'Invoice' && params.action === 'update') {
     const result = await next(params)
     

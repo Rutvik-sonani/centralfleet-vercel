@@ -42,6 +42,10 @@ export interface InvoiceViewData {
   subtotalLabel: string
   taxLabel: string
   taxAmountFormatted: string
+  taxRows: Array<{
+    label: string
+    amountFormatted: string
+  }>
   totalDue: string
   footerText: string
   footerLegal: string
@@ -194,25 +198,39 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
   const hstRate = toNum(taxSource.hst_rate ?? taxSource.hstRate)
   const pstRate = toNum(taxSource.pst_rate ?? taxSource.pstRate)
   const qstRate = toNum(taxSource.qst_rate ?? taxSource.qstRate)
+  const gstAmount = toNum(taxSource.gst_amount ?? taxSource.gstAmount)
+  const hstAmount = toNum(taxSource.hst_amount ?? taxSource.hstAmount)
+  const pstAmount = toNum(taxSource.pst_amount ?? taxSource.pstAmount)
+  const qstAmount = toNum(taxSource.qst_amount ?? taxSource.qstAmount)
   const taxRate = toNum(taxSource.tax_rate ?? taxSource.taxRate)
-  const subtotalNum = toNum(taxSource.subtotal)
   const taxAmountNum = toNum(taxSource.tax_amount ?? taxSource.taxAmount)
-  const effectiveTaxRate = subtotalNum > 0 ? (taxAmountNum / subtotalNum) * 100 : 0
-  const inferredHstRate = effectiveTaxRate >= 14.5 && effectiveTaxRate <= 15.5 ? 15 : 0
-  const hstRateForLabel = hstRate > 0 ? hstRate : inferredHstRate
+  const taxRows: Array<{ label: string; amountFormatted: string }> = []
+  if (gstRate > 0 && gstAmount > 0) {
+    taxRows.push({
+      label: `GST (${formatPercentValue(gstRate)}%)`,
+      amountFormatted: currency(gstAmount),
+    })
+  }
+  if (qstRate > 0 && qstAmount > 0) {
+    taxRows.push({
+      label: `QST (${formatPercentValue(qstRate)}%)`,
+      amountFormatted: currency(qstAmount),
+    })
+  }
+  if (hstRate > 0 && hstAmount > 0) {
+    taxRows.push({
+      label: `HST (${formatPercentValue(hstRate)}%)`,
+      amountFormatted: currency(hstAmount),
+    })
+  }
+  if (pstRate > 0 && pstAmount > 0) {
+    taxRows.push({
+      label: `PST (${formatPercentValue(pstRate)}%)`,
+      amountFormatted: currency(pstAmount),
+    })
+  }
 
-  // Rates are stored in DB as percents (e.g. 13 for 13%).
-  // If HST is applied, prefer HST even when hst_rate is missing but effective tax is ~15%.
-  const taxLabel =
-    hstRateForLabel > 0
-      ? `HST (${formatPercentValue(hstRateForLabel)}%)`
-      : gstRate > 0
-        ? `GST (${formatPercentValue(gstRate)}%)`
-        : pstRate > 0
-          ? `PST (${formatPercentValue(pstRate)}%)`
-          : qstRate > 0
-            ? `QST (${formatPercentValue(qstRate)}%)`
-            : `Tax (${taxRate.toFixed(1)}%)`
+  const taxLabel = taxRows.length > 0 ? taxRows[0].label : `Tax (${taxRate.toFixed(1)}%)`
 
   return {
     number: apiInvoice.invoice_id,
@@ -268,6 +286,14 @@ export function transformInvoiceForView(apiInvoice: Invoice): InvoiceViewData {
   subtotalLabel: currency(apiInvoice.subtotal),
   taxLabel,
   taxAmountFormatted: currency(apiInvoice.tax_amount),
+  taxRows: taxRows.length > 0
+    ? taxRows
+    : [
+        {
+          label: taxLabel,
+          amountFormatted: currency(taxAmountNum),
+        },
+      ],
   totalDue: currency(apiInvoice.total_amount),
   footerText: `Questions about this invoice? Contact our accounting team at <strong>${company.phone}</strong> or email ${company.email}`,
     footerLegal: `Payment is due within 30 days of the invoice date. ${company.name} — ${company.address.city}, ${company.address.province}`,
