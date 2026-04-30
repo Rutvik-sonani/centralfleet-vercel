@@ -232,36 +232,83 @@ export async function POST(request: NextRequest) {
       `Final tax breakdown gst=${breakdown.gstAmount}, qst=${breakdown.qstAmount}, hst=${breakdown.hstAmount}, pst=${breakdown.pstAmount}`
     )
 
-    await prisma.invoice.update({
-      where: { id: localInvoice.id },
-      data: {
-        zohoInvoiceId,
-        subtotal: subTotal,
-        taxRate: effectiveRate,
-        taxAmount: taxTotal,
-        totalAmount: total,
-        gstRate: breakdown.gstRate,
-        gstAmount: breakdown.gstAmount,
-        qstRate: breakdown.qstRate,
-        qstAmount: breakdown.qstAmount,
-        hstRate: breakdown.hstRate,
-        hstAmount: breakdown.hstAmount,
-        pstRate: breakdown.pstRate,
-        pstAmount: breakdown.pstAmount,
+    const zohoLineItems = Array.isArray(zohoInvoice?.line_items) ? zohoInvoice.line_items : []
+    const normalizedLineItems = zohoLineItems.map((item: any) => {
+      const quantity = Math.max(1, Math.round(toNum(item?.quantity) || 1))
+      const unitPrice = toNum(item?.rate)
+      const totalPrice = toNum(item?.item_total) || unitPrice * quantity
+      return {
+        unitPrice,
+        totalPrice
       }
+    })
+    addTrace(`Zoho line items parsed count=${normalizedLineItems.length}`)
+
+    await prisma.$transaction(async (tx) => {
+      await tx.invoice.update({
+        where: { id: localInvoice.id },
+        data: {
+          zohoInvoiceId,
+          subtotal: subTotal,
+          taxRate: effectiveRate,
+          taxAmount: taxTotal,
+          totalAmount: total,
+          gstRate: breakdown.gstRate,
+          gstAmount: breakdown.gstAmount,
+          qstRate: breakdown.qstRate,
+          qstAmount: breakdown.qstAmount,
+          hstRate: breakdown.hstRate,
+          hstAmount: breakdown.hstAmount,
+          pstRate: breakdown.pstRate,
+          pstAmount: breakdown.pstAmount,
+        }
+      })
+
+      await tx.order.update({
+        where: { id: localInvoice.orderId },
+        data: {
+          customerPrice: subTotal
+        }
+      })
+
+      if (normalizedLineItems.length > 0) {
+        const existingLineItems = await tx.invoiceLineItem.findMany({
+          where: { invoiceId: localInvoice.id },
+          orderBy: { id: 'asc' }
+        })
+
+        const countToUpdate = Math.min(existingLineItems.length, normalizedLineItems.length)
+        for (let i = 0; i < countToUpdate; i++) {
+          const target = existingLineItems[i]
+          const incoming = normalizedLineItems[i]
+          await tx.invoiceLineItem.update({
+            where: { id: target.id },
+            data: {
+              unitPrice: incoming.unitPrice,
+              totalPrice: incoming.totalPrice
+            }
+          })
+        }
+      }
+
+      await tx.invoiceNote.create({
+        data: {
+          invoiceId: localInvoice.id,
+          content: `Zoho webhook sync applied from Zoho invoice ${zohoInvoiceId}. Totals, order customer price, and line item amounts refreshed for consistency.`,
+          type: 'SYSTEM_UPDATE',
+          authorName: 'Zoho Webhook',
+          activityType: 'zoho_sync',
+          isInternal: true
+        }
+      })
     })
     addTrace(`Updated local invoice ${localInvoice.invoiceId} financial fields`)
-
-    await prisma.invoiceNote.create({
-      data: {
-        invoiceId: localInvoice.id,
-        content: `Zoho webhook sync applied from Zoho invoice ${zohoInvoiceId}. Totals/taxes refreshed for consistency.`,
-        type: 'SYSTEM_UPDATE',
-        authorName: 'Zoho Webhook',
-        activityType: 'zoho_sync',
-        isInternal: true
-      }
-    })
+    addTrace(`Updated order ${localInvoice.order.orderId} customer price to ${subTotal} (subtotal before tax)`)
+    if (normalizedLineItems.length > 0) {
+      addTrace(`Updated local line item amounts from Zoho count=${normalizedLineItems.length}`)
+    } else {
+      addTrace('Skipped line item replacement because Zoho line items are empty')
+    }
     addTrace('Created invoice note for webhook sync')
 
     return NextResponse.json({

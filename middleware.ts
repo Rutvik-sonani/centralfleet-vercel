@@ -47,6 +47,7 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith('/api/auth') && 
     !pathname.startsWith('/api/test') && 
     !pathname.startsWith('/api/webhooks/zoho-books/invoice') &&
+    !pathname.startsWith('/api/webhooks/zoho-books/purchase-order') &&
     !pathname.startsWith('/api/carrier-quote') && 
     !pathname.startsWith('/api/carrier/update-dates') && 
     !pathname.startsWith('/api/carrier/confirm-pickup') && 

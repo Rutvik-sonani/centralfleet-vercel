@@ -202,6 +202,24 @@ interface ZohoPurchaseOrderResponse {
   };
 }
 
+interface ZohoPurchaseOrderDetailResponse {
+  purchaseorder: {
+    purchaseorder_id: string;
+    purchaseorder_number?: string;
+    reference_number?: string;
+    total?: number;
+    sub_total?: number;
+    tax_total?: number;
+    line_items?: Array<{
+      rate?: number;
+      quantity?: number;
+      item_total?: number;
+      total?: number;
+      amount?: number;
+    }>;
+  };
+}
+
 interface ZohoBillRequest {
   vendor_id: string;
   bill_number?: string;
@@ -1054,6 +1072,10 @@ export class ZohoBooksService {
 
   async updatePurchaseOrder(purchaseOrderId: string, data: ZohoPurchaseOrderRequest): Promise<ZohoPurchaseOrderResponse> {
     return this.makeRequest<ZohoPurchaseOrderResponse>(`/purchaseorders/${purchaseOrderId}`, 'PUT', data);
+  }
+
+  async getPurchaseOrder(purchaseOrderId: string): Promise<ZohoPurchaseOrderDetailResponse> {
+    return this.makeRequest<ZohoPurchaseOrderDetailResponse>(`/purchaseorders/${purchaseOrderId}`, 'GET');
   }
 
   async createBill(data: ZohoBillRequest): Promise<ZohoBillResponse> {
