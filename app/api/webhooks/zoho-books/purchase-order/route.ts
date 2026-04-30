@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
     })
 
     const nextCarrierCostPerVehicle = poNetAmount / vehicleCount
-    const nextCarrierCost = semantics === 'per_vehicle' ? nextCarrierCostPerVehicle : poTotal
+    const nextCarrierCost = semantics === 'per_vehicle' ? nextCarrierCostPerVehicle : poNetAmount
     const customerPrice = toNum(order.customerPrice)
     const nextMargin = customerPrice - nextCarrierCostPerVehicle
     const nextMarginPercentage = customerPrice > 0 ? (nextMargin / customerPrice) * 100 : 0
@@ -222,6 +222,22 @@ export async function POST(request: NextRequest) {
     })
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error)
+    const missingInZoho =
+      errMsg.includes('Zoho API Error 1002') &&
+      errMsg.toLowerCase().includes('purchase order does not exist')
+    if (missingInZoho) {
+      addTrace('Zoho purchase order not found, returning 404')
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Zoho purchase order not found',
+          requestId,
+          trace
+        },
+        { status: 404 }
+      )
+    }
+
     addTrace(`Webhook failed: ${errMsg}`)
     console.error('Zoho purchase order webhook sync failed:', error)
     return NextResponse.json(
