@@ -344,6 +344,18 @@ export async function createZohoPurchaseOrderForOrder(
 
 export async function markZohoInvoiceConfirmedForOrder(orderId: number): Promise<void> {
   try {
+    const deliveredAt = new Date()
+    const deliveryIssueDate = new Date(
+      deliveredAt.getFullYear(),
+      deliveredAt.getMonth(),
+      deliveredAt.getDate()
+    )
+    const deliveryDueDate = new Date(
+      deliveryIssueDate.getFullYear(),
+      deliveryIssueDate.getMonth() + 1,
+      deliveryIssueDate.getDate()
+    )
+
     const invoice = await prisma.invoice.findFirst({
       where: {
         orderId,
@@ -351,9 +363,19 @@ export async function markZohoInvoiceConfirmedForOrder(orderId: number): Promise
         status: { not: 'CANCELLED' }
       },
       orderBy: { createdAt: 'desc' },
-      select: {
-        invoiceId: true,
-        zohoInvoiceId: true
+      include: {
+        lineItems: true,
+        order: {
+          select: {
+            orderId: true
+          }
+        },
+        user: {
+          select: {
+            zohoContactId: true,
+            zohoBillingAddressId: true
+          }
+        }
       }
     })
 
@@ -367,29 +389,77 @@ export async function markZohoInvoiceConfirmedForOrder(orderId: number): Promise
       return
     }
 
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        issueDate: deliveryIssueDate,
+        dueDate: deliveryDueDate
+      }
+    })
+
     if (!invoice.zohoInvoiceId) {
       await logZohoSyncEvent({
         entity: 'order_invoice_confirm',
         status: 'info',
-        message: 'Skipped Zoho invoice confirmation: local invoice not linked to Zoho',
+        message: 'Updated local invoice date from delivered date; skipped Zoho invoice sync because local invoice is not linked to Zoho',
         metadata: {
           orderId,
-          invoiceId: invoice.invoiceId
+          invoiceId: invoice.invoiceId,
+          issueDate: deliveryIssueDate.toISOString().split('T')[0],
+          dueDate: deliveryDueDate.toISOString().split('T')[0]
         }
       })
       return
     }
+
+    const localLineItems = invoice.lineItems.length
+      ? invoice.lineItems.map((item) => ({
+        description: item.description || 'Vehicle Transport Service',
+        details: item.details || undefined,
+        quantity: Number(item.quantity || 1),
+        unitPrice: Number(item.unitPrice || 0),
+        totalPrice: Number(item.totalPrice || 0)
+      }))
+      : [{
+        description: 'Vehicle Transport Service',
+        quantity: 1,
+        unitPrice: Number(invoice.subtotal || 0),
+        totalPrice: Number(invoice.subtotal || 0)
+      }]
+
+    await zohoBooksService.updateInvoiceFromInvoice(
+      invoice.zohoInvoiceId,
+      {
+        userId: invoice.userId,
+        invoiceNumber: invoice.invoiceId,
+        referenceNumber: invoice.order?.orderId || undefined,
+        issueDate: deliveryIssueDate,
+        dueDate: deliveryDueDate,
+        subtotal: Number(invoice.subtotal || 0),
+        taxAmount: Number(invoice.taxAmount || 0),
+        totalAmount: Number(invoice.totalAmount || 0),
+        notes: invoice.notes || undefined,
+        terms: invoice.terms || undefined,
+        lineItems: localLineItems
+      },
+      {
+        zohoContactId: invoice.user?.zohoContactId || undefined,
+        zohoBillingAddressId: invoice.user?.zohoBillingAddressId || undefined
+      }
+    )
 
     await zohoBooksService.markInvoiceAsSent(invoice.zohoInvoiceId)
 
     await logZohoSyncEvent({
       entity: 'order_invoice_confirm',
       status: 'success',
-      message: 'Zoho invoice marked as confirmed/sent on delivery',
+      message: 'Local and Zoho invoice dates updated from delivered date; Zoho invoice marked as confirmed/sent on delivery',
       metadata: {
         orderId,
         invoiceId: invoice.invoiceId,
-        zohoInvoiceId: invoice.zohoInvoiceId
+        zohoInvoiceId: invoice.zohoInvoiceId,
+        issueDate: deliveryIssueDate.toISOString().split('T')[0],
+        dueDate: deliveryDueDate.toISOString().split('T')[0]
       }
     })
   } catch (error) {
