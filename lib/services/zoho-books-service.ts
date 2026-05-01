@@ -99,7 +99,6 @@ interface ZohoInvoiceRequest {
   invoice_number: string;
   reference_number?: string;
   date: string;
-  due_date?: string;
   is_discount_before_tax?: boolean;
   discount_type?: string;
   is_inclusive_tax?: boolean;
@@ -834,7 +833,6 @@ export class ZohoBooksService {
     invoiceNumber: string;
     referenceNumber?: string;
     issueDate: Date;
-    dueDate?: Date;
     subtotal: number;
     taxAmount: number;
     totalAmount: number;
@@ -874,7 +872,6 @@ export class ZohoBooksService {
       invoice_number: invoice.invoiceNumber,
       ...(invoice.referenceNumber ? { reference_number: invoice.referenceNumber } : {}),
       date: invoice.issueDate.toISOString().split('T')[0], // YYYY-MM-DD format
-      ...(invoice.dueDate ? { due_date: invoice.dueDate.toISOString().split('T')[0] } : {}),
       is_discount_before_tax: true,
       discount_type: "item_level",
       is_inclusive_tax: false,
@@ -901,7 +898,6 @@ export class ZohoBooksService {
     referenceNumber?: string;
     userId: number;
     issueDate: Date;
-    dueDate?: Date;
     subtotal: number;
     taxAmount: number;
     totalAmount: number;
@@ -936,7 +932,6 @@ export class ZohoBooksService {
       referenceNumber?: string;
       userId: number;
       issueDate: Date;
-      dueDate?: Date;
       subtotal: number;
       taxAmount: number;
       totalAmount: number;
