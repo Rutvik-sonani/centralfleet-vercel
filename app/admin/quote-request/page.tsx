@@ -455,7 +455,12 @@ export default function QuoteRequestPage() {
   const [showBookingConfirmation, setShowBookingConfirmation] = useState<string | null>(null)
   const [showQuoteRequestConfirmation, setShowQuoteRequestConfirmation] = useState<string | null>(null)
   const [isGeneratingQuotes, setIsGeneratingQuotes] = useState(false)
-  const hasFieldErrors = Object.entries(errors).some(([key, value]) => key !== "submit" && Boolean(value))
+  const hasFieldErrors = Object.entries(errors).some(([key, value]) => {
+    if (key === "submit") return false
+    // VIN lookup failures/warnings should not block manual submission.
+    if (key.startsWith("vin_lookup_")) return false
+    return Boolean(value)
+  })
   const [savedAddresses, setSavedAddresses] = useState<any[]>([])
   const [loadingSavedAddresses, setLoadingSavedAddresses] = useState(false)
   const [showPickupAddressBook, setShowPickupAddressBook] = useState(false)
