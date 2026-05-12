@@ -891,7 +891,9 @@ export async function updateOrderStatus(
           console.warn(`⚠️ No active invoice found to email for delivered order ${updatedOrder.orderId}`)
         }
 
+        const { syncInvoiceDatesOnDelivery } = await import('../services/invoice-delivery-date-sync-service')
         const { markZohoInvoiceConfirmedForOrder } = await import('../services/zoho-order-finance-service')
+        await syncInvoiceDatesOnDelivery(orderId)
         await markZohoInvoiceConfirmedForOrder(orderId)
       } catch (deliveryInvoiceError) {
         console.error(`❌ Failed delivery invoice confirmation flow for order ${updatedOrder.orderId}:`, deliveryInvoiceError)

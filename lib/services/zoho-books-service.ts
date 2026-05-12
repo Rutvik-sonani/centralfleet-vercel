@@ -1066,6 +1066,22 @@ export class ZohoBooksService {
     }
   }
 
+  async updateInvoiceDatesOnly(
+    invoiceId: string,
+    issueDate: Date,
+    dueDate: Date
+  ): Promise<void> {
+    try {
+      await this.makeRequest(`/invoices/${invoiceId}`, 'PUT', {
+        date: issueDate.toISOString().split('T')[0],
+        due_date: dueDate.toISOString().split('T')[0]
+      });
+    } catch (error) {
+      console.error('Failed to update Zoho Books invoice dates:', error);
+      throw error;
+    }
+  }
+
   async createPurchaseOrder(data: ZohoPurchaseOrderRequest): Promise<ZohoPurchaseOrderResponse> {
     return this.makeRequest<ZohoPurchaseOrderResponse>('/purchaseorders', 'POST', data);
   }
