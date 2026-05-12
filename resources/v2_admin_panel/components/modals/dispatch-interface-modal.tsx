@@ -100,20 +100,15 @@ async function fetchCarrierQuote(carrierQuoteId: string): Promise<RealCarrierDat
 }
 
 // Transform carrier quote data to CarrierQuote format for modal
-function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number = 1, orderCarrierCost?: number): CarrierQuote {
+function transformCarrierQuoteData(carrierQuoteData: any, vehicleCount: number = 1): CarrierQuote {
   const primaryContact = carrierQuoteData.carrier.contacts.find((c: any) => c.isPrimary) || carrierQuoteData.carrier.contacts[0] || {};
 
-  // Use stored order carrier cost if available, otherwise calculate per-vehicle cost
-  let perVehicleCarrierCost: number;
-  if (orderCarrierCost !== undefined && orderCarrierCost !== null) {
-    // Fix: If this order is from a multi-vehicle quote, the stored orderCarrierCost 
-    // contains the total cost for all vehicles. We need to divide by vehicle count
-    // to get the per-vehicle cost for individual order display.
-    perVehicleCarrierCost = vehicleCount > 1 ? Math.round(orderCarrierCost / vehicleCount) : orderCarrierCost;
-  } else {
-    const totalCarrierCost = Number(carrierQuoteData.carrierAmount) || 0;
-    perVehicleCarrierCost = vehicleCount > 0 ? Math.round(totalCarrierCost / vehicleCount) : totalCarrierCost;
-  }
+  // Always use this quote row's carrierAmount. Do not use order.carrierCost here:
+  // that field is a single order-level value (often the selected / dispatched carrier)
+  // and would incorrectly show the same price for every option in the list.
+  const totalCarrierCost = Number(carrierQuoteData.carrierAmount) || 0;
+  const perVehicleCarrierCost =
+    vehicleCount > 0 ? Math.round(totalCarrierCost / vehicleCount) : totalCarrierCost;
 
   return {
     id: carrierQuoteData.id,
@@ -559,18 +554,7 @@ export default function DispatchInterfaceModal({
         // Use stored order carrier cost if available (indicates this order has been processed)
         const transformedCarriers = order.quote.carrierQuotes
           .filter((quote: any) => quote && quote.carrier) // Filter out invalid quotes
-          .map((quote: any) => {
-            // In reassign mode, each row must use its own quote amount.
-            // Using order.carrierCost for every row makes all options show the same price.
-            const orderCarrierCostOverride = isReassignMode ? undefined : order.carrierCost
-
-            // Dispatch mode keeps existing behavior (order-level carrier cost override).
-            return transformCarrierQuoteData(
-              quote,
-              vehicleCount,
-              orderCarrierCostOverride
-            );
-          });
+          .map((quote: any) => transformCarrierQuoteData(quote, vehicleCount));
 
         if (transformedCarriers.length > 0) {
           const dedupedCarriers = dedupeCarrierQuotesByCarrier(transformedCarriers)
