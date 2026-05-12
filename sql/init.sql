@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS quote_attachments (
 -- Create orders table (for accepted quotes)
 CREATE TABLE IF NOT EXISTS orders (
     id SERIAL PRIMARY KEY,
-    order_id VARCHAR(20) UNIQUE NOT NULL, -- Format: ORD-YYYYMMDD-XXXX
+    order_id VARCHAR(20) UNIQUE NOT NULL, -- Format: ORD-2500
     quote_id INTEGER NOT NULL REFERENCES quotes(id),
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'in_transit', 'delivered', 'cancelled')),
@@ -161,21 +161,17 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION generate_order_id()
 RETURNS TEXT AS $$
 DECLARE
-    new_id TEXT;
     counter INTEGER;
 BEGIN
-    -- Get current date in YYYYMMDD format
-    SELECT TO_CHAR(CURRENT_DATE, 'YYYYMMDD') INTO new_id;
-    
-    -- Get the next sequence number for today
-    SELECT COALESCE(MAX(CAST(SUBSTRING(order_id FROM 13) AS INTEGER)), 0) + 1
+    -- Get next number from existing ORD IDs, with baseline at 2500.
+    SELECT GREATEST(
+      COALESCE(MAX((regexp_match(order_id, '(\d+)$'))[1]::INTEGER), 0) + 1,
+      2500
+    )
     INTO counter
     FROM orders
-    WHERE order_id LIKE 'ORD-' || new_id || '-%';
-    
-    -- Format as ORD-YYYYMMDD-XXXX
-    new_id := 'ORD-' || new_id || '-' || LPAD(counter::TEXT, 4, '0');
-    
-    RETURN new_id;
+    WHERE order_id LIKE 'ORD-%';
+
+    RETURN 'ORD-' || counter::TEXT;
 END;
 $$ LANGUAGE plpgsql;

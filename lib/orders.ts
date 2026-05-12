@@ -140,29 +140,32 @@ export interface UpdateOrderData {
   actual_delivery_date?: string
 }
 
+const ORDER_ID_START_SEQUENCE = 2500
+
+async function getNextOrderSequence(): Promise<number> {
+  const existingOrders = await prisma.order.findMany({
+    where: { orderId: { startsWith: 'ORD-' } },
+    select: { orderId: true }
+  })
+
+  let maxSequence = ORDER_ID_START_SEQUENCE - 1
+  for (const order of existingOrders) {
+    const match = order.orderId.match(/(\d+)$/)
+    if (!match) continue
+
+    const sequence = Number.parseInt(match[1], 10)
+    if (!Number.isNaN(sequence) && sequence > maxSequence) {
+      maxSequence = sequence
+    }
+  }
+
+  return maxSequence + 1
+}
+
 // Helper function to generate unique order ID
 async function generateOrderId(): Promise<string> {
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  
-  // Find the highest order number for today
-  const lastOrder = await prisma.order.findFirst({
-    where: {
-      orderId: {
-        startsWith: `ORD-${today}-`
-      }
-    },
-    orderBy: {
-      orderId: 'desc'
-    }
-  })
-  
-  let counter = 1
-  if (lastOrder) {
-    const lastNumber = parseInt(lastOrder.orderId.slice(-4))
-    counter = lastNumber + 1
-  }
-  
-  return `ORD-${today}-${counter.toString().padStart(4, '0')}`
+  const nextSequence = await getNextOrderSequence()
+  return `ORD-${nextSequence}`
 }
 
 // Function to create multiple orders for each vehicle in a quote

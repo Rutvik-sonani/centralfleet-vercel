@@ -641,6 +641,28 @@ async function createInvoicesForExistingOrders(quoteId: number, orders: any[]) {
   }
 }
 
+const ORDER_ID_START_SEQUENCE = 2500
+
+async function getNextOrderSequence(): Promise<number> {
+  const existingOrders = await prisma.order.findMany({
+    where: { orderId: { startsWith: 'ORD-' } },
+    select: { orderId: true }
+  })
+
+  let maxSequence = ORDER_ID_START_SEQUENCE - 1
+  for (const order of existingOrders) {
+    const match = order.orderId.match(/(\d+)$/)
+    if (!match) continue
+
+    const sequence = Number.parseInt(match[1], 10)
+    if (!Number.isNaN(sequence) && sequence > maxSequence) {
+      maxSequence = sequence
+    }
+  }
+
+  return maxSequence + 1
+}
+
 // Helper function to create orders for a quote (with proper field mapping)
 async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   const quote = await prisma.quote.findUnique({
@@ -655,33 +677,14 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   
   console.log(`Processing quote acceptance for quote ${quote.quoteId} with ${quote.vehicles.length} vehicles`)
   
-  // Generate all order IDs first to avoid conflicts
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  
-  // Find the highest order number for today
-  const lastOrder = await prisma.order.findFirst({
-    where: {
-      orderId: {
-        startsWith: `ORD-${today}-`
-      }
-    },
-    orderBy: {
-      orderId: 'desc'
-    }
-  })
-  
-  let counter = 1
-  if (lastOrder) {
-    const lastNumber = parseInt(lastOrder.orderId.slice(-4))
-    counter = lastNumber + 1
-  }
+  const counter = await getNextOrderSequence()
   
   // Create orders in a separate transaction
   const orders = await prisma.$transaction(async (tx) => {
     const createdOrders = []
     for (let i = 0; i < quote.vehicles.length; i++) {
       const vehicle = quote.vehicles[i]
-      const orderId = `ORD-${today}-${(counter + i).toString().padStart(4, '0')}`
+      const orderId = `ORD-${counter + i}`
       
       console.log(`Creating order ${orderId} for vehicle ${vehicle.id} (${vehicle.year} ${vehicle.make} ${vehicle.model})`)
       
@@ -898,27 +901,8 @@ export const getQuoteSummary = getQuoteSummaryByOrganization;
 
 // Helper function to generate unique order ID
 async function generateOrderId(): Promise<string> {
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  
-  // Find the highest order number for today
-  const lastOrder = await prisma.order.findFirst({
-    where: {
-      orderId: {
-        startsWith: `ORD-${today}-`
-      }
-    },
-    orderBy: {
-      orderId: 'desc'
-    }
-  })
-  
-  let counter = 1
-  if (lastOrder) {
-    const lastNumber = parseInt(lastOrder.orderId.slice(-4))
-    counter = lastNumber + 1
-  }
-  
-  return `ORD-${today}-${counter.toString().padStart(4, '0')}`
+  const nextSequence = await getNextOrderSequence()
+  return `ORD-${nextSequence}`
 }
 
 // Helper function to transform Prisma quote to legacy format
