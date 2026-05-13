@@ -6,6 +6,7 @@ import {
   CANADA_TAX_RATES_BY_PROVINCE,
   DEFAULT_CANADA_TAX_RATE,
   normalizeProvinceToCode,
+  ZERO_RATE_ZOHO_TAX_ID,
 } from '@/lib/config/canada-tax-rates'
 
 // Tax rate lookup function based on delivery address
@@ -117,6 +118,17 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
         zohoTaxId: taxRate.zohoTaxId || DEFAULT_ZOHO_TAX_ID // Use stored Zoho tax ID or fallback
       }
     } else {
+      if (!isCanada) {
+        const zeroRateTaxId = process.env.ZOHO_ZERO_TAX_ID || ZERO_RATE_ZOHO_TAX_ID
+        console.warn(`No tax rates found for ${province}, ${country}, using zero rate`)
+        return {
+          gstRate: 0,
+          qstRate: 0,
+          hstRate: 0,
+          pstRate: 0,
+          zohoTaxId: zeroRateTaxId
+        }
+      }
       console.warn(`No tax rates found for ${province}, ${country}, using defaults`)
       return {
         gstRate: DEFAULT_CANADA_TAX_RATE.gstRate,
@@ -128,6 +140,16 @@ export async function getTaxRates(deliveryAddress: any): Promise<{
     }
   } catch (error) {
     console.error('Error fetching tax rates:', error)
+    if (!isCanada) {
+      const zeroRateTaxId = process.env.ZOHO_ZERO_TAX_ID || ZERO_RATE_ZOHO_TAX_ID
+      return {
+        gstRate: 0,
+        qstRate: 0,
+        hstRate: 0,
+        pstRate: 0,
+        zohoTaxId: zeroRateTaxId
+      }
+    }
     return {
       gstRate: DEFAULT_CANADA_TAX_RATE.gstRate,
       qstRate: DEFAULT_CANADA_TAX_RATE.qstRate,
