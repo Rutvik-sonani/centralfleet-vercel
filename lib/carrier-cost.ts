@@ -85,6 +85,23 @@ export async function updateCarrierCost(
   updateStatus: boolean = true
 ): Promise<CarrierCostData | null> {
   try {
+    // Server (Route Handlers, server actions): Node fetch requires an absolute URL and
+    // internal HTTP calls would not forward auth cookies. Use shared DB logic instead.
+    if (typeof window === 'undefined') {
+      const { applyQuoteCarrierCostUpdate } = await import('@/lib/admin/quote-carrier-cost-update')
+      const result = await applyQuoteCarrierCostUpdate({
+        quoteId,
+        carrierCost,
+        carrierQuoteId,
+        updateStatus
+      })
+      if (!result.ok) {
+        console.error('Failed to update carrier cost (server):', result.error)
+        return null
+      }
+      return result.data
+    }
+
     const response = await fetch(`/api/admin/quotes/${quoteId}/carrier-cost`, {
       method: 'PUT',
       headers: {

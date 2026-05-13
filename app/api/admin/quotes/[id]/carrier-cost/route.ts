@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { applyQuoteCarrierCostUpdate } from '@/lib/admin/quote-carrier-cost-update'
 
 // PUT /api/admin/quotes/[id]/carrier-cost - Update carrier cost and recalculate margins
 export async function PUT(
@@ -14,153 +15,42 @@ export async function PUT(
   try {
     const { id } = await params
     const body = await request.json()
-    
-    let numericId: number
-    
-    // Handle both quote_id (QTE-) and numeric id
-    if (id.startsWith('QTE-')) {
-      const quote = await prisma.quote.findFirst({
-        where: {
-          quoteId: id,
-          deletedAt: null
-        },
-        select: { id: true }
-      })
-      if (!quote) {
-        return NextResponse.json(
-          { error: 'Quote not found' },
-          { status: 404 }
-        )
-      }
-      numericId = quote.id
-    } else {
-      numericId = parseInt(id)
-      if (isNaN(numericId)) {
-        return NextResponse.json(
-          { error: 'Invalid quote ID' },
-          { status: 400 }
-        )
-      }
-    }
-
     const { carrierCost, carrierQuoteId, updateStatus = true } = body
 
-    if (!carrierCost || carrierCost <= 0) {
-      return NextResponse.json(
-        { error: 'Valid carrier cost is required' },
-        { status: 400 }
-      )
-    }
-
-    // Get current quote with vehicles
-    const currentQuote = await prisma.quote.findFirst({
-      where: {
-        id: numericId,
-        deletedAt: null
-      },
-      include: {
-        vehicles: true
-      }
+    const result = await applyQuoteCarrierCostUpdate({
+      quoteId: id,
+      carrierCost,
+      carrierQuoteId,
+      updateStatus
     })
 
-    if (!currentQuote) {
-      return NextResponse.json(
-        { error: 'Quote not found' },
-        { status: 404 }
-      )
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status })
     }
 
-    // Calculate per-vehicle carrier cost if multiple vehicles
-    const carrierCostPerVehicle = currentQuote.vehicles.length > 1 
-      ? Math.round(carrierCost / currentQuote.vehicles.length)
-      : carrierCost
-
-    // Calculate margin and profit if customer price exists
-    let margin = null
-    let marginPercentage = null
-    let profit = null
-
-    if (currentQuote.totalPrice) {
-      profit = currentQuote.totalPrice - carrierCost
-      margin = profit
-      marginPercentage = (profit / currentQuote.totalPrice) * 100
-    }
-
-    // Update quote with carrier cost information
-    const updatedQuote = await prisma.quote.update({
-      where: { id: numericId },
-      data: {
-        carrierCost: carrierCost,
-        carrierCostPerVehicle: carrierCostPerVehicle,
-        selectedCarrierQuoteId: carrierQuoteId,
-        margin: margin,
-        marginPercentage: marginPercentage,
-        profit: profit,
-        // Auto-update status based on business logic
-        ...(updateStatus && currentQuote.status === 'sourcing_rates' && {
-          status: 'ready_for_review'
-        }),
-        updatedAt: new Date()
-      },
-      include: {
-        vehicles: true,
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            company: true
-          }
-        }
-      }
-    })
-
-    // Mark the selected carrier quote if provided
-    if (carrierQuoteId) {
-      await prisma.carrierQuote.updateMany({
-        where: { 
-          quoteId: numericId,
-          carrierQuoteId: carrierQuoteId
-        },
-        data: {
-          selectedForCustomer: true,
-          selectedAt: new Date()
-        }
-      })
-    }
-
-    // Calculate display values for response
+    const { quoteSnapshot, data } = result
     const responseData = {
-      id: updatedQuote.id,
-      quoteId: updatedQuote.quoteId,
-      status: updatedQuote.status,
-      carrierCost: updatedQuote.carrierCost,
-      carrierCostPerVehicle: updatedQuote.carrierCostPerVehicle,
-      customerPrice: updatedQuote.totalPrice,
-      pricePerVehicle: updatedQuote.pricePerVehicle,
-      margin: updatedQuote.margin,
-      marginPercentage: updatedQuote.marginPercentage ? 
-        Math.round(updatedQuote.marginPercentage * 100) / 100 : null,
-      profit: updatedQuote.profit,
-      vehicleCount: updatedQuote.vehicles.length,
-      selectedCarrierQuoteId: updatedQuote.selectedCarrierQuoteId,
-      updatedAt: updatedQuote.updatedAt
+      id: quoteSnapshot.id,
+      quoteId: quoteSnapshot.quoteId,
+      status: quoteSnapshot.status,
+      ...data,
+      updatedAt: quoteSnapshot.updatedAt
     }
 
     return NextResponse.json({
       success: true,
       data: responseData,
-      message: `Carrier cost updated successfully. ${updatedQuote.status === 'ready_for_review' ? 'Quote status changed to ready for review.' : ''}`
+      message: `Carrier cost updated successfully. ${quoteSnapshot.status === 'READY_FOR_REVIEW' ? 'Quote status changed to ready for review.' : ''}`
     })
 
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Error updating carrier cost:', error)
+    const message = error instanceof Error ? error.message : String(error)
     return NextResponse.json(
       { 
         success: false, 
         error: 'Failed to update carrier cost',
-        details: error.message 
+        details: message
       },
       { status: 500 }
     )
