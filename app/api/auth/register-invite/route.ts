@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getUserByEmail, createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { ensurePrimaryCustomerOrganization } from '@/lib/organization'
 import { emailQueueService } from '@/lib/services/email-queue-service'
 import crypto from 'crypto'
 
@@ -72,6 +73,26 @@ export async function POST(request: NextRequest) {
     if (!newUser) {
       return NextResponse.json(
         { error: 'Failed to create user' },
+        { status: 500 }
+      )
+    }
+
+    const userId = parseInt(newUser.id, 10)
+    // Landing signup: always provision Organization + OrganizationMembership from signup data
+    // (idempotent — also runs inside createUserWithoutPassword; this guarantees the API contract for this route.)
+    const orgProvisioned = await ensurePrimaryCustomerOrganization(userId, company.trim())
+    if (!orgProvisioned) {
+      console.error('register-invite: Organization/membership setup failed for user', userId)
+      try {
+        await prisma.user.delete({ where: { id: userId } })
+      } catch (cleanupErr) {
+        console.error('register-invite: failed to roll back user after org failure', cleanupErr)
+      }
+      return NextResponse.json(
+        {
+          error:
+            'Could not finish setting up your company account. Please try again or contact support.',
+        },
         { status: 500 }
       )
     }

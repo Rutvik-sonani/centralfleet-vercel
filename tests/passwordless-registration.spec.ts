@@ -15,6 +15,14 @@ test.describe('Passwordless Registration Flow', () => {
   // Cleanup after each test
   test.afterEach(async () => {
     try {
+      const users = await prisma.user.findMany({
+        where: { email: testUser.email },
+        select: { id: true },
+      })
+      for (const u of users) {
+        await prisma.organizationMembership.deleteMany({ where: { userId: u.id } })
+        await prisma.organization.deleteMany({ where: { primaryUserId: u.id } })
+      }
       // Clean up test user and verification tokens
       await prisma.emailVerificationToken.deleteMany({
         where: { email: testUser.email }
@@ -27,9 +35,70 @@ test.describe('Passwordless Registration Flow', () => {
     }
   })
 
+  test('register-invite API creates Organization and ACTIVE OWNER membership', async ({
+    request,
+  }) => {
+    const email = `orgmem+${Date.now()}@example.com`
+    const company = 'Org Mem Company LLC'
+    try {
+      const res = await request.post('/api/auth/register-invite', {
+        data: {
+          firstName: 'Org',
+          lastName: 'Member',
+          email,
+          company,
+          billingAddress: {
+            fullName: 'Org Member',
+            address: '123 Test Street',
+            city: 'Austin',
+            province: 'TX',
+            postalCode: '78701',
+            country: 'US',
+          },
+        },
+      })
+      expect(res.status()).toBe(201)
+
+      const createdUser = await prisma.user.findUnique({
+        where: { email },
+      })
+      expect(createdUser).toBeTruthy()
+
+      const org = await prisma.organization.findFirst({
+        where: { primaryUserId: createdUser!.id },
+      })
+      expect(org).toBeTruthy()
+      expect(org!.name).toBe(company)
+
+      const membership = await prisma.organizationMembership.findUnique({
+        where: {
+          organizationId_userId: {
+            organizationId: org!.id,
+            userId: createdUser!.id,
+          },
+        },
+      })
+      expect(membership).toBeTruthy()
+      expect(membership!.role).toBe('OWNER')
+      expect(membership!.portalStatus).toBe('ACTIVE')
+    } finally {
+      const u = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true },
+      })
+      if (u) {
+        await prisma.organizationMembership.deleteMany({ where: { userId: u.id } })
+        await prisma.organization.deleteMany({ where: { primaryUserId: u.id } })
+        await prisma.emailVerificationToken.deleteMany({ where: { userId: u.id } })
+        await prisma.address.deleteMany({ where: { userId: u.id } })
+        await prisma.user.deleteMany({ where: { id: u.id } })
+      }
+    }
+  })
+
   test('should complete full passwordless registration flow', async ({ page }) => {
     // Step 1: Navigate to registration page
-    await page.goto('/register-invite')
+    await page.goto('/register')
     
     await expect(page).toHaveTitle(/Central Fleet/)
     await expect(page.locator('h1')).toContainText('Central Fleet')
@@ -40,6 +109,7 @@ test.describe('Passwordless Registration Flow', () => {
     await page.fill('#lastName', testUser.lastName)
     await page.fill('#email', testUser.email)
     await page.fill('#company', testUser.company)
+    await page.fill('#billing-address', '123 Test Street, Austin, TX 78701, USA')
 
     // Step 3: Submit registration form
     await page.click('button[type="submit"]')
@@ -62,6 +132,23 @@ test.describe('Passwordless Registration Flow', () => {
     expect(createdUser?.isEmailVerified).toBe(false)
     expect(createdUser?.passwordHash).toBeNull()
     expect(createdUser?.emailVerificationTokens).toHaveLength(1)
+
+    const org = await prisma.organization.findFirst({
+      where: { primaryUserId: createdUser!.id },
+    })
+    expect(org).toBeTruthy()
+    expect(org!.name).toBe(testUser.company)
+    const membership = await prisma.organizationMembership.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId: org!.id,
+          userId: createdUser!.id,
+        },
+      },
+    })
+    expect(membership).toBeTruthy()
+    expect(membership!.role).toBe('OWNER')
+    expect(membership!.portalStatus).toBe('ACTIVE')
 
     // Get the verification token for the next step
     verificationToken = createdUser?.emailVerificationTokens[0]?.token || null
@@ -163,12 +250,12 @@ test.describe('Passwordless Registration Flow', () => {
   })
 
   test('should validate required fields on registration', async ({ page }) => {
-    await page.goto('/register-invite')
+    await page.goto('/register')
 
     // Try to submit empty form
     await page.click('button[type="submit"]')
     
-    await expect(page.locator('text=All fields are required')).toBeVisible()
+    await expect(page.locator('text=All personal information fields are required')).toBeVisible()
 
     // Try with invalid email
     await page.fill('#firstName', testUser.firstName)
@@ -238,12 +325,13 @@ test.describe('Passwordless Registration Flow', () => {
       }
     })
 
-    await page.goto('/register-invite')
+    await page.goto('/register')
     
     await page.fill('#firstName', testUser.firstName)
     await page.fill('#lastName', testUser.lastName)
     await page.fill('#email', testUser.email)
     await page.fill('#company', testUser.company)
+    await page.fill('#billing-address', '456 Other Rd, Dallas, TX 75201, USA')
     
     await page.click('button[type="submit"]')
     

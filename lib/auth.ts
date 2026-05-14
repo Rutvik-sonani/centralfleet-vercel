@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { jwtVerify, SignJWT } from 'jose';
 import { zohoBooksService } from '@/lib/services/zoho-books-service';
-import { getOrganizationInfo } from '@/lib/organization';
+import { getOrganizationInfo, ensurePrimaryCustomerOrganization } from '@/lib/organization';
 import { OrganizationRole } from '@prisma/client';
 
 // Environment validation - use the JWT_SECRET from .env
@@ -85,15 +85,22 @@ export async function getAuth() {
 
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
-    const organizationId = organizationInfo?.organizationId || user.id;
-    const organizationName = organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
+    const organizationId =
+      organizationInfo?.organizationId != null
+        ? String(organizationInfo.organizationId)
+        : '0';
+    const organizationName =
+      organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
+    const organizationRole =
+      organizationInfo?.organizationRole ?? OrganizationRole.OWNER;
 
     return {
       user: {
         ...user,
         id: user.id.toString(),
-        organizationId: organizationId.toString(),
+        organizationId,
         organizationName,
+        organizationRole,
         password_hash: user.passwordHash || '',
         created_at: user.createdAt,
         updated_at: user.updatedAt,
@@ -156,14 +163,27 @@ export async function createUser(userData: {
         console.error('Failed to create Zoho Books contact (continuing with user creation):', zohoError);
         // Continue with user creation even if Zoho fails
       }
+
+      const ensured = await ensurePrimaryCustomerOrganization(user.id, company);
+      if (!ensured) {
+        console.error('Failed to ensure primary organization for user', user.id);
+      }
     }
+
+    const organizationInfo = await getOrganizationInfo(user.id);
 
     return {
       ...user,
       id: user.id.toString(),
       password_hash: user.passwordHash || '',
-      organizationId: user.id.toString(),
-      organizationName: company,
+      organizationId:
+        organizationInfo?.organizationId != null
+          ? String(organizationInfo.organizationId)
+          : '0',
+      organizationName:
+        organizationInfo?.organizationName ?? company,
+      organizationRole:
+        organizationInfo?.organizationRole ?? OrganizationRole.OWNER,
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
@@ -196,12 +216,26 @@ export async function createUserWithoutPassword(userData: {
 
     console.log('User created successfully without Zoho integration:', user.id);
 
+    if (role !== 'ADMIN') {
+      const ensured = await ensurePrimaryCustomerOrganization(user.id, company);
+      if (!ensured) {
+        console.error('Failed to ensure primary organization for user', user.id);
+      }
+    }
+
+    const organizationInfo = await getOrganizationInfo(user.id);
+
     return {
       ...user,
       id: user.id.toString(),
       password_hash: user.passwordHash || '',
-      organizationId: user.id.toString(),
-      organizationName: company,
+      organizationId:
+        organizationInfo?.organizationId != null
+          ? String(organizationInfo.organizationId)
+          : '0',
+      organizationName: organizationInfo?.organizationName ?? company,
+      organizationRole:
+        organizationInfo?.organizationRole ?? OrganizationRole.OWNER,
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
@@ -251,12 +285,23 @@ export async function authenticateUser(email: string, password: string): Promise
       return null;
     }
 
+    const organizationInfo = await getOrganizationInfo(user.id);
+    const organizationId =
+      organizationInfo?.organizationId != null
+        ? String(organizationInfo.organizationId)
+        : '0';
+    const organizationName =
+      organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
+    const organizationRole =
+      organizationInfo?.organizationRole ?? OrganizationRole.OWNER;
+
     return {
       ...user,
       id: user.id.toString(),
+      organizationId,
+      organizationName,
+      organizationRole,
       password_hash: user.passwordHash || '',
-      organizationId: user.id.toString(),
-      organizationName: user.company,
       created_at: user.createdAt,
       updated_at: user.updatedAt,
     };
@@ -278,14 +323,21 @@ export async function getUserByEmail(email: string): Promise<User | null> {
 
     // Get organization information
     const organizationInfo = await getOrganizationInfo(user.id);
-    const organizationId = organizationInfo?.organizationId || user.id;
-    const organizationName = organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
+    const organizationId =
+      organizationInfo?.organizationId != null
+        ? String(organizationInfo.organizationId)
+        : '0';
+    const organizationName =
+      organizationInfo?.organizationName || user.company || `${user.firstName}'s Organization`;
+    const organizationRole =
+      organizationInfo?.organizationRole ?? OrganizationRole.OWNER;
 
     return {
       ...user,
       id: user.id.toString(),
-      organizationId: organizationId.toString(),
+      organizationId,
       organizationName,
+      organizationRole,
       password_hash: user.passwordHash || '',
       created_at: user.createdAt,
       updated_at: user.updatedAt,
@@ -313,19 +365,30 @@ export async function createAuthToken(user: {
   let orgId = user.organizationId;
   let orgName = user.organizationName;
   
-  if (!orgId || !orgName) {
+  if (
+    orgId === undefined ||
+    orgId === null ||
+    Number.isNaN(Number(orgId)) ||
+    Number(orgId) === 0 ||
+    !orgName
+  ) {
     const orgInfo = await getOrganizationInfo(user.id);
-    orgId = orgInfo?.organizationId || user.id;
-    orgName = orgInfo?.organizationName || 'Organization';
+    orgId = orgInfo?.organizationId ?? 0;
+    orgName = orgInfo?.organizationName || 'Personal';
   }
+
+  const orgIdStr =
+    orgId !== undefined && orgId !== null && !Number.isNaN(Number(orgId)) && Number(orgId) !== 0
+      ? String(orgId)
+      : '0';
   
   const payload = {
     userId: user.id.toString(),
     email: user.email,
     role: user.role,
     organizationRole: user.organizationRole,
-    organizationId: orgId.toString(),
-    organizationName: orgName
+    organizationId: orgIdStr,
+    organizationName: orgName || 'Personal'
   };
 
   return await new SignJWT(payload)

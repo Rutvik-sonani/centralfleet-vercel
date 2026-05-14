@@ -1,5 +1,7 @@
 import { prisma } from './prisma'
-import { OrganizationRole } from '@prisma/client'
+import { OrganizationRole, PortalStatus } from '@prisma/client'
+
+const ORG_NAME_MAX_LEN = 255
 
 export interface OrganizationInfo {
   organizationId: number
@@ -18,6 +20,59 @@ export interface OrganizationUser {
   createdAt: Date
   lastLogin?: Date | null
   isEmailVerified: boolean
+}
+
+/**
+ * Ensure a customer has a primary Organization (by primaryUserId) and an ACTIVE OWNER membership.
+ * Idempotent: safe for register-invite, anonymous quote signup, and set-password backfill.
+ */
+export async function ensurePrimaryCustomerOrganization(
+  userId: number,
+  organizationDisplayName: string
+): Promise<{ organizationId: number } | null> {
+  try {
+    const name =
+      organizationDisplayName.trim().slice(0, ORG_NAME_MAX_LEN) || 'Organization'
+
+    let organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: userId },
+      select: { id: true },
+    })
+
+    if (!organization) {
+      organization = await (prisma as any).organization.create({
+        data: {
+          name,
+          primaryUserId: userId,
+        },
+        select: { id: true },
+      })
+    }
+
+    await (prisma as any).organizationMembership.upsert({
+      where: {
+        organizationId_userId: {
+          organizationId: organization.id,
+          userId,
+        },
+      },
+      update: {
+        role: OrganizationRole.OWNER,
+        portalStatus: PortalStatus.ACTIVE,
+      },
+      create: {
+        organizationId: organization.id,
+        userId,
+        role: OrganizationRole.OWNER,
+        portalStatus: PortalStatus.ACTIVE,
+      },
+    })
+
+    return { organizationId: organization.id }
+  } catch (error) {
+    console.error('ensurePrimaryCustomerOrganization failed:', error)
+    return null
+  }
 }
 
 /**
@@ -157,13 +212,8 @@ export async function getOrganizationInfo(userId: number): Promise<OrganizationI
         }
       }
 
-      return {
-        organizationId: currentUser.id,
-        organizationName: currentUser.company || `${currentUser.firstName}'s Organization`,
-        organizationRole: 'OWNER',
-        userIds: [currentUser.id],
-        totalUsers: 1
-      }
+      // No Organization row — never use user id as organizationId (breaks FKs on quotes/orders).
+      return null
     }
 
     const activeMemberships = memberships.filter((m: any) => m.portalStatus === 'ACTIVE')

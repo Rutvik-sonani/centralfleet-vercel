@@ -232,7 +232,7 @@ export default function VerifyEmailPage() {
                     Go to Login
                   </Button>
                 </Link>
-                <Link href="/register-invite" className="block">
+                <Link href="/register" className="block">
                   <Button variant="outline" className="w-full">
                     Register Again
                   </Button>

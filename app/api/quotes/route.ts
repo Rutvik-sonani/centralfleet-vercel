@@ -89,10 +89,21 @@ export async function POST(request: NextRequest) {
     console.log('API: Extracted userId from token:', userId)
     console.log('API: Creating quote with normalized data:', JSON.stringify({ ...normalizedData, user_id: userId }, null, 2))
     
+    const rawOrg = user.organizationId
+    const parsedOrg =
+      rawOrg && rawOrg !== '0' ? parseInt(String(rawOrg), 10) : undefined
+    const organization_id =
+      parsedOrg !== undefined &&
+      !Number.isNaN(parsedOrg) &&
+      parsedOrg !== 0 &&
+      parsedOrg !== userId
+        ? parsedOrg
+        : undefined
+
     const quote = await createQuote({
       ...normalizedData,
       user_id: userId,
-      organization_id: user.organizationId ? parseInt(String(user.organizationId), 10) : undefined
+      organization_id,
     })
     
     if (!quote) {

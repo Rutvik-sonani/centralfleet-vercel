@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
+import { ensurePrimaryCustomerOrganization } from '@/lib/organization'
 
 export async function POST(request: NextRequest) {
   try {
@@ -69,6 +70,19 @@ export async function POST(request: NextRequest) {
         isEmailVerified: true
       }
     })
+
+    if (updatedUser.role === 'CUSTOMER') {
+      const ensured = await ensurePrimaryCustomerOrganization(
+        updatedUser.id,
+        updatedUser.company
+      )
+      if (!ensured) {
+        console.error(
+          'set-password: failed to ensure primary organization for user',
+          updatedUser.id
+        )
+      }
+    }
 
     // Mark the verification token as used
     await prisma.emailVerificationToken.update({

@@ -1,7 +1,11 @@
 import { getInvoiceById } from './invoices'
 import { prisma } from './prisma'
 import { Prisma, Quote as PrismaQuote, QuoteVehicle as PrismaQuoteVehicle, QuoteAttachment as PrismaQuoteAttachment } from '@prisma/client'
-import { getOrganizationInfo, getOrganizationUserIds } from './organization'
+import {
+  ensurePrimaryCustomerOrganization,
+  getOrganizationInfo,
+  getOrganizationUserIds,
+} from './organization'
 
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
@@ -90,12 +94,12 @@ export interface CreateQuoteData {
   }[]
 }
 
-// Helper function to generate unique quote ID
-async function generateQuoteId(): Promise<string> {
+// Helper function to generate unique quote ID (must use `tx` when called inside an interactive transaction)
+async function generateQuoteId(tx: Prisma.TransactionClient): Promise<string> {
   const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
   
   // Find the highest quote number for today
-  const lastQuote = await prisma.quote.findFirst({
+  const lastQuote = await tx.quote.findFirst({
     where: {
       quoteId: {
         startsWith: `QTE-${today}-`
@@ -119,16 +123,63 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
   try {
     console.log('DB: Starting quote creation transaction')
 
-    // Ensure quote is always stamped to an organization when possible.
-    const resolvedOrgId =
-      data.organization_id ??
-      (await getOrganizationInfo(data.user_id))?.organizationId ??
-      null
-    
-    const result = await prisma.$transaction(async (tx) => {
+    const normalizeOrgId = (id: number | undefined): number | undefined => {
+      if (id === undefined || id === null || Number.isNaN(id) || id === 0) return undefined
+      return id
+    }
+
+    // Prefer explicit org only when it is a real organizations.id (not legacy "user id as org").
+    let fromRequest = normalizeOrgId(data.organization_id)
+    if (fromRequest === data.user_id) {
+      fromRequest = undefined
+    }
+
+    let resolvedOrgId: number | null =
+      fromRequest ?? (await getOrganizationInfo(data.user_id))?.organizationId ?? null
+
+    if (resolvedOrgId != null) {
+      const org = await prisma.organization.findUnique({
+        where: { id: resolvedOrgId },
+        select: { id: true },
+      })
+      if (!org) {
+        console.warn(
+          `DB: organization_id ${resolvedOrgId} not found; will try to heal or omit organization`
+        )
+        resolvedOrgId = null
+      }
+    }
+
+    if (resolvedOrgId == null) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: data.user_id },
+        select: { company: true, role: true },
+      })
+      if (dbUser?.role === 'CUSTOMER') {
+        const ensured = await ensurePrimaryCustomerOrganization(
+          data.user_id,
+          dbUser.company || 'Organization'
+        )
+        if (ensured) {
+          resolvedOrgId =
+            (await getOrganizationInfo(data.user_id))?.organizationId ?? ensured.organizationId
+        }
+      }
+    }
+
+    if (resolvedOrgId != null) {
+      const org = await prisma.organization.findUnique({
+        where: { id: resolvedOrgId },
+        select: { id: true },
+      })
+      if (!org) resolvedOrgId = null
+    }
+
+    const result = await prisma.$transaction(
+      async (tx) => {
       // Generate unique quote ID
       console.log('DB: Generating quote ID')
-      const quoteId = await generateQuoteId()
+      const quoteId = await generateQuoteId(tx)
       console.log('DB: Generated quote ID:', quoteId)
       
       // Create quote
@@ -218,7 +269,12 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
       console.log('DB: All vehicles created successfully')
       
       return { quote, vehicles }
-    })
+    },
+    {
+      maxWait: 15_000,
+      timeout: 30_000,
+    }
+    )
     
     console.log('DB: Transaction completed successfully')
     
