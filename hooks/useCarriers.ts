@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { toast } from '@/hooks/use-toast'
 import { CarrierAPI } from '@/lib/api/carriers'
 import { getAllOrders } from '@/lib/api/orders'
@@ -54,6 +54,16 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
   const [error, setError] = useState<string | null>(null)
   const [filters, setFilters] = useState<CarrierFilters>(initialFilters)
   const [total, setTotal] = useState(0)
+  const fetchRequestIdRef = useRef(0)
+
+  const beginFetch = useCallback(() => {
+    fetchRequestIdRef.current += 1
+    return fetchRequestIdRef.current
+  }, [])
+
+  const isStaleFetch = useCallback((requestId: number) => {
+    return requestId !== fetchRequestIdRef.current
+  }, [])
 
   // Memoized metrics calculation for a single carrier
   const calculateCarrierMetrics = useCallback(async (carrier: any, allOrders: any[], allQuotes: any[]) => {
@@ -288,6 +298,7 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
 
   // Fetch carriers from API with optimized metrics calculation
   const fetchCarriers = useCallback(async (newFilters?: CarrierFilters) => {
+    const requestId = beginFetch()
     setLoading(true)
     setError(null)
     
@@ -305,6 +316,8 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
       // Fetch carriers first
       const carriersResponse = await fetch(`/api/admin/carriers?${queryParams}`)
       const carriersData = await carriersResponse.json()
+
+      if (isStaleFetch(requestId)) return
       
       if (!carriersData.success) {
         throw new Error(carriersData.error || 'Failed to fetch carriers')
@@ -318,14 +331,20 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
       if (ordersCache.length === 0 || (now - cacheTimestamp) > CACHE_TTL) {
         const ordersResponse = await getAllOrders({ limit: 500 }) // Reduced limit
         orders = ordersResponse.orders || []
-        setOrdersCache(orders)
+        if (!isStaleFetch(requestId)) {
+          setOrdersCache(orders)
+        }
       }
+
+      if (isStaleFetch(requestId)) return
       
       // Get carrier IDs for bulk quote fetching
       const carrierIds = rawCarriers.map((c: any) => c.id)
       
       // Fetch quotes in bulk
       const allQuotes = await fetchBulkQuotes(carrierIds)
+
+      if (isStaleFetch(requestId)) return
       
       // Calculate metrics for each carrier in parallel
       const carriersWithMetrics = await Promise.all(
@@ -334,16 +353,21 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
         )
       )
 
+      if (isStaleFetch(requestId)) return
+
       setCarriers(carriersWithMetrics)
       setTotal(carriersData.total || 0)
     } catch (err) {
+      if (isStaleFetch(requestId)) return
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch carriers'
       setError(errorMessage)
       toast({ title: 'Error', description: 'Failed to fetch carriers' })
     } finally {
-      setLoading(false)
+      if (!isStaleFetch(requestId)) {
+        setLoading(false)
+      }
     }
-  }, [filters, calculateCarrierMetrics, fetchBulkQuotes, ordersCache, cacheTimestamp])
+  }, [filters, calculateCarrierMetrics, fetchBulkQuotes, ordersCache, cacheTimestamp, beginFetch, isStaleFetch])
 
   // Apply new filters
   const applyFilters = useCallback((newFilters: CarrierFilters) => {
@@ -378,44 +402,62 @@ export const useCarriers = (initialFilters: CarrierFilters = {}) => {
     fetchCarriers()
   }, [fetchCarriers])
 
-  // Load carriers on mount only
+  // Sync with parent-controlled filters (pagination, search, etc.)
   useEffect(() => {
-    fetchCarriers()
-  }, []) // Empty dependency array to run only on mount
+    let cancelled = false
 
-  // Handle initialFilters changes separately without including fetchCarriers in deps
-  useEffect(() => {
     const timeoutId = setTimeout(() => {
+      const requestId = beginFetch()
       setFilters(initialFilters)
-      // Use the function with current filters instead of relying on the hook's fetchCarriers
+
       const queryParams = new URLSearchParams()
       Object.entries(initialFilters).forEach(([key, value]) => {
         if (value !== undefined && value !== null && value !== '') {
           queryParams.append(key, value.toString())
         }
       })
-      // Trigger refetch by calling the function directly with new filters
+
       setLoading(true)
       setError(null)
-      
-      // Simplified version - just fetch carriers without complex metrics for pagination
+
       fetch(`/api/admin/carriers?${queryParams}`)
         .then(response => response.json())
         .then(data => {
+          if (cancelled || isStaleFetch(requestId)) return
           if (data.success) {
             setCarriers(data.carriers || [])
             setTotal(data.total || 0)
           }
         })
         .catch(err => {
+          if (cancelled || isStaleFetch(requestId)) return
           console.error('Error fetching carriers:', err)
           setError('Failed to fetch carriers')
         })
-        .finally(() => setLoading(false))
-    }, 100) // 100ms debounce
-    
-    return () => clearTimeout(timeoutId)
-  }, [initialFilters.limit, initialFilters.offset, initialFilters.preferred, initialFilters.verified, initialFilters.search, initialFilters.sort_by, initialFilters.sort_order])
+        .finally(() => {
+          if (!cancelled && !isStaleFetch(requestId)) {
+            setLoading(false)
+          }
+        })
+    }, 100)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timeoutId)
+      beginFetch()
+    }
+  }, [
+    initialFilters.limit,
+    initialFilters.offset,
+    initialFilters.status,
+    initialFilters.preferred,
+    initialFilters.verified,
+    initialFilters.search,
+    initialFilters.sort_by,
+    initialFilters.sort_order,
+    beginFetch,
+    isStaleFetch,
+  ])
 
   // Method to set carriers and update total count
   const setCarriersWithTotal = useCallback((newCarriers: Carrier[], newTotal?: number) => {
