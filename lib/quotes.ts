@@ -2,9 +2,9 @@ import { getInvoiceById } from './invoices'
 import { prisma } from './prisma'
 import { Prisma, Quote as PrismaQuote, QuoteVehicle as PrismaQuoteVehicle, QuoteAttachment as PrismaQuoteAttachment } from '@prisma/client'
 import {
-  ensurePrimaryCustomerOrganization,
   getOrganizationInfo,
   getOrganizationUserIds,
+  provisionSignupOrganizationMembership,
 } from './organization'
 
 export interface Quote extends PrismaQuote {
@@ -156,13 +156,15 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
         select: { company: true, role: true },
       })
       if (dbUser?.role === 'CUSTOMER') {
-        const ensured = await ensurePrimaryCustomerOrganization(
+        const provisioned = await provisionSignupOrganizationMembership(
           data.user_id,
-          dbUser.company || 'Organization'
+          dbUser.company || 'Organization',
+          { setAsActiveOrganization: false }
         )
-        if (ensured) {
+        if (provisioned) {
           resolvedOrgId =
-            (await getOrganizationInfo(data.user_id))?.organizationId ?? ensured.organizationId
+            (await getOrganizationInfo(data.user_id))?.organizationId ??
+            provisioned.organizationId
         }
       }
     }

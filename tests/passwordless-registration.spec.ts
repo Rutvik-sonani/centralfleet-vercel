@@ -311,30 +311,114 @@ test.describe('Passwordless Registration Flow', () => {
     await expect(page.locator('text=Passwords do not match')).toBeVisible()
   })
 
-  test('should handle duplicate email registration', async ({ page }) => {
-    // Create existing user
-    await prisma.user.create({
+  test('should link existing verified email to organization on signup', async ({ page }) => {
+    const existingUser = await prisma.user.create({
       data: {
         email: testUser.email,
         firstName: testUser.firstName,
         lastName: testUser.lastName,
-        company: testUser.company,
+        company: 'Other Company LLC',
         role: 'CUSTOMER',
         isEmailVerified: true,
-        passwordHash: 'existing-hash'
-      }
+        passwordHash: 'existing-hash',
+      },
     })
 
     await page.goto('/register')
-    
+
     await page.fill('#firstName', testUser.firstName)
     await page.fill('#lastName', testUser.lastName)
     await page.fill('#email', testUser.email)
     await page.fill('#company', testUser.company)
-    await page.fill('#billing-address', '456 Other Rd, Dallas, TX 75201, USA')
-    
+    await page.fill('#billing-address', '789 Join St, Austin, TX 78701, USA')
+
     await page.click('button[type="submit"]')
-    
-    await expect(page.locator('text=User with this email already exists')).toBeVisible()
+
+    await expect(page.locator('text=Sign in to access this organization')).toBeVisible()
+
+    const membership = await prisma.organizationMembership.findFirst({
+      where: { userId: existingUser.id },
+      include: { organization: true },
+    })
+    expect(membership).toBeTruthy()
+    expect(membership?.organization.name).toBe(testUser.company)
+  })
+
+  test('register-invite joins existing organization when company name matches', async ({
+    request,
+  }) => {
+    const company = `Shared Co ${Date.now()}`
+    const ownerEmail = `owner+${Date.now()}@example.com`
+    const memberEmail = `member+${Date.now()}@example.com`
+
+    const ownerRes = await request.post('/api/auth/register-invite', {
+      data: {
+        firstName: 'Owner',
+        lastName: 'User',
+        email: ownerEmail,
+        company,
+        billingAddress: {
+          fullName: 'Owner User',
+          address: '1 Main St',
+          city: 'Austin',
+          province: 'TX',
+          postalCode: '78701',
+          country: 'US',
+        },
+      },
+    })
+    expect(ownerRes.status()).toBe(201)
+
+    const owner = await prisma.user.findUnique({ where: { email: ownerEmail } })
+    const ownerOrg = await prisma.organization.findFirst({
+      where: { primaryUserId: owner!.id },
+    })
+    expect(ownerOrg).toBeTruthy()
+
+    const memberRes = await request.post('/api/auth/register-invite', {
+      data: {
+        firstName: 'Member',
+        lastName: 'User',
+        email: memberEmail,
+        company,
+        billingAddress: {
+          fullName: 'Member User',
+          address: '2 Main St',
+          city: 'Austin',
+          province: 'TX',
+          postalCode: '78701',
+          country: 'US',
+        },
+      },
+    })
+    expect(memberRes.status()).toBe(201)
+    const memberBody = await memberRes.json()
+    expect(memberBody.user.joinedExistingOrganization).toBe(true)
+    expect(memberBody.user.organizationId).toBe(ownerOrg!.id)
+
+    const member = await prisma.user.findUnique({ where: { email: memberEmail } })
+    const memberMembership = await prisma.organizationMembership.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId: ownerOrg!.id,
+          userId: member!.id,
+        },
+      },
+    })
+    expect(memberMembership?.role).toBe('MEMBER')
+
+    await prisma.organizationMembership.deleteMany({
+      where: { organizationId: ownerOrg!.id },
+    })
+    await prisma.organization.delete({ where: { id: ownerOrg!.id } })
+    await prisma.emailVerificationToken.deleteMany({
+      where: { userId: { in: [owner!.id, member!.id] } },
+    })
+    await prisma.address.deleteMany({
+      where: { userId: { in: [owner!.id, member!.id] } },
+    })
+    await prisma.user.deleteMany({
+      where: { id: { in: [owner!.id, member!.id] } },
+    })
   })
 })

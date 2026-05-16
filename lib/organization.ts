@@ -75,6 +75,184 @@ export async function ensurePrimaryCustomerOrganization(
   }
 }
 
+export interface SignupOrganizationProvisionResult {
+  organizationId: number
+  organizationRole: OrganizationRole
+  joinedExisting: boolean
+}
+
+/**
+ * Resolve an organization by company name (Organization.name, then legacy User.company links).
+ */
+export async function findOrganizationByCompanyName(
+  companyName: string
+): Promise<{ id: number; name: string } | null> {
+  const normalized = companyName.trim()
+  if (!normalized) return null
+
+  const byOrgName = await (prisma as any).organization.findFirst({
+    where: {
+      name: { equals: normalized, mode: 'insensitive' },
+      status: 'ACTIVE',
+    },
+    select: { id: true, name: true },
+  })
+  if (byOrgName) return byOrgName
+
+  const peerUser = await prisma.user.findFirst({
+    where: { company: { equals: normalized, mode: 'insensitive' } },
+    select: { id: true },
+    orderBy: { createdAt: 'asc' },
+  })
+  if (!peerUser) return null
+
+  const ownedOrg = await (prisma as any).organization.findFirst({
+    where: { primaryUserId: peerUser.id },
+    select: { id: true, name: true },
+  })
+  if (ownedOrg) return ownedOrg
+
+  const membership = await (prisma as any).organizationMembership.findFirst({
+    where: {
+      portalStatus: 'ACTIVE',
+      user: { company: { equals: normalized, mode: 'insensitive' } },
+    },
+    select: {
+      organization: { select: { id: true, name: true } },
+    },
+  })
+  return membership?.organization ?? null
+}
+
+/**
+ * Set which organization is active in the portal for multi-org users.
+ */
+export async function setUserActiveOrganization(
+  userId: number,
+  organizationId: number
+): Promise<void> {
+  const currentUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { notificationPreferences: true },
+  })
+
+  const nextPrefs = {
+    ...((currentUser?.notificationPreferences || {}) as Record<string, unknown>),
+    activeOrganizationId: String(organizationId),
+  }
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { notificationPreferences: nextPrefs as any },
+  })
+}
+
+/**
+ * Signup: join existing company org as MEMBER, or create org + OWNER membership.
+ * Does not remove other organization memberships (multi-org).
+ */
+export async function provisionSignupOrganizationMembership(
+  userId: number,
+  companyName: string,
+  options?: { setAsActiveOrganization?: boolean }
+): Promise<SignupOrganizationProvisionResult | null> {
+  try {
+    const name = companyName.trim().slice(0, ORG_NAME_MAX_LEN) || 'Organization'
+    const setAsActive = options?.setAsActiveOrganization !== false
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { company: name },
+    })
+
+    const existingOrg = await findOrganizationByCompanyName(name)
+
+    if (existingOrg) {
+      const prior = await (prisma as any).organizationMembership.findUnique({
+        where: {
+          organizationId_userId: {
+            organizationId: existingOrg.id,
+            userId,
+          },
+        },
+        select: { role: true },
+      })
+
+      const role =
+        prior?.role === OrganizationRole.OWNER ? OrganizationRole.OWNER : OrganizationRole.MEMBER
+
+      await (prisma as any).organizationMembership.upsert({
+        where: {
+          organizationId_userId: {
+            organizationId: existingOrg.id,
+            userId,
+          },
+        },
+        update: {
+          role,
+          portalStatus: PortalStatus.ACTIVE,
+        },
+        create: {
+          organizationId: existingOrg.id,
+          userId,
+          role: OrganizationRole.MEMBER,
+          portalStatus: PortalStatus.ACTIVE,
+        },
+      })
+
+      if (setAsActive) {
+        await setUserActiveOrganization(userId, existingOrg.id)
+      }
+
+      return {
+        organizationId: existingOrg.id,
+        organizationRole: role,
+        joinedExisting: true,
+      }
+    }
+
+    const organization = await (prisma as any).organization.create({
+      data: {
+        name,
+        primaryUserId: userId,
+      },
+      select: { id: true },
+    })
+
+    await (prisma as any).organizationMembership.upsert({
+      where: {
+        organizationId_userId: {
+          organizationId: organization.id,
+          userId,
+        },
+      },
+      update: {
+        role: OrganizationRole.OWNER,
+        portalStatus: PortalStatus.ACTIVE,
+      },
+      create: {
+        organizationId: organization.id,
+        userId,
+        role: OrganizationRole.OWNER,
+        portalStatus: PortalStatus.ACTIVE,
+      },
+    })
+
+    if (setAsActive) {
+      await setUserActiveOrganization(userId, organization.id)
+    }
+
+    return {
+      organizationId: organization.id,
+      organizationRole: OrganizationRole.OWNER,
+      joinedExisting: false,
+    }
+  } catch (error) {
+    console.error('provisionSignupOrganizationMembership failed:', error)
+    return null
+  }
+}
+
 /**
  * Get all user IDs that belong to the same organization as the given user
  * This is the core function for organization-scoped data access

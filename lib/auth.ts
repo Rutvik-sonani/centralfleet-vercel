@@ -3,7 +3,10 @@ import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
 import { jwtVerify, SignJWT } from 'jose';
 import { zohoBooksService } from '@/lib/services/zoho-books-service';
-import { getOrganizationInfo, ensurePrimaryCustomerOrganization } from '@/lib/organization';
+import {
+  getOrganizationInfo,
+  provisionSignupOrganizationMembership,
+} from '@/lib/organization';
 import { OrganizationRole } from '@prisma/client';
 
 // Environment validation - use the JWT_SECRET from .env
@@ -164,9 +167,9 @@ export async function createUser(userData: {
         // Continue with user creation even if Zoho fails
       }
 
-      const ensured = await ensurePrimaryCustomerOrganization(user.id, company);
-      if (!ensured) {
-        console.error('Failed to ensure primary organization for user', user.id);
+      const provisioned = await provisionSignupOrganizationMembership(user.id, company);
+      if (!provisioned) {
+        console.error('Failed to provision organization for user', user.id);
       }
     }
 
@@ -217,9 +220,9 @@ export async function createUserWithoutPassword(userData: {
     console.log('User created successfully without Zoho integration:', user.id);
 
     if (role !== 'ADMIN') {
-      const ensured = await ensurePrimaryCustomerOrganization(user.id, company);
-      if (!ensured) {
-        console.error('Failed to ensure primary organization for user', user.id);
+      const provisioned = await provisionSignupOrganizationMembership(user.id, company);
+      if (!provisioned) {
+        console.error('Failed to provision organization for user', user.id);
       }
     }
 

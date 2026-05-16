@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
-import { ensurePrimaryCustomerOrganization } from '@/lib/organization'
+import { provisionSignupOrganizationMembership } from '@/lib/organization'
 
 export async function POST(request: NextRequest) {
   try {
@@ -72,13 +72,13 @@ export async function POST(request: NextRequest) {
     })
 
     if (updatedUser.role === 'CUSTOMER') {
-      const ensured = await ensurePrimaryCustomerOrganization(
+      const provisioned = await provisionSignupOrganizationMembership(
         updatedUser.id,
         updatedUser.company
       )
-      if (!ensured) {
+      if (!provisioned) {
         console.error(
-          'set-password: failed to ensure primary organization for user',
+          'set-password: failed to provision organization for user',
           updatedUser.id
         )
       }
