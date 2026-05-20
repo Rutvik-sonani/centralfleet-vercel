@@ -41,7 +41,10 @@ async function storeBillingAndAddress(
       name: 'Company Address',
       address: billingAddress.address.trim(),
       isMain: true,
-      placeDetails: billingAddress.placeDetails || null,
+      placeDetails:
+        billingAddress.placeDetails === undefined || billingAddress.placeDetails === null
+          ? undefined
+          : (billingAddress.placeDetails as object),
     },
   })
 }
@@ -50,7 +53,8 @@ async function sendVerificationEmail(
   userId: number,
   email: string,
   firstName: string,
-  lastName: string
+  lastName: string,
+  context: { organizationId: number }
 ) {
   await prisma.emailVerificationToken.deleteMany({
     where: { userId, isUsed: false },
@@ -72,6 +76,10 @@ async function sendVerificationEmail(
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
   const verificationUrl = `${baseUrl}/auth/verify-email/${verificationToken}`
 
+  // Unique per signup attempt so email queue dedup (email_key) does not skip repeat signups
+  const relatedEntityId =
+    `u${userId}-org${context.organizationId}-${Date.now()}`.slice(0, 50)
+
   try {
     await emailQueueService.queueEmail({
       recipientEmail: email.toLowerCase(),
@@ -82,11 +90,51 @@ async function sendVerificationEmail(
         verificationLink: verificationUrl,
       },
       relatedEntityType: 'user',
-      relatedEntityId: String(userId),
+      relatedEntityId,
       priority: 'high',
     })
   } catch (emailError) {
     console.error('Failed to queue verification email:', emailError)
+  }
+}
+
+async function sendOrganizationAccessEmail(
+  email: string,
+  firstName: string,
+  lastName: string,
+  companyName: string,
+  context: { organizationId: number; userId: number }
+) {
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+  const loginUrl = `${baseUrl}/login`
+
+  const relatedEntityId =
+    `u${context.userId}-access${context.organizationId}-${Date.now()}`.slice(0, 50)
+
+  try {
+    await emailQueueService.queueEmail({
+      recipientEmail: email.toLowerCase(),
+      templateType: 'admin_manual_resend',
+      templateData: {
+        manualSubject: `Central Fleet — access to ${companyName}`,
+        manualBody: [
+          `Hi ${firstName} ${lastName},`,
+          ``,
+          `Your Central Fleet account (${email}) now has access to "${companyName}".`,
+          `Sign in to switch between your organizations and continue:`,
+          `${loginUrl}`,
+          ``,
+          `If you did not request this, contact support.`,
+          ``,
+          `— Central Fleet`,
+        ].join('\n'),
+      },
+      relatedEntityType: 'user_org_access',
+      relatedEntityId,
+      priority: 'high',
+    })
+  } catch (err) {
+    console.error('Failed to queue organization access email:', err)
   }
 }
 
@@ -199,7 +247,21 @@ export async function POST(request: NextRequest) {
     }
 
     if (!isFullyRegistered) {
-      await sendVerificationEmail(userId, normalizedEmail, trimmedFirst, trimmedLast)
+      await sendVerificationEmail(
+        userId,
+        normalizedEmail,
+        trimmedFirst,
+        trimmedLast,
+        { organizationId: orgProvisioned.organizationId }
+      )
+    } else {
+      await sendOrganizationAccessEmail(
+        normalizedEmail,
+        trimmedFirst,
+        trimmedLast,
+        trimmedCompany,
+        { organizationId: orgProvisioned.organizationId, userId }
+      )
     }
 
     const orgAction = orgProvisioned.joinedExisting
@@ -208,7 +270,9 @@ export async function POST(request: NextRequest) {
 
     let message: string
     if (isFullyRegistered) {
-      message = `${orgAction} Sign in to access this organization. Your other organizations are still available.`
+      message = `${orgAction} We've sent a confirmation email with a sign-in link. You can also sign in any time; your other organizations stay available.`
+    } else if (isExistingAccount) {
+      message = `${orgAction} Please check your email to verify your account and set your password.`
     } else {
       message = `${orgAction} Please check your email to verify your account and set your password.`
     }
