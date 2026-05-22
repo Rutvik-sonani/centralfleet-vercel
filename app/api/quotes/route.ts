@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createQuote, getQuotesByOrganization, getQuoteSummary } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
+import { notifyCustomerInquiryWebhook } from '@/lib/services/inquiry-webhook-service'
 
 export async function POST(request: NextRequest) {
   try {
@@ -115,6 +116,17 @@ export async function POST(request: NextRequest) {
     }
     
     console.log('API: Quote created successfully:', quote.quote_id)
+
+    notifyCustomerInquiryWebhook({
+      userId,
+      organizationId: organization_id,
+      quote,
+      requestData: {
+        ...normalizedData,
+        user_id: userId,
+        organization_id,
+      },
+    })
     
     return NextResponse.json({
       success: true,

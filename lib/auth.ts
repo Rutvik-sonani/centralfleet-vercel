@@ -33,6 +33,39 @@ export interface User {
   updated_at: Date;
 }
 
+/**
+ * Portal access for org members is based on their own ACTIVE membership,
+ * not the primary account's user.status / portalStatus.
+ */
+async function isPortalAccessAllowed(user: {
+  id: number;
+  email: string;
+  portalStatus: string;
+  status: string;
+}): Promise<boolean> {
+  if (user.status === 'SUSPENDED' || user.portalStatus === 'SUSPENDED') {
+    return false;
+  }
+
+  const membershipCounts = await (prisma as any).organizationMembership.groupBy({
+    by: ['portalStatus'],
+    where: { userId: user.id },
+    _count: { _all: true },
+  });
+  const totalMemberships = membershipCounts.reduce(
+    (sum: number, row: any) => sum + row._count._all,
+    0
+  );
+  const activeMemberships =
+    membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0;
+
+  if (totalMemberships > 0) {
+    return activeMemberships > 0;
+  }
+
+  return user.portalStatus !== 'INACTIVE';
+}
+
 export async function getAuth() {
   const cookieStore = await cookies();
   const token = cookieStore.get('auth-token')?.value;
@@ -60,29 +93,8 @@ export async function getAuth() {
       return { user: null };
     }
 
-    // Check if user's portal access has been revoked during their session
-    if (user.portalStatus === 'INACTIVE') {
-      console.log(`Session invalidated for ${user.email}: Portal access has been revoked`);
-      return { user: null };
-    }
-
-    // Check if user's account has been suspended during their session
-    if (user.status === 'SUSPENDED') {
-      console.log(`Session invalidated for ${user.email}: Account has been suspended`);
-      return { user: null };
-    }
-
-    // Membership-level access control: if this user participates in organizations,
-    // they must have at least one ACTIVE membership to keep a valid session.
-    const membershipCounts = await (prisma as any).organizationMembership.groupBy({
-      by: ['portalStatus'],
-      where: { userId: user.id },
-      _count: { _all: true }
-    })
-    const totalMemberships = membershipCounts.reduce((sum: number, row: any) => sum + row._count._all, 0)
-    const activeMemberships = membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0
-    if (totalMemberships > 0 && activeMemberships === 0) {
-      console.log(`Session invalidated for ${user.email}: No active organization memberships`);
+    if (!(await isPortalAccessAllowed(user))) {
+      console.log(`Session invalidated for ${user.email}: Portal access not allowed`);
       return { user: null };
     }
 
@@ -264,27 +276,8 @@ export async function authenticateUser(email: string, password: string): Promise
       return null;
     }
 
-    // Check if user's portal access has been revoked
-    if (user.portalStatus === 'INACTIVE') {
-      console.log(`Login blocked for ${email}: Portal access has been revoked`);
-      return null;
-    }
-
-    // Check if user's account is suspended
-    if (user.status === 'SUSPENDED') {
-      console.log(`Login blocked for ${email}: Account has been suspended`);
-      return null;
-    }
-
-    const membershipCounts = await (prisma as any).organizationMembership.groupBy({
-      by: ['portalStatus'],
-      where: { userId: user.id },
-      _count: { _all: true }
-    })
-    const totalMemberships = membershipCounts.reduce((sum: number, row: any) => sum + row._count._all, 0)
-    const activeMemberships = membershipCounts.find((row: any) => row.portalStatus === 'ACTIVE')?._count?._all || 0
-    if (totalMemberships > 0 && activeMemberships === 0) {
-      console.log(`Login blocked for ${email}: No active organization memberships`);
+    if (!(await isPortalAccessAllowed(user))) {
+      console.log(`Login blocked for ${email}: Portal access not allowed`);
       return null;
     }
 
