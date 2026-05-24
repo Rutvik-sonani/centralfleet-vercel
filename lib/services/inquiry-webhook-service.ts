@@ -54,9 +54,17 @@ export interface AdminInquiryWebhookParams {
   requestData: CreateQuoteData
 }
 
+export interface CustomerInquiryWebhookCustomer {
+  id: string
+  company_name: string
+  contact_name: string
+  contact_email: string
+}
+
 export interface CustomerInquiryWebhookPayload {
   auth_token: string
   organization_id: string
+  customer: CustomerInquiryWebhookCustomer
   pickup_city: string
   pickup_province: string
   pickup_address?: string
@@ -126,8 +134,8 @@ function formatPreferredDate(value: string | Date | null | undefined): string | 
 }
 
 function formatOrganizationId(organizationId?: number, fallbackUserId?: number): string {
-  if (organizationId) return `CUST-${organizationId}`
-  if (fallbackUserId) return `CUST-${fallbackUserId}`
+  if (organizationId) return String(organizationId)
+  if (fallbackUserId) return String(fallbackUserId)
   return ''
 }
 
@@ -272,6 +280,63 @@ async function loadOrganizationName(organizationId?: number): Promise<string | u
   return org?.name
 }
 
+async function loadOrganizationWithPrimaryUser(organizationId: number) {
+  return prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      id: true,
+      name: true,
+      primaryUser: {
+        include: {
+          addresses: {
+            orderBy: [{ isMain: 'desc' }, { createdAt: 'asc' }],
+          },
+        },
+      },
+    },
+  })
+}
+
+function buildCustomerPortalCustomer(
+  organizationIdStr: string,
+  user: UserWithAddresses | null,
+  organizationName: string | undefined,
+  requestData: CreateQuoteData
+): CustomerInquiryWebhookCustomer {
+  if (user) {
+    const contactName =
+      user.contactPerson?.trim() || `${user.firstName} ${user.lastName}`.trim()
+
+    return {
+      id: organizationIdStr,
+      company_name:
+        organizationName ||
+        user.company?.trim() ||
+        requestData.dealer_name ||
+        '',
+      contact_name: contactName,
+      contact_email: user.email,
+    }
+  }
+
+  return {
+    id: organizationIdStr,
+    company_name:
+      organizationName ||
+      requestData.dealer_name ||
+      requestData.pickup_city ||
+      '',
+    contact_name:
+      requestData.pickup_contact_name ||
+      requestData.delivery_contact_name ||
+      '',
+    contact_email:
+      requestData.pickup_contact_email ||
+      requestData.delivery_contact_email ||
+      '',
+  }
+}
+
 async function loadCustomerForWebhook(
   customerUserId: number
 ): Promise<UserWithAddresses | null> {
@@ -323,15 +388,28 @@ export async function buildAdminInquiryWebhookPayload(
   }
 }
 
-export function buildCustomerInquiryWebhookPayload(
+export async function buildCustomerInquiryWebhookPayload(
   params: CustomerInquiryWebhookParams,
   authToken: string
-): CustomerInquiryWebhookPayload {
+): Promise<CustomerInquiryWebhookPayload> {
   const { userId, organizationId, requestData, quote } = params
   const extendedRequest = requestData as CreateQuoteData & {
     preferred_date?: string
     send_approval_email?: boolean
   }
+
+  const organizationIdStr = formatOrganizationId(organizationId, userId)
+  const organizationName = organizationId
+    ? (await loadOrganizationWithPrimaryUser(organizationId))?.name
+    : undefined
+
+  const user = await loadCustomerForWebhook(userId)
+  const customer = buildCustomerPortalCustomer(
+    organizationIdStr,
+    user,
+    organizationName,
+    requestData
+  )
 
   const preferredDate =
     formatPreferredDate(extendedRequest.preferred_date) ||
@@ -343,7 +421,8 @@ export function buildCustomerInquiryWebhookPayload(
 
   return {
     auth_token: authToken,
-    organization_id: formatOrganizationId(organizationId, userId),
+    organization_id: organizationIdStr,
+    customer,
     pickup_address: requestData.pickup_address,
     pickup_city: requestData.pickup_city,
     pickup_province: requestData.pickup_state,
@@ -426,7 +505,7 @@ async function sendCustomerInquiryWebhook(
   }
 
   const url = getCustomerWebhookUrl()
-  const payload = buildCustomerInquiryWebhookPayload(params, secret)
+  const payload = await buildCustomerInquiryWebhookPayload(params, secret)
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 15_000)
 
