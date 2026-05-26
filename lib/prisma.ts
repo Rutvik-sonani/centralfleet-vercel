@@ -186,7 +186,7 @@ usePrismaMiddleware(async (params, next) => {
                     deliveryAddress: quoteData.deliveryAddress,
                     price: quoteData.totalPrice ? quoteData.totalPrice.toFixed(2) : 'TBD',
                     timeline: '2–3 days', // Default, can be made dynamic
-                    quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/quotes/${quoteData.quoteId}`,
+                    quoteLink: `${process.env.NEXT_PUBLIC_BASE_URL}/customer-quote/${quoteData.quoteId}/${quoteData.userId}`,
                   }
 
                   const emailResult = await emailQueueService.queueEmail({

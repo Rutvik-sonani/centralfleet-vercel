@@ -468,7 +468,7 @@ export async function updateQuoteStatus(
       const quote = result
       const { createQuoteNotification } = await import('../notifications')
       const quoteMeta = await prisma.quote.findUnique({
-        where: { id },
+        where: { id: quoteId },
         select: { emailNotificationSent: true }
       })
       const shouldNotifyQuoteStatus = quoteMeta?.emailNotificationSent === true
@@ -502,6 +502,8 @@ export async function updateQuoteStatus(
           true,
           { skipDelivery: true }
         )
+        const { sendQuoteReadyEmailIfRequested } = await import('../quote-status-email')
+        await sendQuoteReadyEmailIfRequested(quoteId)
       }
       
       console.log(`✅ Notification created for quote ${quote.quoteId} status: ${status}`)

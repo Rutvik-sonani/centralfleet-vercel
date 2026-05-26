@@ -627,6 +627,8 @@ export async function updateQuoteStatus(
           true,
           { skipDelivery: true }
         )
+        const { sendQuoteReadyEmailIfRequested } = await import('./quote-status-email')
+        await sendQuoteReadyEmailIfRequested(id)
       } else if (status === 'cancelled') {
         await createQuoteNotification(
           quote.userId,

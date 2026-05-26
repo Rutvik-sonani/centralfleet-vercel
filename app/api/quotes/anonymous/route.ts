@@ -251,7 +251,8 @@ export async function POST(request: NextRequest) {
     // Send quote confirmation email as well
     try {
       console.log('API: Sending quote confirmation email')
-      const portalLink = `${process.env.NEXT_PUBLIC_BASE_URL}/quotes/${quote.quoteId}`
+      const { buildCustomerQuotePublicLink } = await import('@/lib/quote-public-link')
+      const portalLink = buildCustomerQuotePublicLink(quote.quoteId, quote.userId)
       
       const confirmationResult = await emailTemplateService.sendQuoteConfirmationToCustomer({
         customerEmail: user.email,

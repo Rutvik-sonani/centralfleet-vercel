@@ -29,6 +29,7 @@ export async function middleware(request: NextRequest) {
   const publicRoutes = ['/login', '/register', '/'];
   const isPublicRoute = publicRoutes.includes(pathname) || 
     pathname.startsWith('/carrier-quote/') || 
+    pathname.startsWith('/customer-quote/') ||
     pathname.startsWith('/carrier/update-dates/') ||
     pathname.startsWith('/carrier/confirm-pickup/');
   
@@ -49,6 +50,7 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith('/api/webhooks/zoho-books/invoice') &&
     !pathname.startsWith('/api/webhooks/zoho-books/purchase-order') &&
     !pathname.startsWith('/api/carrier-quote') && 
+    !pathname.startsWith('/api/customer-quote') &&
     !pathname.startsWith('/api/carrier/update-dates') && 
     !pathname.startsWith('/api/carrier/confirm-pickup') && 
     !pathname.startsWith('/api/contact') && 
