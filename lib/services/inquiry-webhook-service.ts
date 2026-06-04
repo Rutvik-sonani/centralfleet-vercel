@@ -2,88 +2,92 @@ import { prisma } from '@/lib/prisma'
 import type { CreateQuoteData } from '@/lib/quotes'
 import type { Quote } from '@/lib/quotes'
 
-export interface AdminInquiryWebhookCustomer {
-  id: string
-  company_name: string
-  contact_name: string
-  contact_email: string
-  contact_phone: string
-  customer_type: string
-  payment_terms: string
-  address: string
-  city: string
-  province: string
-  postal_code: string
-}
+/** Bridge API: max length for shared quote_id / inquiry_id */
+const BRIDGE_ID_MAX_LENGTH = 20
 
-export interface AdminInquiryWebhookVehicle {
+export interface InquiryWebhookVehicle {
   vehicle_type: string
   year: string
   make: string
   model: string
-  condition: 'running' | 'non-running'
+  condition: 'running' | 'non_running'
   transport_type: 'open' | 'enclosed'
   vin?: string
+  notes: string | null
+}
+
+export interface InquiryWebhookCustomer {
+  id: string
+  company_name: string
+  contact_name: string
+  contact_email: string
+  contact_phone?: string
+  billing_email?: string
+  customer_type?: string
+  payment_terms?: string
+  address?: string
+  city?: string
+  province?: string
+  postal_code?: string
 }
 
 export interface AdminInquiryWebhookPayload {
   auth_token: string
-  customer_id: string
-  organization_id?: number
-  customer: AdminInquiryWebhookCustomer
+  action: 'create'
+  organization_id: string
+  customer_id: number
+  customer: InquiryWebhookCustomer
+  quote_id: string
+  inquiry_id: string
   pickup_address?: string
   pickup_city: string
   pickup_province: string
-  pickup_contact_name?: string
-  pickup_contact_phone?: string
   delivery_address?: string
   delivery_city: string
   delivery_province: string
-  delivery_contact_name?: string
-  delivery_contact_phone?: string
-  dealer_name?: string
-  quote_id?: string
-  vehicles: AdminInquiryWebhookVehicle[]
-  source: 'central-fleet-admin'
+  preferred_date?: string
+  admin_notes?: string
+  send_approval_email: boolean
+  vehicles: InquiryWebhookVehicle[]
+}
+
+export interface CustomerInquiryWebhookPayload {
+  auth_token: string
+  quote_id: string
+  inquiry_id: string
+  organization_id: string
+  customer_id: number
+  customer: InquiryWebhookCustomer
+  pickup_address?: string
+  pickup_city: string
+  pickup_province?: string
+  delivery_address?: string
+  delivery_city: string
+  delivery_province?: string
+  preferred_date?: string
+  send_approval_email: boolean
+  vehicles: InquiryWebhookVehicle[]
 }
 
 export interface AdminInquiryWebhookParams {
   customerUserId: number
   organizationId?: number
   quote: Quote
-  requestData: CreateQuoteData
-}
-
-export interface CustomerInquiryWebhookCustomer {
-  id: string
-  company_name: string
-  contact_name: string
-  contact_email: string
-}
-
-export interface CustomerInquiryWebhookPayload {
-  auth_token: string
-  organization_id: string
-  customer: CustomerInquiryWebhookCustomer
-  pickup_city: string
-  pickup_province: string
-  pickup_address?: string
-  delivery_city: string
-  delivery_province: string
-  delivery_address?: string
-  preferred_date?: string
-  send_approval_email: boolean
-  vehicles: AdminInquiryWebhookVehicle[]
+  requestData: CreateQuoteData & {
+    preferred_date?: string
+    admin_notes?: string
+    send_approval_email?: boolean
+  }
 }
 
 export interface CustomerInquiryWebhookParams {
   userId: number
   organizationId?: number
+  quote: Quote
   requestData: CreateQuoteData & {
     preferred_date?: string
     send_approval_email?: boolean
   }
-  quote?: Quote
 }
 
 type UserWithAddresses = {
@@ -121,6 +125,29 @@ function getCustomerWebhookUrl(): string {
   return `${getWebhookBaseUrl()}/api/webhook/inquiries/customer`
 }
 
+function getWebhookSecret(envKey: string): string | undefined {
+  const raw = process.env[envKey]
+  return raw?.trim() || undefined
+}
+
+function trimBridgeId(id: string | undefined): string {
+  if (!id) return ''
+  return id.trim().slice(0, BRIDGE_ID_MAX_LENGTH)
+}
+
+/**
+ * Bridge: organization_id = customer id (org / account).
+ * Falls back to contact user id when no organization row exists.
+ */
+function resolveBridgeOrganizationId(
+  organizationId?: number,
+  contactUserId?: number
+): string {
+  if (organizationId) return String(organizationId)
+  if (contactUserId) return String(contactUserId)
+  return ''
+}
+
 function formatPreferredDate(value: string | Date | null | undefined): string | undefined {
   if (!value) return undefined
   const date = value instanceof Date ? value : new Date(value)
@@ -133,48 +160,31 @@ function formatPreferredDate(value: string | Date | null | undefined): string | 
   return date.toISOString().slice(0, 10)
 }
 
-function formatOrganizationId(organizationId?: number, fallbackUserId?: number): string {
-  if (organizationId) return String(organizationId)
-  if (fallbackUserId) return String(fallbackUserId)
-  return ''
+function normalizeCondition(condition: string | undefined): 'running' | 'non_running' {
+  const value = (condition || 'running').toLowerCase().replace(/-/g, '_')
+  return value === 'non_running' ? 'non_running' : 'running'
 }
 
-function mapVehiclesForWebhook(
-  vehicles: CreateQuoteData['vehicles']
-): AdminInquiryWebhookVehicle[] {
-  return vehicles.map((vehicle) => ({
-    vehicle_type: (vehicle.type || '').toLowerCase(),
-    year: String(vehicle.year),
-    make: vehicle.make,
-    model: vehicle.model,
-    condition: normalizeCondition(vehicle.condition),
-    transport_type: normalizeTransportType(vehicle.transport_type),
-    ...(vehicle.vin ? { vin: vehicle.vin } : {}),
-  }))
-}
-
-function normalizeCondition(
-  condition: string | undefined
-): 'running' | 'non-running' {
-  const value = (condition || 'running').toLowerCase().replace(/_/g, '-')
-  return value === 'non-running' ? 'non-running' : 'running'
-}
-
-function normalizeTransportType(
-  transportType: string | undefined
-): 'open' | 'enclosed' {
+function normalizeTransportType(transportType: string | undefined): 'open' | 'enclosed' {
   const value = (transportType || 'open').toLowerCase()
   return value === 'enclosed' ? 'enclosed' : 'open'
 }
 
 function normalizePaymentTerms(terms: string | null | undefined): string {
   if (!terms?.trim()) return 'net_30'
-  return terms.trim().toLowerCase().replace(/\s+/g, '_')
+  const normalized = terms.trim().toLowerCase().replace(/\s+/g, '_')
+  if (['upon_delivery', 'net_15', 'net_30', 'net_45'].includes(normalized)) {
+    return normalized
+  }
+  if (normalized === 'net30' || normalized === 'net_30') return 'net_30'
+  return normalized
 }
 
 function normalizeCustomerType(type: string | null | undefined): string {
-  if (!type) return 'individual'
-  return type.toLowerCase()
+  if (!type) return 'other'
+  const value = type.toLowerCase()
+  if (['dealership', 'individual', 'fleet', 'other'].includes(value)) return value
+  return 'other'
 }
 
 function resolveUserAddress(user: UserWithAddresses): {
@@ -213,109 +223,45 @@ function resolveUserAddress(user: UserWithAddresses): {
   }
 }
 
-function buildCustomerFromUser(
-  user: UserWithAddresses,
-  organizationName?: string
-): AdminInquiryWebhookCustomer {
-  const location = resolveUserAddress(user)
-  const contactName =
-    user.contactPerson?.trim() || `${user.firstName} ${user.lastName}`.trim()
-
-  return {
-    id: String(user.id),
-    company_name: user.company?.trim() || organizationName || '',
-    contact_name: contactName,
-    contact_email: user.email,
-    contact_phone: user.phone || '',
-    customer_type: normalizeCustomerType(user.customerType),
-    payment_terms: normalizePaymentTerms(user.paymentTerms),
-    address: location.address,
-    city: location.city,
-    province: location.province,
-    postal_code: location.postal_code,
-  }
+function mapVehiclesForWebhook(
+  vehicles: CreateQuoteData['vehicles'] & Array<{ notes?: string | null }>
+): InquiryWebhookVehicle[] {
+  return vehicles.map((vehicle) => ({
+    vehicle_type: (vehicle.type || 'other').toLowerCase(),
+    year: String(vehicle.year),
+    make: vehicle.make,
+    model: vehicle.model,
+    condition: normalizeCondition(vehicle.condition),
+    transport_type: normalizeTransportType(vehicle.transport_type),
+    notes: (vehicle as { notes?: string | null }).notes ?? null,
+    ...(vehicle.vin ? { vin: vehicle.vin } : {}),
+  }))
 }
 
-function buildFallbackCustomer(
-  customerUserId: number,
-  requestData: CreateQuoteData,
-  organizationName?: string
-): AdminInquiryWebhookCustomer {
-  const contactName =
-    requestData.pickup_contact_name ||
-    requestData.delivery_contact_name ||
-    'Unknown'
-
-  return {
-    id: String(customerUserId),
-    company_name:
-      requestData.dealer_name ||
-      organizationName ||
-      requestData.pickup_city ||
-      '',
-    contact_name: contactName,
-    contact_email:
-      requestData.pickup_contact_email ||
-      requestData.delivery_contact_email ||
-      '',
-    contact_phone:
-      requestData.pickup_contact_phone ||
-      requestData.delivery_contact_phone ||
-      '',
-    customer_type: 'individual',
-    payment_terms: 'net_30',
-    address: requestData.pickup_address || '',
-    city: requestData.pickup_city || '',
-    province: requestData.pickup_state || '',
-    postal_code: requestData.pickup_zip || '',
-  }
-}
-
-async function loadOrganizationName(organizationId?: number): Promise<string | undefined> {
-  if (!organizationId) return undefined
-  const org = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { name: true },
-  })
-  return org?.name
-}
-
-async function loadOrganizationWithPrimaryUser(organizationId: number) {
-  return prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: {
-      id: true,
-      name: true,
-      primaryUser: {
-        include: {
-          addresses: {
-            orderBy: [{ isMain: 'desc' }, { createdAt: 'asc' }],
-          },
-        },
-      },
-    },
-  })
-}
-
-function buildCustomerPortalCustomer(
+function buildInquiryCustomer(
   organizationIdStr: string,
   user: UserWithAddresses | null,
   organizationName: string | undefined,
-  requestData: CreateQuoteData
-): CustomerInquiryWebhookCustomer {
+  requestData: CreateQuoteData,
+  contactUserId: number
+): InquiryWebhookCustomer {
   if (user) {
+    const location = resolveUserAddress(user)
     const contactName =
       user.contactPerson?.trim() || `${user.firstName} ${user.lastName}`.trim()
 
     return {
       id: organizationIdStr,
-      company_name:
-        organizationName ||
-        user.company?.trim() ||
-        requestData.dealer_name ||
-        '',
+      company_name: organizationName || user.company?.trim() || requestData.dealer_name || '',
       contact_name: contactName,
       contact_email: user.email,
+      contact_phone: user.phone || undefined,
+      customer_type: normalizeCustomerType(user.customerType),
+      payment_terms: normalizePaymentTerms(user.paymentTerms),
+      address: location.address || undefined,
+      city: location.city || undefined,
+      province: location.province || undefined,
+      postal_code: location.postal_code || undefined,
     }
   }
 
@@ -329,18 +275,37 @@ function buildCustomerPortalCustomer(
     contact_name:
       requestData.pickup_contact_name ||
       requestData.delivery_contact_name ||
-      '',
+      `User ${contactUserId}`,
     contact_email:
       requestData.pickup_contact_email ||
       requestData.delivery_contact_email ||
       '',
+    contact_phone:
+      requestData.pickup_contact_phone ||
+      requestData.delivery_contact_phone ||
+      undefined,
+    customer_type: 'other',
+    payment_terms: 'net_30',
+    address: requestData.pickup_address,
+    city: requestData.pickup_city,
+    province: requestData.pickup_state,
+    postal_code: requestData.pickup_zip,
   }
+}
+
+async function loadOrganizationName(organizationId?: number): Promise<string | undefined> {
+  if (!organizationId) return undefined
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { name: true },
+  })
+  return org?.name
 }
 
 async function loadCustomerForWebhook(
   customerUserId: number
 ): Promise<UserWithAddresses | null> {
-  const user = await prisma.user.findUnique({
+  return prisma.user.findUnique({
     where: { id: customerUserId, deletedAt: null },
     include: {
       addresses: {
@@ -348,7 +313,14 @@ async function loadCustomerForWebhook(
       },
     },
   })
-  return user
+}
+
+function extractQuoteId(quote: Quote): string {
+  return (
+    (quote as { quote_id?: string }).quote_id ||
+    (quote as { quoteId?: string }).quoteId ||
+    ''
+  )
 }
 
 export async function buildAdminInquiryWebhookPayload(
@@ -356,35 +328,51 @@ export async function buildAdminInquiryWebhookPayload(
   authToken: string
 ): Promise<AdminInquiryWebhookPayload> {
   const { customerUserId, organizationId, quote, requestData } = params
-  const quoteId =
-    (quote as { quote_id?: string }).quote_id ||
-    (quote as { quoteId?: string }).quoteId
+  const extended = requestData as AdminInquiryWebhookParams['requestData']
 
+  const rawQuoteId = extractQuoteId(quote)
+  const bridgeQuoteId = trimBridgeId(rawQuoteId)
+
+  const organizationIdStr = resolveBridgeOrganizationId(organizationId, customerUserId)
   const organizationName = await loadOrganizationName(organizationId)
   const user = await loadCustomerForWebhook(customerUserId)
-  const customer = user
-    ? buildCustomerFromUser(user, organizationName)
-    : buildFallbackCustomer(customerUserId, requestData, organizationName)
+  const customer = buildInquiryCustomer(
+    organizationIdStr,
+    user,
+    organizationName,
+    requestData,
+    customerUserId
+  )
+
+  const preferredDate =
+    formatPreferredDate(extended.preferred_date) ||
+    formatPreferredDate(extended.pickup_date) ||
+    formatPreferredDate(
+      (quote as { pickup_date?: string })?.pickup_date ||
+        (quote as { pickupDate?: Date | string })?.pickupDate
+    )
+
+  const adminNotes =
+    extended.admin_notes || extended.special_instructions || undefined
 
   return {
     auth_token: authToken,
-    customer_id: String(customerUserId),
-    organization_id: organizationId,
+    action: 'create',
+    organization_id: organizationIdStr,
+    customer_id: customerUserId,
     customer,
+    quote_id: bridgeQuoteId,
+    inquiry_id: bridgeQuoteId,
     pickup_address: requestData.pickup_address,
     pickup_city: requestData.pickup_city,
     pickup_province: requestData.pickup_state,
-    pickup_contact_name: requestData.pickup_contact_name,
-    pickup_contact_phone: requestData.pickup_contact_phone,
     delivery_address: requestData.delivery_address,
     delivery_city: requestData.delivery_city,
     delivery_province: requestData.delivery_state,
-    delivery_contact_name: requestData.delivery_contact_name,
-    delivery_contact_phone: requestData.delivery_contact_phone,
-    dealer_name: requestData.dealer_name,
-    quote_id: quoteId,
+    preferred_date: preferredDate,
+    admin_notes: adminNotes,
+    send_approval_email: extended.send_approval_email !== false,
     vehicles: mapVehiclesForWebhook(requestData.vehicles),
-    source: 'central-fleet-admin',
   }
 }
 
@@ -393,27 +381,25 @@ export async function buildCustomerInquiryWebhookPayload(
   authToken: string
 ): Promise<CustomerInquiryWebhookPayload> {
   const { userId, organizationId, requestData, quote } = params
-  const extendedRequest = requestData as CreateQuoteData & {
-    preferred_date?: string
-    send_approval_email?: boolean
-  }
+  const extended = requestData as CustomerInquiryWebhookParams['requestData']
 
-  const organizationIdStr = formatOrganizationId(organizationId, userId)
-  const organizationName = organizationId
-    ? (await loadOrganizationWithPrimaryUser(organizationId))?.name
-    : undefined
+  const rawQuoteId = extractQuoteId(quote)
+  const bridgeQuoteId = trimBridgeId(rawQuoteId)
 
+  const organizationIdStr = resolveBridgeOrganizationId(organizationId, userId)
+  const organizationName = await loadOrganizationName(organizationId)
   const user = await loadCustomerForWebhook(userId)
-  const customer = buildCustomerPortalCustomer(
+  const customer = buildInquiryCustomer(
     organizationIdStr,
     user,
     organizationName,
-    requestData
+    requestData,
+    userId
   )
 
   const preferredDate =
-    formatPreferredDate(extendedRequest.preferred_date) ||
-    formatPreferredDate(extendedRequest.pickup_date) ||
+    formatPreferredDate(extended.preferred_date) ||
+    formatPreferredDate(extended.pickup_date) ||
     formatPreferredDate(
       (quote as { pickup_date?: string })?.pickup_date ||
         (quote as { pickupDate?: Date | string })?.pickupDate
@@ -421,7 +407,10 @@ export async function buildCustomerInquiryWebhookPayload(
 
   return {
     auth_token: authToken,
+    quote_id: bridgeQuoteId,
+    inquiry_id: bridgeQuoteId,
     organization_id: organizationIdStr,
+    customer_id: userId,
     customer,
     pickup_address: requestData.pickup_address,
     pickup_city: requestData.pickup_city,
@@ -430,15 +419,389 @@ export async function buildCustomerInquiryWebhookPayload(
     delivery_city: requestData.delivery_city,
     delivery_province: requestData.delivery_state,
     preferred_date: preferredDate,
-    send_approval_email: extendedRequest.send_approval_email !== false,
+    send_approval_email: extended.send_approval_email !== false,
     vehicles: mapVehiclesForWebhook(requestData.vehicles),
   }
 }
 
-async function sendAdminInquiryWebhook(
-  params: AdminInquiryWebhookParams
+export type BridgeInquiryStatus =
+  | 'new'
+  | 'shopping'
+  | 'quoted'
+  | 'accepted'
+  | 'declined'
+  | 'converted'
+
+export interface AdminInquiryBridgeUpdateVehicle {
+  vehicle_type?: string
+  year?: string
+  make?: string
+  model?: string
+  vin?: string
+  condition?: 'running' | 'non_running'
+  transport_type?: 'open' | 'enclosed'
+  customer_price?: number
+  carrier_cost?: number
+  notes?: string | null
+}
+
+export interface AdminInquiryBridgeUpdatePayload {
+  auth_token: string
+  action: 'update'
+  quote_id: string
+  inquiry_id: string
+  organization_id: string
+  customer_id: number
+  target_status?: BridgeInquiryStatus | string
+  status?: BridgeInquiryStatus | string
+  quote_status?: BridgeInquiryStatus | string
+  originCity?: string
+  destinationCity?: string
+  pickup_city?: string
+  pickup_province?: string
+  pickup_address?: string
+  delivery_city?: string
+  delivery_province?: string
+  delivery_address?: string
+  preferred_date?: string
+  admin_notes?: string
+  total_quoted_price?: number
+  customer_price?: number
+  is_cancelled?: boolean
+  vehicles?: AdminInquiryBridgeUpdateVehicle[]
+}
+
+export interface AdminInquiryBridgeConvertPayload {
+  auth_token: string
+  action: 'convert'
+  quote_id: string
+  inquiry_id: string
+  organization_id: string
+  customer_id: number
+  accept_before_convert?: boolean
+  order_ids: string[]
+  carrier_id?: string
+}
+
+type InquiryWebhookJsonPayload =
+  | AdminInquiryWebhookPayload
+  | CustomerInquiryWebhookPayload
+  | AdminInquiryBridgeUpdatePayload
+  | AdminInquiryBridgeConvertPayload
+
+type QuoteBridgeContext = {
+  id: number
+  quoteId: string
+  userId: number
+  organizationId: number | null
+  status: string
+  pickupCity: string | null
+  pickupState: string | null
+  pickupAddress: string
+  deliveryCity: string | null
+  deliveryState: string | null
+  deliveryAddress: string
+  pickupDate: Date | null
+  pricePerVehicle: unknown
+  totalPrice: unknown
+  carrierCost: unknown
+  carrierCostPerVehicle: unknown
+  internalNotes: string | null
+  specialInstructions: string | null
+  selectedCarrierQuoteId: string | null
+  vehicles: Array<{
+    vin: string | null
+    year: number
+    make: string
+    model: string
+    type: string
+    condition: string
+    transportType: string
+  }>
+  orders: Array<{ orderId: string }>
+  assignedCarrier: { carrierId: string } | null
+}
+
+export function mapQuoteStatusToBridgeTarget(status: string): BridgeInquiryStatus | string {
+  const normalized = status.toLowerCase().replace(/^quote_/, '')
+  const mapping: Record<string, BridgeInquiryStatus> = {
+    requested: 'new',
+    new: 'new',
+    sent: 'quoted',
+    quoted: 'quoted',
+    sourcing_rates: 'shopping',
+    shopping: 'shopping',
+    ready_for_review: 'quoted',
+    carrier_assigned: 'quoted',
+    accepted: 'accepted',
+    rejected: 'declined',
+    declined: 'declined',
+    cancelled: 'declined',
+    converted: 'converted',
+  }
+  return mapping[normalized] || normalized
+}
+
+async function loadQuoteBridgeContext(quoteId: number): Promise<QuoteBridgeContext | null> {
+  const quote = await prisma.quote.findFirst({
+    where: { id: quoteId, deletedAt: null },
+    include: {
+      vehicles: true,
+      orders: { select: { orderId: true } },
+      carrierQuotes: {
+        where: { assignedToQuote: true, assignmentPriority: 1 },
+        select: { carrierId: true },
+        take: 1,
+      },
+    },
+  })
+  if (!quote) return null
+
+  return {
+    id: quote.id,
+    quoteId: quote.quoteId,
+    userId: quote.userId,
+    organizationId: quote.organizationId,
+    status: String(quote.status),
+    pickupCity: quote.pickupCity,
+    pickupState: quote.pickupState,
+    pickupAddress: quote.pickupAddress,
+    deliveryCity: quote.deliveryCity,
+    deliveryState: quote.deliveryState,
+    deliveryAddress: quote.deliveryAddress,
+    pickupDate: quote.pickupDate,
+    pricePerVehicle: quote.pricePerVehicle,
+    totalPrice: quote.totalPrice,
+    carrierCost: quote.carrierCost,
+    carrierCostPerVehicle: quote.carrierCostPerVehicle,
+    internalNotes: quote.internalNotes,
+    specialInstructions: quote.specialInstructions,
+    selectedCarrierQuoteId: quote.selectedCarrierQuoteId,
+    vehicles: quote.vehicles,
+    orders: quote.orders,
+    assignedCarrier: quote.carrierQuotes[0] || null,
+  }
+}
+
+function decimalToNumber(value: unknown): number | undefined {
+  if (value == null) return undefined
+  const num = Number(value)
+  return Number.isFinite(num) ? num : undefined
+}
+
+function buildBridgeUpdateVehicles(ctx: QuoteBridgeContext): AdminInquiryBridgeUpdateVehicle[] {
+  const vehicleCount = ctx.vehicles.length || 1
+  const totalPrice = decimalToNumber(ctx.totalPrice)
+  const pricePerVehicle = decimalToNumber(ctx.pricePerVehicle)
+  const carrierTotal = decimalToNumber(ctx.carrierCost)
+  const carrierPerVehicle = decimalToNumber(ctx.carrierCostPerVehicle)
+
+  const defaultCustomerPrice =
+    pricePerVehicle ?? (totalPrice != null ? totalPrice / vehicleCount : undefined)
+  const defaultCarrierCost =
+    carrierPerVehicle ?? (carrierTotal != null ? carrierTotal / vehicleCount : undefined)
+
+  return ctx.vehicles.map((vehicle) => ({
+    vehicle_type: (vehicle.type || 'other').toLowerCase(),
+    year: String(vehicle.year),
+    make: vehicle.make,
+    model: vehicle.model,
+    ...(vehicle.vin ? { vin: vehicle.vin } : {}),
+    condition: normalizeCondition(vehicle.condition.toLowerCase()),
+    transport_type: normalizeTransportType(vehicle.transportType.toLowerCase()),
+    ...(defaultCustomerPrice != null ? { customer_price: defaultCustomerPrice } : {}),
+    ...(defaultCarrierCost != null ? { carrier_cost: defaultCarrierCost } : {}),
+    notes: null,
+  }))
+}
+
+export async function buildAdminInquiryBridgeUpdatePayload(
+  quoteId: number,
+  authToken: string,
+  overrides?: Partial<AdminInquiryBridgeUpdatePayload>
+): Promise<AdminInquiryBridgeUpdatePayload | null> {
+  const ctx = await loadQuoteBridgeContext(quoteId)
+  if (!ctx) return null
+
+  const bridgeQuoteId = trimBridgeId(ctx.quoteId)
+  const organizationIdStr = resolveBridgeOrganizationId(
+    ctx.organizationId ?? undefined,
+    ctx.userId
+  )
+  const bridgeStatus = mapQuoteStatusToBridgeTarget(ctx.status)
+
+  const base: AdminInquiryBridgeUpdatePayload = {
+    auth_token: authToken,
+    action: 'update',
+    quote_id: bridgeQuoteId,
+    inquiry_id: bridgeQuoteId,
+    organization_id: organizationIdStr,
+    customer_id: ctx.userId,
+    target_status: bridgeStatus,
+    status: bridgeStatus,
+    quote_status: bridgeStatus,
+    originCity: ctx.pickupCity || undefined,
+    destinationCity: ctx.deliveryCity || undefined,
+    pickup_city: ctx.pickupCity || undefined,
+    pickup_province: ctx.pickupState || undefined,
+    pickup_address: ctx.pickupAddress,
+    delivery_city: ctx.deliveryCity || undefined,
+    delivery_province: ctx.deliveryState || undefined,
+    delivery_address: ctx.deliveryAddress,
+    preferred_date: formatPreferredDate(ctx.pickupDate),
+    admin_notes: ctx.internalNotes || ctx.specialInstructions || undefined,
+    total_quoted_price: decimalToNumber(ctx.totalPrice),
+    customer_price: decimalToNumber(ctx.pricePerVehicle),
+    is_cancelled:
+      ctx.status.toLowerCase() === 'cancelled' ||
+      ctx.status.toLowerCase() === 'rejected',
+    vehicles: buildBridgeUpdateVehicles(ctx),
+  }
+
+  return { ...base, ...overrides }
+}
+
+export async function buildAdminInquiryBridgeConvertPayload(
+  quoteId: number,
+  authToken: string,
+  options?: { accept_before_convert?: boolean; order_ids?: string[] }
+): Promise<AdminInquiryBridgeConvertPayload | null> {
+  const ctx = await loadQuoteBridgeContext(quoteId)
+  if (!ctx) return null
+
+  const bridgeQuoteId = trimBridgeId(ctx.quoteId)
+  const organizationIdStr = resolveBridgeOrganizationId(
+    ctx.organizationId ?? undefined,
+    ctx.userId
+  )
+  const orderIds =
+    options?.order_ids?.map((id) => trimBridgeId(id)).filter(Boolean) ||
+    ctx.orders.map((o) => trimBridgeId(o.orderId)).filter(Boolean)
+
+  return {
+    auth_token: authToken,
+    action: 'convert',
+    quote_id: bridgeQuoteId,
+    inquiry_id: bridgeQuoteId,
+    organization_id: organizationIdStr,
+    customer_id: ctx.userId,
+    accept_before_convert: options?.accept_before_convert ?? true,
+    order_ids: orderIds,
+    ...(ctx.assignedCarrier?.carrierId
+      ? { carrier_id: ctx.assignedCarrier.carrierId }
+      : {}),
+  }
+}
+
+async function sendAdminBridgeAction(
+  payload: AdminInquiryBridgeUpdatePayload | AdminInquiryBridgeConvertPayload
 ): Promise<void> {
-  const secret = process.env.INQUIRY_WEBHOOK_ADMIN_SECRET?.trim()
+  const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
+  if (!secret) {
+    console.warn(
+      '[INQUIRY WEBHOOK] INQUIRY_WEBHOOK_ADMIN_SECRET is not set; skipping admin bridge action'
+    )
+    return
+  }
+
+  const label =
+    payload.action === 'convert'
+      ? `Admin bridge convert (${payload.action})`
+      : `Admin bridge update (${payload.action})`
+
+  await postInquiryWebhook(getAdminWebhookUrl(), payload, secret, label)
+}
+
+async function runAdminBridgeUpdate(quoteId: number): Promise<void> {
+  const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
+  if (!secret) return
+
+  const payload = await buildAdminInquiryBridgeUpdatePayload(quoteId, secret)
+  if (!payload) {
+    console.warn(`[INQUIRY WEBHOOK] Quote ${quoteId} not found for bridge update`)
+    return
+  }
+  await sendAdminBridgeAction(payload)
+}
+
+async function runAdminBridgeConvert(quoteId: number): Promise<void> {
+  const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
+  if (!secret) return
+
+  const payload = await buildAdminInquiryBridgeConvertPayload(quoteId, secret)
+  if (!payload) {
+    console.warn(`[INQUIRY WEBHOOK] Quote ${quoteId} not found for bridge convert`)
+    return
+  }
+  await sendAdminBridgeAction(payload)
+}
+
+/**
+ * Sync quote changes to inquiry bridge (status, pricing, lane, vehicles).
+ * Fire-and-forget — never throws.
+ */
+export function syncInquiryBridgeOnQuoteUpdate(quoteId: number): void {
+  setImmediate(() => {
+    void runAdminBridgeUpdate(quoteId)
+  })
+}
+
+/**
+ * Sync quote → order conversion to inquiry bridge.
+ * Fire-and-forget — never throws.
+ */
+export function syncInquiryBridgeOnQuoteConvert(quoteId: number): void {
+  setImmediate(() => {
+    void runAdminBridgeConvert(quoteId)
+  })
+}
+
+async function postInquiryWebhook(
+  url: string,
+  payload: InquiryWebhookJsonPayload,
+  secret: string,
+  label: string
+): Promise<void> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15_000)
+
+  const quoteId =
+    'quote_id' in payload ? payload.quote_id : 'unknown'
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${secret}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '')
+      console.error(
+        `[INQUIRY WEBHOOK] ${label} failed (${response.status}) for quote ${quoteId}:`,
+        body || response.statusText
+      )
+      return
+    }
+
+    console.log(`[INQUIRY WEBHOOK] ${label} sent for quote ${quoteId}`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    console.error(
+      `[INQUIRY WEBHOOK] ${label} error for quote ${quoteId}:`,
+      message
+    )
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+async function sendAdminInquiryWebhook(params: AdminInquiryWebhookParams): Promise<void> {
+  const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
   if (!secret) {
     console.warn(
       '[INQUIRY WEBHOOK] INQUIRY_WEBHOOK_ADMIN_SECRET is not set; skipping admin inquiry webhook'
@@ -446,57 +809,14 @@ async function sendAdminInquiryWebhook(
     return
   }
 
-  const url = getAdminWebhookUrl()
   const payload = await buildAdminInquiryWebhookPayload(params, secret)
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 15_000)
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    })
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => '')
-      console.error(
-        `[INQUIRY WEBHOOK] Request failed (${response.status}) for quote ${payload.quote_id || 'unknown'}:`,
-        body || response.statusText
-      )
-      return
-    }
-
-    console.log(
-      `[INQUIRY WEBHOOK] Admin inquiry webhook sent for quote ${payload.quote_id || 'unknown'}`
-    )
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error'
-    console.error(
-      `[INQUIRY WEBHOOK] Failed to send admin inquiry webhook for quote ${payload.quote_id || 'unknown'}:`,
-      message
-    )
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-/**
- * Fire-and-forget: never throws; does not block the caller.
- */
-export function notifyAdminInquiryWebhook(params: AdminInquiryWebhookParams): void {
-  setImmediate(() => {
-    void sendAdminInquiryWebhook(params)
-  })
+  await postInquiryWebhook(getAdminWebhookUrl(), payload, secret, 'Admin inquiry webhook')
 }
 
 async function sendCustomerInquiryWebhook(
   params: CustomerInquiryWebhookParams
 ): Promise<void> {
-  const secret = process.env.INQUIRY_WEBHOOK_CUSTOMER_SECRET?.trim()
+  const secret = getWebhookSecret('INQUIRY_WEBHOOK_CUSTOMER_SECRET')
   if (!secret) {
     console.warn(
       '[INQUIRY WEBHOOK] INQUIRY_WEBHOOK_CUSTOMER_SECRET is not set; skipping customer inquiry webhook'
@@ -504,50 +824,24 @@ async function sendCustomerInquiryWebhook(
     return
   }
 
-  const url = getCustomerWebhookUrl()
   const payload = await buildCustomerInquiryWebhookPayload(params, secret)
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 15_000)
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    })
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => '')
-      console.error(
-        `[INQUIRY WEBHOOK] Customer webhook failed (${response.status}) for org ${payload.organization_id}:`,
-        body || response.statusText
-      )
-      return
-    }
-
-    console.log(
-      `[INQUIRY WEBHOOK] Customer inquiry webhook sent for org ${payload.organization_id}`
-    )
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error'
-    console.error(
-      `[INQUIRY WEBHOOK] Failed to send customer inquiry webhook for org ${payload.organization_id}:`,
-      message
-    )
-  } finally {
-    clearTimeout(timeout)
-  }
+  await postInquiryWebhook(
+    getCustomerWebhookUrl(),
+    payload,
+    secret,
+    'Customer inquiry webhook'
+  )
 }
 
-/**
- * Fire-and-forget: never throws; does not block the caller.
- */
-export function notifyCustomerInquiryWebhook(
-  params: CustomerInquiryWebhookParams
-): void {
+/** Fire-and-forget: never throws; does not block the caller. */
+export function notifyAdminInquiryWebhook(params: AdminInquiryWebhookParams): void {
+  setImmediate(() => {
+    void sendAdminInquiryWebhook(params)
+  })
+}
+
+/** Fire-and-forget: never throws; does not block the caller. */
+export function notifyCustomerInquiryWebhook(params: CustomerInquiryWebhookParams): void {
   setImmediate(() => {
     void sendCustomerInquiryWebhook(params)
   })

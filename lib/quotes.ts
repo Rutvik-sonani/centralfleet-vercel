@@ -652,6 +652,14 @@ export async function updateQuoteStatus(
       quoteId: finalQuote?.quoteId, 
       status: finalQuote?.status 
     })
+
+    if (finalQuote?.id) {
+      const { syncInquiryBridgeOnQuoteUpdate } = await import(
+        './services/inquiry-webhook-service'
+      )
+      syncInquiryBridgeOnQuoteUpdate(finalQuote.id)
+    }
+
     return finalQuote
   } catch (error) {
     console.error('Error updating quote status:', error)
@@ -797,6 +805,11 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   })
   
   console.log(`Created ${orders.length} individual orders for ${quote.vehicles.length} vehicles`)
+
+  const { syncInquiryBridgeOnQuoteConvert } = await import(
+    './services/inquiry-webhook-service'
+  )
+  syncInquiryBridgeOnQuoteConvert(quoteId)
   
   // Copy vehicle-specific documents to each order
   for (const order of orders) {

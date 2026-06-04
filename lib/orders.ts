@@ -289,7 +289,16 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
       }
     }
     
-    return completeOrders.filter(order => order !== null) as Order[]
+    const orders = completeOrders.filter(order => order !== null) as Order[]
+
+    if (orders.length > 0) {
+      const { syncInquiryBridgeOnQuoteConvert } = await import(
+        './services/inquiry-webhook-service'
+      )
+      syncInquiryBridgeOnQuoteConvert(quoteId)
+    }
+
+    return orders
   } catch (error: any) {
     console.error('Error creating orders for quote:', error)
     console.error('Error details:', error.message)

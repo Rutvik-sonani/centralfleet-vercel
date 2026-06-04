@@ -397,6 +397,11 @@ export async function updateQuotePricing(
       company: updatedQuote.user.company
     }
     
+    const { syncInquiryBridgeOnQuoteUpdate } = await import(
+      '../services/inquiry-webhook-service'
+    )
+    syncInquiryBridgeOnQuoteUpdate(quoteId)
+
     return transformed
   } catch (error) {
     console.error('Error updating quote pricing:', error)
@@ -521,6 +526,11 @@ export async function updateQuoteStatus(
       email: result.user.email,
       company: result.user.company
     }
+
+    const { syncInquiryBridgeOnQuoteUpdate } = await import(
+      '../services/inquiry-webhook-service'
+    )
+    syncInquiryBridgeOnQuoteUpdate(quoteId)
     
     return transformed
   } catch (error) {
@@ -824,6 +834,11 @@ export async function updateQuoteFull(
       email: result.user.email,
       company: result.user.company
     }
+
+    const { syncInquiryBridgeOnQuoteUpdate } = await import(
+      '../services/inquiry-webhook-service'
+    )
+    syncInquiryBridgeOnQuoteUpdate(quoteId)
     
     return transformed
   } catch (error) {
@@ -896,6 +911,11 @@ export async function updateQuoteVehicles(
       email: result.user.email,
       company: result.user.company
     }
+
+    const { syncInquiryBridgeOnQuoteUpdate } = await import(
+      '../services/inquiry-webhook-service'
+    )
+    syncInquiryBridgeOnQuoteUpdate(quoteId)
     
     return transformed
   } catch (error) {
