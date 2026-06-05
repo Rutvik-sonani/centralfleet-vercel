@@ -466,7 +466,9 @@ export interface AdminInquiryBridgeUpdatePayload {
   preferred_date?: string
   admin_notes?: string
   total_quoted_price?: number
+  total_carrier_cost?: number
   customer_price?: number
+  carrier_cost?: number
   is_cancelled?: boolean
   vehicles?: AdminInquiryBridgeUpdateVehicle[]
 }
@@ -519,7 +521,14 @@ type QuoteBridgeContext = {
     transportType: string
   }>
   orders: Array<{ orderId: string }>
-  assignedCarrier: { carrierId: string } | null
+  assignedCarrier: { carrierId: string; carrierAmount: unknown } | null
+}
+
+type BridgeQuotePricing = {
+  totalQuotedPrice?: number
+  totalCarrierCost?: number
+  customerPrice?: number
+  carrierCost?: number
 }
 
 export function mapQuoteStatusToBridgeTarget(status: string): BridgeInquiryStatus | string {
@@ -542,20 +551,141 @@ export function mapQuoteStatusToBridgeTarget(status: string): BridgeInquiryStatu
   return mapping[normalized] || normalized
 }
 
+async function resolveCarrierCostForQuote(quote: {
+  id: number
+  carrierCost: unknown
+  carrierCostPerVehicle: unknown
+  totalPrice: unknown
+  profit: unknown
+  margin: unknown
+  selectedCarrierQuoteId: string | null
+  vehicles: Array<unknown>
+}): Promise<{
+  totalCarrierCost?: number
+  carrierPerVehicle?: number
+  carrierId?: string
+}> {
+  const vehicleCount = quote.vehicles.length || 1
+  let totalCarrierCost = decimalToNumber(quote.carrierCost)
+  let carrierPerVehicle = decimalToNumber(quote.carrierCostPerVehicle)
+
+  if (totalCarrierCost != null && totalCarrierCost > 0) {
+    if (carrierPerVehicle == null) {
+      carrierPerVehicle =
+        vehicleCount > 1
+          ? Math.round(totalCarrierCost / vehicleCount)
+          : totalCarrierCost
+    }
+    return { totalCarrierCost, carrierPerVehicle }
+  }
+
+  const totalPrice = decimalToNumber(quote.totalPrice)
+  const profit = decimalToNumber(quote.profit) ?? decimalToNumber(quote.margin)
+  if (totalPrice != null && profit != null && profit >= 0) {
+    totalCarrierCost = Math.round((totalPrice - profit) * 100) / 100
+    if (totalCarrierCost > 0) {
+      carrierPerVehicle =
+        vehicleCount > 1
+          ? Math.round(totalCarrierCost / vehicleCount)
+          : totalCarrierCost
+      return { totalCarrierCost, carrierPerVehicle }
+    }
+  }
+
+  let carrierQuote = await prisma.carrierQuote.findFirst({
+    where: {
+      quoteId: quote.id,
+      assignedToQuote: true,
+      assignmentPriority: 1,
+    },
+    select: { carrierId: true, carrierAmount: true },
+  })
+
+  if (!carrierQuote && quote.selectedCarrierQuoteId) {
+    carrierQuote = await prisma.carrierQuote.findFirst({
+      where: { id: quote.selectedCarrierQuoteId },
+      select: { carrierId: true, carrierAmount: true },
+    })
+  }
+
+  if (!carrierQuote) {
+    carrierQuote = await prisma.carrierQuote.findFirst({
+      where: { quoteId: quote.id, selectedForCustomer: true },
+      select: { carrierId: true, carrierAmount: true },
+    })
+  }
+
+  if (!carrierQuote) {
+    carrierQuote = await prisma.carrierQuote.findFirst({
+      where: {
+        quoteId: quote.id,
+        OR: [
+          { status: 'RECEIVED' },
+          { status: 'SELECTED' },
+          { status: 'APPROVED' },
+          { status: 'UNDER_REVIEW' },
+        ],
+      },
+      orderBy: { carrierAmount: 'asc' },
+      select: { carrierId: true, carrierAmount: true },
+    })
+  }
+
+  if (!carrierQuote) {
+    carrierQuote = await prisma.carrierQuote.findFirst({
+      where: { quoteId: quote.id },
+      orderBy: { carrierAmount: 'asc' },
+      select: { carrierId: true, carrierAmount: true },
+    })
+  }
+
+  if (!carrierQuote) {
+    const ordersWithCarrierCost = await prisma.order.findMany({
+      where: { quoteId: quote.id, carrierCost: { not: null } },
+      select: { carrierCost: true },
+    })
+    if (ordersWithCarrierCost.length > 0) {
+      totalCarrierCost = ordersWithCarrierCost.reduce(
+        (sum, order) => sum + (decimalToNumber(order.carrierCost) || 0),
+        0
+      )
+      if (totalCarrierCost > 0) {
+        carrierPerVehicle =
+          vehicleCount > 1
+            ? Math.round(totalCarrierCost / vehicleCount)
+            : totalCarrierCost
+        return { totalCarrierCost, carrierPerVehicle }
+      }
+    }
+    return {}
+  }
+
+  totalCarrierCost = decimalToNumber(carrierQuote.carrierAmount)
+  if (totalCarrierCost == null) return {}
+
+  carrierPerVehicle =
+    vehicleCount > 1
+      ? Math.round(totalCarrierCost / vehicleCount)
+      : totalCarrierCost
+
+  return {
+    totalCarrierCost,
+    carrierPerVehicle,
+    carrierId: carrierQuote.carrierId,
+  }
+}
+
 async function loadQuoteBridgeContext(quoteId: number): Promise<QuoteBridgeContext | null> {
   const quote = await prisma.quote.findFirst({
     where: { id: quoteId, deletedAt: null },
     include: {
       vehicles: true,
       orders: { select: { orderId: true } },
-      carrierQuotes: {
-        where: { assignedToQuote: true, assignmentPriority: 1 },
-        select: { carrierId: true },
-        take: 1,
-      },
     },
   })
   if (!quote) return null
+
+  const resolvedCarrier = await resolveCarrierCostForQuote(quote)
 
   return {
     id: quote.id,
@@ -572,14 +702,20 @@ async function loadQuoteBridgeContext(quoteId: number): Promise<QuoteBridgeConte
     pickupDate: quote.pickupDate,
     pricePerVehicle: quote.pricePerVehicle,
     totalPrice: quote.totalPrice,
-    carrierCost: quote.carrierCost,
-    carrierCostPerVehicle: quote.carrierCostPerVehicle,
+    carrierCost: resolvedCarrier.totalCarrierCost ?? quote.carrierCost,
+    carrierCostPerVehicle:
+      resolvedCarrier.carrierPerVehicle ?? quote.carrierCostPerVehicle,
     internalNotes: quote.internalNotes,
     specialInstructions: quote.specialInstructions,
     selectedCarrierQuoteId: quote.selectedCarrierQuoteId,
     vehicles: quote.vehicles,
     orders: quote.orders,
-    assignedCarrier: quote.carrierQuotes[0] || null,
+    assignedCarrier: resolvedCarrier.carrierId
+      ? {
+          carrierId: resolvedCarrier.carrierId,
+          carrierAmount: resolvedCarrier.totalCarrierCost,
+        }
+      : null,
   }
 }
 
@@ -589,17 +725,47 @@ function decimalToNumber(value: unknown): number | undefined {
   return Number.isFinite(num) ? num : undefined
 }
 
-function buildBridgeUpdateVehicles(ctx: QuoteBridgeContext): AdminInquiryBridgeUpdateVehicle[] {
+function resolveBridgeQuotePricing(ctx: QuoteBridgeContext): BridgeQuotePricing {
   const vehicleCount = ctx.vehicles.length || 1
-  const totalPrice = decimalToNumber(ctx.totalPrice)
+  const totalQuotedPrice = decimalToNumber(ctx.totalPrice)
   const pricePerVehicle = decimalToNumber(ctx.pricePerVehicle)
-  const carrierTotal = decimalToNumber(ctx.carrierCost)
-  const carrierPerVehicle = decimalToNumber(ctx.carrierCostPerVehicle)
 
-  const defaultCustomerPrice =
-    pricePerVehicle ?? (totalPrice != null ? totalPrice / vehicleCount : undefined)
-  const defaultCarrierCost =
-    carrierPerVehicle ?? (carrierTotal != null ? carrierTotal / vehicleCount : undefined)
+  let totalCarrierCost = decimalToNumber(ctx.carrierCost)
+  let carrierPerVehicle = decimalToNumber(ctx.carrierCostPerVehicle)
+
+  if (carrierPerVehicle == null && totalCarrierCost != null && vehicleCount > 0) {
+    carrierPerVehicle =
+      vehicleCount > 1
+        ? Math.round(totalCarrierCost / vehicleCount)
+        : totalCarrierCost
+  }
+
+  const customerPrice =
+    pricePerVehicle ??
+    (totalQuotedPrice != null && vehicleCount === 1
+      ? totalQuotedPrice
+      : totalQuotedPrice != null
+        ? totalQuotedPrice / vehicleCount
+        : undefined)
+
+  const carrierCost =
+    carrierPerVehicle ??
+    (totalCarrierCost != null && vehicleCount === 1
+      ? totalCarrierCost
+      : totalCarrierCost != null
+        ? totalCarrierCost / vehicleCount
+        : undefined)
+
+  return {
+    totalQuotedPrice,
+    totalCarrierCost,
+    customerPrice,
+    carrierCost,
+  }
+}
+
+function buildBridgeUpdateVehicles(ctx: QuoteBridgeContext): AdminInquiryBridgeUpdateVehicle[] {
+  const pricing = resolveBridgeQuotePricing(ctx)
 
   return ctx.vehicles.map((vehicle) => ({
     vehicle_type: (vehicle.type || 'other').toLowerCase(),
@@ -609,8 +775,8 @@ function buildBridgeUpdateVehicles(ctx: QuoteBridgeContext): AdminInquiryBridgeU
     ...(vehicle.vin ? { vin: vehicle.vin } : {}),
     condition: normalizeCondition(vehicle.condition.toLowerCase()),
     transport_type: normalizeTransportType(vehicle.transportType.toLowerCase()),
-    ...(defaultCustomerPrice != null ? { customer_price: defaultCustomerPrice } : {}),
-    ...(defaultCarrierCost != null ? { carrier_cost: defaultCarrierCost } : {}),
+    ...(pricing.customerPrice != null ? { customer_price: pricing.customerPrice } : {}),
+    ...(pricing.carrierCost != null ? { carrier_cost: pricing.carrierCost } : {}),
     notes: null,
   }))
 }
@@ -629,6 +795,7 @@ export async function buildAdminInquiryBridgeUpdatePayload(
     ctx.userId
   )
   const bridgeStatus = mapQuoteStatusToBridgeTarget(ctx.status)
+  const pricing = resolveBridgeQuotePricing(ctx)
 
   const base: AdminInquiryBridgeUpdatePayload = {
     auth_token: authToken,
@@ -650,8 +817,10 @@ export async function buildAdminInquiryBridgeUpdatePayload(
     delivery_address: ctx.deliveryAddress,
     preferred_date: formatPreferredDate(ctx.pickupDate),
     admin_notes: ctx.internalNotes || ctx.specialInstructions || undefined,
-    total_quoted_price: decimalToNumber(ctx.totalPrice),
-    customer_price: decimalToNumber(ctx.pricePerVehicle),
+    total_quoted_price: pricing.totalQuotedPrice,
+    total_carrier_cost: pricing.totalCarrierCost,
+    customer_price: pricing.customerPrice,
+    carrier_cost: pricing.carrierCost,
     is_cancelled:
       ctx.status.toLowerCase() === 'cancelled' ||
       ctx.status.toLowerCase() === 'rejected',
