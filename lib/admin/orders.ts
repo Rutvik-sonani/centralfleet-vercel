@@ -711,6 +711,11 @@ export async function updateOrderCarrier(
       email: updatedOrder.user.email,
       company: updatedOrder.user.company
     }
+
+    const { syncOrderBridgeOnOrderUpdate } = await import(
+      '../services/order-webhook-service'
+    )
+    syncOrderBridgeOnOrderUpdate(orderId, { target_status: 'dispatched' })
     
     return transformed
   } catch (error) {
@@ -994,6 +999,11 @@ export async function updateOrderStatus(
       email: updatedOrder.user.email,
       company: updatedOrder.user.company
     }
+
+    const { syncOrderBridgeOnOrderUpdate } = await import(
+      '../services/order-webhook-service'
+    )
+    syncOrderBridgeOnOrderUpdate(orderId)
     
     return transformed
   } catch (error) {
