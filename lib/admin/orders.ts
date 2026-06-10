@@ -536,6 +536,148 @@ export async function getOrderStats(filters?: {
   }
 }
 
+async function resolveOrganizationIdForUser(userId: number): Promise<number | null> {
+  const primaryOrg = await prisma.organization.findFirst({
+    where: { primaryUserId: userId },
+    select: { id: true }
+  })
+  if (primaryOrg?.id) return primaryOrg.id
+
+  const membership = await prisma.organizationMembership.findFirst({
+    where: { userId },
+    select: { organizationId: true }
+  })
+  return membership?.organizationId ?? null
+}
+
+/**
+ * Reassign customer on a quote and all related orders/invoices by updating
+ * organizationId and userId only — no other fields are modified.
+ */
+export async function changeOrderCustomer(
+  orderId: number,
+  newUserId: number,
+  actorId?: number,
+  actorName?: string
+): Promise<Order | null> {
+  try {
+    const currentOrder = await prisma.order.findFirst({
+      where: { id: orderId, deletedAt: null },
+      include: {
+        user: {
+          select: { id: true, firstName: true, lastName: true, company: true, email: true }
+        },
+        quote: { select: { id: true, quoteId: true } }
+      }
+    })
+
+    if (!currentOrder?.quote) {
+      console.error('Order or quote not found for customer change')
+      return null
+    }
+
+    if (currentOrder.userId === newUserId) {
+      const { getOrderById } = await import('../orders')
+      return getOrderById(orderId)
+    }
+
+    const newUser = await prisma.user.findFirst({
+      where: { id: newUserId, deletedAt: null, role: 'CUSTOMER' },
+      select: { id: true, firstName: true, lastName: true, company: true, email: true }
+    })
+    if (!newUser) {
+      console.error('Target customer user not found for customer change')
+      return null
+    }
+
+    const organizationId = await resolveOrganizationIdForUser(newUserId)
+    if (!organizationId) {
+      console.error('No organization found for target customer user')
+      return null
+    }
+
+    const membership = await prisma.organizationMembership.findFirst({
+      where: { organizationId, userId: newUserId },
+      select: { userId: true }
+    })
+    const isPrimaryUser = await prisma.organization.findFirst({
+      where: { id: organizationId, primaryUserId: newUserId },
+      select: { id: true }
+    })
+    if (!membership && !isPrimaryUser) {
+      console.error('Target user is not a member of the resolved organization')
+      return null
+    }
+
+    const quoteId = currentOrder.quoteId
+    const oldUserLabel =
+      `${currentOrder.user.firstName || ''} ${currentOrder.user.lastName || ''}`.trim() ||
+      currentOrder.user.company ||
+      currentOrder.user.email ||
+      `User #${currentOrder.userId}`
+    const newUserLabel =
+      `${newUser.firstName || ''} ${newUser.lastName || ''}`.trim() ||
+      newUser.company ||
+      newUser.email ||
+      `User #${newUserId}`
+
+    const updateCounts = await prisma.$transaction(async (tx) => {
+      await tx.quote.update({
+        where: { id: quoteId },
+        data: { userId: newUserId, organizationId }
+      })
+
+      const ordersUpdate = await tx.order.updateMany({
+        where: { quoteId, deletedAt: null },
+        data: { userId: newUserId, organizationId }
+      })
+
+      const relatedOrders = await tx.order.findMany({
+        where: { quoteId, deletedAt: null },
+        select: { id: true }
+      })
+      const orderIds = relatedOrders.map((o) => o.id)
+
+      const invoicesUpdate =
+        orderIds.length > 0
+          ? await tx.invoice.updateMany({
+              where: { orderId: { in: orderIds }, deletedAt: null },
+              data: { userId: newUserId, organizationId }
+            })
+          : { count: 0 }
+
+      const draftInvoicesUpdate =
+        orderIds.length > 0
+          ? await tx.draftInvoice.updateMany({
+              where: { orderId: { in: orderIds } },
+              data: { userId: newUserId, organizationId }
+            })
+          : { count: 0 }
+
+      return {
+        ordersUpdated: ordersUpdate.count,
+        invoicesUpdated: invoicesUpdate.count,
+        draftInvoicesUpdated: draftInvoicesUpdate.count
+      }
+    })
+
+    await createOrderNote({
+      orderId,
+      content: `Customer reassigned from ${oldUserLabel} to ${newUserLabel} (organization #${organizationId}, contact #${newUserId}). Updated quote ${currentOrder.quote.quoteId}, ${updateCounts.ordersUpdated} order(s), ${updateCounts.invoicesUpdated} invoice(s), and ${updateCounts.draftInvoicesUpdated} draft invoice(s).`,
+      type: 'SYSTEM_UPDATE',
+      authorId: actorId,
+      authorName: actorName || 'Admin',
+      isInternal: true
+    })
+
+    const { getOrderById } = await import('../orders')
+    return getOrderById(orderId)
+  } catch (error) {
+    console.error('Error changing order customer:', error)
+    return null
+  }
+}
+
 export async function updateOrderCarrier(
   orderId: number,
   carrierData: {

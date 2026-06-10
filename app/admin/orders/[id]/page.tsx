@@ -25,6 +25,7 @@ import OrderDocuments from "@/components/orders/order-documents"
 import { ActivityTimelineCard } from "@/components/admin/activity-timeline-card"
 import { mapGenericInternalNoteToActivityItem } from "@/lib/utils/activity-timeline"
 import ConfirmationDialog from "@/components/modals/confirmation-dialog"
+import OrganizationContactPicker from "@/components/ui/organization-contact-picker"
 import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 import { useToast } from "@/hooks/use-toast"
 import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime, formatForInput } from "@/lib/utils/date-time"
@@ -1163,6 +1164,10 @@ export default function AdminOrderDetailsPage() {
   // Invoice confirmation modals
   const [showRegenerateInvoiceModal, setShowRegenerateInvoiceModal] = useState(false)
   const [showGenerateInvoiceModal, setShowGenerateInvoiceModal] = useState(false)
+  const [showChangeCustomerModal, setShowChangeCustomerModal] = useState(false)
+  const [changeCustomerPickerKey, setChangeCustomerPickerKey] = useState(0)
+  const [selectedContactUserId, setSelectedContactUserId] = useState<number | null>(null)
+  const [isChangingCustomer, setIsChangingCustomer] = useState(false)
   const [isAddingTimelineNote, setIsAddingTimelineNote] = useState(false)
 
   // Inline editing states
@@ -2003,6 +2008,62 @@ export default function AdminOrderDetailsPage() {
 
   const handleRegenerateInvoice = () => {
     setShowRegenerateInvoiceModal(true)
+  }
+
+  const handleOpenChangeCustomerModal = () => {
+    setSelectedContactUserId(null)
+    setChangeCustomerPickerKey((key) => key + 1)
+    setShowChangeCustomerModal(true)
+  }
+
+  const handleConfirmChangeCustomer = async () => {
+    if (!adminOrder || !selectedContactUserId) return
+
+    if (selectedContactUserId === adminOrder.user_id) {
+      toast({
+        title: "Same customer",
+        description: "This order is already assigned to the selected customer.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsChangingCustomer(true)
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}/change-customer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: selectedContactUserId }),
+      })
+      const result = await response.json()
+
+      if (result.success) {
+        setAdminOrder(result.order)
+        setOrder(convertToEnhancedOrder(result))
+        setShowChangeCustomerModal(false)
+        setSelectedContactUserId(null)
+        await loadOrder()
+        toast({
+          title: "Success",
+          description: result.message || "Customer updated successfully",
+        })
+      } else {
+        toast({
+          title: "Error",
+          description: result.error || "Failed to change customer",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error("Failed to change customer:", error)
+      toast({
+        title: "Error",
+        description: "Failed to change customer",
+        variant: "destructive",
+      })
+    } finally {
+      setIsChangingCustomer(false)
+    }
   }
 
   const handleCopyDetails = async () => {
@@ -3781,10 +3842,21 @@ export default function AdminOrderDetailsPage() {
                 {/* Customer Information */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center text-lg">
-                      <User className="h-5 w-5 mr-2" />
-                      Customer Information
-                    </CardTitle>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <User className="h-5 w-5 mr-2" />
+                        Customer Information
+                      </CardTitle>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleOpenChangeCustomerModal}
+                        className="text-blue-600 hover:text-blue-800"
+                      >
+                        <Edit className="h-4 w-4 mr-2" />
+                        Change Customer
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
@@ -5065,6 +5137,66 @@ export default function AdminOrderDetailsPage() {
           variant="info"
           isLoading={isGeneratingInvoice}
         />
+
+        {/* Change Customer Modal */}
+        <Dialog
+          open={showChangeCustomerModal}
+          onOpenChange={(open) => {
+            setShowChangeCustomerModal(open)
+            if (!open) setSelectedContactUserId(null)
+          }}
+        >
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Change Customer</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 pt-2">
+              <p className="text-sm text-gray-600">
+                Reassign this order&apos;s customer contact. This updates the organization and contact
+                on the quote, all related orders, and their invoices — no other data is changed.
+              </p>
+              {order && (
+                <div className="rounded-md border bg-gray-50 p-3 text-sm">
+                  <p className="font-medium text-gray-700">Current customer</p>
+                  <p className="text-gray-900">{order.customer.name}</p>
+                  <p className="text-gray-600">{order.customer.contact}</p>
+                </div>
+              )}
+              <OrganizationContactPicker
+                key={changeCustomerPickerKey}
+                selectedContactUserId={selectedContactUserId}
+                onContactUserIdChange={setSelectedContactUserId}
+                disabled={isChangingCustomer}
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowChangeCustomerModal(false)
+                    setSelectedContactUserId(null)
+                  }}
+                  disabled={isChangingCustomer}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleConfirmChangeCustomer}
+                  disabled={!selectedContactUserId || isChangingCustomer}
+                  className="bg-blue-600 hover:bg-blue-700"
+                >
+                  {isChangingCustomer ? (
+                    <>
+                      <Loader className="h-4 w-4 mr-2 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    "Update Customer"
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </DashboardLayout>
   )
