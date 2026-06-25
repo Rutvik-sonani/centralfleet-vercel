@@ -183,6 +183,7 @@ export default function CustomerDetailPage() {
   const [editingCompanyName, setEditingCompanyName] = useState(false)
   const [companyNameDraft, setCompanyNameDraft] = useState("")
   const [isSavingCompanyName, setIsSavingCompanyName] = useState(false)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
   // Invoice management states
   const [selectedInvoices, setSelectedInvoices] = useState<string[]>([])
@@ -459,6 +460,58 @@ export default function CustomerDetailPage() {
   const cancelEditingCompanyName = () => {
     setEditingCompanyName(false)
     setCompanyNameDraft("")
+  }
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!customer || newStatus === customer.status) return
+
+    const previousStatus = customer.status
+    try {
+      setIsUpdatingStatus(true)
+      const response = await fetch(`/api/admin/customers/${apiCustomerId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ status: newStatus }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to update status")
+      }
+
+      setCustomer((prev) => {
+        if (!prev) return prev
+        const nextPortalStatus =
+          newStatus === "active" || newStatus === "suspended"
+            ? (newStatus as "active" | "suspended")
+            : prev.portalAccess.status
+        return {
+          ...prev,
+          status: newStatus as Customer["status"],
+          portalAccess: {
+            ...prev.portalAccess,
+            status: nextPortalStatus,
+          },
+        }
+      })
+
+      toast({
+        title: "Status updated",
+        description: `Customer status set to ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)}.`,
+      })
+    } catch (error) {
+      console.error("Error updating customer status:", error)
+      setCustomer((prev) => (prev ? { ...prev, status: previousStatus } : prev))
+      toast({
+        title: "Update failed",
+        description: "Could not update customer status. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsUpdatingStatus(false)
+    }
   }
 
   const saveCompanyName = async () => {
@@ -1201,13 +1254,30 @@ export default function CustomerDetailPage() {
                     </Button>
                   </div>
                 )}
-                <Badge className={getStatusColor(customer.status)}>
+                <Badge className="bg-slate-100 text-slate-800">
                   {getTypeIcon(customer.type)}
                   <span className="ml-1">{customer.type.charAt(0).toUpperCase() + customer.type.slice(1)}</span>
                 </Badge>
-                <Badge className={getStatusColor(customer.status)}>
-                  {customer.status.charAt(0).toUpperCase() + customer.status.slice(1)}
-                </Badge>
+                <Select
+                  value={customer.status}
+                  onValueChange={handleStatusChange}
+                  disabled={isUpdatingStatus}
+                >
+                  <SelectTrigger
+                    className={`h-7 w-auto gap-1 border-0 px-2.5 text-xs font-semibold shadow-none focus:ring-0 focus:ring-offset-0 ${getStatusColor(customer.status)}`}
+                  >
+                    {isUpdatingStatus ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <SelectValue />
+                    )}
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive</SelectItem>
+                    <SelectItem value="suspended">Suspended</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <p className="text-lg text-gray-700 mb-1">
                 Customer ID: {customer.id} | {customer.totalOrders.toLocaleString()} orders • $
