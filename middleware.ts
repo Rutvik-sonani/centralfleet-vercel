@@ -57,6 +57,7 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith('/api/vin-lookup') &&
     !pathname.startsWith('/api/quotes/anonymous') &&
     !pathname.startsWith('/api/cron') &&
+    !pathname.startsWith('/api/orders/cancel') &&
     !isAdminAPIRoute;
   
   // Skip authentication for public routes and auth API routes

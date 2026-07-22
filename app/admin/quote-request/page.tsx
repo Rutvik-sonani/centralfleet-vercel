@@ -160,7 +160,7 @@ const carMakes = [
   "Volvo",
 ]
 
-const vehicleTypes = ["Sedan", "SUV", "Pick-up", "Small Van", "Sprinter Van"]
+const vehicleTypes = ["Sedan", "SUV", "Pick-up", "Minivan", "Small Van", "Sprinter Van"]
 
 const latestVehicleYear = new Date().getFullYear() + 1
 const years = Array.from({ length: 26 }, (_, i) => (latestVehicleYear - i).toString())
@@ -745,6 +745,7 @@ export default function QuoteRequestPage() {
               const lower = apiType.toLowerCase()
               const matched = vehicleTypes.find(t => t.toLowerCase() === lower || lower.includes(t.toLowerCase()))
                 ?? (lower.includes('sprinter') ? 'Sprinter Van' : null)
+                ?? (lower.includes('minivan') || lower.includes('mini-van') || lower.includes('mini van') ? 'Minivan' : null)
                 ?? (lower.includes('van') ? 'Small Van' : null)
                 ?? (lower.includes('pick') || lower.includes('truck') || lower.includes('cab') ? 'Pick-up' : null)
                 ?? (lower.includes('suv') || lower.includes('utility') ? 'SUV' : null)
