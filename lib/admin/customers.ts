@@ -395,27 +395,7 @@ export async function updateCustomerStatus(
   customerId: number,
   status: 'active' | 'inactive' | 'suspended'
 ): Promise<Customer | null> {
-  try {
-    // For this implementation, we'll use a simple heuristic for status based on activity
-    // In a real implementation, you might want to add a separate status field to the User model
-    
-    const customer = await getCustomerById(customerId)
-    if (!customer) {
-      return null
-    }
-    
-    // Since we don't have a status field in User model, we simulate by updating updatedAt
-    // In a real app, you'd add a status field to the User model
-    await prisma.user.update({
-      where: { id: customerId },
-      data: { updatedAt: new Date() }
-    })
-    
-    return await getCustomerById(customerId)
-  } catch (error) {
-    console.error('Error updating customer status:', error)
-    return null
-  }
+  return updateCustomer(customerId, { status })
 }
 
 export async function createCustomer(customerData: {
@@ -912,11 +892,55 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
     if (updateData.preferredCarriers !== undefined) {
       updateFields.preferredCarriers = updateData.preferredCarriers
     }
-    
+
+    // Account status
+    if (updateData.status !== undefined) {
+      const statusLower = String(updateData.status).toLowerCase()
+      if (['active', 'inactive', 'suspended'].includes(statusLower)) {
+        const statusUpper = statusLower.toUpperCase() as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'
+        updateFields.status = statusUpper
+        if (statusUpper === 'ACTIVE') {
+          updateFields.portalStatus = 'ACTIVE'
+        } else if (statusUpper === 'SUSPENDED') {
+          updateFields.portalStatus = 'SUSPENDED'
+        }
+      }
+    }
+
+    if (Object.keys(updateFields).length === 0) {
+      return await getCustomerById(customerId)
+    }
+
     await prisma.user.update({
       where: { id: customerId },
       data: updateFields
     })
+
+    if (updateFields.portalStatus) {
+      const org = await (prisma as any).organization.findFirst({
+        where: { primaryUserId: customerId },
+        select: { id: true },
+      })
+      if (org) {
+        await (prisma as any).organizationMembership.updateMany({
+          where: { organizationId: org.id },
+          data: { portalStatus: updateFields.portalStatus },
+        })
+        const memberships = await (prisma as any).organizationMembership.findMany({
+          where: { organizationId: org.id },
+          select: { userId: true },
+        })
+        const memberIds = memberships
+          .map((m: { userId: number }) => m.userId)
+          .filter((id: number) => id !== customerId)
+        if (memberIds.length > 0) {
+          await prisma.user.updateMany({
+            where: { id: { in: memberIds } },
+            data: { portalStatus: updateFields.portalStatus },
+          })
+        }
+      }
+    }
 
     // Handle addresses if provided
     if (updateData.addresses && Array.isArray(updateData.addresses)) {

@@ -119,9 +119,15 @@ export async function PUT(
 
       for (const [key, label] of Object.entries(fieldLabels)) {
         if (!(key in updateData)) continue
-        const oldVal = formatValue((currentCustomer as any)[key])
-        const newVal = formatValue(updateData[key])
-        
+        const oldRaw = (currentCustomer as any)[key]
+        const newRaw = updateData[key]
+        const oldVal = key === 'status'
+          ? formatValue(oldRaw).toLowerCase()
+          : formatValue(oldRaw)
+        const newVal = key === 'status'
+          ? formatValue(newRaw).toLowerCase()
+          : formatValue(newRaw)
+
         if (oldVal !== newVal) {
           notePromises.push(prisma.customerNote.create({
             data: {
