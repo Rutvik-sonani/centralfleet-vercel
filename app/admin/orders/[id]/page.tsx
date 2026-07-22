@@ -372,24 +372,6 @@ interface EnhancedOrder {
   }
 }
 
-// Helper function to convert 12-hour time to 24-hour time
-const convertTo24Hour = (time12h: string): string => {
-  if (!time12h) return '00:00'
-  
-  const [time, modifier] = time12h.split(' ')
-  let [hours, minutes] = time.split(':')
-  
-  if (hours === '12') {
-    hours = '00'
-  }
-  
-  if (modifier === 'PM' || modifier === 'pm') {
-    hours = (parseInt(hours, 10) + 12).toString()
-  }
-  
-  return `${hours.padStart(2, '0')}:${minutes.padStart(2, '0')}`
-}
-
 // Helper function to add business days to a date (excluding weekends)
 const addBusinessDaysToDate = (startDate: string, businessDays: number): string => {
   if (!startDate || isNaN(businessDays)) return '';
@@ -1300,25 +1282,23 @@ export default function AdminOrderDetailsPage() {
     }
   }, [showUserDropdown])
 
-  // Update modal states when estimated dates change in edit form
-  useEffect(() => {
-    // Only update modal states when editing the summary section (where estimated dates are)
-    if (editingSection === "summary") {
-      if (editValues.pickupDate) {
-        setPickupDate(editValues.pickupDate)
-      }
-      if (editValues.deliveryDate) {
-        setDeliveryDate(editValues.deliveryDate)
-      }
+  // Actual pickup/delivery confirmation must use the current date/time, not estimated dates
+  const getCurrentLocalDateTime = () => {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, "0")
+    return {
+      date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+      time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
     }
-  }, [editValues.pickupDate, editValues.deliveryDate, editingSection])
+  }
 
-  // Function to update modal states with current order data
+  // Prefill confirm modals with the current date/time
   const updateModalStates = () => {
-    if (order) {
-      setPickupDate(order.pickupDate || "")
-      setDeliveryDate(order.deliveryDate || "")
-    }
+    const { date, time } = getCurrentLocalDateTime()
+    setPickupDate(date)
+    setPickupTime(time)
+    setDeliveryDate(date)
+    setDeliveryTime(time)
   }
 
   const getReassignableCarrierQuotes = (o: EnhancedOrder) => {
@@ -1347,14 +1327,11 @@ export default function AdminOrderDetailsPage() {
         const enhancedOrder = convertToEnhancedOrder(result)
         setOrder(enhancedOrder)
         
-        // Initialize form states
-        const today = new Date()
-        const currentDate = today.toISOString().split("T")[0]
-        const currentTime = today.toTimeString().slice(0, 5)
-        
-        setPickupDate(enhancedOrder.pickupDate || currentDate)
+        // Actual confirm modals use current date/time (not estimated dates)
+        const { date: currentDate, time: currentTime } = getCurrentLocalDateTime()
+        setPickupDate(currentDate)
         setPickupTime(currentTime)
-        setDeliveryDate(enhancedOrder.deliveryDate || currentDate)
+        setDeliveryDate(currentDate)
         setDeliveryTime(currentTime)
         
         // Initialize communication form states
@@ -1627,14 +1604,6 @@ export default function AdminOrderDetailsPage() {
           setOrder({...order, ...updatedOrder})
           setAdminOrder({...adminOrder, ...updatedOrder})
           
-          // Update modal states with the new estimated dates
-          if (updatedOrder.pickupDate) {
-            setPickupDate(updatedOrder.pickupDate)
-          }
-          if (updatedOrder.deliveryDate) {
-            setDeliveryDate(updatedOrder.deliveryDate)
-          }
-
           // Refetch order so internalNotes (and timeline Original/Updated) are guaranteed up to date
           const refreshRes = await fetch(`/api/admin/orders/${orderId}`)
           const refreshData = await refreshRes.json()
@@ -1776,12 +1745,7 @@ export default function AdminOrderDetailsPage() {
     setEditingSection(null)
     setEditingField(null)
     setEditValues({})
-    
-    // Reset modal states to original order values
-    if (order) {
-      setPickupDate(order.pickupDate || "")
-      setDeliveryDate(order.deliveryDate || "")
-    }
+    updateModalStates()
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -2264,15 +2228,16 @@ export default function AdminOrderDetailsPage() {
     setIsConfirmingPickup(true)
     
     try {
-      // Combine date and time into a single datetime (treat as local time)
-      const combinedDateTime = pickupDate && pickupTime 
-        ? `${pickupDate}T${pickupTime}:00` 
-        : pickupDate
+      // Always store the current date/time as the actual pickup (never estimated dates)
+      const { date, time } = getCurrentLocalDateTime()
+      const combinedDateTime = `${date}T${time}:00`
+      setPickupDate(date)
+      setPickupTime(time)
 
       await handleStatusUpdate('in_transit', {
         tracking_data: {
           actual_pickup_date: combinedDateTime,
-          admin_notes: `Vehicle picked up successfully on ${pickupDate} at ${pickupTime}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
+          admin_notes: `Vehicle picked up successfully on ${date} at ${time}. ${pickupNotes ? `Notes: ${pickupNotes}` : ''}`
         },
         notifyCustomer: notifyCustomerOnPickup,
         notifyCarrier: notifyCarrierOnPickup
@@ -2298,15 +2263,16 @@ export default function AdminOrderDetailsPage() {
     setIsConfirmingDelivery(true)
     
     try {
-      // Combine date and time into a single datetime
-      const combinedDateTime = deliveryDate && deliveryTime 
-        ? `${deliveryDate}T${convertTo24Hour(deliveryTime)}:00` 
-        : deliveryDate
+      // Always store the current date/time as the actual delivery (never estimated dates)
+      const { date, time } = getCurrentLocalDateTime()
+      const combinedDateTime = `${date}T${time}:00`
+      setDeliveryDate(date)
+      setDeliveryTime(time)
 
       await handleStatusUpdate('delivered', {
         tracking_data: {
           actual_delivery_date: combinedDateTime,
-          admin_notes: `Vehicle delivered successfully on ${deliveryDate} at ${deliveryTime}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
+          admin_notes: `Vehicle delivered successfully on ${date} at ${time}. ${deliveryNotes ? `Notes: ${deliveryNotes}` : ''}`
         },
         notifyCustomer: notifyCustomerOnDelivery,
         notifyCarrier: notifyCarrierOnDelivery
@@ -4267,8 +4233,10 @@ export default function AdminOrderDetailsPage() {
                     id="pickupDate"
                     type="date"
                     value={pickupDate}
-                    onChange={(e) => setPickupDate(e.target.value)}
+                    readOnly
+                    className="bg-gray-50"
                   />
+                  <p className="text-xs text-gray-500 mt-1">Recorded as the current date when you confirm</p>
                 </div>
                 <div>
                   <Label htmlFor="pickupTime">Pickup Time</Label>
@@ -4276,7 +4244,8 @@ export default function AdminOrderDetailsPage() {
                     id="pickupTime"
                     type="time"
                     value={pickupTime}
-                    onChange={(e) => setPickupTime(e.target.value)}
+                    readOnly
+                    className="bg-gray-50"
                   />
                 </div>
                 <div>
@@ -4354,8 +4323,10 @@ export default function AdminOrderDetailsPage() {
                     id="deliveryDate"
                     type="date"
                     value={deliveryDate}
-                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    readOnly
+                    className="bg-gray-50"
                   />
+                  <p className="text-xs text-gray-500 mt-1">Recorded as the current date when you confirm</p>
                 </div>
                 <div>
                   <Label htmlFor="deliveryTime">Delivery Time</Label>
@@ -4363,7 +4334,8 @@ export default function AdminOrderDetailsPage() {
                     id="deliveryTime"
                     type="time"
                     value={deliveryTime}
-                    onChange={(e) => setDeliveryTime(e.target.value)}
+                    readOnly
+                    className="bg-gray-50"
                   />
                 </div>
                 <div>
