@@ -1087,32 +1087,159 @@ export async function getOrderSummaryByOrganization(userId: number, filters?: {
       ]
     }
 
+    const now = new Date()
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const startOfTomorrow = new Date(startOfToday)
+    startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
+    const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const endOfLastMonth = startOfThisMonth
+
     const [
       totalOrders,
       pendingOrders,
+      confirmedOrders,
       inTransitOrders,
       deliveredOrders,
-      ordersThisMonth
+      ordersThisMonth,
+      deliveredThisMonth,
+      deliveredLastMonth,
+      deliveredToday,
+      deliveredForOnTime
     ] = await Promise.all([
       prisma.order.count({ where: whereClause }),
       prisma.order.count({ where: { ...whereClause, status: 'PENDING' } }),
+      prisma.order.count({ where: { ...whereClause, status: 'CONFIRMED' } }),
       prisma.order.count({ where: { ...whereClause, status: 'IN_TRANSIT' } }),
       prisma.order.count({ where: { ...whereClause, status: 'DELIVERED' } }),
       prisma.order.count({
         where: {
           ...whereClause,
           createdAt: {
-            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+            gte: startOfThisMonth
           }
+        }
+      }),
+      prisma.order.count({
+        where: {
+          AND: [
+            whereClause,
+            { status: 'DELIVERED' },
+            {
+              OR: [
+                { actualDeliveryDate: { gte: startOfThisMonth } },
+                {
+                  AND: [
+                    { actualDeliveryDate: null },
+                    { updatedAt: { gte: startOfThisMonth } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }),
+      prisma.order.count({
+        where: {
+          AND: [
+            whereClause,
+            { status: 'DELIVERED' },
+            {
+              OR: [
+                {
+                  actualDeliveryDate: {
+                    gte: startOfLastMonth,
+                    lt: endOfLastMonth
+                  }
+                },
+                {
+                  AND: [
+                    { actualDeliveryDate: null },
+                    {
+                      updatedAt: {
+                        gte: startOfLastMonth,
+                        lt: endOfLastMonth
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }),
+      prisma.order.count({
+        where: {
+          AND: [
+            whereClause,
+            { status: 'DELIVERED' },
+            {
+              OR: [
+                {
+                  actualDeliveryDate: {
+                    gte: startOfToday,
+                    lt: startOfTomorrow
+                  }
+                },
+                {
+                  AND: [
+                    { actualDeliveryDate: null },
+                    {
+                      updatedAt: {
+                        gte: startOfToday,
+                        lt: startOfTomorrow
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }),
+      prisma.order.findMany({
+        where: {
+          AND: [
+            whereClause,
+            { status: 'DELIVERED' },
+            { actualDeliveryDate: { not: null } },
+            { estimatedDeliveryDate: { not: null } }
+          ]
+        },
+        select: {
+          actualDeliveryDate: true,
+          estimatedDeliveryDate: true
         }
       })
     ])
+
+    const growthPercentage = deliveredLastMonth > 0
+      ? Math.round(((deliveredThisMonth - deliveredLastMonth) / deliveredLastMonth) * 100)
+      : deliveredThisMonth > 0
+        ? 100
+        : null
+
+    const onTimeDeliveries = deliveredForOnTime.filter((order) => {
+      if (!order.actualDeliveryDate || !order.estimatedDeliveryDate) return false
+      return order.actualDeliveryDate <= order.estimatedDeliveryDate
+    }).length
+    const onTimeRate = deliveredForOnTime.length > 0
+      ? Math.round((onTimeDeliveries / deliveredForOnTime.length) * 100)
+      : null
+
+    const activeOrders = pendingOrders + confirmedOrders + inTransitOrders
     
     return {
       total_orders: totalOrders,
       pending_orders: pendingOrders,
+      confirmed_orders: confirmedOrders,
       in_transit_orders: inTransitOrders,
+      active_orders: activeOrders,
       delivered_orders: deliveredOrders,
+      delivered_today: deliveredToday,
+      delivered_this_month: deliveredThisMonth,
+      growth_percentage: growthPercentage,
+      on_time_rate: onTimeRate,
       orders_this_month: ordersThisMonth
     }
   } catch (error) {
@@ -1120,8 +1247,14 @@ export async function getOrderSummaryByOrganization(userId: number, filters?: {
     return {
       total_orders: 0,
       pending_orders: 0,
+      confirmed_orders: 0,
       in_transit_orders: 0,
+      active_orders: 0,
       delivered_orders: 0,
+      delivered_today: 0,
+      delivered_this_month: 0,
+      growth_percentage: null,
+      on_time_rate: null,
       orders_this_month: 0
     }
   }

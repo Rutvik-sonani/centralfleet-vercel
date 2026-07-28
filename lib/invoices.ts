@@ -1194,6 +1194,7 @@ export async function getInvoiceSummary(userId: number) {
       paid_invoices: paidInvoices,
       overdue_invoices: overdueInvoices,
       processing_invoices: processingInvoices,
+      unpaid_count: unpaidInvoices + overdueInvoices,
       total_amount: totalAmountResult._sum.totalAmount || 0,
       unpaid_amount: unpaidAmountResult._sum.totalAmount || 0
     }
@@ -1205,6 +1206,7 @@ export async function getInvoiceSummary(userId: number) {
       paid_invoices: 0,
       overdue_invoices: 0,
       processing_invoices: 0,
+      unpaid_count: 0,
       total_amount: 0,
       unpaid_amount: 0
     }

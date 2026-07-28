@@ -380,8 +380,18 @@ export default function InvoicesPage() {
     pagination.setCurrentPage(1) // Reset to first page when clearing
   }
 
-  // Calculate status counts for tabs
+  // Calculate status counts for tabs from API summary (not filtered page results)
   const statusCounts = useMemo(() => {
+    if (summaryData) {
+      return {
+        all: summaryData.total_invoices || 0,
+        unpaid: summaryData.unpaid_invoices || 0,
+        paid: summaryData.paid_invoices || 0,
+        overdue: summaryData.overdue_invoices || 0,
+        processing: summaryData.processing_invoices || 0,
+      }
+    }
+
     return {
       all: invoices.length,
       unpaid: invoices.filter((inv) => inv.status === "unpaid").length,
@@ -389,7 +399,7 @@ export default function InvoicesPage() {
       overdue: invoices.filter((inv) => inv.status === "overdue").length,
       processing: invoices.filter((inv) => inv.status === "processing").length,
     }
-  }, [invoices])
+  }, [invoices, summaryData])
 
   // Calculate summary stats based on API data or filtered results
   const summaryStats = useMemo(() => {

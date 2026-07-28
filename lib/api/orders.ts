@@ -194,8 +194,13 @@ export async function getOrderSummary(userId: number, filters?: {
     return {
       total_orders: 0,
       pending_orders: 0,
+      confirmed_orders: 0,
       in_transit_orders: 0,
+      active_orders: 0,
       delivered_orders: 0,
+      delivered_today: 0,
+      delivered_this_month: 0,
+      on_time_rate: null,
       orders_this_month: 0
     }
   }

@@ -121,6 +121,59 @@ const normalizeQuoteRoute = (route: any) => {
   }
 }
 
+const formatCityState = (city?: string, state?: string) => {
+  const parts = [city, state].filter(Boolean)
+  return parts.length ? parts.join(", ") : ""
+}
+
+const formatQuoteAddress = (
+  address?: string,
+  city?: string,
+  state?: string,
+  zip?: string
+): string => {
+  const street = (address || "").trim()
+  const cityPart = (city || "").trim()
+  const stateZip = [state, zip].filter(Boolean).join(" ").trim()
+
+  // Avoid "Street City, ST, City, ST" when address already includes city/state
+  if (street && cityPart && street.toLowerCase().includes(cityPart.toLowerCase())) {
+    return street
+  }
+
+  return [street, cityPart, stateZip].filter(Boolean).join(", ")
+}
+
+const getQuoteRouteSummary = (quote: { route: Quote["route"] }) => {
+  const pickup =
+    formatCityState(quote.route.pickupCity, quote.route.pickupState) ||
+    quote.route.from ||
+    "N/A"
+  const delivery =
+    formatCityState(quote.route.deliveryCity, quote.route.deliveryState) ||
+    quote.route.to ||
+    "N/A"
+  return `${pickup} → ${delivery}`
+}
+
+const getQuoteRouteFull = (quote: { route: Quote["route"] }) => {
+  const pickup =
+    formatQuoteAddress(
+      quote.route.pickupAddress || quote.route.pickup.address,
+      quote.route.pickupCity,
+      quote.route.pickupState,
+      quote.route.pickupZip
+    ) || "Pickup address not available"
+  const delivery =
+    formatQuoteAddress(
+      quote.route.deliveryAddress || quote.route.delivery.address,
+      quote.route.deliveryCity,
+      quote.route.deliveryState,
+      quote.route.deliveryZip
+    ) || "Delivery address not available"
+  return { pickup, delivery, summary: getQuoteRouteSummary(quote) }
+}
+
 interface Quote {
   id: string
   route: {
@@ -962,35 +1015,23 @@ export default function QuotesPage() {
                                 </div>
                               </Link>
                             </td>
-                            <td className="py-3 px-3 w-48">
+                            <td className="py-3 px-3 min-w-[180px] max-w-[240px] align-top">
                               <Link
                                 href={`/quotes/${quote.id}`}
                                 rel="noopener noreferrer"
                                 className="block"
                               >
-                                <div className="space-y-1">
-                                  <div className="flex items-center text-xs text-gray-600">
-                                    <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                                    <span 
-                                      className="whitespace-normal break-words" 
-                                      title={`${quote.route.pickupAddress && quote.route.pickupCity ? (
-                                        `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
-                                      ) : quote.route.pickup.address} → ${
-                                        quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                                          `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
-                                        ) : quote.route.delivery.address
-                                      }`}
-                                    >
-                                      {quote.route.pickupAddress && quote.route.pickupCity ? (
-                                        `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
-                                      ) : quote.route.pickup.address} → {
-                                        quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                                          `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
-                                        ) : quote.route.delivery.address
-                                      }
-                                    </span>
-                                  </div>
-                                </div>
+                                {(() => {
+                                  const route = getQuoteRouteFull(quote)
+                                  return (
+                                    <div className="flex items-start text-xs text-gray-600 leading-tight">
+                                      <MapPin className="h-3 w-3 mr-1 mt-0.5 flex-shrink-0" />
+                                      <span className="line-clamp-2" title={`${route.pickup} → ${route.delivery}`}>
+                                        {route.summary}
+                                      </span>
+                                    </div>
+                                  )
+                                })()}
                               </Link>
                             </td>
                             <td className="py-3 px-3 w-20">
@@ -1089,28 +1130,25 @@ export default function QuotesPage() {
                           {/* Route Info */}
                           <div>
                             <p className="text-xs text-gray-500 mb-1">Route</p>
-                            <div className="text-sm text-gray-900">
-                              <div className="flex items-start">
-                                <MapPin className="h-3 w-3 mr-1 flex-shrink-0 mt-0.5" />
-                                <div className="flex-1 min-w-0">
-                                  <div className="text-xs leading-tight">
-                                    <div className="truncate">
-                                      {quote.route.pickupAddress && quote.route.pickupCity ? (
-                                        `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
-                                      ) : quote.route.pickup.address}
-                                    </div>
-                                    <div className="flex items-center mt-1">
-                                      <span className="text-gray-400 mr-1">→</span>
-                                      <div className="truncate">
-                                        {quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                                          `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
-                                        ) : quote.route.delivery.address}
-                                      </div>
-                                    </div>
+                            {(() => {
+                              const route = getQuoteRouteFull(quote)
+                              return (
+                                <div className="flex items-start text-sm text-gray-900">
+                                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0 mt-0.5 text-gray-500" />
+                                  <div className="flex-1 min-w-0 space-y-0.5">
+                                    <p className="text-xs font-medium text-gray-800 truncate" title={route.summary}>
+                                      {route.summary}
+                                    </p>
+                                    <p className="text-xs text-gray-500 truncate" title={route.pickup}>
+                                      {route.pickup}
+                                    </p>
+                                    <p className="text-xs text-gray-500 truncate" title={route.delivery}>
+                                      {route.delivery}
+                                    </p>
                                   </div>
                                 </div>
-                              </div>
-                            </div>
+                              )
+                            })()}
                             {quote.status !== "quote_requested" && quote.route.pickup.date && (
                               <p className="text-xs text-gray-600 mt-1">
                                 Pickup: {quote.route.pickup.date}
@@ -1318,36 +1356,24 @@ export default function QuotesPage() {
                           </div>
                         </Link>
                       </td>
-                      <td className="py-3 px-6">
+                      <td className="py-3 px-6 min-w-[200px] max-w-[280px] align-top">
                         <Link
                           href={`/quotes/${quote.id}`}
                           
                           rel="noopener noreferrer"
                           className="block"
                         >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center text-sm text-gray-600 leading-tight">
-                              <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                              <span 
-                                className="whitespace-normal break-words" 
-                                title={`${quote.route.pickupAddress && quote.route.pickupCity ? (
-                                  `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
-                                ) : quote.route.pickup.address} → ${
-                                  quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                                    `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
-                                  ) : quote.route.delivery.address
-                                }`}
-                              >
-                                {quote.route.pickupAddress && quote.route.pickupCity ? (
-                                  `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
-                                ) : quote.route.pickup.address} → {
-                                  quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                                    `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
-                                  ) : quote.route.delivery.address
-                                }
-                              </span>
-                            </div>
-                          </div>
+                          {(() => {
+                            const route = getQuoteRouteFull(quote)
+                            return (
+                              <div className="flex items-start text-sm text-gray-600 leading-tight">
+                                <MapPin className="h-3 w-3 mr-1 mt-0.5 flex-shrink-0" />
+                                <span className="line-clamp-2" title={`${route.pickup} → ${route.delivery}`}>
+                                  {route.summary}
+                                </span>
+                              </div>
+                            )
+                          })()}
                         </Link>
                       </td>
                       <td className="py-3 px-6">
@@ -1515,21 +1541,22 @@ export default function QuotesPage() {
                               <MapPin className="h-3 w-3 text-green-600" />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-xs text-gray-700 leading-tight">
-                                <div className="truncate">
-                                  {quote.route.pickupAddress && quote.route.pickupCity ? (
-                                    `${quote.route.pickupAddress}, ${quote.route.pickupCity}, ${quote.route.pickupState} ${quote.route.pickupZip}`
-                                  ) : quote.route.pickup.address}
-                                </div>
-                                <div className="flex items-center mt-1">
-                                  <span className="text-gray-400 mr-1">→</span>
-                                  <div className="truncate">
-                                    {quote.route.deliveryAddress && quote.route.deliveryCity ? (
-                                      `${quote.route.deliveryAddress}, ${quote.route.deliveryCity}, ${quote.route.deliveryState} ${quote.route.deliveryZip}`
-                                    ) : quote.route.delivery.address}
+                              {(() => {
+                                const route = getQuoteRouteFull(quote)
+                                return (
+                                  <div className="text-xs text-gray-700 leading-tight space-y-0.5">
+                                    <p className="font-medium truncate" title={route.summary}>
+                                      {route.summary}
+                                    </p>
+                                    <p className="text-gray-500 truncate" title={route.pickup}>
+                                      {route.pickup}
+                                    </p>
+                                    <p className="text-gray-500 truncate" title={route.delivery}>
+                                      {route.delivery}
+                                    </p>
                                   </div>
-                                </div>
-                              </div>
+                                )
+                              })()}
                               {quote.status !== "quote_requested" && quote.route.pickup.date && (
                                 <p className="text-xs text-gray-500 mt-1">Pickup: {quote.route.pickup.date}</p>
                               )}

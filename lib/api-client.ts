@@ -437,26 +437,41 @@ export async function fetchDashboardStats(): Promise<ApiResponse<any>> {
       }
     }
 
+    const unpaidInvoiceCount =
+      invoicesResult.data?.unpaid_count ??
+      ((invoicesResult.data?.unpaid_invoices || 0) + (invoicesResult.data?.overdue_invoices || 0))
+    const unpaidAmount = Number(invoicesResult.data?.unpaid_amount || 0)
+    const activeShipments =
+      ordersResult.data?.active_orders ?? ordersResult.data?.in_transit_orders ?? 0
+    const deliveredThisMonth =
+      ordersResult.data?.delivered_this_month ?? ordersResult.data?.delivered_orders ?? 0
+
     const stats = [
       {
         title: "Active Shipments",
-        value: ordersResult.data?.active_orders || "0",
-        subValue: ordersResult.data?.total_value ? `$${ordersResult.data.total_value}` : "$0",
+        value: String(activeShipments),
+        subValue: ordersResult.data?.total_value != null
+          ? `$${Number(ordersResult.data.total_value).toLocaleString()}`
+          : `${activeShipments} in progress`,
         icon: "Package",
         color: "text-blue-600",
         bgColor: "bg-blue-50",
       },
       {
         title: "Delivered This Month",
-        value: ordersResult.data?.delivered_orders || "0",
-        subValue: ordersResult.data?.growth_percentage ? `+${ordersResult.data.growth_percentage}% vs last month` : "No data",
+        value: String(deliveredThisMonth),
+        subValue: ordersResult.data?.growth_percentage != null
+          ? `${ordersResult.data.growth_percentage > 0 ? "+" : ""}${ordersResult.data.growth_percentage}% vs last month`
+          : deliveredThisMonth > 0
+            ? "This month"
+            : "No data",
         icon: "CheckCircle",
         color: "text-green-600",
         bgColor: "bg-green-50",
       },
       {
         title: "Pending Quotes",
-        value: quotesResult.data?.pending_quotes || "0",
+        value: String(quotesResult.data?.pending_quotes || 0),
         subValue: "Awaiting approval",
         icon: "Clock",
         color: "text-orange-600",
@@ -464,8 +479,8 @@ export async function fetchDashboardStats(): Promise<ApiResponse<any>> {
       },
       {
         title: "Outstanding Invoices",
-        value: invoicesResult.data?.unpaid_amount ? `$${invoicesResult.data.unpaid_amount}` : "$0",
-        subValue: `${invoicesResult.data?.unpaid_count || 0} invoices due`,
+        value: unpaidAmount > 0 ? `$${unpaidAmount.toLocaleString()}` : "$0",
+        subValue: `${unpaidInvoiceCount} invoices due`,
         icon: "DollarSign",
         color: "text-red-600",
         bgColor: "bg-red-50",

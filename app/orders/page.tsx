@@ -103,9 +103,22 @@ interface Order {
 interface OrderSummary {
   total_orders: number
   pending_orders: number
+  confirmed_orders?: number
   in_transit_orders: number
+  active_orders?: number
   delivered_orders: number
+  delivered_today?: number
+  delivered_this_month?: number
+  on_time_rate?: number | null
   orders_this_month: number
+}
+
+const getOnTimeRateLabel = (rate: number | null | undefined) => {
+  if (rate == null) return "No data"
+  if (rate >= 95) return "Excellent"
+  if (rate >= 85) return "Good"
+  if (rate >= 70) return "Fair"
+  return "Needs improvement"
 }
 
 const getStatusColor = (status: string) => {
@@ -267,9 +280,10 @@ function OrdersContent() {
           quote_id: quoteParam || undefined,
           organizationId: user.organizationId
         }),
+        // Do not pass status here — tab badge counts must stay global
+        // (All / Pending / In Transit / Delivered), while only the list is filtered.
         getOrderSummary(userId, {
           quote_id: quoteParam || undefined,
-          status: statusFilter !== "all" ? statusFilter : undefined,
           search: searchTerm || undefined,
           organizationId: user.organizationId
         })
@@ -390,10 +404,13 @@ function OrdersContent() {
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-gray-600">Active Shipments</p>
                   <p className="text-xl sm:text-2xl font-bold text-gray-900">
-                    {summary ? (summary.pending_orders + summary.in_transit_orders) : 0}
+                    {summary?.active_orders ??
+                      ((summary?.pending_orders || 0) +
+                        (summary?.confirmed_orders || 0) +
+                        (summary?.in_transit_orders || 0))}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">
-                    Active shipments
+                    In progress
                   </p>
                 </div>
                 <div className="h-10 w-10 sm:h-12 sm:w-12 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -409,7 +426,7 @@ function OrdersContent() {
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-gray-600">Delivered Today</p>
                   <p className="text-xl sm:text-2xl font-bold text-gray-900">
-                    {summary?.delivered_orders || 0}
+                    {summary?.delivered_today ?? 0}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Completed</p>
                 </div>
@@ -425,8 +442,10 @@ function OrdersContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs sm:text-sm font-medium text-gray-600">On-Time Rate</p>
-                  <p className="text-xl sm:text-2xl font-bold text-gray-900">98%</p>
-                  <p className="text-xs text-gray-500 mt-1">Excellent</p>
+                  <p className="text-xl sm:text-2xl font-bold text-gray-900">
+                    {summary?.on_time_rate != null ? `${summary.on_time_rate}%` : "—"}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">{getOnTimeRateLabel(summary?.on_time_rate)}</p>
                 </div>
                 <div className="h-10 w-10 sm:h-12 sm:w-12 bg-green-100 rounded-lg flex items-center justify-center">
                   <Shield className="h-5 w-5 sm:h-6 sm:w-6 text-green-600" />
@@ -447,6 +466,12 @@ function OrdersContent() {
                   key: "pending",
                   label: "Pending",
                   count: summary?.pending_orders || 0,
+                  icon: Clock,
+                },
+                {
+                  key: "confirmed",
+                  label: "Confirmed",
+                  count: summary?.confirmed_orders || 0,
                   icon: Clock,
                 },
                 {
