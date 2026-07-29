@@ -1023,6 +1023,13 @@ export async function updateInvoiceStatus(
       status: status.toUpperCase() as any
     }
 
+    // Always set paid date when marking paid
+    if (status === 'paid') {
+      updateData.paidDate = paymentData?.paid_date
+        ? new Date(paymentData.paid_date)
+        : new Date()
+    }
+
     // Add payment data if provided
     if (paymentData) {
       if (paymentData.payment_method) {
@@ -1030,11 +1037,6 @@ export async function updateInvoiceStatus(
       }
       if (paymentData.payment_reference) {
         updateData.paymentReference = paymentData.payment_reference
-      }
-      if (paymentData.paid_date) {
-        updateData.paidDate = new Date(paymentData.paid_date)
-      } else if (status === 'paid') {
-        updateData.paidDate = new Date()
       }
     }
 

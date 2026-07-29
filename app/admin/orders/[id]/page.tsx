@@ -1139,6 +1139,7 @@ export default function AdminOrderDetailsPage() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
   const [isRegeneratingInvoice, setIsRegeneratingInvoice] = useState(false)
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false)
+  const [isMarkingInvoicePaid, setIsMarkingInvoicePaid] = useState(false)
   const [isSyncingZohoInvoice, setIsSyncingZohoInvoice] = useState(false)
   const [zohoSyncLogs, setZohoSyncLogs] = useState<string[]>([])
   const [showMap, setShowMap] = useState(false)
@@ -2174,6 +2175,54 @@ export default function AdminOrderDetailsPage() {
       })
     } finally {
       setIsGeneratingInvoice(false)
+    }
+  }
+
+  const handleMarkInvoicePaid = async () => {
+    if (!order?.invoice?.id || order.invoice.paymentStatus === "paid" || order.invoice.paymentStatus === "draft") {
+      return
+    }
+
+    setIsMarkingInvoicePaid(true)
+    try {
+      const response = await fetch(`/api/admin/invoices/${order.invoice.id}/mark-paid`, {
+        method: "POST",
+        credentials: "include",
+      })
+      const result = await response.json()
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to mark invoice as paid")
+      }
+
+      // Update local UI immediately, then refresh from server
+      setOrder((prev) =>
+        prev?.invoice
+          ? {
+              ...prev,
+              invoice: {
+                ...prev.invoice,
+                paymentStatus: "paid",
+                paidDate: new Date().toISOString().split("T")[0],
+              },
+            }
+          : prev
+      )
+
+      await loadOrder()
+      toast({
+        title: "Invoice marked as paid",
+        description: result.message || "Invoice status updated to Paid",
+      })
+    } catch (error) {
+      console.error("Failed to mark invoice as paid:", error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to mark invoice as paid",
+        variant: "destructive",
+      })
+    } finally {
+      setIsMarkingInvoicePaid(false)
     }
   }
 
@@ -3960,6 +4009,22 @@ export default function AdminOrderDetailsPage() {
                             <FileText className="h-4 w-4 mr-2" />
                             View
                           </Button>
+                          {order.invoice.paymentStatus !== "paid" &&
+                            order.invoice.paymentStatus !== "draft" && (
+                              <Button
+                                size="sm"
+                                onClick={handleMarkInvoicePaid}
+                                disabled={isMarkingInvoicePaid}
+                                className="bg-green-600 hover:bg-green-700 text-white"
+                              >
+                                {isMarkingInvoicePaid ? (
+                                  <Loader className="h-4 w-4 mr-2 animate-spin" />
+                                ) : (
+                                  <CheckCircle className="h-4 w-4 mr-2" />
+                                )}
+                                {isMarkingInvoicePaid ? "Updating..." : "Mark Invoice Paid"}
+                              </Button>
+                            )}
                         </div>
                       </div>
                     </CardContent>
