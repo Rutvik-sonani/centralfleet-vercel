@@ -353,15 +353,18 @@ export default function DispatchInterfaceModal({
   const [notifyCarrierOnDispatch, setNotifyCarrierOnDispatch] = useState(true)
   const selectedDispatchCarrierRef = useRef("")
 
-  // Reset to product defaults every time the modal opens
+  // Reset to product defaults every time the modal opens (or order changes)
   useEffect(() => {
     if (isOpen) {
       setNotifyCarrierOnDispatch(true)
       setNotifyCustomerOnDispatch(false)
+      // Clear prior selection so auto-select uses THIS order's assigned carrier
+      setSelectedDispatchCarrier("")
+      selectedDispatchCarrierRef.current = ""
     } else {
       selectedDispatchCarrierRef.current = ""
     }
-  }, [isOpen])
+  }, [isOpen, order?.id, isReassignMode])
 
   useEffect(() => {
     selectedDispatchCarrierRef.current = selectedDispatchCarrier
@@ -568,12 +571,46 @@ export default function DispatchInterfaceModal({
           }
 
           // Enhanced carrier selection logic:
-          // 1. First priority: Use selected carrier from quote if available
-          // 2. Second priority: Use cheapest available carrier
-          const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId;
-          let selectedCarrier = selectedCarrierQuoteId
-            ? dedupedCarriers.find((carrier: CarrierQuote) => carrier.id === selectedCarrierQuoteId)
-            : null;
+          // Reassign mode: prefer THIS ORDER's assigned carrier (multi-order quotes share
+          // quote.selectedCarrierQuoteId, which would wrongly pre-select a sibling order's carrier).
+          // Dispatch mode: prefer quote.selectedCarrierQuoteId, then cheapest.
+          const orderAssignedQuoteId =
+            adminOrder?.assignedCarrierQuoteId ||
+            adminOrder?.assigned_carrier_quote_id ||
+            order?.assignedCarrierQuoteId ||
+            null
+          const orderCarrierId =
+            adminOrder?.carrierId ||
+            adminOrder?.carrier_id ||
+            order?.carrier?.id ||
+            null
+
+          let selectedCarrier: CarrierQuote | null = null
+
+          if (isReassignMode) {
+            if (orderAssignedQuoteId) {
+              selectedCarrier =
+                dedupedCarriers.find(
+                  (carrier: CarrierQuote) =>
+                    String(carrier.id) === String(orderAssignedQuoteId)
+                ) || null
+            }
+            if (!selectedCarrier && orderCarrierId) {
+              selectedCarrier =
+                dedupedCarriers.find(
+                  (carrier: CarrierQuote) =>
+                    String(carrier.carrierId || "") === String(orderCarrierId)
+                ) || null
+            }
+          } else {
+            const selectedCarrierQuoteId = order.quote.selectedCarrierQuoteId
+            selectedCarrier = selectedCarrierQuoteId
+              ? dedupedCarriers.find(
+                  (carrier: CarrierQuote) =>
+                    String(carrier.id) === String(selectedCarrierQuoteId)
+                ) || null
+              : null
+          }
 
           // If no selected carrier found, choose the cheapest one
           if (!selectedCarrier && dedupedCarriers.length > 0) {
@@ -634,7 +671,7 @@ export default function DispatchInterfaceModal({
     }
 
     loadCarrierQuotes();
-  }, [order?.quote?.carrierQuotes, order?.quote?.selectedCarrierQuoteId, isOpen]);
+  }, [order?.quote?.carrierQuotes, order?.quote?.selectedCarrierQuoteId, adminOrder?.assignedCarrierQuoteId, adminOrder?.carrierId, order?.carrier?.id, isOpen, isReassignMode]);
 
   useEffect(() => {
     const loadManualCarriers = async () => {
@@ -738,7 +775,42 @@ export default function DispatchInterfaceModal({
   )
 
   const selectedMatchesCurrentQuote = (() => {
-    if (!isReassignMode || !selectedDispatchCarrier) return false
+    if (isReassignMode) {
+      if (!selectedDispatchCarrier) return false
+
+      // Compare against THIS order's assigned carrier — not quote.selectedCarrierQuoteId.
+      // Multi-order quotes share one selectedCarrierQuoteId; using that would disable
+      // reassign on sibling orders after the first order was reassigned.
+      const orderAssignedQuoteId =
+        adminOrder?.assignedCarrierQuoteId ||
+        adminOrder?.assigned_carrier_quote_id ||
+        order?.assignedCarrierQuoteId ||
+        null
+      const orderCarrierId =
+        adminOrder?.carrierId ||
+        adminOrder?.carrier_id ||
+        order?.carrier?.id ||
+        null
+
+      if (orderAssignedQuoteId && String(selectedDispatchCarrier) === String(orderAssignedQuoteId)) {
+        return true
+      }
+
+      const selectedCarrier = availableCarriers.find(
+        (c) => String(c.id) === String(selectedDispatchCarrier)
+      )
+      if (
+        orderCarrierId &&
+        selectedCarrier?.carrierId &&
+        String(selectedCarrier.carrierId) === String(orderCarrierId)
+      ) {
+        return true
+      }
+
+      return false
+    }
+
+    if (!selectedDispatchCarrier) return false
     const sel = order?.quote?.selectedCarrierQuoteId
     if (sel == null) return false
     if (String(selectedDispatchCarrier) === String(sel)) return true

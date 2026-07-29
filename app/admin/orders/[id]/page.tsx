@@ -1304,13 +1304,37 @@ export default function AdminOrderDetailsPage() {
 
   const getReassignableCarrierQuotes = (o: EnhancedOrder) => {
     const carrierQuotes = o.quote?.carrierQuotes ?? []
-    const selected = o.quote?.selectedCarrierQuoteId
+    // Prefer this order's assigned carrier quote / carrier — not quote.selectedCarrierQuoteId.
+    // Sibling orders from a multi-vehicle quote share selectedCarrierQuoteId.
+    const assignedQuoteId =
+      (adminOrder as any)?.assignedCarrierQuoteId ||
+      (adminOrder as any)?.assigned_carrier_quote_id ||
+      null
+    const orderCarrierId =
+      (adminOrder as any)?.carrierId ||
+      (adminOrder as any)?.carrier_id ||
+      o.carrier?.id ||
+      null
 
     return carrierQuotes.filter((cq: any) => {
       const dbId = cq?.id
       if (!dbId) return false
+
+      if (assignedQuoteId) {
+        return (
+          String(dbId) !== String(assignedQuoteId) &&
+          String(cq?.carrierQuoteId ?? "") !== String(assignedQuoteId)
+        )
+      }
+
+      if (orderCarrierId) {
+        const cqCarrierId = cq?.carrierId || cq?.carrier?.id
+        return String(cqCarrierId ?? "") !== String(orderCarrierId)
+      }
+
+      // No order-level assignment yet — fall back to quote selection
+      const selected = o.quote?.selectedCarrierQuoteId
       if (!selected) return true
-      // `selected` can be either `carrierQuote.id` or `carrierQuote.carrierQuoteId` depending on API shape
       return String(dbId) !== String(selected) && String(cq?.carrierQuoteId ?? "") !== String(selected)
     })
   }
