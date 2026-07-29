@@ -19,6 +19,7 @@ export interface Invoice {
   payment_reference?: string
   terms?: string
   notes?: string
+  zohoInvoiceId?: string | null
   created_at: string
   updated_at: string
   createdAt?: string

@@ -41,6 +41,7 @@ import {
   Send,
   Edit,
   Plus,
+  RefreshCw,
 } from "lucide-react"
 import { 
   getInvoiceById, 
@@ -126,6 +127,7 @@ export default function AdminInvoiceDetailsPage() {
   const [isDownloading, setIsDownloading] = useState(false)
   const [isPreviewing, setIsPreviewing] = useState(false)
   const [isAddingInvoiceNote, setIsAddingInvoiceNote] = useState(false)
+  const [isSyncingZohoInvoice, setIsSyncingZohoInvoice] = useState(false)
 
   // Modal states
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
@@ -417,6 +419,50 @@ export default function AdminInvoiceDetailsPage() {
       router.push(`/admin/orders/${invoice.order.id}`)
     } else {
       alert('No associated order found')
+    }
+  }
+
+  const handleSyncZohoInvoice = async () => {
+    if (!invoice) return
+    if (invoice.status === 'draft') {
+      alert('Draft invoices cannot be synced to Zoho Books')
+      return
+    }
+
+    const orderNumericId = invoice.order?.id ?? invoice.order_id ?? invoice.orderId
+    if (!orderNumericId) {
+      alert('No associated order found for Zoho sync')
+      return
+    }
+
+    setIsSyncingZohoInvoice(true)
+    try {
+      const response = await fetch(`/api/admin/orders/${orderNumericId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sync_zoho_invoice',
+          author_id: 1,
+          author_name: 'Admin',
+        }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Failed to sync invoice to Zoho Books')
+      }
+
+      const refreshed = await getInvoiceById(invoiceId)
+      if (refreshed) {
+        setInvoice(refreshed)
+      }
+
+      alert(result.message || 'Invoice synced to Zoho Books successfully')
+    } catch (error) {
+      console.error('Failed to sync invoice to Zoho Books:', error)
+      alert(error instanceof Error ? error.message : 'Failed to sync invoice to Zoho Books')
+    } finally {
+      setIsSyncingZohoInvoice(false)
     }
   }
 
@@ -2102,12 +2148,17 @@ export default function AdminInvoiceDetailsPage() {
                     <span className="text-sm font-medium">{invoice.invoice_id}</span>
                   </div>
 
-                  {(invoice as any).zohoInvoiceId && (
+                  {invoice.zohoInvoiceId ? (
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-500">Zoho Invoice Id:</span>
-                      <span className="text-sm font-medium">{(invoice as any).zohoInvoiceId}</span>
+                      <span className="text-sm font-medium">{invoice.zohoInvoiceId}</span>
                     </div>
-                  )}
+                  ) : invoice.status !== 'draft' ? (
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-sm text-gray-500">Zoho Invoice:</span>
+                      <span className="text-sm text-orange-600">Not synced</span>
+                    </div>
+                  ) : null}
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Issue Date:</span>
                     {editingSections.invoiceSummary ? (
@@ -2521,6 +2572,21 @@ export default function AdminInvoiceDetailsPage() {
                 <Separator className="my-3" />
 
                 {/* Standard Actions */}
+                {!invoice.zohoInvoiceId && invoice.status !== 'draft' && (
+                  <Button
+                    onClick={handleSyncZohoInvoice}
+                    className="w-full justify-start bg-emerald-600 hover:bg-emerald-700 text-white"
+                    disabled={isSyncingZohoInvoice}
+                  >
+                    {isSyncingZohoInvoice ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                    )}
+                    {isSyncingZohoInvoice ? 'Syncing to Zoho Books...' : 'Sync Invoice to Zoho Books'}
+                  </Button>
+                )}
+
                 <Button 
                   onClick={handleDownloadPDF} 
                   variant="outline" 

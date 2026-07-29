@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Loader2, Download, X, CreditCard, CheckCircle, FileText, Landmark } from "lucide-react"
+import { Loader2, Download, X, CreditCard, CheckCircle, FileText, Landmark, RefreshCw } from "lucide-react"
 import { getInvoiceById, updateInvoiceStatus } from "@/lib/api/invoices"
 import StripePayment from "@/components/payments/stripe-payment"
 import type { Invoice } from "@/lib/api/invoices"
@@ -140,6 +140,7 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [isSyncingZohoInvoice, setIsSyncingZohoInvoice] = useState(false)
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [isStripeModalOpen, setIsStripeModalOpen] = useState(false)
   const [isSavingPayment, setIsSavingPayment] = useState(false)
@@ -261,6 +262,45 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
     onPaymentProcessed?.()
   }
 
+  const handleSyncZohoInvoice = async () => {
+    if (!invoice || isDraft) return
+
+    const orderNumericId = invoice.order?.id ?? invoice.order_id ?? invoice.orderId
+    if (!orderNumericId) {
+      setError("No associated order found for Zoho sync")
+      return
+    }
+
+    setIsSyncingZohoInvoice(true)
+    setError(null)
+    try {
+      const response = await fetch(`/api/admin/orders/${orderNumericId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "sync_zoho_invoice",
+          author_id: 1,
+          author_name: "Admin",
+        }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to sync invoice to Zoho Books")
+      }
+
+      const refreshed = await getInvoiceById(invoice.invoice_id ?? invoiceId!, isDraft ? { status: "draft" } : undefined)
+      if (refreshed) {
+        setInvoice(refreshed)
+      }
+      onPaymentProcessed?.()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to sync invoice to Zoho Books")
+    } finally {
+      setIsSyncingZohoInvoice(false)
+    }
+  }
+
   const handleDownloadPDF = async () => {
     if (!invoiceId) return
     setDownloading(true)
@@ -323,6 +363,23 @@ export function InvoiceViewPopup({ isOpen, onClose, invoiceId, isDraft, onPaymen
             )}
           </div>
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {data && showProcessPayment && !isDraft && !invoice?.zohoInvoiceId && (
+              <Button
+                size="sm"
+                onClick={handleSyncZohoInvoice}
+                disabled={isSyncingZohoInvoice}
+                className="min-h-[44px] min-w-[44px] sm:min-w-0 sm:px-3 bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {isSyncingZohoInvoice ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 sm:mr-1" />
+                )}
+                <span className="hidden sm:inline">
+                  {isSyncingZohoInvoice ? "Syncing…" : "Sync to Zoho"}
+                </span>
+              </Button>
+            )}
             {data && (
               <Button
                 size="sm"
