@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { ConfirmActionDialog } from "@/components/modals/confirm-action-dialog"
 import {
   FileText,
   Download,
@@ -139,6 +140,7 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
   const [documentName, setDocumentName] = useState("")
   const [documentType, setDocumentType] = useState("")
   const [isUploading, setIsUploading] = useState(false)
+  const [documentToDelete, setDocumentToDelete] = useState<OrderDocument | null>(null)
   const { toast } = useToast()
 
   useEffect(() => {
@@ -347,6 +349,36 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
     setDocumentType("")
   }
 
+  const handleDeleteDocument = async () => {
+    if (!documentToDelete) return
+
+    try {
+      const response = await fetch(
+        `/api/orders/${orderId}/documents/${documentToDelete.id}`,
+        { method: 'DELETE' }
+      )
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to delete document')
+      }
+
+      setDocuments((prev) => prev.filter((doc) => doc.id !== documentToDelete.id))
+      toast({
+        title: "Document removed",
+        description: `${documentToDelete.name} has been removed.`,
+      })
+      setDocumentToDelete(null)
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Failed to remove document",
+        description: error instanceof Error ? error.message : "Please try again.",
+      })
+      throw error
+    }
+  }
+
   if (isLoading) {
     return (
       <Card>
@@ -479,6 +511,15 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
                       >
                         <Download className="h-4 w-4" />
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDocumentToDelete(document)}
+                        className="h-8 w-8 p-0 text-gray-500 hover:text-red-600"
+                        title="Remove document"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -603,6 +644,23 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmActionDialog
+        open={!!documentToDelete}
+        onOpenChange={(open) => {
+          if (!open) setDocumentToDelete(null)
+        }}
+        title="Remove document?"
+        description={
+          documentToDelete
+            ? `Are you sure you want to remove "${documentToDelete.name}"? This cannot be undone.`
+            : undefined
+        }
+        confirmLabel="Remove"
+        loadingLabel="Removing..."
+        confirmVariantClassName="bg-red-600 hover:bg-red-700"
+        onConfirm={handleDeleteDocument}
+      />
     </>
   )
 }
