@@ -5,7 +5,7 @@ import { getOrderNotes, createOrderNote } from '@/lib/admin/order-notes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { getAuth } from '@/lib/auth'
-import { createZohoPurchaseOrderForOrder, syncZohoInvoiceForOrder } from '@/lib/services/zoho-order-finance-service'
+import { createZohoPurchaseOrderForOrder, syncZohoInvoiceForOrder, syncZohoPurchaseOrderForOrder } from '@/lib/services/zoho-order-finance-service'
 import { updateInvoicePricingForOrder } from '@/lib/invoices'
 
 export async function GET(
@@ -531,6 +531,34 @@ export async function PATCH(
         message: syncResult.mode === 'updated'
           ? 'Zoho invoice synced successfully'
           : 'Zoho invoice not found; created and synced successfully'
+      })
+    } else if (action === 'sync_zoho_purchase_order') {
+      const syncResult = await syncZohoPurchaseOrderForOrder(orderId)
+
+      await prisma.orderNote.create({
+        data: {
+          orderId,
+          content: syncResult.mode === 'updated'
+            ? `Zoho purchase order sync completed. PO updated in Zoho (${syncResult.zohoPurchaseOrderId}${syncResult.purchaseOrderNumber ? `, ${syncResult.purchaseOrderNumber}` : ''}).`
+            : `Zoho purchase order sync completed. PO created in Zoho (${syncResult.zohoPurchaseOrderId}${syncResult.purchaseOrderNumber ? `, ${syncResult.purchaseOrderNumber}` : ''}).`,
+          type: 'SYSTEM_UPDATE',
+          authorId: author_id || null,
+          authorName: author_name || 'System',
+          isInternal: true
+        }
+      })
+
+      updatedOrder = await getOrderById(orderId)
+      const notes = await getOrderNotes(orderId)
+      updatedOrder = { ...updatedOrder, internalNotes: notes }
+
+      return NextResponse.json({
+        success: true,
+        order: updatedOrder,
+        sync: syncResult,
+        message: syncResult.mode === 'updated'
+          ? 'Zoho purchase order synced successfully'
+          : 'Zoho purchase order created and synced successfully'
       })
     } else if (action === 'update_order') {
       if (!orderData) {

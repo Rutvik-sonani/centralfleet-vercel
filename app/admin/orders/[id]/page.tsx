@@ -221,6 +221,7 @@ interface AdminOrder {
   // Email notification settings
   emailCustomerOnStatusChange?: boolean
   emailCarrierOnStatusChange?: boolean
+  zohoPurchaseOrderId?: string | null
 }
 
 // Enhanced Order interface for new UI features
@@ -1141,6 +1142,7 @@ export default function AdminOrderDetailsPage() {
   const [isGeneratingInvoice, setIsGeneratingInvoice] = useState(false)
   const [isMarkingInvoicePaid, setIsMarkingInvoicePaid] = useState(false)
   const [isSyncingZohoInvoice, setIsSyncingZohoInvoice] = useState(false)
+  const [isSyncingZohoPurchaseOrder, setIsSyncingZohoPurchaseOrder] = useState(false)
   const [zohoSyncLogs, setZohoSyncLogs] = useState<string[]>([])
   const [showMap, setShowMap] = useState(false)
   
@@ -2292,6 +2294,43 @@ export default function AdminOrderDetailsPage() {
       })
     } finally {
       setIsSyncingZohoInvoice(false)
+    }
+  }
+
+  const handleSyncZohoPurchaseOrder = async () => {
+    if (!adminOrder || adminOrder.zohoPurchaseOrderId) return
+
+    setIsSyncingZohoPurchaseOrder(true)
+    try {
+      const response = await fetch(`/api/admin/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "sync_zoho_purchase_order",
+          author_id: 1,
+          author_name: "Admin",
+        }),
+      })
+
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.details || result.error || "Failed to sync purchase order to Zoho Books")
+      }
+
+      await loadOrder()
+      toast({
+        title: "Success",
+        description: result.message || "Purchase order synced to Zoho Books successfully",
+      })
+    } catch (error) {
+      console.error("Failed to sync purchase order to Zoho Books:", error)
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to sync purchase order to Zoho Books",
+        variant: "destructive",
+      })
+    } finally {
+      setIsSyncingZohoPurchaseOrder(false)
     }
   }
 
@@ -4000,8 +4039,20 @@ export default function AdminOrderDetailsPage() {
                           </div>
                         )}
 
+                        {adminOrder?.zohoPurchaseOrderId ? (
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-500">Zoho PO Id:</span>
+                            <span className="text-sm font-medium text-gray-900">{adminOrder.zohoPurchaseOrderId}</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-500">Zoho PO:</span>
+                            <span className="text-sm text-orange-600">Not synced</span>
+                          </div>
+                        )}
+
                         {/* Invoice Actions */}
-                        <div className="flex gap-2 pt-3 border-t">
+                        <div className="flex flex-wrap gap-2 pt-3 border-t">
                           {order.invoice.paymentStatus === "draft" && (
                             <Button
                               size="sm"
@@ -4101,6 +4152,21 @@ export default function AdminOrderDetailsPage() {
                         >
                           <Send className="h-4 w-4 mr-2" />
                           Send Invoice to Customer
+                        </Button>
+                      ) : null}
+                      {!adminOrder?.zohoPurchaseOrderId ? (
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start bg-transparent"
+                          onClick={handleSyncZohoPurchaseOrder}
+                          disabled={isSyncingZohoPurchaseOrder}
+                        >
+                          {isSyncingZohoPurchaseOrder ? (
+                            <Loader className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                          )}
+                          {isSyncingZohoPurchaseOrder ? "Syncing PO..." : "Sync PO to Zoho"}
                         </Button>
                       ) : null}
                       {false && order.invoice && order.invoice.paymentStatus !== "draft" ? (

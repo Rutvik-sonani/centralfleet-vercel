@@ -63,8 +63,14 @@ function resolvePickupProvinceFromQuote(quote: {
 
 export async function createZohoPurchaseOrderForOrder(
   orderId: number,
-  source: 'order_creation' | 'dispatch' = 'order_creation'
-): Promise<void> {
+  source: 'order_creation' | 'dispatch' | 'manual_sync' = 'order_creation'
+): Promise<{
+  synced: boolean
+  mode: 'created' | 'updated' | 'skipped'
+  zohoPurchaseOrderId?: string
+  purchaseOrderNumber?: string
+  reason?: string
+}> {
   try {
     const orderForZoho = await prisma.order.findFirst({
       where: { id: orderId, deletedAt: null },
@@ -95,7 +101,10 @@ export async function createZohoPurchaseOrderForOrder(
         message: 'Skipped vendor PO creation: order not found',
         metadata: { orderId, source }
       })
-      return
+      if (source === 'manual_sync') {
+        throw new Error('Order not found for Zoho purchase order sync')
+      }
+      return { synced: false, mode: 'skipped', reason: 'order_not_found' }
     }
 
     const assignedCarrierQuote = orderForZoho.assignedCarrierQuote
@@ -200,7 +209,10 @@ export async function createZohoPurchaseOrderForOrder(
           source
         }
       })
-      return
+      if (source === 'manual_sync') {
+        throw new Error('Failed to sync carrier as Zoho vendor. Ensure the order has a carrier assigned.')
+      }
+      return { synced: false, mode: 'skipped', reason: 'vendor_missing' }
     }
 
     if (!rate) {
@@ -214,7 +226,10 @@ export async function createZohoPurchaseOrderForOrder(
           source
         }
       })
-      return
+      if (source === 'manual_sync') {
+        throw new Error('Carrier cost is missing or zero. Set carrier cost before syncing the PO.')
+      }
+      return { synced: false, mode: 'skipped', reason: 'carrier_cost_missing' }
     }
 
     const poItemId = process.env.ZOHO_PO_ITEM_ID || process.env.ZOHO_PURCHASE_ITEM_ID
@@ -290,14 +305,15 @@ export async function createZohoPurchaseOrderForOrder(
     }
 
     let poRes
-    if (orderForZoho.zohoPurchaseOrderId) {
+    const existingPoId = orderForZoho.zohoPurchaseOrderId
+    if (existingPoId) {
       console.log('Updating Zoho PO for order with vendor:', {
         orderId: orderForZoho.orderId,
-        zohoPurchaseOrderId: orderForZoho.zohoPurchaseOrderId,
+        zohoPurchaseOrderId: existingPoId,
         carrierId: carrier?.id,
         zohoVendorId
       })
-      poRes = await zohoBooksService.updatePurchaseOrder(orderForZoho.zohoPurchaseOrderId, poPayload)
+      poRes = await zohoBooksService.updatePurchaseOrder(existingPoId, poPayload)
     } else {
       console.log('Creating Zoho PO for order with vendor:', {
         orderId: orderForZoho.orderId,
@@ -311,10 +327,13 @@ export async function createZohoPurchaseOrderForOrder(
       })
     }
 
+    const syncedZohoPurchaseOrderId = poRes.purchaseorder.purchaseorder_id
+    const mode = existingPoId ? 'updated' as const : 'created' as const
+
     await logZohoSyncEvent({
       entity: 'quote_vendor_po_create',
       status: 'success',
-      message: orderForZoho.zohoPurchaseOrderId
+      message: existingPoId
         ? 'Zoho vendor purchase order updated for order'
         : 'Zoho vendor purchase order created for order',
       metadata: {
@@ -322,12 +341,19 @@ export async function createZohoPurchaseOrderForOrder(
         quoteNumber: orderForZoho.quote?.quoteId,
         carrierName,
         zohoVendorId,
-        purchaseOrderId: poRes.purchaseorder.purchaseorder_id,
+        purchaseOrderId: syncedZohoPurchaseOrderId,
         purchaseOrderNumber: poRes.purchaseorder.purchaseorder_number,
         amount: rate,
         source
       }
     })
+
+    return {
+      synced: true,
+      mode,
+      zohoPurchaseOrderId: syncedZohoPurchaseOrderId,
+      purchaseOrderNumber: poRes.purchaseorder.purchaseorder_number
+    }
   } catch (error) {
     await logZohoSyncEvent({
       entity: 'quote_vendor_po_create',
@@ -339,6 +365,32 @@ export async function createZohoPurchaseOrderForOrder(
         error: error instanceof Error ? error.message : String(error)
       }
     })
+    if (source === 'manual_sync') {
+      throw error
+    }
+    return {
+      synced: false,
+      mode: 'skipped',
+      reason: error instanceof Error ? error.message : String(error)
+    }
+  }
+}
+
+export async function syncZohoPurchaseOrderForOrder(orderId: number): Promise<{
+  synced: boolean
+  mode: 'created' | 'updated'
+  zohoPurchaseOrderId: string
+  purchaseOrderNumber?: string
+}> {
+  const result = await createZohoPurchaseOrderForOrder(orderId, 'manual_sync')
+  if (!result.synced || !result.zohoPurchaseOrderId || result.mode === 'skipped') {
+    throw new Error(result.reason || 'Failed to sync Zoho purchase order')
+  }
+  return {
+    synced: true,
+    mode: result.mode === 'updated' ? 'updated' : 'created',
+    zohoPurchaseOrderId: result.zohoPurchaseOrderId,
+    purchaseOrderNumber: result.purchaseOrderNumber
   }
 }
 
