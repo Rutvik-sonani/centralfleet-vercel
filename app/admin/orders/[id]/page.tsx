@@ -373,13 +373,48 @@ interface EnhancedOrder {
   }
 }
 
-// Helper function to add business days to a date (excluding weekends)
+// Parse YYYY-MM-DD as a local calendar date (avoids UTC weekend shift).
+const parseLocalDate = (dateString: string): Date | null => {
+  if (!dateString) return null
+  const datePart = String(dateString).split('T')[0]
+  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day, 12, 0, 0, 0)
+  return isNaN(date.getTime()) ? null : date
+}
+
+const formatLocalDate = (date: Date): string => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const getLocalTodayString = (): string => formatLocalDate(new Date())
+
+// If date falls on Saturday/Sunday, move to next Monday.
+const snapToBusinessDay = (dateString: string): string => {
+  const date = parseLocalDate(dateString)
+  if (!date) return dateString || ''
+  const dayOfWeek = date.getDay()
+  if (dayOfWeek === 6) {
+    date.setDate(date.getDate() + 2) // Saturday → Monday
+  } else if (dayOfWeek === 0) {
+    date.setDate(date.getDate() + 1) // Sunday → Monday
+  }
+  return formatLocalDate(date)
+}
+
+// Helper function to add business days to a date (excluding Saturday & Sunday)
 const addBusinessDaysToDate = (startDate: string, businessDays: number): string => {
   if (!startDate || isNaN(businessDays)) return '';
   
   try {
-    const date = new Date(startDate);
-    if (isNaN(date.getTime())) return '';
+    const date = parseLocalDate(startDate);
+    if (!date) return '';
     
     let daysAdded = 0;
     let currentDate = new Date(date);
@@ -393,17 +428,18 @@ const addBusinessDaysToDate = (startDate: string, businessDays: number): string 
       }
     }
     
-    return currentDate.toISOString().split('T')[0];
+    return formatLocalDate(currentDate);
   } catch (error) {
     console.error('Error adding business days to date:', error);
     return '';
   }
 }
 
-// Helper function to calculate estimated pickup and delivery dates based on transit time
+// Helper function to calculate estimated pickup and delivery dates based on transit time.
+// Delivery is always at least 4 business days after pickup.
+// Saturday and Sunday are never used.
 const calculateEstimatedDates = (transitDaysString: string): { pickupDate: string; deliveryDate: string } => {
-  const today = new Date();
-  const todayString = today.toISOString().split('T')[0];
+  const todayString = getLocalTodayString();
   
   // Extract min and max transit days from string like "3-5 days" or "5 days"
   let minDays = 3;
@@ -426,11 +462,13 @@ const calculateEstimatedDates = (transitDaysString: string): { pickupDate: strin
     console.error('Error parsing transit days:', error);
   }
   
-  // Calculate pickup date: today + minimum transit days (business days)
-  const pickupDate = addBusinessDaysToDate(todayString, minDays);
+  // Pickup: today + minimum transit window start (business days only)
+  const pickupDate = snapToBusinessDay(addBusinessDaysToDate(todayString, minDays));
   
-  // Calculate delivery date: today + maximum transit days (business days)
-  const deliveryDate = addBusinessDaysToDate(todayString, maxDays);
+  // Delivery: at least 4 business days after pickup (use transit max if larger)
+  const MIN_PICKUP_TO_DELIVERY_DAYS = 4;
+  const daysAfterPickup = Math.max(maxDays, MIN_PICKUP_TO_DELIVERY_DAYS);
+  const deliveryDate = snapToBusinessDay(addBusinessDaysToDate(pickupDate, daysAfterPickup));
   
   return { pickupDate, deliveryDate };
 }
@@ -708,20 +746,22 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     })(),
     timeline: createTimeline(
       adminOrder.status, 
-      adminOrder.pickup_date, 
-      adminOrder.delivery_date, 
-      adminOrder.created_at, 
-      adminOrder.actual_pickup_date 
-        ? new Date(adminOrder.actualPickupDate).toISOString().split('T')[0] 
+      adminOrder.estimatedPickupDate || adminOrder.estimated_pickup_date, 
+      adminOrder.estimatedDeliveryDate || adminOrder.estimated_delivery_date, 
+      adminOrder.created_at || adminOrder.createdAt, 
+      adminOrder.actual_pickup_date || adminOrder.actualPickupDate
+        ? new Date(adminOrder.actual_pickup_date || adminOrder.actualPickupDate).toISOString().split('T')[0] 
         : adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' 
-          ? (adminOrder.estimatedPickupDate ? new Date(adminOrder.estimatedPickupDate).toISOString().split('T')[0] : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-06'))
+          ? (adminOrder.estimatedPickupDate || adminOrder.estimated_pickup_date
+              ? new Date(adminOrder.estimatedPickupDate || adminOrder.estimated_pickup_date).toISOString().split('T')[0]
+              : generateUniqueDate(adminOrder.orderId || adminOrder.order_id, '2025-08-06'))
           : null,
-      adminOrder.actual_pickup_date 
-        ? extractTimeFrom(adminOrder.actual_pickup_date)
+      adminOrder.actual_pickup_date || adminOrder.actualPickupDate
+        ? extractTimeFrom(adminOrder.actual_pickup_date || adminOrder.actualPickupDate)
         : (adminOrder.status === 'in_transit' || adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'pickup') : null),
-      adminOrder.actual_delivery_date, 
-      adminOrder.actual_delivery_date 
-        ? extractTimeFrom(adminOrder.actual_delivery_date)
+      adminOrder.actual_delivery_date || adminOrder.actualDeliveryDate, 
+      adminOrder.actual_delivery_date || adminOrder.actualDeliveryDate
+        ? extractTimeFrom(adminOrder.actual_delivery_date || adminOrder.actualDeliveryDate)
         : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null)
     ),
     quote: adminOrder.quote ? {
@@ -2965,7 +3005,7 @@ export default function AdminOrderDetailsPage() {
                                 </div>
                               )
                             })()}
-                            {step.step === "Delivered" && adminOrder && (() => {
+                            {step.step === "In Transit" && adminOrder && order.status !== 'delivered' && (() => {
                               const deliveryDisplay = getEstDeliveryDisplay(adminOrder)
                               if (!deliveryDisplay.singleFormatted && !deliveryDisplay.showActual) return null
                               return (
@@ -2977,6 +3017,23 @@ export default function AdminOrderDetailsPage() {
                                     <p>Updated est. delivery: {deliveryDisplay.updatedFormatted}</p>
                                   )}
                                   {!deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.singleFormatted && (
+                                    <p>Est. Delivery: {deliveryDisplay.singleFormatted}{deliveryDisplay.isLate ? ' (late)' : ''}</p>
+                                  )}
+                                </div>
+                              )
+                            })()}
+                            {step.step === "Delivered" && adminOrder && order.status === 'delivered' && (() => {
+                              const deliveryDisplay = getEstDeliveryDisplay(adminOrder)
+                              if (!deliveryDisplay.singleFormatted && !deliveryDisplay.showActual) return null
+                              return (
+                                <div className="text-xs text-gray-500 mt-1 space-y-0.5">
+                                  {deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.originalFormatted && (
+                                    <p>Original est. delivery: {deliveryDisplay.originalFormatted}</p>
+                                  )}
+                                  {deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.updatedFormatted && (
+                                    <p>Updated est. delivery: {deliveryDisplay.updatedFormatted}</p>
+                                  )}
+                                  {!deliveryDisplay.showOriginalAndUpdated && deliveryDisplay.singleFormatted && !deliveryDisplay.showActual && (
                                     <p>Est. Delivery: {deliveryDisplay.singleFormatted}{deliveryDisplay.isLate ? ' (late)' : ''}</p>
                                   )}
                                   {deliveryDisplay.showActual && deliveryDisplay.actualFormatted && (

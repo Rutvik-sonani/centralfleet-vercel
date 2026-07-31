@@ -925,7 +925,14 @@ export async function updateOrderStatus(
         updateData.trackingNumber = trackingData.tracking_number
       }
       if (trackingData.estimated_pickup_date !== undefined) {
-        updateData.estimatedPickupDate = trackingData.estimated_pickup_date ? new Date(trackingData.estimated_pickup_date) : null
+        if (trackingData.estimated_pickup_date) {
+          // Parse YYYY-MM-DD as local noon to avoid timezone day-shift
+          const datePart = String(trackingData.estimated_pickup_date).split('T')[0]
+          const [year, month, day] = datePart.split('-').map(Number)
+          updateData.estimatedPickupDate = new Date(year, month - 1, day, 12, 0, 0)
+        } else {
+          updateData.estimatedPickupDate = null
+        }
       }
       if (trackingData.actual_pickup_date !== undefined) {
         if (trackingData.actual_pickup_date) {
@@ -941,7 +948,14 @@ export async function updateOrderStatus(
         }
       }
       if (trackingData.estimated_delivery_date !== undefined) {
-        updateData.estimatedDeliveryDate = trackingData.estimated_delivery_date ? new Date(trackingData.estimated_delivery_date) : null
+        if (trackingData.estimated_delivery_date) {
+          // Parse YYYY-MM-DD as local noon to avoid timezone day-shift
+          const datePart = String(trackingData.estimated_delivery_date).split('T')[0]
+          const [year, month, day] = datePart.split('-').map(Number)
+          updateData.estimatedDeliveryDate = new Date(year, month - 1, day, 12, 0, 0)
+        } else {
+          updateData.estimatedDeliveryDate = null
+        }
       }
       if (trackingData.actual_delivery_date !== undefined) {
         if (trackingData.actual_delivery_date) {

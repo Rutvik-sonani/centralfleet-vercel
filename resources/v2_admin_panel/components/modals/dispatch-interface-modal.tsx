@@ -237,29 +237,68 @@ function extractTransitDays(transitDaysString: string): number {
   }
 }
 
+// Parse YYYY-MM-DD as a local calendar date (avoids UTC weekend shift).
+function parseLocalDate(dateString: string): Date | null {
+  if (!dateString) return null
+  const datePart = String(dateString).split('T')[0]
+  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const date = new Date(year, month - 1, day, 12, 0, 0, 0)
+  return isNaN(date.getTime()) ? null : date
+}
+
+function formatLocalDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function getLocalTodayString(): string {
+  return formatLocalDate(new Date())
+}
+
+// If date falls on Saturday/Sunday, move to next Monday.
+function snapToBusinessDay(dateString: string): string {
+  const date = parseLocalDate(dateString)
+  if (!date) return dateString || ''
+  const dayOfWeek = date.getDay()
+  if (dayOfWeek === 6) {
+    // Saturday → Monday
+    date.setDate(date.getDate() + 2)
+  } else if (dayOfWeek === 0) {
+    // Sunday → Monday
+    date.setDate(date.getDate() + 1)
+  }
+  return formatLocalDate(date)
+}
+
 // Helper function to add days to a date
 function addDaysToDate(dateString: string, days: number): string {
   if (!dateString || isNaN(days)) return '';
 
   try {
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return '';
+    const date = parseLocalDate(dateString);
+    if (!date) return '';
 
     date.setDate(date.getDate() + days);
-    return date.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+    return formatLocalDate(date);
   } catch (error) {
     console.error('Error adding days to date:', error);
     return '';
   }
 }
 
-// Helper function to add business days to a date (excluding weekends)
+// Helper function to add business days to a date (excluding Saturday & Sunday)
 function addBusinessDaysToDate(startDate: string, businessDays: number): string {
   if (!startDate || isNaN(businessDays)) return '';
 
   try {
-    const date = new Date(startDate);
-    if (isNaN(date.getTime())) return '';
+    const date = parseLocalDate(startDate);
+    if (!date) return '';
 
     let daysAdded = 0;
     let currentDate = new Date(date);
@@ -273,17 +312,18 @@ function addBusinessDaysToDate(startDate: string, businessDays: number): string 
       }
     }
 
-    return currentDate.toISOString().split('T')[0];
+    return formatLocalDate(currentDate);
   } catch (error) {
     console.error('Error adding business days to date:', error);
     return '';
   }
 }
 
-// Helper function to calculate pickup and delivery dates based on transit time
+// Helper function to calculate pickup and delivery dates based on transit time.
+// Delivery is always at least 4 business days after pickup (minimum pickup→delivery gap).
+// Saturday and Sunday are never used.
 function calculateDispatchDates(transitDaysString: string): { pickupDate: string; deliveryDate: string } {
-  const today = new Date();
-  const todayString = today.toISOString().split('T')[0];
+  const todayString = getLocalTodayString();
 
   // Extract min and max transit days from string like "3-5 days" or "5 days"
   let minDays = 3;
@@ -306,11 +346,13 @@ function calculateDispatchDates(transitDaysString: string): { pickupDate: string
     console.error('Error parsing transit days:', error);
   }
 
-  // Calculate pickup date: today + minimum transit days (business days)
-  const pickupDate = addBusinessDaysToDate(todayString, minDays);
+  // Pickup: today + minimum transit window start (business days only)
+  const pickupDate = snapToBusinessDay(addBusinessDaysToDate(todayString, minDays));
 
-  // Calculate delivery date: today + maximum transit days (business days)
-  const deliveryDate = addBusinessDaysToDate(todayString, maxDays);
+  // Delivery: at least 4 business days after pickup (use transit max if larger)
+  const MIN_PICKUP_TO_DELIVERY_DAYS = 4;
+  const daysAfterPickup = Math.max(maxDays, MIN_PICKUP_TO_DELIVERY_DAYS);
+  const deliveryDate = snapToBusinessDay(addBusinessDaysToDate(pickupDate, daysAfterPickup));
 
   return { pickupDate, deliveryDate };
 }
@@ -403,6 +445,20 @@ export default function DispatchInterfaceModal({
       }
       if (!initialDeliveryDate) {
         initialDeliveryDate = calculatedDates.deliveryDate;
+      }
+    }
+
+    // Enforce minimum 4 business days between pickup and delivery (skip Sat/Sun)
+    if (initialPickupDate) {
+      initialPickupDate = snapToBusinessDay(initialPickupDate)
+      const minDelivery = addBusinessDaysToDate(initialPickupDate, 4)
+      if (!initialDeliveryDate || initialDeliveryDate < minDelivery) {
+        initialDeliveryDate = minDelivery
+      } else {
+        initialDeliveryDate = snapToBusinessDay(initialDeliveryDate)
+        if (initialDeliveryDate < minDelivery) {
+          initialDeliveryDate = minDelivery
+        }
       }
     }
 
@@ -653,6 +709,20 @@ export default function DispatchInterfaceModal({
               }
               if (!initialDeliveryDate) {
                 initialDeliveryDate = calculatedDates.deliveryDate;
+              }
+            }
+
+            // Enforce minimum 4 business days between pickup and delivery (skip Sat/Sun)
+            if (initialPickupDate) {
+              initialPickupDate = snapToBusinessDay(initialPickupDate)
+              const minDelivery = addBusinessDaysToDate(initialPickupDate, 4)
+              if (!initialDeliveryDate || initialDeliveryDate < minDelivery) {
+                initialDeliveryDate = minDelivery
+              } else {
+                initialDeliveryDate = snapToBusinessDay(initialDeliveryDate)
+                if (initialDeliveryDate < minDelivery) {
+                  initialDeliveryDate = minDelivery
+                }
               }
             }
 
@@ -1019,7 +1089,19 @@ export default function DispatchInterfaceModal({
                     <Input
                       type="date"
                       value={dispatchPickupDate}
-                      onChange={(e) => setDispatchPickupDate(e.target.value)}
+                      onChange={(e) => {
+                        const nextPickup = snapToBusinessDay(e.target.value)
+                        setDispatchPickupDate(nextPickup)
+                        // Keep delivery at least 4 business days after pickup (skip Sat/Sun)
+                        if (nextPickup) {
+                          const minDelivery = addBusinessDaysToDate(nextPickup, 4)
+                          if (!dispatchDeliveryDate || snapToBusinessDay(dispatchDeliveryDate) < minDelivery) {
+                            setDispatchDeliveryDate(minDelivery)
+                          } else {
+                            setDispatchDeliveryDate(snapToBusinessDay(dispatchDeliveryDate))
+                          }
+                        }
+                      }}
                       className="w-full"
                       disabled={!selectedDispatchCarrier}
                     />
@@ -1029,7 +1111,16 @@ export default function DispatchInterfaceModal({
                     <Input
                       type="date"
                       value={dispatchDeliveryDate}
-                      onChange={(e) => setDispatchDeliveryDate(e.target.value)}
+                      onChange={(e) => {
+                        const nextDelivery = snapToBusinessDay(e.target.value)
+                        const minDelivery = dispatchPickupDate
+                          ? addBusinessDaysToDate(snapToBusinessDay(dispatchPickupDate), 4)
+                          : nextDelivery
+                        setDispatchDeliveryDate(
+                          minDelivery && nextDelivery < minDelivery ? minDelivery : nextDelivery
+                        )
+                      }}
+                      min={dispatchPickupDate ? addBusinessDaysToDate(snapToBusinessDay(dispatchPickupDate), 4) : undefined}
                       className="w-full"
                       disabled={!selectedDispatchCarrier}
                     />
@@ -1095,7 +1186,9 @@ export default function DispatchInterfaceModal({
                 availableCarriers.length === 0 ||
                 isDispatching ||
                 !selectedDispatchCarrier ||
-                selectedMatchesCurrentQuote
+                // Only block when reassigning to the same carrier already on the order.
+                // For first dispatch, the selected quote carrier is the expected choice.
+                (isReassignMode && selectedMatchesCurrentQuote)
               }
               className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
             >
