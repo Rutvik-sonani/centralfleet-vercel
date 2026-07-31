@@ -543,7 +543,13 @@ export class ZohoBooksService {
       }
 
       // If vendor already exists in Zoho with same name, reuse and refresh details.
-      return this.updateVendorFromCarrier(existingVendor.contact_id, carrier);
+      const reused = await this.updateVendorFromCarrier(existingVendor.contact_id, carrier);
+      try {
+        await this.markContactAsActive(reused.vendorId);
+      } catch {
+        // Ignore activate failures here; PO flow also activates before create.
+      }
+      return reused;
     }
   }
 
@@ -711,6 +717,28 @@ export class ZohoBooksService {
       return response;
     } catch (error) {
       console.error('Failed to get Zoho Books contact:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Reactivate an inactive Zoho Books customer/vendor contact.
+   * POST /contacts/{contact_id}/active
+   */
+  async markContactAsActive(contactId: string): Promise<void> {
+    try {
+      await this.makeRequest(`/contacts/${contactId}/active`, 'POST', {});
+      console.log('Marked Zoho Books contact as active:', contactId);
+    } catch (error) {
+      // Already active is fine; only fail loudly for real errors.
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        message.toLowerCase().includes('already active') ||
+        message.toLowerCase().includes('is active')
+      ) {
+        return;
+      }
+      console.error('Failed to mark Zoho Books contact as active:', error);
       throw error;
     }
   }

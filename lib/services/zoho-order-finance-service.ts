@@ -215,6 +215,23 @@ export async function createZohoPurchaseOrderForOrder(
       return { synced: false, mode: 'skipped', reason: 'vendor_missing' }
     }
 
+    // Zoho rejects PO create/update when the vendor contact is inactive (error 3021).
+    try {
+      await zohoBooksService.markContactAsActive(zohoVendorId)
+    } catch (activateError) {
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_activate',
+        status: 'error',
+        message: 'Failed to activate Zoho vendor before PO create; will still attempt PO sync',
+        metadata: {
+          orderId: orderForZoho.orderId,
+          zohoVendorId,
+          error: activateError instanceof Error ? activateError.message : String(activateError),
+          source
+        }
+      })
+    }
+
     if (!rate) {
       await logZohoSyncEvent({
         entity: 'quote_vendor_po_create',
@@ -306,21 +323,53 @@ export async function createZohoPurchaseOrderForOrder(
 
     let poRes
     const existingPoId = orderForZoho.zohoPurchaseOrderId
-    if (existingPoId) {
-      console.log('Updating Zoho PO for order with vendor:', {
-        orderId: orderForZoho.orderId,
-        zohoPurchaseOrderId: existingPoId,
-        carrierId: carrier?.id,
-        zohoVendorId
-      })
-      poRes = await zohoBooksService.updatePurchaseOrder(existingPoId, poPayload)
-    } else {
+    const createOrUpdatePo = async () => {
+      if (existingPoId) {
+        console.log('Updating Zoho PO for order with vendor:', {
+          orderId: orderForZoho.orderId,
+          zohoPurchaseOrderId: existingPoId,
+          carrierId: carrier?.id,
+          zohoVendorId
+        })
+        return zohoBooksService.updatePurchaseOrder(existingPoId, poPayload)
+      }
       console.log('Creating Zoho PO for order with vendor:', {
         orderId: orderForZoho.orderId,
         carrierId: carrier?.id,
         zohoVendorId
       })
-      poRes = await zohoBooksService.createPurchaseOrder(poPayload)
+      return zohoBooksService.createPurchaseOrder(poPayload)
+    }
+
+    try {
+      poRes = await createOrUpdatePo()
+    } catch (poError) {
+      const poErrorMessage = poError instanceof Error ? poError.message : String(poError)
+      const isInactiveVendorError =
+        poErrorMessage.includes('Zoho API Error 3021') ||
+        poErrorMessage.toLowerCase().includes('customer is inactive') ||
+        poErrorMessage.toLowerCase().includes('vendor is inactive')
+
+      if (!isInactiveVendorError || !zohoVendorId) {
+        throw poError
+      }
+
+      // Recover: force-activate vendor, then retry PO once.
+      await zohoBooksService.markContactAsActive(zohoVendorId)
+      await logZohoSyncEvent({
+        entity: 'carrier_vendor_activate',
+        status: 'success',
+        message: 'Reactivated inactive Zoho vendor after PO sync failure; retrying PO',
+        metadata: {
+          orderId: orderForZoho.orderId,
+          zohoVendorId,
+          source
+        }
+      })
+      poRes = await createOrUpdatePo()
+    }
+
+    if (!existingPoId) {
       await prisma.order.update({
         where: { id: orderForZoho.id },
         data: { zohoPurchaseOrderId: poRes.purchaseorder.purchaseorder_id }
