@@ -188,6 +188,7 @@ interface Quote {
   rejectedDate?: string
   rejectionReason?: string
   assignedVA: string
+  assignedVaUserId?: number | null
   priority: "low" | "medium" | "high" | "urgent"
   specialRequirements?: string[]
   dealerName?: string
@@ -387,6 +388,8 @@ export default function AdminQuoteDetailsPage() {
 
   // Enhanced state management
   const [quote, setQuote] = useState<Quote | null>(null)
+  const [availableVaUsers, setAvailableVaUsers] = useState<Array<{ id: number; name: string; email: string }>>([])
+  const [isSavingVa, setIsSavingVa] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [apiError, setApiError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
@@ -3184,6 +3187,9 @@ Central Fleet Team`,
       console.log('Backend: Transformed quote data:', transformedQuote);
 
       setQuote(transformedQuote);
+      if (Array.isArray(data.available_va_users)) {
+        setAvailableVaUsers(data.available_va_users)
+      }
 
       // Only set carrier cost if there's actually an assigned carrier
       // Check the database fields that indicate a carrier is actually assigned
@@ -3460,6 +3466,7 @@ Central Fleet Team`,
           email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || ''
         },
         assignedVA: apiQuote.assigned_va || 'Unassigned',
+        assignedVaUserId: apiQuote.assigned_va_user_id ?? apiQuote.assignedVaUserId ?? null,
         route: {
           from: `${apiQuote.pickup_city || ''}, ${apiQuote.pickup_state || ''}`,
           to: `${apiQuote.delivery_city || ''}, ${apiQuote.delivery_state || ''}`,
@@ -4232,9 +4239,83 @@ Central Fleet Team`,
                 )}
 
 
-                <div className="flex items-center gap-1">
-                  <Users className="h-4 w-4" />
-                  <span>VA: {quote.assignedVA}</span>
+                <div className="flex items-center gap-1.5">
+                  <Users className="h-4 w-4 shrink-0" />
+                  <span className="shrink-0">VA:</span>
+                  <select
+                    value={quote.assignedVaUserId ?? ''}
+                    disabled={isSavingVa}
+                    onChange={async (e) => {
+                      const nextValue = e.target.value
+                      const nextId = nextValue === '' ? null : Number(nextValue)
+                      const previousId = quote.assignedVaUserId ?? null
+                      const previousName = quote.assignedVA
+                      const nextName =
+                        nextId == null
+                          ? 'Unassigned'
+                          : availableVaUsers.find((u) => u.id === nextId)?.name || 'Unassigned'
+
+                      setQuote((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              assignedVaUserId: nextId,
+                              assignedVA: nextName,
+                            }
+                          : prev
+                      )
+                      setIsSavingVa(true)
+                      try {
+                        const response = await fetch(`/api/admin/quotes/${quoteId}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'assign_va',
+                            assigned_va_user_id: nextId,
+                          }),
+                        })
+                        const result = await response.json().catch(() => ({}))
+                        if (!response.ok || !result.success) {
+                          throw new Error(result.error || 'Failed to save VA')
+                        }
+                        if (result.quote) {
+                          const refreshed = transformApiQuoteToInterface(result.quote)
+                          setQuote((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  assignedVA: refreshed.assignedVA,
+                                  assignedVaUserId: refreshed.assignedVaUserId,
+                                }
+                              : refreshed
+                          )
+                        }
+                      } catch (err) {
+                        console.error('VA assign failed:', err)
+                        setQuote((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                assignedVaUserId: previousId,
+                                assignedVA: previousName,
+                              }
+                            : prev
+                        )
+                        alert(err instanceof Error ? err.message : 'Failed to save VA')
+                      } finally {
+                        setIsSavingVa(false)
+                      }
+                    }}
+                    className="h-7 max-w-[180px] rounded border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  >
+                    <option value="">Unassigned</option>
+                    {availableVaUsers.map((va) => (
+                      <option key={va.id} value={va.id}>
+                        {va.name}
+                      </option>
+                    ))}
+                  </select>
+                  {isSavingVa && <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-500" />}
                 </div>
                 <div className="flex items-center gap-1">
                   <Calendar className="h-4 w-4" />

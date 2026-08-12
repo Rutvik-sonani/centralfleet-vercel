@@ -47,6 +47,7 @@ import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import GoogleMapsAutocompleteWithSaved from "@/components/ui/google-maps-autocomplete-with-saved"
 import UserSearchDropdown from "@/components/ui/user-search-dropdown"
 import { useToast } from "@/hooks/use-toast"
+import { VinScanButton } from "@/components/admin/vin-barcode-scanner"
 
 // Constants
 const carMakes = [
@@ -577,9 +578,10 @@ export default function AdminRegenerateQuotePage() {
     }
   }
 
-  const handleVinLookup = async (index: number) => {
+  const handleVinLookup = async (index: number, vinOverride?: string) => {
     const vehicle = standardFormData.vehicles[index]
-    if (!vehicle.vin || vehicle.vin.length !== 17) return
+    const vin = (vinOverride ?? vehicle.vin)?.trim().toUpperCase()
+    if (!vin || vin.length !== 17) return
 
     const vehicleId = vehicle.id
     setVinLookupLoading(prev => ({ ...prev, [vehicleId]: true }))
@@ -590,7 +592,7 @@ export default function AdminRegenerateQuotePage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ vin: vehicle.vin }),
+        body: JSON.stringify({ vin }),
       })
 
       if (response.ok) {
@@ -600,9 +602,10 @@ export default function AdminRegenerateQuotePage() {
         const updatedVehicles = [...standardFormData.vehicles]
         updatedVehicles[index] = {
           ...updatedVehicles[index],
-          year: data.year || updatedVehicles[index].year,
-          make: data.make || updatedVehicles[index].make,
-          model: data.model || updatedVehicles[index].model,
+          vin,
+          year: data.year || data.vehicle?.year || updatedVehicles[index].year,
+          make: data.make || data.vehicle?.make || updatedVehicles[index].make,
+          model: data.model || data.vehicle?.model || updatedVehicles[index].model,
         }
         
         setStandardFormData({
@@ -611,14 +614,15 @@ export default function AdminRegenerateQuotePage() {
         })
 
         // Show warning if make doesn't match our list
+        const decodedMake = data.make || data.vehicle?.make || ''
         const matchingMake = carMakes.find(make => 
-          make.toLowerCase() === (data.make || '').toLowerCase()
+          make.toLowerCase() === decodedMake.toLowerCase()
         )
         
-        if (data.make && !matchingMake) {
+        if (decodedMake && !matchingMake) {
           toast({
             title: "Make Not Found",
-            description: `"${data.make}" was not found in our make list. Please select the closest match.`,
+            description: `"${decodedMake}" was not found in our make list. Please select the closest match.`,
             variant: "default",
           })
         }
@@ -1268,6 +1272,13 @@ export default function AdminRegenerateQuotePage() {
                           value={vehicle.vin}
                           onChange={(e) => updateVehicle(index, 'vin', e.target.value)}
                           />
+                        <VinScanButton
+                          disabled={!!vinLookupLoading[vehicle.id]}
+                          onVinDetected={(vin) => {
+                            updateVehicle(index, 'vin', vin)
+                            void handleVinLookup(index, vin)
+                          }}
+                        />
                         <button
                             type="button"
                             disabled={!vehicle.vin || vehicle.vin.length !== 17 || vinLookupLoading[vehicle.id]}
@@ -1286,7 +1297,7 @@ export default function AdminRegenerateQuotePage() {
                       )}
                       <p className="text-xs text-gray-500 mt-1 flex items-center">
                         <Info className="h-3 w-3 mr-1" />
-                        VIN will auto-decode year, make, model, and type
+                        Scan barcode or enter VIN to auto-decode year, make, model, and type
                         </p>
                       </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">

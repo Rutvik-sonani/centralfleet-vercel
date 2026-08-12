@@ -414,7 +414,15 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
           orderBy: { createdAt: 'desc' }
         },
         // attachments relation does not exist on Quote model
-        user: true
+        user: true,
+        assignedVaUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        }
       }
     })
     
@@ -444,6 +452,11 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
       phone: quote.user.phone,
       contact: `${quote.user.firstName} ${quote.user.lastName}`.trim()
     } as any
+
+    ;(transformedQuote as any).assigned_va = quote.assignedVaUser
+      ? `${quote.assignedVaUser.firstName || ''} ${quote.assignedVaUser.lastName || ''}`.trim()
+      : 'Unassigned'
+    ;(transformedQuote as any).assigned_va_user_id = quote.assignedVaUserId || null
     
     return transformedQuote
   } catch (error) {
@@ -465,7 +478,15 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
           orderBy: { createdAt: 'desc' }
         },
         // attachments relation does not exist on Quote model
-        user: true
+        user: true,
+        assignedVaUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        }
       }
     })
     
@@ -483,6 +504,11 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
       phone: quote.user.phone,
       contact: `${quote.user.firstName} ${quote.user.lastName}`.trim()
     } as any
+
+    ;(transformedQuote as any).assigned_va = quote.assignedVaUser
+      ? `${quote.assignedVaUser.firstName || ''} ${quote.assignedVaUser.lastName || ''}`.trim()
+      : 'Unassigned'
+    ;(transformedQuote as any).assigned_va_user_id = quote.assignedVaUserId || null
     
     return transformedQuote
   } catch (error) {
@@ -775,6 +801,7 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
           userId: updatedQuote.userId,
           organizationId: updatedQuote.organizationId || null,
           vehicleId: vehicle.id,
+          assignedVaUserId: quote.assignedVaUserId || updatedQuote.assignedVaUserId || null,
           status: 'PENDING',
           customerPrice: customerPrice > 0 ? customerPrice : null,
           pricePerVehicle: pricePerVehicle > 0 ? pricePerVehicle : null,

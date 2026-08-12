@@ -5,7 +5,9 @@ import {
   updateQuoteRoute,
   updateQuoteInstructions,
   updateQuoteFull,
-  deleteQuote
+  deleteQuote,
+  assignQuoteVA,
+  getAvailableVAUsers,
 } from '@/lib/admin/quotes'
 import { getQuoteById } from '@/lib/quotes'
 import { prisma } from '@/lib/prisma'
@@ -126,11 +128,13 @@ export async function GET(
         { status: 404 }
       )
     }
-    
+
+    const availableVaUsers = await getAvailableVAUsers()
     
     return NextResponse.json({
       success: true,
-      quote
+      quote,
+      available_va_users: availableVaUsers,
     })
   } catch (error) {
     console.error('Admin get quote error:', error)
@@ -192,7 +196,7 @@ export async function PATCH(
     }
     
     const data = await request.json()
-    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData, notifyEmail, content, author_id, author_name } = data
+    const { action, status, pricing, admin_notes, route, special_instructions, quote, vehicles, acceptanceData, rejectionData, notifyEmail, content, author_id, author_name, assigned_va_user_id } = data
     
     // Helper to write a system note for this quote
     const writeQuoteSystemNote = async (quoteIdNum: number, content: string, activityType?: string) => {
@@ -693,6 +697,30 @@ export async function PATCH(
         return NextResponse.json(
           { error: `Failed to update vehicles: ${vehicleUpdateError.message}` },
           { status: 500 }
+        )
+      }
+    } else if (action === 'assign_va') {
+      const vaUserId =
+        assigned_va_user_id === null || assigned_va_user_id === '' || assigned_va_user_id === undefined
+          ? null
+          : Number(assigned_va_user_id)
+
+      if (vaUserId !== null && Number.isNaN(vaUserId)) {
+        return NextResponse.json(
+          { error: 'assigned_va_user_id must be a number or null' },
+          { status: 400 }
+        )
+      }
+
+      try {
+        updatedQuote = await assignQuoteVA(numericId, vaUserId)
+        message = vaUserId
+          ? 'VA assigned successfully'
+          : 'VA unassigned successfully'
+      } catch (assignError: any) {
+        return NextResponse.json(
+          { error: assignError?.message || 'Failed to assign VA' },
+          { status: 400 }
         )
       }
     } else if (action === 'update_vehicle') {

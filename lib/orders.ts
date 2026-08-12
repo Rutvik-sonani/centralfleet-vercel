@@ -221,6 +221,7 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
               userId: userId,
               organizationId: quote.organizationId || null,
               vehicleId: vehicle.id,
+              assignedVaUserId: quote.assignedVaUserId || null,
               
               // Preserve pricing from quote
               customerPrice: pricePerVehicle,
@@ -518,6 +519,14 @@ export async function getOrderById(id: number): Promise<Order | null> {
         quote: {
           include: {
             vehicles: true,
+            assignedVaUser: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              }
+            },
             carrierQuotes: {
               include: {
                 carrier: {
@@ -540,6 +549,14 @@ export async function getOrderById(id: number): Promise<Order | null> {
         },
         vehicle: true, // Include the specific vehicle for this order
         user: true,
+        assignedVaUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        },
         invoices: {
           where: {
             deletedAt: null,
@@ -569,6 +586,13 @@ export async function getOrderById(id: number): Promise<Order | null> {
       email: order.user.email,
       company: order.user.company
     }
+
+    const vaUser = order.assignedVaUser || order.quote?.assignedVaUser
+    ;(transformedOrder as any).assigned_va = vaUser
+      ? `${vaUser.firstName || ''} ${vaUser.lastName || ''}`.trim()
+      : 'Unassigned'
+    ;(transformedOrder as any).assigned_va_user_id =
+      order.assignedVaUserId || order.quote?.assignedVaUserId || null
     
     return transformedOrder
   } catch (error) {
@@ -588,6 +612,14 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
         quote: {
           include: {
             vehicles: true,
+            assignedVaUser: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              }
+            },
             carrierQuotes: {
               include: {
                 carrier: {
@@ -610,6 +642,14 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
         },
         vehicle: true, // Include the specific vehicle for this order
         user: true,
+        assignedVaUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        },
         invoices: {
           where: {
             deletedAt: null,
@@ -635,6 +675,13 @@ export async function getOrderByOrderId(orderId: string): Promise<Order | null> 
       email: order.user.email,
       company: order.user.company
     }
+
+    const vaUser = order.assignedVaUser || order.quote?.assignedVaUser
+    ;(transformedOrder as any).assigned_va = vaUser
+      ? `${vaUser.firstName || ''} ${vaUser.lastName || ''}`.trim()
+      : 'Unassigned'
+    ;(transformedOrder as any).assigned_va_user_id =
+      order.assignedVaUserId || order.quote?.assignedVaUserId || null
     
     return transformedOrder
   } catch (error) {

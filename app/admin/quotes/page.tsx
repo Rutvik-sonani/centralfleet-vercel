@@ -720,9 +720,12 @@ function AdminQuotesContent() {
                   className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="all">All VAs</option>
-                  <option value="Maria Rodriguez">Maria Rodriguez</option>
-                  <option value="David Kim">David Kim</option>
-                  <option value="Sarah Johnson">Sarah Johnson</option>
+                  <option value="Unassigned">Unassigned</option>
+                  {(apiFilters?.available_vas || []).map((va) => (
+                    <option key={va} value={va}>
+                      {va}
+                    </option>
+                  ))}
                 </select>
 
 

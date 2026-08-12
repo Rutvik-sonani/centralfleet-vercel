@@ -11,6 +11,7 @@
     "backfill:city-neighbors-google": "node scripts/backfill-city-neighbors-google.js"
   },
   "dependencies": {
+    "barcode-detector": "^3.2.1",
     "@googlemaps/js-api-loader": "^1.16.10",
     "@hookform/resolvers": "^3.9.1",
     "@next/swc-darwin-x64": "^15.5.12",
