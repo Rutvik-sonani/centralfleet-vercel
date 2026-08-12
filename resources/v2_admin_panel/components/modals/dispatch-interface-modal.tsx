@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Truck, X, Loader2, Plus, RefreshCw } from "lucide-react"
-import { calculateEstimatedDatesFromTransit, formatForInput } from "@/lib/utils/date-time"
+import { calculateDispatchScheduleDates, resolveTransitWorkingDays, addWorkingDaysToYmd, snapToWorkingDayYmd } from "@/lib/utils/date-time"
 
 interface CarrierQuote {
   id: string
@@ -239,18 +239,6 @@ function extractTransitDays(transitDaysString: string): number {
 }
 
 // Parse YYYY-MM-DD as a local calendar date (avoids UTC weekend shift).
-function parseLocalDate(dateString: string): Date | null {
-  if (!dateString) return null
-  const datePart = String(dateString).split('T')[0]
-  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (!match) return null
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day, 12, 0, 0, 0)
-  return isNaN(date.getTime()) ? null : date
-}
-
 function formatLocalDate(date: Date): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -262,86 +250,21 @@ function getLocalTodayString(): string {
   return formatLocalDate(new Date())
 }
 
-// If date falls on Saturday/Sunday, move to next Monday.
-function snapToBusinessDay(dateString: string): string {
-  const date = parseLocalDate(dateString)
-  if (!date) return dateString || ''
-  const dayOfWeek = date.getDay()
-  if (dayOfWeek === 6) {
-    // Saturday → Monday
-    date.setDate(date.getDate() + 2)
-  } else if (dayOfWeek === 0) {
-    // Sunday → Monday
-    date.setDate(date.getDate() + 1)
-  }
-  return formatLocalDate(date)
-}
-
-// Helper function to add days to a date
-function addDaysToDate(dateString: string, days: number): string {
-  if (!dateString || isNaN(days)) return '';
-
-  try {
-    const date = parseLocalDate(dateString);
-    if (!date) return '';
-
-    date.setDate(date.getDate() + days);
-    return formatLocalDate(date);
-  } catch (error) {
-    console.error('Error adding days to date:', error);
-    return '';
-  }
-}
-
-// Helper function to add business days to a date (excluding Saturday & Sunday)
-function addBusinessDaysToDate(startDate: string, businessDays: number): string {
-  if (!startDate || isNaN(businessDays)) return '';
-
-  try {
-    const date = parseLocalDate(startDate);
-    if (!date) return '';
-
-    let daysAdded = 0;
-    let currentDate = new Date(date);
-
-    while (daysAdded < businessDays) {
-      currentDate.setDate(currentDate.getDate() + 1);
-      const dayOfWeek = currentDate.getDay();
-      // Skip weekends (Saturday = 6, Sunday = 0)
-      if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-        daysAdded++;
-      }
-    }
-
-    return formatLocalDate(currentDate);
-  } catch (error) {
-    console.error('Error adding business days to date:', error);
-    return '';
-  }
-}
-
-// Estimated pickup = order create date; delivery = create date + max transit (or min if no max).
+// Dispatch popup: pickup = today (working day); delivery = pickup + max/min transit (working days).
 function calculateDispatchDates(
-  transitDaysString: string,
-  orderCreateDate?: string | Date | null
+  transitDaysString: string
 ): { pickupDate: string; deliveryDate: string } {
-  const estimated = calculateEstimatedDatesFromTransit(
-    transitDaysString,
-    orderCreateDate || getLocalTodayString()
-  )
+  const estimated = calculateDispatchScheduleDates(transitDaysString, new Date())
   if (estimated) return estimated
-  const fallbackPickup = formatForInput(orderCreateDate) || getLocalTodayString()
-  return { pickupDate: fallbackPickup, deliveryDate: fallbackPickup }
+  const pickupDate = snapToWorkingDayYmd(getLocalTodayString())
+  return { pickupDate, deliveryDate: pickupDate }
 }
 
-function resolveOrderCreateDate(order: any, adminOrder: any): string {
-  return (
-    formatForInput(order?.requestDate) ||
-    formatForInput(order?.createdDate) ||
-    formatForInput(adminOrder?.createdAt) ||
-    formatForInput(adminOrder?.created_at) ||
-    getLocalTodayString()
-  )
+function getSelectedCarrierTransitDays(
+  carriers: CarrierQuote[],
+  selectedCarrierId: string
+): string {
+  return carriers.find((carrier) => carrier.id === selectedCarrierId)?.quote?.transitDays || ""
 }
 
 export default function DispatchInterfaceModal({
@@ -407,43 +330,10 @@ export default function DispatchInterfaceModal({
     const selectedCarrier = availableCarriers.find((carrier) => carrier.id === carrierId);
     if (!selectedCarrier) return;
 
-    // First check if dates exist in the database (from order or adminOrder)
-    let initialPickupDate = "";
-    let initialDeliveryDate = "";
-
-    // Check for existing dates in order data
-    if (order.pickupDate) {
-      initialPickupDate = order.pickupDate;
-    } else if (adminOrder?.estimatedPickupDate) {
-      initialPickupDate = formatForInput(adminOrder.estimatedPickupDate);
-    } else if (adminOrder?.pickup_date) {
-      initialPickupDate = adminOrder.pickup_date;
-    }
-
-    if (order.deliveryDate) {
-      initialDeliveryDate = order.deliveryDate;
-    } else if (adminOrder?.estimatedDeliveryDate) {
-      initialDeliveryDate = formatForInput(adminOrder.estimatedDeliveryDate);
-    } else if (adminOrder?.delivery_date) {
-      initialDeliveryDate = adminOrder.delivery_date;
-    }
-
-    // If no dates found in database, calculate from transit days + order create date
-    if (!initialPickupDate || !initialDeliveryDate) {
-      const calculatedDates = calculateDispatchDates(
-        selectedCarrier.quote.transitDays,
-        resolveOrderCreateDate(order, adminOrder)
-      );
-      if (!initialPickupDate) {
-        initialPickupDate = calculatedDates.pickupDate;
-      }
-      if (!initialDeliveryDate) {
-        initialDeliveryDate = calculatedDates.deliveryDate;
-      }
-    }
-
-    setDispatchPickupDate(initialPickupDate);
-    setDispatchDeliveryDate(initialDeliveryDate);
+    // Always default dispatch schedule from today + carrier transit (working days)
+    const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+    setDispatchPickupDate(calculatedDates.pickupDate);
+    setDispatchDeliveryDate(calculatedDates.deliveryDate);
   };
 
   const handleManualCarrierSelection = (carrierId: string, carrierName: string) => {
@@ -664,43 +554,10 @@ export default function DispatchInterfaceModal({
             setSelectedDispatchCarrier(selectedCarrier.id);
             selectedDispatchCarrierRef.current = selectedCarrier.id;
 
-            // First check if dates exist in the database (from order or adminOrder)
-            let initialPickupDate = "";
-            let initialDeliveryDate = "";
-
-            // Check for existing dates in order data
-            if (order.pickupDate) {
-              initialPickupDate = order.pickupDate;
-            } else if (adminOrder?.estimatedPickupDate) {
-              initialPickupDate = formatForInput(adminOrder.estimatedPickupDate);
-            } else if (adminOrder?.pickup_date) {
-              initialPickupDate = adminOrder.pickup_date;
-            }
-
-            if (order.deliveryDate) {
-              initialDeliveryDate = order.deliveryDate;
-            } else if (adminOrder?.estimatedDeliveryDate) {
-              initialDeliveryDate = formatForInput(adminOrder.estimatedDeliveryDate);
-            } else if (adminOrder?.delivery_date) {
-              initialDeliveryDate = adminOrder.delivery_date;
-            }
-
-            // If no dates found in database, calculate from transit days + order create date
-            if (!initialPickupDate || !initialDeliveryDate) {
-              const calculatedDates = calculateDispatchDates(
-                selectedCarrier.quote.transitDays,
-                resolveOrderCreateDate(order, adminOrder)
-              );
-              if (!initialPickupDate) {
-                initialPickupDate = calculatedDates.pickupDate;
-              }
-              if (!initialDeliveryDate) {
-                initialDeliveryDate = calculatedDates.deliveryDate;
-              }
-            }
-
-            setDispatchPickupDate(initialPickupDate);
-            setDispatchDeliveryDate(initialDeliveryDate);
+            // Always default dispatch schedule from today + carrier transit (working days)
+            const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+            setDispatchPickupDate(calculatedDates.pickupDate);
+            setDispatchDeliveryDate(calculatedDates.deliveryDate);
           }
         } else {
           setError('No carrier quotes available for this order');
@@ -1063,16 +920,14 @@ export default function DispatchInterfaceModal({
                       type="date"
                       value={dispatchPickupDate}
                       onChange={(e) => {
-                        const nextPickup = snapToBusinessDay(e.target.value)
+                        const nextPickup = snapToWorkingDayYmd(e.target.value)
                         setDispatchPickupDate(nextPickup)
-                        // Keep delivery at least 4 business days after pickup (skip Sat/Sun)
-                        if (nextPickup) {
-                          const minDelivery = addBusinessDaysToDate(nextPickup, 4)
-                          if (!dispatchDeliveryDate || snapToBusinessDay(dispatchDeliveryDate) < minDelivery) {
-                            setDispatchDeliveryDate(minDelivery)
-                          } else {
-                            setDispatchDeliveryDate(snapToBusinessDay(dispatchDeliveryDate))
-                          }
+
+                        const transitDays = resolveTransitWorkingDays(
+                          getSelectedCarrierTransitDays(availableCarriers, selectedDispatchCarrier)
+                        )
+                        if (nextPickup && transitDays != null) {
+                          setDispatchDeliveryDate(addWorkingDaysToYmd(nextPickup, transitDays))
                         }
                       }}
                       className="w-full"
@@ -1085,15 +940,10 @@ export default function DispatchInterfaceModal({
                       type="date"
                       value={dispatchDeliveryDate}
                       onChange={(e) => {
-                        const nextDelivery = snapToBusinessDay(e.target.value)
-                        const minDelivery = dispatchPickupDate
-                          ? addBusinessDaysToDate(snapToBusinessDay(dispatchPickupDate), 4)
-                          : nextDelivery
-                        setDispatchDeliveryDate(
-                          minDelivery && nextDelivery < minDelivery ? minDelivery : nextDelivery
-                        )
+                        const nextDelivery = snapToWorkingDayYmd(e.target.value)
+                        setDispatchDeliveryDate(nextDelivery)
                       }}
-                      min={dispatchPickupDate ? addBusinessDaysToDate(snapToBusinessDay(dispatchPickupDate), 4) : undefined}
+                      min={dispatchPickupDate || undefined}
                       className="w-full"
                       disabled={!selectedDispatchCarrier}
                     />

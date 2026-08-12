@@ -306,7 +306,7 @@ function toLocalYmd(date: string | Date | null | undefined): string {
 }
 
 /** Move weekend dates forward to the next Monday. */
-function snapToWorkingDayYmd(ymd: string): string {
+export function snapToWorkingDayYmd(ymd: string): string {
   const match = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!match) return ymd
 
@@ -321,7 +321,7 @@ function snapToWorkingDayYmd(ymd: string): string {
 }
 
 /** Add N working days (Mon–Fri only), starting after `ymd`. */
-function addWorkingDaysToYmd(ymd: string, workingDays: number): string {
+export function addWorkingDaysToYmd(ymd: string, workingDays: number): string {
   const match = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!match || isNaN(workingDays) || workingDays < 0) return ''
 
@@ -339,6 +339,38 @@ function addWorkingDaysToYmd(ymd: string, workingDays: number): string {
   return toLocalYmd(date)
 }
 
+/** Resolve transit day count: prefer max, fall back to min. */
+export function resolveTransitWorkingDays(
+  transitDaysString: string | number | null | undefined
+): number | null {
+  const { minDays, maxDays } = parseTransitDaysRange(transitDaysString)
+  const transitDays = maxDays ?? minDays
+  if (transitDays == null || isNaN(transitDays)) return null
+  return transitDays
+}
+
+/**
+ * Dispatch schedule dates:
+ * - Pickup = base date (typically today), snapped to a working day
+ * - Delivery = pickup + max transit working days (or min if no max)
+ */
+export function calculateDispatchScheduleDates(
+  transitDaysString: string | number | null | undefined,
+  pickupBaseDate: string | Date | null | undefined = new Date()
+): { pickupDate: string; deliveryDate: string } | null {
+  const rawPickup = toLocalYmd(pickupBaseDate)
+  if (!rawPickup) return null
+
+  const transitDays = resolveTransitWorkingDays(transitDaysString)
+  if (transitDays == null) return null
+
+  const pickupDate = snapToWorkingDayYmd(rawPickup)
+  const deliveryDate = addWorkingDaysToYmd(pickupDate, transitDays)
+  if (!deliveryDate) return null
+
+  return { pickupDate, deliveryDate }
+}
+
 /**
  * Estimated pickup = order create date (snapped to next working day if weekend).
  * Estimated delivery = pickup + max transit working days (falls back to min if max is unavailable).
@@ -348,18 +380,7 @@ export function calculateEstimatedDatesFromTransit(
   transitDaysString: string | number | null | undefined,
   orderCreateDate: string | Date | null | undefined
 ): { pickupDate: string; deliveryDate: string } | null {
-  const rawPickupDate = toLocalYmd(orderCreateDate)
-  if (!rawPickupDate) return null
-
-  const { minDays, maxDays } = parseTransitDaysRange(transitDaysString)
-  const transitDays = maxDays ?? minDays
-  if (transitDays == null || isNaN(transitDays)) return null
-
-  const pickupDate = snapToWorkingDayYmd(rawPickupDate)
-  const deliveryDate = addWorkingDaysToYmd(pickupDate, transitDays)
-  if (!deliveryDate) return null
-
-  return { pickupDate, deliveryDate }
+  return calculateDispatchScheduleDates(transitDaysString, orderCreateDate)
 }
 
 /**
