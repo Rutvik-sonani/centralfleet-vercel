@@ -28,7 +28,7 @@ import ConfirmationDialog from "@/components/modals/confirmation-dialog"
 import OrganizationContactPicker from "@/components/ui/organization-contact-picker"
 import { InvoiceViewPopup } from "@/components/invoice-view-popup"
 import { useToast } from "@/hooks/use-toast"
-import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime, formatForInput } from "@/lib/utils/date-time"
+import { formatDateTime, formatTimelineDate, formatTimelineTime, formatTime, formatForInput, calculateEstimatedDatesFromTransit } from "@/lib/utils/date-time"
 import {
   ArrowLeft,
   MapPin,
@@ -374,18 +374,6 @@ interface EnhancedOrder {
 }
 
 // Parse YYYY-MM-DD as a local calendar date (avoids UTC weekend shift).
-const parseLocalDate = (dateString: string): Date | null => {
-  if (!dateString) return null
-  const datePart = String(dateString).split('T')[0]
-  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  if (!match) return null
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const date = new Date(year, month - 1, day, 12, 0, 0, 0)
-  return isNaN(date.getTime()) ? null : date
-}
-
 const formatLocalDate = (date: Date): string => {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -395,82 +383,18 @@ const formatLocalDate = (date: Date): string => {
 
 const getLocalTodayString = (): string => formatLocalDate(new Date())
 
-// If date falls on Saturday/Sunday, move to next Monday.
-const snapToBusinessDay = (dateString: string): string => {
-  const date = parseLocalDate(dateString)
-  if (!date) return dateString || ''
-  const dayOfWeek = date.getDay()
-  if (dayOfWeek === 6) {
-    date.setDate(date.getDate() + 2) // Saturday → Monday
-  } else if (dayOfWeek === 0) {
-    date.setDate(date.getDate() + 1) // Sunday → Monday
-  }
-  return formatLocalDate(date)
-}
-
-// Helper function to add business days to a date (excluding Saturday & Sunday)
-const addBusinessDaysToDate = (startDate: string, businessDays: number): string => {
-  if (!startDate || isNaN(businessDays)) return '';
-  
-  try {
-    const date = parseLocalDate(startDate);
-    if (!date) return '';
-    
-    let daysAdded = 0;
-    let currentDate = new Date(date);
-    
-    while (daysAdded < businessDays) {
-      currentDate.setDate(currentDate.getDate() + 1);
-      const dayOfWeek = currentDate.getDay();
-      // Skip weekends (Saturday = 6, Sunday = 0)
-      if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-        daysAdded++;
-      }
-    }
-    
-    return formatLocalDate(currentDate);
-  } catch (error) {
-    console.error('Error adding business days to date:', error);
-    return '';
-  }
-}
-
-// Helper function to calculate estimated pickup and delivery dates based on transit time.
-// Delivery is always at least 4 business days after pickup.
-// Saturday and Sunday are never used.
-const calculateEstimatedDates = (transitDaysString: string): { pickupDate: string; deliveryDate: string } => {
-  const todayString = getLocalTodayString();
-  
-  // Extract min and max transit days from string like "3-5 days" or "5 days"
-  let minDays = 3;
-  let maxDays = 5;
-  
-  try {
-    const rangeMatch = transitDaysString.match(/(\d+)-(\d+)/);
-    if (rangeMatch) {
-      minDays = parseInt(rangeMatch[1]);
-      maxDays = parseInt(rangeMatch[2]);
-    } else {
-      const singleMatch = transitDaysString.match(/(\d+)/);
-      if (singleMatch) {
-        const days = parseInt(singleMatch[1]);
-        minDays = days;
-        maxDays = days;
-      }
-    }
-  } catch (error) {
-    console.error('Error parsing transit days:', error);
-  }
-  
-  // Pickup: today + minimum transit window start (business days only)
-  const pickupDate = snapToBusinessDay(addBusinessDaysToDate(todayString, minDays));
-  
-  // Delivery: at least 4 business days after pickup (use transit max if larger)
-  const MIN_PICKUP_TO_DELIVERY_DAYS = 4;
-  const daysAfterPickup = Math.max(maxDays, MIN_PICKUP_TO_DELIVERY_DAYS);
-  const deliveryDate = snapToBusinessDay(addBusinessDaysToDate(pickupDate, daysAfterPickup));
-  
-  return { pickupDate, deliveryDate };
+// Estimated pickup = order create date; delivery = create date + max transit (or min if no max).
+const calculateEstimatedDates = (
+  transitDaysString: string,
+  orderCreateDate?: string | Date | null
+): { pickupDate: string; deliveryDate: string } => {
+  const estimated = calculateEstimatedDatesFromTransit(
+    transitDaysString,
+    orderCreateDate || getLocalTodayString()
+  )
+  if (estimated) return estimated
+  const fallbackPickup = formatForInput(orderCreateDate) || getLocalTodayString()
+  return { pickupDate: fallbackPickup, deliveryDate: fallbackPickup }
 }
 
 // Helper function to extract time from datetime
@@ -898,7 +822,7 @@ const isPickupDateMissed = (order: EnhancedOrder): boolean => {
     }
     
     if (transitDaysString) {
-      const estimatedDates = calculateEstimatedDates(transitDaysString)
+      const estimatedDates = calculateEstimatedDates(transitDaysString, order.requestDate || order.createdDate)
       estimatedPickupDate = estimatedDates.pickupDate
     }
   }
@@ -1062,7 +986,7 @@ const isDeliveryDateMissed = (order: EnhancedOrder): boolean => {
     }
     
     if (transitDaysString) {
-      const estimatedDates = calculateEstimatedDates(transitDaysString)
+      const estimatedDates = calculateEstimatedDates(transitDaysString, order.requestDate || order.createdDate)
       estimatedDeliveryDate = estimatedDates.deliveryDate
     }
   }
@@ -1560,7 +1484,7 @@ export default function AdminOrderDetailsPage() {
             }
             
             if (transitDaysString) {
-              const estimatedDates = calculateEstimatedDates(transitDaysString);
+              const estimatedDates = calculateEstimatedDates(transitDaysString, order.requestDate || order.createdDate);
               pickupDateToUse = pickupDateToUse || estimatedDates.pickupDate;
               deliveryDateToUse = deliveryDateToUse || estimatedDates.deliveryDate;
             }
@@ -3803,7 +3727,7 @@ export default function AdminOrderDetailsPage() {
                                   }
                                   
                                   if (transitDaysString) {
-                                    const estimatedDates = calculateEstimatedDates(transitDaysString);
+                                    const estimatedDates = calculateEstimatedDates(transitDaysString, order.requestDate || order.createdDate);
                                     const date = new Date(estimatedDates.pickupDate);
                                     return date.toLocaleDateString('en-US', {
                                       year: 'numeric',
@@ -3876,7 +3800,7 @@ export default function AdminOrderDetailsPage() {
                                   }
                                   
                                   if (transitDaysString) {
-                                    const estimatedDates = calculateEstimatedDates(transitDaysString);
+                                    const estimatedDates = calculateEstimatedDates(transitDaysString, order.requestDate || order.createdDate);
                                     const date = new Date(estimatedDates.deliveryDate);
                                     return date.toLocaleDateString('en-US', {
                                       year: 'numeric',

@@ -6,6 +6,7 @@ import {
   getOrganizationUserIds,
   provisionSignupOrganizationMembership,
 } from './organization'
+import { buildEstimatedDateValuesFromTransit } from './utils/date-time'
 
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
@@ -746,6 +747,19 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
   console.log(`Processing quote acceptance for quote ${quote.quoteId} with ${quote.vehicles.length} vehicles`)
   
   const counter = await getNextOrderSequence()
+
+  const assignedCarrierQuote = await prisma.carrierQuote.findFirst({
+    where: {
+      quoteId: quote.id,
+      assignedToQuote: true,
+      assignmentPriority: 1,
+    },
+  })
+  const transitDaysString =
+    assignedCarrierQuote?.transitDays ||
+    quote.transitDays ||
+    null
+  const estimatedDates = buildEstimatedDateValuesFromTransit(transitDaysString, new Date())
   
   // Create orders in a separate transaction
   const orders = await prisma.$transaction(async (tx) => {
@@ -783,7 +797,13 @@ async function createOrdersForQuote(quoteId: number, updatedQuote: any) {
           carrierCostPerVehicle: null,
           margin: null,
           marginPercentage: null,
-          carrierSelectionMethod: 'system'
+          carrierSelectionMethod: 'system',
+          ...(estimatedDates
+            ? {
+                estimatedPickupDate: estimatedDates.estimatedPickupDate,
+                estimatedDeliveryDate: estimatedDates.estimatedDeliveryDate,
+              }
+            : {}),
         }
       })
       await tx.orderNote.create({

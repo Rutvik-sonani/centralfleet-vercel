@@ -1,6 +1,7 @@
 import { prisma } from './prisma'
 import { Prisma, Order as PrismaOrder } from '@prisma/client'
 import { getOrganizationInfo, getOrganizationUserIds } from './organization'
+import { buildEstimatedDateValuesFromTransit } from './utils/date-time'
 
 export interface Order extends PrismaOrder {
   vehicle_id?: number
@@ -214,6 +215,12 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
           const marginPercentage = (pricePerVehicle && carrierCost && pricePerVehicle > 0) ? 
             ((pricePerVehicle - carrierCost) / pricePerVehicle) * 100 : null
 
+          const transitDaysString =
+            assignedCarrierQuote?.transitDays ||
+            quote.transitDays ||
+            null
+          const estimatedDates = buildEstimatedDateValuesFromTransit(transitDaysString, new Date())
+
           const createdOrder = await tx.order.create({
             data: {
               orderId,
@@ -234,7 +241,15 @@ export async function createOrdersForQuote(quoteId: number, userId: number): Pro
               
               // Profitability
               margin: margin,
-              marginPercentage: marginPercentage
+              marginPercentage: marginPercentage,
+
+              // Estimated dates from order create date + transit (max, else min)
+              ...(estimatedDates
+                ? {
+                    estimatedPickupDate: estimatedDates.estimatedPickupDate,
+                    estimatedDeliveryDate: estimatedDates.estimatedDeliveryDate,
+                  }
+                : {}),
             }
           })
           await tx.orderNote.create({

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Truck, X, Loader2, Plus, RefreshCw } from "lucide-react"
+import { calculateEstimatedDatesFromTransit, formatForInput } from "@/lib/utils/date-time"
 
 interface CarrierQuote {
   id: string
@@ -319,42 +320,28 @@ function addBusinessDaysToDate(startDate: string, businessDays: number): string 
   }
 }
 
-// Helper function to calculate pickup and delivery dates based on transit time.
-// Delivery is always at least 4 business days after pickup (minimum pickup→delivery gap).
-// Saturday and Sunday are never used.
-function calculateDispatchDates(transitDaysString: string): { pickupDate: string; deliveryDate: string } {
-  const todayString = getLocalTodayString();
+// Estimated pickup = order create date; delivery = create date + max transit (or min if no max).
+function calculateDispatchDates(
+  transitDaysString: string,
+  orderCreateDate?: string | Date | null
+): { pickupDate: string; deliveryDate: string } {
+  const estimated = calculateEstimatedDatesFromTransit(
+    transitDaysString,
+    orderCreateDate || getLocalTodayString()
+  )
+  if (estimated) return estimated
+  const fallbackPickup = formatForInput(orderCreateDate) || getLocalTodayString()
+  return { pickupDate: fallbackPickup, deliveryDate: fallbackPickup }
+}
 
-  // Extract min and max transit days from string like "3-5 days" or "5 days"
-  let minDays = 3;
-  let maxDays = 5;
-
-  try {
-    const rangeMatch = transitDaysString.match(/(\d+)-(\d+)/);
-    if (rangeMatch) {
-      minDays = parseInt(rangeMatch[1]);
-      maxDays = parseInt(rangeMatch[2]);
-    } else {
-      const singleMatch = transitDaysString.match(/(\d+)/);
-      if (singleMatch) {
-        const days = parseInt(singleMatch[1]);
-        minDays = days;
-        maxDays = days;
-      }
-    }
-  } catch (error) {
-    console.error('Error parsing transit days:', error);
-  }
-
-  // Pickup: today + minimum transit window start (business days only)
-  const pickupDate = snapToBusinessDay(addBusinessDaysToDate(todayString, minDays));
-
-  // Delivery: at least 4 business days after pickup (use transit max if larger)
-  const MIN_PICKUP_TO_DELIVERY_DAYS = 4;
-  const daysAfterPickup = Math.max(maxDays, MIN_PICKUP_TO_DELIVERY_DAYS);
-  const deliveryDate = snapToBusinessDay(addBusinessDaysToDate(pickupDate, daysAfterPickup));
-
-  return { pickupDate, deliveryDate };
+function resolveOrderCreateDate(order: any, adminOrder: any): string {
+  return (
+    formatForInput(order?.requestDate) ||
+    formatForInput(order?.createdDate) ||
+    formatForInput(adminOrder?.createdAt) ||
+    formatForInput(adminOrder?.created_at) ||
+    getLocalTodayString()
+  )
 }
 
 export default function DispatchInterfaceModal({
@@ -427,38 +414,31 @@ export default function DispatchInterfaceModal({
     // Check for existing dates in order data
     if (order.pickupDate) {
       initialPickupDate = order.pickupDate;
+    } else if (adminOrder?.estimatedPickupDate) {
+      initialPickupDate = formatForInput(adminOrder.estimatedPickupDate);
     } else if (adminOrder?.pickup_date) {
       initialPickupDate = adminOrder.pickup_date;
     }
 
     if (order.deliveryDate) {
       initialDeliveryDate = order.deliveryDate;
+    } else if (adminOrder?.estimatedDeliveryDate) {
+      initialDeliveryDate = formatForInput(adminOrder.estimatedDeliveryDate);
     } else if (adminOrder?.delivery_date) {
       initialDeliveryDate = adminOrder.delivery_date;
     }
 
-    // If no dates found in database, calculate from transit days
+    // If no dates found in database, calculate from transit days + order create date
     if (!initialPickupDate || !initialDeliveryDate) {
-      const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+      const calculatedDates = calculateDispatchDates(
+        selectedCarrier.quote.transitDays,
+        resolveOrderCreateDate(order, adminOrder)
+      );
       if (!initialPickupDate) {
         initialPickupDate = calculatedDates.pickupDate;
       }
       if (!initialDeliveryDate) {
         initialDeliveryDate = calculatedDates.deliveryDate;
-      }
-    }
-
-    // Enforce minimum 4 business days between pickup and delivery (skip Sat/Sun)
-    if (initialPickupDate) {
-      initialPickupDate = snapToBusinessDay(initialPickupDate)
-      const minDelivery = addBusinessDaysToDate(initialPickupDate, 4)
-      if (!initialDeliveryDate || initialDeliveryDate < minDelivery) {
-        initialDeliveryDate = minDelivery
-      } else {
-        initialDeliveryDate = snapToBusinessDay(initialDeliveryDate)
-        if (initialDeliveryDate < minDelivery) {
-          initialDeliveryDate = minDelivery
-        }
       }
     }
 
@@ -691,38 +671,31 @@ export default function DispatchInterfaceModal({
             // Check for existing dates in order data
             if (order.pickupDate) {
               initialPickupDate = order.pickupDate;
+            } else if (adminOrder?.estimatedPickupDate) {
+              initialPickupDate = formatForInput(adminOrder.estimatedPickupDate);
             } else if (adminOrder?.pickup_date) {
               initialPickupDate = adminOrder.pickup_date;
             }
 
             if (order.deliveryDate) {
               initialDeliveryDate = order.deliveryDate;
+            } else if (adminOrder?.estimatedDeliveryDate) {
+              initialDeliveryDate = formatForInput(adminOrder.estimatedDeliveryDate);
             } else if (adminOrder?.delivery_date) {
               initialDeliveryDate = adminOrder.delivery_date;
             }
 
-            // If no dates found in database, calculate from transit days
+            // If no dates found in database, calculate from transit days + order create date
             if (!initialPickupDate || !initialDeliveryDate) {
-              const calculatedDates = calculateDispatchDates(selectedCarrier.quote.transitDays);
+              const calculatedDates = calculateDispatchDates(
+                selectedCarrier.quote.transitDays,
+                resolveOrderCreateDate(order, adminOrder)
+              );
               if (!initialPickupDate) {
                 initialPickupDate = calculatedDates.pickupDate;
               }
               if (!initialDeliveryDate) {
                 initialDeliveryDate = calculatedDates.deliveryDate;
-              }
-            }
-
-            // Enforce minimum 4 business days between pickup and delivery (skip Sat/Sun)
-            if (initialPickupDate) {
-              initialPickupDate = snapToBusinessDay(initialPickupDate)
-              const minDelivery = addBusinessDaysToDate(initialPickupDate, 4)
-              if (!initialDeliveryDate || initialDeliveryDate < minDelivery) {
-                initialDeliveryDate = minDelivery
-              } else {
-                initialDeliveryDate = snapToBusinessDay(initialDeliveryDate)
-                if (initialDeliveryDate < minDelivery) {
-                  initialDeliveryDate = minDelivery
-                }
               }
             }
 

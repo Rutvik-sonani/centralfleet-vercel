@@ -257,6 +257,132 @@ export function formatForInput(date: string | Date | null | undefined): string {
 }
 
 /**
+ * Parse transit strings like "10-15", "10-15 days", or "5 days" into min/max day counts.
+ */
+export function parseTransitDaysRange(
+  transitDaysString: string | number | null | undefined
+): { minDays: number | null; maxDays: number | null } {
+  if (transitDaysString == null || transitDaysString === '') {
+    return { minDays: null, maxDays: null }
+  }
+
+  if (typeof transitDaysString === 'number' && !isNaN(transitDaysString)) {
+    const days = Math.trunc(transitDaysString)
+    return { minDays: days, maxDays: days }
+  }
+
+  const text = String(transitDaysString)
+  const rangeMatch = text.match(/(\d+)\s*-\s*(\d+)/)
+  if (rangeMatch) {
+    return {
+      minDays: parseInt(rangeMatch[1], 10),
+      maxDays: parseInt(rangeMatch[2], 10),
+    }
+  }
+
+  const singleMatch = text.match(/(\d+)/)
+  if (singleMatch) {
+    const days = parseInt(singleMatch[1], 10)
+    return { minDays: days, maxDays: days }
+  }
+
+  return { minDays: null, maxDays: null }
+}
+
+function toLocalYmd(date: string | Date | null | undefined): string {
+  if (date == null || date === '') return ''
+  if (typeof date === 'string') {
+    const match = date.match(/^(\d{4})-(\d{2})-(\d{2})/)
+    if (match) return `${match[1]}-${match[2]}-${match[3]}`
+  }
+
+  const dateObj = date instanceof Date ? date : new Date(date)
+  if (isNaN(dateObj.getTime())) return ''
+
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const d = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/** Move weekend dates forward to the next Monday. */
+function snapToWorkingDayYmd(ymd: string): string {
+  const match = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return ymd
+
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0)
+  const dayOfWeek = date.getDay()
+  if (dayOfWeek === 6) {
+    date.setDate(date.getDate() + 2) // Saturday → Monday
+  } else if (dayOfWeek === 0) {
+    date.setDate(date.getDate() + 1) // Sunday → Monday
+  }
+  return toLocalYmd(date)
+}
+
+/** Add N working days (Mon–Fri only), starting after `ymd`. */
+function addWorkingDaysToYmd(ymd: string, workingDays: number): string {
+  const match = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match || isNaN(workingDays) || workingDays < 0) return ''
+
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0, 0)
+  let daysAdded = 0
+
+  while (daysAdded < workingDays) {
+    date.setDate(date.getDate() + 1)
+    const dayOfWeek = date.getDay()
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      daysAdded++
+    }
+  }
+
+  return toLocalYmd(date)
+}
+
+/**
+ * Estimated pickup = order create date (snapped to next working day if weekend).
+ * Estimated delivery = pickup + max transit working days (falls back to min if max is unavailable).
+ * Saturdays and Sundays are skipped.
+ */
+export function calculateEstimatedDatesFromTransit(
+  transitDaysString: string | number | null | undefined,
+  orderCreateDate: string | Date | null | undefined
+): { pickupDate: string; deliveryDate: string } | null {
+  const rawPickupDate = toLocalYmd(orderCreateDate)
+  if (!rawPickupDate) return null
+
+  const { minDays, maxDays } = parseTransitDaysRange(transitDaysString)
+  const transitDays = maxDays ?? minDays
+  if (transitDays == null || isNaN(transitDays)) return null
+
+  const pickupDate = snapToWorkingDayYmd(rawPickupDate)
+  const deliveryDate = addWorkingDaysToYmd(pickupDate, transitDays)
+  if (!deliveryDate) return null
+
+  return { pickupDate, deliveryDate }
+}
+
+/**
+ * Build Date values (noon local) for Prisma from transit + order create date.
+ */
+export function buildEstimatedDateValuesFromTransit(
+  transitDaysString: string | number | null | undefined,
+  orderCreateDate: string | Date = new Date()
+): { estimatedPickupDate: Date; estimatedDeliveryDate: Date } | null {
+  const estimated = calculateEstimatedDatesFromTransit(transitDaysString, orderCreateDate)
+  if (!estimated) return null
+
+  const pickupParts = estimated.pickupDate.split('-').map(Number)
+  const deliveryParts = estimated.deliveryDate.split('-').map(Number)
+  if (pickupParts.length !== 3 || deliveryParts.length !== 3) return null
+
+  return {
+    estimatedPickupDate: new Date(pickupParts[0], pickupParts[1] - 1, pickupParts[2], 12, 0, 0),
+    estimatedDeliveryDate: new Date(deliveryParts[0], deliveryParts[1] - 1, deliveryParts[2], 12, 0, 0),
+  }
+}
+
+/**
  * Format for datetime-local input fields (YYYY-MM-DDTHH:MM)
  */
 export function formatForDateTimeInput(date: string | Date | null | undefined): string {
