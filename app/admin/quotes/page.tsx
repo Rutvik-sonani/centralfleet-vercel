@@ -28,7 +28,6 @@ import {
   CheckCircle,
   AlertCircle,
   XCircle,
-  TrendingUp,
   Package,
   Truck,
   Users,
@@ -553,7 +552,7 @@ function AdminQuotesContent() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card className="card">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
@@ -583,40 +582,6 @@ function AdminQuotesContent() {
                 </div>
                 <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                   <Clock className="h-6 w-6 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Conversion Rate</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {stats?.conversion_rate != null ? `${stats.conversion_rate}%` : "—"}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">Accepted vs declined + expired</p>
-                </div>
-                <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <CheckCircle className="h-6 w-6 text-green-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Avg Response Time</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {stats?.avg_response_time != null ? `${stats.avg_response_time}hrs` : "—"}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">Target: 2hrs</p>
-                </div>
-                <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <Clock className="h-6 w-6 text-purple-600" />
                 </div>
               </div>
             </CardContent>

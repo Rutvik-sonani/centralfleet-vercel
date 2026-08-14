@@ -28,8 +28,6 @@ import {
   Download,
   FileText,
   AlertTriangle,
-  DollarSign,
-  Package,
   TrendingUp,
   Users,
   ChevronLeft,
@@ -428,7 +426,7 @@ function AdminCustomersPageContent() {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card>
             <CardContent className="p-6">
               <div className="flex items-center">
@@ -448,30 +446,6 @@ function AdminCustomersPageContent() {
                 <div className="ml-4">
                   <p className="text-sm font-medium text-gray-600">Active accounts</p>
                   <p className="text-2xl font-bold text-gray-900">{stats?.active_customers || 0}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center">
-                <DollarSign className="h-8 w-8 text-purple-600" />
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Total Revenue</p>
-                  <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.total_revenue || 0)}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center">
-                <Package className="h-8 w-8 text-orange-600" />
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Avg Order Value</p>
-                  <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats?.avg_order_value || 0)}</p>
                 </div>
               </div>
             </CardContent>

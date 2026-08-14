@@ -1,32 +1,72 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import AdminLayout from "@/components/layout/admin-layout"
 import {
   FileText,
   Package,
-  Users,
   DollarSign,
   TrendingUp,
-  Clock,
   CheckCircle,
-  XCircle,
-  AlertTriangle,
-  ArrowUp,
-  ArrowDown,
-  Eye,
-  MoreHorizontal,
   Truck,
   Receipt,
-  User,
   Plus,
-  Phone,
-  TriangleAlert,
+  Loader2,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import type { DashboardMetric } from "@/lib/admin/dashboard-metrics"
+
+type PeriodFilter = { month: string; year: string }
+
+const MONTHS = [
+  { value: "all", label: "All months" },
+  { value: "1", label: "Jan" },
+  { value: "2", label: "Feb" },
+  { value: "3", label: "Mar" },
+  { value: "4", label: "Apr" },
+  { value: "5", label: "May" },
+  { value: "6", label: "Jun" },
+  { value: "7", label: "Jul" },
+  { value: "8", label: "Aug" },
+  { value: "9", label: "Sep" },
+  { value: "10", label: "Oct" },
+  { value: "11", label: "Nov" },
+  { value: "12", label: "Dec" },
+]
+
+const currentYear = new Date().getFullYear()
+const YEARS = [
+  { value: "all", label: "All years" },
+  ...Array.from({ length: 6 }, (_, i) => {
+    const year = String(currentYear - i)
+    return { value: year, label: year }
+  }),
+]
+
+const defaultPeriod = (): PeriodFilter => ({
+  month: String(new Date().getMonth() + 1),
+  year: String(new Date().getFullYear()),
+})
+
+const METRIC_CARDS: {
+  key: DashboardMetric
+  title: string
+  subtitle: string
+  format: "count" | "currency"
+  icon: typeof Package
+  iconWrap: string
+  iconColor: string
+}[] = [
+  { key: "total_orders", title: "Total Orders", subtitle: "Created in period", format: "count", icon: Package, iconWrap: "bg-blue-100", iconColor: "text-blue-600" },
+  { key: "active_orders", title: "Active Orders", subtitle: "In progress", format: "count", icon: Truck, iconWrap: "bg-orange-100", iconColor: "text-orange-600" },
+  { key: "total_revenue", title: "Total Revenue", subtitle: "Customer price", format: "currency", icon: DollarSign, iconWrap: "bg-green-100", iconColor: "text-green-600" },
+  { key: "carrier_cost", title: "Carrier Cost", subtitle: "Assigned carriers", format: "currency", icon: Receipt, iconWrap: "bg-purple-100", iconColor: "text-purple-600" },
+  { key: "profit", title: "Profit", subtitle: "Revenue − cost", format: "currency", icon: TrendingUp, iconWrap: "bg-emerald-100", iconColor: "text-emerald-600" },
+]
 
 interface DashboardStats {
   quotes: {
@@ -69,25 +109,65 @@ interface DashboardStats {
     created_at: string
     due_date: string
   }[]
-  urgent_items: {
-    id: number
-    type: 'quote_overdue' | 'carrier_delayed' | 'payment_overdue'
-    priority: 'HIGH' | 'MEDIUM' | 'LOW'
-    title: string
-    description: string
-    action: string
-    action_url: string
-  }[]
 }
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const [metricPeriods, setMetricPeriods] = useState<Record<DashboardMetric, PeriodFilter>>({
+    total_orders: defaultPeriod(),
+    active_orders: defaultPeriod(),
+    total_revenue: defaultPeriod(),
+    carrier_cost: defaultPeriod(),
+    profit: defaultPeriod(),
+  })
+  const [metricValues, setMetricValues] = useState<Partial<Record<DashboardMetric, number>>>({})
+  const [metricLoading, setMetricLoading] = useState<Partial<Record<DashboardMetric, boolean>>>({})
+  const metricAbortRef = useRef<Partial<Record<DashboardMetric, AbortController>>>({})
   const router = useRouter()
+
+  const loadMetric = async (metric: DashboardMetric, period: PeriodFilter) => {
+    metricAbortRef.current[metric]?.abort()
+    const controller = new AbortController()
+    metricAbortRef.current[metric] = controller
+    setMetricLoading((prev) => ({ ...prev, [metric]: true }))
+    try {
+      const params = new URLSearchParams({
+        metric,
+        month: period.month,
+        year: period.year,
+      })
+      const response = await fetch(`/api/admin/dashboard/metrics?${params}`, { signal: controller.signal })
+      const result = await response.json()
+      if (result.success) {
+        setMetricValues((prev) => ({ ...prev, [metric]: result.value }))
+      }
+    } catch (error) {
+      if ((error as { name?: string }).name !== 'AbortError') {
+        console.error(`Failed to load ${metric}:`, error)
+      }
+    } finally {
+      if (metricAbortRef.current[metric] === controller) {
+        setMetricLoading((prev) => ({ ...prev, [metric]: false }))
+      }
+    }
+  }
 
   useEffect(() => {
     loadDashboardData()
+    METRIC_CARDS.forEach(({ key }) => {
+      loadMetric(key, defaultPeriod())
+    })
+    return () => {
+      Object.values(metricAbortRef.current).forEach((controller) => controller?.abort())
+    }
   }, [])
+
+  const updateMetricPeriod = (metric: DashboardMetric, field: keyof PeriodFilter, value: string) => {
+    const nextPeriod = { ...metricPeriods[metric], [field]: value }
+    setMetricPeriods((prev) => ({ ...prev, [metric]: nextPeriod }))
+    loadMetric(metric, nextPeriod)
+  }
 
   const loadDashboardData = async () => {
     try {
@@ -98,11 +178,11 @@ export default function AdminDashboardPage() {
       const statsResult = await statsResponse.json()
       
       // Load recent quotes
-      const quotesResponse = await fetch('/api/admin/quotes?limit=5&sort_by=created_at&sort_order=desc')
+      const quotesResponse = await fetch('/api/admin/quotes?limit=10&sort_by=created_at&sort_order=desc')
       const quotesResult = await quotesResponse.json()
       
       // Load recent orders
-      const ordersResponse = await fetch('/api/admin/orders?limit=5&sort_by=created_at&sort_order=desc')
+      const ordersResponse = await fetch('/api/admin/orders?limit=10&sort_by=created_at&sort_order=desc')
       const ordersResult = await ordersResponse.json()
       
       // Load recent invoices
@@ -284,35 +364,6 @@ export default function AdminDashboardPage() {
                created_at: new Date().toISOString(),
                               due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
              }
-           ],
-           urgent_items: [
-             {
-               id: 1,
-               type: 'quote_overdue',
-               priority: 'HIGH',
-               title: 'Quote overdue for Premium Motors',
-               description: 'Requested 4 hours ago - BMW 3 Series',
-               action: 'Source rates',
-               action_url: '/admin/quotes?status=requested'
-             },
-             {
-               id: 2,
-               type: 'carrier_delayed',
-               priority: 'MEDIUM',
-               title: 'Carrier delayed pickup',
-               description: 'CF-2025-001238 - 2 hours behind schedule',
-               action: 'Contact carrier',
-               action_url: '/admin/orders'
-             },
-             {
-               id: 3,
-               type: 'payment_overdue',
-               priority: 'HIGH',
-               title: 'Payment overdue',
-               description: 'Metro Auto - $1,750 (5 days overdue)',
-               action: 'Follow up',
-               action_url: '/admin/invoices'
-             }
            ]
          })
       }
@@ -376,9 +427,9 @@ export default function AdminDashboardPage() {
         <div className="space-y-6">
           <div className="animate-pulse">
             <div className="h-8 bg-gray-200 rounded w-1/3 mb-6"></div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-32 bg-gray-200 rounded"></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-6">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-40 bg-gray-200 rounded"></div>
               ))}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -412,80 +463,71 @@ export default function AdminDashboardPage() {
         {/* Main Stats */}
         {stats && (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {/* Total Quotes */}
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Total Quotes</p>
-                      <p className="text-2xl font-bold text-gray-900">{stats.quotes.total}</p>
-                      <div className="flex items-center mt-1">
-                        <ArrowUp className="h-3 w-3 text-green-500 mr-1" />
-                        <span className="text-xs text-green-600">+{stats.quotes.growth}%</span>
-                        <span className="text-xs text-gray-500 ml-1">vs last month</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-6">
+              {METRIC_CARDS.map((card) => {
+                const Icon = card.icon
+                const period = metricPeriods[card.key]
+                const isCardLoading = metricLoading[card.key]
+                const value = metricValues[card.key]
+                const displayValue = value == null
+                  ? "—"
+                  : card.format === "currency"
+                    ? formatCurrency(value)
+                    : value.toLocaleString()
+
+                return (
+                  <Card key={card.key}>
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-gray-600">{card.title}</p>
+                          <div className="mt-2 flex items-center gap-1.5">
+                            <Select
+                              value={period.month}
+                              onValueChange={(value) => updateMetricPeriod(card.key, "month", value)}
+                            >
+                              <SelectTrigger className="h-7 w-[92px] px-2 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {MONTHS.map((month) => (
+                                  <SelectItem key={month.value} value={month.value}>
+                                    {month.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Select
+                              value={period.year}
+                              onValueChange={(value) => updateMetricPeriod(card.key, "year", value)}
+                            >
+                              <SelectTrigger className="h-7 w-[88px] px-2 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {YEARS.map((year) => (
+                                  <SelectItem key={year.value} value={year.value}>
+                                    {year.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          {isCardLoading ? (
+                            <Loader2 className="h-6 w-6 animate-spin text-gray-400 mt-3" />
+                          ) : (
+                            <p className="text-2xl font-bold text-gray-900 mt-3">{displayValue}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-1">{card.subtitle}</p>
+                        </div>
+                        <div className={`h-12 w-12 ${card.iconWrap} rounded-lg flex items-center justify-center flex-shrink-0`}>
+                          <Icon className={`h-6 w-6 ${card.iconColor}`} />
+                        </div>
                       </div>
-                    </div>
-                    <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <FileText className="h-6 w-6 text-blue-600" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Pending Quotes */}
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Pending Quotes</p>
-                      <p className="text-2xl font-bold text-gray-900">{stats.quotes.pending}</p>
-                      <p className="text-xs text-orange-600 mt-1">Need attention</p>
-                    </div>
-                    <div className="h-12 w-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                      <Clock className="h-6 w-6 text-orange-600" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Total Revenue */}
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Total Revenue</p>
-                      <p className="text-2xl font-bold text-gray-900">{formatCurrency(stats.revenue.total)}</p>
-                      <div className="flex items-center mt-1">
-                        <ArrowUp className="h-3 w-3 text-green-500 mr-1" />
-                        <span className="text-xs text-green-600">+{stats.revenue.growth}%</span>
-                        <span className="text-xs text-gray-500 ml-1">vs last month</span>
-                      </div>
-                    </div>
-                    <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                      <DollarSign className="h-6 w-6 text-green-600" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Acceptance Rate */}
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Acceptance Rate</p>
-                      <p className="text-2xl font-bold text-gray-900">
-                        {stats.quotes.total > 0 ? Math.round((stats.quotes.accepted / stats.quotes.total) * 100) : 0}%
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1">{stats.quotes.accepted} accepted</p>
-                    </div>
-                    <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                      <CheckCircle className="h-6 w-6 text-green-600" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                    </CardContent>
+                  </Card>
+                )
+              })}
             </div>
 
             {/* Recent Activity Cards */}
@@ -624,101 +666,6 @@ export default function AdminDashboardPage() {
                     )}
                   </div>
                 </CardContent>
-              </Card>
-            </div>
-
-            {/* Urgent Items and Quick Actions Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Urgent Items */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <div className="flex items-center space-x-3">
-                      <div className="h-6 w-6 bg-orange-100 rounded-lg flex items-center justify-center">
-                        <TriangleAlert className="h-4 w-4 text-orange-600" />
-                      </div>
-                      <div>
-                        <span className="text-lg font-semibold">Urgent Items</span>
-                        <p className="text-sm text-gray-500">Items requiring immediate attention</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">
-                      View All
-                    </Button>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {stats.urgent_items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border">
-                        <div className="flex items-center space-x-3">
-                          <div className={`px-2 py-1 rounded-full text-xs font-medium ${
-                            item.priority === 'HIGH' ? 'bg-red-100 text-red-800' :
-                            item.priority === 'MEDIUM' ? 'bg-orange-100 text-orange-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
-                            {item.priority}
-                          </div>
-                          <div className="flex-1">
-                            <p className="text-sm font-medium text-gray-900">{item.title}</p>
-                            <p className="text-xs text-gray-500">{item.description}</p>
-                          </div>
-                        </div>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => router.push(item.action_url)}
-                        >
-                          {item.action}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-                            {/* Quick Actions */}
-              <Card className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
-                <div className="flex flex-col space-y-1.5 p-6">
-                  <h3 className="tracking-tight text-lg font-semibold">Quick Actions</h3>
-                </div>
-                <div className="p-6 pt-0 space-y-3">
-                  <Button 
-                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
-                    variant="outline"
-                    onClick={() => router.push('/admin/quote-request')}
-                  >
-                    <FileText className="h-4 w-4 mr-3" />
-                    Create New Quote
-                  </Button>
-                  
-                  <Button 
-                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
-                    variant="outline"
-                    onClick={() => router.push('/admin/carriers')}
-                  >
-                    <Truck className="h-4 w-4 mr-3" />
-                    Find Carrier
-                  </Button>
-                  
-                  <Button 
-                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
-                    variant="outline"
-                    onClick={() => router.push('/admin/orders')}
-                  >
-                    <Package className="h-4 w-4 mr-3" />
-                    Dispatch Order
-                  </Button>
-                  
-                  <Button 
-                    className="ring-offset-background focus-visible:outline-hidden focus-visible:ring-ring inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border-input hover:bg-accent hover:text-accent-foreground border h-10 px-4 py-2 w-full justify-start bg-transparent"
-                    variant="outline"
-                    onClick={() => router.push('/admin/customers')}
-                  >
-                    <Users className="h-4 w-4 mr-3" />
-                    Contact Customer
-                  </Button>
-                </div>
               </Card>
             </div>
           </>

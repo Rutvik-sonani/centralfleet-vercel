@@ -812,7 +812,7 @@ function CarriersPageContent() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
             <div className="p-6">
               <div className="flex items-center justify-between">
@@ -842,23 +842,6 @@ function CarriersPageContent() {
                 </div>
                 <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
                   <Package className="h-6 w-6 text-purple-600" />
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Avg Performance</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {carrierStats?.avg_performance_score != null ? `${carrierStats.avg_performance_score}%` : "—"}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">On-time deliveries</p>
-                </div>
-                <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                  <TrendingUp className="h-6 w-6 text-blue-600" />
                 </div>
               </div>
             </div>
