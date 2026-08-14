@@ -121,7 +121,7 @@ export interface CarrierStats {
   suspended_carriers: number
   preferred_carriers: number
   verified_carriers: number
-  avg_performance_score: number
+  avg_performance_score: number | null
   total_active_loads: number
   total_available_capacity: number
   carriers_added_this_month: number
@@ -721,8 +721,7 @@ export async function getCarrierStats(filters?: Partial<AdminCarrierFilters>): P
       preferredCarriers,
       verifiedCarriers,
       carriersThisMonth,
-      performanceData,
-      loadData
+      matchingCarriers
     ] = await Promise.all([
       prisma.carrier.count({ where: baseWhere }),
       prisma.carrier.count({ where: { ...baseWhere, status: 'ACTIVE' } }),
@@ -737,20 +736,59 @@ export async function getCarrierStats(filters?: Partial<AdminCarrierFilters>): P
           createdAt: { gte: startOfMonth }
         }
       }),
-      prisma.carrier.aggregate({
+      prisma.carrier.findMany({
         where: baseWhere,
-        _avg: {
-          performanceScore: true
-        }
-      }),
-      prisma.carrier.aggregate({
-        where: baseWhere,
-        _sum: {
-          activeLoads: true,
-          availableCapacity: true
-        }
+        select: { id: true }
       })
     ])
+
+    const carrierIds = matchingCarriers.map((carrier) => carrier.id)
+    const orderCarrierFilter = carrierIds.length > 0
+      ? { carrierId: { in: carrierIds } }
+      : { carrierId: { in: [] } }
+
+    const [totalActiveLoads, deliveredForPerformance] = carrierIds.length > 0
+      ? await Promise.all([
+          prisma.order.count({
+            where: {
+              deletedAt: null,
+              status: { in: ['CONFIRMED', 'IN_TRANSIT'] },
+              ...orderCarrierFilter
+            }
+          }),
+          prisma.order.findMany({
+            where: {
+              deletedAt: null,
+              status: 'DELIVERED',
+              actualDeliveryDate: { not: null },
+              estimatedDeliveryDate: { not: null },
+              ...orderCarrierFilter
+            },
+            select: {
+              actualDeliveryDate: true,
+              estimatedDeliveryDate: true
+            }
+          })
+        ])
+      : [0, []]
+
+    const onTimeDeliveries = deliveredForPerformance.filter((order) => {
+      if (!order.actualDeliveryDate || !order.estimatedDeliveryDate) return false
+      const actualDay = new Date(
+        order.actualDeliveryDate.getFullYear(),
+        order.actualDeliveryDate.getMonth(),
+        order.actualDeliveryDate.getDate()
+      ).getTime()
+      const estimatedDay = new Date(
+        order.estimatedDeliveryDate.getFullYear(),
+        order.estimatedDeliveryDate.getMonth(),
+        order.estimatedDeliveryDate.getDate()
+      ).getTime()
+      return actualDay <= estimatedDay
+    }).length
+    const avgPerformanceScore = deliveredForPerformance.length > 0
+      ? Math.round((onTimeDeliveries / deliveredForPerformance.length) * 100)
+      : null
     
     return {
       total_carriers: totalCarriers,
@@ -760,9 +798,9 @@ export async function getCarrierStats(filters?: Partial<AdminCarrierFilters>): P
       suspended_carriers: suspendedCarriers,
       preferred_carriers: preferredCarriers,
       verified_carriers: verifiedCarriers,
-      avg_performance_score: Math.round(performanceData._avg.performanceScore || 0),
-      total_active_loads: loadData._sum.activeLoads || 0,
-      total_available_capacity: loadData._sum.availableCapacity || 0,
+      avg_performance_score: avgPerformanceScore,
+      total_active_loads: totalActiveLoads,
+      total_available_capacity: 0,
       carriers_added_this_month: carriersThisMonth
     }
   } catch (error) {
@@ -775,7 +813,7 @@ export async function getCarrierStats(filters?: Partial<AdminCarrierFilters>): P
       suspended_carriers: 0,
       preferred_carriers: 0,
       verified_carriers: 0,
-      avg_performance_score: 0,
+      avg_performance_score: null,
       total_active_loads: 0,
       total_available_capacity: 0,
       carriers_added_this_month: 0

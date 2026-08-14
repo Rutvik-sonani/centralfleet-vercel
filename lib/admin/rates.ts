@@ -13,9 +13,8 @@ export async function getRateStats(): Promise<RateStats> {
     const now = new Date()
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    const baseWhere = { deletedAt: null as Date | null }
-    
-    // Total rates count from Rate model
+    const baseWhere = { deletedAt: null as Date | null, isDisabled: false }
+
     const totalRates = await prisma.rate.count({ where: baseWhere })
     
     // Active rates (valid or no expiry)

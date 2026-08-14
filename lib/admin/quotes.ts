@@ -25,10 +25,14 @@ export interface QuoteStats {
   sent_quotes: number
   accepted_quotes: number
   rejected_quotes: number
+  cancelled_quotes: number
   total_revenue: number
   avg_quote_value: number
   quotes_this_month: number
   revenue_this_month: number
+  conversion_rate: number | null
+  expired_quotes: number
+  avg_response_time: number | null
 }
 
 export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
@@ -312,16 +316,20 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       sentQuotes,
       acceptedQuotes,
       rejectedQuotes,
+      cancelledQuotes,
       totalRevenueResult,
       avgQuoteValueResult,
       quotesThisMonth,
-      revenueThisMonthResult
+      revenueThisMonthResult,
+      sentForResponseTime,
+      expiredQuotes
     ] = await Promise.all([
       prisma.quote.count({ where: { deletedAt: null } }),
       prisma.quote.count({ where: { status: 'REQUESTED', deletedAt: null } }),
       prisma.quote.count({ where: { status: 'SENT', deletedAt: null } }),
       prisma.quote.count({ where: { status: 'ACCEPTED', deletedAt: null } }),
       prisma.quote.count({ where: { status: 'REJECTED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'CANCELLED', deletedAt: null } }),
       prisma.quote.aggregate({
         where: { deletedAt: null },
         _sum: { totalPrice: true }
@@ -342,8 +350,44 @@ export async function getQuoteStats(): Promise<QuoteStats> {
           createdAt: { gte: startOfMonth }
         },
         _sum: { totalPrice: true }
+      }),
+      prisma.quote.findMany({
+        where: {
+          deletedAt: null,
+          sentAt: { not: null }
+        },
+        select: {
+          requestedAt: true,
+          createdAt: true,
+          sentAt: true
+        }
+      }),
+      prisma.quote.count({
+        where: {
+          deletedAt: null,
+          status: { notIn: ['ACCEPTED', 'REJECTED', 'CANCELLED'] },
+          validUntil: { lte: new Date() }
+        }
       })
     ])
+
+    const decidedQuotes = acceptedQuotes + rejectedQuotes + expiredQuotes
+    const conversionRate = decidedQuotes > 0
+      ? Math.round((acceptedQuotes / decidedQuotes) * 100)
+      : null
+
+    const responseHours = sentForResponseTime
+      .map((quote) => {
+        const start = quote.requestedAt || quote.createdAt
+        const sentAt = quote.sentAt
+        if (!start || !sentAt) return null
+        const hours = (sentAt.getTime() - start.getTime()) / (1000 * 60 * 60)
+        return Number.isFinite(hours) && hours >= 0 ? hours : null
+      })
+      .filter((hours): hours is number => hours != null)
+    const avgResponseTime = responseHours.length > 0
+      ? Math.round((responseHours.reduce((sum, hours) => sum + hours, 0) / responseHours.length) * 10) / 10
+      : null
     
     return {
       total_quotes: totalQuotes,
@@ -351,10 +395,14 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       sent_quotes: sentQuotes,
       accepted_quotes: acceptedQuotes,
       rejected_quotes: rejectedQuotes,
+      cancelled_quotes: cancelledQuotes,
       total_revenue: Number(totalRevenueResult._sum.totalPrice || 0),
       avg_quote_value: Number(avgQuoteValueResult._avg.totalPrice || 0),
       quotes_this_month: quotesThisMonth,
-      revenue_this_month: Number(revenueThisMonthResult._sum.totalPrice || 0)
+      revenue_this_month: Number(revenueThisMonthResult._sum.totalPrice || 0),
+      conversion_rate: conversionRate,
+      expired_quotes: expiredQuotes,
+      avg_response_time: avgResponseTime
     }
   } catch (error) {
     console.error('Error getting quote stats:', error)
@@ -364,10 +412,14 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       sent_quotes: 0,
       accepted_quotes: 0,
       rejected_quotes: 0,
+      cancelled_quotes: 0,
       total_revenue: 0,
       avg_quote_value: 0,
       quotes_this_month: 0,
-      revenue_this_month: 0
+      revenue_this_month: 0,
+      conversion_rate: null,
+      expired_quotes: 0,
+      avg_response_time: null
     }
   }
 }

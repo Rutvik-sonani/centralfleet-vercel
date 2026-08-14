@@ -334,6 +334,15 @@ function CarriersPageContent() {
   })
   const [pageSize, setPageSize] = useState(12)
   const [allCarriersForStats, setAllCarriersForStats] = useState<Carrier[]>([])
+  const [carrierStats, setCarrierStats] = useState<{
+    total_carriers: number
+    active_carriers: number
+    inactive_carriers: number
+    pending_carriers: number
+    suspended_carriers: number
+    total_active_loads: number
+    avg_performance_score: number | null
+  } | null>(null)
   const [showColumnCustomizer, setShowColumnCustomizer] = useState(false)
   
   // Column visibility state
@@ -390,20 +399,19 @@ function CarriersPageContent() {
       const { getAllOrders } = await import('@/lib/api/orders')
       
       // Fetch all dispatched and in-transit orders
-      const [dispatchedOrders, inTransitOrders] = await Promise.all([
-        getAllOrders({ status: 'dispatched', limit: 1000 }),
+      const [confirmedOrders, inTransitOrders] = await Promise.all([
+        getAllOrders({ status: 'confirmed', limit: 1000 }),
         getAllOrders({ status: 'in_transit', limit: 1000 })
       ])
       
-      // Combine all active orders
-      const allActiveOrders = [...dispatchedOrders.orders, ...inTransitOrders.orders]
+      const allActiveOrders = [...confirmedOrders.orders, ...inTransitOrders.orders]
       
-      // Calculate active loads for each carrier
       const carriersWithActiveLoads = carriersList.map(carrier => {
-        // Count orders assigned to this carrier
-        const carrierActiveLoads = allActiveOrders.filter(order => 
-          order.carrier_name === carrier.name || 
-          (order.carrier_name && order.carrier_name.toLowerCase().includes(carrier.name.toLowerCase()))
+        const carrierActiveLoads = allActiveOrders.filter(order =>
+          order.carrier_id === carrier.id ||
+          (order as { carrierId?: string }).carrierId === carrier.id ||
+          order.carrier_name === carrier.name ||
+          (order.carrier_name && carrier.name && order.carrier_name.toLowerCase() === carrier.name.toLowerCase())
         ).length
         
         return {
@@ -536,14 +544,15 @@ function CarriersPageContent() {
         const response = await CarrierAPI.getCarrierStats(statsFilters)
 
         if (response.success) {
-          const statsAsCarriers = [
+          setCarrierStats(response.stats)
+          setAllCarriersForStats([
             ...Array(response.stats.active_carriers).fill({ status: 'active' }),
             ...Array(response.stats.inactive_carriers).fill({ status: 'inactive' }),
             ...Array(response.stats.pending_carriers).fill({ status: 'pending' }),
             ...Array(response.stats.suspended_carriers).fill({ status: 'suspended' })
-          ]
-          setAllCarriersForStats(statsAsCarriers)
+          ])
         } else {
+          setCarrierStats(null)
           setAllCarriersForStats(carriersData)
         }
       } catch (error) {
@@ -803,14 +812,14 @@ function CarriersPageContent() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
             <div className="p-6">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Active Carriers</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {allCarriersForStats.filter(carrier => carrier.status === 'active').length}
+                    {carrierStats?.active_carriers ?? allCarriersForStats.filter(carrier => carrier.status === 'active').length}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">Available now</p>
                 </div>
@@ -827,7 +836,7 @@ function CarriersPageContent() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Active Loads</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {allCarriersForStats.reduce((total, carrier) => total + (carrier.active_loads || 0), 0)}
+                    {carrierStats?.total_active_loads ?? allCarriersForStats.reduce((total, carrier) => total + (carrier.active_loads || 0), 0)}
                   </p>
                   <p className="text-xs text-gray-500 mt-1">In progress</p>
                 </div>
@@ -843,26 +852,13 @@ function CarriersPageContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Avg Performance</p>
-                  <p className="text-2xl font-bold text-gray-900">91%</p>
-                  <p className="text-xs text-gray-500 mt-1">This month</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {carrierStats?.avg_performance_score != null ? `${carrierStats.avg_performance_score}%` : "—"}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">On-time deliveries</p>
                 </div>
                 <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                   <TrendingUp className="h-6 w-6 text-blue-600" />
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div className="rounded-lg border bg-card text-card-foreground shadow-2xs card">
-            <div className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">On-Time Rate</p>
-                  <p className="text-2xl font-bold text-gray-900">96%</p>
-                  <p className="text-xs text-gray-500 mt-1">Excellent</p>
-                </div>
-                <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <CheckCircle className="h-6 w-6 text-green-600" />
                 </div>
               </div>
             </div>
@@ -875,11 +871,11 @@ function CarriersPageContent() {
             {/* Status Tabs */}
             <div className="flex flex-wrap gap-2 mb-4">
               {[
-                { key: "all", label: "All", count: allCarriersForStats.length, icon: Truck },
-                { key: "active", label: "Active", count: allCarriersForStats.filter(c => c.status === 'active').length, icon: CheckCircle },
-                { key: "inactive", label: "Inactive", count: allCarriersForStats.filter(c => c.status === 'inactive').length, icon: Clock },
-                { key: "pending", label: "Pending", count: allCarriersForStats.filter(c => c.status === 'pending').length, icon: AlertTriangle },
-                { key: "suspended", label: "Suspended", count: allCarriersForStats.filter(c => c.status === 'suspended').length, icon: X },
+                { key: "all", label: "All", count: carrierStats?.total_carriers ?? allCarriersForStats.length, icon: Truck },
+                { key: "active", label: "Active", count: carrierStats?.active_carriers ?? allCarriersForStats.filter(c => c.status === 'active').length, icon: CheckCircle },
+                { key: "inactive", label: "Inactive", count: carrierStats?.inactive_carriers ?? allCarriersForStats.filter(c => c.status === 'inactive').length, icon: Clock },
+                { key: "pending", label: "Pending", count: carrierStats?.pending_carriers ?? allCarriersForStats.filter(c => c.status === 'pending').length, icon: AlertTriangle },
+                { key: "suspended", label: "Suspended", count: carrierStats?.suspended_carriers ?? allCarriersForStats.filter(c => c.status === 'suspended').length, icon: X },
               ].map((tab) => {
                 const Icon = tab.icon
                 return (

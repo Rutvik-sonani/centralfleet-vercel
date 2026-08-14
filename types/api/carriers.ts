@@ -93,7 +93,7 @@ export interface CarrierStats {
   suspended_carriers: number
   preferred_carriers: number
   verified_carriers: number
-  avg_performance_score: number
+  avg_performance_score: number | null
   total_active_loads: number
   total_available_capacity: number
   carriers_added_this_month: number

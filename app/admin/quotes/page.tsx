@@ -218,7 +218,8 @@ function AdminQuotesContent() {
         'carrier_assigned': 'CARRIER_ASSIGNED',
         'quote_sent': 'SENT',
         'quote_accepted': 'ACCEPTED',
-        'quote_rejected': 'REJECTED'
+        'quote_rejected': 'REJECTED',
+        'quote_cancelled': 'CANCELLED'
       }
       
       const dbStatus = statusFilter !== "all" ? statusMapping[statusFilter] || statusFilter : undefined
@@ -251,7 +252,8 @@ function AdminQuotesContent() {
       'carrier_assigned': 'CARRIER_ASSIGNED',
       'quote_sent': 'SENT',
       'quote_accepted': 'ACCEPTED',
-      'quote_rejected': 'REJECTED'
+      'quote_rejected': 'REJECTED',
+      'quote_cancelled': 'CANCELLED'
     }
     
     const dbStatus = status === 'all' ? 'all' : statusMapping[status] || status
@@ -268,7 +270,8 @@ function AdminQuotesContent() {
       'carrier_assigned': 'Carrier Assigned',
       'quote_sent': 'Awaiting Response',
       'quote_accepted': 'Accepted',
-      'quote_rejected': 'Declined'
+      'quote_rejected': 'Declined',
+      'quote_cancelled': 'Cancelled'
     }
     return statusLabels[statusFilter] || statusFilter
   }
@@ -590,8 +593,10 @@ function AdminQuotesContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Conversion Rate</p>
-                  <p className="text-2xl font-bold text-gray-900">87%</p>
-                  <p className="text-xs text-gray-500 mt-1">This month</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {stats?.conversion_rate != null ? `${stats.conversion_rate}%` : "—"}
+                  </p>
+                  <p className="text-xs text-gray-500 mt-1">Accepted vs declined + expired</p>
                 </div>
                 <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
                   <CheckCircle className="h-6 w-6 text-green-600" />
@@ -605,7 +610,9 @@ function AdminQuotesContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-gray-600">Avg Response Time</p>
-                  <p className="text-2xl font-bold text-gray-900">1.2hrs</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {stats?.avg_response_time != null ? `${stats.avg_response_time}hrs` : "—"}
+                  </p>
                   <p className="text-xs text-gray-500 mt-1">Target: 2hrs</p>
                 </div>
                 <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -663,6 +670,12 @@ function AdminQuotesContent() {
                   key: "quote_rejected",
                   label: "Declined",
                   count: apiFilters?.status_counts?.rejected || 0,
+                  icon: X,
+                },
+                {
+                  key: "quote_cancelled",
+                  label: "Cancelled",
+                  count: apiFilters?.status_counts?.cancelled || 0,
                   icon: X,
                 },
               ].map((tab) => {

@@ -15,7 +15,6 @@ export async function GET(request: NextRequest) {
     if (searchParams.get('stats') === 'true') {
       const stats = await getOrderStats({
         quote_id: searchParams.get('quote') || undefined,
-        status: searchParams.get('status') || undefined,
         search: searchParams.get('search') || undefined,
         user_id: searchParams.get('user_id') ? parseInt(searchParams.get('user_id')!) : undefined,
         organization_id: searchParams.get('organization_id') ? parseInt(searchParams.get('organization_id')!) : undefined,
