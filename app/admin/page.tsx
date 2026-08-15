@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import AdminLayout from "@/components/layout/admin-layout"
+import { DashboardMetricFilter } from "@/components/admin/dashboard-metric-filter"
 import {
   FileText,
   Package,
@@ -19,38 +19,7 @@ import {
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import type { DashboardMetric } from "@/lib/admin/dashboard-metrics"
-
-type PeriodFilter = { month: string; year: string }
-
-const MONTHS = [
-  { value: "all", label: "All months" },
-  { value: "1", label: "Jan" },
-  { value: "2", label: "Feb" },
-  { value: "3", label: "Mar" },
-  { value: "4", label: "Apr" },
-  { value: "5", label: "May" },
-  { value: "6", label: "Jun" },
-  { value: "7", label: "Jul" },
-  { value: "8", label: "Aug" },
-  { value: "9", label: "Sep" },
-  { value: "10", label: "Oct" },
-  { value: "11", label: "Nov" },
-  { value: "12", label: "Dec" },
-]
-
-const currentYear = new Date().getFullYear()
-const YEARS = [
-  { value: "all", label: "All years" },
-  ...Array.from({ length: 6 }, (_, i) => {
-    const year = String(currentYear - i)
-    return { value: year, label: year }
-  }),
-]
-
-const defaultPeriod = (): PeriodFilter => ({
-  month: String(new Date().getMonth() + 1),
-  year: String(new Date().getFullYear()),
-})
+import { defaultDashboardPeriod, formatPeriodLabel, type DashboardPeriod } from "@/lib/admin/dashboard-period"
 
 const METRIC_CARDS: {
   key: DashboardMetric
@@ -114,19 +83,19 @@ interface DashboardStats {
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
-  const [metricPeriods, setMetricPeriods] = useState<Record<DashboardMetric, PeriodFilter>>({
-    total_orders: defaultPeriod(),
-    active_orders: defaultPeriod(),
-    total_revenue: defaultPeriod(),
-    carrier_cost: defaultPeriod(),
-    profit: defaultPeriod(),
+  const [metricPeriods, setMetricPeriods] = useState<Record<DashboardMetric, DashboardPeriod>>({
+    total_orders: defaultDashboardPeriod(),
+    active_orders: defaultDashboardPeriod(),
+    total_revenue: defaultDashboardPeriod(),
+    carrier_cost: defaultDashboardPeriod(),
+    profit: defaultDashboardPeriod(),
   })
   const [metricValues, setMetricValues] = useState<Partial<Record<DashboardMetric, number>>>({})
   const [metricLoading, setMetricLoading] = useState<Partial<Record<DashboardMetric, boolean>>>({})
   const metricAbortRef = useRef<Partial<Record<DashboardMetric, AbortController>>>({})
   const router = useRouter()
 
-  const loadMetric = async (metric: DashboardMetric, period: PeriodFilter) => {
+  const loadMetric = async (metric: DashboardMetric, period: DashboardPeriod) => {
     metricAbortRef.current[metric]?.abort()
     const controller = new AbortController()
     metricAbortRef.current[metric] = controller
@@ -134,8 +103,9 @@ export default function AdminDashboardPage() {
     try {
       const params = new URLSearchParams({
         metric,
-        month: period.month,
-        year: period.year,
+        preset: period.preset,
+        from: period.from,
+        to: period.to,
       })
       const response = await fetch(`/api/admin/dashboard/metrics?${params}`, { signal: controller.signal })
       const result = await response.json()
@@ -156,17 +126,16 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadDashboardData()
     METRIC_CARDS.forEach(({ key }) => {
-      loadMetric(key, defaultPeriod())
+      loadMetric(key, defaultDashboardPeriod())
     })
     return () => {
       Object.values(metricAbortRef.current).forEach((controller) => controller?.abort())
     }
   }, [])
 
-  const updateMetricPeriod = (metric: DashboardMetric, field: keyof PeriodFilter, value: string) => {
-    const nextPeriod = { ...metricPeriods[metric], [field]: value }
-    setMetricPeriods((prev) => ({ ...prev, [metric]: nextPeriod }))
-    loadMetric(metric, nextPeriod)
+  const updateMetricPeriod = (metric: DashboardMetric, period: DashboardPeriod) => {
+    setMetricPeriods((prev) => ({ ...prev, [metric]: period }))
+    loadMetric(metric, period)
   }
 
   const loadDashboardData = async () => {
@@ -481,38 +450,7 @@ export default function AdminDashboardPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-gray-600">{card.title}</p>
-                          <div className="mt-2 flex items-center gap-1.5">
-                            <Select
-                              value={period.month}
-                              onValueChange={(value) => updateMetricPeriod(card.key, "month", value)}
-                            >
-                              <SelectTrigger className="h-7 w-[92px] px-2 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {MONTHS.map((month) => (
-                                  <SelectItem key={month.value} value={month.value}>
-                                    {month.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <Select
-                              value={period.year}
-                              onValueChange={(value) => updateMetricPeriod(card.key, "year", value)}
-                            >
-                              <SelectTrigger className="h-7 w-[88px] px-2 text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {YEARS.map((year) => (
-                                  <SelectItem key={year.value} value={year.value}>
-                                    {year.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
+                          <p className="text-xs text-gray-500 mt-1">{formatPeriodLabel(period)}</p>
                           {isCardLoading ? (
                             <Loader2 className="h-6 w-6 animate-spin text-gray-400 mt-3" />
                           ) : (
@@ -520,8 +458,14 @@ export default function AdminDashboardPage() {
                           )}
                           <p className="text-xs text-gray-500 mt-1">{card.subtitle}</p>
                         </div>
-                        <div className={`h-12 w-12 ${card.iconWrap} rounded-lg flex items-center justify-center flex-shrink-0`}>
-                          <Icon className={`h-6 w-6 ${card.iconColor}`} />
+                        <div className="flex items-start gap-1 flex-shrink-0">
+                          <DashboardMetricFilter
+                            period={period}
+                            onApply={(nextPeriod) => updateMetricPeriod(card.key, nextPeriod)}
+                          />
+                          <div className={`h-12 w-12 ${card.iconWrap} rounded-lg flex items-center justify-center`}>
+                            <Icon className={`h-6 w-6 ${card.iconColor}`} />
+                          </div>
                         </div>
                       </div>
                     </CardContent>

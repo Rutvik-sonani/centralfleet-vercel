@@ -13,6 +13,9 @@ export async function GET(request: NextRequest) {
     const metric = searchParams.get('metric') || ''
     const month = searchParams.get('month')
     const year = searchParams.get('year')
+    const from = searchParams.get('from')
+    const to = searchParams.get('to')
+    const preset = searchParams.get('preset')
 
     if (!isDashboardMetric(metric)) {
       return NextResponse.json(
@@ -21,11 +24,12 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const value = await getDashboardMetric(metric, month, year)
+    const value = await getDashboardMetric(metric, month, year, from, to)
 
     return NextResponse.json({
       success: true,
       metric,
+      preset,
       value,
     })
   } catch (error) {

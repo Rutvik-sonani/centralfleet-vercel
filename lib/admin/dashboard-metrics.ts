@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
+import { createdAtFilterFromPeriod } from '@/lib/admin/dashboard-period'
 
 export const DASHBOARD_METRICS = [
   'total_orders',
@@ -50,6 +51,59 @@ function parseMonth(month?: string | null): number | null {
   return monthNum
 }
 
+/**
+ * Orders store the quote-level carrier cost on every vehicle order.
+ * The admin UI divides that by vehicle/order count; KPIs must do the same
+ * so multi-vehicle quotes are not counted once per order.
+ * If carrier_cost already matches carrier_cost_per_vehicle, it is already allocated.
+ */
+const allocatedCarrierCostSql = Prisma.sql`
+  CASE
+    WHEN COALESCE(qv.vehicle_count, oc.order_count, 1) <= 1 THEN COALESCE(o.carrier_cost, 0)
+    WHEN o.carrier_cost_per_vehicle IS NOT NULL
+         AND ABS(COALESCE(o.carrier_cost, 0) - o.carrier_cost_per_vehicle) < 1
+      THEN COALESCE(o.carrier_cost, 0)
+    ELSE COALESCE(o.carrier_cost, 0) / COALESCE(qv.vehicle_count, oc.order_count, 1)
+  END
+`
+
+const billedFromSql = Prisma.sql`
+  FROM orders o
+  LEFT JOIN (
+    SELECT quote_id, COUNT(*)::int AS vehicle_count
+    FROM quote_vehicles
+    GROUP BY quote_id
+  ) qv ON qv.quote_id = o.quote_id
+  LEFT JOIN (
+    SELECT quote_id, COUNT(*)::int AS order_count
+    FROM orders
+    WHERE deleted_at IS NULL
+    GROUP BY quote_id
+  ) oc ON oc.quote_id = o.quote_id
+`
+
+async function getBilledFinancials(extraWhere: Prisma.Sql): Promise<{ revenue: number; cost: number }> {
+  const rows = await prisma.$queryRaw<{ revenue: number | null; cost: number | null }[]>`
+    SELECT
+      COALESCE(SUM(o.customer_price), 0)::float AS revenue,
+      COALESCE(SUM(${allocatedCarrierCostSql}), 0)::float AS cost
+    ${billedFromSql}
+    WHERE o.deleted_at IS NULL
+      AND o.status <> 'cancelled'
+      AND ${extraWhere}
+  `
+  return {
+    revenue: Number(rows[0]?.revenue || 0),
+    cost: Number(rows[0]?.cost || 0),
+  }
+}
+
+function financialValue(metric: DashboardMetric, revenue: number, cost: number): number {
+  if (metric === 'total_revenue') return revenue
+  if (metric === 'carrier_cost') return cost
+  return revenue - cost
+}
+
 async function metricFromMonthAcrossYears(metric: DashboardMetric, monthNum: number): Promise<number> {
   if (metric === 'total_orders') {
     const rows = await prisma.$queryRaw<{ count: bigint }[]>`
@@ -72,42 +126,19 @@ async function metricFromMonthAcrossYears(metric: DashboardMetric, monthNum: num
     return Number(rows[0]?.count || 0)
   }
 
-  const rows = await prisma.$queryRaw<{ revenue: number | null; cost: number | null }[]>`
-    SELECT
-      COALESCE(SUM(customer_price), 0)::float AS revenue,
-      COALESCE(SUM(carrier_cost), 0)::float AS cost
-    FROM orders
-    WHERE deleted_at IS NULL
-      AND EXTRACT(MONTH FROM created_at) = ${monthNum}
-      AND status <> 'cancelled'
-  `
-  const revenue = Number(rows[0]?.revenue || 0)
-  const cost = Number(rows[0]?.cost || 0)
-  if (metric === 'total_revenue') return revenue
-  if (metric === 'carrier_cost') return cost
-  return revenue - cost
+  const { revenue, cost } = await getBilledFinancials(
+    Prisma.sql`EXTRACT(MONTH FROM o.created_at) = ${monthNum}`
+  )
+  return financialValue(metric, revenue, cost)
 }
 
-export async function getDashboardMetric(
+async function metricFromCreatedAt(
   metric: DashboardMetric,
-  month?: string | null,
-  year?: string | null
+  createdAt?: Prisma.DateTimeFilter
 ): Promise<number> {
-  const monthNum = parseMonth(month)
-  const yearAll = !year || year === 'all'
-
-  if (monthNum != null && yearAll) {
-    return metricFromMonthAcrossYears(metric, monthNum)
-  }
-
-  const createdAt = buildCreatedAtFilter(month, year)
   const baseWhere: Prisma.OrderWhereInput = {
     deletedAt: null,
     ...(createdAt ? { createdAt } : {}),
-  }
-  const billedWhere: Prisma.OrderWhereInput = {
-    ...baseWhere,
-    status: { not: 'CANCELLED' },
   }
 
   switch (metric) {
@@ -120,27 +151,40 @@ export async function getDashboardMetric(
           status: { in: ['PENDING', 'CONFIRMED', 'IN_TRANSIT'] },
         },
       })
-    case 'total_revenue': {
-      const result = await prisma.order.aggregate({
-        where: billedWhere,
-        _sum: { customerPrice: true },
-      })
-      return Number(result._sum.customerPrice || 0)
-    }
-    case 'carrier_cost': {
-      const result = await prisma.order.aggregate({
-        where: billedWhere,
-        _sum: { carrierCost: true },
-      })
-      return Number(result._sum.carrierCost || 0)
-    }
+    case 'total_revenue':
+    case 'carrier_cost':
     case 'profit': {
-      const result = await prisma.order.aggregate({
-        where: billedWhere,
-        _sum: { customerPrice: true, carrierCost: true },
-      })
-      return Number(result._sum.customerPrice || 0) - Number(result._sum.carrierCost || 0)
+      const extraWhere = createdAt?.gte && createdAt?.lt
+        ? Prisma.sql`o.created_at >= ${createdAt.gte} AND o.created_at < ${createdAt.lt}`
+        : createdAt?.gte
+          ? Prisma.sql`o.created_at >= ${createdAt.gte}`
+          : createdAt?.lt
+            ? Prisma.sql`o.created_at < ${createdAt.lt}`
+            : Prisma.sql`TRUE`
+      const { revenue, cost } = await getBilledFinancials(extraWhere)
+      return financialValue(metric, revenue, cost)
     }
   }
 }
 
+export async function getDashboardMetric(
+  metric: DashboardMetric,
+  month?: string | null,
+  year?: string | null,
+  from?: string | null,
+  to?: string | null
+): Promise<number> {
+  const range = createdAtFilterFromPeriod(from, to)
+  if (range) {
+    return metricFromCreatedAt(metric, range)
+  }
+
+  const monthNum = parseMonth(month)
+  const yearAll = !year || year === 'all'
+
+  if (monthNum != null && yearAll) {
+    return metricFromMonthAcrossYears(metric, monthNum)
+  }
+
+  return metricFromCreatedAt(metric, buildCreatedAtFilter(month, year))
+}
