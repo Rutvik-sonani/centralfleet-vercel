@@ -602,7 +602,7 @@ const convertToEnhancedOrder = (apiResponse: any): EnhancedOrder => {
     actualDeliveryTime: adminOrder.actual_delivery_date 
       ? extractTimeFrom(adminOrder.actual_delivery_date)
       : (adminOrder.status === 'delivered' ? generateUniqueTime(adminOrder.orderId || adminOrder.order_id, 'delivery') : null),
-    assignedVA: 'Admin User',
+    assignedVA: adminOrder.assigned_va || adminOrder.assignedVA || 'Unassigned',
     createdDate: adminOrder.createdAt ? new Date(adminOrder.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
     carrier: (() => {
       // Enhanced carrier selection logic:

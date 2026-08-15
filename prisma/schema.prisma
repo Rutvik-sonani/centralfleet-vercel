@@ -83,6 +83,8 @@ model User {
   authoredCustomerNotes                                                CustomerNote[]                @relation("CustomerNoteAuthor")
   customerDocuments                                                    CustomerDocument[]
   uploadedCustomerDocuments                                            CustomerDocument[]            @relation("CustomerDocumentUploader")
+  assignedQuotesAsVA                                                   Quote[]                       @relation("QuoteAssignedVA")
+  assignedOrdersAsVA                                                   Order[]                       @relation("OrderAssignedVA")
 
   @@map("users")
 }
@@ -171,6 +173,7 @@ model Quote {
   pickupInstructions     String?               @map("pickup_instructions")
   emailNotificationSent  Boolean?              @default(true) @map("email_notification_sent")
   transitDays            String?               @map("transit_days") @db.VarChar(50)
+  assignedVaUserId       Int?                  @map("assigned_va_user_id")
   carrierRequests        CarrierQuoteRequest[]
   carrierQuotes          CarrierQuote[]
   orders                 Order[]
@@ -179,6 +182,7 @@ model Quote {
   vehicles               QuoteVehicle[]
   organization           Organization?         @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedVaUser         User?                 @relation("QuoteAssignedVA", fields: [assignedVaUserId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([organizationId])
@@ -187,6 +191,7 @@ model Quote {
   @@index([deletedAt])
   @@index([status, deletedAt])
   @@index([createdAt, deletedAt])
+  @@index([assignedVaUserId])
   @@map("quotes")
 }
 
@@ -243,6 +248,7 @@ model Order {
   dispatchInstructions        String?           @map("dispatch_instructions")
   emailCarrierOnStatusChange  Boolean           @default(false) @map("email_carrier_on_status_change")
   emailCustomerOnStatusChange Boolean           @default(true) @map("email_customer_on_status_change")
+  assignedVaUserId            Int?              @map("assigned_va_user_id")
   draftInvoices               DraftInvoice[]
   invoices                    Invoice[]
   order_documents             order_documents[]
@@ -253,6 +259,7 @@ model Order {
   organization                Organization?     @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   user                        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   vehicle                     QuoteVehicle?     @relation(fields: [vehicleId], references: [id])
+  assignedVaUser              User?             @relation("OrderAssignedVA", fields: [assignedVaUserId], references: [id], onDelete: SetNull)
 
   @@index([quoteId])
   @@index([userId])
@@ -264,6 +271,7 @@ model Order {
   @@index([deletedAt])
   @@index([status, deletedAt])
   @@index([createdAt, deletedAt])
+  @@index([assignedVaUserId])
   @@map("orders")
 }
 

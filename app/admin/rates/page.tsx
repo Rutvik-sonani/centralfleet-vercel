@@ -23,9 +23,6 @@ import {
   CheckCircle,
   AlertCircle,
   XCircle,
-  TrendingUp,
-  Clock,
-  Target,
   Zap,
   Loader2,
   ChevronLeft,
@@ -277,7 +274,7 @@ function AdminRatesContent() {
           onSaved={() => { refresh(); refreshStats(); setRateToEdit(null) }}
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card className="card">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
@@ -302,34 +299,6 @@ function AdminRatesContent() {
                 </div>
                 <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                   <Zap className="h-6 w-6 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Avg Response Time</p>
-                  {statsLoading ? <Loader2 className="h-6 w-6 animate-spin text-blue-600 mt-1" /> : <p className="text-2xl font-bold text-gray-900">{stats?.avg_response_time ?? 0}hrs</p>}
-                  <p className="text-xs text-gray-500 mt-1">Target: 2hrs</p>
-                </div>
-                <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <Clock className="h-6 w-6 text-purple-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Success Rate</p>
-                  {statsLoading ? <Loader2 className="h-6 w-6 animate-spin text-blue-600 mt-1" /> : <p className="text-2xl font-bold text-gray-900">{stats?.success_rate ?? 0}%</p>}
-                  <p className="text-xs text-gray-500 mt-1">This month</p>
-                </div>
-                <div className="h-12 w-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                  <Target className="h-6 w-6 text-orange-600" />
                 </div>
               </div>
             </CardContent>

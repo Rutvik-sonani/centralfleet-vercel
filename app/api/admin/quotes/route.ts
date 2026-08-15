@@ -127,7 +127,8 @@ async function getStatusCounts(baseFilters: {
       carrierAssigned,
       sent,
       accepted,
-      rejected
+      rejected,
+      cancelled
     ] = await Promise.all([
       getAllQuotes({ ...shared, status: 'REQUESTED' }),
       getAllQuotes({ ...shared, status: 'SOURCING_RATES' }),
@@ -136,6 +137,7 @@ async function getStatusCounts(baseFilters: {
       getAllQuotes({ ...shared, status: 'SENT' }),
       getAllQuotes({ ...shared, status: 'ACCEPTED' }),
       getAllQuotes({ ...shared, status: 'REJECTED' }),
+      getAllQuotes({ ...shared, status: 'CANCELLED' }),
     ])
     
     return {
@@ -146,6 +148,7 @@ async function getStatusCounts(baseFilters: {
       'sent': sent.total,
       'accepted': accepted.total,
       'rejected': rejected.total,
+      'cancelled': cancelled.total,
     }
   } catch (error) {
     console.error('Error getting status counts:', error)

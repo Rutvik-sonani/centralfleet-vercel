@@ -32,6 +32,7 @@ const decodeVIN = async (vin: string) => {
         year: data.vehicle.year,
         make: data.vehicle.make,
         model: data.vehicle.model,
+        type: data.vehicle.type || '',
       }
     } else {
       console.error('VIN lookup failed:', data.error)
@@ -49,6 +50,7 @@ interface Vehicle {
   year: string
   make: string
   model: string
+  type: string
   condition: 'running' | 'non-running'
   transport_type: 'open' | 'enclosed'
   valid: boolean
@@ -59,7 +61,7 @@ export function Hero() {
   const [currentStep, setCurrentStep] = useState(1)
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([
-    { id: 1, vin: "", year: "", make: "", model: "", condition: "running", transport_type: "open", valid: false, error: "" },
+    { id: 1, vin: "", year: "", make: "", model: "", type: "", condition: "running", transport_type: "open", valid: false, error: "" },
   ])
   const [nextVehicleId, setNextVehicleId] = useState(2)
   const [activeVehicleTab, setActiveVehicleTab] = useState(1)
@@ -88,6 +90,7 @@ export function Hero() {
       year: "",
       make: "",
       model: "",
+      type: "",
       condition: "running",
       transport_type: "open",
       valid: false,
@@ -183,6 +186,7 @@ export function Hero() {
                     year: decoded.year,
                     make: decoded.make,
                     model: decoded.model,
+                    type: decoded.type || '',
                     valid: true,
                     error: "",
                   }
@@ -362,6 +366,7 @@ export function Hero() {
             year: parseInt(v.year),
             make: v.make,
             model: v.model,
+            type: v.type || '',
             condition: v.condition,
             transport_type: v.transport_type
           }))

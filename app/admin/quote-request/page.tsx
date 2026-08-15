@@ -41,6 +41,7 @@ import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
 import UserSearchDropdown from "@/components/ui/user-search-dropdown"
 import AddressModal, { Address } from "@/components/ui/address-modal"
+import { VinScanButton } from "@/components/admin/vin-barcode-scanner"
 
 // Types
 interface User {
@@ -693,9 +694,10 @@ export default function QuoteRequestPage() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
   }
 
-  const handleVinLookup = async (index: number) => {
+  const handleVinLookup = async (index: number, vinOverride?: string) => {
     const vehicle = standardFormData.vehicles[index]
-    if (!vehicle.vin || vehicle.vin.length !== 17) return
+    const vin = (vinOverride ?? vehicle.vin)?.trim().toUpperCase()
+    if (!vin || vin.length !== 17) return
 
     const vehicleId = vehicle.id
     setVinLookupLoading(prev => ({ ...prev, [vehicleId]: true }))
@@ -717,7 +719,7 @@ export default function QuoteRequestPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ vin: vehicle.vin }),
+        body: JSON.stringify({ vin }),
       })
 
       const data = await response.json()
@@ -1614,6 +1616,11 @@ export default function QuoteRequestPage() {
     }
   }
 
+  const handleVinScanned = (index: number, vin: string) => {
+    handleVinInput(index, vin)
+    void handleVinLookup(index, vin)
+  }
+
   // Year input handler with validation
   const handleYearInput = (index: number, value: string) => {
     // Only allow numbers
@@ -2051,6 +2058,10 @@ export default function QuoteRequestPage() {
                                 className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 flex-1 ${errors[`vehicle_${index}_vin`] ? "border-red-500" : ""}`}
                                 maxLength={17}
                               />
+                              <VinScanButton
+                                disabled={!!vinLookupLoading[vehicle.id]}
+                                onVinDetected={(vin) => handleVinScanned(index, vin)}
+                              />
                               <button
                                 type="button"
                                 onClick={() => handleVinLookup(index)}
@@ -2077,7 +2088,7 @@ export default function QuoteRequestPage() {
                             )}
                             <p className="text-xs text-gray-500 mt-1 flex items-center">
                               <Info className="h-3 w-3 mr-1" />
-                              VIN will auto-decode year, make, model, and type
+                              Scan barcode or enter VIN to auto-decode year, make, model, and type
                             </p>
                           </div>
 

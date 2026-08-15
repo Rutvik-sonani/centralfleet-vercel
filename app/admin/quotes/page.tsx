@@ -28,7 +28,6 @@ import {
   CheckCircle,
   AlertCircle,
   XCircle,
-  TrendingUp,
   Package,
   Truck,
   Users,
@@ -218,7 +217,8 @@ function AdminQuotesContent() {
         'carrier_assigned': 'CARRIER_ASSIGNED',
         'quote_sent': 'SENT',
         'quote_accepted': 'ACCEPTED',
-        'quote_rejected': 'REJECTED'
+        'quote_rejected': 'REJECTED',
+        'quote_cancelled': 'CANCELLED'
       }
       
       const dbStatus = statusFilter !== "all" ? statusMapping[statusFilter] || statusFilter : undefined
@@ -251,7 +251,8 @@ function AdminQuotesContent() {
       'carrier_assigned': 'CARRIER_ASSIGNED',
       'quote_sent': 'SENT',
       'quote_accepted': 'ACCEPTED',
-      'quote_rejected': 'REJECTED'
+      'quote_rejected': 'REJECTED',
+      'quote_cancelled': 'CANCELLED'
     }
     
     const dbStatus = status === 'all' ? 'all' : statusMapping[status] || status
@@ -268,7 +269,8 @@ function AdminQuotesContent() {
       'carrier_assigned': 'Carrier Assigned',
       'quote_sent': 'Awaiting Response',
       'quote_accepted': 'Accepted',
-      'quote_rejected': 'Declined'
+      'quote_rejected': 'Declined',
+      'quote_cancelled': 'Cancelled'
     }
     return statusLabels[statusFilter] || statusFilter
   }
@@ -550,7 +552,7 @@ function AdminQuotesContent() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card className="card">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
@@ -580,36 +582,6 @@ function AdminQuotesContent() {
                 </div>
                 <div className="h-12 w-12 bg-blue-100 rounded-lg flex items-center justify-center">
                   <Clock className="h-6 w-6 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Conversion Rate</p>
-                  <p className="text-2xl font-bold text-gray-900">87%</p>
-                  <p className="text-xs text-gray-500 mt-1">This month</p>
-                </div>
-                <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <CheckCircle className="h-6 w-6 text-green-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="card">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Avg Response Time</p>
-                  <p className="text-2xl font-bold text-gray-900">1.2hrs</p>
-                  <p className="text-xs text-gray-500 mt-1">Target: 2hrs</p>
-                </div>
-                <div className="h-12 w-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <Clock className="h-6 w-6 text-purple-600" />
                 </div>
               </div>
             </CardContent>
@@ -663,6 +635,12 @@ function AdminQuotesContent() {
                   key: "quote_rejected",
                   label: "Declined",
                   count: apiFilters?.status_counts?.rejected || 0,
+                  icon: X,
+                },
+                {
+                  key: "quote_cancelled",
+                  label: "Cancelled",
+                  count: apiFilters?.status_counts?.cancelled || 0,
                   icon: X,
                 },
               ].map((tab) => {
@@ -720,9 +698,12 @@ function AdminQuotesContent() {
                   className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="all">All VAs</option>
-                  <option value="Maria Rodriguez">Maria Rodriguez</option>
-                  <option value="David Kim">David Kim</option>
-                  <option value="Sarah Johnson">Sarah Johnson</option>
+                  <option value="Unassigned">Unassigned</option>
+                  {(apiFilters?.available_vas || []).map((va) => (
+                    <option key={va} value={va}>
+                      {va}
+                    </option>
+                  ))}
                 </select>
 
 

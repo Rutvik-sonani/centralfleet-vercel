@@ -41,6 +41,7 @@ interface AnonymousQuoteData {
     year: number
     make: string
     model: string
+    type?: string
     condition: 'running' | 'non-running'
     transport_type: 'open' | 'enclosed'
   }[]
@@ -121,11 +122,15 @@ export async function POST(request: NextRequest) {
     
     // Validate each vehicle
     for (const vehicle of data.vehicles) {
-      if (!vehicle.year || !vehicle.make || !vehicle.model || !vehicle.type) {
+      if (!vehicle.year || !vehicle.make || !vehicle.model) {
         return NextResponse.json(
-          { error: 'Vehicle year, make, model, and type are required' },
+          { error: 'Vehicle year, make, and model are required' },
           { status: 400 }
         )
+      }
+      // Landing form may omit type; QuoteVehicle allows empty default
+      if (!vehicle.type) {
+        vehicle.type = ''
       }
     }
 

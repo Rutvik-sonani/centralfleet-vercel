@@ -8,9 +8,12 @@
     "lint": "next lint",
     "start": "node scripts/next-with-port.js start",
     "backfill:cities-from-rates": "node scripts/backfill-cities-from-rates.js",
-    "backfill:city-neighbors-google": "node scripts/backfill-city-neighbors-google.js"
+    "backfill:city-neighbors-google": "node scripts/backfill-city-neighbors-google.js",
+    "db:test:setup": "node scripts/setup-dashboard-test-db.js",
+    "db:test:seed": "node scripts/seed-dashboard-test.js"
   },
   "dependencies": {
+    "barcode-detector": "^3.2.1",
     "@googlemaps/js-api-loader": "^1.16.10",
     "@hookform/resolvers": "^3.9.1",
     "@next/swc-darwin-x64": "^15.5.12",

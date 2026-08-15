@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     const finalSortBy = validSortFields.includes(sortBy) ? sortBy : 'createdAt'
 
     // Build where clause for Rate
-    const whereClause: any = { deletedAt: null }
+    const whereClause: any = { deletedAt: null, isDisabled: false }
     
     // Filter by search term (all visible columns: rateId, carrier, route cities/states, vehicle type, equipment)
     if (search) {
@@ -441,10 +441,11 @@ async function getRateStats() {
     
     const nowPlus7 = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
 
-    // Active rates (valid or no expiry) from Rate model - matches "Active" tab
+    // Active rates: not expired and not disabled — matches "Available now"
     const activeRates = await prisma.rate.count({
       where: {
         deletedAt: null,
+        isDisabled: false,
         OR: [
           { validUntil: null },
           { validUntil: { gt: now } }
@@ -456,6 +457,7 @@ async function getRateStats() {
     const expiringSoonRates = await prisma.rate.count({
       where: {
         deletedAt: null,
+        isDisabled: false,
         validUntil: { gte: now, lte: nowPlus7 }
       }
     })
@@ -464,6 +466,7 @@ async function getRateStats() {
     const expiredRates = await prisma.rate.count({
       where: {
         deletedAt: null,
+        isDisabled: false,
         validUntil: { lt: now }
       }
     })
@@ -472,6 +475,7 @@ async function getRateStats() {
     const freshQuotes = await prisma.rate.count({
       where: {
         deletedAt: null,
+        isDisabled: false,
         createdAt: {
           gte: yesterday
         }
@@ -511,6 +515,7 @@ async function getRateStats() {
     const totalRatesLast30 = await prisma.rate.count({
       where: {
         deletedAt: null,
+        isDisabled: false,
         createdAt: {
           gte: thirtyDaysAgo
         }
@@ -520,6 +525,7 @@ async function getRateStats() {
     const successfulRatesLast30 = await prisma.rate.count({
       where: {
         deletedAt: null,
+        isDisabled: false,
         createdAt: {
           gte: thirtyDaysAgo
         },

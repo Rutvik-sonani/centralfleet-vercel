@@ -204,8 +204,10 @@ export interface OrderStats {
   in_transit_orders: number
   delivered_orders: number
   cancelled_orders: number
+  active_orders: number
+  delivered_today: number
   orders_this_month: number
-  delivery_rate: number
+  on_time_rate: number | null
 }
 
 export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
@@ -412,6 +414,12 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
   }
 }
 
+function isOnTimeDelivery(actual: Date, estimated: Date): boolean {
+  const actualDay = new Date(actual.getFullYear(), actual.getMonth(), actual.getDate()).getTime()
+  const estimatedDay = new Date(estimated.getFullYear(), estimated.getMonth(), estimated.getDate()).getTime()
+  return actualDay <= estimatedDay
+}
+
 export async function getOrderStats(filters?: {
   quote_id?: string
   status?: string
@@ -421,11 +429,14 @@ export async function getOrderStats(filters?: {
   customer?: string
 }): Promise<OrderStats> {
   try {
-    const startOfMonth = new Date()
-    startOfMonth.setDate(1)
-    startOfMonth.setHours(0, 0, 0, 0)
-    
-    // Build where clause for filtering
+    const now = new Date()
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const startOfTomorrow = new Date(startOfToday)
+    startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
+    const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+
+    // Summary cards and status tabs should stay global — do not apply the
+    // currently selected status tab, or those counts collapse to one status.
     const whereClause: Prisma.OrderWhereInput = {
       deletedAt: null
     }
@@ -436,19 +447,12 @@ export async function getOrderStats(filters?: {
       }
     }
     
-    const statusFilter = toValidOrderStatus(filters?.status)
-    if (statusFilter) {
-      whereClause.status = statusFilter
-    }
-    
     if (filters?.user_id) {
       whereClause.userId = filters.user_id
     }
     
     if (filters?.organization_id) {
-      // Filter by organization using current schema
       whereClause.OR = [
-        // Back-compat: some callers may still pass organization userId
         { userId: filters.organization_id },
         { organizationId: filters.organization_id },
       ]
@@ -465,7 +469,6 @@ export async function getOrderStats(filters?: {
       }
     }
     
-    // Add search functionality
     if (filters?.search) {
       whereClause.OR = [
         { orderId: { contains: filters.search, mode: 'insensitive' } },
@@ -478,6 +481,34 @@ export async function getOrderStats(filters?: {
       ]
     }
 
+    const deliveredTodayWhere: Prisma.OrderWhereInput = {
+      AND: [
+        whereClause,
+        { status: 'DELIVERED' },
+        {
+          OR: [
+            {
+              actualDeliveryDate: {
+                gte: startOfToday,
+                lt: startOfTomorrow
+              }
+            },
+            {
+              AND: [
+                { actualDeliveryDate: null },
+                {
+                  updatedAt: {
+                    gte: startOfToday,
+                    lt: startOfTomorrow
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+
     const [
       totalOrders,
       pendingOrders,
@@ -486,7 +517,8 @@ export async function getOrderStats(filters?: {
       deliveredOrders,
       cancelledOrders,
       ordersThisMonth,
-      deliveredOrdersCount
+      deliveredToday,
+      deliveredForOnTime
     ] = await Promise.all([
       prisma.order.count({ where: whereClause }),
       prisma.order.count({ where: { ...whereClause, status: 'PENDING' } }),
@@ -497,20 +529,34 @@ export async function getOrderStats(filters?: {
       prisma.order.count({
         where: {
           ...whereClause,
-          createdAt: { gte: startOfMonth }
+          createdAt: { gte: startOfThisMonth }
         }
       }),
-      prisma.order.count({
+      prisma.order.count({ where: deliveredTodayWhere }),
+      prisma.order.findMany({
         where: {
-          ...whereClause,
-          status: 'DELIVERED',
-          createdAt: { gte: startOfMonth }
+          AND: [
+            whereClause,
+            { status: 'DELIVERED' },
+            { actualDeliveryDate: { not: null } },
+            { estimatedDeliveryDate: { not: null } }
+          ]
+        },
+        select: {
+          actualDeliveryDate: true,
+          estimatedDeliveryDate: true
         }
       })
     ])
-    
-    const deliveryRate = ordersThisMonth > 0 ? Math.round((deliveredOrdersCount / ordersThisMonth) * 100) : 0
-    
+
+    const onTimeDeliveries = deliveredForOnTime.filter((order) => {
+      if (!order.actualDeliveryDate || !order.estimatedDeliveryDate) return false
+      return isOnTimeDelivery(order.actualDeliveryDate, order.estimatedDeliveryDate)
+    }).length
+    const onTimeRate = deliveredForOnTime.length > 0
+      ? Math.round((onTimeDeliveries / deliveredForOnTime.length) * 100)
+      : null
+
     return {
       total_orders: totalOrders,
       pending_orders: pendingOrders,
@@ -518,8 +564,10 @@ export async function getOrderStats(filters?: {
       in_transit_orders: inTransitOrders,
       delivered_orders: deliveredOrders,
       cancelled_orders: cancelledOrders,
+      active_orders: pendingOrders + confirmedOrders + inTransitOrders,
+      delivered_today: deliveredToday,
       orders_this_month: ordersThisMonth,
-      delivery_rate: deliveryRate
+      on_time_rate: onTimeRate
     }
   } catch (error) {
     console.error('Error getting order stats:', error)
@@ -530,8 +578,10 @@ export async function getOrderStats(filters?: {
       in_transit_orders: 0,
       delivered_orders: 0,
       cancelled_orders: 0,
+      active_orders: 0,
+      delivered_today: 0,
       orders_this_month: 0,
-      delivery_rate: 0
+      on_time_rate: null
     }
   }
 }

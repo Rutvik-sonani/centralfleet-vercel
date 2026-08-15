@@ -126,8 +126,18 @@ interface OrderStats {
   in_transit_orders: number
   delivered_orders: number
   cancelled_orders: number
+  active_orders: number
+  delivered_today: number
   orders_this_month: number
-  delivery_rate: number
+  on_time_rate: number | null
+}
+
+const getOnTimeRateLabel = (rate: number | null | undefined) => {
+  if (rate == null) return "No data"
+  if (rate >= 95) return "Excellent"
+  if (rate >= 85) return "Good"
+  if (rate >= 70) return "Fair"
+  return "Needs improvement"
 }
 
 const getStatusColor = (status: string) => {
@@ -393,9 +403,16 @@ function AdminOrdersContent() {
         })
       }
 
+      const statsParams = new URLSearchParams()
+      if (searchTerm) statsParams.set('search', searchTerm)
+      if (quoteParam) statsParams.set('quote', quoteParam)
+      if (customerFilter) statsParams.set('customer', customerFilter)
+      if (userIdFilter) statsParams.set('user_id', userIdFilter)
+      if (organizationIdFilter) statsParams.set('organization_id', organizationIdFilter)
+
       const [ordersResponse, statsResponse] = await Promise.all([
         fetch(`/api/admin/orders?${params.toString()}`),
-        fetch(`/api/admin/orders?stats=true&${params.toString()}`)
+        fetch(`/api/admin/orders?stats=true&${statsParams.toString()}`)
       ])
 
       if (!ordersResponse.ok || !statsResponse.ok) {
@@ -860,7 +877,7 @@ function AdminOrdersContent() {
                   <div>
                     <p className="text-sm font-medium text-gray-600">Active Orders</p>
                     <p className="text-2xl font-bold text-gray-900">
-                      {(stats.pending_orders || 0) + (stats.confirmed_orders || 0) + (stats.in_transit_orders || 0)}
+                      {stats.active_orders ?? ((stats.pending_orders || 0) + (stats.confirmed_orders || 0) + (stats.in_transit_orders || 0))}
                     </p>
                     <p className="text-xs text-gray-500 mt-1">In progress</p>
                   </div>
@@ -876,7 +893,7 @@ function AdminOrdersContent() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium text-gray-600">Delivered Today</p>
-                    <p className="text-2xl font-bold text-gray-900">{stats.delivered_orders || 0}</p>
+                    <p className="text-2xl font-bold text-gray-900">{stats.delivered_today || 0}</p>
                     <p className="text-xs text-gray-500 mt-1">Completed</p>
                   </div>
                   <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
@@ -905,9 +922,11 @@ function AdminOrdersContent() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-gray-600">On-Time Rate</p>
-                    <p className="text-2xl font-bold text-gray-900">{stats.delivery_rate || 98}%</p>
-                    <p className="text-xs text-gray-500 mt-1">Excellent</p>
+                    <p className="text-sm font-medium text-gray-600">On-Time Delivered Rate</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      {stats.on_time_rate != null ? `${stats.on_time_rate}%` : "—"}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">{getOnTimeRateLabel(stats.on_time_rate)}</p>
                   </div>
                   <div className="h-12 w-12 bg-green-100 rounded-lg flex items-center justify-center">
                     <Shield className="h-6 w-6 text-green-600" />

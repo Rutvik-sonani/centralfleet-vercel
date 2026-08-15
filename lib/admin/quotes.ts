@@ -25,10 +25,14 @@ export interface QuoteStats {
   sent_quotes: number
   accepted_quotes: number
   rejected_quotes: number
+  cancelled_quotes: number
   total_revenue: number
   avg_quote_value: number
   quotes_this_month: number
   revenue_this_month: number
+  conversion_rate: number | null
+  expired_quotes: number
+  avg_response_time: number | null
 }
 
 export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
@@ -48,6 +52,24 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
     if (filters.user_id) {
       whereClause.userId = filters.user_id
     }
+
+    if (filters.assigned_va) {
+      if (filters.assigned_va.toLowerCase() === 'unassigned') {
+        whereClause.assignedVaUserId = null
+      } else {
+        const nameParts = filters.assigned_va.trim().split(/\s+/)
+        const firstName = nameParts[0]
+        const lastName = nameParts.slice(1).join(' ')
+        whereClause.assignedVaUser = {
+          role: 'ADMIN',
+          deletedAt: null,
+          firstName: { equals: firstName, mode: 'insensitive' },
+          ...(lastName
+            ? { lastName: { equals: lastName, mode: 'insensitive' } }
+            : {}),
+        }
+      }
+    }
     
     if (filters.date_range) {
       whereClause.createdAt = {
@@ -55,18 +77,6 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
         lte: new Date(filters.date_range.end)
       }
     }
-    
-    // Note: assignedVA and priority fields don't exist in current schema
-    // In production, you would need to add these fields to the Quote model
-    // For now, we'll skip these filters
-    
-    // if (filters.assigned_va) {
-    //   whereClause.assignedVA = filters.assigned_va
-    // }
-    
-    // if (filters.priority) {
-    //   whereClause.priority = filters.priority.toUpperCase() as any
-    // }
     
     if (filters.search) {
       whereClause.OR = [
@@ -139,6 +149,14 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       where: whereClause,
       include: {
         user: true,
+        assignedVaUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        },
         vehicles: true,
         orders: {
           where: {
@@ -174,8 +192,11 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
         company: quote.user.company
       }
       
-      // Add admin fields (using defaults since fields don't exist in schema)
-      transformed.assigned_va = 'Unassigned' // Default since assignedVA field doesn't exist
+      // Add admin fields
+      transformed.assigned_va = quote.assignedVaUser
+        ? `${quote.assignedVaUser.firstName || ''} ${quote.assignedVaUser.lastName || ''}`.trim()
+        : 'Unassigned'
+      transformed.assigned_va_user_id = quote.assignedVaUserId || null
       transformed.priority = 'medium' // Default since priority field doesn't exist
       transformed.days_active = calculateDaysActive(quote.createdAt)
       transformed.status_label = getStatusLabel(quote.status)
@@ -295,16 +316,20 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       sentQuotes,
       acceptedQuotes,
       rejectedQuotes,
+      cancelledQuotes,
       totalRevenueResult,
       avgQuoteValueResult,
       quotesThisMonth,
-      revenueThisMonthResult
+      revenueThisMonthResult,
+      sentForResponseTime,
+      expiredQuotes
     ] = await Promise.all([
       prisma.quote.count({ where: { deletedAt: null } }),
       prisma.quote.count({ where: { status: 'REQUESTED', deletedAt: null } }),
       prisma.quote.count({ where: { status: 'SENT', deletedAt: null } }),
       prisma.quote.count({ where: { status: 'ACCEPTED', deletedAt: null } }),
       prisma.quote.count({ where: { status: 'REJECTED', deletedAt: null } }),
+      prisma.quote.count({ where: { status: 'CANCELLED', deletedAt: null } }),
       prisma.quote.aggregate({
         where: { deletedAt: null },
         _sum: { totalPrice: true }
@@ -325,8 +350,44 @@ export async function getQuoteStats(): Promise<QuoteStats> {
           createdAt: { gte: startOfMonth }
         },
         _sum: { totalPrice: true }
+      }),
+      prisma.quote.findMany({
+        where: {
+          deletedAt: null,
+          sentAt: { not: null }
+        },
+        select: {
+          requestedAt: true,
+          createdAt: true,
+          sentAt: true
+        }
+      }),
+      prisma.quote.count({
+        where: {
+          deletedAt: null,
+          status: { notIn: ['ACCEPTED', 'REJECTED', 'CANCELLED'] },
+          validUntil: { lte: new Date() }
+        }
       })
     ])
+
+    const decidedQuotes = acceptedQuotes + rejectedQuotes + expiredQuotes
+    const conversionRate = decidedQuotes > 0
+      ? Math.round((acceptedQuotes / decidedQuotes) * 100)
+      : null
+
+    const responseHours = sentForResponseTime
+      .map((quote) => {
+        const start = quote.requestedAt || quote.createdAt
+        const sentAt = quote.sentAt
+        if (!start || !sentAt) return null
+        const hours = (sentAt.getTime() - start.getTime()) / (1000 * 60 * 60)
+        return Number.isFinite(hours) && hours >= 0 ? hours : null
+      })
+      .filter((hours): hours is number => hours != null)
+    const avgResponseTime = responseHours.length > 0
+      ? Math.round((responseHours.reduce((sum, hours) => sum + hours, 0) / responseHours.length) * 10) / 10
+      : null
     
     return {
       total_quotes: totalQuotes,
@@ -334,10 +395,14 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       sent_quotes: sentQuotes,
       accepted_quotes: acceptedQuotes,
       rejected_quotes: rejectedQuotes,
+      cancelled_quotes: cancelledQuotes,
       total_revenue: Number(totalRevenueResult._sum.totalPrice || 0),
       avg_quote_value: Number(avgQuoteValueResult._avg.totalPrice || 0),
       quotes_this_month: quotesThisMonth,
-      revenue_this_month: Number(revenueThisMonthResult._sum.totalPrice || 0)
+      revenue_this_month: Number(revenueThisMonthResult._sum.totalPrice || 0),
+      conversion_rate: conversionRate,
+      expired_quotes: expiredQuotes,
+      avg_response_time: avgResponseTime
     }
   } catch (error) {
     console.error('Error getting quote stats:', error)
@@ -347,10 +412,14 @@ export async function getQuoteStats(): Promise<QuoteStats> {
       sent_quotes: 0,
       accepted_quotes: 0,
       rejected_quotes: 0,
+      cancelled_quotes: 0,
       total_revenue: 0,
       avg_quote_value: 0,
       quotes_this_month: 0,
-      revenue_this_month: 0
+      revenue_this_month: 0,
+      conversion_rate: null,
+      expired_quotes: 0,
+      avg_response_time: null
     }
   }
 }
@@ -1094,22 +1163,125 @@ function getStatusLabel(status: string): string {
   return statusLabels[status.toUpperCase()] || status
 }
 
-// Helper function to get available VAs
+// Helper function to get available VAs (admin users)
 export async function getAvailableVAs(): Promise<string[]> {
   try {
-    // Since assignedVA doesn't exist in the current schema, return default VAs
-    // In a real implementation, you would either:
-    // 1. Add an assignedVA field to the Quote model, or
-    // 2. Create a separate VA/Staff table to track assignments
-    console.log('Note: assignedVA field not found in schema, using fallback VAs')
-    return ['Maria Rodriguez', 'David Kim', 'Sarah Johnson'].sort()
+    const users = await getAvailableVAUsers()
+    return users.map((u) => u.name).sort((a, b) => a.localeCompare(b))
   } catch (error) {
     console.error('Error getting available VAs:', error)
-    return ['Maria Rodriguez', 'David Kim', 'Sarah Johnson'] // Fallback
+    return []
   }
 }
 
-// Helper function for bulk VA assignment (to be implemented)
+export interface VAUserOption {
+  id: number
+  name: string
+  email: string
+}
+
+/** Only these admin users appear in the VA dropdown. */
+const VA_USER_EMAILS = [
+  'abdullah@centralfleet.ca',
+  'umair@centralfleet.ca',
+] as const
+
+export async function getAvailableVAUsers(): Promise<VAUserOption[]> {
+  try {
+    const admins = await prisma.user.findMany({
+      where: {
+        role: 'ADMIN',
+        deletedAt: null,
+        portalStatus: 'ACTIVE',
+        email: { in: [...VA_USER_EMAILS] },
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+      },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    })
+
+    return admins.map((admin) => ({
+      id: admin.id,
+      name: `${admin.firstName || ''} ${admin.lastName || ''}`.trim() || admin.email,
+      email: admin.email,
+    }))
+  } catch (error) {
+    console.error('Error getting available VA users:', error)
+    return []
+  }
+}
+
+export async function assignQuoteVA(
+  quoteId: number,
+  assignedVaUserId: number | null,
+): Promise<Quote | null> {
+  try {
+    if (assignedVaUserId != null) {
+      const vaUser = await prisma.user.findFirst({
+        where: {
+          id: assignedVaUserId,
+          role: 'ADMIN',
+          deletedAt: null,
+          email: { in: [...VA_USER_EMAILS] },
+        },
+        select: { id: true },
+      })
+      if (!vaUser) {
+        throw new Error('Assigned VA must be Abdullah or Umair')
+      }
+    }
+
+    const updated = await prisma.quote.update({
+      where: { id: quoteId },
+      data: {
+        assignedVaUserId,
+        updatedAt: new Date(),
+      },
+      include: {
+        user: true,
+        assignedVaUser: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        vehicles: true,
+        orders: {
+          where: { deletedAt: null },
+        },
+      },
+    })
+
+    const transformed = transformQuote(updated)
+    transformed.assigned_va = updated.assignedVaUser
+      ? `${updated.assignedVaUser.firstName || ''} ${updated.assignedVaUser.lastName || ''}`.trim()
+      : 'Unassigned'
+    transformed.assigned_va_user_id = updated.assignedVaUserId || null
+    transformed.customer = {
+      id: updated.user.id,
+      name: updated.user.company || `${updated.user.firstName} ${updated.user.lastName}`,
+      contact: {
+        name: `${updated.user.firstName} ${updated.user.lastName}`,
+        email: updated.user.email,
+        phone: updated.user.phone || 'N/A',
+      },
+      company: updated.user.company,
+    } as any
+
+    return transformed
+  } catch (error) {
+    console.error('Error assigning quote VA:', error)
+    throw error
+  }
+}
+
+// Helper function for bulk VA assignment
 export async function bulkAssignVA(
   quoteIds: number[],
   assignedVA: string,
@@ -1118,14 +1290,39 @@ export async function bulkAssignVA(
   if (quoteIds.length === 0) return 0
   
   try {
+    let assignedVaUserId: number | null = null
+
+    if (assignedVA && assignedVA.toLowerCase() !== 'unassigned') {
+      const nameParts = assignedVA.trim().split(/\s+/)
+      const firstName = nameParts[0]
+      const lastName = nameParts.slice(1).join(' ')
+      const vaUser = await prisma.user.findFirst({
+        where: {
+          role: 'ADMIN',
+          deletedAt: null,
+          email: { in: [...VA_USER_EMAILS] },
+          firstName: { equals: firstName, mode: 'insensitive' },
+          ...(lastName
+            ? { lastName: { equals: lastName, mode: 'insensitive' } }
+            : {}),
+        },
+        select: { id: true },
+      })
+      if (!vaUser) {
+        console.error(`bulkAssignVA: no admin user found for "${assignedVA}"`)
+        return 0
+      }
+      assignedVaUserId = vaUser.id
+    }
+
     const result = await prisma.quote.updateMany({
       where: {
         id: { in: quoteIds },
         deletedAt: null
       },
       data: {
-        assignedVA,
-        internalNotes: adminNotes || undefined,
+        assignedVaUserId,
+        ...(adminNotes ? { internalNotes: adminNotes } : {}),
         updatedAt: new Date()
       }
     })

@@ -40,6 +40,66 @@ async function main() {
 
   console.log('✅ Created admin user:', adminUser.email)
 
+  const abdullahPassword = await bcrypt.hash('abdullah123', 10)
+  const abdullahUser = await prisma.user.upsert({
+    where: { email: 'abdullah@centralfleet.ca' },
+    update: {
+      firstName: 'Abdullah',
+      lastName: 'Khan',
+      company: 'Central Fleet',
+      role: 'ADMIN',
+      phone: '(416) 555-0101',
+      contactPerson: 'Abdullah Khan',
+      portalStatus: 'ACTIVE',
+      status: 'ACTIVE',
+    },
+    create: {
+      email: 'abdullah@centralfleet.ca',
+      passwordHash: abdullahPassword,
+      firstName: 'Abdullah',
+      lastName: 'Khan',
+      company: 'Central Fleet',
+      role: 'ADMIN',
+      phone: '(416) 555-0101',
+      contactPerson: 'Abdullah Khan',
+      address: '100 Fleet Street, Toronto, ON M5V 2T6',
+      portalStatus: 'ACTIVE',
+      status: 'ACTIVE',
+      isEmailVerified: true,
+    }
+  })
+  console.log('✅ Created VA admin user:', abdullahUser.email)
+
+  const umairPassword = await bcrypt.hash('umair123', 10)
+  const umairUser = await prisma.user.upsert({
+    where: { email: 'umair@centralfleet.ca' },
+    update: {
+      firstName: 'Umair',
+      lastName: 'Ahmed',
+      company: 'Central Fleet',
+      role: 'ADMIN',
+      phone: '(416) 555-0102',
+      contactPerson: 'Umair Ahmed',
+      portalStatus: 'ACTIVE',
+      status: 'ACTIVE',
+    },
+    create: {
+      email: 'umair@centralfleet.ca',
+      passwordHash: umairPassword,
+      firstName: 'Umair',
+      lastName: 'Ahmed',
+      company: 'Central Fleet',
+      role: 'ADMIN',
+      phone: '(416) 555-0102',
+      contactPerson: 'Umair Ahmed',
+      address: '100 Fleet Street, Toronto, ON M5V 2T6',
+      portalStatus: 'ACTIVE',
+      status: 'ACTIVE',
+      isEmailVerified: true,
+    }
+  })
+  console.log('✅ Created VA admin user:', umairUser.email)
+
   console.log('🎉 Database seeded successfully!')
 }
 

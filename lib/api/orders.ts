@@ -343,8 +343,10 @@ export async function getOrderStats(filters?: {
       in_transit_orders: 0,
       delivered_orders: 0,
       cancelled_orders: 0,
+      active_orders: 0,
+      delivered_today: 0,
       orders_this_month: 0,
-      delivery_rate: 0
+      on_time_rate: null
     }
   }
 }
