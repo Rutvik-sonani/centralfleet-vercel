@@ -49,21 +49,42 @@ export async function POST(request: NextRequest) {
     }
     console.log('Admin API: Creating quote for user ID:', selectedUserId)
 
-    // Resolve organization for selected user (prefer primary organization)
+    const requestedOrgId = parseInt(String(data.organization_id ?? ''), 10)
     let organizationId: number | undefined = undefined
-    const primaryOrg = await (prisma as any).organization.findFirst({
-      where: { primaryUserId: selectedUserId },
-      select: { id: true }
-    })
-    if (primaryOrg?.id) {
-      organizationId = primaryOrg.id
-    } else {
-      const membership = await (prisma as any).organizationMembership.findFirst({
-        where: { userId: selectedUserId },
-        select: { organizationId: true }
+
+    if (!Number.isNaN(requestedOrgId) && requestedOrgId > 0) {
+      const orgMember = await (prisma as any).organizationMembership.findFirst({
+        where: { organizationId: requestedOrgId, userId: selectedUserId },
+        select: { organizationId: true },
       })
-      if (membership?.organizationId) {
-        organizationId = membership.organizationId
+      if (orgMember?.organizationId) {
+        organizationId = orgMember.organizationId
+      } else {
+        const ownedOrg = await (prisma as any).organization.findFirst({
+          where: { id: requestedOrgId, primaryUserId: selectedUserId },
+          select: { id: true },
+        })
+        if (ownedOrg?.id) {
+          organizationId = ownedOrg.id
+        }
+      }
+    }
+
+    if (!organizationId) {
+      const primaryOrg = await (prisma as any).organization.findFirst({
+        where: { primaryUserId: selectedUserId },
+        select: { id: true }
+      })
+      if (primaryOrg?.id) {
+        organizationId = primaryOrg.id
+      } else {
+        const membership = await (prisma as any).organizationMembership.findFirst({
+          where: { userId: selectedUserId },
+          select: { organizationId: true }
+        })
+        if (membership?.organizationId) {
+          organizationId = membership.organizationId
+        }
       }
     }
 
@@ -72,6 +93,7 @@ export async function POST(request: NextRequest) {
     
     // Remove admin-specific fields from the quote data
     delete normalizedData.selected_user_id
+    delete normalizedData.organization_id
     
     // Fix pickup state and zip if they're in wrong format
     if (normalizedData.pickup_state && normalizedData.pickup_state.includes(' ')) {

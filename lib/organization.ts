@@ -548,6 +548,162 @@ export async function getOrganizationOwnerId(userId: number): Promise<number | n
   }
 }
 
+export class OrganizationPrimaryUpdateError extends Error {
+  status: number
+
+  constructor(message: string, status = 400) {
+    super(message)
+    this.name = 'OrganizationPrimaryUpdateError'
+    this.status = status
+  }
+}
+
+export interface SetOrganizationPrimaryResult {
+  organizationId: number
+  organizationName: string
+  previousPrimaryUserId: number | null
+  previousPrimaryName: string | null
+  newPrimaryUserId: number
+  newPrimaryName: string
+}
+
+/**
+ * Transfer organization primary/owner to another member of the same org.
+ * New primary becomes OWNER with active portal access; previous primary is demoted to ADMIN.
+ */
+export async function setOrganizationPrimaryUser(
+  organizationIdOrPrimaryUserId: number,
+  newPrimaryUserId: number
+): Promise<SetOrganizationPrimaryResult> {
+  if (!Number.isInteger(newPrimaryUserId) || newPrimaryUserId <= 0) {
+    throw new OrganizationPrimaryUpdateError('Invalid contact user ID')
+  }
+
+  let organization = await (prisma as any).organization.findUnique({
+    where: { id: organizationIdOrPrimaryUserId },
+    select: { id: true, name: true, primaryUserId: true },
+  })
+
+  if (!organization) {
+    organization = await (prisma as any).organization.findFirst({
+      where: { primaryUserId: organizationIdOrPrimaryUserId },
+      select: { id: true, name: true, primaryUserId: true },
+    })
+  }
+
+  if (!organization) {
+    throw new OrganizationPrimaryUpdateError('Organization not found', 404)
+  }
+
+  const newPrimaryUser = await prisma.user.findFirst({
+    where: {
+      id: newPrimaryUserId,
+      role: 'CUSTOMER',
+      deletedAt: null,
+    },
+    select: { id: true, firstName: true, lastName: true },
+  })
+
+  if (!newPrimaryUser) {
+    throw new OrganizationPrimaryUpdateError('Contact not found', 404)
+  }
+
+  const membership = await (prisma as any).organizationMembership.findFirst({
+    where: {
+      organizationId: organization.id,
+      userId: newPrimaryUserId,
+    },
+    select: { id: true },
+  })
+
+  if (!membership) {
+    throw new OrganizationPrimaryUpdateError(
+      'This contact is not a member of the organization'
+    )
+  }
+
+  const previousPrimaryUserId = organization.primaryUserId || null
+  let previousPrimaryName: string | null = null
+
+  if (previousPrimaryUserId) {
+    const previousPrimaryUser = await prisma.user.findUnique({
+      where: { id: previousPrimaryUserId },
+      select: { firstName: true, lastName: true },
+    })
+    previousPrimaryName = previousPrimaryUser
+      ? `${previousPrimaryUser.firstName} ${previousPrimaryUser.lastName}`.trim()
+      : null
+  }
+
+  const newPrimaryName = `${newPrimaryUser.firstName} ${newPrimaryUser.lastName}`.trim()
+
+  if (previousPrimaryUserId === newPrimaryUserId) {
+    return {
+      organizationId: organization.id,
+      organizationName: organization.name,
+      previousPrimaryUserId,
+      previousPrimaryName,
+      newPrimaryUserId,
+      newPrimaryName,
+    }
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await (tx as any).organization.update({
+      where: { id: organization.id },
+      data: { primaryUserId: newPrimaryUserId },
+    })
+
+    await (tx as any).organizationMembership.update({
+      where: {
+        organizationId_userId: {
+          organizationId: organization.id,
+          userId: newPrimaryUserId,
+        },
+      },
+      data: {
+        role: OrganizationRole.OWNER,
+        portalStatus: PortalStatus.ACTIVE,
+      },
+    })
+
+    if (previousPrimaryUserId && previousPrimaryUserId !== newPrimaryUserId) {
+      const previousMembership = await (tx as any).organizationMembership.findFirst({
+        where: {
+          organizationId: organization.id,
+          userId: previousPrimaryUserId,
+        },
+        select: { id: true },
+      })
+
+      if (previousMembership) {
+        await (tx as any).organizationMembership.update({
+          where: { id: previousMembership.id },
+          data: { role: OrganizationRole.ADMIN },
+        })
+      } else {
+        await (tx as any).organizationMembership.create({
+          data: {
+            organizationId: organization.id,
+            userId: previousPrimaryUserId,
+            role: OrganizationRole.ADMIN,
+            portalStatus: PortalStatus.ACTIVE,
+          },
+        })
+      }
+    }
+  })
+
+  return {
+    organizationId: organization.id,
+    organizationName: organization.name,
+    previousPrimaryUserId,
+    previousPrimaryName,
+    newPrimaryUserId,
+    newPrimaryName,
+  }
+}
+
 /**
  * Create a new organization user
  */

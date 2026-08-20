@@ -222,6 +222,7 @@ export default function CustomerDetailPage() {
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false)
   const [revokingAccess, setRevokingAccess] = useState<string | null>(null)
   const [givingAccess, setGivingAccess] = useState<string | null>(null)
+  const [settingPrimary, setSettingPrimary] = useState<string | null>(null)
   const [suspendingOrganization, setSuspendingOrganization] = useState(false)
   const [showSuspendModal, setShowSuspendModal] = useState(false)
   const [activatingOrganization, setActivatingOrganization] = useState(false)
@@ -895,6 +896,59 @@ export default function CustomerDetailPage() {
     }
   }
 
+  const handleSetPrimary = async (contact: Contact) => {
+    if (contact.isPrimary) return
+
+    const willGrantAccess = !contact.hasPortalAccess
+    const confirmMessage = willGrantAccess
+      ? `Make ${contact.name} the primary contact for this organization?\n\nThe current primary will become an Admin. This contact will also get portal access.`
+      : `Make ${contact.name} the primary contact for this organization?\n\nThe current primary will become an Admin.`
+
+    if (!confirm(confirmMessage)) {
+      return
+    }
+
+    const userId = contact.id.startsWith('customer-')
+      ? contact.id.replace('customer-', '')
+      : contact.id
+
+    setSettingPrimary(contact.id)
+    try {
+      const response = await fetch(`/api/admin/customers/${customerId}/set-primary`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ contactUserId: Number(userId) }),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast({
+          title: "Primary contact updated",
+          description: data.message,
+        })
+        await fetchCustomerData()
+      } else {
+        toast({
+          title: "Update failed",
+          description: data.error || "Failed to update primary contact.",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error('Error setting primary contact:', error)
+      toast({
+        title: "Update failed",
+        description: "Failed to update primary contact. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setSettingPrimary(null)
+    }
+  }
+
   const handleSuspendOrganization = () => {
     setShowSuspendModal(true)
   }
@@ -1511,6 +1565,26 @@ export default function CustomerDetailPage() {
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-2">
+                            {!contact.isPrimary && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleSetPrimary(contact)}
+                                disabled={settingPrimary === contact.id}
+                              >
+                                {settingPrimary === contact.id ? (
+                                  <>
+                                    <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                    Updating...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Star className="h-4 w-4 mr-1" />
+                                    Set as Primary
+                                  </>
+                                )}
+                              </Button>
+                            )}
                             {contact.hasPortalAccess ? (
                               <>
                                 <Button

@@ -39,7 +39,7 @@ import { createQuote } from "@/lib/api/quotes"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
-import UserSearchDropdown from "@/components/ui/user-search-dropdown"
+import OrganizationContactPicker from "@/components/ui/organization-contact-picker"
 import AddressModal, { Address } from "@/components/ui/address-modal"
 import { VinScanButton } from "@/components/admin/vin-barcode-scanner"
 
@@ -397,6 +397,9 @@ export default function QuoteRequestPage() {
   
   // User selection state
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [selectedContactUserId, setSelectedContactUserId] = useState<number | null>(null)
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState<number | null>(null)
+  const [initialOrganizationId, setInitialOrganizationId] = useState<number | undefined>(undefined)
   const [isLoadingAddressData, setIsLoadingAddressData] = useState(false)
   
   // Main state
@@ -467,6 +470,37 @@ export default function QuoteRequestPage() {
   const [showPickupAddressBook, setShowPickupAddressBook] = useState(false)
   const [showDeliveryAddressBook, setShowDeliveryAddressBook] = useState(false)
   const [showAddAddressModal, setShowAddAddressModal] = useState(false)
+
+  useEffect(() => {
+    const customer = new URLSearchParams(window.location.search).get("customer")
+    const id = customer ? parseInt(customer, 10) : NaN
+    if (!Number.isNaN(id) && id > 0) {
+      setInitialOrganizationId(id)
+    }
+  }, [])
+
+  const handleContactSelection = (selection: {
+    userId: number | null
+    organizationId: number | null
+    contact: { userId: number; name: string; email: string; phone: string; role: string } | null
+    organization: { organization_name: string } | null
+  }) => {
+    setSelectedOrganizationId(selection.organizationId)
+    if (!selection.userId || !selection.contact) {
+      setSelectedUser(null)
+      return
+    }
+    setSelectedUser({
+      id: selection.userId,
+      email: selection.contact.email,
+      name: selection.contact.name,
+      phone: selection.contact.phone,
+      company_name: selection.organization?.organization_name || "",
+      role: selection.contact.role,
+      quotes_count: 0,
+      orders_count: 0,
+    })
+  }
 
 
 
@@ -1310,7 +1344,11 @@ export default function QuoteRequestPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...quoteData, selected_user_id: selectedUser.id })
+        body: JSON.stringify({
+          ...quoteData,
+          selected_user_id: selectedUser.id,
+          organization_id: selectedOrganizationId || undefined,
+        })
       })
       
       const data = await response.json()
@@ -1710,40 +1748,19 @@ export default function QuoteRequestPage() {
             <CardContent className="p-4 md:p-6">
               <div className="space-y-3">
                 <div>
-                  <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select User</h3>
-                  <p className="text-sm text-gray-600 mb-4">Choose the user you want to create a quote for</p>
+                  <h3 className="text-lg md:text-xl font-semibold text-gray-900 mb-2">Select Customer</h3>
+                  <p className="text-sm text-gray-600 mb-4">
+                    Choose an organization, then pick the contact this quote should belong to. Primary is selected by default, but you can change it.
+                  </p>
                 </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="md:col-span-2">
-                    <UserSearchDropdown
-                      onUserSelect={setSelectedUser}
-                      selectedUser={selectedUser}
-                      placeholder="Search and select user..."
-                      error={errors.submit?.includes('select a user') ? 'Please select a user' : undefined}
-                    />
-                  </div>
-                  
-                  {selectedUser && (
-                    <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <p className="text-sm font-medium text-green-900">Selected User</p>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-green-800 font-medium truncate">
-                            {selectedUser.company_name || 'No company'}
-                            {(selectedUser.name || selectedUser.email) && (
-                              <span className="text-xs text-green-700 ml-2">({selectedUser.name || selectedUser.email})</span>
-                            )}
-                          </p>
-                        </div>
-                        <p className="text-xs text-green-600 ml-2 flex-shrink-0">ID: {selectedUser.id} • {selectedUser.quotes_count} quotes</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <OrganizationContactPicker
+                  selectedContactUserId={selectedContactUserId}
+                  onContactUserIdChange={setSelectedContactUserId}
+                  onSelectionChange={handleContactSelection}
+                  initialOrganizationId={initialOrganizationId}
+                  error={errors.submit?.includes('select a user') ? 'Please select a contact' : undefined}
+                />
               </div>
             </CardContent>
           </Card>

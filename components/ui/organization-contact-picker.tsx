@@ -9,14 +9,14 @@ import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-interface OrganizationOption {
+export interface OrganizationOption {
   organization_id: number
   organization_name: string
   primary_contact_name: string
   primary_contact_email: string
 }
 
-interface ContactOption {
+export interface ContactOption {
   userId: number
   name: string
   email: string
@@ -25,10 +25,20 @@ interface ContactOption {
   isPrimary: boolean
 }
 
+export interface OrganizationContactSelection {
+  userId: number | null
+  organizationId: number | null
+  contact: ContactOption | null
+  organization: OrganizationOption | null
+}
+
 interface OrganizationContactPickerProps {
   selectedContactUserId: number | null
   onContactUserIdChange: (userId: number | null) => void
+  onSelectionChange?: (selection: OrganizationContactSelection) => void
+  initialOrganizationId?: number
   disabled?: boolean
+  error?: string
 }
 
 function parseContactUserId(contactId: string): number | null {
@@ -43,7 +53,10 @@ function parseContactUserId(contactId: string): number | null {
 export default function OrganizationContactPicker({
   selectedContactUserId,
   onContactUserIdChange,
+  onSelectionChange,
+  initialOrganizationId,
   disabled = false,
+  error,
 }: OrganizationContactPickerProps) {
   const [isOrgOpen, setIsOrgOpen] = useState(false)
   const [orgSearchTerm, setOrgSearchTerm] = useState("")
@@ -53,6 +66,26 @@ export default function OrganizationContactPicker({
   const [contacts, setContacts] = useState<ContactOption[]>([])
   const [loadingContacts, setLoadingContacts] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const didHydrateInitialOrg = useRef(false)
+  const onContactUserIdChangeRef = useRef(onContactUserIdChange)
+  const onSelectionChangeRef = useRef(onSelectionChange)
+
+  onContactUserIdChangeRef.current = onContactUserIdChange
+  onSelectionChangeRef.current = onSelectionChange
+
+  const emitSelection = (
+    organization: OrganizationOption | null,
+    contact: ContactOption | null
+  ) => {
+    const userId = contact?.userId ?? null
+    onContactUserIdChangeRef.current(userId)
+    onSelectionChangeRef.current?.({
+      userId,
+      organizationId: organization?.organization_id ?? null,
+      contact,
+      organization,
+    })
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -114,7 +147,7 @@ export default function OrganizationContactPicker({
   const loadContactsForOrganization = async (organization: OrganizationOption) => {
     setLoadingContacts(true)
     setContacts([])
-    onContactUserIdChange(null)
+    emitSelection(organization, null)
 
     try {
       const response = await fetch(
@@ -147,7 +180,7 @@ export default function OrganizationContactPicker({
       const primaryContact =
         mappedContacts.find((contact) => contact.isPrimary) || mappedContacts[0] || null
       if (primaryContact) {
-        onContactUserIdChange(primaryContact.userId)
+        emitSelection(organization, primaryContact)
       }
     } catch (error) {
       console.error("Error fetching organization contacts:", error)
@@ -156,6 +189,35 @@ export default function OrganizationContactPicker({
       setLoadingContacts(false)
     }
   }
+
+  useEffect(() => {
+    if (!initialOrganizationId || didHydrateInitialOrg.current || disabled) return
+    didHydrateInitialOrg.current = true
+
+    const hydrateInitialOrganization = async () => {
+      try {
+        const response = await fetch(
+          `/api/admin/customers/${initialOrganizationId}?scope=organization`
+        )
+        const data = await response.json()
+        if (!data.success || !data.customer?.organization_id) return
+
+        const organization: OrganizationOption = {
+          organization_id: data.customer.organization_id,
+          organization_name:
+            data.customer.organization_name || data.customer.name || "Unnamed organization",
+          primary_contact_name: data.customer.contactPerson || "",
+          primary_contact_email: data.customer.email || "",
+        }
+        setSelectedOrganization(organization)
+        await loadContactsForOrganization(organization)
+      } catch (error) {
+        console.error("Error loading initial organization:", error)
+      }
+    }
+
+    void hydrateInitialOrganization()
+  }, [initialOrganizationId, disabled])
 
   const handleOrganizationSelect = (organization: OrganizationOption) => {
     setSelectedOrganization(organization)
@@ -180,7 +242,7 @@ export default function OrganizationContactPicker({
         <Button
           type="button"
           variant="outline"
-          className={`w-full justify-between h-10 px-3 py-2 text-left ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+          className={`w-full justify-between h-10 px-3 py-2 text-left ${disabled ? "opacity-50 cursor-not-allowed" : ""} ${error ? "border-red-500" : ""}`}
           onClick={() => !disabled && setIsOrgOpen(!isOrgOpen)}
           disabled={disabled}
         >
@@ -191,6 +253,7 @@ export default function OrganizationContactPicker({
           </span>
           <ChevronDown className={`h-4 w-4 transition-transform ${isOrgOpen ? "rotate-180" : ""}`} />
         </Button>
+        {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
 
         {isOrgOpen && !disabled && (
           <Card className="absolute z-50 w-full mt-1 max-h-80 overflow-hidden shadow-lg border">
@@ -284,7 +347,11 @@ export default function OrganizationContactPicker({
             <>
               <Select
                 value={selectedContactUserId ? String(selectedContactUserId) : undefined}
-                onValueChange={(value) => onContactUserIdChange(parseInt(value, 10))}
+                onValueChange={(value) => {
+                  const userId = parseInt(value, 10)
+                  const contact = contacts.find((item) => item.userId === userId) || null
+                  emitSelection(selectedOrganization, contact)
+                }}
                 disabled={disabled}
               >
                 <SelectTrigger>
