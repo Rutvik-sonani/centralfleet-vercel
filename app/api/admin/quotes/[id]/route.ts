@@ -480,17 +480,17 @@ export async function PATCH(
         routeData = {
           // Use existing values as fallback, update only provided fields
           pickup_address: route.pickup?.address || currentQuote.pickupAddress,
-          pickup_city: currentQuote.pickupCity,
-          pickup_state: currentQuote.pickupState,
-          pickup_zip: currentQuote.pickupZip,
+          pickup_city: route.pickup?.city !== undefined ? route.pickup.city : currentQuote.pickupCity,
+          pickup_state: route.pickup?.state !== undefined ? route.pickup.state : currentQuote.pickupState,
+          pickup_zip: route.pickup?.zip !== undefined ? route.pickup.zip : currentQuote.pickupZip,
           pickup_date: route.pickup?.date || currentQuote.pickupDate,
           pickup_contact_name: route.pickup?.contact || currentQuote.pickupContactName,
           pickup_contact_phone: route.pickup?.phone || currentQuote.pickupContactPhone,
           
           delivery_address: route.delivery?.address || currentQuote.deliveryAddress,
-          delivery_city: currentQuote.deliveryCity,
-          delivery_state: currentQuote.deliveryState,
-          delivery_zip: currentQuote.deliveryZip,
+          delivery_city: route.delivery?.city !== undefined ? route.delivery.city : currentQuote.deliveryCity,
+          delivery_state: route.delivery?.state !== undefined ? route.delivery.state : currentQuote.deliveryState,
+          delivery_zip: route.delivery?.zip !== undefined ? route.delivery.zip : currentQuote.deliveryZip,
           delivery_date: route.delivery?.date || currentQuote.deliveryDate,
           delivery_contact_name: route.delivery?.contact || currentQuote.deliveryContactName,
           delivery_contact_phone: route.delivery?.phone || currentQuote.deliveryContactPhone
@@ -534,6 +534,15 @@ export async function PATCH(
         if (routeData.pickup_contact_phone !== undefined) {
           updateData.pickupContactPhone = routeData.pickup_contact_phone
         }
+        if (routeData.pickup_city !== undefined) {
+          updateData.pickupCity = routeData.pickup_city
+        }
+        if (routeData.pickup_state !== undefined) {
+          updateData.pickupState = routeData.pickup_state
+        }
+        if (routeData.pickup_zip !== undefined) {
+          updateData.pickupZip = routeData.pickup_zip
+        }
         
         if (routeData.delivery_address !== undefined) {
           updateData.deliveryAddress = routeData.delivery_address
@@ -549,6 +558,15 @@ export async function PATCH(
         }
         if (routeData.delivery_contact_phone !== undefined) {
           updateData.deliveryContactPhone = routeData.delivery_contact_phone
+        }
+        if (routeData.delivery_city !== undefined) {
+          updateData.deliveryCity = routeData.delivery_city
+        }
+        if (routeData.delivery_state !== undefined) {
+          updateData.deliveryState = routeData.delivery_state
+        }
+        if (routeData.delivery_zip !== undefined) {
+          updateData.deliveryZip = routeData.delivery_zip
         }
         
         // Update route information directly with Prisma

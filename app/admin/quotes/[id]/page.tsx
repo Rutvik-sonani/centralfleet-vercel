@@ -375,6 +375,24 @@ const buildCityState = (city?: string | null, state?: string | null): string => 
   return value || "N/A"
 }
 
+function extractCityFromPlace(place?: google.maps.places.PlaceResult): string {
+  const components = place?.address_components
+  if (!components?.length) return ""
+  const locality = components.find((component) => component.types.includes("locality"))
+  const postalTown = components.find((component) => component.types.includes("postal_town"))
+  const sublocality = components.find((component) =>
+    component.types.includes("sublocality") || component.types.includes("administrative_area_level_2")
+  )
+  return locality?.long_name || postalTown?.long_name || sublocality?.long_name || ""
+}
+
+function extractProvinceFromPlace(place?: google.maps.places.PlaceResult): string {
+  const province = place?.address_components?.find((component) =>
+    component.types.includes("administrative_area_level_1")
+  )
+  return (province?.short_name || "").toUpperCase()
+}
+
 export default function AdminQuoteDetailsPage() {
   const params = useParams()
   const router = useRouter()
@@ -460,10 +478,14 @@ export default function AdminQuoteDetailsPage() {
     transportType: "",
     // Route fields
     pickupAddress: "",
+    pickupCity: "",
+    pickupState: "",
     pickupDate: "",
     pickupContact: "",
     pickupPhone: "",
     deliveryAddress: "",
+    deliveryCity: "",
+    deliveryState: "",
     deliveryDate: "",
     deliveryContact: "",
     deliveryPhone: "",
@@ -2555,10 +2577,14 @@ Central Fleet Team`,
       setEditValues({
         ...editValues,
         pickupAddress: quote.route?.pickup?.address || "",
+        pickupCity: quote.route?.pickup?.city || "",
+        pickupState: quote.route?.pickup?.state || "",
         pickupDate: quote.route?.pickup?.date || "",
         pickupContact: quote.route?.pickup?.contact || "",
         pickupPhone: quote.route?.pickup?.phone || "",
         deliveryAddress: quote.route?.delivery?.address || "",
+        deliveryCity: quote.route?.delivery?.city || "",
+        deliveryState: quote.route?.delivery?.state || "",
         deliveryDate: quote.route?.delivery?.date || "",
         deliveryContact: quote.route?.delivery?.contact || "",
         deliveryPhone: quote.route?.delivery?.phone || "",
@@ -2718,12 +2744,16 @@ Central Fleet Team`,
             route: {
               pickup: {
                 address: editValues.pickupAddress,
+                city: editValues.pickupCity,
+                state: editValues.pickupState,
                 date: editValues.pickupDate,
                 contact: editValues.pickupContact,
                 phone: editValues.pickupPhone
               },
               delivery: {
                 address: editValues.deliveryAddress,
+                city: editValues.deliveryCity,
+                state: editValues.deliveryState,
                 date: editValues.deliveryDate,
                 contact: editValues.deliveryContact,
                 phone: editValues.deliveryPhone
@@ -2778,10 +2808,14 @@ Central Fleet Team`,
       transportType: "",
       // Route fields
       pickupAddress: "",
+      pickupCity: "",
+      pickupState: "",
       pickupDate: "",
       pickupContact: "",
       pickupPhone: "",
       deliveryAddress: "",
+      deliveryCity: "",
+      deliveryState: "",
       deliveryDate: "",
       deliveryContact: "",
       deliveryPhone: "",
@@ -5141,9 +5175,34 @@ Central Fleet Team`,
                             label=""
                             placeholder="Pickup address"
                             value={editValues.pickupAddress || ""}
-                            onChange={(value) => setEditValues({ ...editValues, pickupAddress: value })}
+                            onChange={(value, placeDetails) => {
+                              const cityFromPlace = extractCityFromPlace(placeDetails)
+                              const provinceFromPlace = extractProvinceFromPlace(placeDetails)
+                              setEditValues({
+                                ...editValues,
+                                pickupAddress: value,
+                                ...(cityFromPlace ? { pickupCity: cityFromPlace } : {}),
+                                ...(provinceFromPlace ? { pickupState: provinceFromPlace } : {}),
+                              })
+                            }}
                             className="w-full"
                           />
+                          <div className="grid grid-cols-3 gap-2">
+                            <Input
+                              value={editValues.pickupCity || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupCity: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="City"
+                              className="col-span-2"
+                            />
+                            <Input
+                              value={editValues.pickupState || ""}
+                              onChange={(e) => setEditValues({ ...editValues, pickupState: e.target.value.toUpperCase() })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Prov"
+                              maxLength={2}
+                            />
+                          </div>
                           <Input
                             value={editValues.pickupPhone || ""}
                             onChange={(e) => setEditValues({ ...editValues, pickupPhone: e.target.value })}
@@ -5202,9 +5261,34 @@ Central Fleet Team`,
                             label=""
                             placeholder="Delivery address"
                             value={editValues.deliveryAddress || ""}
-                            onChange={(value) => setEditValues({ ...editValues, deliveryAddress: value })}
+                            onChange={(value, placeDetails) => {
+                              const cityFromPlace = extractCityFromPlace(placeDetails)
+                              const provinceFromPlace = extractProvinceFromPlace(placeDetails)
+                              setEditValues({
+                                ...editValues,
+                                deliveryAddress: value,
+                                ...(cityFromPlace ? { deliveryCity: cityFromPlace } : {}),
+                                ...(provinceFromPlace ? { deliveryState: provinceFromPlace } : {}),
+                              })
+                            }}
                             className="w-full"
                           />
+                          <div className="grid grid-cols-3 gap-2">
+                            <Input
+                              value={editValues.deliveryCity || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryCity: e.target.value })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="City"
+                              className="col-span-2"
+                            />
+                            <Input
+                              value={editValues.deliveryState || ""}
+                              onChange={(e) => setEditValues({ ...editValues, deliveryState: e.target.value.toUpperCase() })}
+                              onKeyDown={handleKeyDown}
+                              placeholder="Prov"
+                              maxLength={2}
+                            />
+                          </div>
                           <Input
                             value={editValues.deliveryPhone || ""}
                             onChange={(e) => setEditValues({ ...editValues, deliveryPhone: e.target.value })}

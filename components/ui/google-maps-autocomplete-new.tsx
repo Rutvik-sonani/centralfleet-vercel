@@ -1,8 +1,14 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Loader } from "@googlemaps/js-api-loader"
 import { Label } from "@/components/ui/label"
+import {
+  GOOGLE_MAPS_ERROR_PATTERN,
+  isGoogleAutocompleteBroken,
+  isGoogleMapsAuthFailed,
+  loadGoogleMaps,
+  onGoogleMapsAuthFailure,
+} from "@/lib/google-maps-loader"
 
 interface GoogleMapsAutocompleteProps {
   id: string
@@ -16,8 +22,8 @@ interface GoogleMapsAutocompleteProps {
   required?: boolean
 }
 
-const GOOGLE_ERROR_PATTERN = /oops!?\s*something went wrong/i
 const LOAD_TIMEOUT_MS = 8000
+const MANUAL_MESSAGE = "Address lookup is unavailable. You can type the address manually."
 
 export default function GoogleMapsAutocomplete({
   id,
@@ -34,10 +40,18 @@ export default function GoogleMapsAutocomplete({
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
   const observerRef = useRef<MutationObserver | null>(null)
   const isInitializedRef = useRef(false)
+  const onChangeRef = useRef(onChange)
   const [mode, setMode] = useState<"loading" | "autocomplete" | "manual">("loading")
   const [loadMessage, setLoadMessage] = useState<string | null>(null)
+  const modeRef = useRef(mode)
+
+  onChangeRef.current = onChange
+  modeRef.current = mode
 
   const enableManualMode = (message?: string) => {
+    if (modeRef.current === "manual") return
+    modeRef.current = "manual"
+
     if (autocompleteRef.current) {
       try {
         google.maps.event.clearInstanceListeners(autocompleteRef.current)
@@ -51,39 +65,85 @@ export default function GoogleMapsAutocomplete({
       observerRef.current = null
     }
     isInitializedRef.current = false
+
+    const currentValue = inputRef.current?.value || value || ""
+    if (GOOGLE_MAPS_ERROR_PATTERN.test(currentValue)) {
+      onChangeRef.current("")
+    }
+
     setMode("manual")
-    setLoadMessage(message || "Address autocomplete unavailable. You can type the address manually.")
+    setLoadMessage(message || MANUAL_MESSAGE)
   }
+
+  const enableManualModeRef = useRef(enableManualMode)
+  enableManualModeRef.current = enableManualMode
+
+  useEffect(() => {
+    return onGoogleMapsAuthFailure(() => {
+      enableManualModeRef.current("Google Maps failed to authenticate. You can type the address manually.")
+    })
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     let timeoutId: ReturnType<typeof setTimeout> | null = null
+    const errorCheckTimers: ReturnType<typeof setTimeout>[] = []
+
+    const watchForGoogleError = (input: HTMLInputElement) => {
+      const check = () => {
+        if (cancelled) return
+        if (isGoogleAutocompleteBroken(input) || isGoogleMapsAuthFailed()) {
+          enableManualModeRef.current("Google address lookup failed. You can type the address manually.")
+        }
+      }
+
+      const observer = new MutationObserver(() => {
+        const containers = document.querySelectorAll(".pac-container")
+        containers.forEach(container => {
+          const htmlContainer = container as HTMLElement
+          htmlContainer.style.zIndex = "9999"
+          htmlContainer.style.pointerEvents = "auto"
+
+          const items = htmlContainer.querySelectorAll(".pac-item")
+          items.forEach(item => {
+            const htmlItem = item as HTMLElement
+            htmlItem.style.pointerEvents = "auto"
+            htmlItem.style.cursor = "pointer"
+          })
+        })
+        check()
+      })
+
+      observer.observe(input, { attributes: true, attributeFilter: ["class", "placeholder", "value"] })
+      observer.observe(document.body, { childList: true, subtree: true })
+      observerRef.current = observer
+
+      errorCheckTimers.push(setTimeout(check, 200))
+      errorCheckTimers.push(setTimeout(check, 800))
+      errorCheckTimers.push(setTimeout(check, 2000))
+    }
 
     const initializeAutocomplete = async () => {
       if (isInitializedRef.current || !inputRef.current) return
+      if (isGoogleMapsAuthFailed()) {
+        enableManualModeRef.current("Google Maps failed to authenticate. You can type the address manually.")
+        return
+      }
 
       timeoutId = setTimeout(() => {
         if (!cancelled && !isInitializedRef.current) {
           console.warn("Google Maps autocomplete timed out; falling back to manual input")
-          enableManualMode("Address autocomplete is taking too long. You can type the address manually.")
+          enableManualModeRef.current("Address autocomplete is taking too long. You can type the address manually.")
         }
       }, LOAD_TIMEOUT_MS)
 
       try {
-        const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-
-        if (!apiKey) {
-          throw new Error("Google Maps API key not configured")
-        }
-
-        const loader = new Loader({
-          apiKey,
-          version: "weekly",
-          libraries: ["places"]
-        })
-
-        await loader.load()
+        await loadGoogleMaps()
         if (cancelled) return
+        if (isGoogleMapsAuthFailed()) {
+          enableManualModeRef.current("Google Maps failed to authenticate. You can type the address manually.")
+          return
+        }
 
         await new Promise(resolve => setTimeout(resolve, 200))
         if (cancelled) return
@@ -93,6 +153,7 @@ export default function GoogleMapsAutocomplete({
 
         const tryCreateAutocomplete = () => {
           if (cancelled || !inputRef.current || autocompleteRef.current) return
+          if (modeRef.current === "manual") return
 
           const input = inputRef.current
           const rect = input.getBoundingClientRect()
@@ -127,55 +188,6 @@ export default function GoogleMapsAutocomplete({
               ]
             })
 
-            setTimeout(() => {
-              const containers = document.querySelectorAll(".pac-container")
-              containers.forEach(container => {
-                const htmlContainer = container as HTMLElement
-                htmlContainer.style.zIndex = "9999"
-                htmlContainer.style.pointerEvents = "auto"
-                htmlContainer.style.position = "absolute"
-
-                const items = htmlContainer.querySelectorAll(".pac-item")
-                items.forEach(item => {
-                  const htmlItem = item as HTMLElement
-                  htmlItem.style.pointerEvents = "auto"
-                  htmlItem.style.cursor = "pointer"
-                })
-              })
-            }, 100)
-
-            const observer = new MutationObserver(() => {
-              const containers = document.querySelectorAll(".pac-container")
-              containers.forEach(container => {
-                const htmlContainer = container as HTMLElement
-                htmlContainer.style.zIndex = "9999"
-                htmlContainer.style.pointerEvents = "auto"
-
-                const items = htmlContainer.querySelectorAll(".pac-item")
-                items.forEach(item => {
-                  const htmlItem = item as HTMLElement
-                  htmlItem.style.pointerEvents = "auto"
-                  htmlItem.style.cursor = "pointer"
-                })
-              })
-
-              // Google sometimes injects its error into/near the input
-              if (
-                GOOGLE_ERROR_PATTERN.test(input.value) ||
-                GOOGLE_ERROR_PATTERN.test(input.getAttribute("placeholder") || "") ||
-                Array.from(containers).some(c => GOOGLE_ERROR_PATTERN.test(c.textContent || ""))
-              ) {
-                if (GOOGLE_ERROR_PATTERN.test(input.value)) {
-                  input.value = ""
-                  onChange("")
-                }
-                enableManualMode("Google address lookup failed. You can type the address manually.")
-              }
-            })
-
-            observer.observe(document.body, { childList: true, subtree: true })
-            observerRef.current = observer
-
             autocomplete.addListener("place_changed", () => {
               const place = autocomplete.getPlace()
 
@@ -189,9 +201,9 @@ export default function GoogleMapsAutocomplete({
                 if (isValidCountry) {
                   const displayValue = place.formatted_address
                   input.value = displayValue
-                  onChange(displayValue, place)
+                  onChangeRef.current(displayValue, place)
                 } else {
-                  onChange("", undefined)
+                  onChangeRef.current("", undefined)
                   input.value = ""
                   alert("Please select an address in Canada or the United States only.")
                 }
@@ -203,9 +215,10 @@ export default function GoogleMapsAutocomplete({
             if (timeoutId) clearTimeout(timeoutId)
             setMode("autocomplete")
             setLoadMessage(null)
+            watchForGoogleError(input)
           } catch (createError) {
             console.error("Error creating Google Places Autocomplete:", createError)
-            enableManualMode("Google address lookup failed. You can type the address manually.")
+            enableManualModeRef.current("Google address lookup failed. You can type the address manually.")
           }
         }
 
@@ -213,7 +226,7 @@ export default function GoogleMapsAutocomplete({
       } catch (error) {
         console.error("Error loading Google Maps:", error)
         if (!cancelled) {
-          enableManualMode("Google Maps failed to load. You can type the address manually.")
+          enableManualModeRef.current("Google Maps failed to load. You can type the address manually.")
         }
       } finally {
         if (timeoutId) clearTimeout(timeoutId)
@@ -225,6 +238,7 @@ export default function GoogleMapsAutocomplete({
     return () => {
       cancelled = true
       if (timeoutId) clearTimeout(timeoutId)
+      errorCheckTimers.forEach(clearTimeout)
       if (autocompleteRef.current) {
         try {
           google.maps.event.clearInstanceListeners(autocompleteRef.current)
@@ -243,9 +257,11 @@ export default function GoogleMapsAutocomplete({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value
-    if (GOOGLE_ERROR_PATTERN.test(newValue)) {
-      enableManualMode("Google address lookup failed. You can type the address manually.")
-      onChange("")
+    if (GOOGLE_MAPS_ERROR_PATTERN.test(newValue) || isGoogleAutocompleteBroken(e.target)) {
+      enableManualModeRef.current("Google address lookup failed. You can type the address manually.")
+      if (GOOGLE_MAPS_ERROR_PATTERN.test(newValue)) {
+        onChangeRef.current("")
+      }
       return
     }
     onChange(newValue)
@@ -253,9 +269,11 @@ export default function GoogleMapsAutocomplete({
 
   useEffect(() => {
     if (inputRef.current && value !== undefined) {
-      if (GOOGLE_ERROR_PATTERN.test(value)) {
-        enableManualMode("Google address lookup failed. You can type the address manually.")
-        onChange("")
+      if (GOOGLE_MAPS_ERROR_PATTERN.test(value) || isGoogleAutocompleteBroken(inputRef.current)) {
+        enableManualModeRef.current("Google address lookup failed. You can type the address manually.")
+        if (GOOGLE_MAPS_ERROR_PATTERN.test(value)) {
+          onChangeRef.current("")
+        }
         return
       }
       if (inputRef.current.value !== value) {
@@ -288,9 +306,10 @@ export default function GoogleMapsAutocomplete({
                 ? "Type full address manually"
                 : placeholder
           }
-          value={GOOGLE_ERROR_PATTERN.test(value) ? "" : value}
+          value={GOOGLE_MAPS_ERROR_PATTERN.test(value) ? "" : value}
           onChange={handleInputChange}
           disabled={disabled}
+          readOnly={false}
           autoComplete="street-address"
           className={`mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 text-sm ${
             error ? "border-red-300 focus:ring-red-500 focus:border-red-500" : ""
