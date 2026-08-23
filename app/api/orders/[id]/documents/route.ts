@@ -158,7 +158,7 @@ export async function POST(
     const validDocumentTypes = [
       'INSURANCE', 'REGISTRATION', 'LICENSE', 'CERTIFICATE', 
       'CONTRACT', 'INVOICE', 'BILL_OF_LADING', 'DELIVERY_RECEIPT', 
-      'PHOTO', 'DAMAGE_REPORT', 'INSPECTION', 'OTHER'
+      'PHOTO', 'DAMAGE_REPORT', 'INSPECTION', 'RELEASE_FORM', 'OTHER'
     ]
 
     if (!validDocumentTypes.includes(type)) {
@@ -203,6 +203,9 @@ export async function POST(
         break
       case 'INSPECTION':
         documentType = 'inspection'
+        break
+      case 'RELEASE_FORM':
+        documentType = 'release_form'
         break
       case 'OTHER':
         documentType = 'OTHER'

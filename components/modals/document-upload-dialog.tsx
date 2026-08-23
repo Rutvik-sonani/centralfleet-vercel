@@ -31,6 +31,7 @@ const DOCUMENT_TYPES = [
   { value: 'PHOTO', label: 'Photo' },
   { value: 'DAMAGE_REPORT', label: 'Damage Report' },
   { value: 'INSPECTION', label: 'Inspection Report' },
+  { value: 'RELEASE_FORM', label: 'Release form' },
   { value: 'OTHER', label: 'Other' }
 ]
 

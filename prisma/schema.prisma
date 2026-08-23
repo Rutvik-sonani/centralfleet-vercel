@@ -1337,6 +1337,7 @@ enum DocumentType {
   photo
   damage_report
   inspection
+  release_form
 }
 
 enum DocumentStatus {

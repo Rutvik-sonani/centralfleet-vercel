@@ -127,6 +127,7 @@ const documentTypes = [
   { value: 'PHOTO', label: 'Photo' },
   { value: 'DAMAGE_REPORT', label: 'Damage Report' },
   { value: 'INSPECTION', label: 'Inspection' },
+  { value: 'RELEASE_FORM', label: 'Release form' },
   { value: 'OTHER', label: 'Other' }
 ]
 

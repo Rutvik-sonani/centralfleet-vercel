@@ -51,6 +51,8 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   'PHOTO': 'Photo',
   'DAMAGE_REPORT': 'Damage Report',
   'INSPECTION': 'Inspection Report',
+  'RELEASE_FORM': 'Release form',
+  'release_form': 'Release form',
   'OTHER': 'Other'
 }
 
