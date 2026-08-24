@@ -5902,10 +5902,10 @@ Central Fleet Team`,
                         return matchById || matchByName
                       })
                       const hasReceivedQuote = !!receivedQuoteForSignal
-                      const matchLabelEffective = hasReceivedQuote ? "Live Quote" : matchLabel
-                      const matchBadgeClassEffective = hasReceivedQuote
-                        ? "bg-blue-100 text-blue-800"
-                        : matchBadgeClass
+                      // Keep Exact / Near / Reverse as the rate source even when a
+                      // live carrier quote is merged onto this historical card.
+                      const matchLabelEffective = matchLabel
+                      const matchBadgeClassEffective = matchBadgeClass
                       const availabilitySent =
                         signal.carrierId != null && carrierRequestStatuses[String(signal.carrierId)]?.isAvailabilityRequest
                       const isSelected = hasReceivedQuote && selectedReceivedQuote === receivedQuoteForSignal.id
@@ -6110,6 +6110,32 @@ Central Fleet Team`,
                         const receivedUpdatedAtText = receivedQuote?.receivedAt
                           ? format(new Date(receivedQuote.receivedAt), "MMM d, yyyy")
                           : "Received"
+                        const extraMatchType = matchedSignal?.matchType
+                        const extraMatchLabel =
+                          extraMatchType === "exact"
+                            ? "Exact Match"
+                            : extraMatchType === "reverse"
+                              ? "Reverse Route"
+                              : extraMatchType === "near"
+                                ? "Near Match"
+                                : "Live Quote"
+                        const extraMatchBadgeClass =
+                          extraMatchType === "exact"
+                            ? "bg-green-100 text-green-800"
+                            : extraMatchType === "reverse"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-blue-100 text-blue-800"
+                        const extraPickupDistanceText =
+                          matchedSignal?.pickupDistanceKm != null
+                            ? `Pickup +${matchedSignal.pickupDistanceKm.toFixed(1)} km`
+                            : null
+                        const extraDropoffDistanceText =
+                          matchedSignal?.dropoffDistanceKm != null
+                            ? `Dropoff +${matchedSignal.dropoffDistanceKm.toFixed(1)} km`
+                            : null
+                        const extraNearDistanceText = [extraPickupDistanceText, extraDropoffDistanceText]
+                          .filter(Boolean)
+                          .join(" • ")
 
                         return (
                           <div
@@ -6128,10 +6154,16 @@ Central Fleet Team`,
 
                             <div className="mt-3 flex items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
-                                <Badge className="bg-blue-100 text-blue-800">Live Quote</Badge>
+                                <Badge className={extraMatchBadgeClass}>{extraMatchLabel}</Badge>
                               </div>
                               <span className="text-xs text-gray-500">{receivedUpdatedAtText}</span>
                             </div>
+                            {extraMatchType === "near" && extraNearDistanceText && (
+                              <p className="mt-2 text-xs text-blue-700">{extraNearDistanceText}</p>
+                            )}
+                            {extraMatchType === "near" && !extraNearDistanceText && (
+                              <p className="mt-2 text-xs text-blue-700">Within 30-40 km nearby band</p>
+                            )}
 
                             <div className="mt-3">
                               <div className="grid grid-cols-3 gap-2">
