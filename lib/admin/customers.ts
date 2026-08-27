@@ -1,5 +1,6 @@
 import { prisma } from '../prisma'
 import { Prisma } from '@prisma/client'
+import { getRelatedOrganizationIds, recordBelongsToOrganizations } from './organization-ids'
 
 /** One row in the admin list = one organization + its primary contact user. */
 export interface CustomerOrganizationSummary {
@@ -552,7 +553,7 @@ export interface DetailedCustomer extends Customer {
 }
 
 // Get detailed customer information with all related data
-export async function getDetailedCustomer(customerId: number) {
+export async function getDetailedCustomer(customerId: number, options?: { organizationId?: number }) {
   try {
     const user = await prisma.user.findUnique({
       where: { 
@@ -599,37 +600,49 @@ export async function getDetailedCustomer(customerId: number) {
       return null
     }
 
-    // Load child users via OrganizationMembership (current schema).
-    const orgWithMembers = await (prisma as any).organization.findFirst({
-      where: { primaryUserId: customerId },
-      include: {
-        memberships: {
-          select: {
-            portalStatus: true,
-            role: true,
-            userId: true,
-            user: {
+    const membershipInclude = {
+      select: {
+        portalStatus: true,
+        role: true,
+        userId: true,
+        user: {
+          include: {
+            quotes: true,
+            orders: {
               include: {
-                quotes: true,
-                orders: {
-                  include: {
-                    invoices: true
-                  }
-                },
-                invoices: true,
-                addresses: {
-                  orderBy: [
-                    { isMain: 'desc' },
-                    { isPersonal: 'desc' },
-                    { createdAt: 'asc' }
-                  ]
-                }
+                invoices: true
               }
+            },
+            invoices: true,
+            addresses: {
+              orderBy: [
+                { isMain: 'desc' as const },
+                { isPersonal: 'desc' as const },
+                { createdAt: 'asc' as const }
+              ]
             }
           }
         }
       }
-    })
+    }
+
+    // Load child users via OrganizationMembership (current schema).
+    const orgWithMembers = options?.organizationId
+      ? await prisma.organization.findUnique({
+          where: { id: options.organizationId },
+          include: { memberships: membershipInclude },
+        })
+      : await prisma.organization.findFirst({
+          where: { primaryUserId: customerId },
+          include: { memberships: membershipInclude },
+        })
+
+    const companyOrgIds = options?.organizationId
+      ? await getRelatedOrganizationIds(options.organizationId)
+      : null
+
+    const inCompany = (record: { organizationId?: number | null; deletedAt?: Date | null }) =>
+      !record.deletedAt && recordBelongsToOrganizations(record.organizationId, companyOrgIds)
 
     const memberships: any[] = orgWithMembers?.memberships || []
     const ownerMembership = memberships.find((m: any) => m.userId === customerId)
@@ -641,35 +654,40 @@ export async function getDetailedCustomer(customerId: number) {
       membershipPortalStatus: m.portalStatus,
     }))
 
-    // Initialize with main user's data
-    let totalQuotes = user.quotes?.length || 0
-    let totalOrders = user.orders?.length || 0
-    let totalSpent = user.invoices?.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
+    const primaryQuotes = (user.quotes || []).filter(inCompany)
+    const primaryOrders = (user.orders || []).filter(inCompany)
+    const primaryInvoices = (user.invoices || []).filter(inCompany)
+
+    // Initialize with main user's data for this company only
+    let totalQuotes = primaryQuotes.length
+    let totalOrders = primaryOrders.length
+    let totalSpent = primaryInvoices.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
     
     // Calculate active quotes and orders for main user
     const activeQuoteStatuses = ['REQUESTED', 'SENT', 'SOURCING_RATES', 'READY_FOR_REVIEW', 'CARRIER_ASSIGNED']
     const activeOrderStatuses = ['PENDING', 'CONFIRMED', 'IN_TRANSIT' , 'DELIVERED']
     
-    let activeQuotes = user.quotes?.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
-    let activeOrders = user.orders?.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
+    let activeQuotes = primaryQuotes.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
+    let activeOrders = primaryOrders.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
 
     // Collect all orders from main user and sub-users to find the actual last order date
-    let allOrders = [...(user.orders || [])]
+    let allOrders = [...primaryOrders]
     let lastOrderDate: Date | null = null
 
-    // Add sub-users data (legacy field; currently empty array by default)
+    // Add sub-users data scoped to this company (skip other orgs like test companies)
     organizationUsers.forEach((subUser: any) => {
-      // console.log('subUser', subUser)
-      totalQuotes += subUser.quotes?.length || 0
-      totalOrders += subUser.orders?.length || 0
-      totalSpent += subUser.invoices?.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
+      const subQuotes = (subUser.quotes || []).filter(inCompany)
+      const subOrders = (subUser.orders || []).filter(inCompany)
+      const subInvoices = (subUser.invoices || []).filter(inCompany)
+
+      totalQuotes += subQuotes.length
+      totalOrders += subOrders.length
+      totalSpent += subInvoices.reduce((acc: any, invoice: any) => acc + (parseFloat(invoice.totalAmount?.toString()) || 0), 0) || 0
       
-      // Add active quotes and orders from sub-users
-      activeQuotes += subUser.quotes?.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
-      activeOrders += subUser.orders?.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
+      activeQuotes += subQuotes.filter((quote: any) => activeQuoteStatuses.includes(quote.status))?.length || 0
+      activeOrders += subOrders.filter((order: any) => activeOrderStatuses.includes(order.status))?.length || 0
       
-      // Add sub-user orders to the collection
-      allOrders = [...allOrders, ...(subUser.orders || [])]
+      allOrders = [...allOrders, ...subOrders]
     })
 
     // Find the most recent order date from all users in the company
@@ -783,9 +801,9 @@ export async function getDetailedCustomer(customerId: number) {
         satisfaction: parseFloat(stat.satisfaction.toString())
       })),
       // Recent orders for order history tab - now includes company-wide orders
-      recentOrders: await getCustomerOrders(user.id, { limit: 10 }),
+      recentOrders: await getCustomerOrders(user.id, { limit: 10, organizationId: options?.organizationId }),
       // Customer invoices for billing tab
-      customerInvoices: user.invoices.map(invoice => ({
+      customerInvoices: primaryInvoices.map(invoice => ({
         id: invoice.invoiceId,
         invoice_number: invoice.invoiceId,
         order_id: `CF-${invoice.orderId}`,
@@ -832,7 +850,9 @@ export async function getDetailedCustomerByOrganizationId(organizationId: number
       return null
     }
 
-    const detailed = await getDetailedCustomer(organization.primaryUserId)
+    const detailed = await getDetailedCustomer(organization.primaryUserId, {
+      organizationId: organization.id,
+    })
     if (!detailed) return null
 
     return {
@@ -1265,24 +1285,42 @@ export async function getCustomerOrders(customerId: number, options: {
   limit?: number
   offset?: number
   status?: string
+  organizationId?: number
 } = {}): Promise<CustomerOrder[]> {
   try {
-    // Get all user IDs from organization memberships (main customer + child users)
-    const organization = await (prisma as any).organization.findFirst({
-      where: { primaryUserId: customerId },
-      select: {
-        memberships: {
-          select: { userId: true }
-        }
-      }
-    })
+    const organization = options.organizationId
+      ? await prisma.organization.findUnique({
+          where: { id: options.organizationId },
+          select: {
+            memberships: {
+              select: { userId: true }
+            }
+          }
+        })
+      : await prisma.organization.findFirst({
+          where: { primaryUserId: customerId },
+          select: {
+            memberships: {
+              select: { userId: true }
+            }
+          }
+        })
 
     const membershipUserIds = organization?.memberships?.map((m: any) => m.userId) || []
     const userIds = Array.from(new Set([customerId, ...membershipUserIds]))
 
-    // Get orders from all users in this customer/organization
-    const whereClause: any = { 
-      userId: { in: userIds }
+    const whereClause: Prisma.OrderWhereInput = {
+      deletedAt: null,
+    }
+
+    if (options.organizationId) {
+      const organizationIds = await getRelatedOrganizationIds(options.organizationId)
+      whereClause.OR = [
+        { organizationId: { in: organizationIds } },
+        { AND: [{ organizationId: null }, { userId: { in: userIds } }] },
+      ]
+    } else {
+      whereClause.userId = { in: userIds }
     }
     
     if (options.status) {

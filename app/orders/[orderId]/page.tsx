@@ -128,6 +128,23 @@ interface Order {
 }
 
 
+const getStatusLabel = (status: string) => {
+  switch ((status || "").toLowerCase()) {
+    case "pending":
+      return "Pending"
+    case "confirmed":
+      return "Confirmed"
+    case "in_transit":
+      return "In Transit"
+    case "delivered":
+      return "Delivered"
+    case "cancelled":
+      return "Cancelled"
+    default:
+      return status
+  }
+}
+
 const getStatusColor = (status: string) => {
   switch (status.toLowerCase()) {
     case "delivered":
@@ -171,28 +188,33 @@ const getDateLabel = (status: string, isPickup: boolean) => {
 }
 
 const generateTimeline = (order: Order) => {
+  const status = (order.status || "").toLowerCase()
+
   // If order is cancelled, show only "Order Received" as completed
-  if (order.status === 'cancelled') {
+  if (status === 'cancelled') {
     return [
       {
         step: "Order Received",
         completed: true,
         date: formatTimelineDate(order.created_at),
         time: formatTimelineTime(order.created_at),
-        current: false
+        current: false,
+        detail: null as string | null,
       },
       {
         step: "Order Cancelled",
         completed: true,
         date: formatTimelineDate(order.updated_at),
         time: formatTimelineTime(order.updated_at),
-        current: true
+        current: true,
+        detail: null as string | null,
       }
     ]
   }
 
   const estimatedPickup = order.estimated_pickup_date ?? undefined
   const estimatedDelivery = order.estimated_delivery_date ?? undefined
+  const isPickedUp = ['in_transit', 'delivered'].includes(status)
 
   const timeline = [
     {
@@ -200,49 +222,56 @@ const generateTimeline = (order: Order) => {
       completed: true,
       date: formatTimelineDate(order.created_at),
       time: formatTimelineTime(order.created_at),
-      current: false
+      current: status === 'pending',
+      detail: null as string | null,
     },
     {
       step: "Order Confirmed",
-      completed: order.status !== 'pending',
-      date: order.status !== 'pending' ? formatTimelineDate(order.updated_at) : null,
-      time: order.status !== 'pending' ? formatTimelineTime(order.updated_at) : null,
-      current: false
+      completed: status !== 'pending',
+      date: status !== 'pending' ? formatTimelineDate(order.updated_at) : null,
+      time: status !== 'pending' ? formatTimelineTime(order.updated_at) : null,
+      current: false,
+      detail: null as string | null,
     },
     {
       step: "Order Awaiting Pickup",
-      completed: ['in_transit', 'delivered'].includes(order.status),
-      date: ['in_transit', 'delivered'].includes(order.status)
+      completed: isPickedUp,
+      date: isPickedUp
         ? (order.actual_pickup_date ? formatTimelineDate(order.actual_pickup_date) : null)
         : (estimatedPickup ? `Est. pickup ${formatTimelineDate(estimatedPickup)}` : null),
-      time: order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
-      current: order.status === 'confirmed'
+      time: isPickedUp && order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
+      current: status === 'confirmed',
+      detail: null as string | null,
     },
     {
       step: "In Transit",
-      completed: order.status === 'delivered',
-      date: ['in_transit', 'delivered'].includes(order.status)
+      completed: status === 'delivered',
+      date: isPickedUp
         ? (order.actual_pickup_date
             ? `Picked up ${formatTimelineDate(order.actual_pickup_date)}`
             : estimatedDelivery
               ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}`
               : null)
         : (estimatedDelivery ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}` : null),
-      time: order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
-      current: order.status === 'in_transit'
+      time: isPickedUp && order.actual_pickup_date ? formatTimelineTime(order.actual_pickup_date) : null,
+      current: status === 'in_transit',
+      detail: status === 'in_transit' && estimatedDelivery
+        ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}`
+        : null,
     },
     {
       step: "Delivered",
-      completed: order.status === 'delivered',
-      date: order.status === 'delivered'
+      completed: status === 'delivered',
+      date: status === 'delivered'
         ? (order.actual_delivery_date
             ? formatTimelineDate(order.actual_delivery_date)
             : estimatedDelivery
               ? formatTimelineDate(estimatedDelivery)
               : null)
-        : (estimatedDelivery ? `Est. delivery ${formatTimelineDate(estimatedDelivery)}` : null),
+        : null,
       time: order.actual_delivery_date ? formatTimelineTime(order.actual_delivery_date) : null,
-      current: order.status === 'delivered'
+      current: false,
+      detail: null as string | null,
     }
   ]
 
@@ -429,7 +458,7 @@ export default function OrderDetailsPage() {
               <div className="flex items-center gap-3 mb-2">
                 <h1 className="text-2xl font-bold text-gray-900">{order.order_id}</h1>
                 <Badge className={`${getStatusColor(order.status)} text-sm px-3 py-1`}>
-                  {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                  {getStatusLabel(order.status)}
                 </Badge>
               </div>
               <p className="text-lg text-gray-700 mb-1">
@@ -474,13 +503,13 @@ export default function OrderDetailsPage() {
                       <div className="flex flex-col items-center mr-4">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-                            step.completed
-                              ? step.current
-                                ? step.step === "Order Cancelled"
-                                  ? "bg-red-600 border-red-600 text-white"
-                                  : "bg-purple-600 border-purple-600 text-white"
-                                : "bg-green-600 border-green-600 text-white"
-                              : "bg-white border-gray-300 text-gray-400"
+                            step.current
+                              ? step.step === "Order Cancelled"
+                                ? "bg-red-600 border-red-600 text-white"
+                                : "bg-blue-600 border-blue-600 text-white"
+                              : step.completed
+                                ? "bg-green-600 border-green-600 text-white"
+                                : "bg-white border-gray-300 text-gray-400"
                           }`}
                         >
                           {step.completed ? (
@@ -491,21 +520,22 @@ export default function OrderDetailsPage() {
                         </div>
                         {index < steps.length - 1 && (
                           <div
-                            className={`w-0.5 h-8 mt-2 ${steps[index + 1].completed ? "bg-green-600" : "bg-gray-300"}`}
+                            className={`w-0.5 h-8 mt-2 ${
+                              steps[index + 1].completed || steps[index + 1].current ? "bg-green-600" : "bg-gray-300"
+                            }`}
                           />
                         )}
                       </div>
                       <div className="flex-1 min-w-0 pt-1">
                         <p
                           className={`text-sm font-medium ${
-                            step.completed 
-                              ? (step.current 
-                                  ? step.step === "Order Cancelled"
-                                    ? "text-red-600"
-                                    : "text-purple-600"
-                                  : "text-gray-900"
-                                ) 
-                              : "text-gray-400"
+                            step.current
+                              ? step.step === "Order Cancelled"
+                                ? "text-red-600"
+                                : "text-blue-600"
+                              : step.completed
+                                ? "text-gray-900"
+                                : "text-gray-400"
                           }`}
                         >
                           {step.step}
@@ -514,6 +544,9 @@ export default function OrderDetailsPage() {
                           <p className="text-xs text-gray-500 mt-1">
                             {step.date} {step.time && `at ${step.time}`}
                           </p>
+                        )}
+                        {step.detail && (
+                          <p className="text-xs text-gray-500 mt-1">{step.detail}</p>
                         )}
                       </div>
                     </div>
@@ -747,7 +780,7 @@ export default function OrderDetailsPage() {
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-500">Status:</span>
                     <Badge className={`${getStatusColor(order.status)} text-xs px-2 py-1`}>
-                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                      {getStatusLabel(order.status)}
                     </Badge>
                   </div>
                   {(order.actual_pickup_date || order.estimated_pickup_date) && (

@@ -7,6 +7,7 @@ import {
   provisionSignupOrganizationMembership,
 } from './organization'
 import { buildEstimatedDateValuesFromTransit } from './utils/date-time'
+import { getRelatedOrganizationRecordFilter } from './admin/organization-ids'
 
 export interface Quote extends PrismaQuote {
   vehicles?: QuoteVehicle[]
@@ -331,22 +332,12 @@ export async function getQuotesByOrganization(
     const whereClause: Prisma.QuoteWhereInput = organizationInfo
       ? {
           deletedAt: null,
-          ...(useStrictOrganizationScope
-            ? {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  ...(legacyOwnerUserId
-                    ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
-                    : []),
-                ],
-              }
-            : {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  // Backward compatibility for legacy rows created before organizationId was populated.
-                  { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
-                ],
-              }),
+          ...(await getRelatedOrganizationRecordFilter({
+            organizationId: organizationInfo.organizationId,
+            memberUserIds: organizationUserIds,
+            legacyOwnerUserId,
+            strict: useStrictOrganizationScope,
+          })),
         }
       : { userId: { in: organizationUserIds }, deletedAt: null }
     
@@ -956,22 +947,12 @@ export async function getQuoteSummaryByOrganization(userId: number) {
     const baseWhere: Prisma.QuoteWhereInput = organizationInfo
       ? {
           deletedAt: null,
-          ...(useStrictOrganizationScope
-            ? {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  ...(legacyOwnerUserId
-                    ? [{ AND: [{ organizationId: null }, { userId: legacyOwnerUserId }] }]
-                    : []),
-                ],
-              }
-            : {
-                OR: [
-                  { organizationId: organizationInfo.organizationId },
-                  // Backward compatibility for legacy rows created before organizationId was populated.
-                  { AND: [{ organizationId: null }, { userId: { in: organizationUserIds } }] },
-                ],
-              }),
+          ...(await getRelatedOrganizationRecordFilter({
+            organizationId: organizationInfo.organizationId,
+            memberUserIds: organizationUserIds,
+            legacyOwnerUserId,
+            strict: useStrictOrganizationScope,
+          })),
         }
       : { userId: { in: organizationUserIds }, deletedAt: null }
     

@@ -10,6 +10,7 @@ import {
 } from '@/lib/invoices'
 import { getAuth } from '@/lib/auth'
 import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
+import { canAccessRelatedOrganization } from '@/lib/admin/organization-ids'
 
 async function canAccessInvoice(user: any, invoice: any): Promise<boolean> {
   if (!user || !invoice) return false
@@ -20,7 +21,7 @@ async function canAccessInvoice(user: any, invoice: any): Promise<boolean> {
   const organizationUserIds = await getOrganizationUserIds(userIdNum)
 
   if (orgInfo && invoice.organizationId) {
-    return invoice.organizationId === orgInfo.organizationId
+    return canAccessRelatedOrganization(orgInfo.organizationId, invoice.organizationId)
   }
 
   return organizationUserIds.includes(invoice.userId)

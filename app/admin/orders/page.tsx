@@ -352,7 +352,7 @@ function AdminOrdersContent() {
   const loadOrganizationName = async (orgId: string) => {
     setIsLoadingOrganizationName(true)
     try {
-      const response = await fetch(`/api/admin/customers/${orgId}`)
+      const response = await fetch(`/api/admin/customers/${orgId}?scope=organization`)
       if (response.ok) {
         const data = await response.json()
         if (data.success && data.customer) {
@@ -439,6 +439,11 @@ function AdminOrdersContent() {
   useEffect(() => {
     loadData()
   }, [searchTerm, statusFilter, sortBy, sortOrder, currentPage, pageSize, quoteParam, customerFilter, userIdFilter, organizationIdFilter, advancedFilters])
+
+  // Keep local organization filter in sync with the URL (customer "View all orders")
+  useEffect(() => {
+    setOrganizationIdFilter(organizationIdParam || "")
+  }, [organizationIdParam])
 
   // Load organization name when organization_id parameter changes
   useEffect(() => {

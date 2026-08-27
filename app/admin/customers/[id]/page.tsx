@@ -240,8 +240,8 @@ export default function CustomerDetailPage() {
   }
 
   const handleViewAllOrders = () => {
-    // Use organization_id filter to show orders for all users in the organization
-    router.push(`/admin/orders?organization_id=${encodeURIComponent(customerId)}`)
+    const organizationId = customer?.organization_id ?? customerId
+    router.push(`/admin/orders?organization_id=${encodeURIComponent(String(organizationId))}`)
   }
 
   const handleViewAllQuotes = () => {

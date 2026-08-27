@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getQuoteById, getQuoteByQuoteId, updateQuoteStatus } from '@/lib/quotes'
 import { getAuth } from '@/lib/auth'
 import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
+import { canAccessRelatedOrganization } from '@/lib/admin/organization-ids'
 
 async function canAccessQuote(
   user: any,
@@ -15,7 +16,7 @@ async function canAccessQuote(
   const organizationUserIds = await getOrganizationUserIds(userIdNum)
 
   if (orgInfo && quote.organizationId) {
-    return quote.organizationId === orgInfo.organizationId
+    return canAccessRelatedOrganization(orgInfo.organizationId, quote.organizationId)
   }
 
   return organizationUserIds.includes(quote.userId)

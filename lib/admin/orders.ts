@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { OrderStatus } from '@prisma/client'
 import { Order } from '../orders'
 import { logStatusChange, createOrderNote } from './order-notes'
+import { getRelatedOrganizationIds } from './organization-ids'
 
 /** Valid OrderStatus enum values for filtering (matches Prisma schema) */
 const VALID_ORDER_STATUSES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED']
@@ -11,6 +12,56 @@ function toValidOrderStatus(value: string | undefined): OrderStatus | undefined 
   if (!value || value === 'all') return undefined
   const upper = value.toUpperCase().replace(/-/g, '_')
   return VALID_ORDER_STATUSES.includes(upper as OrderStatus) ? (upper as OrderStatus) : undefined
+}
+
+function pushAndFilter(where: Prisma.OrderWhereInput, clause: Prisma.OrderWhereInput) {
+  if (!where.AND) {
+    where.AND = [clause]
+    return
+  }
+  if (Array.isArray(where.AND)) {
+    where.AND.push(clause)
+    return
+  }
+  where.AND = [where.AND, clause]
+}
+
+/**
+ * Filter orders for one organization.
+ * Duplicate org rows can share the same company name (different primary users).
+ * Treat those as one company, but never treat organizationId as a userId.
+ */
+async function getOrganizationOrderFilter(organizationId: number): Promise<Prisma.OrderWhereInput> {
+  const [organization, memberships] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { id: true, name: true, primaryUserId: true },
+    }),
+    prisma.organizationMembership.findMany({
+      where: { organizationId },
+      select: { userId: true },
+    }),
+  ])
+
+  const memberUserIds = Array.from(
+    new Set(
+      [
+        ...memberships.map((m) => m.userId),
+        ...(organization?.primaryUserId ? [organization.primaryUserId] : []),
+      ].filter((id): id is number => typeof id === 'number')
+    )
+  )
+
+  const organizationIds = await getRelatedOrganizationIds(organizationId)
+
+  return {
+    OR: [
+      { organizationId: { in: organizationIds } },
+      ...(memberUserIds.length > 0
+        ? [{ AND: [{ organizationId: null }, { userId: { in: memberUserIds } }] }]
+        : []),
+    ],
+  }
 }
 
 async function sendInvoiceEmailWithAttachment(invoiceDbId: number): Promise<void> {
@@ -230,12 +281,7 @@ export async function getAllOrders(filters: AdminOrderFilters = {}): Promise<{
     }
     
     if (filters.organization_id) {
-      // Filter by organization using current schema
-      whereClause.OR = [
-        // Back-compat: some callers may still pass organization userId
-        { userId: filters.organization_id },
-        { organizationId: filters.organization_id },
-      ]
+      pushAndFilter(whereClause, await getOrganizationOrderFilter(filters.organization_id))
     }
     
     if (filters.quote_id) {
@@ -452,10 +498,7 @@ export async function getOrderStats(filters?: {
     }
     
     if (filters?.organization_id) {
-      whereClause.OR = [
-        { userId: filters.organization_id },
-        { organizationId: filters.organization_id },
-      ]
+      pushAndFilter(whereClause, await getOrganizationOrderFilter(filters.organization_id))
     }
     
     if (filters?.customer) {
