@@ -5859,7 +5859,8 @@ Central Fleet Team`,
                         signal.dropoffDistanceKm != null ? `Dropoff +${signal.dropoffDistanceKm.toFixed(1)} km` : null
                       const nearDistanceText = [pickupDistanceText, dropoffDistanceText].filter(Boolean).join(" • ")
 
-                      const receivedQuoteForSignal = carrierQuotesHook.quotes?.find((q: any) => {
+                      const receivedQuoteForSignal = (carrierQuotesHook.quotes || [])
+                        .filter((q: any) => {
                         const qCarrierId = q?.carrierId ?? q?.carrier?.id ?? null
                         const normalizeName = (name: any) =>
                           (name ?? "")
@@ -5900,19 +5901,32 @@ Central Fleet Team`,
                         // Merge received quotes into the right price cards.
                         // If IDs don't match (or are missing), carrier name is a safe fallback.
                         return matchById || matchByName
-                      })
+                        })
+                        .sort((a: any, b: any) => {
+                          const aTime = a?.receivedAt ? new Date(a.receivedAt).getTime() : 0
+                          const bTime = b?.receivedAt ? new Date(b.receivedAt).getTime() : 0
+                          return bTime - aTime
+                        })[0]
                       const hasReceivedQuote = !!receivedQuoteForSignal
-                      // Keep Exact / Near / Reverse as the rate source even when a
-                      // live carrier quote is merged onto this historical card.
-                      const matchLabelEffective = matchLabel
-                      const matchBadgeClassEffective = matchBadgeClass
+                      const liveAmount =
+                        receivedQuoteForSignal?.carrierAmount != null
+                          ? Number(receivedQuoteForSignal.carrierAmount)
+                          : null
+                      const matchLabelEffective = hasReceivedQuote ? "Live Quote" : matchLabel
+                      const matchBadgeClassEffective = hasReceivedQuote
+                        ? "bg-blue-100 text-blue-800"
+                        : matchBadgeClass
                       const availabilitySent =
                         signal.carrierId != null && carrierRequestStatuses[String(signal.carrierId)]?.isAvailabilityRequest
                       const isSelected = hasReceivedQuote && selectedReceivedQuote === receivedQuoteForSignal.id
-                      const displayRate =
+                      const historicalRate =
                         signal.basePrice != null && signal.fuelSurcharge != null
                           ? Math.round(Number(signal.basePrice) * (1 + Number(signal.fuelSurcharge) / 100) * 100) / 100
                           : Number(signal.totalRate || 0)
+                      const displayRate =
+                        hasReceivedQuote && liveAmount != null && Number.isFinite(liveAmount)
+                          ? liveAmount
+                          : historicalRate
                       const receivedUpdatedAtText =
                         hasReceivedQuote
                           ? receivedQuoteForSignal?.receivedAt
@@ -6110,21 +6124,9 @@ Central Fleet Team`,
                         const receivedUpdatedAtText = receivedQuote?.receivedAt
                           ? format(new Date(receivedQuote.receivedAt), "MMM d, yyyy")
                           : "Received"
+                        const extraMatchLabel = "Live Quote"
+                        const extraMatchBadgeClass = "bg-blue-100 text-blue-800"
                         const extraMatchType = matchedSignal?.matchType
-                        const extraMatchLabel =
-                          extraMatchType === "exact"
-                            ? "Exact Match"
-                            : extraMatchType === "reverse"
-                              ? "Reverse Route"
-                              : extraMatchType === "near"
-                                ? "Near Match"
-                                : "Live Quote"
-                        const extraMatchBadgeClass =
-                          extraMatchType === "exact"
-                            ? "bg-green-100 text-green-800"
-                            : extraMatchType === "reverse"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-blue-100 text-blue-800"
                         const extraPickupDistanceText =
                           matchedSignal?.pickupDistanceKm != null
                             ? `Pickup +${matchedSignal.pickupDistanceKm.toFixed(1)} km`

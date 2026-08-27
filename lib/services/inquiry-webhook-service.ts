@@ -864,13 +864,13 @@ export async function buildAdminInquiryBridgeConvertPayload(
 
 async function sendAdminBridgeAction(
   payload: AdminInquiryBridgeUpdatePayload | AdminInquiryBridgeConvertPayload
-): Promise<void> {
+): Promise<string | null> {
   const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
   if (!secret) {
     console.warn(
       '[INQUIRY WEBHOOK] INQUIRY_WEBHOOK_ADMIN_SECRET is not set; skipping admin bridge action'
     )
-    return
+    return null
   }
 
   const label =
@@ -878,7 +878,33 @@ async function sendAdminBridgeAction(
       ? `Admin bridge convert (${payload.action})`
       : `Admin bridge update (${payload.action})`
 
-  await postInquiryWebhook(getAdminWebhookUrl(), payload, secret, label)
+  return postInquiryWebhook(getAdminWebhookUrl(), payload, secret, label)
+}
+
+function stripVehicleIdentityFields(
+  vehicle: Record<string, unknown>
+): Record<string, unknown> {
+  const {
+    id: _id,
+    vehicle_id: _vehicleId,
+    vehicleId: _vehicleIdCamel,
+    ...vehicleWithoutIds
+  } = vehicle
+  return vehicleWithoutIds
+}
+
+function stripVehicleIdsFromPayload(
+  payload: InquiryWebhookJsonPayload
+): InquiryWebhookJsonPayload {
+  if (!('vehicles' in payload) || !Array.isArray(payload.vehicles)) {
+    return payload
+  }
+  return {
+    ...payload,
+    vehicles: payload.vehicles.map((vehicle) =>
+      stripVehicleIdentityFields(vehicle as Record<string, unknown>)
+    ),
+  } as InquiryWebhookJsonPayload
 }
 
 async function runAdminBridgeUpdate(quoteId: number): Promise<void> {
@@ -930,7 +956,7 @@ async function postInquiryWebhook(
   payload: InquiryWebhookJsonPayload,
   secret: string,
   label: string
-): Promise<void> {
+): Promise<string | null> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 15_000)
 
@@ -944,7 +970,7 @@ async function postInquiryWebhook(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${secret}`,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(stripVehicleIdsFromPayload(payload)),
       signal: controller.signal,
     })
 
@@ -954,16 +980,18 @@ async function postInquiryWebhook(
         `[INQUIRY WEBHOOK] ${label} failed (${response.status}) for quote ${quoteId}:`,
         body || response.statusText
       )
-      return
+      return body || response.statusText
     }
 
     console.log(`[INQUIRY WEBHOOK] ${label} sent for quote ${quoteId}`)
+    return null
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error'
     console.error(
       `[INQUIRY WEBHOOK] ${label} error for quote ${quoteId}:`,
       message
     )
+    return message
   } finally {
     clearTimeout(timeout)
   }
