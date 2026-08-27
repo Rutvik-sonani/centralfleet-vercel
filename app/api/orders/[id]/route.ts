@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getOrderById, getOrderByOrderId, updateOrderStatus, updateOrderVehicle, updateOrderRoute, getOrderWithEnhancedDetails } from '@/lib/orders'
 import { getAuth } from '@/lib/auth'
 import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
-import { canAccessRelatedOrganization } from '@/lib/admin/organization-ids'
 
 async function canAccessOrder(user: any, order: any): Promise<boolean> {
   if (!user || !order) return false
@@ -13,7 +12,7 @@ async function canAccessOrder(user: any, order: any): Promise<boolean> {
   const organizationUserIds = await getOrganizationUserIds(userIdNum)
 
   if (orgInfo && order.organizationId) {
-    return canAccessRelatedOrganization(orgInfo.organizationId, order.organizationId)
+    return order.organizationId === orgInfo.organizationId
   }
 
   return organizationUserIds.includes(order.userId)

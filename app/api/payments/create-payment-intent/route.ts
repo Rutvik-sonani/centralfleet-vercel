@@ -3,7 +3,6 @@ import stripe, { formatAmountForStripe } from '@/lib/stripe'
 import { getAuth } from '@/lib/auth'
 import { getInvoiceByInvoiceId } from '@/lib/invoices'
 import { getOrganizationInfo, getOrganizationUserIds } from '@/lib/organization'
-import { canAccessRelatedOrganization } from '@/lib/admin/organization-ids'
 
 export async function POST(request: NextRequest) {
   try {
@@ -40,7 +39,7 @@ export async function POST(request: NextRequest) {
     const orgInfo = await getOrganizationInfo(userIdNum)
     const organizationUserIds = await getOrganizationUserIds(userIdNum)
     const hasOrgAccess = orgInfo
-      ? await canAccessRelatedOrganization(orgInfo.organizationId, invoice.organizationId)
+      ? invoice.organizationId === orgInfo.organizationId
       : organizationUserIds.includes(invoice.userId)
 
     if (!hasOrgAccess) {
