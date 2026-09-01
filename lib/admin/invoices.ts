@@ -388,6 +388,15 @@ export async function updateInvoiceStatus(
       console.error('Error creating invoice status notification:', notifError)
     }
 
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(invoiceId, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (admin status update) failed:', webhookError)
+    }
+
     return await getInvoiceById(invoiceId)
   } catch (error) {
     console.error('Error updating invoice status:', error)
