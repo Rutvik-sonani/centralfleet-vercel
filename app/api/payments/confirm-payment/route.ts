@@ -116,6 +116,15 @@ export async function POST(request: NextRequest) {
       // Don't fail the payment confirmation if notification fails
     }
 
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(updatedInvoice.id, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (payment confirm) failed:', webhookError)
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Payment confirmed and invoice updated',

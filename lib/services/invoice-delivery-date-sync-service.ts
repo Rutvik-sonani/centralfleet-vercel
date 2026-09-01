@@ -60,6 +60,15 @@ export async function syncInvoiceDatesOnDelivery(orderId: number): Promise<void>
       }
     })
 
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(invoice.id, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (delivery date sync) failed:', webhookError)
+    }
+
     if (invoice.zohoInvoiceId) {
       await zohoBooksService.updateInvoiceDatesOnly(invoice.zohoInvoiceId, issueDate, dueDate)
     }

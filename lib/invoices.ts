@@ -790,6 +790,16 @@ export async function createInvoice(data: CreateInvoiceData): Promise<Invoice | 
 
     // Fetch the complete invoice with relations
     const completeInvoice = await getInvoiceById(result.invoice.id)
+
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(result.invoice.id, 'create')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (create) failed:', webhookError)
+    }
+
     return completeInvoice
   } catch (error) {
     console.error('Error creating invoice:', error)
@@ -1098,6 +1108,15 @@ export async function updateInvoiceStatus(
       console.error('Error creating invoice status notification:', notifError)
     }
 
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(id, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (status update) failed:', webhookError)
+    }
+
     return await getInvoiceById(id)
   } catch (error) {
     console.error('Error updating invoice status:', error)
@@ -1257,6 +1276,14 @@ export async function createInvoiceForOrder(orderId: number): Promise<Invoice | 
       })
       console.log('Invoice already exists for order:', orderId)
       console.log('Cancelling existing invoice:', existingInvoice.id)
+      try {
+        const { syncInvoiceBridgeOnInvoiceChange } = await import(
+          '@/lib/services/invoice-webhook-service'
+        )
+        syncInvoiceBridgeOnInvoiceChange(existingInvoice.id, 'update')
+      } catch (webhookError) {
+        console.error('Invoice bridge webhook (cancel existing) failed:', webhookError)
+      }
       // return await getInvoiceById(existingInvoice.id)
     }
 
@@ -1584,6 +1611,15 @@ export async function updateInvoicePricingForOrder(orderId: number): Promise<{
     }
   }
 
+  try {
+    const { syncInvoiceBridgeOnInvoiceChange } = await import(
+      '@/lib/services/invoice-webhook-service'
+    )
+    syncInvoiceBridgeOnInvoiceChange(invoice.id, 'update')
+  } catch (webhookError) {
+    console.error('Invoice bridge webhook (pricing update) failed:', webhookError)
+  }
+
   return {
     updated: true,
     invoiceId: invoice.invoiceId,
@@ -1754,6 +1790,15 @@ export async function updateInvoiceDetails(
       data
     })
 
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(id, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (details update) failed:', webhookError)
+    }
+
     return await getInvoiceById(id)
   } catch (error) {
     console.error('Error updating invoice details:', error)
@@ -1850,6 +1895,15 @@ export async function updateInvoiceLineItems(
       }
     })
 
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(invoiceId, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (line items update) failed:', webhookError)
+    }
+
     return await getInvoiceById(invoiceId)
   } catch (error) {
     console.error('Error updating invoice line items:', error)
@@ -1869,6 +1923,15 @@ export async function updateInvoiceTermsOnly(
       where: { id: invoiceId },
       data: { terms: termsString }
     })
+
+    try {
+      const { syncInvoiceBridgeOnInvoiceChange } = await import(
+        '@/lib/services/invoice-webhook-service'
+      )
+      syncInvoiceBridgeOnInvoiceChange(invoiceId, 'update')
+    } catch (webhookError) {
+      console.error('Invoice bridge webhook (terms update) failed:', webhookError)
+    }
 
     return await getInvoiceById(invoiceId)
   } catch (error) {

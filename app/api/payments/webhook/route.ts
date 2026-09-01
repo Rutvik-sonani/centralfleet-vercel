@@ -59,6 +59,15 @@ export async function POST(request: NextRequest) {
             }
 
             console.log('Invoice updated successfully:', invoiceId)
+
+            try {
+              const { syncInvoiceBridgeOnInvoiceChange } = await import(
+                '@/lib/services/invoice-webhook-service'
+              )
+              syncInvoiceBridgeOnInvoiceChange(updatedInvoice.id, 'update')
+            } catch (webhookError) {
+              console.error('Invoice bridge webhook (stripe webhook) failed:', webhookError)
+            }
           } catch (dbError) {
             console.error('Error updating invoice:', dbError)
           }
