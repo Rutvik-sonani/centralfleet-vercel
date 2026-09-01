@@ -1,5 +1,5 @@
 import { prisma } from './prisma'
-import { OrganizationRole, PortalStatus } from '@prisma/client'
+import { CustomerStatus, OrganizationRole, PortalStatus } from '@prisma/client'
 
 const ORG_NAME_MAX_LEN = 255
 
@@ -599,9 +599,8 @@ export async function setOrganizationPrimaryUser(
     where: {
       id: newPrimaryUserId,
       role: 'CUSTOMER',
-      deletedAt: null,
     },
-    select: { id: true, firstName: true, lastName: true },
+    select: { id: true, firstName: true, lastName: true, deletedAt: true },
   })
 
   if (!newPrimaryUser) {
@@ -649,6 +648,20 @@ export async function setOrganizationPrimaryUser(
   }
 
   await prisma.$transaction(async (tx) => {
+    // Soft-deleted members still appear on the org page. Promoting one to
+    // primary must restore the user, otherwise the customer page 404s.
+    if (newPrimaryUser.deletedAt) {
+      await tx.user.update({
+        where: { id: newPrimaryUserId },
+        data: {
+          deletedAt: null,
+          deletedById: null,
+          status: CustomerStatus.ACTIVE,
+          portalStatus: PortalStatus.ACTIVE,
+        },
+      })
+    }
+
     await (tx as any).organization.update({
       where: { id: organization.id },
       data: { primaryUserId: newPrimaryUserId },
