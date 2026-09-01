@@ -881,7 +881,7 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
     if (updateData.last_name) updateFields.lastName = updateData.last_name
     if (updateData.email) updateFields.email = updateData.email
     if (updateData.phone !== undefined) updateFields.phone = updateData.phone
-    if (updateData.company !== undefined) updateFields.company = updateData.company
+    if (updateData.company !== undefined) updateFields.company = String(updateData.company).trim()
     
     // Customer type
     if (updateData.customer_type) {
@@ -935,6 +935,32 @@ export async function updateCustomer(customerId: number, updateData: any): Promi
       where: { id: customerId },
       data: updateFields
     })
+
+    // Detail page headline is Organization.name (scope=organization). Keep it in sync
+    // with User.company so a rename survives refresh.
+    if (updateFields.company !== undefined) {
+      const requestedOrgId = Number(updateData.organization_id ?? updateData.organizationId)
+      const hasSpecificOrg = Number.isInteger(requestedOrgId) && requestedOrgId > 0
+
+      if (hasSpecificOrg) {
+        await prisma.organization.updateMany({
+          where: { id: requestedOrgId, primaryUserId: customerId },
+          data: { name: updateFields.company },
+        })
+      } else {
+        const ownedOrg = await prisma.organization.findFirst({
+          where: { primaryUserId: customerId },
+          select: { id: true },
+          orderBy: { createdAt: 'asc' },
+        })
+        if (ownedOrg) {
+          await prisma.organization.update({
+            where: { id: ownedOrg.id },
+            data: { name: updateFields.company },
+          })
+        }
+      }
+    }
 
     if (updateFields.portalStatus) {
       const org = await (prisma as any).organization.findFirst({

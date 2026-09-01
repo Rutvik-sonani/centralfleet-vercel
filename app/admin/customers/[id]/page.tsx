@@ -425,7 +425,10 @@ export default function CustomerDetailPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(updatedData),
+        body: JSON.stringify({
+          ...updatedData,
+          organization_id: customer?.organization_id,
+        }),
       })
 
       if (!response.ok) {
@@ -435,10 +438,10 @@ export default function CustomerDetailPage() {
       const result = await response.json()
       
       if (result.success && result.customer) {
-        // Update the customer state with the response from the server
         setCustomer(prevCustomer => ({
           ...prevCustomer,
-          ...updatedData
+          ...updatedData,
+          ...(updatedData.company ? { name: updatedData.company } : {}),
         }))
       } else {
         throw new Error(result.error || 'Failed to update customer')
@@ -530,7 +533,10 @@ export default function CustomerDetailPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ company: trimmedName }),
+        body: JSON.stringify({
+          company: trimmedName,
+          organization_id: customer.organization_id,
+        }),
       })
 
       const result = await response.json()
