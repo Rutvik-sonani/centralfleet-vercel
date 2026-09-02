@@ -9,7 +9,7 @@ import {
   assignQuoteVA,
   getAvailableVAUsers,
 } from '@/lib/admin/quotes'
-import { getQuoteById } from '@/lib/quotes'
+import { getQuoteById, buildQuoteCustomer } from '@/lib/quotes'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { getAuth } from '@/lib/auth'
@@ -407,6 +407,7 @@ export async function PATCH(
           data: pricingData,
           include: {
             user: true,
+            organization: { select: { id: true, name: true } },
             vehicles: true,
             // attachments: true
           }
@@ -418,13 +419,7 @@ export async function PATCH(
           const transformedQuote = transformQuote(updatedQuote)
           
           // Add customer information for backward compatibility
-          transformedQuote.customer = {
-            id: updatedQuote.user.id,
-            first_name: updatedQuote.user.firstName,
-            last_name: updatedQuote.user.lastName,
-            email: updatedQuote.user.email,
-            company: updatedQuote.user.company
-          }
+          transformedQuote.customer = buildQuoteCustomer(updatedQuote)
           
           updatedQuote = transformedQuote
         }
@@ -445,6 +440,15 @@ export async function PATCH(
         updatedQuote = await updateQuotePricing(numericId, pricing)
         await writeQuoteSystemNote(numericId, 'Pricing updated', 'pricing_update')
         message = 'Quote pricing updated successfully'
+      }
+
+      try {
+        const { syncRateBridgeAfterQuoteCustomerPrice } = await import(
+          '@/lib/services/rate-webhook-service'
+        )
+        await syncRateBridgeAfterQuoteCustomerPrice(numericId)
+      } catch (webhookError) {
+        console.error('[RATES WEBHOOK] Customer price webhook failed:', webhookError)
       }
     } else if (action === 'update_route') {
       if (!route) {
@@ -584,13 +588,7 @@ export async function PATCH(
           const transformedQuote = transformQuote(updatedQuote)
           
           // Add customer information for backward compatibility
-          transformedQuote.customer = {
-            id: updatedQuote.user.id,
-            first_name: updatedQuote.user.firstName,
-            last_name: updatedQuote.user.lastName,
-            email: updatedQuote.user.email,
-            company: updatedQuote.user.company
-          }
+          transformedQuote.customer = buildQuoteCustomer(updatedQuote)
           
           updatedQuote = transformedQuote
         }
@@ -809,13 +807,7 @@ export async function PATCH(
           const transformedQuote = transformQuote(updatedQuote)
           
           // Add customer information for backward compatibility
-          transformedQuote.customer = {
-            id: updatedQuote.user.id,
-            first_name: updatedQuote.user.firstName,
-            last_name: updatedQuote.user.lastName,
-            email: updatedQuote.user.email,
-            company: updatedQuote.user.company
-          }
+          transformedQuote.customer = buildQuoteCustomer(updatedQuote)
           
           updatedQuote = transformedQuote
         }
@@ -876,6 +868,7 @@ export async function PATCH(
           },
           include: {
             user: true,
+            organization: { select: { id: true, name: true } },
             vehicles: true,
             quoteNotes: {
               orderBy: { createdAt: 'desc' }
@@ -888,13 +881,7 @@ export async function PATCH(
           const transformedQuote = transformQuote(updatedQuote)
           
           // Add customer information for backward compatibility
-          transformedQuote.customer = {
-            id: updatedQuote.user.id,
-            first_name: updatedQuote.user.firstName,
-            last_name: updatedQuote.user.lastName,
-            email: updatedQuote.user.email,
-            company: updatedQuote.user.company
-          }
+          transformedQuote.customer = buildQuoteCustomer(updatedQuote)
           
           updatedQuote = transformedQuote
         }

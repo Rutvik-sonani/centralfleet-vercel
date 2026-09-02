@@ -4,6 +4,7 @@ import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
 import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
+import { syncRateBridgeFromQuote } from '@/lib/services/rate-webhook-service'
 
 function parseCityState(location: string): { city: string; state: string } {
   const trimmed = (location || '').trim()
@@ -433,6 +434,27 @@ export async function PATCH(
       })
       message = 'Quote pricing updated successfully'
 
+      const quoteForLane = carrierQuote.quote as {
+        pickupCity?: string | null
+        pickupState?: string | null
+        pickupAddress?: string | null
+        deliveryCity?: string | null
+        deliveryState?: string | null
+        deliveryAddress?: string | null
+        vehicles?: Array<{ type?: string | null }>
+      }
+      if (carrierQuote.carrier?.id) {
+        await syncRateBridgeFromQuote({
+          quote: quoteForLane,
+          quoteId: carrierQuote.quoteId,
+          carrierId: carrierQuote.carrier.id,
+          action: 'update',
+          vehicleType: quoteForLane.vehicles?.[0]?.type,
+          carrierRate: Number(updatedQuote.carrierAmount),
+          customerRate: Number(updatedQuote.customerAmount),
+        })
+      }
+
     } else if (action === 'edit_received_quote') {
       // Update received quote details
       const hasValidUntilField = Boolean(pricing && Object.prototype.hasOwnProperty.call(pricing, 'validUntil'))
@@ -488,6 +510,8 @@ export async function PATCH(
         const carrierId = carrierQuote.carrier?.id
         const carrierName = (carrierQuote.carrier?.name || '').trim()
 
+        let laneRateAction: 'create' | 'update' | null = null
+
         if (Number.isFinite(baseRate) && baseRate > 0 && Number.isFinite(fuelSurchargePercent) && fuelSurchargePercent >= 0 && carrierId) {
           const existingRate = await prisma.rate.findFirst({
             where: {
@@ -518,6 +542,8 @@ export async function PATCH(
               totalRate: true
             }
           })
+
+          laneRateAction = existingRate ? 'update' : 'create'
 
           if (existingRate) {
             const prevBase = Number(existingRate.basePrice)
@@ -617,6 +643,22 @@ export async function PATCH(
               userId: parseInt(adminId)
             })
           }
+
+          await syncRateBridgeFromQuote({
+            quote: quoteData,
+            quoteId: carrierQuote.quoteId,
+            carrierId,
+            action: laneRateAction || 'create',
+            vehicleType,
+            carrierRate: computedTotalRate,
+            customerRate:
+              Number(pricing?.customerAmount ?? carrierQuote.customerAmount) ||
+              undefined,
+            pickupCity: fromCity,
+            pickupProvince: fromState,
+            deliveryCity: toCity,
+            deliveryProvince: toState,
+          })
         }
       }
 

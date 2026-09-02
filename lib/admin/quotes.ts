@@ -1,6 +1,6 @@
 import { prisma } from '../prisma'
 import { Prisma } from '@prisma/client'
-import { Quote, QuoteVehicle } from '../quotes'
+import { Quote, QuoteVehicle, buildQuoteCustomer } from '../quotes'
 
 export interface AdminQuoteFilters {
   status?: string
@@ -157,6 +157,7 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
             email: true,
           }
         },
+        organization: { select: { id: true, name: true } },
         vehicles: true,
         orders: {
           where: {
@@ -182,14 +183,12 @@ export async function getAllQuotes(filters: AdminQuoteFilters = {}): Promise<{
       
       // Add admin-specific fields
       transformed.customer = {
-        id: quote.user.id,
-        name: quote.user.company || `${quote.user.firstName} ${quote.user.lastName}`,
+        ...buildQuoteCustomer(quote),
         contact: {
-          name: `${quote.user.firstName} ${quote.user.lastName}`,
+          name: `${quote.user.firstName} ${quote.user.lastName}`.trim(),
           email: quote.user.email,
           phone: quote.user.phone || 'N/A'
         },
-        company: quote.user.company
       }
       
       // Add admin fields
@@ -450,6 +449,7 @@ export async function updateQuotePricing(
       data,
       include: {
         user: true,
+        organization: { select: { id: true, name: true } },
         vehicles: true,
         // attachments: true
       }
@@ -458,13 +458,7 @@ export async function updateQuotePricing(
     const transformed = transformQuote(updatedQuote)
     
     // Add customer information
-    transformed.customer = {
-      id: updatedQuote.user.id,
-      first_name: updatedQuote.user.firstName,
-      last_name: updatedQuote.user.lastName,
-      email: updatedQuote.user.email,
-      company: updatedQuote.user.company
-    }
+    transformed.customer = buildQuoteCustomer(updatedQuote)
     
     const { syncInquiryBridgeOnQuoteUpdate } = await import(
       '../services/inquiry-webhook-service'
@@ -588,13 +582,7 @@ export async function updateQuoteStatus(
     const transformed = transformQuote(result)
     
     // Add customer information
-    transformed.customer = {
-      id: result.user.id,
-      first_name: result.user.firstName,
-      last_name: result.user.lastName,
-      email: result.user.email,
-      company: result.user.company
-    }
+    transformed.customer = buildQuoteCustomer(result)
 
     const { syncInquiryBridgeOnQuoteUpdate } = await import(
       '../services/inquiry-webhook-service'
@@ -715,6 +703,7 @@ export async function updateQuoteRoute(
       },
       include: {
         user: true,
+        organization: { select: { id: true, name: true } },
         vehicles: true
       }
     })
@@ -722,13 +711,7 @@ export async function updateQuoteRoute(
     const transformed = transformQuote(updatedQuote)
     
     // Add customer information
-    transformed.customer = {
-      id: updatedQuote.user.id,
-      first_name: updatedQuote.user.firstName,
-      last_name: updatedQuote.user.lastName,
-      email: updatedQuote.user.email,
-      company: updatedQuote.user.company
-    }
+    transformed.customer = buildQuoteCustomer(updatedQuote)
     
     return transformed
   } catch (error) {
@@ -750,6 +733,7 @@ export async function updateQuoteInstructions(
       },
       include: {
         user: true,
+        organization: { select: { id: true, name: true } },
         vehicles: true
       }
     })
@@ -757,13 +741,7 @@ export async function updateQuoteInstructions(
     const transformed = transformQuote(updatedQuote)
     
     // Add customer information
-    transformed.customer = {
-      id: updatedQuote.user.id,
-      first_name: updatedQuote.user.firstName,
-      last_name: updatedQuote.user.lastName,
-      email: updatedQuote.user.email,
-      company: updatedQuote.user.company
-    }
+    transformed.customer = buildQuoteCustomer(updatedQuote)
     
     return transformed
   } catch (error) {
@@ -896,13 +874,7 @@ export async function updateQuoteFull(
     const transformed = transformQuote(result)
     
     // Add customer information
-    transformed.customer = {
-      id: result.user.id,
-      first_name: result.user.firstName,
-      last_name: result.user.lastName,
-      email: result.user.email,
-      company: result.user.company
-    }
+    transformed.customer = buildQuoteCustomer(result)
 
     const { syncInquiryBridgeOnQuoteUpdate } = await import(
       '../services/inquiry-webhook-service'
@@ -973,13 +945,7 @@ export async function updateQuoteVehicles(
     const transformed = transformQuote(result)
     
     // Add customer information
-    transformed.customer = {
-      id: result.user.id,
-      first_name: result.user.firstName,
-      last_name: result.user.lastName,
-      email: result.user.email,
-      company: result.user.company
-    }
+    transformed.customer = buildQuoteCustomer(result)
 
     const { syncInquiryBridgeOnQuoteUpdate } = await import(
       '../services/inquiry-webhook-service'
@@ -1031,6 +997,7 @@ export async function getQuotesByDateRange(
       },
       include: {
         user: true,
+        organization: { select: { id: true, name: true } },
         vehicles: true,
         // attachments: true
       },
@@ -1043,13 +1010,7 @@ export async function getQuotesByDateRange(
       const transformed = transformQuote(quote)
       
       // Add customer information
-      transformed.customer = {
-        id: quote.user.id,
-        first_name: quote.user.firstName,
-        last_name: quote.user.lastName,
-        email: quote.user.email,
-        company: quote.user.company
-      }
+      transformed.customer = buildQuoteCustomer(quote)
       
       return transformed
     })

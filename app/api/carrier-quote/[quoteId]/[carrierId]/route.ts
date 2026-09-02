@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { RateSourceType } from '@prisma/client'
 import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
+import { syncRateBridgeFromQuote } from '@/lib/services/rate-webhook-service'
 
 function parseCityState(location: string): { city: string; state: string } {
   const trimmed = (location || '').trim()
@@ -952,6 +953,30 @@ export async function POST(
         updatedByDisplay: 'Carrier Quote Portal',
       })
     }
+
+    await syncRateBridgeFromQuote({
+      quote,
+      quoteId: quote.id,
+      carrierId: carrier.id,
+      action: 'create',
+      vehicleType: rateRowsToProcess[0]?.vehicleType || quote.vehicles?.[0]?.type,
+      carrierRate: computedTotalRate,
+      customerRate: customerAmountNum,
+      pickupCity: fromCity,
+      pickupProvince: fromState,
+      deliveryCity: toCity,
+      deliveryProvince: toState,
+      pricingOverrides: rateRowsToProcess.map((row) => {
+        const total = row.fuelIncluded
+          ? roundCurrency(row.baseAmount)
+          : roundCurrency(row.baseAmount * (1 + row.fuelPercent / 100))
+        return {
+          vehicleType: row.vehicleType,
+          carrierRate: total,
+          customerRate: roundCurrency(total * 1.15),
+        }
+      }),
+    })
 
     return NextResponse.json({
       success: true,

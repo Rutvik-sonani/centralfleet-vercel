@@ -95,6 +95,41 @@ export interface CreateQuoteData {
   }[]
 }
 
+const quoteOrganizationInclude = {
+  select: { id: true, name: true },
+} as const
+
+/** Customer label is the quote's organization, not User.company (stale across multi-org). */
+export function buildQuoteCustomer(quote: {
+  organizationId?: number | null
+  organization?: { id?: number; name?: string | null } | null
+  user?: {
+    id: number
+    firstName?: string | null
+    lastName?: string | null
+    email?: string | null
+    company?: string | null
+    phone?: string | null
+  } | null
+}) {
+  const user = quote.user
+  const orgName = quote.organization?.name?.trim() || ''
+  const personName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim()
+  const displayName = orgName || user?.company?.trim() || personName || 'Unknown Customer'
+  const orgId = quote.organization?.id ?? quote.organizationId ?? null
+
+  return {
+    id: orgId || user?.id,
+    name: displayName,
+    first_name: user?.firstName || '',
+    last_name: user?.lastName || '',
+    email: user?.email || '',
+    company: displayName,
+    phone: user?.phone || undefined,
+    contact: personName || displayName,
+  }
+}
+
 // Helper function to generate unique quote ID (must use `tx` when called inside an interactive transaction)
 async function generateQuoteId(tx: Prisma.TransactionClient): Promise<string> {
   const today = new Date().toISOString().slice(0, 10).replace(/-/g, '')
@@ -152,20 +187,31 @@ export async function createQuote(data: CreateQuoteData): Promise<Quote | null> 
     }
 
     if (resolvedOrgId == null) {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: data.user_id },
-        select: { company: true, role: true },
+      // Never match an org by User.company for users who already belong to one —
+      // company stays on the original org (e.g. Ste-Marie) after switching to another.
+      const existingMembership = await (prisma as any).organizationMembership.findFirst({
+        where: { userId: data.user_id, portalStatus: 'ACTIVE' },
+        select: { organizationId: true },
+        orderBy: { updatedAt: 'desc' },
       })
-      if (dbUser?.role === 'CUSTOMER') {
-        const provisioned = await provisionSignupOrganizationMembership(
-          data.user_id,
-          dbUser.company || 'Organization',
-          { setAsActiveOrganization: false }
-        )
-        if (provisioned) {
-          resolvedOrgId =
-            (await getOrganizationInfo(data.user_id))?.organizationId ??
-            provisioned.organizationId
+      if (existingMembership?.organizationId) {
+        resolvedOrgId = existingMembership.organizationId
+      } else {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: data.user_id },
+          select: { company: true, role: true },
+        })
+        if (dbUser?.role === 'CUSTOMER') {
+          const provisioned = await provisionSignupOrganizationMembership(
+            data.user_id,
+            dbUser.company || 'Organization',
+            { setAsActiveOrganization: false }
+          )
+          if (provisioned) {
+            resolvedOrgId =
+              (await getOrganizationInfo(data.user_id))?.organizationId ??
+              provisioned.organizationId
+          }
         }
       }
     }
@@ -423,7 +469,8 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
             lastName: true,
             email: true,
           }
-        }
+        },
+        organization: quoteOrganizationInclude,
       }
     })
     
@@ -444,15 +491,7 @@ export async function getQuoteById(id: number): Promise<Quote | null> {
     })
     
     // Add customer information for backward compatibility
-    transformedQuote.customer = {
-      id: quote.user.id,
-      first_name: quote.user.firstName,
-      last_name: quote.user.lastName,
-      email: quote.user.email,
-      company: quote.user.company,
-      phone: quote.user.phone,
-      contact: `${quote.user.firstName} ${quote.user.lastName}`.trim()
-    } as any
+    transformedQuote.customer = buildQuoteCustomer(quote) as any
 
     ;(transformedQuote as any).assigned_va = quote.assignedVaUser
       ? `${quote.assignedVaUser.firstName || ''} ${quote.assignedVaUser.lastName || ''}`.trim()
@@ -487,7 +526,8 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
             lastName: true,
             email: true,
           }
-        }
+        },
+        organization: quoteOrganizationInclude,
       }
     })
     
@@ -496,15 +536,7 @@ export async function getQuoteByQuoteId(quoteId: string): Promise<Quote | null> 
     const transformedQuote = transformQuote(quote)
     
     // Add customer information for backward compatibility
-    transformedQuote.customer = {
-      id: quote.user.id,
-      first_name: quote.user.firstName,
-      last_name: quote.user.lastName,
-      email: quote.user.email,
-      company: quote.user.company,
-      phone: quote.user.phone,
-      contact: `${quote.user.firstName} ${quote.user.lastName}`.trim()
-    } as any
+    transformedQuote.customer = buildQuoteCustomer(quote) as any
 
     ;(transformedQuote as any).assigned_va = quote.assignedVaUser
       ? `${quote.assignedVaUser.firstName || ''} ${quote.assignedVaUser.lastName || ''}`.trim()

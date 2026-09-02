@@ -117,14 +117,19 @@ export async function POST(request: NextRequest) {
     
     console.log('API: Quote created successfully:', quote.quote_id)
 
+    const quoteOrgId =
+      typeof (quote as { organizationId?: number }).organizationId === 'number'
+        ? (quote as { organizationId?: number }).organizationId
+        : organization_id
+
     notifyCustomerInquiryWebhook({
       userId,
-      organizationId: organization_id,
+      organizationId: quoteOrgId,
       quote,
       requestData: {
         ...normalizedData,
         user_id: userId,
-        organization_id,
+        organization_id: quoteOrgId,
       },
     })
     

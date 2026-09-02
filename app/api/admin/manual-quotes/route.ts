@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
 import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
+import { syncRateBridgeFromQuote } from '@/lib/services/rate-webhook-service'
 
 function parseCityState(location: string): { city: string; state: string } {
   const trimmed = (location || '').trim()
@@ -419,6 +420,34 @@ export async function POST(request: NextRequest) {
         }
       })
       carrierFuelUpdatedCount = affectedRates
+    }
+
+    console.log('[RATES WEBHOOK] Manual quote saved, sending lane webhook', {
+      fromCity,
+      fromState,
+      toCity,
+      toState,
+      carrierId: carrier.id,
+      vehicleType,
+      carrierRate: computedTotalRate,
+    })
+    try {
+      await syncRateBridgeFromQuote({
+        quote,
+        quoteId: quote.id,
+        carrierId: carrier.id,
+        action: existingRate ? 'update' : 'create',
+        vehicleType,
+        carrierRate: computedTotalRate,
+        // Manual quote create has no customer price yet — send 0, do not copy carrier rate.
+        customerRate: 0,
+        pickupCity: fromCity,
+        pickupProvince: fromState,
+        deliveryCity: toCity,
+        deliveryProvince: toState,
+      })
+    } catch (webhookError) {
+      console.error('[RATES WEBHOOK] Manual quote webhook failed:', webhookError)
     }
 
     return NextResponse.json({

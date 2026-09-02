@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAuth } from '@/lib/auth'
+import { getAuth, setAuthCookie } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
 export async function POST(request: NextRequest) {
@@ -52,6 +52,15 @@ export async function POST(request: NextRequest) {
       data: {
         notificationPreferences: nextPrefs as any
       }
+    })
+
+    await setAuthCookie({
+      id: parseInt(user.id),
+      email: user.email,
+      role: user.role,
+      organizationRole: membership.role,
+      organizationId: membership.organization.id,
+      organizationName: membership.organization.name,
     })
 
     return NextResponse.json({

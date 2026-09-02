@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { syncRateBridgeOnLaneChange } from '@/lib/services/rate-webhook-service'
 
 async function updatedByDisplay(): Promise<string> {
   try {
@@ -107,6 +108,7 @@ export async function PATCH(
       select: {
         id: true,
         rateId: true,
+        carrierId: true,
         carrierName: true,
         fromCity: true,
         fromState: true,
@@ -169,6 +171,19 @@ export async function PATCH(
           newTotalRate: totalRate,
           updatedBy,
         },
+      })
+    }
+
+    if (rate.carrierId) {
+      await syncRateBridgeOnLaneChange({
+        carrierId: rate.carrierId,
+        pickupCity: rate.fromCity,
+        pickupProvince: rate.fromState,
+        deliveryCity: rate.toCity,
+        deliveryProvince: rate.toState,
+        action: 'update',
+        currentVehicleType: rate.vehicleType,
+        currentCarrierRate: totalRate,
       })
     }
 
