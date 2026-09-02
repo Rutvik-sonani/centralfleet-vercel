@@ -4,6 +4,7 @@ import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
 import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
+import { syncRateBridgeOnLaneChange } from '@/lib/services/rate-webhook-service'
 
 async function geocodeLocation(location: string): Promise<{ lat: number; lng: number } | null> {
   const apiKey = process.env.GOOGLE_MAPS_API_KEY
@@ -199,6 +200,19 @@ export async function POST(request: NextRequest) {
           return created
         })
 
+        if (existing.carrierId || carrier?.id) {
+          await syncRateBridgeOnLaneChange({
+            carrierId: existing.carrierId || carrier!.id,
+            pickupCity: from.city,
+            pickupProvince: from.state,
+            deliveryCity: to.city,
+            deliveryProvince: to.state,
+            action: 'update',
+            currentVehicleType: vehicleTypeVal,
+            currentCarrierRate: newTotal,
+          })
+        }
+
         return NextResponse.json({
           success: true,
           rate_id: newRate.rateId,
@@ -246,6 +260,19 @@ export async function POST(request: NextRequest) {
         })
       }
 
+      if (existing.carrierId || carrier?.id) {
+        await syncRateBridgeOnLaneChange({
+          carrierId: existing.carrierId || carrier!.id,
+          pickupCity: from.city,
+          pickupProvince: from.state,
+          deliveryCity: to.city,
+          deliveryProvince: to.state,
+          action: 'update',
+          currentVehicleType: vehicleTypeVal,
+          currentCarrierRate: newTotal,
+        })
+      }
+
       return NextResponse.json({
         success: true,
         rate_id: updated.rateId,
@@ -279,6 +306,19 @@ export async function POST(request: NextRequest) {
         ...( { isDisabled: false } as any ),
       },
     })
+
+    if (carrier?.id) {
+      await syncRateBridgeOnLaneChange({
+        carrierId: carrier.id,
+        pickupCity: from.city,
+        pickupProvince: from.state,
+        deliveryCity: to.city,
+        deliveryProvince: to.state,
+        action: 'create',
+        currentVehicleType: vehicleTypeVal,
+        currentCarrierRate: total,
+      })
+    }
 
     return NextResponse.json({
       success: true,

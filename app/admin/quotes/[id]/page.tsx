@@ -3452,8 +3452,9 @@ Central Fleet Team`,
           // Use organizationId for admin customer detail routing (organization-scoped view).
           id: apiQuote.organizationId || apiQuote.organization_id || apiQuote.user_id || apiQuote.customer?.id || 'UNKNOWN',
           name: apiQuote.customer?.name ||
-            `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
             apiQuote.customer?.company ||
+            apiQuote.organization?.name ||
+            `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
             'Unknown Customer',
           contact: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
           phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || apiQuote.user?.phone || '',

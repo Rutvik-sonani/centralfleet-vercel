@@ -53,6 +53,7 @@ export interface AdminInquiryWebhookPayload {
 
 export interface CustomerInquiryWebhookPayload {
   auth_token: string
+  action: 'create'
   quote_id: string
   inquiry_id: string
   organization_id: string
@@ -407,6 +408,7 @@ export async function buildCustomerInquiryWebhookPayload(
 
   return {
     auth_token: authToken,
+    action: 'create',
     quote_id: bridgeQuoteId,
     inquiry_id: bridgeQuoteId,
     organization_id: organizationIdStr,

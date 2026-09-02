@@ -4,6 +4,7 @@ import { getAuth } from '@/lib/auth'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { RateSourceType } from '@prisma/client'
 import { syncCarrierFuelSurchargeFromRate } from '@/lib/admin/carrierFuelSurcharge'
+import { syncRateBridgeOnLaneChange } from '@/lib/services/rate-webhook-service'
 
 interface ParsedRateRow {
   carrierName: string
@@ -620,6 +621,61 @@ export async function POST(req: NextRequest) {
       if (i + UPLOAD_CHUNK_SIZE < rateRecords.length && UPLOAD_CHUNK_DELAY_MS > 0) {
         await new Promise((r) => setTimeout(r, UPLOAD_CHUNK_DELAY_MS))
       }
+    }
+
+    const laneKeys = new Map<
+      string,
+      {
+        pickupCity: string
+        pickupProvince: string
+        deliveryCity: string
+        deliveryProvince: string
+        action: 'create' | 'update'
+      }
+    >()
+    const addLane = (
+      pickupCity: string,
+      pickupProvince: string,
+      deliveryCity: string,
+      deliveryProvince: string,
+      action: 'create' | 'update'
+    ) => {
+      const key = `${pickupCity}|${pickupProvince}|${deliveryCity}|${deliveryProvince}`.toLowerCase()
+      const existing = laneKeys.get(key)
+      if (!existing) {
+        laneKeys.set(key, {
+          pickupCity,
+          pickupProvince,
+          deliveryCity,
+          deliveryProvince,
+          action,
+        })
+        return
+      }
+      if (existing.action === 'update' && action === 'create') {
+        existing.action = 'create'
+      }
+    }
+    for (const record of rateRecords) {
+      addLane(
+        record.fromCity,
+        record.fromState,
+        record.toCity,
+        record.toState,
+        'create'
+      )
+    }
+    for (const u of updates) {
+      addLane(
+        u.rate.fromCity,
+        u.rate.fromState,
+        u.rate.toCity,
+        u.rate.toState,
+        'update'
+      )
+    }
+    for (const lane of laneKeys.values()) {
+      await syncRateBridgeOnLaneChange(lane)
     }
 
     return NextResponse.json({

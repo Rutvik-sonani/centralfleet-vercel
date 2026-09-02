@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAllOrders } from '@/lib/api/orders'
 import { requireAdmin } from '@/lib/middleware/auth'
+import { syncRateBridgeFromQuote } from '@/lib/services/rate-webhook-service'
 
 // GET /api/admin/carrier-quotes - List received quotes from carriers
 export async function GET(request: NextRequest) {
@@ -422,15 +423,25 @@ export async function POST(request: NextRequest) {
         carrierRequest: true,
         quote: {
           select: {
-            quoteId: true
-          }
+            id: true,
+            quoteId: true,
+            pickupCity: true,
+            pickupState: true,
+            pickupAddress: true,
+            deliveryCity: true,
+            deliveryState: true,
+            deliveryAddress: true,
+            vehicles: {
+              select: { type: true },
+            },
+          },
         },
         carrier: {
           select: {
-            name: true
-          }
-        }
-      }
+            name: true,
+          },
+        },
+      },
     })
 
     // Update the carrier request status
@@ -457,6 +468,16 @@ export async function POST(request: NextRequest) {
     } catch (noteError) {
       console.error('Failed to log quote note for manual carrier quote:', noteError)
     }
+
+    await syncRateBridgeFromQuote({
+      quote: carrierQuote.quote,
+      quoteId: carrierQuote.quote.id,
+      carrierId: carrierRequest.carrierId,
+      action: 'create',
+      vehicleType: carrierQuote.quote.vehicles?.[0]?.type,
+      carrierRate: Number(carrierQuote.carrierAmount),
+      customerRate: Number(carrierQuote.customerAmount),
+    })
 
     return NextResponse.json({
       success: true,
