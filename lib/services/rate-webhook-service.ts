@@ -170,8 +170,7 @@ type CarrierContactRow = {
 
 function toCarrierPayload(
   carrier: CarrierContactRow,
-  pricing: RateWebhookPricingItem[],
-  isDefault: boolean
+  pricing: RateWebhookPricingItem[]
 ): RateWebhookCarrier {
   const primaryContact = carrier.contacts[0]
   const phone = (
@@ -186,7 +185,7 @@ function toCarrierPayload(
     contact_name: (primaryContact?.name || carrier.contactName || '').trim(),
     contact_email: (primaryContact?.email || carrier.contactEmail || '').trim(),
     contact_phone: phone || undefined,
-    is_default: isDefault || undefined,
+    is_default: false,
     pricing,
   }
 }
@@ -466,15 +465,6 @@ async function buildLiveQuoteRatePayload(
   const carrierById = new Map(carriers.map((c) => [c.id, c]))
   const overrides = mergeOverrides(input)
 
-  const selectedLive = ctx.carrierQuotes.find(
-    (cq) =>
-      cq.selectedForCustomer ||
-      cq.assignedToQuote ||
-      (ctx.selectedCarrierQuoteId && cq.carrierQuoteId === ctx.selectedCarrierQuoteId)
-  )
-  const defaultCarrierId =
-    selectedLive?.carrierId || triggerCarrierId || liveCarrierIds[0]
-
   // Customer price is quote-level and is only set from the add-customer-price popup.
   // One quote can become multiple orders (one per vehicle) — send the per-order price only.
   const quoteCustomerRate = oneOrderCustomerRate(ctx)
@@ -510,18 +500,12 @@ async function buildLiveQuoteRatePayload(
     }
 
     if (pricing.length === 0) continue
-    payloadCarriers.push(
-      toCarrierPayload(carrier, pricing, carrierId === defaultCarrierId)
-    )
+    payloadCarriers.push(toCarrierPayload(carrier, pricing))
   }
 
   if (payloadCarriers.length === 0) return null
 
-  payloadCarriers.sort((a, b) => {
-    if (a.is_default && !b.is_default) return -1
-    if (!a.is_default && b.is_default) return 1
-    return a.company_name.localeCompare(b.company_name)
-  })
+  payloadCarriers.sort((a, b) => a.company_name.localeCompare(b.company_name))
 
   return {
     auth_token: secret,
@@ -636,8 +620,6 @@ async function buildRateWebhookPayload(
   })
 
   const overrides = mergeOverrides(input)
-  const preferredId = carriers.find((c) => c.preferred)?.id
-  const defaultCarrierId = preferredId || triggerCarrierId || carriers[0]?.id
 
   const payloadCarriers: RateWebhookCarrier[] = []
   for (const carrier of carriers) {
@@ -648,9 +630,7 @@ async function buildRateWebhookPayload(
       overrides: isTrigger ? overrides : undefined,
     })
     if (pricing.length === 0) continue
-    payloadCarriers.push(
-      toCarrierPayload(carrier, pricing, carrier.id === defaultCarrierId)
-    )
+    payloadCarriers.push(toCarrierPayload(carrier, pricing))
   }
 
   if (payloadCarriers.length === 0 && triggerCarrierId) {
@@ -665,7 +645,7 @@ async function buildRateWebhookPayload(
         overrides,
       })
       if (pricing.length > 0) {
-        payloadCarriers.push(toCarrierPayload(fallback, pricing, true))
+        payloadCarriers.push(toCarrierPayload(fallback, pricing))
       }
     }
   }
@@ -677,11 +657,7 @@ async function buildRateWebhookPayload(
     return null
   }
 
-  payloadCarriers.sort((a, b) => {
-    if (a.is_default && !b.is_default) return -1
-    if (!a.is_default && b.is_default) return 1
-    return a.company_name.localeCompare(b.company_name)
-  })
+  payloadCarriers.sort((a, b) => a.company_name.localeCompare(b.company_name))
 
   return {
     auth_token: secret,
