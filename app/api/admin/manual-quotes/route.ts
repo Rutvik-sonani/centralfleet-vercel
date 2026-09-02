@@ -439,7 +439,8 @@ export async function POST(request: NextRequest) {
         action: existingRate ? 'update' : 'create',
         vehicleType,
         carrierRate: computedTotalRate,
-        customerRate: Number(customerAmount) || computedTotalRate,
+        // Manual quote create has no customer price yet — send 0, do not copy carrier rate.
+        customerRate: 0,
         pickupCity: fromCity,
         pickupProvince: fromState,
         deliveryCity: toCity,

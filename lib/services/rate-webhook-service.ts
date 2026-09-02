@@ -309,12 +309,28 @@ const LIVE_CARRIER_QUOTE_STATUSES = [
   'SELECTED',
 ] as const
 
+function oneOrderCustomerRate(quote: {
+  pricePerVehicle?: unknown
+  totalPrice?: unknown
+  vehicles?: Array<unknown>
+  orders?: Array<unknown>
+}): number {
+  const unitCount = Math.max(quote.vehicles?.length || 0, quote.orders?.length || 0, 1)
+  const perVehicle = decimalToNumber(quote.pricePerVehicle)
+  if (perVehicle > 0) return perVehicle
+  const total = decimalToNumber(quote.totalPrice)
+  if (total > 0) return decimalToNumber(total / unitCount)
+  return 0
+}
+
 async function loadLiveQuoteContext(quoteId: number) {
   return prisma.quote.findFirst({
     where: { id: quoteId, deletedAt: null },
     select: {
       id: true,
       selectedCarrierQuoteId: true,
+      pricePerVehicle: true,
+      totalPrice: true,
       vehicles: {
         select: { type: true },
       },
@@ -411,7 +427,7 @@ async function buildLiveQuoteRatePayload(
   }
 
   console.log(
-    `[RATES WEBHOOK] Live quote ${quoteId}: ${liveCarrierIds.length} live carrier(s), vehicle types [${vehicleTypes.join(', ') || 'none'}], orders=${ctx.orders.length}`
+    `[RATES WEBHOOK] Live quote ${quoteId}: ${liveCarrierIds.length} live carrier(s), vehicle types [${vehicleTypes.join(', ') || 'none'}], vehicles=${ctx.vehicles.length}, orders=${ctx.orders.length}`
   )
 
   const liveRates = await prisma.rate.findMany({
@@ -459,6 +475,10 @@ async function buildLiveQuoteRatePayload(
   const defaultCarrierId =
     selectedLive?.carrierId || triggerCarrierId || liveCarrierIds[0]
 
+  // Customer price is quote-level and is only set from the add-customer-price popup.
+  // One quote can become multiple orders (one per vehicle) — send the per-order price only.
+  const quoteCustomerRate = oneOrderCustomerRate(ctx)
+
   const typesForPricing =
     vehicleTypes.length > 0
       ? vehicleTypes
@@ -470,7 +490,6 @@ async function buildLiveQuoteRatePayload(
     if (!carrier) continue
     const liveQuote = latestQuoteByCarrier.get(carrierId)
     const liveCarrierRate = decimalToNumber(liveQuote?.carrierAmount)
-    const liveCustomerRate = decimalToNumber(liveQuote?.customerAmount) || liveCarrierRate
     const isTrigger = Boolean(triggerCarrierId && carrierId === triggerCarrierId)
 
     const pricing: RateWebhookPricingItem[] = []
@@ -482,15 +501,11 @@ async function buildLiveQuoteRatePayload(
         fromRateTable ??
         (isTrigger ? input.currentCarrierRate : undefined) ??
         liveCarrierRate
-      const customerRate =
-        override?.customerRate ??
-        (isTrigger ? input.currentCustomerRate : undefined) ??
-        liveCustomerRate
       if (!(Number(carrierRate) > 0)) continue
       pricing.push({
         vehicle_type: typeKey,
         carrier_rate: decimalToNumber(carrierRate),
-        customer_rate: decimalToNumber(customerRate) || decimalToNumber(carrierRate),
+        customer_rate: quoteCustomerRate,
       })
     }
 
@@ -834,5 +849,65 @@ export async function syncRateBridgeFromQuote(params: {
     currentCarrierRate: params.carrierRate,
     currentCustomerRate: params.customerRate,
     pricingOverrides: params.pricingOverrides,
+  })
+}
+
+/**
+ * After the add-customer-price popup saves quote.totalPrice / pricePerVehicle,
+ * push the lane to the rates bridge with that customer rate.
+ */
+export async function syncRateBridgeAfterQuoteCustomerPrice(
+  quoteId: number
+): Promise<void> {
+  const quote = await prisma.quote.findFirst({
+    where: { id: quoteId, deletedAt: null },
+    select: {
+      id: true,
+      pickupCity: true,
+      pickupState: true,
+      pickupAddress: true,
+      deliveryCity: true,
+      deliveryState: true,
+      deliveryAddress: true,
+      vehicles: {
+        select: { type: true },
+        take: 1,
+      },
+      carrierQuotes: {
+        where: {
+          status: { in: [...LIVE_CARRIER_QUOTE_STATUSES] },
+        },
+        select: {
+          carrierId: true,
+          selectedForCustomer: true,
+          assignedToQuote: true,
+        },
+        orderBy: { receivedAt: 'desc' },
+      },
+    },
+  })
+
+  if (!quote) {
+    console.warn(`[RATES WEBHOOK] Quote ${quoteId} not found for customer price sync`)
+    return
+  }
+
+  const selected = quote.carrierQuotes.find(
+    (cq) => cq.selectedForCustomer || cq.assignedToQuote
+  )
+  const carrierId = selected?.carrierId || quote.carrierQuotes[0]?.carrierId
+  if (!carrierId) {
+    console.warn(
+      `[RATES WEBHOOK] No live carrier quotes on quote ${quoteId}; skipping customer price webhook`
+    )
+    return
+  }
+
+  await syncRateBridgeFromQuote({
+    quote,
+    quoteId: quote.id,
+    carrierId,
+    action: 'update',
+    vehicleType: quote.vehicles?.[0]?.type,
   })
 }

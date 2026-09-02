@@ -437,6 +437,15 @@ export async function PATCH(
         await writeQuoteSystemNote(numericId, 'Pricing updated', 'pricing_update')
         message = 'Quote pricing updated successfully'
       }
+
+      try {
+        const { syncRateBridgeAfterQuoteCustomerPrice } = await import(
+          '@/lib/services/rate-webhook-service'
+        )
+        await syncRateBridgeAfterQuoteCustomerPrice(numericId)
+      } catch (webhookError) {
+        console.error('[RATES WEBHOOK] Customer price webhook failed:', webhookError)
+      }
     } else if (action === 'update_route') {
       if (!route) {
         return NextResponse.json(
