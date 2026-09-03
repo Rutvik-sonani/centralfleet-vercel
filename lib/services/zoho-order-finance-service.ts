@@ -821,3 +821,159 @@ export async function syncZohoInvoiceForOrder(
     logs
   }
 }
+
+function mapLocalPaymentModeToZoho(method?: string): string {
+  const value = String(method || '').toLowerCase()
+  if (value.includes('credit')) return 'creditcard'
+  if (value.includes('check') || value.includes('cheque')) return 'check'
+  if (value.includes('cash')) return 'cash'
+  if (value.includes('wire') || value.includes('bank') || value.includes('transfer')) return 'banktransfer'
+  return 'banktransfer'
+}
+
+function toZohoDate(value?: string): string {
+  if (!value) return new Date().toISOString().split('T')[0]
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) {
+    return value.slice(0, 10)
+  }
+  return parsed.toISOString().split('T')[0]
+}
+
+export type ZohoInvoicePaidResult = {
+  synced: boolean
+  skipped: boolean
+  alreadyPaid: boolean
+  zohoInvoiceId?: string
+  paymentId?: string
+  message: string
+}
+
+/**
+ * Record a payment in Zoho Books for a local invoice that was marked paid.
+ * Syncs the invoice to Zoho first if it is not linked yet. Never throws.
+ */
+export async function markZohoInvoicePaidForLocalInvoice(
+  localInvoiceId: number,
+  paymentData?: {
+    payment_method?: string
+    payment_reference?: string
+    paid_date?: string
+  }
+): Promise<ZohoInvoicePaidResult> {
+  try {
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: localInvoiceId, deletedAt: null },
+      select: {
+        invoiceId: true,
+        orderId: true,
+        zohoInvoiceId: true
+      }
+    })
+
+    if (!invoice) {
+      return {
+        synced: false,
+        skipped: true,
+        alreadyPaid: false,
+        message: 'Local invoice not found for Zoho payment sync'
+      }
+    }
+
+    let zohoInvoiceId = invoice.zohoInvoiceId || null
+
+    if (!zohoInvoiceId) {
+      try {
+        const syncResult = await syncZohoInvoiceForOrder(invoice.orderId)
+        zohoInvoiceId = syncResult.zohoInvoiceId
+        await logZohoSyncEvent({
+          entity: 'invoice_mark_paid',
+          status: 'info',
+          message: 'Synced local invoice to Zoho before recording payment',
+          metadata: {
+            invoiceId: invoice.invoiceId,
+            zohoInvoiceId,
+            mode: syncResult.mode
+          }
+        })
+      } catch (syncError) {
+        const message = syncError instanceof Error ? syncError.message : String(syncError)
+        await logZohoSyncEvent({
+          entity: 'invoice_mark_paid',
+          status: 'error',
+          message: 'Cannot record Zoho payment: invoice is not linked and sync failed',
+          metadata: {
+            invoiceId: invoice.invoiceId,
+            error: message
+          }
+        })
+        return {
+          synced: false,
+          skipped: true,
+          alreadyPaid: false,
+          message: `Invoice is not linked to Zoho Books (${message})`
+        }
+      }
+    }
+
+    if (!zohoInvoiceId) {
+      return {
+        synced: false,
+        skipped: true,
+        alreadyPaid: false,
+        message: 'Invoice is not linked to Zoho Books'
+      }
+    }
+
+    const zohoResult = await zohoBooksService.markInvoicePaid({
+      zohoInvoiceId,
+      paymentMode: mapLocalPaymentModeToZoho(paymentData?.payment_method),
+      paymentDate: toZohoDate(paymentData?.paid_date),
+      referenceNumber: paymentData?.payment_reference || invoice.invoiceId,
+      description: `Payment recorded from Central Fleet for ${invoice.invoiceId}`
+    })
+
+    await logZohoSyncEvent({
+      entity: 'invoice_mark_paid',
+      status: 'success',
+      message: zohoResult.alreadyPaid
+        ? 'Zoho invoice was already paid'
+        : 'Recorded customer payment in Zoho Books',
+      metadata: {
+        invoiceId: invoice.invoiceId,
+        zohoInvoiceId,
+        paymentId: zohoResult.paymentId,
+        amountApplied: zohoResult.amountApplied,
+        alreadyPaid: zohoResult.alreadyPaid
+      }
+    })
+
+    return {
+      synced: true,
+      skipped: false,
+      alreadyPaid: zohoResult.alreadyPaid,
+      zohoInvoiceId,
+      paymentId: zohoResult.paymentId,
+      message: zohoResult.alreadyPaid
+        ? 'Zoho Books invoice was already paid'
+        : 'Zoho Books invoice marked as paid'
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await logZohoSyncEvent({
+      entity: 'invoice_mark_paid',
+      status: 'error',
+      message: 'Failed to record Zoho Books payment',
+      metadata: {
+        localInvoiceId,
+        error: message
+      }
+    })
+    return {
+      synced: false,
+      skipped: false,
+      alreadyPaid: false,
+      message
+    }
+  }
+}

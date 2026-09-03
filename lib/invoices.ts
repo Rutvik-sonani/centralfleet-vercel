@@ -1026,6 +1026,9 @@ export async function updateInvoiceStatus(
     payment_method?: string
     payment_reference?: string
     paid_date?: string
+  },
+  options?: {
+    skipZohoSync?: boolean
   }
 ): Promise<Invoice | null> {
   try {
@@ -1115,6 +1118,20 @@ export async function updateInvoiceStatus(
       syncInvoiceBridgeOnInvoiceChange(id, 'update')
     } catch (webhookError) {
       console.error('Invoice bridge webhook (status update) failed:', webhookError)
+    }
+
+    if (status === 'paid' && !options?.skipZohoSync) {
+      try {
+        const { markZohoInvoicePaidForLocalInvoice } = await import(
+          '@/lib/services/zoho-order-finance-service'
+        )
+        const zohoResult = await markZohoInvoicePaidForLocalInvoice(id, paymentData)
+        if (!zohoResult.synced) {
+          console.error('Zoho mark-paid sync did not complete:', zohoResult.message)
+        }
+      } catch (zohoError) {
+        console.error('Zoho mark-paid sync failed:', zohoError)
+      }
     }
 
     return await getInvoiceById(id)

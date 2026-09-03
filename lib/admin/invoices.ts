@@ -397,6 +397,20 @@ export async function updateInvoiceStatus(
       console.error('Invoice bridge webhook (admin status update) failed:', webhookError)
     }
 
+    if (status === 'paid') {
+      try {
+        const { markZohoInvoicePaidForLocalInvoice } = await import(
+          '@/lib/services/zoho-order-finance-service'
+        )
+        const zohoResult = await markZohoInvoicePaidForLocalInvoice(invoiceId, paymentData)
+        if (!zohoResult.synced) {
+          console.error('Zoho mark-paid sync did not complete:', zohoResult.message)
+        }
+      } catch (zohoError) {
+        console.error('Zoho mark-paid sync failed:', zohoError)
+      }
+    }
+
     return await getInvoiceById(invoiceId)
   } catch (error) {
     console.error('Error updating invoice status:', error)

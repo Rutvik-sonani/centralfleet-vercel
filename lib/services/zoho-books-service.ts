@@ -237,6 +237,28 @@ interface ZohoBillResponse {
   };
 }
 
+interface ZohoCustomerPaymentRequest {
+  customer_id: string;
+  payment_mode: string;
+  amount: number;
+  date: string;
+  reference_number?: string;
+  description?: string;
+  account_id?: string;
+  invoices: Array<{
+    invoice_id: string;
+    amount_applied: number;
+  }>;
+}
+
+interface ZohoCustomerPaymentResponse {
+  payment: {
+    payment_id: string;
+    payment_number?: string;
+    amount?: number;
+  };
+}
+
 export class ZohoBooksService {
   private readonly baseUrl = 'https://www.zohoapis.ca/books/v3';
   private readonly organizationId = '110000768765';
@@ -1092,6 +1114,80 @@ export class ZohoBooksService {
       console.error('Failed to mark Zoho Books invoice as sent:', error);
       throw error;
     }
+  }
+
+  /**
+   * Record a customer payment against a Zoho invoice so its status becomes paid.
+   * Uses remaining Zoho balance. No-ops if the invoice is already paid.
+   */
+  async markInvoicePaid(params: {
+    zohoInvoiceId: string;
+    paymentMode?: string;
+    paymentDate?: string;
+    referenceNumber?: string;
+    description?: string;
+  }): Promise<{ alreadyPaid: boolean; paymentId?: string; zohoInvoiceId: string; amountApplied: number }> {
+    const invoiceRes = await this.getInvoice(params.zohoInvoiceId);
+    const invoice = invoiceRes.invoice;
+    const status = String(invoice.status || '').toLowerCase();
+
+    if (status === 'void' || status === 'voided') {
+      throw new Error('Cannot record payment on a voided Zoho invoice');
+    }
+
+    const balance = Number(invoice.balance ?? invoice.total ?? 0);
+    if (status === 'paid' || balance <= 0) {
+      return {
+        alreadyPaid: true,
+        zohoInvoiceId: params.zohoInvoiceId,
+        amountApplied: 0,
+      };
+    }
+
+    if (status === 'draft') {
+      try {
+        await this.markInvoiceAsSent(params.zohoInvoiceId);
+      } catch (sentError) {
+        console.warn('Could not mark Zoho invoice as sent before payment:', sentError);
+      }
+    }
+
+    if (!invoice.customer_id) {
+      throw new Error('Zoho invoice is missing customer_id');
+    }
+
+    const paymentBody: ZohoCustomerPaymentRequest = {
+      customer_id: invoice.customer_id,
+      payment_mode: params.paymentMode || 'banktransfer',
+      amount: balance,
+      date: params.paymentDate || new Date().toISOString().split('T')[0],
+      reference_number: params.referenceNumber,
+      description: params.description || 'Payment recorded from Central Fleet',
+      invoices: [
+        {
+          invoice_id: params.zohoInvoiceId,
+          amount_applied: balance,
+        },
+      ],
+    };
+
+    const accountId = process.env.ZOHO_PAYMENT_ACCOUNT_ID;
+    if (accountId) {
+      paymentBody.account_id = accountId;
+    }
+
+    const response = await this.makeRequest<ZohoCustomerPaymentResponse>(
+      '/customerpayments',
+      'POST',
+      paymentBody
+    );
+
+    return {
+      alreadyPaid: false,
+      paymentId: response.payment?.payment_id,
+      zohoInvoiceId: params.zohoInvoiceId,
+      amountApplied: balance,
+    };
   }
 
   async updateInvoiceDatesOnly(

@@ -2200,9 +2200,14 @@ export default function AdminOrderDetailsPage() {
       )
 
       await loadOrder()
+      const zohoSynced = result.zoho?.synced === true
+      const zohoMessage = typeof result.zoho?.message === "string" ? result.zoho.message : ""
       toast({
-        title: "Invoice marked as paid",
-        description: result.message || "Invoice status updated to Paid",
+        title: zohoSynced ? "Invoice marked as paid" : "Invoice marked as paid locally",
+        description: zohoSynced
+          ? result.message || "Invoice status updated to Paid in Central Fleet and Zoho Books"
+          : `Local status is Paid, but Zoho Books was not updated${zohoMessage ? `: ${zohoMessage}` : ""}`,
+        variant: zohoSynced ? "default" : "destructive",
       })
     } catch (error) {
       console.error("Failed to mark invoice as paid:", error)

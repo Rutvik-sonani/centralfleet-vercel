@@ -3,9 +3,31 @@ import { getAuth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { updateInvoiceStatus, getInvoiceById, getInvoiceByInvoiceId } from '@/lib/invoices'
 
+async function syncZohoPaidStatus(
+  numericId: number,
+  paymentData: {
+    paid_date: string
+    payment_method: string
+    payment_reference: string
+  }
+) {
+  try {
+    const { markZohoInvoicePaidForLocalInvoice } = await import(
+      '@/lib/services/zoho-order-finance-service'
+    )
+    return await markZohoInvoicePaidForLocalInvoice(numericId, paymentData)
+  } catch (zohoError) {
+    return {
+      synced: false,
+      alreadyPaid: false,
+      message: zohoError instanceof Error ? zohoError.message : 'Zoho Books payment sync failed'
+    }
+  }
+}
+
 /**
  * POST /api/admin/invoices/[id]/mark-paid
- * Simple endpoint: mark an invoice as paid.
+ * Mark an invoice as paid locally and record the payment in Zoho Books.
  * Accepts numeric DB id or invoice number (INV-...).
  */
 export async function POST(
@@ -34,7 +56,6 @@ export async function POST(
     } else if (/^\d+$/.test(id)) {
       numericId = parseInt(id, 10)
     } else {
-      // Fallback: try invoice number lookup
       const byNumber = await getInvoiceByInvoiceId(id)
       numericId = byNumber?.id ?? null
     }
@@ -52,29 +73,42 @@ export async function POST(
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 })
     }
 
-    if (existing.status === 'PAID') {
-      const invoice = await getInvoiceById(numericId)
-      return NextResponse.json({
-        success: true,
-        message: 'Invoice is already paid',
-        invoice
-      })
-    }
-
-    const updatedInvoice = await updateInvoiceStatus(numericId, 'paid', {
+    const paymentData = {
       paid_date: new Date().toISOString(),
       payment_method: 'manual',
       payment_reference: `Marked paid by admin ${user.email || user.id}`
-    })
+    }
+
+    if (existing.status === 'PAID') {
+      const invoice = await getInvoiceById(numericId)
+      const zoho = await syncZohoPaidStatus(numericId, paymentData)
+      return NextResponse.json({
+        success: true,
+        message: zoho.synced
+          ? 'Invoice is already paid and Zoho Books is in sync'
+          : 'Invoice is already paid',
+        invoice,
+        zoho
+      })
+    }
+
+    const updatedInvoice = await updateInvoiceStatus(numericId, 'paid', paymentData)
 
     if (!updatedInvoice) {
       return NextResponse.json({ error: 'Failed to mark invoice as paid' }, { status: 500 })
     }
 
+    // Idempotent: updateInvoiceStatus already records the Zoho payment; this
+    // second call reports the result (and retries if the first attempt failed).
+    const zoho = await syncZohoPaidStatus(numericId, paymentData)
+
     return NextResponse.json({
       success: true,
-      message: `Invoice ${existing.invoiceId} marked as paid`,
-      invoice: updatedInvoice
+      message: zoho.synced
+        ? `Invoice ${existing.invoiceId} marked as paid and updated in Zoho Books`
+        : `Invoice ${existing.invoiceId} marked as paid`,
+      invoice: updatedInvoice,
+      zoho
     })
   } catch (error) {
     console.error('Mark invoice paid error:', error)
