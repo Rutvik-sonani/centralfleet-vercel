@@ -698,6 +698,9 @@ function applyLang(l){
   Q.dir=1; render();
   fitHeader();
   try{localStorage.setItem('cf_lang',l)}catch(e){}
+  try{document.cookie='cf_lang='+l+';path=/;max-age=31536000;samesite=lax'}catch(e){}
+  try{document.documentElement.dataset.cfLang=l}catch(e){}
+  try{window.dispatchEvent(new CustomEvent('cf-lang-change',{detail:l}))}catch(e){}
 }
 document.addEventListener('click',function(e){
   var b=e.target.closest('#lang button,#mlang button'); if(!b)return;
@@ -707,8 +710,11 @@ document.addEventListener('click',function(e){
 });
 var start='en';
 try{var sv=localStorage.getItem('cf_lang'); if(sv==='fr'||sv==='en') start=sv;}catch(e){}
-if(/^#?fr$/i.test(location.hash)) start='fr';
+if(start==='en'){
+  try{var cm=document.cookie.match(/(?:^|; )cf_lang=(fr|en)/); if(cm) start=cm[1];}catch(e){}
+}
 if(start==='en'&&/^fr\b/i.test(navigator.language||'')) start='fr';
+if(/^#?fr$/i.test(location.hash)) start='fr';
 applyLang(start);
 
 /* Prefetch Maps so quote location suggestions appear on first keystroke */

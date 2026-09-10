@@ -37,14 +37,27 @@ header.stuck .lang{border-left-color:var(--rule)}
 .hlogin{font-family:var(--disp);font-size:14.5px;font-weight:600;color:#fff!important;transition:color .2s}
 header.stuck .hlogin{color:var(--ink)!important}
 .hlogin:hover{color:var(--gb)!important} header.stuck .hlogin:hover{color:var(--g)!important}
-/* Mobile: keep Log in visible; hide Create account + lang into the menu */
-html.compact .nav,html.compact .hact .lang{display:none}
+/* Mobile compact header: logo + Log in + Quote + burger must fit without clipping */
+html.compact .nav{display:none}
+html.compact .hact .lang{
+  display:flex!important;
+  border-left:0;
+  padding-left:0;
+  margin-right:0;
+  gap:0;
+  visibility:visible!important;
+}
+html.compact .hact .lang button{padding:5px 5px;font-size:12px;color:rgba(255,255,255,.7)}
+html.compact header.stuck .hact .lang button{color:var(--slate2)}
+html.compact header.stuck .hact .lang button.on,
+html.compact .hact .lang button.on{color:#fff!important}
+html.compact header.stuck .hact .lang button.on{color:var(--ink)!important}
 html.compact .hact .hsignup{display:none}
 html.compact .hact .hlogin:not(.hsignup){
   display:inline-flex;
   align-items:center;
-  font-size:14px;
-  padding:8px 6px;
+  font-size:13px;
+  padding:6px 4px;
   white-space:nowrap;
 }
 .hsignup{padding-right:19px;margin-right:-4px;border-right:1px solid rgba(255,255,255,.24)}
@@ -54,14 +67,58 @@ html.tight .hsignup{display:none}
    intrinsic width and collapse the header before anything overflows */
 .hd>.logo,.hd>.nav,.hd>.hact{flex:0 0 auto}
 .nav a,.hlogin,.hact .lang,.hact .btn{flex:0 0 auto;white-space:nowrap}
-html.compact .hact{gap:8px;margin-left:auto}
-html.compact .hact .btn{padding:11px 14px;font-size:14px;min-width:0}
+html.compact header .wrap{
+  padding-inline:14px;
+  max-width:100%;
+  box-sizing:border-box;
+}
+html.compact .hd,
+html.compact header.stuck .hd{
+  height:72px;
+  gap:8px;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+html.compact .hd>.logo{
+  flex:1 1 auto;
+  min-width:0;
+  max-width:42%;
+}
+html.compact .logo img,
+html.compact header.stuck .logo img{
+  height:34px;
+  max-width:100%;
+  width:auto;
+  object-fit:contain;
+  object-position:left center;
+}
+html.compact .hact{
+  gap:6px;
+  margin-left:0;
+  flex:0 0 auto;
+}
+html.compact .hact .btn{
+  padding:9px 11px;
+  font-size:13px;
+  min-width:0;
+  border-radius:9px;
+}
 html.compact .ctL{display:none}
 html.compact .ctS{display:inline}
-html.compact .burger{display:flex}
-html.compact .mnav{display:block}
-html.compact .hd,html.compact header.stuck .hd{height:80px}
-html.compact .mnav{top:80px}
+html.compact .burger{
+  display:flex;
+  flex:0 0 40px;
+  width:40px;
+  height:38px;
+  margin-left:0;
+}
+html.compact .mnav{display:block;top:72px}
+@media(max-width:360px){
+  html.compact .hact .hlogin:not(.hsignup){display:none}
+  html.compact header .wrap{padding-inline:12px}
+}
 .burger{display:none;flex:0 0 auto;width:44px;height:42px;border-radius:10px;border:1.5px solid rgba(255,255,255,.28);align-items:center;justify-content:center}
 header.stuck .burger{border-color:var(--rule2)}
 .burger i{display:block;width:17px;height:1.8px;background:#fff;border-radius:2px;position:relative;transition:.3s var(--ez)}

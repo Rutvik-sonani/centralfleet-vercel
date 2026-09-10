@@ -26,6 +26,7 @@
   }
   .lg-mlogo img{height:44px;width:auto}
   .lg-mlogo-brand{display:block;line-height:0;flex:0 1 auto;min-width:0}
+  .lg-mlogo-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
   .lg-back-chip{
     display:inline-flex!important;
     align-items:center;
@@ -61,7 +62,13 @@
   .lg-field,.lg-in,.lg-submit{width:100%;max-width:100%;box-sizing:border-box}
   .lg-in input,.lg-in .inp{width:100%!important;max-width:100%;box-sizing:border-box}
   html.on-login body,html.on-signup body{overflow:auto}
-  .lg-mlogo .lang{display:none}
+  /* Keep EN|FR visible in the mobile auth header (was incorrectly hidden) */
+  .lg-mlogo .lang,
+  .lg-mlogo .cf-lang-switch{
+    display:flex!important;
+    visibility:visible!important;
+    align-items:center;
+  }
   .su-mbens{display:flex;flex-wrap:wrap;gap:7px 8px;margin:-14px 0 26px}
   .su-mbens span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--gd);background:var(--gt);border:1px solid var(--gt2);border-radius:999px;padding:6px 11px}
   .su-box,.lg-box{margin-top:12px}
@@ -89,8 +96,9 @@
 @media(max-width:760px){
   .wrap{padding-inline:20px}
 
-  html.compact .hd,html.compact header.stuck .hd{height:76px}
-  html.compact .mnav{top:76px}
+  html.compact .hd,html.compact header.stuck .hd{height:72px}
+  html.compact .mnav{top:72px}
+  html.compact .logo img,html.compact header.stuck .logo img{height:34px}
   .logo img,header.stuck .logo img{height:44px}
   section{padding:64px 0}
   .hgrid{padding-block:104px 52px;gap:30px}
