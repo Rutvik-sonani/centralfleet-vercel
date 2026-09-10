@@ -37,7 +37,16 @@ header.stuck .lang{border-left-color:var(--rule)}
 .hlogin{font-family:var(--disp);font-size:14.5px;font-weight:600;color:#fff!important;transition:color .2s}
 header.stuck .hlogin{color:var(--ink)!important}
 .hlogin:hover{color:var(--gb)!important} header.stuck .hlogin:hover{color:var(--g)!important}
-html.compact .nav,html.compact .hact .lang,html.compact .hact .hlogin{display:none}
+/* Mobile: keep Log in visible; hide Create account + lang into the menu */
+html.compact .nav,html.compact .hact .lang{display:none}
+html.compact .hact .hsignup{display:none}
+html.compact .hact .hlogin:not(.hsignup){
+  display:inline-flex;
+  align-items:center;
+  font-size:14px;
+  padding:8px 6px;
+  white-space:nowrap;
+}
 .hsignup{padding-right:19px;margin-right:-4px;border-right:1px solid rgba(255,255,255,.24)}
 header.stuck .hsignup{border-right-color:var(--rule2)}
 html.tight .hsignup{display:none}
@@ -45,8 +54,8 @@ html.tight .hsignup{display:none}
    intrinsic width and collapse the header before anything overflows */
 .hd>.logo,.hd>.nav,.hd>.hact{flex:0 0 auto}
 .nav a,.hlogin,.hact .lang,.hact .btn{flex:0 0 auto;white-space:nowrap}
-html.compact .hact{gap:10px;margin-left:auto}
-html.compact .hact .btn{padding:11px 16px;font-size:14.5px;min-width:0}
+html.compact .hact{gap:8px;margin-left:auto}
+html.compact .hact .btn{padding:11px 14px;font-size:14px;min-width:0}
 html.compact .ctL{display:none}
 html.compact .ctS{display:inline}
 html.compact .burger{display:flex}
@@ -65,6 +74,9 @@ header.stuck .burger i:before,header.stuck .burger i:after{background:var(--ink)
 .burger.on i:after{top:0;transform:rotate(-45deg);background:var(--ink)}
 .mnav{display:none;position:fixed;inset:76px 0 auto;z-index:79;background:var(--paper);border-bottom:1px solid var(--rule);padding:14px 20px 22px;transform:translateY(-8px);opacity:0;pointer-events:none;transition:.28s var(--ez)}
 .mnav.on{opacity:1;transform:none;pointer-events:auto}
-.mnav a{display:flex;align-items:center;gap:11px;padding:14px 2px;font-family:var(--disp);font-size:17px;font-weight:600;border-bottom:1px solid var(--rule)}
+.mnav a{display:flex;align-items:center;gap:11px;padding:14px 2px;font-family:var(--disp);font-size:17px;font-weight:600;border-bottom:1px solid var(--rule);color:var(--ink)!important}
 .mnav a svg{color:var(--g)}
 .mnav .btn{margin-top:16px}
+.mnav-auth{display:grid;gap:10px;margin:4px 0 16px;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.mnav-auth a{border-bottom:0;padding:0;justify-content:center}
+.mnav-auth .btn{margin-top:0;width:100%}

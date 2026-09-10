@@ -238,8 +238,11 @@ export default function RegisterInvitePage() {
 
         <div className="lg-form">
           <div className="lg-mlogo">
-            <Link href="/">
+            <Link href="/" className="lg-mlogo-brand" aria-label="Central Fleet home">
               <img src="/logos/central-fleet-logo-dark.png" width={350} height={132} alt="Central Fleet" />
+            </Link>
+            <Link href="/" className="lg-back lg-back-chip">
+              ← Back
             </Link>
           </div>
           <div className="lg-topbar">
@@ -374,6 +377,8 @@ export default function RegisterInvitePage() {
                       onChange={handleBillingAddressAutocomplete}
                       required
                       disabled={isLoading}
+                      variant="cf"
+                      className="cf-auth-maps"
                     />
                     <div className="lg-hint">Start typing and pick your address from the list.</div>
                   </div>

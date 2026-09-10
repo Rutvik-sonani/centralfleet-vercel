@@ -3,27 +3,74 @@
    Part of the approved design. Load order matters: see src/pages/index.html. */
 
 @media(max-width:1000px){
-  #login,#signup{grid-template-columns:1fr;overflow-y:auto}
+  /* Must beat #login.cf-auth-page / #signup.cf-auth-page (2-col desktop grid) */
+  #login,#signup,
+  #login.cf-auth-page,#signup.cf-auth-page{
+    grid-template-columns:1fr!important;
+    overflow-y:auto;
+  }
   .lg-art{display:none}
-  .lg-form{padding:28px 22px 40px}
-  .lg-mlogo{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
-  .lg-mlogo img{height:50px;width:auto}
-  .lg-topbar{margin-bottom:0}
-  .lg-topbar .lg-back{color:var(--slate)}
-  .lg-topbar .lg-back:hover{color:var(--ink)}
-  .lg-topbar .lg-logo{display:none}
-  .lg-box{margin:26px auto 0;max-width:460px}
+  .lg-form{
+    padding:28px 22px 40px;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    box-sizing:border-box;
+  }
+  .lg-mlogo{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    margin-bottom:28px;
+  }
+  .lg-mlogo img{height:44px;width:auto}
+  .lg-mlogo-brand{display:block;line-height:0;flex:0 1 auto;min-width:0}
+  .lg-back-chip{
+    display:inline-flex!important;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    min-height:42px;
+    padding:10px 14px;
+    border:1.5px solid var(--rule2);
+    border-radius:10px;
+    background:var(--white);
+    color:var(--ink)!important;
+    font-size:13.5px;
+    font-weight:600;
+    white-space:nowrap;
+    box-shadow:0 1px 2px rgba(13,18,17,.04);
+  }
+  .lg-back-chip:hover{
+    border-color:#B4BEB9;
+    background:var(--paper2);
+    color:var(--ink)!important;
+  }
+  /* Desktop back link is redundant under the mobile logo row */
+  .lg-topbar{display:none}
+  .lg-box,.su-box{
+    margin:26px auto 0;
+    max-width:100%;
+    width:100%;
+    box-sizing:border-box;
+    padding-left:0;
+    padding-right:0;
+  }
   .lg-box h2{font-size:26px}
+  .lg-field,.lg-in,.lg-submit{width:100%;max-width:100%;box-sizing:border-box}
+  .lg-in input,.lg-in .inp{width:100%!important;max-width:100%;box-sizing:border-box}
   html.on-login body,html.on-signup body{overflow:auto}
   .lg-mlogo .lang{display:none}
   .su-mbens{display:flex;flex-wrap:wrap;gap:7px 8px;margin:-14px 0 26px}
   .su-mbens span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--gd);background:var(--gt);border:1px solid var(--gt2);border-radius:999px;padding:6px 11px}
-  .su-box,.lg-box{margin-top:18px}
-  #signup .lg-mlogo img{height:44px}
-  .su-2col{grid-template-columns:1fr 1fr;gap:0 12px}
+  .su-box,.lg-box{margin-top:12px}
+  /* Stack name fields on phones / small tablets */
+  .su-2col{grid-template-columns:1fr;gap:0}
+  .su-acts .btn{flex:1 1 100%}
 }
 @media(max-width:420px){
-  .su-2col{grid-template-columns:1fr;gap:0}
+  .lg-form{padding:22px 16px 36px}
   .su-acts .btn{flex:1 1 100%}
 }
 @media(max-width:1080px){
@@ -55,6 +102,9 @@
   .hsub{font-size:16.5px}
   .hcta{flex-direction:column;align-items:stretch}
   .hcta .btn{width:100%}
+  .qp{max-width:100%;width:100%;margin-inline:0}
+  .qstep,.qhd{padding-inline:20px}
+  .inp,.lg-in input{max-width:100%;box-sizing:border-box}
   .strip .wrap,.uc,.fgrid{grid-template-columns:1fr}
   .bn{border-right:0;padding:22px 0!important}
   .bn:last-child{border-bottom:0}
@@ -67,7 +117,6 @@
   .mkt .pin{transform-box:fill-box;transform-origin:50% 100%;transform:scale(1.35)}
   .ppane{min-height:0}
   .shead{margin-bottom:32px}
-  .qstep,.qhd{padding-inline:20px}
   .mcta{display:block}
   .band{padding:70px 0}
   .accb p{padding-right:8px}

@@ -3,7 +3,7 @@
    en.js and fr.js MUST keep identical keys and identical array lengths. */
 window.CF_I18N_FR = {
  nav1:'Concessionnaires', nav2:'Fonctionnement', nav3:'Couverture', nav4:'Portail client', nav5:'À propos',
- login:'Connexion client', cta:'Obtenir une soumission', ctas:'Soumission',
+ login:'Connexion client', login_s:'Connexion', cta:'Obtenir une soumission', ctas:'Soumission',
 
  hkick:'Transport automobile pour les concessionnaires canadiens',
  h1:'Gardez votre inventaire en mouvement.',
