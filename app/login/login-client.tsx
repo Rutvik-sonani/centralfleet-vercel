@@ -104,12 +104,9 @@ export default function LoginPage({ initialLang }: { initialLang: CfLang }) {
             <Link href="/" className="lg-logo">
               <img src="/logos/central-fleet-logo-light.png" width={350} height={132} alt="Central Fleet" />
             </Link>
-            <div className="lg-art-actions">
-              <CfLangSwitch lang={lang} onChange={setLang} />
-              <Link href="/" className="lg-back">
-                {t.back}
-              </Link>
-            </div>
+            <Link href="/" className="lg-back">
+              {t.back}
+            </Link>
           </div>
           <span className="kick">{t.lg_eyebrow}</span>
           <h1>{t.lg_h1}</h1>
@@ -137,9 +134,6 @@ export default function LoginPage({ initialLang }: { initialLang: CfLang }) {
 
           <div className="lg-box">
             <div className="lg-pane">
-              <div className="lg-lang-bar">
-                <CfLangSwitch lang={lang} onChange={setLang} />
-              </div>
               <h2>{t.lg_title}</h2>
               <p className="intro">{t.lg_intro}</p>
 

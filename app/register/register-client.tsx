@@ -222,12 +222,9 @@ export default function RegisterInvitePage({ initialLang }: { initialLang: CfLan
             <Link href="/" className="lg-logo">
               <img src="/logos/central-fleet-logo-light.png" width={350} height={132} alt="Central Fleet" />
             </Link>
-            <div className="lg-art-actions">
-              <CfLangSwitch lang={lang} onChange={setLang} />
-              <Link href="/" className="lg-back">
-                {t.back}
-              </Link>
-            </div>
+            <Link href="/" className="lg-back">
+              {t.back}
+            </Link>
           </div>
           <span className="kick">{t.su_eyebrow}</span>
           <h1>{t.su_h1}</h1>
@@ -270,9 +267,6 @@ export default function RegisterInvitePage({ initialLang }: { initialLang: CfLan
           <div className="lg-box su-box">
             {success ? (
               <div className="lg-pane">
-                <div className="lg-lang-bar">
-                  <CfLangSwitch lang={lang} onChange={setLang} />
-                </div>
                 <div className="su-seal">✓</div>
                 <h2>{t.su_ok_t}</h2>
                 <p className="intro">
@@ -304,9 +298,6 @@ export default function RegisterInvitePage({ initialLang }: { initialLang: CfLan
               </div>
             ) : (
               <div className="lg-pane">
-                <div className="lg-lang-bar">
-                  <CfLangSwitch lang={lang} onChange={setLang} />
-                </div>
                 <h2>{t.su_title}</h2>
                 <p className="intro">{t.su_intro}</p>
                 <div className="su-mbens">

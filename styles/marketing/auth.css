@@ -91,12 +91,6 @@ html.on-login #login{display:grid}
 .lg-topbar .cf-lang-switch button{color:var(--slate2)}
 .lg-topbar .cf-lang-switch button.on,
 .lg-topbar .cf-lang-switch button:hover{color:var(--ink)!important}
-.lg-lang-bar{
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  margin:0 0 16px;
-}
 .lg-box{width:100%;max-width:430px;margin:auto;padding:34px 0}
 .lg-box h2{font-size:29px;letter-spacing:-.034em;margin-bottom:8px}
 .lg-box .intro{font-size:15px;color:var(--slate);margin-bottom:28px}
