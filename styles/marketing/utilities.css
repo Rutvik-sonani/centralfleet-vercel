@@ -1,0 +1,11 @@
+/* Central Fleet — public marketing site
+   utilities.css
+   Part of the approved design. Load order matters: see src/pages/index.html. */
+
+/* mobile sticky cta */
+.mcta{position:fixed;left:0;right:0;bottom:0;z-index:70;display:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(247,248,247,.95);backdrop-filter:blur(14px);border-top:1px solid var(--rule);transform:translateY(115%);transition:transform .35s var(--ez)}
+.mcta.on{transform:none}
+
+.rv{transition:opacity .75s var(--ez),transform .75s var(--ez)}
+.rv.pre{opacity:0;transform:translateY(22px)}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}.rv.pre{opacity:1;transform:none}.hero .ph{transform:none!important}}

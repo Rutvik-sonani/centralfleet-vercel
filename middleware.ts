@@ -13,6 +13,13 @@ if (!JWT_SECRET) {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const timestamp = new Date().toISOString();
+
+  // Exact marketing homepage from handoff (same UI as localhost:4173)
+  if (pathname === '/') {
+    const url = request.nextUrl.clone()
+    url.pathname = '/home.html'
+    return NextResponse.rewrite(url)
+  }
   
   // Security headers for all requests
   const response = NextResponse.next();
@@ -26,12 +33,20 @@ export async function middleware(request: NextRequest) {
   }
   
   // Routes that don't require authentication
-  const publicRoutes = ['/login', '/register', '/'];
+  const publicRoutes = ['/login', '/register', '/', '/home.html'];
   const isPublicRoute = publicRoutes.includes(pathname) || 
     pathname.startsWith('/carrier-quote/') || 
     pathname.startsWith('/customer-quote/') ||
     pathname.startsWith('/carrier/update-dates/') ||
-    pathname.startsWith('/carrier/confirm-pickup/');
+    pathname.startsWith('/carrier/confirm-pickup/') ||
+    pathname.startsWith('/styles/') ||
+    pathname.startsWith('/scripts/') ||
+    pathname.startsWith('/i18n/') ||
+    pathname.startsWith('/data/') ||
+    pathname.startsWith('/fonts/') ||
+    pathname.startsWith('/logos/') ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/images/');
   
   // Routes that require authentication
   const protectedRoutes = ['/dashboard', '/quotes', '/orders', '/profile', '/invoices', '/quote-request'];

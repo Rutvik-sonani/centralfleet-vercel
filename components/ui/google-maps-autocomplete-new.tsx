@@ -20,6 +20,8 @@ interface GoogleMapsAutocompleteProps {
   disabled?: boolean
   className?: string
   required?: boolean
+  /** Marketing quote panel: plain label + `.inp` field (no nested card) */
+  variant?: "default" | "cf"
 }
 
 const LOAD_TIMEOUT_MS = 8000
@@ -34,7 +36,8 @@ export default function GoogleMapsAutocomplete({
   error,
   disabled = false,
   className = "",
-  required = false
+  required = false,
+  variant = "default",
 }: GoogleMapsAutocompleteProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
@@ -286,6 +289,46 @@ export default function GoogleMapsAutocomplete({
   // Remount input when switching to manual so Google's broken widget state is cleared
   const inputKey = mode === "manual" ? `${id}-manual` : `${id}-maps`
 
+  const placeholderText = isLoading
+    ? "Loading address lookup..."
+    : mode === "manual"
+      ? "Type full address manually"
+      : placeholder
+
+  if (variant === "cf") {
+    return (
+      <div className={`fg ${className}`.trim()}>
+        {label ? (
+          <label htmlFor={id}>
+            {label}
+            {required ? "" : null}
+          </label>
+        ) : null}
+        <div className="relative">
+          <input
+            key={inputKey}
+            ref={inputRef}
+            id={id}
+            type="text"
+            placeholder={placeholderText}
+            value={GOOGLE_MAPS_ERROR_PATTERN.test(value) ? "" : value}
+            onChange={handleInputChange}
+            disabled={disabled}
+            autoComplete="street-address"
+            className={`inp${error ? " bad" : ""}`}
+          />
+          {isLoading && (
+            <span className="vinstate">
+              <span className="spin" />
+            </span>
+          )}
+        </div>
+        {error && <div className="help err">{error}</div>}
+        {mode === "manual" && loadMessage && <div className="help">{loadMessage}</div>}
+      </div>
+    )
+  }
+
   return (
     <div className={className}>
       {label ? (
@@ -299,13 +342,7 @@ export default function GoogleMapsAutocomplete({
           ref={inputRef}
           id={id}
           type="text"
-          placeholder={
-            isLoading
-              ? "Loading address lookup..."
-              : mode === "manual"
-                ? "Type full address manually"
-                : placeholder
-          }
+          placeholder={placeholderText}
           value={GOOGLE_MAPS_ERROR_PATTERN.test(value) ? "" : value}
           onChange={handleInputChange}
           disabled={disabled}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
+import { getAppBaseUrl } from '@/lib/app-base-url'
 import crypto from 'crypto'
 
 export async function POST(request: NextRequest) {
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
       console.log('Created new password reset token:', verificationToken)
 
       // Send password reset email using email queue service
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+      const baseUrl = getAppBaseUrl()
       const resetUrl = `${baseUrl}/auth/reset-password/${verificationToken}`
       
       try {

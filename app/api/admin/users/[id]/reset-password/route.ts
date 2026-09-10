@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
+import { getAppBaseUrl } from '@/lib/app-base-url'
 
 export async function POST(
   request: NextRequest,
@@ -64,7 +65,7 @@ export async function POST(
     })
 
     // Create reset password link
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const baseUrl = getAppBaseUrl()
     const resetLink = `${baseUrl}/auth/reset-password/${resetToken}`
 
     // Send password reset email using email queue service

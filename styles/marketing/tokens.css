@@ -1,0 +1,44 @@
+/* Central Fleet — public marketing site
+   tokens.css
+   Part of the approved design. Load order matters: see src/pages/index.html. */
+
+:root{
+  color-scheme:light;
+  --paper:#F7F8F7; --paper2:#EDF0EE; --white:#FFFFFF;
+  --ink:#0D1211; --slate:#57625D; --slate2:#88928C;
+  --rule:#E1E5E3; --rule2:#CDD4D0;
+  --asphalt:#0F1412; --asphalt2:#161C1A; --ruleD:#28312D;
+  --dtext:#D5DCD8; --dtext2:#8F9A94;
+  --g:#0B8446; --gd:#065C33; --gdd:#04381F; --gb:#25C673; --gt:#E8F3EC; --gt2:#D3E7DA;
+  --disp:'Archivo','Helvetica Neue',Arial,sans-serif;
+  --body:'Public Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ez:cubic-bezier(.2,.7,.3,1);
+}
+.cf-site *,.cf-site *::before,.cf-site *::after{box-sizing:border-box}
+.cf-site{
+  font-family:var(--body)!important;
+  background:var(--paper);
+  color:var(--ink);
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  min-height:100vh;
+}
+.cf-site img{max-width:100%;display:block}
+.cf-site a{color:inherit;text-decoration:none}
+.cf-site button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.cf-site input,.cf-site select,.cf-site textarea{font:inherit;color:inherit}
+.cf-site :focus-visible{outline:2.5px solid var(--g);outline-offset:3px;border-radius:5px}
+.cf-site h1,.cf-site h2,.cf-site h3,.cf-site h4,.cf-site .btn,.cf-site .kick,.cf-site .lang,.cf-site .hlogin,.cf-site .nav a{
+  font-family:var(--disp)!important;
+}
+.cf-site h1,.cf-site h2,.cf-site h3,.cf-site h4{font-weight:700;letter-spacing:-.032em;line-height:1.1;text-wrap:balance}
+.cf-site .wrap{max-width:1240px;margin:0 auto;padding-inline:32px}
+.cf-site .kick{font-size:11.5px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--g);display:block}
+.cf-site .kick.d{color:var(--gb)}
+.cf-site section{padding:100px 0}
+.cf-site .lede{font-size:18px;color:var(--slate);line-height:1.62;max-width:30em}
+/* Keep marketing chrome above app chrome */
+.cf-site header#hdr{z-index:80}

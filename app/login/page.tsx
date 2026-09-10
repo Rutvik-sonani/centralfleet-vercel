@@ -1,18 +1,11 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Card, CardContent } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Truck, Phone, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
+import { MarketingStyles } from "@/components/landing/marketing-styles"
 
 export default function LoginPage() {
   const { login, isAuthenticated, isLoading: authLoading, user } = useAuth()
@@ -26,29 +19,21 @@ export default function LoginPage() {
   const [redirected, setRedirected] = useState(false)
   const [successMessage, setSuccessMessage] = useState("")
 
-  // Check for success message from URL params
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search)
-    const message = urlParams.get('message')
-    
-    if (message === 'password-reset-success') {
-      setSuccessMessage('Password updated successfully! You can now log in with your new password.')
-      // Clear the URL parameter
-      router.replace('/login', undefined)
+    const message = urlParams.get("message")
+    if (message === "password-reset-success") {
+      setSuccessMessage("Password updated successfully! You can now log in with your new password.")
+      router.replace("/login")
     }
   }, [router])
 
-  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated && !authLoading && !redirected && user) {
-      console.log('LoginPage: User is authenticated, checking role for redirect')
       setRedirected(true)
-      
       if (user.role === "ADMIN") {
-        console.log('LoginPage: Admin user detected, redirecting to /admin')
         router.replace("/admin")
       } else {
-        console.log('LoginPage: Regular user detected, redirecting to /dashboard')
         router.replace("/dashboard")
       }
     }
@@ -61,180 +46,202 @@ export default function LoginPage() {
 
     try {
       const result = await login(email, password)
-      console.log('Login result:', result);
-
       if (result.success) {
-        // Clear any existing error
         setError("")
-        // Redirect will happen automatically via useEffect after auth state updates
-        console.log('LoginPage: Login successful, waiting for auth state update')
-        
-        // Add a small delay to ensure the auth state is properly updated
-        setTimeout(() => {
-          if (result.user?.role === "ADMIN") {
-            console.log('LoginPage: Admin user detected, redirecting to /admin')
-            router.replace("/admin")
-          } else {
-            console.log('LoginPage: Regular user detected, redirecting to /dashboard')
-            router.replace("/dashboard")
-          }
-        }, 1000)
-      } else {
-        console.error('Login failed:', result.error)
-        setError(result.error || "Login failed")
+        // Keep button in loading state until redirect
+        if (result.user?.role === "ADMIN") {
+          router.replace("/admin")
+        } else {
+          router.replace("/dashboard")
+        }
+        return
       }
-    } catch (err) {
-      console.error('Login exception:', err)
+      setError(result.error || "Login failed")
+      setIsLoading(false)
+    } catch {
       setError("An unexpected error occurred")
-    } finally {
       setIsLoading(false)
     }
   }
 
-  const handleDemoLogin = () => {
-    setEmail("yirof17735@iridales.com")
-    setPassword("password123")
-  }
-
-
-
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-8 text-center">
-            <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
-            </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading...</h2>
-            <p className="text-gray-600">Checking your authentication status</p>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  const busy = isLoading || (authLoading && isAuthenticated)
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        {/* Logo and Branding */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center mb-4">
-            <div className="bg-blue-600 p-3 rounded-xl">
-              <Truck className="h-8 w-8 text-white" />
-            </div>
+    <div className="cf-site">
+      <MarketingStyles />
+      <div id="login" className="cf-auth-page">
+        <div className="lg-art">
+          <picture>
+            <source
+              type="image/avif"
+              srcSet="/images/branding/central-fleet-carrier-login-1000.avif 1000w, /images/branding/central-fleet-carrier-login-700.avif 700w"
+              sizes="(max-width:1000px) 0px, 52vw"
+            />
+            <source
+              type="image/webp"
+              srcSet="/images/branding/central-fleet-carrier-login-1000.webp 1000w, /images/branding/central-fleet-carrier-login-700.webp 700w"
+              sizes="(max-width:1000px) 0px, 52vw"
+            />
+            <img
+              src="/images/branding/central-fleet-carrier-login-1000.jpg"
+              srcSet="/images/branding/central-fleet-carrier-login-1000.jpg 1000w, /images/branding/central-fleet-carrier-login-700.jpg 700w"
+              sizes="(max-width:1000px) 0px, 52vw"
+              alt="Central Fleet car carrier loaded with pickup trucks on a highway"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div className="scrim" />
+          <div className="top">
+            <Link href="/" className="lg-logo">
+              <img src="/logos/central-fleet-logo-light.png" width={350} height={132} alt="Central Fleet" />
+            </Link>
+            <Link href="/" className="lg-back">
+              ← Back to Central Fleet
+            </Link>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Central Fleet</h1>
-          <p className="text-gray-600 mt-1">Customer Portal</p>
-          <p className="text-sm text-blue-600 font-medium">Trusted Transport</p>
+          <span className="kick">Customer portal</span>
+          <h1>Welcome back.</h1>
+          <p>
+            Access your quotes, active transports, documents and account information from the Central Fleet customer
+            portal.
+          </p>
         </div>
 
-        {/* Login Form */}
-        <Card className="card">
-          <CardContent className="p-8">
+        <div className="lg-form">
+          <div className="lg-mlogo">
+            <Link href="/">
+              <img src="/logos/central-fleet-logo-dark.png" width={350} height={132} alt="Central Fleet" />
+            </Link>
+          </div>
+          <div className="lg-topbar">
+            <Link href="/" className="lg-back">
+              ← Back to Central Fleet
+            </Link>
+          </div>
 
-            {successMessage && (
-              <Alert className="mb-6 border-green-200 bg-green-50">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <AlertDescription className="text-green-700">{successMessage}</AlertDescription>
-              </Alert>
-            )}
+          <div className="lg-box">
+            <div className="lg-pane">
+              <h2>Customer Login</h2>
+              <p className="intro">Sign in to your Central Fleet portal account.</p>
 
-            {error && (
-              <Alert className="mb-6 border-red-200 bg-red-50">
-                <AlertCircle className="h-4 w-4 text-red-600" />
-                <AlertDescription className="text-red-700">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <Label htmlFor="email" className="text-sm font-medium text-gray-700">
-                  Email Address
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1"
-                  placeholder="your@email.com"
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="password" className="text-sm font-medium text-gray-700">
-                  Password
-                </Label>
-                <div className="mt-1 relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter your password"
-                    required
-                    disabled={isLoading}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    disabled={isLoading}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+              {error && (
+                <div className="lg-alert err on" role="alert">
+                  <span className="ic">⚠</span>
+                  <span>{error}</span>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="remember" checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked === true)} disabled={isLoading} />
-                  <Label htmlFor="remember" className="text-sm text-gray-600">
-                    Remember me
-                  </Label>
+              )}
+              {successMessage && (
+                <div className="lg-alert ok on" role="status">
+                  <span className="ic">✓</span>
+                  <span>{successMessage}</span>
                 </div>
-                <Link href="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700">
-                  Forgot Password?
+              )}
+
+              <form onSubmit={handleSubmit} noValidate>
+                <div className="lg-field">
+                  <label htmlFor="lg_email">Email address</label>
+                  <div className="lg-in">
+                    <input
+                      id="lg_email"
+                      name="email"
+                      type="email"
+                      autoComplete="username email"
+                      inputMode="email"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      disabled={busy}
+                    />
+                  </div>
+                </div>
+                <div className="lg-field">
+                  <label htmlFor="lg_pass">Password</label>
+                  <div className="lg-in">
+                    <input
+                      id="lg_pass"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      disabled={busy}
+                    />
+                    <button
+                      className="peek"
+                      type="button"
+                      aria-pressed={showPassword}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((v) => !v)}
+                      disabled={busy}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+                <div className="lg-row">
+                  <label className="lg-check">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      disabled={busy}
+                    />
+                    <span>Keep me signed in</span>
+                  </label>
+                  <Link href="/forgot-password" className="lg-link">
+                    Forgot password?
+                  </Link>
+                </div>
+                <button
+                  className="btn btn-g btn-lg lg-submit"
+                  type="submit"
+                  disabled={busy}
+                  aria-busy={busy}
+                >
+                  {busy ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                      <span
+                        className="spin"
+                        style={{
+                          width: 16,
+                          height: 16,
+                          border: "2px solid rgba(255,255,255,.35)",
+                          borderTopColor: "#fff",
+                          borderRadius: "50%",
+                          display: "inline-block",
+                          animation: "sp .7s linear infinite",
+                        }}
+                        aria-hidden="true"
+                      />
+                      Signing you in…
+                    </span>
+                  ) : (
+                    "Log In"
+                  )}
+                </button>
+              </form>
+
+              <div className="lg-secure">Secure customer portal</div>
+              <div className="lg-foot su-foot">
+                <span>New to Central Fleet?</span>{" "}
+                <Link href="/register" className="lg-link">
+                  Create account
                 </Link>
               </div>
-
-              <Button type="submit" className="w-full btn-primary" disabled={isLoading}>
-                {isLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (
-                  "Sign In"
-                )}
-              </Button>
-            </form>
-
-            {/* Registration Link */}
-            <div className="mt-6 text-center">
-              <p className="text-sm text-gray-600">
-                Don't have an account?{" "}
-                <Link href="/register" className="text-blue-600 hover:text-blue-700 font-medium">
-                  Sign up here
-                </Link>
-              </p>
+              <div className="lg-foot" style={{ marginTop: 16 }}>
+                <span>Portal access is provided to Central Fleet customers.</span>
+                <br />
+                <span>Need access to your account?</span>{" "}
+                <a href="tel:+15145563597">(514) 556-3597</a> ·{" "}
+                <a href="mailto:orders@centralfleet.ca">orders@centralfleet.ca</a>
+              </div>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Contact Info */}
-        <div className="text-center mt-6">
-          <div className="flex items-center justify-center text-sm text-gray-600">
-            <Phone className="h-4 w-4 mr-2" />
-            Need help? Call (514) 556-3597
           </div>
         </div>
-
-
       </div>
     </div>
   )

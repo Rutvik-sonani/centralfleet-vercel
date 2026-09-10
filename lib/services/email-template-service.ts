@@ -1699,6 +1699,9 @@ export class EmailTemplateService {
       const regex = new RegExp(`\\[${key.toUpperCase()}\\]`, 'g');
       result = result.replace(regex, value || '');
     });
+
+    // Remove any leftover placeholders so bad template edits don't leak into customer emails
+    result = result.replace(/\[[A-Z][A-Z0-9_]*\]/g, '');
     
     return result;
   }

@@ -3,6 +3,7 @@ import { createQuote } from '@/lib/quotes'
 import { getUserByEmail, createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { emailTemplateService } from '@/lib/services/email-template-service'
+import { getAppBaseUrl } from '@/lib/app-base-url'
 import crypto from 'crypto'
 
 interface AnonymousQuoteData {
@@ -230,7 +231,7 @@ export async function POST(request: NextRequest) {
         verificationToken = await createEmailVerificationToken(parseInt(user.id), user.email)
         
         console.log('API: Sending verification email to:', user.email)
-        const verificationLink = `${process.env.NEXT_PUBLIC_BASE_URL}/auth/verify-email/${verificationToken}`
+        const verificationLink = `${getAppBaseUrl()}/auth/verify-email/${verificationToken}`
         
         const emailResult = await emailTemplateService.sendEmailVerification({
           customerEmail: user.email,

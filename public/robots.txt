@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /register
+
+Sitemap: https://centralfleet.ca/sitemap.xml

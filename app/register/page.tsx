@@ -2,17 +2,11 @@
 
 import type React from "react"
 import { useState, useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-
-import { Truck, Loader2, AlertCircle, CheckCircle, Mail } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete-new"
+import { MarketingStyles } from "@/components/landing/marketing-styles"
 
 export default function RegisterInvitePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
@@ -21,10 +15,8 @@ export default function RegisterInvitePage() {
     firstName: "",
     lastName: "",
     email: "",
-    company: ""
+    company: "",
   })
-
-  // Billing address state (separate from formData like in profile page)
   const [billingAddress, setBillingAddress] = useState({
     fullName: "",
     address: "",
@@ -32,7 +24,7 @@ export default function RegisterInvitePage() {
     province: "",
     postalCode: "",
     country: "US",
-    placeDetails: null
+    placeDetails: null as any,
   })
   const [billingAddressValue, setBillingAddressValue] = useState("")
   const [isLoading, setIsLoading] = useState(false)
@@ -40,25 +32,20 @@ export default function RegisterInvitePage() {
   const [success, setSuccess] = useState(false)
   const [redirected, setRedirected] = useState(false)
 
-  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated && !authLoading && !redirected) {
-      console.log('RegisterInvitePage: User is authenticated, redirecting to dashboard')
       setRedirected(true)
       router.replace("/dashboard")
     }
   }, [isAuthenticated, authLoading, redirected, router])
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
+    setFormData((prev) => ({ ...prev, [field]: value }))
     if (error) setError("")
   }
 
-  // Extract address components from Google Places data
   const extractBillingAddressComponents = (placeDetails: any) => {
-    if (!placeDetails || !placeDetails.address_components) {
-      return {}
-    }
+    if (!placeDetails || !placeDetails.address_components) return {}
 
     let city = ""
     let province = ""
@@ -67,122 +54,77 @@ export default function RegisterInvitePage() {
 
     placeDetails.address_components.forEach((component: any) => {
       const types = component.types
+      if (types.includes("locality")) city = component.long_name
+      else if (types.includes("sublocality") && !city) city = component.long_name
+      else if (types.includes("sublocality_level_1") && !city) city = component.long_name
+      else if (types.includes("administrative_area_level_2") && !city) city = component.long_name
+      else if (types.includes("neighborhood") && !city) city = component.long_name
+      else if (types.includes("political") && !city) city = component.long_name
 
-      // City extraction - try multiple types in order of preference
-      if (types.includes("locality")) {
-        city = component.long_name
-      } else if (types.includes("sublocality") && !city) {
-        city = component.long_name
-      } else if (types.includes("sublocality_level_1") && !city) {
-        city = component.long_name
-      } else if (types.includes("administrative_area_level_2") && !city) {
-        city = component.long_name
-      } else if (types.includes("neighborhood") && !city) {
-        city = component.long_name
-      } else if (types.includes("political") && !city) {
-        city = component.long_name
-      }
-
-      // Province/State extraction
-      if (types.includes("administrative_area_level_1")) {
-        province = component.short_name
-      }
-
-      // Postal code extraction
-      if (types.includes("postal_code")) {
-        postalCode = component.long_name
-      }
-
-      // Country extraction
-      if (types.includes("country")) {
-        country = component.long_name
-      }
+      if (types.includes("administrative_area_level_1")) province = component.short_name
+      if (types.includes("postal_code")) postalCode = component.long_name
+      if (types.includes("country")) country = component.long_name
     })
 
-    // Enhanced fallback: try to extract city from formatted address if not found in components
     if (!city && placeDetails.formatted_address) {
-      const addressParts = placeDetails.formatted_address.split(',')
-      if (addressParts.length >= 2) {
-        // Usually city is the second part (after street address)
-        city = addressParts[1].trim()
-      }
+      const addressParts = placeDetails.formatted_address.split(",")
+      if (addressParts.length >= 2) city = addressParts[1].trim()
     }
-
-    // Enhanced fallback: try to extract postal code from formatted address if not found in components
     if (!postalCode && placeDetails.formatted_address) {
       const postalMatch = placeDetails.formatted_address.match(/\b\d{5}(-\d{4})?\b/)
-      if (postalMatch) {
-        postalCode = postalMatch[0]
-      }
+      if (postalMatch) postalCode = postalMatch[0]
     }
 
-    console.log("Extracted address components:", { city, province, postalCode, country })
-    console.log("Formatted address:", placeDetails.formatted_address)
     return { city, province, postalCode, country }
   }
 
-  // Handle Google Places address selection for billing
   const handleBillingAddressAutocomplete = (address: string, placeDetails?: any) => {
     setBillingAddressValue(address)
-    
     if (placeDetails) {
       const addressComponents = extractBillingAddressComponents(placeDetails)
-      
-      setBillingAddress(prev => ({
+      setBillingAddress((prev) => ({
         ...prev,
         address,
         city: addressComponents.city || prev.city,
         province: addressComponents.province || prev.province,
         postalCode: addressComponents.postalCode || prev.postalCode,
         country: addressComponents.country || prev.country,
-        placeDetails
+        placeDetails,
       }))
     } else {
-      setBillingAddress(prev => ({
-        ...prev,
-        address
-      }))
+      setBillingAddress((prev) => ({ ...prev, address }))
     }
   }
 
-
   const validateForm = () => {
     const { firstName, lastName, email, company } = formData
-    
     if (!firstName.trim() || !lastName.trim() || !email.trim() || !company.trim()) {
       setError("All personal information fields are required")
       return false
     }
-
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
       setError("Please enter a valid email address")
       return false
     }
-
-    // Validate billing address is provided
     if (!billingAddress.address.trim()) {
       setError("Please enter your address")
       return false
     }
-
     return true
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
     if (!validateForm()) return
 
     setIsLoading(true)
     setError("")
 
     try {
-      const response = await fetch('/api/auth/register-invite', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      const response = await fetch("/api/auth/register-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           firstName: formData.firstName.trim(),
           lastName: formData.lastName.trim(),
@@ -195,248 +137,263 @@ export default function RegisterInvitePage() {
             province: billingAddress.province.trim(),
             postalCode: billingAddress.postalCode.trim(),
             country: billingAddress.country,
-            placeDetails: billingAddress.placeDetails
-          }
+            placeDetails: billingAddress.placeDetails,
+          },
         }),
       })
-
       const data = await response.json()
-
       if (response.ok && data.success) {
         setSuccess(true)
       } else {
         setError(data.error || "Registration failed")
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred")
     } finally {
       setIsLoading(false)
     }
   }
 
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-8 text-center">
-            <div className="bg-blue-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-              <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
-            </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading...</h2>
-            <p className="text-gray-600">Checking your authentication status</p>
-          </CardContent>
-        </Card>
-      </div>
-    )
+  const resetForm = () => {
+    setSuccess(false)
+    setFormData({ firstName: "", lastName: "", email: "", company: "" })
+    setBillingAddress({
+      fullName: "",
+      address: "",
+      city: "",
+      province: "",
+      postalCode: "",
+      country: "US",
+      placeDetails: null,
+    })
+    setBillingAddressValue("")
   }
 
-  if (success) {
+  if (authLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full">
-          <div className="text-center mb-8">
-            <div className="flex items-center justify-center mb-4">
-              <div className="bg-blue-600 p-3 rounded-xl">
-                <Truck className="h-8 w-8 text-white" />
-              </div>
-            </div>
-            <h1 className="text-3xl font-bold text-gray-900">Central Fleet</h1>
+      <div className="cf-site">
+        <MarketingStyles />
+        <div id="signup" className="cf-auth-page" style={{ placeItems: "center" }}>
+          <div className="lg-box" style={{ textAlign: "center" }}>
+            <h2>Loading…</h2>
+            <p className="intro">Checking your authentication status</p>
           </div>
-
-          <Card className="card">
-            <CardContent className="p-8 text-center">
-              <div className="bg-green-100 p-4 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                <CheckCircle className="h-8 w-8 text-green-600" />
-              </div>
-              <h2 className="text-xl font-semibold text-gray-900 mb-2">Registration Successful!</h2>
-              <p className="text-gray-600 mb-4">
-                We've sent a verification email to <strong>{formData.email}</strong>
-              </p>
-              <div className="bg-blue-50 p-4 rounded-lg mb-4">
-                <div className="flex items-center justify-center mb-2">
-                  <Mail className="h-5 w-5 text-blue-600 mr-2" />
-                  <span className="text-sm font-medium text-blue-900">Check Your Email</span>
-                </div>
-                <p className="text-sm text-blue-700">
-                  Click the verification link in your email to set your password and complete your account setup.
-                </p>
-              </div>
-              <p className="text-xs text-gray-500 mb-6">
-                Didn't receive the email? Check your spam folder or contact support.
-              </p>
-              
-              <div className="space-y-3">
-                <Link href="/login" className="block">
-                  <Button className="w-full">
-                    Go to Login
-                  </Button>
-                </Link>
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  onClick={() => {
-                    setSuccess(false)
-                    setFormData({
-                      firstName: "",
-                      lastName: "",
-                      email: "",
-                      company: ""
-                    })
-                    setBillingAddress({
-                      fullName: "",
-                      address: "",
-                      city: "",
-                      province: "",
-                      postalCode: "",
-                      country: "US",
-                      placeDetails: null
-                    })
-                    setBillingAddressValue("")
-                  }}
-                >
-                  Register Another Account
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        {/* Logo and Branding */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center mb-4">
-            <div className="bg-blue-600 p-3 rounded-xl">
-              <Truck className="h-8 w-8 text-white" />
-            </div>
+    <div className="cf-site">
+      <MarketingStyles />
+      <div id="signup" className="cf-auth-page">
+        <div className="lg-art su-art">
+          <picture>
+            <source
+              type="image/avif"
+              srcSet="/images/branding/central-fleet-dealer-handover-signup-1000.avif 1000w, /images/branding/central-fleet-dealer-handover-signup-700.avif 700w"
+              sizes="(max-width:1000px) 0px, 52vw"
+            />
+            <source
+              type="image/webp"
+              srcSet="/images/branding/central-fleet-dealer-handover-signup-1000.webp 1000w, /images/branding/central-fleet-dealer-handover-signup-700.webp 700w"
+              sizes="(max-width:1000px) 0px, 52vw"
+            />
+            <img
+              src="/images/branding/central-fleet-dealer-handover-signup-1000.jpg"
+              srcSet="/images/branding/central-fleet-dealer-handover-signup-1000.jpg 1000w, /images/branding/central-fleet-dealer-handover-signup-700.jpg 700w"
+              sizes="(max-width:1000px) 0px, 52vw"
+              alt="Dealership staff member checking a vehicle beside a loaded Central Fleet carrier"
+              loading="lazy"
+              decoding="async"
+            />
+          </picture>
+          <div className="scrim" />
+          <div className="top">
+            <Link href="/" className="lg-logo">
+              <img src="/logos/central-fleet-logo-light.png" width={350} height={132} alt="Central Fleet" />
+            </Link>
+            <Link href="/" className="lg-back">
+              ← Back to Central Fleet
+            </Link>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">Central Fleet</h1>
-          <p className="text-gray-600 mt-1">Create Your Account</p>
-          <p className="text-sm text-blue-600 font-medium">Join Trusted Transport</p>
+          <span className="kick">New customer</span>
+          <h1>Create your Central Fleet account.</h1>
+          <p>Book vehicle transports, request quotes and keep every shipment organized in one place.</p>
+          <ul className="su-bens">
+            <li>
+              <span className="ic">✓</span>
+              <span>Request and manage transports</span>
+            </li>
+            <li>
+              <span className="ic">✓</span>
+              <span>Track active shipments</span>
+            </li>
+            <li>
+              <span className="ic">✓</span>
+              <span>Keep quotes, vehicles and deliveries organized</span>
+            </li>
+          </ul>
         </div>
 
-        {/* Registration Form */}
-        <Card className="card">
-          <CardContent className="p-8">
-            <div className="mb-6 bg-blue-50 p-4 rounded-lg border border-blue-200">
-              <h3 className="text-sm font-medium text-blue-900 mb-1">Quick Registration</h3>
-              <p className="text-xs text-blue-700">
-                Just provide your details below. We'll send you an email to set your password and verify your account.
-              </p>
-            </div>
+        <div className="lg-form">
+          <div className="lg-mlogo">
+            <Link href="/">
+              <img src="/logos/central-fleet-logo-dark.png" width={350} height={132} alt="Central Fleet" />
+            </Link>
+          </div>
+          <div className="lg-topbar">
+            <Link href="/" className="lg-back">
+              ← Back to Central Fleet
+            </Link>
+          </div>
 
-            {error && (
-              <Alert className="mb-6 border-red-200 bg-red-50">
-                <AlertCircle className="h-4 w-4 text-red-600" />
-                <AlertDescription className="text-red-700">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="firstName" className="text-sm font-medium text-gray-700">
-                    First Name
-                  </Label>
-                  <Input
-                    id="firstName"
-                    type="text"
-                    value={formData.firstName}
-                    onChange={(e) => handleInputChange("firstName", e.target.value)}
-                    className="mt-1"
-                    placeholder="John"
-                    required
-                    disabled={isLoading}
-                  />
+          <div className="lg-box su-box">
+            {success ? (
+              <div className="lg-pane">
+                <div className="su-seal">✓</div>
+                <h2>Check your email</h2>
+                <p className="intro">
+                  We&apos;ve sent a secure link to <b className="em">{formData.email}</b> to verify your account and create
+                  your password.
+                </p>
+                <ol className="su-steps">
+                  <li>
+                    <b>1</b>
+                    <span>Open the email from Central Fleet</span>
+                  </li>
+                  <li>
+                    <b>2</b>
+                    <span>Create your password</span>
+                  </li>
+                  <li>
+                    <b>3</b>
+                    <span>Sign in to your customer portal</span>
+                  </li>
+                </ol>
+                <div className="su-acts">
+                  <Link className="btn btn-g" href="/login">
+                    Go to Login
+                  </Link>
+                  <button className="btn btn-line" type="button" onClick={resetForm}>
+                    Register another
+                  </button>
                 </div>
-                <div>
-                  <Label htmlFor="lastName" className="text-sm font-medium text-gray-700">
-                    Last Name
-                  </Label>
-                  <Input
-                    id="lastName"
-                    type="text"
-                    value={formData.lastName}
-                    onChange={(e) => handleInputChange("lastName", e.target.value)}
-                    className="mt-1"
-                    placeholder="Smith"
-                    required
-                    disabled={isLoading}
-                  />
+                <p className="su-spam">Nothing after a few minutes? Check your junk folder, or call (514) 556-3597.</p>
+              </div>
+            ) : (
+              <div className="lg-pane">
+                <h2>Create your account</h2>
+                <p className="intro">Takes less than a minute. We&apos;ll email you a secure link to set your password.</p>
+                <div className="su-mbens">
+                  <span>Request and manage transports</span>
+                  <span>Track active shipments</span>
+                  <span>Keep quotes organized</span>
                 </div>
-              </div>
 
-              <div>
-                <Label htmlFor="email" className="text-sm font-medium text-gray-700">
-                  Email Address
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange("email", e.target.value)}
-                  className="mt-1"
-                  placeholder="your@email.com"
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="company" className="text-sm font-medium text-gray-700">
-                  Company Name
-                </Label>
-                <Input
-                  id="company"
-                  type="text"
-                  value={formData.company}
-                  onChange={(e) => handleInputChange("company", e.target.value)}
-                  className="mt-1"
-                  placeholder="Your Company LLC"
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-
-              {/* Billing Address Section */}
-              <div className="space-y-4">
-                <GoogleMapsAutocomplete
-                  id="billing-address"
-                  label="Address"
-                  placeholder="Start typing your address..."
-                  value={billingAddressValue}
-                  onChange={handleBillingAddressAutocomplete}
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-
-              <Button type="submit" className="w-full btn-primary" disabled={isLoading}>
-                {isLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Creating Account...
-                  </>
-                ) : (
-                  "Create Account"
+                {error && (
+                  <div className="lg-alert err on" role="alert">
+                    <span className="ic">⚠</span>
+                    <span>{error}</span>
+                  </div>
                 )}
-              </Button>
-            </form>
 
-            <div className="mt-6 text-center">
-              <p className="text-sm text-gray-600">
-                Already have an account?{" "}
-                <Link href="/login" className="text-blue-600 hover:text-blue-700 font-medium">
-                  Sign in here
-                </Link>
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+                <form onSubmit={handleSubmit} noValidate>
+                  <div className="su-2col">
+                    <div className="lg-field">
+                      <label htmlFor="su_first">First name</label>
+                      <div className="lg-in">
+                        <input
+                          id="su_first"
+                          name="firstName"
+                          type="text"
+                          autoComplete="given-name"
+                          required
+                          value={formData.firstName}
+                          onChange={(e) => handleInputChange("firstName", e.target.value)}
+                          disabled={isLoading}
+                        />
+                      </div>
+                    </div>
+                    <div className="lg-field">
+                      <label htmlFor="su_last">Last name</label>
+                      <div className="lg-in">
+                        <input
+                          id="su_last"
+                          name="lastName"
+                          type="text"
+                          autoComplete="family-name"
+                          required
+                          value={formData.lastName}
+                          onChange={(e) => handleInputChange("lastName", e.target.value)}
+                          disabled={isLoading}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg-field">
+                    <label htmlFor="su_email">Email address</label>
+                    <div className="lg-in">
+                      <input
+                        id="su_email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        inputMode="email"
+                        required
+                        value={formData.email}
+                        onChange={(e) => handleInputChange("email", e.target.value)}
+                        disabled={isLoading}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="lg-field">
+                    <label htmlFor="su_company">Company / dealership name</label>
+                    <div className="lg-in">
+                      <input
+                        id="su_company"
+                        name="company"
+                        type="text"
+                        autoComplete="organization"
+                        required
+                        value={formData.company}
+                        onChange={(e) => handleInputChange("company", e.target.value)}
+                        disabled={isLoading}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="lg-field">
+                    <GoogleMapsAutocomplete
+                      id="su_addr"
+                      label="Business address"
+                      placeholder="Start typing and pick your address from the list."
+                      value={billingAddressValue}
+                      onChange={handleBillingAddressAutocomplete}
+                      required
+                      disabled={isLoading}
+                    />
+                    <div className="lg-hint">Start typing and pick your address from the list.</div>
+                  </div>
+
+                  <button className="btn btn-g btn-lg lg-submit" type="submit" disabled={isLoading} aria-busy={isLoading}>
+                    {isLoading ? "Creating your account…" : "Create account"}
+                  </button>
+                </form>
+
+                <div className="lg-secure">Secure customer portal</div>
+                <div className="lg-foot su-foot">
+                  <span>Already have an account?</span>{" "}
+                  <Link href="/login" className="lg-link">
+                    Sign in
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

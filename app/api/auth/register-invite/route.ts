@@ -3,6 +3,7 @@ import { createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { provisionSignupOrganizationMembership } from '@/lib/organization'
 import { emailQueueService } from '@/lib/services/email-queue-service'
+import { getAppBaseUrl } from '@/lib/app-base-url'
 import crypto from 'crypto'
 
 async function storeBillingAndAddress(
@@ -73,7 +74,7 @@ async function sendVerificationEmail(
     },
   })
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+  const baseUrl = getAppBaseUrl()
   const verificationUrl = `${baseUrl}/auth/verify-email/${verificationToken}`
 
   // Unique per signup attempt so email queue dedup (email_key) does not skip repeat signups
@@ -105,7 +106,7 @@ async function sendOrganizationAccessEmail(
   companyName: string,
   context: { organizationId: number; userId: number }
 ) {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+  const baseUrl = getAppBaseUrl()
   const loginUrl = `${baseUrl}/login`
 
   const relatedEntityId =

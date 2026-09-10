@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/middleware/auth'
 import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
+import { getAppBaseUrl } from '@/lib/app-base-url'
 import crypto from 'crypto'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     console.log('Created new verification token:', verificationToken)
 
     // Send admin invitation email using email queue service
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const baseUrl = getAppBaseUrl()
     const verificationUrl = `${baseUrl}/auth/verify-email/${verificationToken}`
     
     try {

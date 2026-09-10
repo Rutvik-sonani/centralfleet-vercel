@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { emailQueueService } from '@/lib/services/email-queue-service'
 import { zohoBooksService } from '@/lib/services/zoho-books-service'
 import { logZohoSyncEvent } from '@/lib/utils/zoho-sync-logger'
+import { getAppBaseUrl } from '@/lib/app-base-url'
 import crypto from 'crypto'
 
 export const dynamic = 'force-dynamic'
@@ -445,7 +446,7 @@ export async function POST(request: NextRequest) {
     console.log('Verification token created:', verificationToken)
 
     // Send admin invitation email using email queue service
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const baseUrl = getAppBaseUrl()
     const verificationUrl = `${baseUrl}/auth/verify-email/${verificationToken}`
     
     try {
