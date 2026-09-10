@@ -203,22 +203,10 @@ export default function LoginPage() {
                   aria-busy={busy}
                 >
                   {busy ? (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                      <span
-                        className="spin"
-                        style={{
-                          width: 16,
-                          height: 16,
-                          border: "2px solid rgba(255,255,255,.35)",
-                          borderTopColor: "#fff",
-                          borderRadius: "50%",
-                          display: "inline-block",
-                          animation: "sp .7s linear infinite",
-                        }}
-                        aria-hidden="true"
-                      />
+                    <>
+                      <span className="spin" aria-hidden="true" />
                       Signing you in…
-                    </span>
+                    </>
                   ) : (
                     "Log In"
                   )}

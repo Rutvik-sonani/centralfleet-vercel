@@ -2,18 +2,21 @@
    base.css
    Part of the approved design. Load order matters: see src/pages/index.html. */
 
-/* buttons — one primary label everywhere */
+/* buttons — one primary label everywhere
+   Specificity must beat `.cf-site button{background:none;color:inherit}` in tokens.css */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-family:var(--disp);font-weight:600;font-size:15px;letter-spacing:-.008em;border-radius:10px;padding:13px 22px;border:1.5px solid transparent;transition:.2s var(--ez);white-space:nowrap}
-.btn-g{background:var(--g);color:#fff!important;box-shadow:0 1px 2px rgba(4,56,31,.24),0 6px 18px rgba(11,132,70,.2)}
-.btn-g:hover{background:var(--gd);transform:translateY(-1px);box-shadow:0 2px 4px rgba(4,56,31,.26),0 10px 26px rgba(11,132,70,.26);color:#fff!important}
-.btn-g:active{transform:translateY(0)}
+.btn-g,.cf-site .btn-g,.cf-site button.btn-g{background:var(--g)!important;color:#fff!important;box-shadow:0 1px 2px rgba(4,56,31,.24),0 6px 18px rgba(11,132,70,.2)}
+.btn-g:hover,.cf-site .btn-g:hover,.cf-site button.btn-g:hover:not(:disabled){background:var(--gd)!important;transform:translateY(-1px);box-shadow:0 2px 4px rgba(4,56,31,.26),0 10px 26px rgba(11,132,70,.26);color:#fff!important}
+.btn-g:active,.cf-site .btn-g:active{transform:translateY(0)}
+.btn-g:disabled,.cf-site .btn-g:disabled,.cf-site button.btn-g:disabled,
+.btn-g[aria-busy="true"],.cf-site .btn-g[aria-busy="true"]{background:var(--g)!important;color:#fff!important;opacity:.85;cursor:wait;transform:none;box-shadow:0 1px 2px rgba(4,56,31,.24),0 6px 18px rgba(11,132,70,.2)}
 .cf-site .btn-g,.cf-site .btn-g:visited,.cf-site a.btn-g{color:#fff!important}
-.btn-w{background:var(--white);color:var(--ink)}
-.btn-w:hover{transform:translateY(-1px)}
-.btn-line{border-color:var(--rule2);color:var(--ink);background:transparent}
-.btn-line:hover{border-color:var(--ink)}
-.btn-lineD{border-color:rgba(255,255,255,.26);color:#fff!important}
-.btn-lineD:hover{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.08);color:#fff!important}
+.btn-w,.cf-site .btn-w,.cf-site button.btn-w{background:var(--white)!important;color:var(--ink)!important}
+.btn-w:hover,.cf-site .btn-w:hover{transform:translateY(-1px)}
+.btn-line,.cf-site .btn-line{border-color:var(--rule2);color:var(--ink);background:transparent!important}
+.btn-line:hover,.cf-site .btn-line:hover{border-color:var(--ink)}
+.btn-lineD,.cf-site .btn-lineD{border-color:rgba(255,255,255,.26);color:#fff!important;background:transparent!important}
+.btn-lineD:hover,.cf-site .btn-lineD:hover{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.08)!important;color:#fff!important}
 .cf-site .hero .hcta .btn-lineD,.cf-site .hero .hcta .btn-lineD:visited{color:#fff!important}
 .btn-lg{padding:16px 28px;font-size:16px}
 .btn-full{width:100%}
