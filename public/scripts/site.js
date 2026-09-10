@@ -96,6 +96,78 @@ function paintRail(){
 }
 function opt(){return ' <span class="opt">'+t.optional+'</span>'}
 
+/* ── Google Places on quote route fields ── */
+var __cfMapsCbs=null;
+function loadGooglePlaces(done){
+  if(window.google&&google.maps&&google.maps.places){ done(); return; }
+  if(__cfMapsCbs){ __cfMapsCbs.push(done); return; }
+  __cfMapsCbs=[done];
+  fetch('/api/public/maps-key',{credentials:'same-origin'})
+    .then(function(r){ return r.json(); })
+    .then(function(cfg){
+      if(!cfg||!cfg.key){ __cfMapsCbs=null; return; }
+      if(window.google&&google.maps&&google.maps.places){
+        var ready=__cfMapsCbs||[]; __cfMapsCbs=null;
+        ready.forEach(function(fn){ try{fn()}catch(e){} });
+        return;
+      }
+      var existing=document.getElementById('cf-gmaps');
+      if(existing){
+        existing.addEventListener('load',function(){
+          var ready=__cfMapsCbs||[]; __cfMapsCbs=null;
+          ready.forEach(function(fn){ try{fn()}catch(e){} });
+        });
+        return;
+      }
+      var s=document.createElement('script');
+      s.id='cf-gmaps';
+      s.async=true;
+      s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(cfg.key)+'&libraries=places&v=weekly';
+      s.onload=function(){
+        var ready=__cfMapsCbs||[]; __cfMapsCbs=null;
+        ready.forEach(function(fn){ try{fn()}catch(e){} });
+      };
+      s.onerror=function(){ __cfMapsCbs=null; };
+      document.head.appendChild(s);
+    })
+    .catch(function(){ __cfMapsCbs=null; });
+}
+function attachQuotePlaces(input, key){
+  if(!input||input.__cfAc||!(window.google&&google.maps&&google.maps.places)) return;
+  try{
+    var ac=new google.maps.places.Autocomplete(input,{
+      types:['geocode'],
+      componentRestrictions:{country:['ca','us']},
+      fields:['formatted_address','address_components','geometry','name','place_id']
+    });
+    input.__cfAc=ac;
+    ac.addListener('place_changed',function(){
+      var place=ac.getPlace();
+      if(!place) return;
+      var value=place.formatted_address||place.name||input.value;
+      input.value=value;
+      Q[key]=value;
+      input.classList.remove('bad');
+    });
+    /* Keep dropdown above the quote card */
+    var bump=function(){
+      document.querySelectorAll('.pac-container').forEach(function(el){
+        el.style.zIndex='99999';
+      });
+    };
+    input.addEventListener('focus',bump);
+    input.addEventListener('input',bump);
+  }catch(err){
+    if(window.console&&console.warn) console.warn('[Central Fleet] Places attach failed', err);
+  }
+}
+function wireQuotePlaces(){
+  loadGooglePlaces(function(){
+    attachQuotePlaces($('q_pick'),'pick');
+    attachQuotePlaces($('q_drop'),'drop');
+  });
+}
+
 function s1(){return ''+
 '<h3>'+t.s1h+'</h3><p class="sub">'+t.s1s+'</p>'+
 '<div class="fg"><label for="q_pick">'+t.f_pick+'</label><input id="q_pick" class="inp" placeholder="'+t.ph_pick+'" value="'+esc(Q.pick)+'" autocomplete="off"></div>'+
@@ -191,9 +263,20 @@ var ne=function(x){return x.trim().length>0};
 function bind(){
   var s=Q.step;
   if(s===1){
+    wireQuotePlaces();
     ['pick','drop'].forEach(function(k){var e=$('q_'+k);
       e.addEventListener('input',function(){Q[k]=e.value;e.classList.remove('bad')});
-      e.addEventListener('keydown',function(ev){if(ev.key==='Enter')$('n1').click()})});
+      e.addEventListener('keydown',function(ev){
+        if(ev.key!=='Enter') return;
+        /* Let Google Places consume Enter when the dropdown is open */
+        var pac=document.querySelector('.pac-container');
+        if(pac && pac.style.display!=='none' && pac.offsetParent!==null){
+          ev.preventDefault();
+          return;
+        }
+        $('n1').click();
+      });
+    });
     $('n1').addEventListener('click',function(){
       if(!req([['q_pick',ne],['q_drop',ne]]))return;
       Q.pick=val('q_pick');Q.drop=val('q_drop');
@@ -627,6 +710,9 @@ try{var sv=localStorage.getItem('cf_lang'); if(sv==='fr'||sv==='en') start=sv;}c
 if(/^#?fr$/i.test(location.hash)) start='fr';
 if(start==='en'&&/^fr\b/i.test(navigator.language||'')) start='fr';
 applyLang(start);
+
+/* Prefetch Maps so quote location suggestions appear on first keystroke */
+loadGooglePlaces(function(){});
 
 /* ── reveal ───────────────────────────────── */
 var vh=innerHeight;

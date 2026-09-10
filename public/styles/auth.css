@@ -97,7 +97,7 @@ html.on-signup #signup{display:grid}
 .su-acts .btn{flex:1 1 160px;justify-content:center}
 .su-spam{font-size:13px;color:var(--slate2);line-height:1.55;margin-top:22px}
 /* Google Places dropdown, themed */
-.pac-container{border:1px solid var(--rule2);border-top:none;border-radius:0 0 11px 11px;box-shadow:0 12px 34px rgba(13,18,17,.14);font-family:var(--body);z-index:400}
+.pac-container{border:1px solid var(--rule2);border-top:none;border-radius:0 0 11px 11px;box-shadow:0 12px 34px rgba(13,18,17,.14);font-family:var(--body);z-index:99999!important}
 .pac-item{padding:9px 13px;font-size:14px;color:var(--slate);border-top:1px solid var(--rule);cursor:pointer}
 .pac-item:hover,.pac-item-selected{background:var(--gt)}
 .pac-item-query{font-size:14.5px;color:var(--ink)}

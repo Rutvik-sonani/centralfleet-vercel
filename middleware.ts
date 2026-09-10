@@ -71,6 +71,7 @@ export async function middleware(request: NextRequest) {
     !pathname.startsWith('/api/contact') && 
     !pathname.startsWith('/api/vin-lookup') &&
     !pathname.startsWith('/api/quotes/anonymous') &&
+    !pathname.startsWith('/api/public/') &&
     !pathname.startsWith('/api/cron') &&
     !pathname.startsWith('/api/orders/cancel') &&
     !isAdminAPIRoute;
