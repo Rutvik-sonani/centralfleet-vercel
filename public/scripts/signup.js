@@ -20,27 +20,33 @@
   if(!su) return;
   var EMAIL=/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
-  /* ---- routing: #signup / #register ---- */
+  /* ---- routing: #signup / #register → real app register page ---- */
   function isSignup(h){ return /^#\/?(signup|sign-up|register)/i.test(h) }
   function route(){
-    var on=isSignup(location.hash);
-    root.classList.toggle('on-signup', on);
-    if(!on) return;
-    alertOff();
-    if(innerWidth>1000) setTimeout(function(){ var f=$('su_first'); if(f && !$('su_pane').hidden) f.focus() },60);
-    scrollTo(0,0);
+    if(isSignup(location.hash)){
+      location.replace('/register'+location.search);
+      return;
+    }
+    root.classList.remove('on-signup');
   }
   addEventListener('hashchange',route);
+  route();
 
-  /* "Create account" links route here; anything leaving the view goes home */
+  /* "Create account" links → /register (do not open demo overlay) */
   document.addEventListener('click',function(e){
     var a=e.target.closest('a'); if(!a) return;
     var t=(a.dataset&&a.dataset.t)||'';
-    if(t==='su_cta'){ e.preventDefault(); e.stopPropagation(); location.hash='#signup'; return; }
+    var href=(a.getAttribute('href')||'');
+    if(t==='su_cta' || href==='#signup' || href==='/register'){
+      e.preventDefault(); e.stopPropagation();
+      location.href='/register';
+      return;
+    }
     if(su.contains(a) && a.getAttribute('href')==='#top'){
       e.preventDefault(); e.stopPropagation();
       history.replaceState(null,'',location.pathname+location.search);
-      route(); scrollTo(0,0);
+      root.classList.remove('on-signup');
+      scrollTo(0,0);
     }
   },true);
 

@@ -15,7 +15,7 @@
   var root=document.documentElement, login=$('login');
   if(!login) return;
 
-  /* ---- routing: #login and #reset ---- */
+  /* ---- routing: #login and #reset → real app routes ---- */
   function paneFor(hash){
     if(/^#\/?login/i.test(hash)) return 'signin';
     if(/^#\/?reset/i.test(hash)) return 'reset';
@@ -23,27 +23,30 @@
   }
   function route(){
     var pane=paneFor(location.hash);
-    root.classList.toggle('on-login', !!pane);
-    if(!pane) return;
-    $('lg_signin').hidden = pane!=='signin';
-    $('lg_reset').hidden  = pane!=='reset';
-    clearAlerts();
-    var f=(pane==='signin'?$('lg_email'):$('lg_remail'));
-    if(f && innerWidth>1000) setTimeout(function(){f.focus()},60);
-    scrollTo(0,0);
+    /* Prefer the real Next.js auth pages over the embedded demo overlay */
+    if(pane==='signin'){ location.replace('/login'+location.search); return; }
+    if(pane==='reset'){ location.replace('/forgot-password'+location.search); return; }
+    root.classList.remove('on-login');
   }
   addEventListener('hashchange',route);
+  route();
 
-  /* any "Customer Login" link goes to the login route */
+  /* "Customer Login" links → /login (do not open demo overlay) */
   document.addEventListener('click',function(e){
     var a=e.target.closest('a'); if(!a) return;
     var t=(a.dataset&&a.dataset.t)||'';
-    if(t==='login'){ e.preventDefault(); e.stopPropagation(); location.hash='#login'; return; }
+    var href=(a.getAttribute('href')||'');
+    if(t==='login' || href==='#login'){
+      e.preventDefault(); e.stopPropagation();
+      location.href='/login';
+      return;
+    }
     /* leaving the login view returns to the marketing site */
     if(login.contains(a) && a.getAttribute('href')==='#top'){
       e.preventDefault(); e.stopPropagation();
       history.replaceState(null,'',location.pathname+location.search);
-      route(); scrollTo(0,0);
+      root.classList.remove('on-login');
+      scrollTo(0,0);
     }
   },true);
 
@@ -88,37 +91,32 @@
      preventDefault() in the submit handler below.
      ═════════════════════════════════════════════════════════ */
   function authenticate(email,password,remember){
-    /* DEMO ONLY — NOT CONNECTED TO THE CENTRAL FLEET BACKEND.
-       See INTEGRATION.md. swap for the real call, e.g.
-       return fetch('/api/auth/login',{
-         method:'POST',
-         headers:{'Content-Type':'application/json','X-CSRF-Token':window.CSRF},
-         credentials:'same-origin',
-         body:JSON.stringify({email:email,password:password,remember:remember})
-       }).then(function(r){
-         if(r.status===401) return {ok:false,reason:'creds'};
-         if(r.status===403) return {ok:false,reason:'disabled'};
-         if(!r.ok)          return {ok:false,reason:'server'};
-         return r.json().then(function(d){return {ok:true,redirect:d.redirect||'/portal'}});
-       }).catch(function(){ return {ok:false,reason:'server'} });
-    */
-    return new Promise(function(res){
-      setTimeout(function(){
-        if(/^demo@centralfleet\.ca$/i.test(email) && password==='demo')
-          res({ok:true,redirect:'/portal'});
-        else if(/disabled/i.test(email)) res({ok:false,reason:'disabled'});
-        else if(/server/i.test(email))   res({ok:false,reason:'server'});
-        else res({ok:false,reason:'creds'});
-      },850);
-    });
+    return fetch('/api/auth/login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'same-origin',
+      body:JSON.stringify({email:email,password:password,remember:!!remember})
+    }).then(function(r){
+      if(r.status===401) return {ok:false,reason:'creds'};
+      if(r.status===403) return {ok:false,reason:'disabled'};
+      if(!r.ok)          return {ok:false,reason:'server'};
+      return r.json().then(function(d){
+        var role=d&&d.user&&d.user.role;
+        var redirect=role==='ADMIN'?'/admin':'/dashboard';
+        return {ok:true,redirect:redirect};
+      });
+    }).catch(function(){ return {ok:false,reason:'server'} });
   }
   function requestReset(email){
-    /* DEMO ONLY — NOT CONNECTED TO THE CENTRAL FLEET BACKEND.
-       See INTEGRATION.md. swap for POST /login/reset.
-       Always resolve the same way regardless of whether the
-       address exists, so the page never reveals which emails
-       have accounts. */
-    return new Promise(function(res){ setTimeout(function(){res({ok:true})},700) });
+    return fetch('/api/auth/forgot-password',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'same-origin',
+      body:JSON.stringify({email:email})
+    }).then(function(){
+      /* Always resolve the same way so the page never reveals which emails exist */
+      return {ok:true};
+    }).catch(function(){ return {ok:true}; });
   }
 
   /* ---- sign in ---- */
