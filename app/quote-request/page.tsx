@@ -150,7 +150,7 @@ const carMakes = [
   "Volvo",
 ]
 
-const vehicleTypes = ["Sedan", "SUV", "Pick-up", "Minivan", "Small Van", "Sprinter Van"]
+const vehicleTypes = ["Mini Car", "Sedan", "SUV", "Pick-up", "Minivan", "Small Van", "Sprinter Van"]
 
 const MIN_ALLOWED_VEHICLE_YEAR = 1900
 const MAX_ALLOWED_VEHICLE_YEAR = new Date().getFullYear() + 5
@@ -745,6 +745,7 @@ export default function QuoteRequestPage() {
                 ?? (lower.includes('pick') || lower.includes('truck') || lower.includes('cab') ? 'Pick-up' : null)
                 ?? (lower.includes('suv') || lower.includes('utility') ? 'SUV' : null)
                 ?? (lower.includes('sedan') || lower.includes('saloon') ? 'Sedan' : null)
+                ?? (lower.includes('mini car') || lower.includes('minicar') || lower.includes('hatchback') || lower.includes('compact') ? 'Mini Car' : null)
               return matched ?? updatedVehicles[index].type ?? ''
             })()
           }
