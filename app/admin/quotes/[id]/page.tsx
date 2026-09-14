@@ -32,6 +32,7 @@ import GoogleMapsRoute from "@/components/ui/google-maps-route"
 import GoogleMapsAutocomplete from "@/components/ui/google-maps-autocomplete"
 import QuoteDocuments from "@/components/quotes/quote-documents"
 import EditableField from "@/components/admin/editable-field"
+import OrganizationContactPicker from "@/components/ui/organization-contact-picker"
 // import DashboardLayout from "@/components/layout/dashboard-layout"
 
 import DashboardLayout from "@/components/layout/admin-layout"
@@ -124,6 +125,7 @@ import {
 
 interface Quote {
   id: string
+  userId?: number
   customer: {
     id: string
     name: string
@@ -450,6 +452,10 @@ export default function AdminQuoteDetailsPage() {
   const [isSendingQuote, setIsSendingQuote] = useState(false)
   const [sendQuoteNotifyEmail, setSendQuoteNotifyEmail] = useState(false)
   const [isDecliningQuote, setIsDecliningQuote] = useState(false)
+  const [showChangeCustomerModal, setShowChangeCustomerModal] = useState(false)
+  const [changeCustomerPickerKey, setChangeCustomerPickerKey] = useState(0)
+  const [selectedContactUserId, setSelectedContactUserId] = useState<number | null>(null)
+  const [isChangingCustomer, setIsChangingCustomer] = useState(false)
   const [isCancellingQuote, setIsCancellingQuote] = useState(false)
   const [isAddingActivityNote, setIsAddingActivityNote] = useState(false)
   const [carrierCost, setCarrierCost] = useState<number>(0)
@@ -574,6 +580,13 @@ export default function AdminQuoteDetailsPage() {
 
     await copyToClipboard(copyText.trim())
   }, [copyToClipboard, quote])
+
+  const getCustomerContactName = (currentQuote: Quote) => {
+    const contact = currentQuote.customer?.contact as string | { name?: string } | undefined
+    if (typeof contact === "string" && contact.trim()) return contact
+    if (contact && typeof contact === "object" && contact.name) return contact.name
+    return currentQuote.customer?.name || "-"
+  }
 
   // Edit Received Quote Modal States
   const [showEditReceivedQuoteModal, setShowEditReceivedQuoteModal] = useState(false)
@@ -3289,6 +3302,60 @@ Central Fleet Team`,
     }
   }, [quoteId, retryCount, emptyApiCallCount]);
 
+  const handleOpenChangeCustomerModal = () => {
+    setSelectedContactUserId(null)
+    setChangeCustomerPickerKey((key) => key + 1)
+    setShowChangeCustomerModal(true)
+  }
+
+  const handleConfirmChangeCustomer = async () => {
+    if (!quote || !selectedContactUserId) return
+
+    if (quote.userId && selectedContactUserId === quote.userId) {
+      toast({
+        title: "Same customer",
+        description: "This quote is already assigned to the selected customer.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsChangingCustomer(true)
+    try {
+      const response = await fetch(`/api/admin/quotes/${quoteId}/change-customer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: selectedContactUserId }),
+      })
+      const result = await response.json()
+
+      if (result.success) {
+        setShowChangeCustomerModal(false)
+        setSelectedContactUserId(null)
+        await fetchQuote()
+        toast({
+          title: "Success",
+          description: result.message || "Customer updated successfully",
+        })
+      } else {
+        toast({
+          title: "Error",
+          description: result.error || "Failed to change customer",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error("Failed to change customer:", error)
+      toast({
+        title: "Error",
+        description: "Failed to change customer",
+        variant: "destructive",
+      })
+    } finally {
+      setIsChangingCustomer(false)
+    }
+  }
+
   // Initial fetch with polling
   useEffect(() => {
     intervalRef.current = setInterval(() => {
@@ -3498,6 +3565,7 @@ Central Fleet Team`,
       // Transform the API response to match our Quote interface
       const transformedQuote: Quote = {
         id: apiQuote.quote_id || `QT-${String(apiQuote.id).padStart(10, '0')}`,
+        userId: apiQuote.user_id ?? apiQuote.userId ?? undefined,
         customer: {
           // Use organizationId for admin customer detail routing (organization-scoped view).
           id: apiQuote.organizationId || apiQuote.organization_id || apiQuote.user_id || apiQuote.customer?.id || 'UNKNOWN',
@@ -3506,9 +3574,12 @@ Central Fleet Team`,
             apiQuote.organization?.name ||
             `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
             'Unknown Customer',
-          contact: apiQuote.pickup_contact_name || apiQuote.customer?.name || 'Unknown Contact',
-          phone: apiQuote.pickup_contact_phone || apiQuote.customer?.phone || apiQuote.user?.phone || '',
-          email: apiQuote.pickup_contact_email || apiQuote.customer?.email || apiQuote.user?.email || ''
+          contact: apiQuote.customer?.contact ||
+            `${apiQuote.customer?.first_name || apiQuote.user?.firstName || ''} ${apiQuote.customer?.last_name || apiQuote.user?.lastName || ''}`.trim() ||
+            apiQuote.customer?.name ||
+            'Unknown Contact',
+          phone: apiQuote.customer?.phone || apiQuote.user?.phone || '',
+          email: apiQuote.customer?.email || apiQuote.user?.email || ''
         },
         assignedVA: apiQuote.assigned_va || 'Unassigned',
         assignedVaUserId: apiQuote.assigned_va_user_id ?? apiQuote.assignedVaUserId ?? null,
@@ -5727,10 +5798,21 @@ Central Fleet Team`,
                 {/* Customer Information */}
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center text-lg">
-                      <User className="h-5 w-5 mr-2" />
-                      Customer Information
-                    </CardTitle>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center text-lg">
+                        <User className="h-5 w-5 mr-2" />
+                        Customer Information
+                      </CardTitle>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleOpenChangeCustomerModal}
+                        className="text-blue-600 hover:text-blue-800"
+                      >
+                        <Edit className="h-4 w-4 mr-2" />
+                        Change Customer
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div>
@@ -5745,7 +5827,7 @@ Central Fleet Team`,
                     <div>
                       <p className="text-sm font-medium text-gray-500">Primary Contact</p>
                       <p className="text-sm text-gray-900">
-                        {quote?.customer?.contact?.name || quote?.customer?.name || '-'}
+                        {getCustomerContactName(quote)}
                       </p>
                     </div>
                     <div className="space-y-2">
@@ -9511,6 +9593,65 @@ Central Fleet Team`,
                       <AlertCircle className="h-4 w-4 mr-2" />
                       Decline Quote
                     </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={showChangeCustomerModal}
+          onOpenChange={(open) => {
+            setShowChangeCustomerModal(open)
+            if (!open) setSelectedContactUserId(null)
+          }}
+        >
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Change Customer</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 pt-2">
+              <p className="text-sm text-gray-600">
+                Reassign this quote&apos;s customer contact. This updates the organization and contact
+                on the quote, all related orders, and their invoices — no other data is changed.
+              </p>
+              {quote && (
+                <div className="rounded-md border bg-gray-50 p-3 text-sm">
+                  <p className="font-medium text-gray-700">Current customer</p>
+                  <p className="text-gray-900">{quote.customer.name}</p>
+                  <p className="text-gray-600">{getCustomerContactName(quote)}</p>
+                </div>
+              )}
+              <OrganizationContactPicker
+                key={changeCustomerPickerKey}
+                selectedContactUserId={selectedContactUserId}
+                onContactUserIdChange={setSelectedContactUserId}
+                disabled={isChangingCustomer}
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowChangeCustomerModal(false)
+                    setSelectedContactUserId(null)
+                  }}
+                  disabled={isChangingCustomer}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleConfirmChangeCustomer}
+                  disabled={!selectedContactUserId || isChangingCustomer}
+                  className="bg-blue-600 hover:bg-blue-700"
+                >
+                  {isChangingCustomer ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Updating...
+                    </>
+                  ) : (
+                    "Update Customer"
                   )}
                 </Button>
               </div>
