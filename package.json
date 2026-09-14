@@ -10,7 +10,8 @@
     "backfill:cities-from-rates": "node scripts/backfill-cities-from-rates.js",
     "backfill:city-neighbors-google": "node scripts/backfill-city-neighbors-google.js",
     "db:test:setup": "node scripts/setup-dashboard-test-db.js",
-    "db:test:seed": "node scripts/seed-dashboard-test.js"
+    "db:test:seed": "node scripts/seed-dashboard-test.js",
+    "db:seed:rate-request": "node scripts/seed-rate-request-test.js"
   },
   "dependencies": {
     "barcode-detector": "^3.2.1",

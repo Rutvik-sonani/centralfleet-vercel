@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { toast } from '@/hooks/use-toast'
+import { MAX_CARRIER_REQUESTS_PER_SEND } from '@/lib/constants/carrier-request'
 
 export interface CarrierRequest {
   id: string
@@ -155,6 +156,13 @@ export const useCarrierRequests = (initialFilters: CarrierRequestFilters = {}) =
 
   // Send requests to carriers
   const sendRequests = useCallback(async (quoteId: number, config: RequestConfigData, adminId: number) => {
+    if (config.carrierIds.length > MAX_CARRIER_REQUESTS_PER_SEND) {
+      const errorMessage = `You can send quote request emails to at most ${MAX_CARRIER_REQUESTS_PER_SEND} carriers at a time. You selected ${config.carrierIds.length}.`
+      setError(errorMessage)
+      toast({ title: 'Too many carriers', description: errorMessage })
+      return null
+    }
+
     setLoading(true)
     setError(null)
 

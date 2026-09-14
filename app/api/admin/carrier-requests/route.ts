@@ -278,6 +278,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const { MAX_CARRIER_REQUESTS_PER_SEND } = await import('@/lib/constants/carrier-request')
+    if (carrierIds.length > MAX_CARRIER_REQUESTS_PER_SEND) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `You can send quote request emails to at most ${MAX_CARRIER_REQUESTS_PER_SEND} carriers at a time. You selected ${carrierIds.length}. Please select ${MAX_CARRIER_REQUESTS_PER_SEND} or fewer and try again.`,
+          maxAllowed: MAX_CARRIER_REQUESTS_PER_SEND,
+          selected: carrierIds.length,
+        },
+        { status: 400 }
+      )
+    }
+
     // Use provided admin ID or default fallback (1) for development
     const adminId = sentByAdminId || 1
 

@@ -43,6 +43,7 @@ import useCarrierQuotes, { CarrierQuoteSummary } from "@/hooks/useCarrierQuotes"
 import useCarriers, { Carrier } from "@/hooks/useCarriers"
 import useManualQuotes from "@/hooks/useManualQuotes"
 import { useCarrierCost } from "@/hooks/useCarrierCost"
+import { MAX_CARRIER_REQUESTS_PER_SEND } from "@/lib/constants/carrier-request"
 import QuoteTimelineWrapper from "@/components/admin/QuoteTimelineWrapper"
 import { ActivityTimelineCard } from "@/components/admin/activity-timeline-card"
 import { quoteNoteToActivityItem, buildQuoteResendPayload } from "@/lib/utils/activity-timeline"
@@ -1717,6 +1718,15 @@ Central Fleet Team`,
 
   const handleDirectQuoteRequest = async () => {
     if (selectedCarriers.length === 0 || isSendingQuoteRequests || !adminId) return
+
+    if (selectedCarriers.length > MAX_CARRIER_REQUESTS_PER_SEND) {
+      toast({
+        title: "Too many carriers",
+        description: `You can send quote request emails to at most ${MAX_CARRIER_REQUESTS_PER_SEND} carriers at a time. You selected ${selectedCarriers.length}. Please deselect some and try again.`,
+        variant: "destructive",
+      })
+      return
+    }
 
     setIsSendingQuoteRequests(true)
     try {
@@ -6442,15 +6452,26 @@ Central Fleet Team`,
                       {/* Bulk Actions */}
                       {selectedCarriers.length > 0 && (
                         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium text-blue-900">
-                              {selectedCarriers.length} carrier{selectedCarriers.length !== 1 ? "s" : ""} selected
-                            </span>
-                            <div className="flex gap-2">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <span className="text-sm font-medium text-blue-900">
+                                {selectedCarriers.length} carrier{selectedCarriers.length !== 1 ? "s" : ""} selected
+                              </span>
+                              {selectedCarriers.length > MAX_CARRIER_REQUESTS_PER_SEND && (
+                                <p className="text-xs text-red-600 mt-1">
+                                  Max {MAX_CARRIER_REQUESTS_PER_SEND} carriers per email batch. Deselect{" "}
+                                  {selectedCarriers.length - MAX_CARRIER_REQUESTS_PER_SEND} to continue.
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex gap-2 shrink-0">
                               <Button
                                 size="sm"
                                 onClick={handleDirectQuoteRequest}
-                                disabled={isSendingQuoteRequests}
+                                disabled={
+                                  isSendingQuoteRequests ||
+                                  selectedCarriers.length > MAX_CARRIER_REQUESTS_PER_SEND
+                                }
                                 className="bg-blue-600 hover:bg-blue-700"
                               >
                                 {isSendingQuoteRequests ? (
@@ -8656,9 +8677,23 @@ Central Fleet Team`,
               </Button>
               <Button
                 className="bg-blue-600 hover:bg-blue-700"
-                disabled={!requestDeadline || isSendingQuoteRequests}
+                disabled={
+                  !requestDeadline ||
+                  isSendingQuoteRequests ||
+                  selectedCarriers.length === 0 ||
+                  selectedCarriers.length > MAX_CARRIER_REQUESTS_PER_SEND
+                }
                 onClick={async () => {
                   if (isSendingQuoteRequests) return
+
+                  if (selectedCarriers.length > MAX_CARRIER_REQUESTS_PER_SEND) {
+                    toast({
+                      title: "Too many carriers",
+                      description: `You can send quote request emails to at most ${MAX_CARRIER_REQUESTS_PER_SEND} carriers at a time. You selected ${selectedCarriers.length}.`,
+                      variant: "destructive",
+                    })
+                    return
+                  }
 
                   setIsSendingQuoteRequests(true)
                   try {
