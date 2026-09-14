@@ -184,6 +184,7 @@ export default function CustomerDetailPage() {
   const [companyNameDraft, setCompanyNameDraft] = useState("")
   const [isSavingCompanyName, setIsSavingCompanyName] = useState(false)
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [isSyncingToNewApp, setIsSyncingToNewApp] = useState(false)
 
   // Invoice management states
   const [selectedInvoices, setSelectedInvoices] = useState<string[]>([])
@@ -250,6 +251,41 @@ export default function CustomerDetailPage() {
 
   const handleCreateQuote = () => {
     router.push(`/admin/quote-request?customer=${customerId}`)
+  }
+
+  const handleSyncToNewApp = async () => {
+    const syncId = customer?.organization_id ?? customerId
+    setIsSyncingToNewApp(true)
+    try {
+      const response = await fetch(`/api/admin/customers/${syncId}/sync-bridge`, {
+        method: 'POST',
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to sync customer')
+      }
+      toast({
+        title: 'Synced',
+        description: [
+          `${data.contacts_synced ?? 0} contact(s)`,
+          `${data.passwords_synced ?? 0} password(s)`,
+          `${data.locations_synced ?? 0} location(s)`,
+          data.contacts_missing_password
+            ? `${data.contacts_missing_password} contact(s) have no stored password and cannot log in until a password is set`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      })
+    } catch (error) {
+      toast({
+        title: 'Sync failed',
+        description: error instanceof Error ? error.message : 'Failed to sync customer to the new app',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSyncingToNewApp(false)
+    }
   }
 
   const handleRegenerateLink = async () => {
@@ -1352,6 +1388,18 @@ export default function CustomerDetailPage() {
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Customers
+              </Button>
+              <Button
+                onClick={handleSyncToNewApp}
+                variant="outline"
+                disabled={isSyncingToNewApp}
+              >
+                {isSyncingToNewApp ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                Sync to new app
               </Button>
               <Button
                 onClick={handleDeleteCustomer}

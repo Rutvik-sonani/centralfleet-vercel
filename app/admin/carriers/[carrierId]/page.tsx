@@ -26,6 +26,7 @@ import {
   ArrowLeft,
   ExternalLink,
   Clock,
+  RefreshCw,
   Package,
   Eye,
   Plus,
@@ -253,6 +254,7 @@ export default function CarrierDetailPage() {
   const router = useRouter()
   const { toast } = useToast()
   const [deleteCarrierOpen, setDeleteCarrierOpen] = useState(false)
+  const [isSyncingToNewApp, setIsSyncingToNewApp] = useState(false)
 
   const handleBack = () => {
     router.push("/admin/carriers")
@@ -260,6 +262,31 @@ export default function CarrierDetailPage() {
 
   const handleDeleteCarrier = async () => {
     setDeleteCarrierOpen(true)
+  }
+
+  const handleSyncToNewApp = async () => {
+    setIsSyncingToNewApp(true)
+    try {
+      const response = await fetch(`/api/admin/carriers/${carrierId}/sync-bridge`, {
+        method: 'POST',
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to sync carrier')
+      }
+      toast({
+        title: 'Synced',
+        description: 'Carrier, contacts, and locations were sent to the new app.',
+      })
+    } catch (error) {
+      toast({
+        title: 'Sync failed',
+        description: error instanceof Error ? error.message : 'Failed to sync carrier to the new app',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSyncingToNewApp(false)
+    }
   }
 
   const handleViewAllOrders = () => {
@@ -1459,6 +1486,18 @@ export default function CarrierDetailPage() {
               <Button onClick={handleBack} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Carriers
+              </Button>
+              <Button
+                onClick={handleSyncToNewApp}
+                variant="outline"
+                disabled={isSyncingToNewApp}
+              >
+                {isSyncingToNewApp ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                )}
+                Sync to new app
               </Button>
               <Button
                 onClick={handleDeleteCarrier}
