@@ -21,6 +21,7 @@ import {
   X
 } from "lucide-react"
 import { formatDate } from "@/lib/utils/date-time"
+import { openFileInNewTab } from "@/lib/utils/open-file"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/contexts/auth-context"
 
@@ -269,8 +270,6 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
       const link = document.createElement('a')
       link.href = doc.url
       link.download = doc.name
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
       
       // Add the link to the DOM temporarily
       document.body.appendChild(link)
@@ -298,41 +297,15 @@ export default function OrderDocuments({ orderId, showUploadButton = false, onUp
 
   const handleViewFile = (doc: OrderDocument) => {
     try {
-      console.log('Viewing file:', doc.name, 'URL:', doc.url)
-      
-      // Check if file type is viewable in browser
       const viewableTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'text/plain']
-      const isViewable = viewableTypes.some(type => doc.mimeType.startsWith(type.split('/')[0]) || doc.mimeType === type)
-      
+      const isViewable = viewableTypes.includes(doc.mimeType)
+
       if (isViewable) {
-        // Try to open in new tab first (works if triggered by direct user gesture)
-        const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
-        
-        // If popup was blocked, try alternative method
-        if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
-          // Create a temporary link and click it programmatically
-          const link = document.createElement('a')
-          link.href = doc.url
-          link.target = '_blank'
-          link.rel = 'noopener noreferrer'
-          document.body.appendChild(link)
-          link.click()
-          document.body.removeChild(link)
-        }
-      } else {
-        // For non-viewable files, trigger download
-        const link = document.createElement('a')
-        link.href = doc.url
-        link.download = doc.name
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        
-        toast({
-          title: "File download started",
-          description: `${doc.name} is being downloaded.`
-        })
+        openFileInNewTab(doc.url, `cf-doc-${doc.id}`)
+        return
       }
+
+      handleDownload(doc)
     } catch (error) {
       console.error('View file error:', error)
       toast({

@@ -20,6 +20,7 @@ import {
   X
 } from "lucide-react"
 import { formatDate } from "@/lib/utils/date-time"
+import { openFileInNewTab } from "@/lib/utils/open-file"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/contexts/auth-context"
 
@@ -294,8 +295,6 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
       const link = document.createElement('a')
       link.href = doc.url
       link.download = doc.name
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
       
       // Add the link to the DOM temporarily
       document.body.appendChild(link)
@@ -323,65 +322,27 @@ export default function QuoteDocuments({ quoteId, showUploadButton = false, onUp
 
   const handleViewFile = (doc: QuoteDocument) => {
     try {
-      // Check if the file can be viewed in browser
       const viewableTypes = [
         'application/pdf',
         'image/jpeg',
-        'image/jpg', 
+        'image/jpg',
         'image/png',
         'image/gif',
         'image/webp',
         'text/plain',
         'text/html'
       ]
-      
+
       if (viewableTypes.includes(doc.mimeType)) {
-        // Method 1: Try using window.open with user gesture
-        try {
-          const newWindow = window.open(doc.url, '_blank', 'noopener,noreferrer')
-          if (newWindow) {
-            toast({
-              title: "Opening file",
-              description: `${doc.name} is opening in a new tab.`
-            })
-            return
-          }
-        } catch (popupError) {
-          console.log('Popup blocked, trying alternative method')
-        }
-        
-        // Method 2: Create a temporary link and click it (more reliable)
-        const link = document.createElement('a')
-        link.href = doc.url
-        link.target = '_blank'
-        link.rel = 'noopener,noreferrer'
-        link.style.display = 'none'
-        
-        // Add the link to the DOM temporarily
-        document.body.appendChild(link)
-        
-        // Trigger the click
-        link.click()
-        
-        // Clean up after a short delay
-        setTimeout(() => {
-          if (document.body.contains(link)) {
-            document.body.removeChild(link)
-          }
-        }, 100)
-        
-        toast({
-          title: "Opening file",
-          description: `${doc.name} is opening in a new tab.`
-        })
-      } else {
-        // For non-viewable file types, trigger download
-        toast({
-          title: "File not viewable",
-          description: `${doc.name} will be downloaded instead.`
-        })
-        handleDownload(doc)
+        openFileInNewTab(doc.url, `cf-doc-${doc.id}`)
+        return
       }
+
+      toast({
+        title: "File not viewable",
+        description: `${doc.name} will be downloaded instead.`
+      })
+      handleDownload(doc)
     } catch (error) {
       console.error('View file error:', error)
       toast({
