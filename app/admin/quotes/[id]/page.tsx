@@ -412,6 +412,7 @@ export default function AdminQuoteDetailsPage() {
   const [availableVaUsers, setAvailableVaUsers] = useState<Array<{ id: number; name: string; email: string }>>([])
   const [isSavingVa, setIsSavingVa] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isSyncingToNewApp, setIsSyncingToNewApp] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
   const [emptyApiCallCount, setEmptyApiCallCount] = useState(0)
@@ -4074,6 +4075,35 @@ Central Fleet Team`,
     router.push("/admin/quotes")
   }
 
+  const handleSyncToNewApp = async () => {
+    if (!quoteId) return
+    setIsSyncingToNewApp(true)
+    try {
+      const response = await fetch(`/api/admin/quotes/${quoteId}/sync-bridge`, {
+        method: 'POST',
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to sync quote')
+      }
+      toast({
+        title: 'Synced',
+        description:
+          data.action === 'update'
+            ? 'Quote was already in the new app and was updated.'
+            : 'Quote was sent to the new app.',
+      })
+    } catch (error) {
+      toast({
+        title: 'Sync failed',
+        description: error instanceof Error ? error.message : 'Failed to sync quote to the new app',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSyncingToNewApp(false)
+    }
+  }
+
   // Helper function to check if quote should be readonly
   const isQuoteReadonly = (status: string) => {
     return status === 'quote_rejected' || status === 'quote_cancelled'
@@ -5863,27 +5893,29 @@ Central Fleet Team`,
                   </CardContent>
                 </Card>
 
-                {/* Quick Actions */}
-                {/* <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Quick Actions</CardTitle>
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg">New app</CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-2">
-                    <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
-                      <MessageCircle className="h-4 w-4 mr-2" />
-                      Send Message
-                    </Button>
-                    
-                    <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
-                      <Download className="h-4 w-4 mr-2" />
-                      Download Quote PDF
-                    </Button>
-                    <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
-                      <Share className="h-4 w-4 mr-2" />
-                      Share Quote
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-gray-500">
+                      Use this if the quote was not created in the new app automatically.
+                    </p>
+                    <Button
+                      onClick={handleSyncToNewApp}
+                      variant="outline"
+                      className="w-full"
+                      disabled={isSyncingToNewApp}
+                    >
+                      {isSyncingToNewApp ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                      )}
+                      Sync to new app
                     </Button>
                   </CardContent>
-                </Card> */}
+                </Card>
             </div>
             </div>
           </TabsContent>

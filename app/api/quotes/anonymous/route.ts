@@ -4,6 +4,7 @@ import { getUserByEmail, createUserWithoutPassword } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { emailTemplateService } from '@/lib/services/email-template-service'
 import { getAppBaseUrl } from '@/lib/app-base-url'
+import { notifyCustomerInquiryWebhook } from '@/lib/services/inquiry-webhook-service'
 import crypto from 'crypto'
 
 interface AnonymousQuoteData {
@@ -221,6 +222,24 @@ export async function POST(request: NextRequest) {
     }
     
     console.log('API: Quote created successfully:', quote.quoteId)
+
+    const userId = parseInt(user.id, 10)
+    const quoteOrgId =
+      typeof (quote as { organizationId?: number }).organizationId === 'number'
+        ? (quote as { organizationId?: number }).organizationId
+        : undefined
+
+    notifyCustomerInquiryWebhook({
+      userId,
+      organizationId: quoteOrgId,
+      quote,
+      requestData: {
+        ...quoteData,
+        dealer_name: data.company,
+        organization_id: quoteOrgId,
+        send_approval_email: false,
+      },
+    })
 
     // Handle email verification
     let verificationToken = null

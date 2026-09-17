@@ -516,6 +516,13 @@ type QuoteBridgeContext = {
   deliveryState: string | null
   deliveryAddress: string
   pickupDate: Date | null
+  dealerName: string | null
+  pickupContactName: string | null
+  pickupContactEmail: string | null
+  pickupContactPhone: string | null
+  deliveryContactName: string | null
+  deliveryContactEmail: string | null
+  deliveryContactPhone: string | null
   pricePerVehicle: unknown
   totalPrice: unknown
   carrierCost: unknown
@@ -712,6 +719,13 @@ async function loadQuoteBridgeContext(quoteId: number): Promise<QuoteBridgeConte
     deliveryState: quote.deliveryState,
     deliveryAddress: quote.deliveryAddress,
     pickupDate: quote.pickupDate,
+    dealerName: quote.dealerName,
+    pickupContactName: quote.pickupContactName,
+    pickupContactEmail: quote.pickupContactEmail,
+    pickupContactPhone: quote.pickupContactPhone,
+    deliveryContactName: quote.deliveryContactName,
+    deliveryContactEmail: quote.deliveryContactEmail,
+    deliveryContactPhone: quote.deliveryContactPhone,
     pricePerVehicle: quote.pricePerVehicle,
     totalPrice: quote.totalPrice,
     carrierCost: resolvedCarrier.totalCarrierCost ?? quote.carrierCost,
@@ -1115,4 +1129,203 @@ export function notifyCustomerInquiryWebhook(params: CustomerInquiryWebhookParam
   setImmediate(() => {
     void sendCustomerInquiryWebhook(params)
   })
+}
+
+export interface InquiryBridgeSyncResult {
+  ok: boolean
+  error?: string
+  action?: 'create' | 'update'
+}
+
+function mapContextVehiclesForCreate(
+  vehicles: QuoteBridgeContext['vehicles']
+): CreateQuoteData['vehicles'] {
+  return vehicles.map((vehicle) => ({
+    vin: vehicle.vin || undefined,
+    year: vehicle.year,
+    make: vehicle.make,
+    model: vehicle.model,
+    type: vehicle.type,
+    condition:
+      normalizeCondition(vehicle.condition) === 'non_running' ? 'non-running' : 'running',
+    transport_type: normalizeTransportType(vehicle.transportType),
+  }))
+}
+
+function buildCreateQuoteDataFromContext(ctx: QuoteBridgeContext): CreateQuoteData & {
+  preferred_date?: string
+  admin_notes?: string
+  send_approval_email?: boolean
+} {
+  return {
+    user_id: ctx.userId,
+    organization_id: ctx.organizationId ?? undefined,
+    dealer_name: ctx.dealerName || undefined,
+    pickup_address: ctx.pickupAddress,
+    pickup_city: ctx.pickupCity || '',
+    pickup_state: ctx.pickupState || '',
+    pickup_zip: '',
+    pickup_date: formatPreferredDate(ctx.pickupDate),
+    pickup_contact_name: ctx.pickupContactName || undefined,
+    pickup_contact_email: ctx.pickupContactEmail || undefined,
+    pickup_contact_phone: ctx.pickupContactPhone || undefined,
+    delivery_address: ctx.deliveryAddress,
+    delivery_city: ctx.deliveryCity || '',
+    delivery_state: ctx.deliveryState || '',
+    delivery_zip: '',
+    delivery_contact_name: ctx.deliveryContactName || undefined,
+    delivery_contact_email: ctx.deliveryContactEmail || undefined,
+    delivery_contact_phone: ctx.deliveryContactPhone || undefined,
+    special_instructions: ctx.specialInstructions || undefined,
+    preferred_date: formatPreferredDate(ctx.pickupDate),
+    admin_notes: ctx.internalNotes || ctx.specialInstructions || undefined,
+    send_approval_email: false,
+    vehicles: mapContextVehiclesForCreate(ctx.vehicles),
+  }
+}
+
+async function buildAdminInquiryCreatePayloadFromQuote(
+  quoteId: number,
+  authToken: string
+): Promise<AdminInquiryWebhookPayload | null> {
+  const ctx = await loadQuoteBridgeContext(quoteId)
+  if (!ctx) return null
+
+  return buildAdminInquiryWebhookPayload(
+    {
+      customerUserId: ctx.userId,
+      organizationId: ctx.organizationId ?? undefined,
+      quote: { quoteId: ctx.quoteId, quote_id: ctx.quoteId } as Quote,
+      requestData: buildCreateQuoteDataFromContext(ctx),
+    },
+    authToken
+  )
+}
+
+async function buildCustomerInquiryCreatePayloadFromQuote(
+  quoteId: number,
+  authToken: string
+): Promise<CustomerInquiryWebhookPayload | null> {
+  const ctx = await loadQuoteBridgeContext(quoteId)
+  if (!ctx) return null
+
+  return buildCustomerInquiryWebhookPayload(
+    {
+      userId: ctx.userId,
+      organizationId: ctx.organizationId ?? undefined,
+      quote: { quoteId: ctx.quoteId, quote_id: ctx.quoteId } as Quote,
+      requestData: buildCreateQuoteDataFromContext(ctx),
+    },
+    authToken
+  )
+}
+
+/**
+ * Awaited create (then update) sync to the new app.
+ * Use this when automation failed and an admin retries from the quote page.
+ * Never throws.
+ */
+export async function syncInquiryBridgeNow(
+  quoteId: number
+): Promise<InquiryBridgeSyncResult> {
+  try {
+    const quoteExists = await loadQuoteBridgeContext(quoteId)
+    if (!quoteExists) {
+      return { ok: false, error: 'Quote not found.' }
+    }
+
+    const adminSecret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
+    const customerSecret = getWebhookSecret('INQUIRY_WEBHOOK_CUSTOMER_SECRET')
+
+    if (!adminSecret && !customerSecret) {
+      return {
+        ok: false,
+        error:
+          'INQUIRY_WEBHOOK_ADMIN_SECRET / INQUIRY_WEBHOOK_CUSTOMER_SECRET is not set.',
+      }
+    }
+
+    let lastError: string | undefined
+
+    if (adminSecret) {
+      const createPayload = await buildAdminInquiryCreatePayloadFromQuote(
+        quoteId,
+        adminSecret
+      )
+      if (createPayload) {
+        const createError = await postInquiryWebhook(
+          getAdminWebhookUrl(),
+          createPayload,
+          adminSecret,
+          'Admin inquiry webhook (manual create)'
+        )
+        if (!createError) {
+          const updatePayload = await buildAdminInquiryBridgeUpdatePayload(
+            quoteId,
+            adminSecret
+          )
+          if (updatePayload) {
+            await sendAdminBridgeAction(updatePayload)
+          }
+          return { ok: true, action: 'create' }
+        }
+        lastError = createError
+      } else {
+        lastError = 'Could not build an admin inquiry payload for this quote.'
+      }
+    }
+
+    if (customerSecret) {
+      const customerPayload = await buildCustomerInquiryCreatePayloadFromQuote(
+        quoteId,
+        customerSecret
+      )
+      if (customerPayload) {
+        const customerError = await postInquiryWebhook(
+          getCustomerWebhookUrl(),
+          customerPayload,
+          customerSecret,
+          'Customer inquiry webhook (manual create)'
+        )
+        if (!customerError) {
+          if (adminSecret) {
+            const updatePayload = await buildAdminInquiryBridgeUpdatePayload(
+              quoteId,
+              adminSecret
+            )
+            if (updatePayload) {
+              await sendAdminBridgeAction(updatePayload)
+            }
+          }
+          return { ok: true, action: 'create' }
+        }
+        lastError = customerError
+      } else if (!lastError) {
+        lastError = 'Could not build a customer inquiry payload for this quote.'
+      }
+    }
+
+    if (adminSecret) {
+      const updatePayload = await buildAdminInquiryBridgeUpdatePayload(
+        quoteId,
+        adminSecret
+      )
+      if (updatePayload) {
+        const updateError = await sendAdminBridgeAction(updatePayload)
+        if (!updateError) {
+          return { ok: true, action: 'update' }
+        }
+        lastError = updateError
+      }
+    }
+
+    return {
+      ok: false,
+      error: lastError || 'Failed to sync quote to the new app.',
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    console.error('[INQUIRY WEBHOOK] syncInquiryBridgeNow error:', message)
+    return { ok: false, error: message }
+  }
 }
