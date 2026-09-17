@@ -170,8 +170,10 @@ export async function POST(
       })
     }
 
-    // TODO: Send notification to admin/dispatch team about the date change
-    // This could be implemented as an email notification or in-app notification
+    const { syncOrderBridgeOnOrderUpdate } = await import(
+      '@/lib/services/order-webhook-service'
+    )
+    syncOrderBridgeOnOrderUpdate(order.id)
 
     return NextResponse.json({
       success: true,

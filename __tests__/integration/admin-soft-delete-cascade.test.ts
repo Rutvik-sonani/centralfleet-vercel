@@ -1,11 +1,21 @@
 import { deleteOrder } from '@/lib/admin/orders'
 import { deleteQuote } from '@/lib/admin/quotes'
 import { prisma } from '@/lib/prisma'
+import { syncOrderBridgeOnOrderDelete } from '@/lib/services/order-webhook-service'
+import { syncInquiryBridgeOnQuoteDelete } from '@/lib/services/inquiry-webhook-service'
 
 jest.mock('@/lib/prisma', () => ({
   prisma: {
     $transaction: jest.fn(),
   },
+}))
+
+jest.mock('@/lib/services/order-webhook-service', () => ({
+  syncOrderBridgeOnOrderDelete: jest.fn(),
+}))
+
+jest.mock('@/lib/services/inquiry-webhook-service', () => ({
+  syncInquiryBridgeOnQuoteDelete: jest.fn(),
 }))
 
 describe('Admin soft delete cascade', () => {
@@ -35,6 +45,7 @@ describe('Admin soft delete cascade', () => {
     })
     expect(tx.invoice.updateMany).toHaveBeenCalled()
     expect(tx.order.update).toHaveBeenCalled()
+    expect(syncOrderBridgeOnOrderDelete).toHaveBeenCalledWith(101)
   })
 
   test('deleteQuote soft-deletes quote, related orders and invoices', async () => {
@@ -65,5 +76,8 @@ describe('Admin soft delete cascade', () => {
     expect(tx.order.updateMany).toHaveBeenCalled()
     expect(tx.invoice.updateMany).toHaveBeenCalled()
     expect(tx.quote.update).toHaveBeenCalled()
+    expect(syncInquiryBridgeOnQuoteDelete).toHaveBeenCalledWith(55)
+    expect(syncOrderBridgeOnOrderDelete).toHaveBeenCalledWith(201)
+    expect(syncOrderBridgeOnOrderDelete).toHaveBeenCalledWith(202)
   })
 })

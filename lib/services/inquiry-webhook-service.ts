@@ -487,11 +487,21 @@ export interface AdminInquiryBridgeConvertPayload {
   carrier_id?: string
 }
 
+export interface AdminInquiryBridgeDeletePayload {
+  auth_token: string
+  action: 'delete'
+  quote_id: string
+  inquiry_id: string
+  organization_id: string
+  customer_id: number
+}
+
 type InquiryWebhookJsonPayload =
   | AdminInquiryWebhookPayload
   | CustomerInquiryWebhookPayload
   | AdminInquiryBridgeUpdatePayload
   | AdminInquiryBridgeConvertPayload
+  | AdminInquiryBridgeDeletePayload
 
 type QuoteBridgeContext = {
   id: number
@@ -865,7 +875,10 @@ export async function buildAdminInquiryBridgeConvertPayload(
 }
 
 async function sendAdminBridgeAction(
-  payload: AdminInquiryBridgeUpdatePayload | AdminInquiryBridgeConvertPayload
+  payload:
+    | AdminInquiryBridgeUpdatePayload
+    | AdminInquiryBridgeConvertPayload
+    | AdminInquiryBridgeDeletePayload
 ): Promise<string | null> {
   const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
   if (!secret) {
@@ -878,7 +891,9 @@ async function sendAdminBridgeAction(
   const label =
     payload.action === 'convert'
       ? `Admin bridge convert (${payload.action})`
-      : `Admin bridge update (${payload.action})`
+      : payload.action === 'delete'
+        ? `Admin bridge delete (${payload.action})`
+        : `Admin bridge update (${payload.action})`
 
   return postInquiryWebhook(getAdminWebhookUrl(), payload, secret, label)
 }
@@ -950,6 +965,62 @@ export function syncInquiryBridgeOnQuoteUpdate(quoteId: number): void {
 export function syncInquiryBridgeOnQuoteConvert(quoteId: number): void {
   setImmediate(() => {
     void runAdminBridgeConvert(quoteId)
+  })
+}
+
+async function loadQuoteDeleteContext(quoteId: number) {
+  return prisma.quote.findFirst({
+    where: { id: quoteId },
+    select: {
+      quoteId: true,
+      userId: true,
+      organizationId: true,
+    },
+  })
+}
+
+export async function buildAdminInquiryBridgeDeletePayload(
+  quoteId: number,
+  authToken: string
+): Promise<AdminInquiryBridgeDeletePayload | null> {
+  const quote = await loadQuoteDeleteContext(quoteId)
+  if (!quote) return null
+
+  const bridgeQuoteId = trimBridgeId(quote.quoteId)
+  if (!bridgeQuoteId) return null
+
+  return {
+    auth_token: authToken,
+    action: 'delete',
+    quote_id: bridgeQuoteId,
+    inquiry_id: bridgeQuoteId,
+    organization_id: resolveBridgeOrganizationId(
+      quote.organizationId ?? undefined,
+      quote.userId
+    ),
+    customer_id: quote.userId,
+  }
+}
+
+async function runAdminBridgeDelete(quoteId: number): Promise<void> {
+  const secret = getWebhookSecret('INQUIRY_WEBHOOK_ADMIN_SECRET')
+  if (!secret) return
+
+  const payload = await buildAdminInquiryBridgeDeletePayload(quoteId, secret)
+  if (!payload) {
+    console.warn(`[INQUIRY WEBHOOK] Quote ${quoteId} not found for bridge delete`)
+    return
+  }
+  await sendAdminBridgeAction(payload)
+}
+
+/**
+ * Sync quote deletion to inquiry bridge.
+ * Fire-and-forget — never throws.
+ */
+export function syncInquiryBridgeOnQuoteDelete(quoteId: number): void {
+  setImmediate(() => {
+    void runAdminBridgeDelete(quoteId)
   })
 }
 

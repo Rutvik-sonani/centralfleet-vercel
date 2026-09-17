@@ -740,6 +740,13 @@ export async function PATCH(
           }
         })
       }
+
+      // Order Summary date/price edits skip updateOrderStatus, so they never
+      // reached the bridge unless we sync here.
+      const { syncOrderBridgeOnOrderUpdate } = await import(
+        '@/lib/services/order-webhook-service'
+      )
+      syncOrderBridgeOnOrderUpdate(orderId)
     } else {
       return NextResponse.json(
         { error: 'Invalid action' },

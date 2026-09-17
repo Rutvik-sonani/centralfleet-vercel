@@ -1456,6 +1456,13 @@ export async function deleteOrder(orderId: number, actorId?: number | null): Pro
       return true
     })
 
+    if (result) {
+      const { syncOrderBridgeOnOrderDelete } = await import(
+        '../services/order-webhook-service'
+      )
+      syncOrderBridgeOnOrderDelete(orderId)
+    }
+
     return result
   } catch (error) {
     console.error('Error deleting order:', error)

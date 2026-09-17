@@ -73,6 +73,18 @@ export interface OrderWebhookUpdatePayload {
   reason?: string
 }
 
+export interface OrderWebhookDeletePayload {
+  auth_token: string
+  action: 'delete'
+  order_id: string
+  inquiry_id?: string
+  quote_id?: string
+  organization_id: string
+  customer_id: number
+}
+
+type OrderWebhookJsonPayload = OrderWebhookUpdatePayload | OrderWebhookDeletePayload
+
 function getWebhookBaseUrl(): string {
   return (process.env.INQUIRY_WEBHOOK_BASE_URL || 'http://localhost:3037').replace(
     /\/$/,
@@ -288,8 +300,12 @@ export async function buildOrderWebhookUpdatePayload(
     delivery_city: order.quote?.deliveryCity || undefined,
     originCity: order.quote?.pickupCity || undefined,
     destinationCity: order.quote?.deliveryCity || undefined,
-    pickup_date: formatDateOnly(order.actualPickupDate),
-    delivery_date: formatDateOnly(order.actualDeliveryDate),
+    pickup_date:
+      formatDateOnly(order.actualPickupDate) ||
+      formatDateOnly(order.estimatedPickupDate),
+    delivery_date:
+      formatDateOnly(order.actualDeliveryDate) ||
+      formatDateOnly(order.estimatedDeliveryDate),
     dispatch_date:
       String(order.status).toLowerCase() === 'confirmed'
         ? formatDateOnly(order.updatedAt)
@@ -309,7 +325,7 @@ export async function buildOrderWebhookUpdatePayload(
 }
 
 async function postOrderWebhook(
-  payload: OrderWebhookUpdatePayload,
+  payload: OrderWebhookJsonPayload,
   label: string
 ): Promise<void> {
   const secret = getWebhookSecret()
@@ -387,5 +403,68 @@ export function syncOrderBridgeOnOrderUpdate(
 ): void {
   setImmediate(() => {
     void runOrderBridgeUpdate(orderId, overrides)
+  })
+}
+
+async function loadOrderDeleteContext(orderId: number) {
+  return prisma.order.findFirst({
+    where: { id: orderId },
+    select: {
+      orderId: true,
+      userId: true,
+      organizationId: true,
+      quote: {
+        select: { quoteId: true },
+      },
+    },
+  })
+}
+
+export async function buildOrderWebhookDeletePayload(
+  orderId: number,
+  authToken: string
+): Promise<OrderWebhookDeletePayload | null> {
+  const order = await loadOrderDeleteContext(orderId)
+  if (!order) return null
+
+  const bridgeOrderId = trimOrderId(order.orderId)
+  if (!bridgeOrderId) return null
+
+  const bridgeQuoteId = trimInquiryId(order.quote?.quoteId)
+
+  return {
+    auth_token: authToken,
+    action: 'delete',
+    order_id: bridgeOrderId,
+    inquiry_id: bridgeQuoteId || undefined,
+    quote_id: bridgeQuoteId || undefined,
+    organization_id: resolveOrganizationIdString(
+      order.organizationId,
+      order.userId
+    ),
+    customer_id: order.userId,
+  }
+}
+
+async function runOrderBridgeDelete(orderId: number): Promise<void> {
+  const secret = getWebhookSecret()
+  if (!secret) return
+
+  const payload = await buildOrderWebhookDeletePayload(orderId, secret)
+  if (!payload) {
+    console.warn(`[ORDER WEBHOOK] Order ${orderId} not found for bridge delete`)
+    return
+  }
+
+  await postOrderWebhook(payload, 'Order bridge delete')
+}
+
+/**
+ * Fire-and-forget: sync order deletion to bridge API.
+ * Never throws; does not block the caller.
+ */
+export function syncOrderBridgeOnOrderDelete(orderId: number): void {
+  setImmediate(() => {
+    void runOrderBridgeDelete(orderId)
   })
 }

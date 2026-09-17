@@ -815,9 +815,7 @@ export async function updateOrderStatus(
     const { syncOrderBridgeOnOrderUpdate } = await import(
       './services/order-webhook-service'
     )
-    if (data.status) {
-      syncOrderBridgeOnOrderUpdate(id)
-    }
+    syncOrderBridgeOnOrderUpdate(id)
 
     return await getOrderById(id)
   } catch (error) {

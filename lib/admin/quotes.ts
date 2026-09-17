@@ -656,10 +656,26 @@ export async function deleteQuote(quoteId: number, actorId?: number | null): Pro
         }
       })
 
-      return true
+      return { ok: true, relatedOrderIds }
     })
 
-    return result
+    if (result) {
+      const { syncInquiryBridgeOnQuoteDelete } = await import(
+        '../services/inquiry-webhook-service'
+      )
+      syncInquiryBridgeOnQuoteDelete(quoteId)
+
+      if (result.relatedOrderIds.length > 0) {
+        const { syncOrderBridgeOnOrderDelete } = await import(
+          '../services/order-webhook-service'
+        )
+        for (const relatedOrderId of result.relatedOrderIds) {
+          syncOrderBridgeOnOrderDelete(relatedOrderId)
+        }
+      }
+    }
+
+    return Boolean(result)
   } catch (error) {
     console.error('Error deleting quote:', error)
     return false
