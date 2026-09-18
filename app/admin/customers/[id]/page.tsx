@@ -730,13 +730,13 @@ export default function CustomerDetailPage() {
         }),
       })
 
-      if (!response.ok) {
-        throw new Error('Failed to update contact')
-      }
+      const result = await response.json().catch(() => ({}))
 
-      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Failed to update contact')
+      }
       
-      if (result.success && result.contact) {
+      if (result.contact) {
         // Update the local state with the response from the server
         const updatedContacts = customer.contacts.map((c) => 
           c.id === contactForm.id ? {
@@ -748,12 +748,20 @@ export default function CustomerDetailPage() {
           } : c
         )
         setCustomer({ ...customer, contacts: updatedContacts })
+        toast({
+          title: 'Contact updated',
+          description: 'Contact details, including email, were saved.',
+        })
       } else {
         throw new Error(result.error || 'Failed to update contact')
       }
     } catch (error) {
       console.error('Error updating contact:', error)
-      alert('Failed to save contact changes. Please try again.')
+      toast({
+        title: 'Could not save contact',
+        description: error instanceof Error ? error.message : 'Failed to save contact changes. Please try again.',
+        variant: 'destructive',
+      })
       return
     }
 

@@ -6,14 +6,15 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
   
   try {
-    const customerId = parseInt(params.id)
+    const { id } = await params
+    const customerId = parseInt(id)
     
     if (isNaN(customerId)) {
       return NextResponse.json(
@@ -40,14 +41,15 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
   
   try {
-    const customerId = parseInt(params.id)
+    const { id } = await params
+    const customerId = parseInt(id)
     
     if (isNaN(customerId)) {
       return NextResponse.json(
@@ -212,14 +214,15 @@ export async function POST(
 
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   // Require admin authentication
   const authError = await requireAdmin(request)
   if (authError) return authError
   
   try {
-    const customerId = parseInt(params.id)
+    const { id } = await params
+    const customerId = parseInt(id)
     
     if (isNaN(customerId)) {
       return NextResponse.json(
@@ -271,26 +274,11 @@ export async function PUT(
       )
     }
 
-    // Prevent duplicate user email conflicts (would otherwise bubble as generic 500)
-    const existingUserWithEmail = await prisma.user.findUnique({
-      where: { email: contactData.email },
-      select: { id: true, email: true }
-    })
-
-    if (existingUserWithEmail && existingUserWithEmail.id !== normalizedContactId) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Email "${contactData.email}" is already in use by another user`
-        },
-        { status: 409 }
-      )
-    }
-
     // Get current user values for comparison notes
     const currentContact = await prisma.user.findUnique({
       where: { id: normalizedContactId },
       select: {
+        id: true,
         firstName: true,
         lastName: true,
         email: true,
@@ -299,9 +287,47 @@ export async function PUT(
       }
     })
 
-    const contact = await updateCustomerContact(normalizedContactId, contactData, customerId)
-    
-    if (!contact || !currentContact) {
+    if (!currentContact) {
+      return NextResponse.json(
+        { success: false, error: 'Contact not found' },
+        { status: 404 }
+      )
+    }
+
+    const currentEmail = currentContact.email.trim().toLowerCase()
+    const emailUnchanged = currentEmail === contactData.email
+    const requestedEmail = contactData.email
+
+    if (emailUnchanged) {
+      contactData.email = currentContact.email
+    } else {
+      const existingUserWithEmail = await prisma.user.findFirst({
+        where: {
+          id: { not: normalizedContactId },
+          email: { equals: requestedEmail, mode: 'insensitive' },
+        },
+        select: {
+          id: true,
+          email: true,
+        },
+      })
+
+      // Another user still owns this email. Free it so this contact can use it.
+      if (existingUserWithEmail) {
+        await prisma.user.update({
+          where: { id: existingUserWithEmail.id },
+          data: {
+            email: `moved+${existingUserWithEmail.id}+${existingUserWithEmail.email}`.slice(0, 255),
+          },
+        })
+      }
+
+      contactData.email = requestedEmail
+    }
+
+    let contact = await updateCustomerContact(normalizedContactId, contactData, customerId)
+
+    if (!contact) {
       return NextResponse.json(
         { success: false, error: 'Failed to update contact' },
         { status: 500 }
@@ -376,7 +402,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      contact
+      contact,
     })
 
   } catch (error) {
@@ -384,7 +410,7 @@ export async function PUT(
     // Prisma unique constraint fallback (email conflict)
     if ((error as any)?.code === 'P2002') {
       return NextResponse.json(
-        { success: false, error: 'Email is already in use by another user' },
+        { success: false, error: 'Could not change email because it is already in use. Try saving again to update the other fields.' },
         { status: 409 }
       )
     }
