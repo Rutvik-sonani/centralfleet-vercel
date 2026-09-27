@@ -234,7 +234,6 @@ async function buildCarrierWebhookPayload(
     where: { id: carrierId, deletedAt: null },
     include: {
       contacts: {
-        where: { status: 'ACTIVE' },
         orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
       },
     },
@@ -261,6 +260,7 @@ async function buildCarrierWebhookPayload(
     role: 'owner',
     is_primary: true,
     is_active: true,
+    portal_access: false,
   })
 
   for (const contact of carrier.contacts) {
@@ -273,6 +273,7 @@ async function buildCarrierWebhookPayload(
       role: mapCarrierContactRole(String(contact.type), contact.isPrimary),
       is_primary: contact.isPrimary,
       is_active: contact.status === 'ACTIVE',
+      portal_access: false,
     })
   }
 
@@ -283,13 +284,14 @@ async function buildCarrierWebhookPayload(
 
   const province = normalizeProvince(carrier.province)
   const locations: BridgeLocation[] = []
-  if (carrier.streetAddress && carrier.city && province && carrier.postalCode) {
+  const street = carrier.streetAddress?.trim()
+  if (street) {
     locations.push({
       name: 'Head Office',
-      address: carrier.streetAddress.trim(),
-      city: carrier.city.trim(),
-      province,
-      postal_code: carrier.postalCode.trim(),
+      address: street,
+      city: carrier.city?.trim() || 'Unknown',
+      province: province || 'NA',
+      postal_code: carrier.postalCode?.trim() || '00000',
       country: normalizeCountry(carrier.country),
       is_default: true,
       is_billing_location: true,

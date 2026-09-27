@@ -421,14 +421,15 @@ function locationFromPlace(
   }
 ): BridgeLocation | null {
   const parts = extractPlaceParts(place, addressLine)
-  if (!parts.street || !parts.city || !parts.province || !parts.postal) return null
+  const street = parts.street || addressLine?.trim() || ''
+  if (!street) return null
 
   return {
     name: extras?.name?.trim() || undefined,
-    address: parts.street,
-    city: parts.city,
-    province: parts.province,
-    postal_code: parts.postal,
+    address: street,
+    city: parts.city || 'Unknown',
+    province: parts.province || 'NA',
+    postal_code: parts.postal || '00000',
     country: normalizeCountry(extras?.country || parts.country),
     is_default: extras?.isDefault,
     is_billing_location: extras?.isBilling,
@@ -636,8 +637,9 @@ async function buildCustomerWebhookPayload(
       phone: member.user.phone || undefined,
       role,
       is_primary: isPrimary,
-      is_active: portalActive,
-      portal_access: Boolean(hash) || portalActive,
+      is_active: true,
+      // No hash must not drop the contact. Portal login is off until a password exists.
+      portal_access: Boolean(hash) && portalActive,
       ...passwordFields(hash),
     })
   }
@@ -656,8 +658,9 @@ async function buildCustomerWebhookPayload(
         phone: extra.phone || matchingUser?.user.phone || undefined,
         role: extra.isPrimary ? 'owner' : normalizeMembershipRole(extra.role),
         is_primary: extra.isPrimary && extraEmail.toLowerCase() === primaryUser.email.toLowerCase(),
-        is_active: extra.hasPortalAccess,
-        portal_access: extra.hasPortalAccess || Boolean(storedPasswordHash(matchingUser?.user.passwordHash)),
+        is_active: true,
+        portal_access:
+          Boolean(storedPasswordHash(matchingUser?.user.passwordHash)) && extra.hasPortalAccess,
         ...passwordFields(storedPasswordHash(matchingUser?.user.passwordHash)),
       })
     }
