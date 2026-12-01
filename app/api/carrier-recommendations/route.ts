@@ -23,10 +23,17 @@ export async function GET(request: NextRequest) {
       }, { status: 400 })
     }
     
-    // Build external API URL
-    const externalApiUrl = `https://lead-quote.azurewebsites.net/api/leads-new?code=REDACTED&pickup_city=${encodeURIComponent(pickupCity)}&dropoff_city=${encodeURIComponent(dropoffCity)}&pickup_province=${encodeURIComponent(pickupProvince)}&dropoff_province=${encodeURIComponent(dropoffProvince)}`
-    
-    console.log('Fetching carrier recommendations from:', externalApiUrl)
+    const functionKey = process.env.LEAD_QUOTE_FUNCTION_KEY
+    if (!functionKey) {
+      return NextResponse.json({
+        success: false,
+        error: 'Carrier recommendation service is not configured'
+      }, { status: 500 })
+    }
+
+    const externalApiUrl = `https://lead-quote.azurewebsites.net/api/leads-new?code=${encodeURIComponent(functionKey)}&pickup_city=${encodeURIComponent(pickupCity)}&dropoff_city=${encodeURIComponent(dropoffCity)}&pickup_province=${encodeURIComponent(pickupProvince)}&dropoff_province=${encodeURIComponent(dropoffProvince)}`
+
+    console.log('Fetching carrier recommendations', { pickupCity, pickupProvince, dropoffCity, dropoffProvince })
     
     // Call external API with timeout
     const controller = new AbortController()
