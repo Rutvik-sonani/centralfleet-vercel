@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "next build",
+    "build": "prisma generate && next build",
+    "postinstall": "prisma generate",
     "dev": "node scripts/next-with-port.js dev",
     "lint": "next lint",
     "start": "node scripts/next-with-port.js start",

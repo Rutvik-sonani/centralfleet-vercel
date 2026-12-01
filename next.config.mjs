@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   serverExternalPackages: [
+    '@prisma/client',
+    '.prisma/client',
+    'prisma',
     '@react-pdf/renderer',
     '@react-pdf/layout',
     '@react-pdf/pdfkit',
